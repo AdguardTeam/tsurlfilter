@@ -1960,6 +1960,40 @@ describe('CssSelectorListParser', () => {
         });
     });
 
+    describe('CssSelectorListParser.parse - unclosed quotes in extended CSS arguments', () => {
+        test.each([
+            {
+                // an unclosed quote must not pair with the opening quote of an
+                // attribute selector in the following selector
+                actual: "div:contains(blockId: 'R-A), div[class*=' ']",
+                expected: [{ name: 'contains', argument: "blockId: 'R-A" }],
+            },
+            {
+                // an unclosed quote inside a regexp literal must not pair with a
+                // quote inside the following pseudo-class even when its value starts
+                // with a space
+                actual: 'div:contains(/a:"b/), span:contains(" c")',
+                expected: [{ name: 'contains', argument: '/a:"b/' }],
+            },
+            {
+                // the same for a quote inside a nested pseudo-class
+                actual: "div:has(> script:contains(blockId: 'R-A)) + div[class*=' ']",
+                expected: [{ name: 'has', argument: "> script:contains(blockId: 'R-A)" }],
+            },
+        ])("should parse '$actual' without swallowing the following selector", ({ actual, expected }) => {
+            const selectorList = SelectorListParser.parse(actual);
+
+            const pseudoClasses = selectorList.children[0].children
+                .filter((child): child is PseudoClassSelector => child.type === 'PseudoClassSelector')
+                .map((pseudoClass) => ({
+                    name: pseudoClass.name.value,
+                    argument: pseudoClass.argument?.value,
+                }));
+
+            expect(pseudoClasses).toEqual(expected);
+        });
+    });
+
     describe('CssSelectorListParser.parse - invalid cases', () => {
         test.each<{ actual: string; expected: NodeExpectFn<AdblockSyntaxError> }>([
             // empty input
