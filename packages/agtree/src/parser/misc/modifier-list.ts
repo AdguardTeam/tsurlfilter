@@ -53,11 +53,14 @@ export class ModifierListParser extends BaseParser {
             // Check if this modifier has a regexp pattern
             // Look for the `=` sign to find where the modifier value starts
             let useSimpleSearch = false;
+            let useQuotedSearch = false;
             const equalsIndex = raw.indexOf('=', offset);
             if (equalsIndex !== -1 && equalsIndex < raw.length - 1) {
                 const valueStart = equalsIndex + 1;
-                // Check if value starts with / (potential regex)
-                if (raw[valueStart] === '/' && raw[valueStart + 1] !== '/') {
+                // Check if value starts with a quote
+                if (raw[valueStart] === '"' || raw[valueStart] === "'") {
+                    useQuotedSearch = true;
+                } else if (raw[valueStart] === '/' && raw[valueStart + 1] !== '/') {
                     // Look for a closing / for the regex pattern
                     // Search through the rest of the string for an unescaped /
                     let firstClosingSlashIndex = -1;
@@ -99,7 +102,15 @@ export class ModifierListParser extends BaseParser {
 
             // Find the index of the first unescaped comma
             let nextSeparator;
-            if (useSimpleSearch) {
+            if (useQuotedSearch) {
+                // A value that starts with a quote may contain commas, e.g.
+                // `$reason="Comma, is part of the message"`.
+                nextSeparator = StringUtils.findNextUnquotedUnescapedCharacter(
+                    raw,
+                    MODIFIERS_SEPARATOR,
+                    offset,
+                );
+            } else if (useSimpleSearch) {
                 // Use simple search for incomplete regex patterns
                 nextSeparator = StringUtils.findNextUnescapedCharacter(
                     raw,

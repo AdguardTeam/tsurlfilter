@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added `NetworkRule.getReason()`, which returns the unescaped value of the
+  `$reason` modifier. The modifier is passive and requires `$document`.
 - Added `normalizeAllowlistDomain()` — it turns an allowlist entry into the domain
   it describes: lower case, without the scheme, the credentials, the port, the path,
   the query or the fragment that an imported or an old entry may carry, and without

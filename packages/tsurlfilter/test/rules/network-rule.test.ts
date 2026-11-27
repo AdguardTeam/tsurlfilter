@@ -81,6 +81,55 @@ describe('NetworkRule constructor', () => {
         expect(createNetworkRule(String.raw`/a\\/`, 0).isRegexRule()).toEqual(true);
     });
 
+    it('returns reason for $reason rules', () => {
+        expect(createNetworkRule('||example.org^$document', 0).getReason()).toBeUndefined();
+
+        expect(
+            createNetworkRule('||example.org^$document,reason=Tracker', 0).getReason(),
+        ).toBe('Tracker');
+        expect(
+            createNetworkRule('||example.org^$document,reason="Tracker, ads"', 0).getReason(),
+        ).toBe('Tracker, ads');
+        expect(
+            createNetworkRule(String.raw`||example.org^$document,reason="Line 1\nLine 2\t\u0041"`, 0).getReason(),
+        ).toBe('Line 1\nLine 2\tA');
+        expect(
+            createNetworkRule(String.raw`||example.org^$document,reason="Contains \"quoted\" text"`, 0).getReason(),
+        ).toBe('Contains "quoted" text');
+    });
+
+    it('keeps $reason passive', () => {
+        const withoutReason = createNetworkRule('||example.org^$document', 0);
+        const withReason = createNetworkRule('||example.org^$document,reason=Tracker', 0);
+
+        expect(withReason.getPriorityWeight()).toBe(withoutReason.getPriorityWeight());
+
+        const request = new Request('https://example.org/', 'https://example.org/', RequestType.Document);
+        expect(withReason.match(request)).toBe(withoutReason.match(request));
+    });
+
+    it('requires $document for $reason', () => {
+        expect(() => createNetworkRule('||example.org^$reason=Tracker', 0)).toThrow(
+            new SyntaxError('$reason modifier is only allowed with $document modifier'),
+        );
+        expect(() => createNetworkRule('@@||example.org^$reason=Tracker', 0)).toThrow(
+            new SyntaxError('$reason modifier is only allowed with $document modifier'),
+        );
+        expect(() => createNetworkRule('||example.org^$script,reason=Tracker', 0)).toThrow(
+            new SyntaxError('$reason modifier is only allowed with $document modifier'),
+        );
+
+        expect(() => createNetworkRule('||example.org^$document,reason=Tracker', 0)).not.toThrow();
+        expect(() => createNetworkRule('||example.org^$doc,reason=Tracker', 0)).not.toThrow();
+        expect(() => createNetworkRule('@@||example.org^$document,reason=Tracker', 0)).not.toThrow();
+    });
+
+    it('rejects an empty $reason value', () => {
+        expect(() => createNetworkRule('||example.org^$document,reason=', 0)).toThrow(
+            new AdblockSyntaxError('Modifier value cannot be empty', 24, 31),
+        );
+    });
+
     it('works when it creates rule with $all', () => {
         const rule = createNetworkRule('||example.org^$all', 0);
         expect(rule.getFilterListId()).toEqual(0);

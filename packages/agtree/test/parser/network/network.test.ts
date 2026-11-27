@@ -887,6 +887,69 @@ describe('NetworkRuleParser', () => {
         });
     });
 
+    describe('$reason modifier', () => {
+        test('parses an unquoted value', () => {
+            expect(NetworkRuleParser.parse('||example.com^$document,reason=Tracker')).toMatchObject({
+                modifiers: {
+                    type: 'ModifierList',
+                    children: [
+                        {
+                            type: 'Modifier',
+                            name: { type: 'Value', value: 'document' },
+                        },
+                        {
+                            type: 'Modifier',
+                            name: { type: 'Value', value: 'reason' },
+                            value: { type: 'Value', value: 'Tracker' },
+                        },
+                    ],
+                },
+            });
+        });
+
+        test('parses a quoted value and keeps it as written', () => {
+            const raw = String.raw`||example.com^$document,reason="Tracker, ads: \"A\""`;
+
+            expect(NetworkRuleParser.parse(raw)).toMatchObject({
+                modifiers: {
+                    type: 'ModifierList',
+                    children: [
+                        { type: 'Modifier', name: { type: 'Value', value: 'document' } },
+                        {
+                            type: 'Modifier',
+                            name: { type: 'Value', value: 'reason' },
+                            value: { type: 'Value', value: String.raw`"Tracker, ads: \"A\""` },
+                        },
+                    ],
+                },
+            });
+        });
+
+        test('parses a quoted value with JSON-style escapes', () => {
+            const raw = String.raw`||example.com^$document,reason="Line 1\nLine 2\t\u0041"`;
+
+            expect(NetworkRuleParser.parse(raw)).toMatchObject({
+                modifiers: {
+                    type: 'ModifierList',
+                    children: [
+                        { type: 'Modifier', name: { type: 'Value', value: 'document' } },
+                        {
+                            type: 'Modifier',
+                            name: { type: 'Value', value: 'reason' },
+                            value: { type: 'Value', value: String.raw`"Line 1\nLine 2\t\u0041"` },
+                        },
+                    ],
+                },
+            });
+        });
+
+        test('rejects an empty value', () => {
+            expect(() => NetworkRuleParser.parse('||example.com^$document,reason=')).toThrowError(
+                'Modifier value cannot be empty',
+            );
+        });
+    });
+
     describe('parser options should work as expected', () => {
         // TODO: Add template for test.each
         test.each([

@@ -1640,6 +1640,15 @@ describe('RuleConverter', () => {
             return result.declarativeRules;
         };
 
+        it('drops $reason without changing the converted rule', async () => {
+            const withReason = await convert('||example.com^$document,reason="Tracker, ads"');
+            const withoutReason = await convert('||example.com^$document');
+
+            expect(withReason).toHaveLength(withoutReason.length);
+            expect(withReason.map(({ action, condition, priority }) => ({ action, condition, priority })))
+                .toEqual(withoutReason.map(({ action, condition, priority }) => ({ action, condition, priority })));
+        });
+
         it('adds a main_frame rule with requestDomains for a document CSP rule', async () => {
             const rules = await convert("*$document,csp=script-src-attr 'none',domain=example.com");
 

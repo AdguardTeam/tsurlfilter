@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The document blocking page URL now carries the `$reason` modifier value of
+  the applied rule in the `reason` query parameter.
+
 ### Changed
 
 ### Deprecated

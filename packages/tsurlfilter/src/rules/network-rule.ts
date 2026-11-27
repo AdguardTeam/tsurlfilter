@@ -1,4 +1,4 @@
-import { type NetworkRule as NetworkRuleNode } from '@adguard/agtree';
+import { type NetworkRule as NetworkRuleNode, ReasonUtils } from '@adguard/agtree';
 import { RuleGenerator } from '@adguard/agtree/generator';
 import { defaultParserOptions, NetworkRuleParser, type ParserOptions } from '@adguard/agtree/parser';
 
@@ -595,6 +595,11 @@ export class NetworkRule implements IRule {
     private stealthModifier: StealthModifier | null = null;
 
     /**
+     * Unescaped text of the `$reason` modifier.
+     */
+    private reason: string | undefined;
+
+    /**
      * Rule text as written in the filter list, kept only when the rule was
      * converted to another syntax.
      *
@@ -1064,6 +1069,17 @@ export class NetworkRule implements IRule {
      */
     public getAdvancedModifierValue(): string | null {
         return this.advancedModifier && this.advancedModifier.getValue();
+    }
+
+    /**
+     * Returns the unescaped text of the `$reason` modifier.
+     *
+     * @see {@link https://adguard.app/kb/general/ad-filtering/create-own-filters/#reason-modifier}
+     *
+     * @returns The reason text or `undefined` if the rule has no `$reason` modifier.
+     */
+    public getReason(): string | undefined {
+        return this.reason;
     }
 
     /**
@@ -1849,6 +1865,10 @@ export class NetworkRule implements IRule {
             case OPTIONS.IMPORTANT:
                 this.setOptionEnabled(NetworkRuleOption.Important, true);
                 break;
+            // $reason
+            case OPTIONS.REASON:
+                this.reason = ReasonUtils.parseValue(optionValue);
+                break;
             // $domain
             case OPTIONS.DOMAIN:
                 this.domainModifier = new DomainModifier(optionValue, PIPE_SEPARATOR);
@@ -2289,6 +2309,13 @@ export class NetworkRule implements IRule {
      * Validates rule options.
      */
     private validateOptions(): void {
+        if (
+            this.reason !== undefined
+            && (this.permittedRequestTypes & RequestType.Document) !== RequestType.Document
+        ) {
+            throw new SyntaxError('$reason modifier is only allowed with $document modifier');
+        }
+
         if (this.advancedModifier instanceof RemoveParamModifier) {
             this.validateRemoveParamRule();
         } else if (this.advancedModifier instanceof UrlTransformModifier) {

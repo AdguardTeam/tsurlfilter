@@ -1,0 +1,83 @@
+import { describe, expect, test } from 'vitest';
+
+import { ReasonUtils } from '../../src/utils/reason';
+
+describe('Reason utils', () => {
+    describe('parseValue', () => {
+        test.each([
+            {
+                actual: 'Tracker',
+                expected: 'Tracker',
+            },
+            {
+                actual: '"Tracker"',
+                expected: 'Tracker',
+            },
+            {
+                actual: '"Tracker, ads"',
+                expected: 'Tracker, ads',
+            },
+            {
+                actual: '',
+                expected: '',
+            },
+            {
+                actual: '""',
+                expected: '',
+            },
+            {
+                actual: '"Line 1\\nLine 2\\tTabbed"',
+                expected: 'Line 1\nLine 2\tTabbed',
+            },
+            {
+                actual: '"Contains \\"quoted\\" text"',
+                expected: 'Contains "quoted" text',
+            },
+            {
+                actual: '"Path\\\\to\\\\file"',
+                expected: 'Path\\to\\file',
+            },
+            {
+                actual: '"Unicode: \\u0041\\u0042\\u0043"',
+                expected: 'Unicode: ABC',
+            },
+            {
+                actual: '"Escaped \\/ slash"',
+                expected: 'Escaped / slash',
+            },
+            {
+                actual: '"Back\\bspace"',
+                expected: 'Back\bspace',
+            },
+            {
+                actual: '"Form\\ffeed"',
+                expected: 'Form\ffeed',
+            },
+            {
+                actual: '"Carriage\\rreturn"',
+                expected: 'Carriage\rreturn',
+            },
+            {
+                actual: '"Unknown \\x escape"',
+                expected: 'Unknown \\x escape',
+            },
+        ])('parses $actual', ({ actual, expected }) => {
+            expect(ReasonUtils.parseValue(actual)).toBe(expected);
+        });
+    });
+
+    describe('unescape', () => {
+        test('keeps a lone trailing backslash', () => {
+            expect(ReasonUtils.unescape('trailing\\')).toBe('trailing\\');
+        });
+
+        test('keeps an incomplete unicode escape', () => {
+            expect(ReasonUtils.unescape('\\u004')).toBe('\\u004');
+            expect(ReasonUtils.unescape('\\uZZZZ')).toBe('\\uZZZZ');
+        });
+
+        test('does not remove inner quotes', () => {
+            expect(ReasonUtils.unescape('a"b"c')).toBe('a"b"c');
+        });
+    });
+});

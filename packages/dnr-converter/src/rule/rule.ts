@@ -519,6 +519,7 @@ export class Rule {
         };
 
         let hasRestrictedContentType = false;
+        let hasReason = false;
 
         for (const modifier of node.modifiers?.children ?? []) {
             const rawName = modifier.name.value;
@@ -579,6 +580,13 @@ export class Rule {
                 case OPTION_NAMES.BADFILTER:
                 case OPTION_NAMES.POPUP:
                     this.enabledModifiers.add(name);
+                    break;
+
+                case OPTION_NAMES.REASON:
+                    // $reason only affects the blocking page and has no DNR
+                    // equivalent, so the converter drops it. It still requires
+                    // $document, like in the MV2 engine.
+                    hasReason = true;
                     break;
 
                 case OPTION_NAMES.STEALTH:
@@ -877,6 +885,12 @@ export class Rule {
         if (this.denyAllowDomains !== null && this.permittedToDomains !== null) {
             throw new SyntaxError(
                 'Modifiers $denyallow and $to cannot be used together',
+            );
+        }
+
+        if (hasReason && !permittedResourceTypesSet.has(ResourceType.MainFrame)) {
+            throw new SyntaxError(
+                '$reason modifier is only allowed with $document modifier',
             );
         }
 

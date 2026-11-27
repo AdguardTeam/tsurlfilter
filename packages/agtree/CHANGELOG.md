@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Added
 
+- Added support for the `$reason` modifier. The parser keeps its value as
+  written, `ReasonUtils` unescapes JSON-style escapes, and the validator
+  accepts the modifier only with a value.
+
 ### Changed
 
 - uBO→ADG conversion now accepts `:contains()` in uBlock HTML filtering

@@ -68,6 +68,19 @@ describe('Rule', () => {
             }).toThrow('Unknown modifier: _whatever');
         });
 
+        it('accepts $reason with $document and ignores it', () => {
+            const [rule] = Rule.createFromText(1, 0, '||example.com^$document,reason="Tracker, ads"');
+
+            expect(rule.isModifierEnabled(OPTION_NAMES.REASON)).toBe(false);
+            expect(rule.isModifierEnabled(OPTION_NAMES.DOCUMENT)).toBe(true);
+        });
+
+        it('rejects $reason without $document', () => {
+            expect(() => {
+                Rule.createFromText(1, 0, '||example.com^$reason="Tracker"');
+            }).toThrow('$reason modifier is only allowed with $document modifier');
+        });
+
         it('rejects an unclosed regexp literal followed by another list item in $domain', () => {
             expect(() => {
                 Rule.createFromText(1, 0, String.raw`||example.org^$domain=~/a\/|example.org`);

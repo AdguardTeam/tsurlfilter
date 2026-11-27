@@ -1,0 +1,14 @@
+adg_os_any|adg_ext_any:
+  name: reason
+  description: |-
+    The `$reason` modifier adds a custom explanation message that the
+    blocking page shows when this rule blocks a document request. The modifier
+    only works together with the `$document` content-type modifier.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#reason-modifier
+  assignable: true
+  negatable: false
+  value_format: |-
+    (?x)
+      ^
+        .+
+      $
