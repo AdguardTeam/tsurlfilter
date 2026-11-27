@@ -51,11 +51,11 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
 - A regexp literal in a following extended CSS pseudo-class no longer extends
   the argument of the previous one, so `:contains(foo):matches-css(color: /red/)`
   and `:matches-css(position: fixed):matches-css(z-index: /\d+/)` tokenize as
-  two separate pseudo-classes. The search for a literal opener stops at the
-  class-blind closing parenthesis of the current argument, so it cannot reach
-  a later pseudo-class and no longer scans the rest of the selector for every
-  pseudo-class. A literal that starts inside the argument may still run past
-  that parenthesis, e.g. `:has-text(/a[)]b/)`.
+  two separate pseudo-classes. The search stops at the right parenthesis that
+  closes the argument, so it cannot reach a later pseudo-class, and it no
+  longer scans the rest of the selector for every pseudo-class. A literal that
+  starts inside the argument may still contain that parenthesis, e.g.
+  `:has-text(/a[)]b/)`.
 - A right parenthesis inside a quoted value no longer closes an extended CSS
   pseudo-class argument early, e.g. `:matches-css(a: "x)y", b: /c/)` keeps
   the whole argument. A quoted value is recognized after a colon, a comma or
@@ -69,9 +69,10 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
   `:contains(/a:"b/), span:contains("c")` and
   `:has(:contains(/label:"open/)):contains("next")` tokenize as separate
   pseudo-classes.
-- A character class of a regexp literal that has no closing square bracket no
-  longer makes the scan run to the end of the selector for every regexp
-  literal opener. Such a literal is rejected as soon as the class opens.
+- A character class of a regexp literal that has no closing square bracket in
+  the rest of the selector no longer makes tokenization of a long selector
+  quadratic: such a literal is rejected as soon as the class opens instead of
+  scanning the rest of the selector for every opener.
 
 ### Security
 
