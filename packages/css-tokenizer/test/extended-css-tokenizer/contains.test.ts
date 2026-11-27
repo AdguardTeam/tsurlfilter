@@ -307,8 +307,8 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             expectedArgument: "a: 'x)y', b: 'z)w'",
         },
         {
-            // a quoted value that contains the character class parenthesis does not
-            // hide the right parenthesis of the following `property: value` part
+            // a regexp with a class parenthesis and a quoted value with its own
+            // parenthesis keep the whole argument
             actual: 'div:matches-css(a: /c[)]d/, e: "f)g")',
             expectedArgument: 'a: /c[)]d/, e: "f)g"',
         },
@@ -328,6 +328,30 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             // the same for a quote inside a regexp literal of a nested pseudo-class
             actual: 'div:has(:contains(/label:"open/)):contains("next")',
             expectedArgument: ':contains(/label:"open/)',
+        },
+        {
+            // an unclosed quote must not pair with the opening quote of an
+            // attribute selector in the following selector
+            actual: "div:contains(blockId: 'R-A), div[class*=' ']",
+            expectedArgument: "blockId: 'R-A",
+        },
+        {
+            // an unclosed quote inside a regexp literal must not pair with a quote
+            // inside the following pseudo-class even when its value starts with a
+            // space
+            actual: 'div:contains(/a:"b/), span:contains(" c")',
+            expectedArgument: '/a:"b/',
+        },
+        {
+            // an unclosed quote must not pair with the opening quote of an
+            // attribute value that starts with a right parenthesis
+            actual: "div:contains(blockId: 'R-A), div[class*=')']",
+            expectedArgument: "blockId: 'R-A",
+        },
+        {
+            // the same for a quote inside a regexp literal of a nested pseudo-class
+            actual: "div:has(> script:contains(blockId: 'R-A)) + div[class*=' ']",
+            expectedArgument: "> script:contains(blockId: 'R-A)",
         },
     ])("should close the $actual pseudo-class after '$expectedArgument'", ({ actual, expectedArgument }) => {
         expect(collectFunctionArguments(actual)[0]).toBe(expectedArgument);
@@ -364,6 +388,18 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             // the same for a regexp literal of a nested pseudo-class
             actual: 'div:has(:contains(/label:"open/)):contains("next")',
             expected: [':contains(/label:"open/)', '"next"'],
+        },
+        {
+            // a quote inside a regexp literal must not pair with a quote of the
+            // following pseudo-class when its value starts with a space
+            actual: 'div:contains(/a:"b/), span:contains(" c")',
+            expected: ['/a:"b/', '" c"'],
+        },
+        {
+            // an unclosed quote must not pair with a quote of the following
+            // pseudo-class after a combinator
+            actual: 'div:contains(foo:"bar) + span:contains("ok")',
+            expected: ['foo:"bar', '"ok"'],
         },
         {
             actual: 'div:matches-attr(data-x="a)b"):matches-css(a: /c/)',
