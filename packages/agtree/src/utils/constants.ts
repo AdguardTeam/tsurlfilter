@@ -128,6 +128,21 @@ export const SMALL_LETTERS = new Set([
     SMALL_LETTER_Z,
 ]);
 
+/**
+ * Set of JavaScript regular expression flag letters, which may follow the
+ * closing delimiter of a regexp literal, e.g. the `i` in `/example/i`.
+ */
+export const REGEXP_FLAGS = new Set([
+    SMALL_LETTER_D,
+    SMALL_LETTER_G,
+    SMALL_LETTER_I,
+    SMALL_LETTER_M,
+    SMALL_LETTER_S,
+    SMALL_LETTER_U,
+    SMALL_LETTER_V,
+    SMALL_LETTER_Y,
+]);
+
 // Capital letters
 export const CAPITAL_LETTER_A = 'A';
 export const CAPITAL_LETTER_B = 'B';
@@ -308,3 +323,9 @@ export const NULL = 0;
 export const UINT8_MAX = 255;
 export const UINT16_MAX = 65535;
 export const UINT32_MAX = 4294967295;
+
+/**
+ * Error message for a regexp literal without a closing delimiter that is
+ * followed by another list item.
+ */
+export const UNCLOSED_REGEXP_LITERAL_ERROR = 'Unclosed regexp literal, no closing delimiter found';

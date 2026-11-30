@@ -12,6 +12,7 @@
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { REGION_DOMAINS } from '../../errors/capacity-overflow-error';
 import { TokenType } from '../../tokenizer/token-types';
+import { REGEXP_FLAGS, UNCLOSED_REGEXP_LITERAL_ERROR } from '../../utils/constants';
 import type { ParserContext } from '../context';
 import {
     CTX_STATUS_HARD_CAP,
@@ -79,6 +80,10 @@ export class DomainListParser implements StructuralParser {
             let parenDepth = 0;
             let braceDepth = 0;
             let inRegex = false;
+            // A real separator seen while the item is still inside its regexp
+            // literal means that the literal is unclosed if no closing
+            // delimiter is found before the end of the value.
+            let hasUnescapedSeparator = false;
 
             // Check if this item is a regex domain. A negated regex domain
             // starts with `~`, so skip the exception marker and whitespace
@@ -117,11 +122,23 @@ export class DomainListParser implements StructuralParser {
                         braceDepth += 1;
                     } else if (t === TokenType.CloseBrace) {
                         braceDepth -= 1;
+                    } else if (t === separatorType && bracketDepth === 0 && parenDepth === 0 && braceDepth === 0) {
+                        // A real separator inside the literal. If no closing
+                        // delimiter follows, the list is invalid rather than
+                        // silently losing the rest of the items.
+                        hasUnescapedSeparator = true;
                     } else if (t === TokenType.Slash && bracketDepth === 0 && parenDepth === 0 && braceDepth === 0) {
-                        // Closing slash at depth 0 - end of regex
-                        itemEndTi += 1;
-                        inRegex = false;
-                        continue;
+                        // The closing delimiter is valid only when the
+                        // separator or the end of the value follows it,
+                        // optionally after a regexp flag suffix, e.g. the `i`
+                        // in `/example/i`.
+                        const afterFlagsTi = DomainListParser.skipRegexpFlags(ctx, itemEndTi + 1, endTi);
+
+                        if (afterFlagsTi >= endTi || types[afterFlagsTi] === separatorType) {
+                            itemEndTi = afterFlagsTi;
+                            inRegex = false;
+                            continue;
+                        }
                     }
 
                     // Inside regex at depth > 0, skip separator tokens
@@ -136,6 +153,18 @@ export class DomainListParser implements StructuralParser {
                 }
 
                 itemEndTi += 1;
+            }
+
+            // A regexp literal without a closing delimiter is valid only as
+            // the last item, e.g. `example.org|/a\/`. If a real separator
+            // follows the item, the parser would silently drop the rest of
+            // the list, so the list is syntactically invalid.
+            if (inRegex && hasUnescapedSeparator) {
+                throw new AdblockSyntaxError(
+                    UNCLOSED_REGEXP_LITERAL_ERROR,
+                    tokenStart(ctx, regexStartTi),
+                    ctx.ends[endTi - 1],
+                );
             }
 
             // Trim trailing whitespace from item
@@ -222,5 +251,33 @@ export class DomainListParser implements StructuralParser {
 
         // Check for leading separator (caught by empty first item)
         ctx.data[CR_DOMAIN_COUNT] = domainCount;
+    }
+
+    /**
+     * Skips the regular expression flags that may follow the closing delimiter
+     * of a regexp literal, e.g. the `i` in `/example/i`, together with any
+     * trailing whitespace.
+     *
+     * Only the JavaScript flags are accepted, so an arbitrary letter after the
+     * delimiter, e.g. the `x` in `/a/x`, does not close the literal.
+     *
+     * @param ctx Parser context.
+     * @param ti Token index right after the closing delimiter.
+     * @param endTi End token index (exclusive).
+     *
+     * @returns Token index of the first token after the flag suffix.
+     */
+    private static skipRegexpFlags(ctx: ParserContext, ti: number, endTi: number): number {
+        let flagEndTi = skipWs(ctx, ti, endTi);
+
+        while (
+            flagEndTi < endTi
+            && ctx.types[flagEndTi] === TokenType.Letter
+            && REGEXP_FLAGS.has(ctx.source[tokenStart(ctx, flagEndTi)])
+        ) {
+            flagEndTi += 1;
+        }
+
+        return skipWs(ctx, flagEndTi, endTi);
     }
 }
