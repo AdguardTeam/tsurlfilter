@@ -159,6 +159,19 @@ describe('FilterConverter', () => {
             expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
         });
 
+        it.each([
+            '||example.org^$domain=~*.example.com',
+            '||example.org^$denyallow=*.example.com',
+        ])('reports a wildcard that is not a top-level-domain wildcard: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(RuleScanError);
+            expect(errors[0].message).toContain('Wildcards are only supported for top-level domains');
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
         it('still converts a plain domain value', async () => {
             const filter = createFilter(['||example.org^$domain=example.com']);
             const [{ ruleset, errors }] = await converter.convert([filter]);

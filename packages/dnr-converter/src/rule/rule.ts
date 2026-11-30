@@ -16,7 +16,7 @@ import {
 import { RuleConverter } from '@adguard/agtree/converter';
 import { RuleGenerator } from '@adguard/agtree/generator';
 
-import { MASK_REGEX_RULE } from '../constants';
+import { MASK_ANY_CHARACTER, MASK_REGEX_RULE } from '../constants';
 import { type RequestMethod, ResourceType } from '../declarative-rule/rule-condition';
 import { getErrorMessage } from '../utils/error';
 import {
@@ -1036,6 +1036,14 @@ export class Rule {
      * rule with an invalid `$to` value (a negated one applies on every site)
      * while MV3 reports it.
      *
+     * A value whose wildcard is not a top-level-domain wildcard is rejected
+     * for all three modifiers as well, mirroring `DomainModifier` in MV2.
+     * DNR cannot represent such a value, and MV3 would otherwise drop it
+     * silently: a dropped negated `$domain` or `$denyallow` value widens the
+     * rule, while a dropped permitted value loses a restriction. `$denyallow`
+     * is even stricter in MV2, and `$to` is checked for consistency although
+     * MV2's `ToModifier` does not validate it.
+     *
      * @param value Raw `$domain` / `$to` / `$denyallow` modifier value.
      *
      * @returns Permitted and restricted domain lists.
@@ -1065,6 +1073,13 @@ export class Rule {
                 // restriction and turn the rule on for every site.
                 if (domain.startsWith(MASK_REGEX_RULE)) {
                     throw new SyntaxError(`Invalid regular expression as domain pattern: "${domain}"`);
+                }
+
+                // A wildcard is only representable as a trailing TLD wildcard
+                // (e.g. `example.*`); any other placement is rejected like MV2
+                // does, instead of being silently dropped later.
+                if (domain.includes(MASK_ANY_CHARACTER) && !domain.endsWith(MASK_ANY_CHARACTER)) {
+                    throw new SyntaxError(`Wildcards are only supported for top-level domains: "${domain}"`);
                 }
             } else {
                 try {

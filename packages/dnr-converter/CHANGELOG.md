@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `$domain`, `$to` or `$denyallow` value with a wildcard that is not a
+  top-level-domain wildcard, e.g. `$domain=~*.example.com` or
+  `$denyallow=*.example.com`, is now a conversion error instead of a dropped
+  domain condition that could make the rule apply wider than written.
 - Rules with an unclosed regexp literal that is followed by another list
   item in a `$domain`, `$denyallow` or `$to` value are now rejected during
   parsing instead of producing an invalid DNR domain, e.g.

@@ -96,6 +96,37 @@ describe('Rule', () => {
         });
 
         it.each([
+            '||example.org^$domain=~*.example.com',
+            '||example.org^$domain=*.example.com',
+            '||example.org^$domain=example.com|*.example.com',
+            '||example.org^$domain=foo.*.bar',
+            '||example.org^$denyallow=*.example.com',
+            '||example.org^$to=*.example.com',
+        ])('rejects a wildcard that is not a top-level-domain wildcard: %s', (text) => {
+            expect(() => {
+                Rule.createFromText(1, 0, text);
+            }).toThrow('Wildcards are only supported for top-level domains');
+        });
+
+        it('accepts a top-level-domain wildcard in permitted $domain', () => {
+            const [rule] = Rule.createFromText(1, 0, '||example.org^$domain=example.*');
+
+            expect(rule.permittedDomains).toEqual(['example.*']);
+        });
+
+        it('accepts a top-level-domain wildcard in restricted $domain', () => {
+            const [rule] = Rule.createFromText(1, 0, '||example.org^$domain=~example.*');
+
+            expect(rule.restrictedDomains).toEqual(['example.*']);
+        });
+
+        it('accepts a top-level-domain wildcard in $denyallow', () => {
+            const [rule] = Rule.createFromText(1, 0, '||example.org^$denyallow=example.*');
+
+            expect(rule.denyAllowDomains).toEqual(['example.*']);
+        });
+
+        it.each([
             [String.raw`||example.org^$domain=/a\\/`, String.raw`/a\\/`],
             [String.raw`||example.org^$domain=/^example\.org$/`, String.raw`/^example\.org$/`],
             ['||example.org^$domain=example.com', 'example.com'],

@@ -1275,7 +1275,9 @@ describe('RuleConverter', () => {
             expect(condition.excludedInitiatorDomains?.some((d) => d.includes('/'))).toBe(false);
         });
 
-        it('skips non-TLD wildcard domains that DNR cannot represent', () => {
+        it('skips non-TLD wildcard domains of a hand-built rule, which parsing already rejects', () => {
+            // `Rule.createFromText()` now rejects such a value, so the skip only
+            // guards a hand-built `Rule` object; DNR cannot represent it anyway.
             const rule = createRuleMock({
                 permittedDomains: ['example.com', 'foo.*.bar'],
             });
@@ -1738,7 +1740,9 @@ describe('RuleConverter', () => {
         });
 
         it('does not add a rule when an unrepresentable $denyallow is set', async () => {
-            const rules = await convert('*$document,denyallow=*.example.com,domain=example.com');
+            // A non-TLD wildcard is already rejected by `Rule.createFromText()`;
+            // a regexp is another unrepresentable value that parsing accepts.
+            const rules = await convert('*$document,denyallow=/foo/,domain=example.com');
 
             expect(rules).toHaveLength(1);
         });
