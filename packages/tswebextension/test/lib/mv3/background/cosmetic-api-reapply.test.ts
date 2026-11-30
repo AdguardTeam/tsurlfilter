@@ -57,7 +57,9 @@ vi.mock('../../../../src/lib/mv3/background/scripting-api', () => ({
 }));
 
 vi.mock('../../../../src/lib/common/utils/create-frame-match-query', () => ({
-    createFrameMatchQuery: (): Record<string, unknown> => ({}),
+    createFrameMatchQuery: (): Record<string, unknown> => ({
+        frameRule: tabsApiMock.getTabContext()?.mainFrameRule ?? null,
+    }),
 }));
 
 describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
