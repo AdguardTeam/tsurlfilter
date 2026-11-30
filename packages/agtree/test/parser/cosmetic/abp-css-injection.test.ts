@@ -8,6 +8,24 @@ import { SYNTAX_ABP } from '../../../src/utils/syntax-flags';
 
 const parser = new RuleParserPipeline();
 
+/**
+ * Assert that a rule parses as an ABP CSS injection rule with the
+ * `color:red` declaration.
+ *
+ * @param rule Rule string to parse.
+ */
+function expectCssInjection(rule: string): void {
+    const ast = parser.parse(rule) as CssInjectionRule;
+
+    expect(ast.type).toBe('CssInjectionRule');
+    expect(ast.syntax).toBe(SYNTAX_ABP);
+    expect(ast.body.declarationList).toMatchObject({
+        type: 'Raw',
+        value: 'color:red',
+        kind: ValueKind.CssDeclaration,
+    });
+}
+
 describe('ABP CSS injection detection with brackets in quoted strings', () => {
     describe('brackets inside quoted attribute values', () => {
         test.each([
@@ -17,29 +35,13 @@ describe('ABP CSS injection detection with brackets in quoted strings', () => {
             "##div[data-v=']'] {color:red}",
             '##div[data-v="a\\"[b"] {color:red}',
         ])('%s → CSS injection', (rule) => {
-            const ast = parser.parse(rule) as CssInjectionRule;
-
-            expect(ast.type).toBe('CssInjectionRule');
-            expect(ast.syntax).toBe(SYNTAX_ABP);
-            expect(ast.body.declarationList).toMatchObject({
-                type: 'Raw',
-                value: 'color:red',
-                kind: ValueKind.CssDeclaration,
-            });
+            expectCssInjection(rule);
         });
     });
 
     describe('brace inside a quoted attribute value', () => {
         test('brace in a quoted value does not open the declaration block', () => {
-            const ast = parser.parse('##div[data-v="{"] {color:red}') as CssInjectionRule;
-
-            expect(ast.type).toBe('CssInjectionRule');
-            expect(ast.syntax).toBe(SYNTAX_ABP);
-            expect(ast.body.declarationList).toMatchObject({
-                type: 'Raw',
-                value: 'color:red',
-                kind: ValueKind.CssDeclaration,
-            });
+            expectCssInjection('##div[data-v="{"] {color:red}');
         });
 
         test.each([
@@ -55,15 +57,7 @@ describe('ABP CSS injection detection with brackets in quoted strings', () => {
 
     describe('quotes outside attribute selectors', () => {
         test("##div:has-text(It's) {color:red} → CSS injection", () => {
-            const ast = parser.parse("##div:has-text(It's) {color:red}") as CssInjectionRule;
-
-            expect(ast.type).toBe('CssInjectionRule');
-            expect(ast.syntax).toBe(SYNTAX_ABP);
-            expect(ast.body.declarationList).toMatchObject({
-                type: 'Raw',
-                value: 'color:red',
-                kind: ValueKind.CssDeclaration,
-            });
+            expectCssInjection("##div:has-text(It's) {color:red}");
         });
 
         test('a quote pair must not hide the real declaration brace', () => {
@@ -81,15 +75,7 @@ describe('ABP CSS injection detection with brackets in quoted strings', () => {
 
     describe('control cases', () => {
         test('plain quoted attribute value still parses as CSS injection', () => {
-            const ast = parser.parse('##div[data-v="x"] {color:red}') as CssInjectionRule;
-
-            expect(ast.type).toBe('CssInjectionRule');
-            expect(ast.syntax).toBe(SYNTAX_ABP);
-            expect(ast.body.declarationList).toMatchObject({
-                type: 'Raw',
-                value: 'color:red',
-                kind: ValueKind.CssDeclaration,
-            });
+            expectCssInjection('##div[data-v="x"] {color:red}');
         });
     });
 });
