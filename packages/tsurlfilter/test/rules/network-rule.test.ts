@@ -99,6 +99,9 @@ describe('NetworkRule constructor', () => {
         expect(
             createNetworkRule(String.raw`||example.org^$document,reason="C:\\"`, 0).getReason(),
         ).toBe('C:\\');
+        expect(
+            createNetworkRule(String.raw`||example.org^$document,reason='Don\'t track'`, 0).getReason(),
+        ).toBe("Don't track");
     });
 
     it('keeps $reason passive', () => {

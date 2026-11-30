@@ -79,8 +79,9 @@ export class ReasonUtils {
     /**
      * Unescapes JSON-style escape sequences in a string.
      *
-     * Supported sequences are `\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`,
-     * `\t` and `\uXXXX`. An unknown or incomplete sequence is kept as written.
+     * Supported sequences are `\"`, `\'`, `\\`, `\/`, `\b`, `\f`, `\n`,
+     * `\r`, `\t` and `\uXXXX`. An unknown or incomplete sequence is kept as
+     * written.
      *
      * @param value String to unescape.
      *
@@ -101,6 +102,7 @@ export class ReasonUtils {
 
             switch (nextChar) {
                 case DOUBLE_QUOTE:
+                case SINGLE_QUOTE:
                 case BACKSLASH:
                 case '/':
                     result += nextChar;

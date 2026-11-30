@@ -34,6 +34,10 @@ describe('Reason utils', () => {
                 expected: 'Tracker, ads',
             },
             {
+                actual: "'Don\\'t track'",
+                expected: "Don't track",
+            },
+            {
                 actual: "'Tracker'",
                 expected: 'Tracker',
             },
@@ -95,6 +99,10 @@ describe('Reason utils', () => {
 
         test('does not remove inner quotes', () => {
             expect(ReasonUtils.unescape('a"b"c')).toBe('a"b"c');
+        });
+
+        test('unescapes an escaped single quote', () => {
+            expect(ReasonUtils.unescape("Don\\'t")).toBe("Don't");
         });
     });
 });
