@@ -26,6 +26,8 @@ type WebNavigationFrame = {
  * report a non-zero `frameId` while prerendering and become frame 0 on
  * activation, and `getFrame` validates a provided `frameId` against the
  * document's current frame ID, so the frame ID must not be passed along.
+ * Without a `documentId` (and a `frameId`) Chrome rejects the call, so the
+ * document ID is required here.
  */
 type GetFrameDetails = {
     /**
@@ -36,7 +38,7 @@ type GetFrameDetails = {
     /**
      * The UUID of the document (Chrome 106+).
      */
-    documentId?: string;
+    documentId: string;
 };
 
 /**

@@ -1,8 +1,6 @@
 import { getDomain } from 'tldts';
 import type browser from 'webextension-polyfill';
 
-import { NetworkRuleOption } from '@adguard/tsurlfilter';
-
 import { isCollectStatsEnabledForDocument } from '../../common/collect-hit-stats';
 import { MAIN_FRAME_ID } from '../../common/constants';
 import { type CookieRule } from '../../common/content-script/cookie-controller';
@@ -25,6 +23,7 @@ import { isEmptySrcFrame } from '../../common/utils/is-empty-src-frame';
 import { logger } from '../../common/utils/logger';
 import { nanoid } from '../../common/utils/nanoid';
 import { getRuleTextsByIndex } from '../../common/utils/rule-text-provider';
+import { toCookieRule } from '../../common/utils/to-cookie-rule';
 import { type TabsApi } from '../tabs/tabs-api';
 
 import { type TsWebExtension } from './app';
@@ -360,18 +359,7 @@ export class MessagesApi {
             await this.getFrameMatchQueryOptions(tabId, sender),
         );
 
-        data.cookieRules = cookieRules.map((rule) => ({
-            ruleIndex: rule.getIndex(),
-            match: rule.getAdvancedModifierValue(),
-            isThirdParty: rule.isOptionEnabled(NetworkRuleOption.ThirdParty),
-            filterId: rule.getFilterListId(),
-            isAllowlist: rule.isAllowlist(),
-            isImportant: rule.isOptionEnabled(NetworkRuleOption.Important),
-            isDocumentLevel: rule.isDocumentLevelAllowlistRule(),
-            isCsp: rule.isOptionEnabled(NetworkRuleOption.Csp),
-            isCookie: rule.isOptionEnabled(NetworkRuleOption.Cookie),
-            advancedModifier: rule.getAdvancedModifierValue(),
-        }));
+        data.cookieRules = cookieRules.map(toCookieRule);
 
         return data;
     }
