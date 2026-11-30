@@ -10,7 +10,7 @@ high-level extension APIs (`adguard-api`, `adguard-api-mv3`).
 
 ## Technical Context
 
-- **Language/Version**: TypeScript, Node.js ≥ 22.23.5
+- **Language/Version**: TypeScript, Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`
 - **Package Manager**: pnpm v10.33.4 with workspaces and
   [catalogs](https://pnpm.io/catalogs) (`pnpm-workspace.yaml`)
 - **Orchestration**: Lerna 8 (independent versioning) + Nx (cacheable builds)

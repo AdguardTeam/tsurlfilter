@@ -39,7 +39,8 @@ You can install the library using
 - [PNPM][pnpm-pkg-manager-url]: `pnpm add @adguard/agtree`
 
 > [!IMPORTANT]
-> AGTree is an ESM-only package and requires Node.js version 22.23.5 or higher.
+> AGTree is an ESM-only package and requires Node.js 22.23.5+, 24.22.1+, or
+> 26.12.1+.
 
 [yarn-pkg-manager-url]: https://yarnpkg.com/en/docs/install
 [npm-pkg-manager-url]: https://www.npmjs.com/get-npm
