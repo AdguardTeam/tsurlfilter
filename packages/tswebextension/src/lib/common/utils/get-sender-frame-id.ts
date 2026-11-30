@@ -1,7 +1,6 @@
 import type browser from 'webextension-polyfill';
 
 import { MAIN_FRAME_ID } from '../constants';
-import { type ContentScriptMessageSender } from '../interfaces';
 
 /**
  * Returns the frame ID of a content-script message sender.
@@ -13,6 +12,6 @@ import { type ContentScriptMessageSender } from '../interfaces';
  *
  * @returns Frame ID of the sender.
  */
-export function getSenderFrameId(sender: browser.Runtime.MessageSender | ContentScriptMessageSender): number {
+export function getSenderFrameId(sender: browser.Runtime.MessageSender): number {
     return sender.frameId || MAIN_FRAME_ID;
 }

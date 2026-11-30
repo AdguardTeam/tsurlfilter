@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type NetworkRule, RequestType } from '@adguard/tsurlfilter';
 
-import { MessageSenderFrameType } from '../../../../src/lib/common/interfaces';
+import { FrameType } from '../../../../src/lib/common/interfaces';
 import { createFrameMatchQuery } from '../../../../src/lib/common/utils/create-frame-match-query';
 import { type TabContext as TabContextMV3 } from '../../../../src/lib/mv3/tabs/tab-context';
 
@@ -52,7 +52,7 @@ describe('createFrameMatchQuery', () => {
                 1234,
                 tabContext,
                 {
-                    frameType: MessageSenderFrameType.OutermostFrame,
+                    frameType: FrameType.OutermostFrame,
                     matchFrameRule,
                 },
             );
@@ -77,7 +77,7 @@ describe('createFrameMatchQuery', () => {
                 0,
                 tabContext,
                 {
-                    frameType: MessageSenderFrameType.OutermostFrame,
+                    frameType: FrameType.OutermostFrame,
                     matchFrameRule,
                 },
             );
@@ -94,7 +94,7 @@ describe('createFrameMatchQuery', () => {
                 0,
                 tabContext,
                 {
-                    frameType: MessageSenderFrameType.OutermostFrame,
+                    frameType: FrameType.OutermostFrame,
                     matchFrameRule: () => null,
                 },
             );
@@ -132,7 +132,7 @@ describe('createFrameMatchQuery', () => {
                 1234,
                 tabContext,
                 {
-                    frameType: MessageSenderFrameType.SubFrame,
+                    frameType: FrameType.SubFrame,
                     matchFrameRule: () => ALLOWLIST_RULE,
                 },
             );

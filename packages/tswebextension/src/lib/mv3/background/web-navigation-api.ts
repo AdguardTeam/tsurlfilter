@@ -4,7 +4,7 @@
 type WebNavigationFrame = {
     /**
      * The type of the frame: `outermost_frame`, `fenced_frame` or
-     * `sub_frame` (Chrome 109+).
+     * `sub_frame` (Chrome 106+).
      */
     frameType?: string;
 
@@ -21,6 +21,11 @@ type WebNavigationFrame = {
 
 /**
  * Frame locator accepted by `webNavigation.getFrame`.
+ *
+ * `documentId` alone identifies the document: a prerendered main frame can
+ * report a non-zero `frameId` while prerendering and become frame 0 on
+ * activation, and `getFrame` validates a provided `frameId` against the
+ * document's current frame ID, so the frame ID must not be passed along.
  */
 type GetFrameDetails = {
     /**
@@ -29,13 +34,7 @@ type GetFrameDetails = {
     tabId: number;
 
     /**
-     * The ID of the frame in the given tab.
-     */
-    frameId?: number;
-
-    /**
-     * The UUID of the document. If provided, `tabId` and `frameId` are
-     * validated to match the document found by this ID (Chrome 106+).
+     * The UUID of the document (Chrome 106+).
      */
     documentId?: string;
 };
@@ -52,21 +51,15 @@ export class WebNavigationApi {
     /**
      * Retrieves information about the given frame.
      *
-     * @param details Frame locator: the tab ID with either the frame ID or
-     * the document ID, or both.
+     * @param details Frame locator: the tab ID with the document ID.
      *
-     * @returns Frame information, or undefined when the frame is unknown.
+     * @returns Frame information, or null when the frame is unknown.
      */
     public static async getFrame(
         details: GetFrameDetails,
-    ): Promise<WebNavigationFrame | undefined> {
+    ): Promise<WebNavigationFrame | null> {
         const getFrame = chrome.webNavigation.getFrame as unknown as
-            | ((frameDetails: GetFrameDetails) => Promise<WebNavigationFrame | undefined>)
-            | undefined;
-
-        if (!getFrame) {
-            return undefined;
-        }
+            (frameDetails: GetFrameDetails) => Promise<WebNavigationFrame | null>;
 
         return getFrame(details);
     }

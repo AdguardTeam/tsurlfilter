@@ -8,7 +8,7 @@ import { MAIN_FRAME_ID } from '../../common/constants';
 import { type CookieRule } from '../../common/content-script/cookie-controller';
 import { type ContentScriptCosmeticData } from '../../common/cosmetic-api';
 import { defaultFilteringLog, FilteringEventType, type FilteringLog } from '../../common/filtering-log';
-import { type ContentScriptMessageSender, MessageSenderFrameType } from '../../common/interfaces';
+import { FrameType } from '../../common/interfaces';
 import {
     getAssistantCreateRulePayloadValidator,
     getCookieRulesPayloadValidator,
@@ -190,9 +190,9 @@ export class MessagesApi {
     // eslint-disable-next-line class-methods-use-this
     private async getFrameMatchQueryOptions(
         tabId: number,
-        sender: ContentScriptMessageSender,
+        sender: browser.Runtime.MessageSender,
     ): Promise<CreateFrameMatchQueryOptions | undefined> {
-        const { documentId, frameId } = sender;
+        const { documentId } = sender;
 
         if (!documentId) {
             return undefined;
@@ -201,9 +201,12 @@ export class MessagesApi {
         let frameType: string | undefined;
 
         try {
+            // The document ID alone identifies the document: a prerendered
+            // main frame can report a non-zero frame ID while prerendering
+            // and become frame 0 on activation, and `getFrame` validates a
+            // provided frame ID against the document's current frame ID.
             const frame = await WebNavigationApi.getFrame({
                 tabId,
-                frameId,
                 documentId,
             });
 
@@ -213,12 +216,12 @@ export class MessagesApi {
             return undefined;
         }
 
-        if (frameType !== MessageSenderFrameType.OutermostFrame) {
+        if (frameType !== FrameType.OutermostFrame) {
             return undefined;
         }
 
         return {
-            frameType: MessageSenderFrameType.OutermostFrame,
+            frameType: FrameType.OutermostFrame,
             matchFrameRule: (frameUrl) => DocumentApi.matchFrame(frameUrl),
         };
     }
@@ -232,7 +235,7 @@ export class MessagesApi {
      * @returns Content script data for applying cosmetic rules or null if no data.
      */
     private async handleGetCosmeticData(
-        sender: ContentScriptMessageSender,
+        sender: browser.Runtime.MessageSender,
         payload?: unknown,
     ): Promise<ContentScriptCosmeticData | undefined> {
         logger.trace('[tsweb.MessagesApi.handleGetCosmeticData]: received call: ', payload);
@@ -309,7 +312,7 @@ export class MessagesApi {
      * @returns Cookie rules data.
      */
     private async getCookieRules(
-        sender: ContentScriptMessageSender,
+        sender: browser.Runtime.MessageSender,
         payload?: unknown,
     ): Promise<ContentScriptCookieRulesData | undefined> {
         logger.trace('[tsweb.MessagesApi.getCookieRules]: received call: ', payload);
@@ -382,7 +385,7 @@ export class MessagesApi {
      * @returns True if stats was saved.
      */
     private async handleSaveCssHitsStats(
-        sender: ContentScriptMessageSender,
+        sender: browser.Runtime.MessageSender,
         // TODO add payload type
         payload?: any,
     ): Promise<boolean> {
@@ -404,7 +407,7 @@ export class MessagesApi {
 
         const options = await this.getFrameMatchQueryOptions(tabId, sender);
 
-        if (options?.frameType === MessageSenderFrameType.OutermostFrame) {
+        if (options?.frameType === FrameType.OutermostFrame) {
             // A prerendered main document is not the tab context main frame
             // yet: the tab context still describes the previous page.
             // Attribute the hits of such a document to its own URL.

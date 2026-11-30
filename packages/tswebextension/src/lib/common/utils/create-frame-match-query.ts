@@ -4,7 +4,7 @@ import { type TabContext as TabContextMV2 } from '../../mv2/background/tabs/tab-
 import { isLocalFrame } from '../../mv2/background/utils/is-local-frame';
 import { type TabContext as TabContextMV3 } from '../../mv3/tabs/tab-context';
 import { MAIN_FRAME_ID } from '../constants';
-import { type MatchQuery, MessageSenderFrameType } from '../interfaces';
+import { FrameType, type MatchQuery } from '../interfaces';
 
 /**
  * Extra context about the content-script sender of a document-level query.
@@ -19,7 +19,7 @@ export type CreateFrameMatchQueryOptions = {
      * Frame type of the content-script sender, resolved from the
      * `webNavigation` API.
      */
-    frameType: MessageSenderFrameType;
+    frameType: FrameType;
 
     /**
      * Resolves the document-level rule for a frame URL, e.g.
@@ -70,7 +70,7 @@ export function createFrameMatchQuery(
     // active main document it returns the same rule the tab context holds,
     // and it does not rely on navigation events re-firing when a prerendered
     // document is activated, which Chrome does not guarantee.
-    if (options?.frameType === MessageSenderFrameType.OutermostFrame) {
+    if (options?.frameType === FrameType.OutermostFrame) {
         return {
             requestUrl: frameUrl,
             frameUrl,

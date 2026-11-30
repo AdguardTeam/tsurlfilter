@@ -1,5 +1,3 @@
-import type browser from 'webextension-polyfill';
-
 import { type HTTPMethod, type NetworkRule, type RequestType } from '@adguard/tsurlfilter';
 
 /**
@@ -27,9 +25,12 @@ export enum DocumentLifecycle {
  * Frame type of a frame, as reported by the `webNavigation` API
  * (`FrameType` in Chrome, see `extensionTypes.FrameType`).
  *
+ * Note that `Runtime.MessageSender` has no frame type field; the frame type
+ * of a content-script sender is resolved from `webNavigation.getFrame`.
+ *
  * @see {@link https://developer.chrome.com/docs/extensions/reference/api/webNavigation}
  */
-export enum MessageSenderFrameType {
+export enum FrameType {
     /**
      * The top-level frame of a document tree. A tab can host two document
      * trees while a page is prerendering: the active one and the prerendered
@@ -47,26 +48,6 @@ export enum MessageSenderFrameType {
      */
     FencedFrame = 'fenced_frame',
 }
-
-/**
- * Sender of a content-script message.
- *
- * Extends the webextension-polyfill typing with the Chrome-specific
- * `Runtime.MessageSender.documentLifecycle` field missing from
- * `@types/webextension-polyfill` (Chrome 106+). The field is absent in
- * browsers that do not support it, so every use must treat it as optional.
- *
- * Note that `Runtime.MessageSender` has no frame type field; the frame type
- * of a sender is resolved from `webNavigation.getFrame` when needed.
- *
- * @see {@link https://developer.chrome.com/docs/extensions/reference/api/runtime#type-MessageSender}
- */
-export type ContentScriptMessageSender = browser.Runtime.MessageSender & {
-    /**
-     * The lifecycle state of the document that sent the message.
-     */
-    documentLifecycle?: DocumentLifecycle;
-};
 
 /**
  * Firefox-specific frame ancestor info from webRequest.onBeforeRequest.
