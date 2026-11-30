@@ -302,6 +302,17 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             expectedArgument: 'data-x="a)b"',
         },
         {
+            // a quoted value followed by a right square bracket keeps the whole
+            // argument
+            actual: 'div:contains(a[href*=")"])',
+            expectedArgument: 'a[href*=")"]',
+        },
+        {
+            // the same for an attribute selector in a `has-text` argument
+            actual: 'div:has-text([x="a)b"])',
+            expectedArgument: '[x="a)b"]',
+        },
+        {
             // a quoted value may end with a colon, a comma or an equals sign, which
             // also start a quoted value
             actual: 'div:matches-css(a: "x):")',

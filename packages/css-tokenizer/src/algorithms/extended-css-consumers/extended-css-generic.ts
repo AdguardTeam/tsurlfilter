@@ -246,13 +246,74 @@ const isFunctionArgumentStart = (context: TokenizerContext, index: number): bool
 };
 
 /**
- * Finds the closing quote of a quoted value that opens at the given index.
+ * Finds the first unescaped quote that matches the opening quote.
  *
  * Escapes are read in pairs, so a quote preceded by an odd number of reverse solidi is
- * plain text. The value is complete when a comma, a semicolon, a right parenthesis, a
- * right square bracket or the end of the source follows its closing quote, possibly
- * after whitespace. Such a value belongs to a following part of the selector, e.g. the
- * attribute value in `div[class*=' ']` or the argument in `span:contains("c")`.
+ * plain text and does not close the value.
+ *
+ * @param context Reference to the tokenizer context instance.
+ * @param start Index of the opening quote relative to the argument start.
+ * @param limit End of the source range to scan, relative to the argument start.
+ *
+ * @returns Index of the matching quote relative to the argument start, or `-1` if the
+ * source range has none.
+ */
+const findQuoteIndex = (context: TokenizerContext, start: number, limit: number): number => {
+    const quote = context.getRelativeCode(start);
+    let escaped = false;
+
+    for (let index = start + 1; index < limit; index += 1) {
+        const code = context.getRelativeCode(index);
+
+        if (escaped) {
+            escaped = false;
+            continue;
+        }
+
+        if (code === CodePoint.ReverseSolidus) {
+            escaped = true;
+            continue;
+        }
+
+        if (code === quote) {
+            return index;
+        }
+    }
+
+    return -1;
+};
+
+/**
+ * Checks whether a quoted value can end at the given quote.
+ *
+ * The value is complete when a comma, a semicolon, a right parenthesis, a right square
+ * bracket or the end of the source follows its closing quote, possibly after whitespace.
+ * Such a value belongs to a following part of the selector, e.g. the attribute value in
+ * `div[class*=' ']` or the argument in `span:contains("c")`.
+ *
+ * @param context Reference to the tokenizer context instance.
+ * @param index Index of the closing quote relative to the argument start.
+ * @param limit End of the source range to scan, relative to the argument start.
+ *
+ * @returns `true` if the quoted value can end at the quote, `false` otherwise.
+ */
+const isCompleteValueEnd = (context: TokenizerContext, index: number, limit: number): boolean => {
+    let nextIndex = index + 1;
+    while (nextIndex < limit && isWhitespace(context.getRelativeCode(nextIndex) ?? 0)) {
+        nextIndex += 1;
+    }
+
+    const next = nextIndex < limit ? context.getRelativeCode(nextIndex) : undefined;
+
+    return next === undefined
+        || next === CodePoint.Comma
+        || next === CodePoint.SemiColon
+        || next === CodePoint.RightParenthesis
+        || next === CodePoint.RightSquareBracket;
+};
+
+/**
+ * Finds the closing quote of a complete quoted value that opens at the given index.
  *
  * @param context Reference to the tokenizer context instance.
  * @param start Index of the opening quote relative to the argument start.
@@ -262,43 +323,9 @@ const isFunctionArgumentStart = (context: TokenizerContext, index: number): bool
  * quote does not open a complete quoted value.
  */
 const findCompleteValueEnd = (context: TokenizerContext, start: number, limit: number): number => {
-    const quote = context.getRelativeCode(start);
-    let escaped = false;
+    const end = findQuoteIndex(context, start, limit);
 
-    for (let index = start + 1; index < limit; index += 1) {
-        const code = context.getRelativeCode(index);
-
-        if (escaped) {
-            escaped = false;
-            continue;
-        }
-
-        if (code === CodePoint.ReverseSolidus) {
-            escaped = true;
-            continue;
-        }
-
-        if (code === quote) {
-            let nextIndex = index + 1;
-            while (nextIndex < limit && isWhitespace(context.getRelativeCode(nextIndex) ?? 0)) {
-                nextIndex += 1;
-            }
-
-            const next = nextIndex < limit ? context.getRelativeCode(nextIndex) : undefined;
-
-            if (next === undefined
-                || next === CodePoint.Comma
-                || next === CodePoint.SemiColon
-                || next === CodePoint.RightParenthesis
-                || next === CodePoint.RightSquareBracket) {
-                return index;
-            }
-
-            return -1;
-        }
-    }
-
-    return -1;
+    return end >= 0 && isCompleteValueEnd(context, end, limit) ? end : -1;
 };
 
 /**
@@ -306,12 +333,12 @@ const findCompleteValueEnd = (context: TokenizerContext, start: number, limit: n
  *
  * Escapes are read in pairs, so a quote preceded by an odd number of reverse solidi is
  * plain text. The quote ends the value only when the rest of the argument follows it,
- * i.e. a comma, a semicolon or the closing parenthesis, possibly after whitespace.
- * A quote that opens a complete value or a function argument instead belongs to a later
- * part of the selector, e.g. the quote in `div[class*=' ']` in
- * `div:contains(blockId: 'R-A), div[class*=' ']`. It must not pair with the quote of
- * the current value, so a value of a following pseudo-class cannot extend the current
- * argument.
+ * i.e. a comma, a semicolon, a right square bracket, the closing parenthesis or the end
+ * of the source, possibly after whitespace. A quote that opens a complete value or a
+ * function argument instead belongs to a later part of the selector, e.g. the quote
+ * in `div[class*=' ']` in `div:contains(blockId: 'R-A), div[class*=' ']`. It must not
+ * pair with the quote of the current value, so a value of a following pseudo-class
+ * cannot extend the current argument.
  *
  * @param context Reference to the tokenizer context instance.
  * @param start Index of the opening quote relative to the argument start.
@@ -321,51 +348,20 @@ const findCompleteValueEnd = (context: TokenizerContext, start: number, limit: n
  * quote does not open a quoted value that ends inside the argument.
  */
 const findQuoteEnd = (context: TokenizerContext, start: number, limit: number): number => {
-    const quote = context.getRelativeCode(start);
-    let escaped = false;
+    const end = findQuoteIndex(context, start, limit);
 
-    for (let index = start + 1; index < limit; index += 1) {
-        const code = context.getRelativeCode(index);
-
-        if (escaped) {
-            escaped = false;
-            continue;
-        }
-
-        if (code === CodePoint.ReverseSolidus) {
-            escaped = true;
-            continue;
-        }
-
-        if (code === quote) {
-            // A quote that opens a complete value or a function argument belongs to a
-            // later part of the selector, so this value has no closing quote
-            if ((isQuotedValueStart(context, index) || isFunctionArgumentStart(context, index))
-                && findCompleteValueEnd(context, index, limit) >= 0) {
-                return -1;
-            }
-
-            let nextIndex = index + 1;
-            while (nextIndex < limit && isWhitespace(context.getRelativeCode(nextIndex) ?? 0)) {
-                nextIndex += 1;
-            }
-
-            const next = nextIndex < limit ? context.getRelativeCode(nextIndex) : undefined;
-
-            if (next === undefined
-                || next === CodePoint.Comma
-                || next === CodePoint.SemiColon
-                || next === CodePoint.RightParenthesis) {
-                return index;
-            }
-
-            // The quote opens another quoted value, so this one has no closing quote
-            // inside the argument.
-            return -1;
-        }
+    if (end < 0) {
+        return -1;
     }
 
-    return -1;
+    // A quote that opens a complete value or a function argument belongs to a later
+    // part of the selector, so this value has no closing quote
+    if ((isQuotedValueStart(context, end) || isFunctionArgumentStart(context, end))
+        && findCompleteValueEnd(context, end, limit) >= 0) {
+        return -1;
+    }
+
+    return isCompleteValueEnd(context, end, limit) ? end : -1;
 };
 
 /**
