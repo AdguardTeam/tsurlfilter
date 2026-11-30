@@ -7,8 +7,4 @@ adg_os_any|adg_ext_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#reason-modifier
   assignable: true
   negatable: false
-  value_format: |-
-    (?x)
-      ^
-        .+
-      $
+  value_format: reason_value

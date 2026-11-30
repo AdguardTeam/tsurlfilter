@@ -122,7 +122,9 @@ type Configuration = {
   `https://filters.adtidy.org/extension/chromium/2.txt`)
 
 - `documentBlockingPageUrl` (optional) - Path to the document blocking page. If
-  not specified, the default browser page will be shown.
+  not specified, the default browser page will be shown. The page receives the
+  `url`, `rule`, `filterId` and, when the applied rule has a `$reason` modifier,
+  `reason` query parameters.
 
 [filters-metadata]: https://filters.adtidy.org/extension/chromium/filters.json
 [filter-rules]: https://adguard.com/kb/general/ad-filtering/create-own-filters/

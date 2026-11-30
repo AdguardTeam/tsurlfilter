@@ -431,8 +431,6 @@ describe('ModifierValidator', () => {
                         'replace=/(<VAST[\\s\\S]*?>)[\\s\\S]*<\\/VAST>/\\$1<\\/VAST>/',
                         'replace=/\\,this\\.createAdDisplayContainer\\(\\)\\,this\\.setUpIMA\\(\\)//',
                         'replace=/fourthColumnWrapper//',
-                        'reason=Tracker',
-                        'reason="Tracker"',
                     ])('%s', (rawModifier) => {
                         const modifier = getModifier(rawModifier);
                         const validationResult = modifierValidator.validate(SpecificPlatform.AdgOsWindows, modifier);
@@ -452,14 +450,33 @@ describe('ModifierValidator', () => {
                     ).toBeTruthy();
                 });
 
-                test('reason is valid in blocking and exception rules', () => {
-                    const modifier = getModifier('reason="Tracker"');
+                test.each([
+                    'reason=Tracker',
+                    'reason="Tracker"',
+                    'reason="Tracker, ads"',
+                    'reason="C:\\\\"',
+                    "reason='Tracker, ads'",
+                ])('%s is valid', (rawModifier) => {
+                    const modifier = getModifier(rawModifier);
 
                     expect(
                         modifierValidator.validate(SpecificPlatform.AdgOsWindows, modifier, false).valid,
                     ).toBeTruthy();
                     expect(
                         modifierValidator.validate(SpecificPlatform.AdgOsWindows, modifier, true).valid,
+                    ).toBeTruthy();
+                });
+
+                test.each([
+                    'reason=""',
+                    "reason=''",
+                ])('%s is invalid', (rawModifier) => {
+                    const modifier = getModifier(rawModifier);
+                    const validationResult = modifierValidator.validate(SpecificPlatform.AdgOsWindows, modifier);
+
+                    expect(validationResult.valid).toBeFalsy();
+                    expect(
+                        validationResult.error?.startsWith(VALIDATION_ERROR_PREFIX.VALUE_INVALID),
                     ).toBeTruthy();
                 });
 

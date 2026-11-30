@@ -257,6 +257,33 @@ export class StringUtils {
     }
 
     /**
+     * Checks whether the character at the given index is escaped.
+     *
+     * An escape character escapes the next character only when it is not
+     * escaped itself, so the run of preceding escape characters is counted:
+     * an odd run means the character is escaped, an even run means it is not.
+     *
+     * @param pattern Source pattern.
+     * @param index Index of the character to check.
+     * @param escapeCharacter Escape character, \ by default.
+     *
+     * @returns True if the character is escaped, false otherwise.
+     */
+    public static isEscaped(
+        pattern: string,
+        index: number,
+        escapeCharacter = ESCAPE_CHARACTER,
+    ): boolean {
+        let escapeCount = 0;
+
+        for (let i = index - 1; i >= 0 && pattern[i] === escapeCharacter; i -= 1) {
+            escapeCount += 1;
+        }
+
+        return escapeCount % 2 === 1;
+    }
+
+    /**
      * Finds the next occurrence of a character that:
      * - isn't part of any string literal ('literal' or "literal")
      * - isn't preceded by an escape character.
@@ -280,14 +307,17 @@ export class StringUtils {
             // Unescaped ' or "
             if (
                 (pattern[i] === SINGLE_QUOTE_MARKER || pattern[i] === DOUBLE_QUOTE_MARKER)
-                && pattern[i - 1] !== escapeCharacter
+                && !StringUtils.isEscaped(pattern, i, escapeCharacter)
             ) {
                 if (!openQuote) {
                     openQuote = pattern[i];
                 } else if (openQuote === pattern[i]) {
                     openQuote = null;
                 }
-            } else if (pattern[i] === searchedCharacter && pattern[i - 1] !== escapeCharacter) {
+            } else if (
+                pattern[i] === searchedCharacter
+                && !StringUtils.isEscaped(pattern, i, escapeCharacter)
+            ) {
                 // Unescaped character
                 if (!openQuote) {
                     return i;

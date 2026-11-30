@@ -943,6 +943,25 @@ describe('NetworkRuleParser', () => {
             });
         });
 
+        test('parses a quoted value ending with an escaped backslash', () => {
+            const raw = String.raw`||example.com^$document,reason="C:\\",domain=example.org`;
+            const rule = NetworkRuleParser.parse(raw);
+            const modifiers = rule.modifiers?.children ?? [];
+
+            expect(modifiers).toHaveLength(3);
+            expect(modifiers[1]).toMatchObject({
+                type: 'Modifier',
+                name: { type: 'Value', value: 'reason' },
+                value: { type: 'Value', value: String.raw`"C:\\"` },
+            });
+            expect(modifiers[2]).toMatchObject({
+                type: 'Modifier',
+                name: { type: 'Value', value: 'domain' },
+                value: { type: 'Value', value: 'example.org' },
+            });
+            expect(NetworkRuleGenerator.generate(rule)).toBe(raw);
+        });
+
         test('rejects an empty value', () => {
             expect(() => NetworkRuleParser.parse('||example.com^$document,reason=')).toThrowError(
                 'Modifier value cannot be empty',

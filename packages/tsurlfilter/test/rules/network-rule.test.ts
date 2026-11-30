@@ -96,6 +96,9 @@ describe('NetworkRule constructor', () => {
         expect(
             createNetworkRule(String.raw`||example.org^$document,reason="Contains \"quoted\" text"`, 0).getReason(),
         ).toBe('Contains "quoted" text');
+        expect(
+            createNetworkRule(String.raw`||example.org^$document,reason="C:\\"`, 0).getReason(),
+        ).toBe('C:\\');
     });
 
     it('keeps $reason passive', () => {
@@ -122,11 +125,35 @@ describe('NetworkRule constructor', () => {
         expect(() => createNetworkRule('||example.org^$document,reason=Tracker', 0)).not.toThrow();
         expect(() => createNetworkRule('||example.org^$doc,reason=Tracker', 0)).not.toThrow();
         expect(() => createNetworkRule('@@||example.org^$document,reason=Tracker', 0)).not.toThrow();
+        expect(() => createNetworkRule('||example.org^$all,reason=Tracker', 0)).not.toThrow();
+    });
+
+    it.each([
+        'elemhide',
+        'generichide',
+        'specifichide',
+        'genericblock',
+        'jsinject',
+        'urlblock',
+        'content',
+    ])('does not treat %s as $document for $reason', (modifier) => {
+        expect(() => createNetworkRule(`@@||example.org^$${modifier},reason=Tracker`, 0)).toThrow(
+            new SyntaxError('$reason modifier is only allowed with $document modifier'),
+        );
     });
 
     it('rejects an empty $reason value', () => {
         expect(() => createNetworkRule('||example.org^$document,reason=', 0)).toThrow(
             new AdblockSyntaxError('Modifier value cannot be empty', 24, 31),
+        );
+        expect(() => createNetworkRule('||example.org^$document,reason', 0)).toThrow(
+            new SyntaxError('$reason modifier value cannot be empty'),
+        );
+        expect(() => createNetworkRule('||example.org^$document,reason=""', 0)).toThrow(
+            new SyntaxError('$reason modifier value cannot be empty'),
+        );
+        expect(() => createNetworkRule("||example.org^$document,reason=''", 0)).toThrow(
+            new SyntaxError('$reason modifier value cannot be empty'),
         );
     });
 

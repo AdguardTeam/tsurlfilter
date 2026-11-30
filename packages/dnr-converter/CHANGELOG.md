@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rules with the `$reason` modifier are now accepted and converted like the
   same rules without it, because DNR has no equivalent. The modifier still
-  requires `$document`.
+  requires `$document`, and its value must not be empty.
 - `Rule.applyBadfilters()` applies `$badfilter` rules to a rule and returns the
   narrowed copy, or `null` when a badfilter cancels the rule completely.
   `Rule.withPermittedDomains()` and `Rule.withExcludedDomains()` create copies

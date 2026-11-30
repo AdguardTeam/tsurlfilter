@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Rules with the `$reason` modifier are no longer dropped during conversion.
+  The modifier is ignored in the generated DNR rules.
+
 ### Changed
 
 ### Deprecated

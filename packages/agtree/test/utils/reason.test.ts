@@ -26,6 +26,23 @@ describe('Reason utils', () => {
                 expected: '',
             },
             {
+                actual: "''",
+                expected: '',
+            },
+            {
+                actual: "'Tracker, ads'",
+                expected: 'Tracker, ads',
+            },
+            {
+                actual: "'Tracker'",
+                expected: 'Tracker',
+            },
+            {
+                // An unterminated quote is not stripped.
+                actual: '"Tracker',
+                expected: '"Tracker',
+            },
+            {
                 actual: '"Line 1\\nLine 2\\tTabbed"',
                 expected: 'Line 1\nLine 2\tTabbed',
             },

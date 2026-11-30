@@ -8,6 +8,7 @@ import {
     DOUBLE_QUOTE,
     FF,
     LF,
+    SINGLE_QUOTE,
     TAB,
 } from './constants';
 
@@ -38,8 +39,10 @@ const isHexDigit = (char: string): boolean => /^[0-9a-fA-F]$/.test(char);
 /**
  * Utilities for the `$reason` modifier value.
  *
- * The value may be unquoted or wrapped in double quotes. Inside a quoted
- * value, JSON-style escape sequences are unescaped, like in CoreLibs.
+ * The modifier list parser treats a value that starts with a quote as quoted,
+ * so a comma inside it does not split the modifier list. This utility removes
+ * a matched surrounding pair of double or single quotes and unescapes
+ * JSON-style escape sequences in the reason text, quoted or not.
  *
  * @see {@link https://adguard.app/kb/general/ad-filtering/create-own-filters/#reason-modifier}
  */
@@ -47,8 +50,10 @@ export class ReasonUtils {
     /**
      * Parses the raw `$reason` modifier value.
      *
-     * Removes surrounding double quotes, if any, and unescapes JSON-style
-     * escape sequences.
+     * Removes a matched surrounding pair of double or single quotes, if any,
+     * and unescapes JSON-style escape sequences in the reason text. A value
+     * without a matched quote pair is used as written, so an unterminated
+     * quote stays in the reason text.
      *
      * @param rawValue Raw modifier value, as written in the rule.
      *
@@ -57,12 +62,15 @@ export class ReasonUtils {
     public static parseValue(rawValue: string): string {
         let value = rawValue;
 
-        if (
-            value.length >= 2
-            && value.startsWith(DOUBLE_QUOTE)
-            && value.endsWith(DOUBLE_QUOTE)
-        ) {
-            value = value.slice(1, -1);
+        if (value.length >= 2) {
+            const quote = value[0];
+
+            if (
+                (quote === DOUBLE_QUOTE || quote === SINGLE_QUOTE)
+                && value[value.length - 1] === quote
+            ) {
+                value = value.slice(1, -1);
+            }
         }
 
         return ReasonUtils.unescape(value);

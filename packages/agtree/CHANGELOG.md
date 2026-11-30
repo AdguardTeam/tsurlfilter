@@ -13,9 +13,13 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 - Added support for the `$reason` modifier. The parser keeps its value as
   written, `ReasonUtils` unescapes JSON-style escapes, and the validator
-  accepts the modifier only with a value.
+  accepts the modifier only with a non-empty value.
 
 ### Changed
+
+- The modifier list parser now treats a value that starts with a quote (`"`
+  or `'`) as quoted, so a comma inside it no longer splits the modifier list,
+  e.g. `$reason="Tracker, ads"`.
 
 - uBO→ADG conversion now accepts `:contains()` in uBlock HTML filtering
   rules and converts it like `:has-text()`, e.g. `##^div:contains(foo)`

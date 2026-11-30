@@ -10,6 +10,7 @@ import {
     DomainListParser,
     type NetworkRule as NetworkRuleNode,
     NetworkRuleType,
+    ReasonUtils,
     RuleCategory,
     RuleParser,
 } from '@adguard/agtree';
@@ -520,13 +521,18 @@ export class Rule {
 
         let hasRestrictedContentType = false;
         let hasReason = false;
+        let hasDocumentModifier = false;
 
         for (const modifier of node.modifiers?.children ?? []) {
             const rawName = modifier.name.value;
             const exception = modifier.exception ?? false;
             const value = modifier.value?.value ?? '';
 
-            const name = rawName;
+            // $doc is an alias of $document, so both modifiers share one
+            // canonical name in the converted rule.
+            const name = rawName === OPTION_NAMES.DOC
+                ? OPTION_NAMES.DOCUMENT
+                : rawName;
 
             // A noop modifier consists only of underscores and does not affect the rule.
             if (name.startsWith(OPTION_NAMES.NOOP)
@@ -582,12 +588,16 @@ export class Rule {
                     this.enabledModifiers.add(name);
                     break;
 
-                case OPTION_NAMES.REASON:
+                case OPTION_NAMES.REASON: {
                     // $reason only affects the blocking page and has no DNR
                     // equivalent, so the converter drops it. It still requires
                     // $document, like in the MV2 engine.
+                    if (ReasonUtils.parseValue(value).length === 0) {
+                        throw new SyntaxError('$reason modifier value cannot be empty');
+                    }
                     hasReason = true;
                     break;
+                }
 
                 case OPTION_NAMES.STEALTH:
                     if (!isAllowlist) {
@@ -605,6 +615,7 @@ export class Rule {
                         hasRestrictedContentType = true;
                     } else {
                         this.enabledModifiers.add(name);
+                        hasDocumentModifier = true;
                         permittedResourceTypesSet.add(ResourceType.MainFrame);
                         if (isAllowlist) {
                             this.enabledModifiers.add(OPTION_NAMES.ELEMHIDE);
@@ -868,6 +879,7 @@ export class Rule {
                     for (const rt of Object.values(ResourceType)) {
                         permittedResourceTypesSet.add(rt);
                     }
+                    hasDocumentModifier = true;
                     this.enabledModifiers.add(OPTION_NAMES.POPUP);
                     break;
 
@@ -888,7 +900,7 @@ export class Rule {
             );
         }
 
-        if (hasReason && !permittedResourceTypesSet.has(ResourceType.MainFrame)) {
+        if (hasReason && !hasDocumentModifier) {
             throw new SyntaxError(
                 '$reason modifier is only allowed with $document modifier',
             );

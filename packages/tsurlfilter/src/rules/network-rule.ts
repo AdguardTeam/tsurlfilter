@@ -600,6 +600,15 @@ export class NetworkRule implements IRule {
     private reason: string | undefined;
 
     /**
+     * Whether the rule explicitly has the `$document` or `$doc` modifier.
+     *
+     * `$reason` requires `$document`, but several document-level allowlist
+     * modifiers also set the document request type, so the request-type mask
+     * cannot be used for that check.
+     */
+    private hasDocumentModifier = false;
+
+    /**
      * Rule text as written in the filter list, kept only when the rule was
      * converted to another syntax.
      *
@@ -1866,9 +1875,16 @@ export class NetworkRule implements IRule {
                 this.setOptionEnabled(NetworkRuleOption.Important, true);
                 break;
             // $reason
-            case OPTIONS.REASON:
-                this.reason = ReasonUtils.parseValue(optionValue);
+            case OPTIONS.REASON: {
+                const reason = ReasonUtils.parseValue(optionValue);
+
+                if (reason.length === 0) {
+                    throw new SyntaxError('$reason modifier value cannot be empty');
+                }
+
+                this.reason = reason;
                 break;
+            }
             // $domain
             case OPTIONS.DOMAIN:
                 this.domainModifier = new DomainModifier(optionValue, PIPE_SEPARATOR);
@@ -1945,6 +1961,7 @@ export class NetworkRule implements IRule {
                     break;
                 }
 
+                this.hasDocumentModifier = true;
                 this.setRequestType(RequestType.Document, true);
                 // In the case of allowlist rules $document implicitly includes
                 // all these modifiers: `$content`, `$elemhide`, `$jsinject`,
@@ -2156,6 +2173,7 @@ export class NetworkRule implements IRule {
                 Object.values(RequestType).forEach((type) => {
                     this.setRequestType(type, true);
                 });
+                this.hasDocumentModifier = true;
                 this.setOptionEnabled(NetworkRuleOption.Popup, true);
                 break;
             // $empty and $mp4
@@ -2309,10 +2327,7 @@ export class NetworkRule implements IRule {
      * Validates rule options.
      */
     private validateOptions(): void {
-        if (
-            this.reason !== undefined
-            && (this.permittedRequestTypes & RequestType.Document) !== RequestType.Document
-        ) {
+        if (this.reason !== undefined && !this.hasDocumentModifier) {
             throw new SyntaxError('$reason modifier is only allowed with $document modifier');
         }
 

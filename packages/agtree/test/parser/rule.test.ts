@@ -1291,5 +1291,8 @@ describe('RuleParser', () => {
         expect(parseAndGenerate(String.raw`||example.com^$document,reason="Line 1\nLine 2\t\u0041"`)).toEqual(
             String.raw`||example.com^$document,reason="Line 1\nLine 2\t\u0041"`,
         );
+        expect(parseAndGenerate(String.raw`||example.com^$document,reason="C:\\",domain=example.org`)).toEqual(
+            String.raw`||example.com^$document,reason="C:\\",domain=example.org`,
+        );
     });
 });

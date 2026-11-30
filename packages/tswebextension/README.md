@@ -585,7 +585,10 @@ Enables filtering if true.
 
 type: `string`
 
-Redirect url for blocking rules with `$document` modifier.
+Redirect url for blocking rules with `$document` modifier. The page receives the
+`url`, `rule` and `filterId` query parameters. When the applied rule has a
+`$reason` modifier, the page also receives the unescaped reason text in the
+`reason` query parameter.
 
 ##### assistantUrl
 
