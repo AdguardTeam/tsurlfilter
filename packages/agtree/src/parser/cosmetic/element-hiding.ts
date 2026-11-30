@@ -13,6 +13,7 @@ import { TokenType } from '../../tokenizer/token-types';
 import { isExtendedCssPseudoClass } from '../../utils/extended-css-pseudo-classes';
 import type { ParserContext } from '../context';
 import { regionEquals, tokenStart } from '../context';
+import { findXPathCloseParenOffset } from '../css/xpath-argument';
 import { MODIFIER_FLAG_NEGATED, NO_VALUE } from '../network/constants';
 import type { CosmeticBodyParser } from '../types';
 
@@ -671,6 +672,9 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
         // Closing `)` of a complete `/.../` :matches-path() regexp value
         // (-1 = the value is not a regexp literal).
         let rawRegexpEndTi = -1;
+        // Closing `)` of an `:xpath()` argument, pre-scanned with the XPath
+        // literal rules so parentheses inside XPath literals are ignored.
+        let rawXpathEndTi = -1;
 
         // Current open modifier state (-1 = no modifier open)
         let curModBit = 0;
@@ -706,6 +710,13 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
                 // and character classes do not change the depth. Skip to the
                 // pre-scanned closing `)`.
                 if (rawRegexpEndTi >= 0 && ti < rawRegexpEndTi) {
+                    continue;
+                }
+
+                // The rest of a pre-scanned `:xpath()` argument is raw text:
+                // parentheses inside its XPath literals do not change the
+                // depth. The closing parenthesis itself is processed below.
+                if (rawXpathEndTi >= 0 && ti < rawXpathEndTi) {
                     continue;
                 }
 
@@ -776,6 +787,28 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
                     rawDepth = depth;
                     rawOpenAtTi = -1;
                     rawQuoteMode = getRawQuoteMode(types, ti, endTi, rawOpenIsXpath);
+
+                    if (rawQuoteMode === RawQuoteMode.XPath) {
+                        // Pre-scan the raw argument with the XPath literal
+                        // rules and skip to the closing parenthesis, so a
+                        // parenthesis or quote inside an XPath literal does
+                        // not affect the modifier scan.
+                        const argStartOffset = ends[ti];
+                        const argEndOffset = endTi < ctx.tokenCount
+                            ? tokenStart(ctx, endTi)
+                            : ends[endTi - 1];
+                        const closeOffset = findXPathCloseParenOffset(source, argStartOffset, argEndOffset);
+
+                        if (closeOffset >= 0) {
+                            for (let j = ti + 1; j < endTi; j += 1) {
+                                if (tokenStart(ctx, j) === closeOffset) {
+                                    rawXpathEndTi = j;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
                     rawOpenIsXpath = false;
                 }
             } else if (t === TokenType.CloseParen) {
@@ -858,6 +891,7 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
                     rawQuoteMode = RawQuoteMode.None;
                     rawQuoteChar = 0;
                     rawRegexpEndTi = -1;
+                    rawXpathEndTi = -1;
                 }
 
                 continue;
