@@ -5,7 +5,19 @@ import { type PatternParse, PatternReach } from './types';
 /**
  * Separator between the scheme and the authority of an absolute pattern.
  */
-export const SCHEME_SEPARATOR = '://';
+const SCHEME_SEPARATOR = '://';
+
+/**
+ * Prefix of the protocol-relative form `//host…`.
+ */
+const PROTOCOL_RELATIVE = '//';
+
+/**
+ * A pattern that starts with a scheme, with a wildcard scheme or with the
+ * protocol-relative `//`. A pattern without `|` is a substring search whatever
+ * the scheme, so all of them are read the same way.
+ */
+const SCHEME_PREFIX = /^(?:[\w*+.-]*:\/\/|\/\/)/;
 
 /**
  * Schemes a preregistered document can be loaded over: the registration uses
@@ -18,15 +30,6 @@ const DOCUMENT_SCHEMES = new Set(['http', 'https']);
  * Scheme wildcard of an exclusion that covers both document schemes.
  */
 export const ANY_SCHEME = '*';
-
-/**
- * Escapes a literal for a regular expression.
- *
- * @param text Literal text.
- *
- * @returns Escaped text.
- */
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Narrows a `|`-anchored scheme to the document schemes it matches.
@@ -42,7 +45,9 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
  */
 const narrowDocumentScheme = (rawScheme: string): string | undefined => {
     const scheme = rawScheme.toLowerCase();
-    const glob = new RegExp(`^${scheme.split('*').map(escapeRegExp).join('.*')}$`);
+    const glob = new RegExp(
+        `^${scheme.split('*').map((part) => SimpleRegex.escapeRegexSpecials(part)).join('.*')}$`,
+    );
     const matched = [...DOCUMENT_SCHEMES].filter((candidate) => glob.test(candidate));
 
     if (matched.length === 0) {
@@ -102,13 +107,19 @@ export const parsePattern = (pattern: string): PatternParse => {
         scheme = narrowed;
 
         rest = pipeAnchored.slice(schemeIndex + SCHEME_SEPARATOR.length);
-    } else if (pattern.startsWith(SCHEME_SEPARATOR) || /^[a-z][\w+.-]*:\/\//i.test(pattern)) {
-        // `://host…` and `scheme://host…` are substring searches as well: the
+    } else if (SCHEME_PREFIX.test(pattern)) {
+        // `://host…`, `scheme://host…`, a wildcard scheme (`*://`, `http*://`)
+        // and the protocol-relative `//host…` are substring searches: the
         // engine tests the text against the whole URL, so it also matches the
-        // same text inside the query of another page of the host.
+        // same text inside the query of another page of the host. A wildcard
+        // scheme reaches a document too, so it must not be read as a host-less
+        // pattern that applies nothing.
         anchored = false;
-        rawScheme = pattern.slice(0, pattern.indexOf(SCHEME_SEPARATOR));
-        rest = pattern.slice(pattern.indexOf(SCHEME_SEPARATOR) + SCHEME_SEPARATOR.length);
+        const separatorIndex = pattern.indexOf(SCHEME_SEPARATOR);
+        rawScheme = separatorIndex < 0 ? ANY_SCHEME : pattern.slice(0, separatorIndex);
+        rest = pattern.slice(separatorIndex < 0
+            ? PROTOCOL_RELATIVE.length
+            : separatorIndex + SCHEME_SEPARATOR.length);
     } else {
         // A bare `host/path` or `.host/path` is a substring search, not a host
         // anchor: the same text can sit inside a longer host or a query. The

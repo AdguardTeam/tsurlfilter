@@ -98,6 +98,9 @@ const CASES: { name: string; content: string; dynamic: string[] }[] = [
     },
     { name: 'scheme-anchored host-wide exception', content: '@@|https://youtube.com^$document', dynamic: [] },
     { name: 'scheme-anchored root-page exception', content: '@@|https://youtube.com/$document', dynamic: [] },
+    { name: 'leading wildcard scheme', content: '@@*://youtube.com/ads$document', dynamic: HOSTS },
+    { name: 'wildcard scheme without the pipe', content: '@@http*://youtube.com/ads$document', dynamic: HOSTS },
+    { name: 'protocol-relative exception', content: '@@//youtube.com/ads$document', dynamic: HOSTS },
 ];
 
 /**

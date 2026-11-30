@@ -4,7 +4,13 @@ import { isDomainScopedToHost } from './candidates';
 import { ANY_SCHEME } from './pattern';
 import { type HostRequests } from './requests';
 import { reachesRootPage } from './scope';
-import { type Candidate, type PatternHost, Scope } from './types';
+import {
+    type Candidate,
+    type Decision,
+    DecisionKind,
+    type PatternHost,
+    Scope,
+} from './types';
 
 /**
  * A rule that disables JS injection on some page of the host.
@@ -43,27 +49,6 @@ export interface Keeping {
 }
 
 /**
- * What one candidate decides for the host.
- */
-export type Decision =
-    /**
-     * The host keeps the dynamic injection path, with the reason.
-     */
-    | { kind: 'dynamic'; reason: string }
-    /**
-     * The rule excludes some pages, and the reach is expressible.
-     */
-    | { kind: 'disabling'; patternHost: PatternHost }
-    /**
-     * The rule keeps JS on.
-     */
-    | { kind: 'keeping' }
-    /**
-     * The rule names no host and matches no page of this one: report only.
-     */
-    | { kind: 'unanchored' };
-
-/**
  * Decides what one candidate means for the host.
  *
  * The order matters: a rule that keeps JS injection on cannot decide a page
@@ -87,7 +72,7 @@ export const decide = (candidate: Candidate, scope: Scope, requests: HostRequest
     // `$generichide,domain=…` rule of the base filter must not cost the host
     // its registration.
     if (!rule.isOptionEnabled(NetworkRuleOption.Jsinject)) {
-        return { kind: 'keeping' };
+        return { kind: DecisionKind.Keeping };
     }
 
     // A pattern that names no host can still match every URL: `@@$document`
@@ -95,7 +80,7 @@ export const decide = (candidate: Candidate, scope: Scope, requests: HostRequest
     // any host is safe there.
     if (!patternHost) {
         if (rule.getPattern() === '' || rule.getPattern() === '*') {
-            return { kind: 'dynamic', reason: `${text}: the exception matches every URL` };
+            return { kind: DecisionKind.Dynamic, reason: `${text}: the exception matches every URL` };
         }
 
         // `$domain` scopes the rule to some hosts, but the pattern is still a
@@ -104,7 +89,7 @@ export const decide = (candidate: Candidate, scope: Scope, requests: HostRequest
         // falls back, where the engine decides per page.
         if (isDomainScopedToHost(rule, requests.cosmetic)) {
             return {
-                kind: 'dynamic',
+                kind: DecisionKind.Dynamic,
                 reason: `${text}: the exception names no host but its $domain list allows this host`,
             };
         }
@@ -115,12 +100,12 @@ export const decide = (candidate: Candidate, scope: Scope, requests: HostRequest
         // the host cannot stay preregistered.
         if (reachesRootPage(rule, requests.rootPages)) {
             return {
-                kind: 'dynamic',
+                kind: DecisionKind.Dynamic,
                 reason: `${text}: the exception names no host but matches the page`,
             };
         }
 
-        return { kind: 'unanchored' };
+        return { kind: DecisionKind.Unanchored };
     }
 
     // A pattern that reaches the host but cannot be anchored to its name (a
@@ -128,7 +113,7 @@ export const decide = (candidate: Candidate, scope: Scope, requests: HostRequest
     // exclusion can express it.
     if (scope === Scope.Unknown) {
         return {
-            kind: 'dynamic',
+            kind: DecisionKind.Dynamic,
             reason: `${text}: the pattern reaches the host but is not anchored to its name`,
         };
     }
@@ -143,12 +128,12 @@ export const decide = (candidate: Candidate, scope: Scope, requests: HostRequest
         || patternHost.rest === '/';
 
     if (!coversEveryPath) {
-        return { kind: 'disabling', patternHost };
+        return { kind: DecisionKind.Disabling, patternHost };
     }
 
     if (patternHost.scheme === ANY_SCHEME) {
-        return { kind: 'dynamic', reason: `${text}: the exception covers every URL of the host` };
+        return { kind: DecisionKind.Dynamic, reason: `${text}: the exception covers every URL of the host` };
     }
 
-    return { kind: 'disabling', patternHost: { ...patternHost, rest: '/' } };
+    return { kind: DecisionKind.Disabling, patternHost: { ...patternHost, rest: '/' } };
 };

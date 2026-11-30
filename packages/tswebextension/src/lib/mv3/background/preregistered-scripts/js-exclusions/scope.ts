@@ -1,15 +1,6 @@
-import { type NetworkRule, type Request } from '@adguard/tsurlfilter';
+import { type NetworkRule, type Request, SimpleRegex } from '@adguard/tsurlfilter';
 
 import { type PatternHost, Scope } from './types';
-
-/**
- * Escapes a literal for a regular expression.
- *
- * @param text Literal text.
- *
- * @returns Escaped text.
- */
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Checks whether a rule without a host part still matches the root page of the
@@ -35,7 +26,7 @@ export const reachesRootPage = (rule: NetworkRule, rootRequests: readonly Reques
  * @returns True when the pattern matches the hostname.
  */
 const matchesWildcardHost = (host: string, hostname: string): boolean => {
-    const source = host.split('*').map(escapeRegExp).join('.*');
+    const source = host.split('*').map((part) => SimpleRegex.escapeRegexSpecials(part)).join('.*');
 
     return new RegExp(`^${source}$`).test(hostname);
 };
@@ -139,7 +130,9 @@ export const resolveScope = (
             // The token is matched anywhere in the URL, so it is a substring
             // glob, not a host-anchored one: `youtube.*` also occurs inside
             // `www.youtube.com`.
-            const wildcard = new RegExp(host.split('*').map(escapeRegExp).join('.*'));
+            const wildcard = new RegExp(
+                host.split('*').map((part) => SimpleRegex.escapeRegexSpecials(part)).join('.*'),
+            );
             if (wildcard.test(hostname)) {
                 return Scope.Unknown;
             }

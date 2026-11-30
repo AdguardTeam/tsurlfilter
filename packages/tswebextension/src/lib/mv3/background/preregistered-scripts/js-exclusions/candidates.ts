@@ -1,4 +1,9 @@
-import { NetworkRule, type Request } from '@adguard/tsurlfilter';
+import {
+    getRuleTable,
+    NetworkRule,
+    type Request,
+    RuleTable,
+} from '@adguard/tsurlfilter';
 
 import { convertRuleLine, isExceptionCandidateLine, splitFilterLines } from '../filter-lines';
 
@@ -54,7 +59,7 @@ export const collectCandidates = (sources: readonly ExceptionSource[]): Candidat
                     rule,
                     writtenText: line,
                     patternHost: parsed.kind === PatternReach.Host ? parsed.host : undefined,
-                    inDomainsTable: rule.isInDomainsTable(),
+                    inDomainsTable: getRuleTable(rule) === RuleTable.Domains,
                 });
             }
         }

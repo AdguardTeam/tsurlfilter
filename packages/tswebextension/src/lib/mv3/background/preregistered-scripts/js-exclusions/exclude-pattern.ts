@@ -15,7 +15,7 @@ const MATCH_PATTERN_PATH = /^\/[\w~%./-]*$/;
  * @param caseSensitive Whether the rule carries `$match-case`.
  *
  * @returns Match pattern, or `undefined` when the pattern cannot be expressed
- * (a host-wide exception, a wildcard path, a query, a regexp).
+ * (a wildcard path, a query, a regexp).
  */
 export const toExcludePattern = (
     patternHost: PatternHost,

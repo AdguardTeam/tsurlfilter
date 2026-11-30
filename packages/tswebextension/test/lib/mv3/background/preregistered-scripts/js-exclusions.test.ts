@@ -371,6 +371,23 @@ describe('resolveHostExclusions', () => {
         expect(none.unanchoredExceptions).toEqual([]);
     });
 
+    it('keeps the host dynamic for a scheme written without the pipe', () => {
+        const wildcard = scan([{ filterId: 2, content: '@@*://youtube.com/ads$document\n' }]);
+        const httpGlob = scan([{ filterId: 2, content: '@@http*://youtube.com/ads$document\n' }]);
+        const protocolRelative = scan([{ filterId: 2, content: '@@//youtube.com/ads$document\n' }]);
+
+        // The engine expands `*` in a scheme to `.*` and tests a pattern
+        // without `|` as a substring, so all three disable JS on
+        // `https://youtube.com/ads`. The reach cannot be pinned to a URL
+        // prefix, but the scan must not read them as host-less and apply
+        // nothing at all.
+        for (const result of [wildcard, httpGlob, protocolRelative]) {
+            expect(result.exclusions.size).toBe(0);
+            expect(result.dynamicHosts.has('youtube.com')).toBe(true);
+            expect(result.unanchoredExceptions).toEqual([]);
+        }
+    });
+
     it('drops an uppercase scheme only when the exception is $match-case', () => {
         const plain = scan([{ filterId: 2, content: '@@|HTTPS://youtube.com/ads$document\n' }]);
         const matchCase = scan([{ filterId: 2, content: '@@|HTTPS://youtube.com/ads$document,match-case\n' }]);

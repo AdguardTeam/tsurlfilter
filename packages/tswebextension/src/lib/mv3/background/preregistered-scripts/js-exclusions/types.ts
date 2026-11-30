@@ -14,7 +14,7 @@ export interface ExceptionSource {
     /**
      * Candidate lines of the filter as written in the list: `$badfilter`
      * compares the written text, so a converted line would not cancel its
-     * counterpart (see {@link collectExceptionLines}).
+     * counterpart (see `collectExceptionLines`).
      */
     lines: readonly string[];
 
@@ -203,3 +203,49 @@ export enum Scope {
      */
     Hostless = 'hostless',
 }
+
+/**
+ * Kind of decision one candidate makes for the host.
+ */
+export enum DecisionKind {
+    /**
+     * The host keeps the dynamic injection path.
+     */
+    Dynamic = 'dynamic',
+
+    /**
+     * The rule excludes some pages, and the reach is expressible.
+     */
+    Disabling = 'disabling',
+
+    /**
+     * The rule keeps JS injection on.
+     */
+    Keeping = 'keeping',
+
+    /**
+     * The rule names no host and matches no page of this one: report only.
+     */
+    Unanchored = 'unanchored',
+}
+
+/**
+ * What one candidate decides for the host.
+ */
+export type Decision =
+    /**
+     * The host keeps the dynamic injection path, with the reason.
+     */
+    | { kind: DecisionKind.Dynamic; reason: string }
+    /**
+     * The rule excludes some pages, and the reach is expressible.
+     */
+    | { kind: DecisionKind.Disabling; patternHost: PatternHost }
+    /**
+     * The rule keeps JS on.
+     */
+    | { kind: DecisionKind.Keeping }
+    /**
+     * The rule names no host and matches no page of this one: report only.
+     */
+    | { kind: DecisionKind.Unanchored };

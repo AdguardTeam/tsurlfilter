@@ -81,9 +81,10 @@ const RULE_TABLE_ACCEPTS: Record<RuleTable, (rule: NetworkRule, pattern: string)
  * The tables are tried in {@link RULE_TABLE_ORDER}, the same order the engine
  * uses and the first one that accepts the rule keeps it. The order and the
  * predicates live with the tables, so the engine and this function cannot
- * drift apart. Kept internal: the only caller outside the engine is
- * `NetworkRule.isInDomainsTable()`, which exposes the question, not the
- * routing.
+ * drift apart. Exported for callers outside the engine that must answer the
+ * routing question the way the engine does — e.g. the preregistered-scriptlet
+ * scan in `@adguard/tswebextension`, which needs to know whether a rule can
+ * ever win a main-frame document slot.
  *
  * @param rule Network rule.
  *

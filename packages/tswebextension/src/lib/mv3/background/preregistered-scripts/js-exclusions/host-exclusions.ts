@@ -5,7 +5,12 @@ import { decide, type Disabling, type Keeping } from './decision';
 import { toExcludePattern } from './exclude-pattern';
 import { createHostRequests } from './requests';
 import { resolveScope } from './scope';
-import { type Candidate, Scope, type ScopedCandidate } from './types';
+import {
+    type Candidate,
+    DecisionKind,
+    Scope,
+    type ScopedCandidate,
+} from './types';
 
 /**
  * Keeps the candidates whose pattern can reach the host. Reach is a lexical
@@ -18,7 +23,7 @@ import { type Candidate, Scope, type ScopedCandidate } from './types';
  *
  * @returns Candidates that reach the host, with their scope.
  */
-export const selectInScope = (
+const selectInScope = (
     candidates: readonly Candidate[],
     hostname: string,
 ): ScopedCandidate[] => (
@@ -39,7 +44,9 @@ export const selectInScope = (
  * syntax: rules are parsed by `NetworkRule`, the eligibility conditions copy
  * `NetworkRule.match()`, `$badfilter` is resolved with
  * `MatchingResult.removeBadfilterRules()` on the same rule set the engine
- * matches with, and the reach of a pattern is the engine's own comparison.
+ * matches with, and the reach of a pattern mirrors the engine's comparison
+ * without asking it — `resolveScope()` repeats that comparison on the pattern
+ * text.
  *
  * Two requests are evaluated per host, exactly like the runtime does for a
  * main frame: the cosmetic slot uses the page as both the request and the
@@ -81,15 +88,15 @@ export const buildHostExclusions = (
         const decision = decide(candidate, scope, requests);
 
         switch (decision.kind) {
-            case 'dynamic':
+            case DecisionKind.Dynamic:
                 return { patterns: [], dynamic: decision.reason };
-            case 'keeping':
+            case DecisionKind.Keeping:
                 keeping.push({ rule, writtenText });
                 break;
-            case 'unanchored':
+            case DecisionKind.Unanchored:
                 unanchored.push(writtenText);
                 break;
-            case 'disabling':
+            case DecisionKind.Disabling:
                 disabling.push({ rule, patternHost: decision.patternHost, writtenText });
                 break;
             // The union is closed, so every decision kind is handled here.
