@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   popup together with a blocking rule without `$popup` or `$all`: with
   `||example.org^` and `@@test.php$popup,domain=example.org` in the filter
   lists, a popup to `test.php` stays open.
+- Fixed path-scoped and stale `$removeparam` rules removing parameters from
+  the wrong SPA route or hash fragment.
 - The MV3 rules-limits page could overcount unsafe rules, because the
   excluded-rule list shared by the total and unsafe limit errors included rules
   dropped by the other limit. The total limit error now carries only the rules
