@@ -4,21 +4,22 @@ import { type TabContext as TabContextMV2 } from '../../mv2/background/tabs/tab-
 import { isLocalFrame } from '../../mv2/background/utils/is-local-frame';
 import { type TabContext as TabContextMV3 } from '../../mv3/tabs/tab-context';
 import { MAIN_FRAME_ID } from '../constants';
-import { type ContentScriptMessageSender, type MatchQuery, MessageSenderFrameType } from '../interfaces';
+import { type MatchQuery, MessageSenderFrameType } from '../interfaces';
 
 /**
  * Extra context about the content-script sender of a document-level query.
  *
  * It is built from the message sender by the background message handlers
- * and passed down to {@link createFrameMatchQuery}. When the browser does
- * not report the sender frame type, the options are omitted and the match
- * query keeps the tab-context-based classification.
+ * and passed down to {@link createFrameMatchQuery}. When the frame type of
+ * the sender cannot be resolved, the options are omitted and the match query
+ * keeps the tab-context-based classification.
  */
 export type CreateFrameMatchQueryOptions = {
     /**
-     * Frame type of the content-script sender, when the browser reports it.
+     * Frame type of the content-script sender, resolved from the
+     * `webNavigation` API.
      */
-    frameType: ContentScriptMessageSender['frameType'];
+    frameType: MessageSenderFrameType;
 
     /**
      * Resolves the document-level rule for a frame URL, e.g.

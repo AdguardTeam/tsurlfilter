@@ -24,10 +24,10 @@ export enum DocumentLifecycle {
 }
 
 /**
- * Frame type of the frame that sent a message, as reported by Chrome's
- * `Runtime.MessageSender.frameType`.
+ * Frame type of a frame, as reported by the `webNavigation` API
+ * (`FrameType` in Chrome, see `extensionTypes.FrameType`).
  *
- * @see {@link https://developer.chrome.com/docs/extensions/reference/api/runtime#type-MessageSender}
+ * @see {@link https://developer.chrome.com/docs/extensions/reference/api/webNavigation}
  */
 export enum MessageSenderFrameType {
     /**
@@ -51,11 +51,13 @@ export enum MessageSenderFrameType {
 /**
  * Sender of a content-script message.
  *
- * Extends the webextension-polyfill typing with Chrome-specific
- * `Runtime.MessageSender` fields missing from
- * `@types/webextension-polyfill`: `documentLifecycle` (Chrome 106+) and
- * `frameType` (Chrome 109+). Both are absent in browsers that do not
- * support them, so every use must treat them as optional.
+ * Extends the webextension-polyfill typing with the Chrome-specific
+ * `Runtime.MessageSender.documentLifecycle` field missing from
+ * `@types/webextension-polyfill` (Chrome 106+). The field is absent in
+ * browsers that do not support it, so every use must treat it as optional.
+ *
+ * Note that `Runtime.MessageSender` has no frame type field; the frame type
+ * of a sender is resolved from `webNavigation.getFrame` when needed.
  *
  * @see {@link https://developer.chrome.com/docs/extensions/reference/api/runtime#type-MessageSender}
  */
@@ -64,11 +66,6 @@ export type ContentScriptMessageSender = browser.Runtime.MessageSender & {
      * The lifecycle state of the document that sent the message.
      */
     documentLifecycle?: DocumentLifecycle;
-
-    /**
-     * The type of the frame that sent the message.
-     */
-    frameType?: MessageSenderFrameType;
 };
 
 /**

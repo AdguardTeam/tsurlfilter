@@ -6,7 +6,7 @@ import { validateSelectors } from '../utils/selector-validator';
 
 import { CollectHitStatsListener } from './collect-hit-stats';
 import { CssHitsCounter } from './css-hits-counter';
-import { waitUntilDocumentActivated } from './document-prerendering';
+import { isDocumentPrerendering, waitUntilDocumentActivated } from './document-prerendering';
 import { HIDING_STYLE } from './hidden-style';
 import { PendingProbesCollector } from './pending-probes-collector';
 import { sendAppMessage } from './send-app-message';
@@ -114,10 +114,6 @@ export class CosmeticControllerCommon {
     public init(): void {
         CollectHitStatsListener.listen(this.onCollectHitStatsChange);
 
-        // Start observing the DOM before the asynchronous cosmetic data
-        // request, so that elements created and removed during the document
-        // loading are not missed by the CSS hits counter.
-        this.pendingProbesCollector.start();
         this.process();
     }
 
@@ -131,6 +127,13 @@ export class CosmeticControllerCommon {
         // applying hiding rules to a document that can still be discarded is
         // wasted work. Wait for `prerenderingchange` instead.
         await waitUntilDocumentActivated();
+
+        // Start observing the DOM before the asynchronous cosmetic data
+        // request, so that elements created and removed during the document
+        // loading are not missed by the CSS hits counter. Waiting for the
+        // activation above also keeps the collector from spending its
+        // short-lived probe budget on a prerendering document.
+        this.pendingProbesCollector.start();
 
         try {
             const res = await sendAppMessage({
@@ -237,9 +240,11 @@ export class CosmeticControllerCommon {
             }
 
             if (!this.cosmeticDataApplied) {
-                if (document.readyState === 'loading') {
+                if (document.readyState === 'loading' && !isDocumentPrerendering()) {
                     // The counter is not created yet. Restart the collector
-                    // only while it still covers the loading window.
+                    // only while it still covers the loading window — and
+                    // never while the document is prerendering, so it does
+                    // not spend its budget before the document is active.
                     this.pendingProbesCollector.start();
                 }
                 return;

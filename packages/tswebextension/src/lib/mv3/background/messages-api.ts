@@ -20,6 +20,7 @@ import {
 import { MessageType } from '../../common/message-constants';
 import { ContentType } from '../../common/request-type';
 import { type CreateFrameMatchQueryOptions } from '../../common/utils/create-frame-match-query';
+import { getSenderFrameId } from '../../common/utils/get-sender-frame-id';
 import { isEmptySrcFrame } from '../../common/utils/is-empty-src-frame';
 import { logger } from '../../common/utils/logger';
 import { nanoid } from '../../common/utils/nanoid';
@@ -33,6 +34,7 @@ import { CosmeticApi } from './cosmetic-api';
 import { DocumentApi } from './document-api';
 import { engineApi } from './engine-api';
 import { CookieFiltering } from './services/cookie-filtering/cookie-filtering';
+import { WebNavigationApi } from './web-navigation-api';
 
 export type ContentScriptCookieRulesData = {
     /**
@@ -164,30 +166,59 @@ export class MessagesApi {
     }
 
     /**
-     * Builds options for {@link createFrameMatchQuery} from a content-script
-     * message sender.
+     * Resolves options for {@link createFrameMatchQuery} from a
+     * content-script message sender.
      *
-     * The sender frame type is reported by Chrome 109+; when it is missing,
-     * the options are omitted and the match query keeps the legacy
-     * tab-context-based classification.
+     * `Runtime.MessageSender` does not carry the frame type, so it is looked
+     * up from `webNavigation.getFrame` by the sender document ID
+     * (Chrome 106+). A document-level sender — the outermost frame of its
+     * document tree — must be classified by its own document URL: the tab
+     * context still describes the tab's active main frame while a
+     * speculative (prerendered) document loads in the same tab, which
+     * otherwise pairs the query with a stale frame rule and hides the
+     * document-level allowlist.
      *
+     * When the frame cannot be resolved, the options are omitted and the
+     * match query keeps the legacy tab-context-based classification.
+     *
+     * @param tabId Tab ID of the sender.
      * @param sender Content-script message sender.
      *
-     * @returns Match query options, or undefined when the frame type is
-     * unknown.
+     * @returns Match query options, or undefined when the frame type cannot
+     * be resolved or is not the outermost frame.
      */
     // eslint-disable-next-line class-methods-use-this
-    private getFrameMatchQueryOptions(
+    private async getFrameMatchQueryOptions(
+        tabId: number,
         sender: ContentScriptMessageSender,
-    ): CreateFrameMatchQueryOptions | undefined {
-        const { frameType } = sender;
+    ): Promise<CreateFrameMatchQueryOptions | undefined> {
+        const { documentId, frameId } = sender;
 
-        if (!frameType) {
+        if (!documentId) {
+            return undefined;
+        }
+
+        let frameType: string | undefined;
+
+        try {
+            const frame = await WebNavigationApi.getFrame({
+                tabId,
+                frameId,
+                documentId,
+            });
+
+            frameType = frame?.frameType;
+        } catch (e) {
+            logger.debug('[tsweb.MessagesApi.getFrameMatchQueryOptions]: cannot resolve the sender frame: ', e);
+            return undefined;
+        }
+
+        if (frameType !== MessageSenderFrameType.OutermostFrame) {
             return undefined;
         }
 
         return {
-            frameType,
+            frameType: MessageSenderFrameType.OutermostFrame,
             matchFrameRule: (frameUrl) => DocumentApi.matchFrame(frameUrl),
         };
     }
@@ -221,11 +252,7 @@ export class MessagesApi {
         }
 
         const tabId = sender.tab?.id;
-        let { frameId } = sender;
-
-        if (!frameId) {
-            frameId = MAIN_FRAME_ID;
-        }
+        const frameId = getSenderFrameId(sender);
 
         if (sender.tab.url) {
             this.tabsApi.createTabContextIfNotExists(tabId, sender.tab.url);
@@ -233,7 +260,7 @@ export class MessagesApi {
 
         await CosmeticApi.waitForPendingCssInjection(tabId, frameId);
 
-        const options = this.getFrameMatchQueryOptions(sender);
+        const options = await this.getFrameMatchQueryOptions(tabId, sender);
 
         if (res.data.reapplyHits) {
             return CosmeticApi.reapplyMarkedCosmeticData(res.data.documentUrl, tabId, frameId, options);
@@ -281,10 +308,10 @@ export class MessagesApi {
      *
      * @returns Cookie rules data.
      */
-    private getCookieRules(
+    private async getCookieRules(
         sender: ContentScriptMessageSender,
         payload?: unknown,
-    ): ContentScriptCookieRulesData | undefined {
+    ): Promise<ContentScriptCookieRulesData | undefined> {
         logger.trace('[tsweb.MessagesApi.getCookieRules]: received call: ', payload);
 
         const { isStorageInitialized } = appContext;
@@ -321,17 +348,13 @@ export class MessagesApi {
 
         data.isAppStarted = true;
 
-        let { frameId } = sender;
-
-        if (!frameId) {
-            frameId = MAIN_FRAME_ID;
-        }
+        const frameId = getSenderFrameId(sender);
 
         const cookieRules = CookieFiltering.getBlockingRules(
             documentUrl,
             tabId,
             frameId,
-            this.getFrameMatchQueryOptions(sender),
+            await this.getFrameMatchQueryOptions(tabId, sender),
         );
 
         data.cookieRules = cookieRules.map((rule) => ({
@@ -358,11 +381,11 @@ export class MessagesApi {
      *
      * @returns True if stats was saved.
      */
-    private handleSaveCssHitsStats(
+    private async handleSaveCssHitsStats(
         sender: ContentScriptMessageSender,
         // TODO add payload type
         payload?: any,
-    ): boolean {
+    ): Promise<boolean> {
         if (!payload || !sender?.tab?.id) {
             return false;
         }
@@ -375,11 +398,13 @@ export class MessagesApi {
             return false;
         }
 
-        const frameId = sender.frameId ?? MAIN_FRAME_ID;
+        const frameId = getSenderFrameId(sender);
 
         let { url } = tabContext.info;
 
-        if (sender.frameType === MessageSenderFrameType.OutermostFrame) {
+        const options = await this.getFrameMatchQueryOptions(tabId, sender);
+
+        if (options?.frameType === MessageSenderFrameType.OutermostFrame) {
             // A prerendered main document is not the tab context main frame
             // yet: the tab context still describes the previous page.
             // Attribute the hits of such a document to its own URL.

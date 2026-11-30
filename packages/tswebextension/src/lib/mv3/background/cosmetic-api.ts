@@ -254,12 +254,11 @@ export class CosmeticApi extends CosmeticApiCommon {
         // query frame rule is derived from the frame URL for document-level
         // senders — e.g. prerendered main documents, whose tab context still
         // describes the previous page — so it reflects the actual document.
-        // It falls back to the tab context rule when no document-level rule
-        // matches the frame URL: the sender frame type is unknown to the
-        // browser, or no rule matches the document.
+        // When no document-level rule matches the frame URL, there is no
+        // allowlist for it and the stats are collected.
         const effectiveCollectStats = isCollectStatsEnabledForDocument(
             areHitsStatsCollected,
-            matchQuery.frameRule ?? tabContext.mainFrameRule,
+            matchQuery.frameRule,
         );
 
         data.areHitsStatsCollected = effectiveCollectStats;

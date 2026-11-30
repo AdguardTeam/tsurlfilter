@@ -49,12 +49,5 @@ export const waitUntilDocumentActivated = (): Promise<void> => {
 
     return new Promise<void>((resolve) => {
         document.addEventListener('prerenderingchange', () => resolve(), { once: true });
-
-        // The document may have been activated between the check above and
-        // the listener registration, e.g. by a polyfill flipping the flag
-        // without dispatching the event. Resolve instead of waiting forever.
-        if (!isDocumentPrerendering()) {
-            resolve();
-        }
     });
 };

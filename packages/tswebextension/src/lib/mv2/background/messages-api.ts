@@ -19,6 +19,7 @@ import {
 } from '../../common/message';
 import { MessageType } from '../../common/message-constants';
 import { ContentType } from '../../common/request-type';
+import { getSenderFrameId } from '../../common/utils/get-sender-frame-id';
 import { logger } from '../../common/utils/logger';
 import { nanoid } from '../../common/utils/nanoid';
 import { getRuleTextsByIndex } from '../../common/utils/rule-text-provider';
@@ -199,11 +200,7 @@ export class MessagesApi {
         }
 
         const tabId = sender.tab.id;
-        let { frameId } = sender;
-
-        if (!frameId) {
-            frameId = MAIN_FRAME_ID;
-        }
+        const frameId = getSenderFrameId(sender);
 
         if (sender.tab.url) {
             this.tabsApi.createTabContextIfNotExists(tabId, sender.tab.url);
@@ -241,11 +238,7 @@ export class MessagesApi {
         }
 
         const tabId = sender.tab.id;
-        let { frameId } = sender;
-
-        if (!frameId) {
-            frameId = MAIN_FRAME_ID;
-        }
+        const frameId = getSenderFrameId(sender);
 
         const cookieRules = cookieFiltering.getBlockingRules(res.data.documentUrl, tabId, frameId);
 
@@ -375,7 +368,7 @@ export class MessagesApi {
             return false;
         }
 
-        const frameId = sender.frameId ?? MAIN_FRAME_ID;
+        const frameId = getSenderFrameId(sender);
 
         let { url } = tabContext.info;
 
