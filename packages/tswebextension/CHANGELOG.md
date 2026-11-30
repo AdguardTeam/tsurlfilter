@@ -14,12 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Updated [@adguard/assistant] to `v4.4.17`.
+
 ### Deprecated
 
 ### Removed
 
 ### Fixed
 
+- Fixed path-scoped and stale `$removeparam` rules removing parameters from
+  the wrong SPA route or hash fragment.
 - The MV3 rules-limits page could overcount unsafe rules, because the
   excluded-rule list shared by the total and unsafe limit errors included rules
   dropped by the other limit. The total limit error now carries only the rules

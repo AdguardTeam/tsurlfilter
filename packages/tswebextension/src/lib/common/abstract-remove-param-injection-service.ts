@@ -106,6 +106,8 @@ export abstract class AbstractRemoveParamInjectionService {
      * @param descriptors Descriptors to inject.
      * @param nonce Random nonce used as the window property name.
      * @param secret Secret token for updater authentication.
+     * @param url URL the descriptors were matched for. The page applies the
+     * initial pass only when its current URL still equals this URL.
      */
     protected abstract executeInjection(
         tabId: number,
@@ -113,6 +115,7 @@ export abstract class AbstractRemoveParamInjectionService {
         descriptors: RemoveParamDescriptor[],
         nonce: string,
         secret: string,
+        url: string,
     ): void;
 
     /**
@@ -123,6 +126,8 @@ export abstract class AbstractRemoveParamInjectionService {
      * @param secret Secret token for updater authentication.
      * @param descriptors Updated descriptors.
      * @param nonce The nonce (window property name) of the existing injection.
+     * @param url URL the descriptors were matched for. The page applies the
+     * update only when its current URL still equals this URL.
      */
     protected abstract executeUpdate(
         tabId: number,
@@ -130,6 +135,7 @@ export abstract class AbstractRemoveParamInjectionService {
         secret: string,
         descriptors: RemoveParamDescriptor[],
         nonce: string,
+        url: string,
     ): void;
 
     /**
@@ -169,11 +175,13 @@ export abstract class AbstractRemoveParamInjectionService {
 
     /**
      * Injects $removeparam History API patches into the main world if matching
-     * rules exist for the frame's document URL.
+     * rules exist for the given URL.
      *
      * @param tabId Tab id.
      * @param frameId Frame id.
-     * @param url Document URL of the committed frame.
+     * @param url URL to match the rules for: the document URL on a commit, or
+     * the new URL on a History API navigation. The page applies the initial
+     * pass only while it is still at this URL.
      */
     public injectRemoveParam(tabId: number, frameId: number, url: string): void {
         if (frameId !== MAIN_FRAME_ID) {
@@ -196,21 +204,28 @@ export abstract class AbstractRemoveParamInjectionService {
             result.data.descriptors,
             nonce,
             secret,
+            url,
         );
 
         this.logEffectiveRules(tabId, url, result.data.rules);
     }
 
     /**
-     * Handles SPA navigation via History API. If the tab already has an
-     * active injection, sends a lightweight descriptor update; otherwise
-     * performs a full injection.
+     * Handles a same-document URL change: a History API navigation
+     * (`onHistoryStateUpdated`) or a reference fragment change
+     * (`onReferenceFragmentUpdated`). If the tab already has an active
+     * injection, sends a lightweight descriptor update; otherwise performs a
+     * full injection.
+     *
+     * Both events re-match the new URL. A fragment change can change which
+     * rules match, because a rule pattern can include the fragment, so it
+     * needs the same re-match as a path or query change.
      *
      * @param tabId Tab identifier.
      * @param frameId Frame identifier.
      * @param url Current URL after the navigation.
      */
-    protected onHistoryStateUpdated(tabId: number, frameId: number, url: string): void {
+    protected onUrlUpdated(tabId: number, frameId: number, url: string): void {
         if (frameId !== MAIN_FRAME_ID) {
             return;
         }
@@ -239,7 +254,7 @@ export abstract class AbstractRemoveParamInjectionService {
      *
      * @param tabId Tab id.
      * @param frameId Frame id.
-     * @param url Current URL after the History API navigation.
+     * @param url URL the descriptors were matched for.
      * @param injection The nonce and secret of the existing injection.
      * @param injection.nonce The injection nonce.
      * @param injection.secret The secret token.
@@ -263,6 +278,7 @@ export abstract class AbstractRemoveParamInjectionService {
             injection.secret,
             descriptors,
             injection.nonce,
+            url,
         );
 
         if (result.status === ResolveDescriptorsStatus.Match) {

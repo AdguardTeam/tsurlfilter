@@ -81,6 +81,10 @@ describe('RemoveParamInjectionService (MV3)', () => {
                 chrome.webNavigation.onHistoryStateUpdated,
                 'addListener',
             );
+            const fragmentAddListenerSpy = vi.spyOn(
+                chrome.webNavigation.onReferenceFragmentUpdated,
+                'addListener',
+            );
             const tabsAddListenerSpy = vi.spyOn(
                 chrome.tabs.onRemoved,
                 'addListener',
@@ -89,12 +93,17 @@ describe('RemoveParamInjectionService (MV3)', () => {
             removeParamInjectionService.start();
 
             expect(addListenerSpy).toHaveBeenCalledOnce();
+            expect(fragmentAddListenerSpy).toHaveBeenCalledOnce();
             expect(tabsAddListenerSpy).toHaveBeenCalledOnce();
         });
 
         it('removes event listeners and clears state on stop', () => {
             const removeListenerSpy = vi.spyOn(
                 chrome.webNavigation.onHistoryStateUpdated,
+                'removeListener',
+            );
+            const fragmentRemoveListenerSpy = vi.spyOn(
+                chrome.webNavigation.onReferenceFragmentUpdated,
                 'removeListener',
             );
             const tabsRemoveListenerSpy = vi.spyOn(
@@ -109,6 +118,7 @@ describe('RemoveParamInjectionService (MV3)', () => {
             removeParamInjectionService.stop();
 
             expect(removeListenerSpy).toHaveBeenCalledOnce();
+            expect(fragmentRemoveListenerSpy).toHaveBeenCalledOnce();
             expect(tabsRemoveListenerSpy).toHaveBeenCalledOnce();
             expect(
                 (removeParamInjectionService as any).removeParamInjections.size,
@@ -168,6 +178,7 @@ describe('RemoveParamInjectionService (MV3)', () => {
                     value: 'utm_source',
                     isAllowlist: false,
                     isImportant: false,
+                    isPathIndependent: true,
                     filterId: 1,
                     ruleIndex: 0,
                     ruleText: '||example.com^$removeparam=utm_source',
@@ -207,7 +218,12 @@ describe('RemoveParamInjectionService (MV3)', () => {
                     tabId: 1,
                     frameId: MAIN_FRAME_ID,
                     scriptFunction: patchHistoryForRemoveParam,
-                    args: [descriptors, expect.any(String), expect.any(String)],
+                    args: [
+                        descriptors,
+                        expect.any(String),
+                        expect.any(String),
+                        'https://example.com/?utm_source=test',
+                    ],
                 }),
             );
 
@@ -248,11 +264,11 @@ describe('RemoveParamInjectionService (MV3)', () => {
         });
     });
 
-    describe('onHistoryStateUpdated', () => {
+    describe('onUrlUpdated', () => {
         it('calls injectRemoveParam for tabs without existing injection', () => {
             vi.mocked(tabsApi.getTabContext).mockReturnValue(null as any);
 
-            (removeParamInjectionService as any).onHistoryStateUpdated(
+            (removeParamInjectionService as any).onUrlUpdated(
                 1,
                 MAIN_FRAME_ID,
                 'https://example.com/new-page',
@@ -276,7 +292,7 @@ describe('RemoveParamInjectionService (MV3)', () => {
                 rules: [],
             });
 
-            (removeParamInjectionService as any).onHistoryStateUpdated(
+            (removeParamInjectionService as any).onUrlUpdated(
                 1,
                 MAIN_FRAME_ID,
                 'https://example.com/spa-page',
@@ -288,7 +304,7 @@ describe('RemoveParamInjectionService (MV3)', () => {
                 expect.objectContaining({
                     tabId: 1,
                     frameId: MAIN_FRAME_ID,
-                    args: ['existing-secret', [], 'existing-nonce'],
+                    args: ['existing-secret', [], 'existing-nonce', 'https://example.com/spa-page'],
                 }),
             );
             expect(ScriptingApi.executeScriptFunc).not.toHaveBeenCalledWith(
@@ -299,7 +315,7 @@ describe('RemoveParamInjectionService (MV3)', () => {
         });
 
         it('skips non-main-frame history updates', () => {
-            (removeParamInjectionService as any).onHistoryStateUpdated(
+            (removeParamInjectionService as any).onUrlUpdated(
                 1,
                 1, // not main frame
                 'https://example.com/iframe',
@@ -307,6 +323,49 @@ describe('RemoveParamInjectionService (MV3)', () => {
 
             expect(tabsApi.getTabContext).not.toHaveBeenCalled();
             expect(ScriptingApi.executeScriptFunc).not.toHaveBeenCalled();
+        });
+
+        it('re-matches the URL when the fragment changes', () => {
+            (removeParamInjectionService as any)
+                .removeParamInjections.set(1, { nonce: 'existing-nonce', secret: 'existing-secret' });
+
+            vi.mocked(tabsApi.getTabContext).mockReturnValue({
+                info: { url: 'https://example.com/' },
+                mainFrameRule: null,
+            } as any);
+
+            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
+                descriptors: [],
+                rules: [],
+            });
+
+            const addListenerSpy = vi.spyOn(
+                chrome.webNavigation.onReferenceFragmentUpdated,
+                'addListener',
+            );
+            removeParamInjectionService.start();
+
+            // The registered fragment listener must go through the same
+            // re-match path, because a rule pattern can match the fragment.
+            const listener = addListenerSpy.mock.calls[0]?.[0] as (details: unknown) => void;
+            listener({
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                url: 'https://example.com/page#section',
+            });
+
+            expect(ScriptingApi.executeScriptFunc).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    tabId: 1,
+                    frameId: MAIN_FRAME_ID,
+                    args: [
+                        'existing-secret',
+                        [],
+                        'existing-nonce',
+                        'https://example.com/page#section',
+                    ],
+                }),
+            );
         });
     });
 
@@ -333,6 +392,7 @@ describe('RemoveParamInjectionService (MV3)', () => {
                     value: 'utm_source',
                     isAllowlist: false,
                     isImportant: false,
+                    isPathIndependent: true,
                     filterId: 1,
                     ruleIndex: 0,
                     ruleText: '||example.com^$removeparam=utm_source',
@@ -372,6 +432,7 @@ describe('RemoveParamInjectionService (MV3)', () => {
                     value: 'utm_source',
                     isAllowlist: false,
                     isImportant: false,
+                    isPathIndependent: true,
                     filterId: 1,
                     ruleIndex: 0,
                     ruleText: '||example.com^$removeparam=utm_source',
