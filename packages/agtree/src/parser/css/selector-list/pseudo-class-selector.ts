@@ -18,6 +18,7 @@ import { isExtendedCssPseudoClass } from '../../../utils/extended-css-pseudo-cla
 import { SPECIAL_PSEUDO_CLASS_NAMES } from '../../../utils/special-pseudo-classes';
 import type { ParserContext } from '../../context';
 import { regionEquals, tokenStart } from '../../context';
+import { findXPathCloseParenOffset } from '../xpath-argument';
 
 import {
     CHILD_FIELD_0,
@@ -47,7 +48,8 @@ import {
  *
  * - `None` — standard CSS scanning (use `cssStringLength` for quotes).
  * - `Generic` — simplified scanning: balance parens only, no string interpretation.
- * - `Xpath` — balance parens with `inString` tracking for `"` tokens.
+ * - `Xpath` — scan with the XPath 1.0 literal rules, then with the legacy
+ *   handler's rules as a fallback.
  */
 const enum ExtCssMode {
     None = 0,
@@ -204,30 +206,32 @@ export function handlePseudoClassSelector(
         let depth = 1;
 
         if (mode === ExtCssMode.Xpath) {
-            // XPath mode: balance parens, but ignore parens inside string
-            // literals toggled by Quote (")") or Apostrophe (') tokens.
-            // Both quoting forms are valid in XPath, e.g.:
-            //   //div[@class="foo(bar)"]   — double-quoted
-            //   //div[@class='foo(bar)']   — single-quoted
-            let inString: TokenType.Quote | TokenType.Apostrophe | 0 = 0;
-            while (i < endTi && depth > 0) {
-                const tt = types[i];
-                if (inString === 0) {
-                    if (tt === TokenType.Quote || tt === TokenType.Apostrophe) {
-                        inString = tt;
-                    } else if (tt === TokenType.OpenParen) {
-                        depth += 1;
-                    } else if (tt === TokenType.CloseParen) {
-                        depth -= 1;
-                        if (depth === 0) {
-                            break;
-                        }
-                    }
-                } else if (tt === inString) {
-                    // Matching close-quote ends the string literal
-                    inString = 0;
+            // Scan the raw argument with the XPath 1.0 literal rules first,
+            // then fall back to the legacy handler's rules so malformed
+            // arguments that loaded before keep loading.
+            const argStartOffset = ends[openParenTi];
+            const argEndOffset = endTi < ctx.tokenCount
+                ? tokenStart(ctx, endTi)
+                : ends[endTi - 1];
+
+            const closeOffset = findXPathCloseParenOffset(source, argStartOffset, argEndOffset);
+
+            // Map the closing parenthesis offset back to its token index.
+            let closeParenTi = -1;
+            for (let j = argContentStartTi; j < endTi; j += 1) {
+                if (tokenStart(ctx, j) === closeOffset) {
+                    closeParenTi = j;
+                    break;
                 }
-                i += 1;
+            }
+
+            if (closeParenTi >= 0) {
+                i = closeParenTi;
+                depth = 0;
+            } else {
+                // No closing parenthesis — leave the depth positive so the
+                // shared error below reports the missing parenthesis.
+                i = endTi;
             }
         } else if (mode === ExtCssMode.Generic) {
             // Generic extended CSS mode: balance parens only.
