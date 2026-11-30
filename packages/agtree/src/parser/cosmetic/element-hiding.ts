@@ -541,16 +541,12 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
                     } else if (tt === TokenType.CloseSquare) {
                         bracketDepth -= 1;
                     } else if (bracketDepth === 0 && tt === TokenType.OpenBrace) {
-                        // Ensure there is selector content before the brace
-                        // (at least one non-whitespace token before it)
-                        let hasSelectorBefore = false;
-                        for (let si = bodyStartTi; si < ti; si += 1) {
-                            if (types[si] !== TokenType.Whitespace) {
-                                hasSelectorBefore = true;
-                                break;
-                            }
-                        }
-                        if (hasSelectorBefore) {
+                        // Ensure there is selector content before the brace.
+                        // `parseCommonCosmeticHeader()` skips leading
+                        // whitespace, so the body start token is never
+                        // whitespace and `ti > bodyStartTi` means that the
+                        // body has a selector.
+                        if (ti > bodyStartTi) {
                             ctx.data[CR_FLAGS_OFFSET] |= CR_FLAG_BODY_ABP_CSS_INJECTION;
                         }
                         break;
