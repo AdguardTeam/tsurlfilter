@@ -19,7 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `@adguard/tswebextension`.
 - `getRuleTable()` and `RuleTable` are exported — the lookup table the engine
   files a rule in. The domains table among them cannot match a request without
-  a source, so such a rule never decides a main-frame document slot.- `MASK_ALLOWLIST` is exported for callers that prefilter a list without
+  a source, so such a rule never decides a main-frame document slot.
+- `MASK_ALLOWLIST` is exported for callers that prefilter a list without
   parsing every line.
 
 ### Changed
