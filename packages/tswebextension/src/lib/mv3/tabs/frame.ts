@@ -63,4 +63,15 @@ export class FrameMV3 extends FrameCommon {
      * and may not be available immediately, but it should be available.
      */
     public preparedCosmeticResult?: PreparedCosmeticResultMV3;
+
+    /**
+     * Id of the document whose commit has been handled, i.e. the document
+     * either got its cosmetic rules or was found to need none.
+     *
+     * The commit of a document is handled once. It is normally reported by
+     * `webNavigation.onCommitted`, but when the browser does not send this
+     * event, the document's content script reports it instead. Whichever of
+     * the two comes second finds the document id here and does nothing.
+     */
+    public committedDocumentId?: string;
 }

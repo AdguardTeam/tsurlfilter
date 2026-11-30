@@ -123,8 +123,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CSS injection rules with mixed-case forbidden functions such as `URL(...)` or
   `Image-Set(...)` are now rejected and can no longer load external resources
   (via [@adguard/tsurlfilter]).
+- Fixed cosmetic rules not being applied in MV3 to pages whose navigation the
+  browser does not report with `webNavigation.onCommitted`, e.g. in the Edge
+  for Game Bar widget: element hiding styles, scriptlets and scripts are now
+  injected when the content script of such a page starts
+  [AdguardBrowserExtension#3623].
 
 ### Security
+
+[AdguardBrowserExtension#3623]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3623
 
 ## [7.0.1] - 2026-11-17
 

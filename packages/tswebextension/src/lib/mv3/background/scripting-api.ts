@@ -19,12 +19,18 @@ export type InsertCSSParams = {
     frameId: number;
 
     /**
+     * The ID of the document. If set, the CSS is injected into this document
+     * instead of the document the frame currently shows.
+     */
+    documentId?: string;
+
+    /**
      * The CSS text to be applied.
      */
     cssText: string;
 };
 
-type ExecuteTarget = {
+export type ExecuteTarget = {
     /**
      * The ID of the tab.
      */
@@ -34,6 +40,12 @@ type ExecuteTarget = {
      * The ID of the frame.
      */
     frameId: number;
+
+    /**
+     * The ID of the document. If set, the script is executed in this document
+     * instead of the document the frame currently shows.
+     */
+    documentId?: string;
 };
 
 /**
@@ -86,11 +98,38 @@ export type ExecuteCombinedScriptParams = ExecuteTarget & {
  */
 export class ScriptingApi {
     /**
+     * Builds the injection target for the browser API.
+     *
+     * A frame id addresses whatever document the frame shows at the moment of
+     * the injection, while a document id addresses that exact document, so the
+     * document id is used when the caller knows it.
+     *
+     * @param target Injection target.
+     * @param target.tabId Tab id.
+     * @param target.frameId Frame id.
+     * @param target.documentId Document id.
+     *
+     * @returns Injection target for `chrome.scripting` and `chrome.userScripts`.
+     */
+    public static getInjectionTarget({
+        tabId,
+        frameId,
+        documentId,
+    }: ExecuteTarget): chrome.scripting.InjectionTarget {
+        if (documentId) {
+            return { tabId, documentIds: [documentId] };
+        }
+
+        return { tabId, frameIds: [frameId] };
+    }
+
+    /**
      * Injects CSS into a tab.
      *
      * @param params Parameters for applying CSS rules.
      * @param params.tabId Tab id.
      * @param params.frameId Frame id.
+     * @param params.documentId Document id.
      * @param params.cssText CSS text.
      *
      * @returns Promise that resolves when the CSS is injected.
@@ -98,12 +137,13 @@ export class ScriptingApi {
     public static async insertCSS({
         tabId,
         frameId,
+        documentId,
         cssText,
     }: InsertCSSParams): Promise<void> {
         await chrome.scripting.insertCSS({
             css: cssText,
             origin: 'USER',
-            target: { tabId, frameIds: [frameId] },
+            target: ScriptingApi.getInjectionTarget({ tabId, frameId, documentId }),
         });
     }
 
@@ -113,6 +153,7 @@ export class ScriptingApi {
      * @param params Parameters for executing the scriptlet.
      * @param params.tabId The ID of the tab.
      * @param params.frameId The ID of the frame.
+     * @param params.documentId The ID of the document.
      * @param params.scriptletData The scriptlet data to be executed.
      * @param params.domainName The domain name of the frame. Used for debugging.
      *
@@ -121,6 +162,7 @@ export class ScriptingApi {
     public static async executeScriptlet({
         tabId,
         frameId,
+        documentId,
         scriptletData,
         domainName,
     }: ExecuteScriptletParams): Promise<void> {
@@ -180,7 +222,7 @@ export class ScriptingApi {
          * It is possible to follow all places using this logic by searching JS_RULES_EXECUTION.
          */
         await chrome.scripting.executeScript({
-            target: { tabId, frameIds: [frameId] },
+            target: ScriptingApi.getInjectionTarget({ tabId, frameId, documentId }),
             func: scriptletData.func,
             injectImmediately: true,
             world: 'MAIN',
@@ -194,6 +236,7 @@ export class ScriptingApi {
      * @param params Parameters for executing the script.
      * @param params.tabId The ID of the tab.
      * @param params.frameId The ID of the frame.
+     * @param params.documentId The ID of the document.
      * @param params.scriptFunction The script function to be executed.
      * @param params.args Optional arguments to pass to the script function.
      * @param params.world The execution world. Defaults to `'MAIN'`.
@@ -203,6 +246,7 @@ export class ScriptingApi {
     public static async executeScriptFunc({
         tabId,
         frameId,
+        documentId,
         scriptFunction,
         args,
         world = 'MAIN',
@@ -256,7 +300,7 @@ export class ScriptingApi {
          * It is possible to follow all places using this logic by searching JS_RULES_EXECUTION.
          */
         await chrome.scripting.executeScript({
-            target: { tabId, frameIds: [frameId] },
+            target: ScriptingApi.getInjectionTarget({ tabId, frameId, documentId }),
             func: scriptFunction,
             args: args ?? [],
             injectImmediately: true,

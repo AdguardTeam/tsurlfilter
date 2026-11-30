@@ -2,7 +2,7 @@ import { logger } from '../../common/utils/logger';
 import { isUserScriptsApiEnabled } from '../utils/is-user-scripts-api-enabled';
 
 import { appContext } from './app-context';
-import { type ExecuteCombinedScriptParams } from './scripting-api';
+import { type ExecuteCombinedScriptParams, ScriptingApi } from './scripting-api';
 
 /**
  * Api for executing user scripts.
@@ -82,6 +82,8 @@ export class UserScriptsApi {
      * @param params.tabId The ID of the tab where the scripts will be executed.
      * @param params.frameId The ID of the frame within the tab where the scripts will
      * be executed.
+     * @param params.documentId The ID of the document where the scripts will be
+     * executed instead of the frame's current document.
      *
      * @returns A promise that resolves when the scripts have been executed.
      *
@@ -91,6 +93,7 @@ export class UserScriptsApi {
         scriptText,
         tabId,
         frameId,
+        documentId,
     }: ExecuteCombinedScriptParams): Promise<void> {
         const code = UserScriptsApi.wrapScriptCode(
             String(appContext.startTimeMs),
@@ -99,10 +102,7 @@ export class UserScriptsApi {
 
         try {
             await chrome.userScripts.execute({
-                target: {
-                    frameIds: [frameId],
-                    tabId,
-                },
+                target: ScriptingApi.getInjectionTarget({ tabId, frameId, documentId }),
                 injectImmediately: true,
                 js: [{ code }],
                 world: 'MAIN',

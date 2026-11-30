@@ -183,6 +183,39 @@ import { removeParamInjectionService } from './services/remove-param-injection-s
 import { StealthService } from './services/stealth-service';
 
 /**
+ * Details of a committed document.
+ */
+type CommitDetails = Pick<
+    chrome.webNavigation.WebNavigationFramedCallbackDetails,
+    'tabId' | 'frameId' | 'documentId' | 'url' | 'timeStamp'
+>;
+
+/**
+ * Details of a document that reports its own commit.
+ */
+export type UnreportedCommitDetails = {
+    /**
+     * Tab id.
+     */
+    tabId: number;
+
+    /**
+     * Frame id.
+     */
+    frameId: number;
+
+    /**
+     * Document id.
+     */
+    documentId: string;
+
+    /**
+     * Document url.
+     */
+    url: string;
+};
+
+/**
  * API for applying rules from background service by handling
  * Web Request API and web navigation events.
  */
@@ -851,15 +884,94 @@ export class WebRequestApi {
     }
 
     /**
+     * Handles the commit of a document that the browser has not reported.
+     *
+     * Cosmetic rules get into a document on `webNavigation.onCommitted`. Some
+     * browser surfaces load pages without sending web navigation events, e.g.
+     * the Edge for Game Bar widget, so pages there were left without element
+     * hiding styles. The content script still runs in such a document, and its
+     * request for cosmetic data tells that the document has been committed.
+     *
+     * Does nothing if the commit has already been handled. In a regular tab
+     * `webNavigation.onCommitted` comes before the content script request, so
+     * there this method changes nothing.
+     *
+     * Also does nothing if the frame context describes another URL. Its
+     * prepared cosmetic result is matched for the last navigation request of
+     * the frame. When a newer navigation has already started in the frame,
+     * that result belongs to the next document and must not get into this one.
+     *
+     * @see {@link https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3623}
+     *
+     * @param details Details of the document whose content script has started.
+     */
+    public static handleUnreportedCommit(details: UnreportedCommitDetails): void {
+        const {
+            tabId,
+            frameId,
+            documentId,
+            url,
+        } = details;
+
+        const frameContext = tabsApi.getFrameContext(tabId, frameId);
+
+        if (!frameContext || !WebRequestApi.isSameDocumentUrl(frameContext.url, url)) {
+            return;
+        }
+
+        WebRequestApi.onCommitted(
+            {
+                tabId,
+                frameId,
+                documentId,
+                url,
+                timeStamp: Date.now(),
+            },
+            documentId,
+        );
+    }
+
+    /**
+     * Checks whether two URLs point to the same document. The fragment is not
+     * a part of a navigation request, so it is not compared.
+     *
+     * @param firstUrl First URL.
+     * @param secondUrl Second URL.
+     *
+     * @returns True if the URLs differ in the fragment at most.
+     */
+    private static isSameDocumentUrl(firstUrl: string, secondUrl: string): boolean {
+        const FRAGMENT_SEPARATOR = '#';
+
+        return firstUrl.split(FRAGMENT_SEPARATOR, 1)[0] === secondUrl.split(FRAGMENT_SEPARATOR, 1)[0];
+    }
+
+    /**
      * On WebNavigation.onCommitted event we will try to inject scripts into tab.
      *
+     * The commit of a document is also reported by its content script, see
+     * {@link WebRequestApi.handleUnreportedCommit}. A document is handled
+     * once: the report that comes second does nothing.
+     *
      * @param details Navigation event details.
+     * @param targetDocumentId Document to inject into, set when the content
+     * script reports the commit. The browser passes only the event details, so
+     * for its event the rules are injected into the document the frame shows
+     * at the moment of injection, which is the committed one.
      */
-    private static onCommitted(details: chrome.webNavigation.WebNavigationFramedCallbackDetails): void {
+    private static onCommitted(details: CommitDetails, targetDocumentId?: string): void {
         const { tabId, frameId, documentId } = details;
 
+        if (documentId && tabsApi.getFrameContext(tabId, frameId)?.committedDocumentId === documentId) {
+            return;
+        }
+
+        if (targetDocumentId) {
+            logger.debug(`[tsweb.WebRequestApi.onCommitted]: the browser has not reported the commit of the document ${targetDocumentId} in tabId ${tabId} and frameId ${frameId}, handling it on the content script request`);
+        }
+
         // This is necessary mainly to update documentId
-        tabsApi.updateFrameContext(tabId, frameId, { documentId });
+        tabsApi.updateFrameContext(tabId, frameId, { documentId, committedDocumentId: documentId });
 
         if (WebRequestApi.isAssistantFrame(tabId, details)) {
             logger.debug(`[tsweb.WebRequestApi.onCommitted]: assistant frame detected, skipping cosmetics injection for tabId ${tabId} and frameId: ${frameId}`);
@@ -873,7 +985,7 @@ export class WebRequestApi {
 
         // Note: this is an async function, but we will not await it because
         // events do not support async listeners.
-        CosmeticApi.applyCosmeticRules(tabId, frameId, true).catch((e) => {
+        CosmeticApi.applyCosmeticRules(tabId, frameId, true, targetDocumentId).catch((e) => {
             logger.error('[tsweb.WebRequestApi.onCommitted]: error on cosmetics injection: ', e);
         });
 
