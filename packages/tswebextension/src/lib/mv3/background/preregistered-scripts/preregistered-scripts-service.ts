@@ -57,6 +57,10 @@ type RegistrationPlan = {
     scripts: ContentScriptDescriptor[];
 };
 
+type ScriptRule = ReturnType<typeof getHostnameScriptRules>[number];
+
+type CancelledScriptRules = ReadonlyMap<string, ReadonlySet<ScriptRule>>;
+
 /**
  * Registers persistent (`persistAcrossSessions: true`) content scripts for
  * preregistered domains, so build-time-known scriptlet/JS rules run at
@@ -482,6 +486,16 @@ export class PreregisteredScriptsService {
         const scriptRules = new Map(
             staticHostnames.map((hostname) => [hostname, getHostnameScriptRules(hostname)]),
         );
+        const cancelledScriptRules = new Map(
+            [...scriptRules].map(([hostname, rules]) => [
+                hostname,
+                new Set(rules.filter((rule) => engineApi.isCosmeticRuleAllowlisted(
+                    hostname,
+                    rule,
+                    { ignoreExceptionUrlConditions: true },
+                ))),
+            ]),
+        );
 
         const manifest = await readManifest(scriptsPath);
 
@@ -512,6 +526,7 @@ export class PreregisteredScriptsService {
                 manifest,
                 exclusions,
                 scriptRules,
+                cancelledScriptRules,
             ),
         };
     }
@@ -529,12 +544,14 @@ export class PreregisteredScriptsService {
      * registration (`excludeMatches`), so the browser never injects the
      * script there — the same verdict the engine returns for them.
      *
-     * @param hostnames Preregistered hostnames (already normalized).
-     * @param scriptsPath Extension-relative path to preregistered scripts.
-     * @param manifest Build-time manifest.
-     * @param exclusions URL exclusions resolved from the live rule set.
-     * @param scriptRules Rules of every registered host, snapshotted with the
-     * exclusions before the first `await` so one sync reads one rule set.
+     * @param hostnames            Preregistered hostnames (already normalized).
+     * @param scriptsPath          Extension-relative path to preregistered scripts.
+     * @param manifest             Build-time manifest.
+     * @param exclusions           URL exclusions resolved from the live rule set.
+     * @param scriptRules          Rules of every registered host, snapshotted with the
+     *                             exclusions before the first `await` so one sync reads one rule set.
+     * @param cancelledScriptRules Rules cancelled by runtime `$path`/`$url`
+     *                              exceptions, snapshotted with the rules.
      *
      * @returns Content-script descriptors for the covered hostnames. The
      * actual coverage is read separately from the active registrations.
@@ -545,6 +562,7 @@ export class PreregisteredScriptsService {
         manifest: PreregisteredScriptsManifest,
         exclusions: JsExclusions,
         scriptRules: ReadonlyMap<string, ReturnType<typeof getHostnameScriptRules>>,
+        cancelledScriptRules: CancelledScriptRules,
     ): Promise<ContentScriptDescriptor[]> {
         const manifestHashes = new Set(manifest.hashes);
         const sharedBundlePath = `${scriptsPath}/${SHARED_BUNDLE_FILENAME}`;
@@ -602,11 +620,7 @@ export class PreregisteredScriptsService {
 
                         const { rule, hash } = hashResult;
 
-                        if (engineApi.isCosmeticRuleAllowlisted(
-                            hostname,
-                            rule,
-                            { ignoreExceptionUrlConditions: true },
-                        )) {
+                        if (cancelledScriptRules.get(hostname)?.has(rule)) {
                             logDegradedRule(
                                 'is cancelled by a runtime $path/$url exception',
                                 hash,

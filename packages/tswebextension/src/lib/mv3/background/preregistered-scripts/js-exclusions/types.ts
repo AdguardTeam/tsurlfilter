@@ -166,17 +166,8 @@ export enum PatternReach {
  * What a pattern can reach.
  */
 export type PatternParse =
-    /**
-     * The pattern names a host.
-     */
     | { kind: PatternReach.Host; host: PatternHost }
-    /**
-     * The pattern names no host but can match any URL.
-     */
     | { kind: PatternReach.Hostless }
-    /**
-     * No http(s) document can match the pattern.
-     */
     | { kind: PatternReach.Unreachable };
 
 /**
@@ -225,7 +216,8 @@ export enum DecisionKind {
     Keeping = 'keeping',
 
     /**
-     * The rule names no host and matches no page of this one: report only.
+     * The rule names no host and matches neither root page of this host:
+     * report only.
      */
     Unanchored = 'unanchored',
 }

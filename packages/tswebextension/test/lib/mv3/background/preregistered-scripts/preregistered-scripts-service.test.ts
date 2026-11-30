@@ -1103,21 +1103,25 @@ describe('PreregisteredScriptsService', () => {
             expect(order).toEqual(['start', 'end', 'start', 'end']);
         });
 
-        it('snapshots the rules before the manifest is read', async () => {
+        it('snapshots engine reads before the manifest is read', async () => {
             // `configure()` can replace the engine while the manifest is being
-            // read: rules and exclusions taken after that `await` would mix
-            // two rule sets within one sync.
-            const firstRule = mockScriptletRule('set-cookie', ['first']);
+            // read: rules, exclusions and cancellation verdicts taken after
+            // that `await` would mix two rule sets within one sync.
+            const cancelledRule = mockScriptletRule('set-cookie', ['cancelled']);
+            const keptRule = mockScriptletRule('set-cookie', ['kept']);
             const secondRule = mockScriptletRule('set-cookie', ['second']);
-            const firstHash = await computeRuleHash(firstRule);
+            const cancelledHash = await computeRuleHash(cancelledRule);
+            const keptHash = await computeRuleHash(keptRule);
             const secondHash = await computeRuleHash(secondRule);
-            setupEngine({ 'youtube.com': [firstRule] });
+            setupEngine({ 'youtube.com': [cancelledRule, keptRule] });
             // Both hashes are in the manifest, so a late read would produce a
             // descriptor the assertion can tell apart from the snapshot one.
             setupManifest(
-                [firstHash, secondHash],
+                [cancelledHash, keptHash, secondHash],
                 { 'set-cookie': scriptletFilename('set-cookie') },
             );
+            vi.mocked(engineApi.isCosmeticRuleAllowlisted)
+                .mockImplementation((_hostname, rule) => rule === cancelledRule);
             setupExceptionSources([{
                 filterId: 1,
                 content: '@@||youtube.com/feed/trending$document\n',
@@ -1134,6 +1138,7 @@ describe('PreregisteredScriptsService', () => {
 
             // The engine is replaced while the sync waits for the manifest.
             setupEngine({ 'youtube.com': [secondRule] });
+            vi.mocked(engineApi.isCosmeticRuleAllowlisted).mockReturnValue(false);
             setupExceptionSources([{
                 filterId: 1,
                 content: '@@||youtube.com/watch$document\n',
@@ -1142,11 +1147,12 @@ describe('PreregisteredScriptsService', () => {
 
             const result = await syncPromise;
 
-            expect(result).toEqual(new Map([['youtube.com', new Set([firstHash])]]));
+            expect(result).toEqual(new Map([['youtube.com', new Set([keptHash])]]));
             const [, scripts] = vi.mocked(ContentScriptManager.sync).mock.calls[0];
             expect(scripts).toHaveLength(1);
             expect(scripts[0].excludeMatches).toEqual(['*://youtube.com/feed/trending*']);
-            expect(scripts[0].js).toContain(`${SCRIPTS_PATH}/${getRuleFilename(firstHash)}`);
+            expect(scripts[0].js).not.toContain(`${SCRIPTS_PATH}/${getRuleFilename(cancelledHash)}`);
+            expect(scripts[0].js).toContain(`${SCRIPTS_PATH}/${getRuleFilename(keptHash)}`);
             expect(scripts[0].js).not.toContain(`${SCRIPTS_PATH}/${getRuleFilename(secondHash)}`);
         });
     });
