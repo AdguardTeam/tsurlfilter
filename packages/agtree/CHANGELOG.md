@@ -77,10 +77,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - ABP CSS injection detection (`##selector { declarations }`) no longer
   counts `[` / `]` inside a quoted attribute value, so
   `##div[data-v="["] {color:red}` is parsed as a CSS injection rule instead
-  of an element hiding rule. CSS string spans are skipped during the bracket
-  scan only inside an attribute selector. A quote outside an attribute
-  selector, e.g. in `:has-text(It's)`, stays plain text. An unterminated
-  quote is still a plain token.
+  of an element hiding rule.
 - HTML filtering rules can now contain a right parenthesis or the other
   quote character inside a single-quoted `:xpath()` literal, e.g.
   `##^div:xpath(//div[contains(text(),')')])` and
