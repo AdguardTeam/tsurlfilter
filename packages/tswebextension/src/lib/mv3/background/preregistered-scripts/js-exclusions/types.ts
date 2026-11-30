@@ -214,7 +214,8 @@ export enum DecisionKind {
     Dynamic = 'dynamic',
 
     /**
-     * The rule excludes some pages, and the reach is expressible.
+     * The rule excludes some pages of the host. Whether its pattern can be
+     * written as an exclusion is decided later, by `toExcludePattern()`.
      */
     Disabling = 'disabling',
 
@@ -233,19 +234,7 @@ export enum DecisionKind {
  * What one candidate decides for the host.
  */
 export type Decision =
-    /**
-     * The host keeps the dynamic injection path, with the reason.
-     */
     | { kind: DecisionKind.Dynamic; reason: string }
-    /**
-     * The rule excludes some pages, and the reach is expressible.
-     */
     | { kind: DecisionKind.Disabling; patternHost: PatternHost }
-    /**
-     * The rule keeps JS on.
-     */
     | { kind: DecisionKind.Keeping }
-    /**
-     * The rule names no host and matches no page of this one: report only.
-     */
     | { kind: DecisionKind.Unanchored };

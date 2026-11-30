@@ -58,9 +58,11 @@ const narrowDocumentScheme = (rawScheme: string): string | undefined => {
 };
 
 /**
- * Reads what a pattern can reach: `||host…`, `|scheme://host…`, `://host…` or a
- * bare `host/path` / `.host/path` name a host; a regexp, a bare path or a plain
- * substring name none.
+ * Reads what a pattern can reach: `||host…`, `|scheme://host…`, `://host…`,
+ * `scheme://host…`, `*://host…`, `//host…` or a bare `host/path` /
+ * `.host/path` name a host; a regexp, a bare path or a plain substring name
+ * none. A scheme without `|` is a substring search, so those forms name the
+ * host but cannot be pinned to it.
  *
  * The scheme of a `|`-anchored pattern is decided here and nowhere else: a
  * document is loaded over http(s) only, so an anchor to another scheme, to a
