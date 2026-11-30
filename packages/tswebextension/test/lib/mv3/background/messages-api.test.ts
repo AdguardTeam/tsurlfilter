@@ -7,6 +7,7 @@ import {
 } from 'vitest';
 
 import { FilteringEventType } from '../../../../src/lib/common/filtering-log';
+import { MessageSenderFrameType } from '../../../../src/lib/common/interfaces';
 import { MESSAGE_HANDLER_NAME, MessageType } from '../../../../src/lib/common/message-constants';
 import { CosmeticApi } from '../../../../src/lib/mv3/background/cosmetic-api';
 import { MessagesApi } from '../../../../src/lib/mv3/background/messages-api';
@@ -194,7 +195,7 @@ describe('MessagesApi', () => {
             expect(result).toBe(data);
             expect(tabsApi.createTabContextIfNotExists).toHaveBeenCalledWith(TAB_ID, TAB_URL);
             expect(tabsApi.updateTabMainFrameRule).not.toHaveBeenCalled();
-            expect(CosmeticApi.getContentScriptData).toHaveBeenCalledWith(TAB_URL, TAB_ID, 0);
+            expect(CosmeticApi.getContentScriptData).toHaveBeenCalledWith(TAB_URL, TAB_ID, 0, undefined);
         });
 
         it('waits for the pending injection before reapply', async () => {
@@ -246,8 +247,87 @@ describe('MessagesApi', () => {
                 TAB_URL,
                 TAB_ID,
                 0,
+                undefined,
             );
             expect(tabsApi.updateTabMainFrameRule).not.toHaveBeenCalled();
+        });
+
+        it('passes the outermost frame sender context for document-level queries', async () => {
+            const tabsApi = {
+                createTabContextIfNotExists: vi.fn(),
+                updateTabMainFrameRule: vi.fn(),
+            };
+            vi.mocked(CosmeticApi.getContentScriptData).mockReturnValue({
+                isAppStarted: true,
+                areHitsStatsCollected: true,
+                areNativeHitsStatsCollected: true,
+                extCssRules: null,
+                nativeCssSelectors: null,
+            });
+            vi.mocked(CosmeticApi.waitForPendingCssInjection).mockResolvedValue(undefined);
+            const messagesApi = new MessagesApi(
+                { isStarted: true } as any,
+                tabsApi as any,
+                {} as any,
+            );
+
+            await messagesApi.handleMessage({
+                handlerName: MESSAGE_HANDLER_NAME,
+                type: MessageType.GetCosmeticData,
+                payload: { documentUrl: TAB_URL },
+            }, {
+                tab: { id: TAB_ID, url: TAB_URL },
+                // A prerendered main frame can have a non-zero frame id.
+                frameId: 1234,
+                frameType: MessageSenderFrameType.OutermostFrame,
+            } as any);
+
+            expect(CosmeticApi.getContentScriptData).toHaveBeenCalledWith(
+                TAB_URL,
+                TAB_ID,
+                1234,
+                expect.objectContaining({
+                    frameType: MessageSenderFrameType.OutermostFrame,
+                    matchFrameRule: expect.any(Function),
+                }),
+            );
+        });
+
+        it('omits the sender context when the frame type is unknown', async () => {
+            const tabsApi = {
+                createTabContextIfNotExists: vi.fn(),
+                updateTabMainFrameRule: vi.fn(),
+            };
+            vi.mocked(CosmeticApi.getContentScriptData).mockReturnValue({
+                isAppStarted: true,
+                areHitsStatsCollected: true,
+                areNativeHitsStatsCollected: true,
+                extCssRules: null,
+                nativeCssSelectors: null,
+            });
+            vi.mocked(CosmeticApi.waitForPendingCssInjection).mockResolvedValue(undefined);
+            const messagesApi = new MessagesApi(
+                { isStarted: true } as any,
+                tabsApi as any,
+                {} as any,
+            );
+
+            await messagesApi.handleMessage({
+                handlerName: MESSAGE_HANDLER_NAME,
+                type: MessageType.GetCosmeticData,
+                payload: { documentUrl: TAB_URL },
+            }, {
+                tab: { id: TAB_ID, url: TAB_URL },
+                frameId: 0,
+                documentLifecycle: 'prerender',
+            } as any);
+
+            expect(CosmeticApi.getContentScriptData).toHaveBeenCalledWith(
+                TAB_URL,
+                TAB_ID,
+                0,
+                undefined,
+            );
         });
     });
 

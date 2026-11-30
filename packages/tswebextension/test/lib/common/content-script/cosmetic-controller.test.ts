@@ -353,6 +353,51 @@ describe.each(controllers)('%s short-lived probes', (_name, CosmeticController) 
     });
 });
 
+describe.each(controllers)('%s prerendering', (_name, CosmeticController) => {
+    afterEach(() => {
+        delete (document as unknown as { prerendering?: boolean }).prerendering;
+    });
+
+    it('defers the cosmetic data request until the document is activated', async () => {
+        const restoreMutationObserver = mockMutationObserver();
+        const prerenderingDocument = document as unknown as { prerendering?: boolean };
+
+        try {
+            prerenderingDocument.prerendering = true;
+
+            const sendAppMessageSpy = vi.spyOn(SendMessageModule, 'sendAppMessage')
+                .mockResolvedValue(getCosmeticData([], false));
+
+            const cosmeticController = createController(CosmeticController);
+            cosmeticController.init();
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            // The background tab context still describes the previous page
+            // while the document is prerendering, so no data must be
+            // requested yet.
+            expect(sendAppMessageSpy).not.toHaveBeenCalled();
+
+            // The document becomes the active page.
+            prerenderingDocument.prerendering = false;
+            document.dispatchEvent(new Event('prerenderingchange'));
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            expect(sendAppMessageSpy).toHaveBeenCalledWith(expect.objectContaining({
+                type: MessageType.GetCosmeticData,
+                payload: { documentUrl: window.location.href },
+            }));
+        } finally {
+            restoreMutationObserver();
+        }
+    });
+});
+
 describe.each(controllers)('%s collect hit stats changes', (_name, CosmeticController) => {
     afterEach(() => {
         // Remove listeners registered by controllers created in this file.

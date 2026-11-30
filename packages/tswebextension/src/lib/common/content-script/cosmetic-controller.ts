@@ -6,6 +6,7 @@ import { validateSelectors } from '../utils/selector-validator';
 
 import { CollectHitStatsListener } from './collect-hit-stats';
 import { CssHitsCounter } from './css-hits-counter';
+import { waitUntilDocumentActivated } from './document-prerendering';
 import { HIDING_STYLE } from './hidden-style';
 import { PendingProbesCollector } from './pending-probes-collector';
 import { sendAppMessage } from './send-app-message';
@@ -125,6 +126,12 @@ export class CosmeticControllerCommon {
      * processes the response.
      */
     private async process(): Promise<void> {
+        // Do not query the background while the document is prerendering:
+        // the cosmetic data must reflect the state at activation time, and
+        // applying hiding rules to a document that can still be discarded is
+        // wasted work. Wait for `prerenderingchange` instead.
+        await waitUntilDocumentActivated();
+
         try {
             const res = await sendAppMessage({
                 type: MessageType.GetCosmeticData,

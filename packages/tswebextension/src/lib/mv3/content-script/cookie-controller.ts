@@ -2,6 +2,7 @@ import {
     CookieController as CommonCookieController,
     type OnRuleAppliedData,
 } from '../../common/content-script/cookie-controller';
+import { waitUntilDocumentActivated } from '../../common/content-script/document-prerendering';
 import { sendAppMessage } from '../../common/content-script/send-app-message';
 import { type GetCookieRulesPayloadValidator } from '../../common/message';
 import { MessageType } from '../../common/message-constants';
@@ -56,6 +57,12 @@ export class CookieController {
      * Sends {@link MessageType.GetCosmeticData} message to background and process response.
      */
     private async process(): Promise<void> {
+        // Do not query the background while the document is prerendering:
+        // the tab context there still describes the previous page and cookie
+        // rules must be applied to the active document. Wait for
+        // `prerenderingchange` instead.
+        await waitUntilDocumentActivated();
+
         const response: ContentScriptCookieRulesData | undefined = await sendAppMessage({
             type: MessageType.GetCookieRules,
             payload: {

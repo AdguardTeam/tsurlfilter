@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Ad slots could stay hidden forever on pages that Chrome loaded via
+  prerendering while the site was allowlisted. Cosmetic and cookie rules for
+  such documents are now matched by the document's own URL instead of the
+  previous page's state, and content scripts request this data only after the
+  prerendered document becomes active.
 - Fixed path-scoped and stale `$removeparam` rules removing parameters from
   the wrong SPA route or hash fragment.
 - The MV3 rules-limits page could overcount unsafe rules, because the
