@@ -496,7 +496,10 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
         //   2. There is a top-level OpenBrace (outside square brackets and
         //      attribute-value CSS strings) that is not the very first
         //      non-whitespace token (there must be a selector)
-        //   3. The OpenBrace has the matching CloseBrace at the end
+        //
+        // This scan does not check the brace pairing. `AdgCssInjectionParser`
+        // checks that this OpenBrace pairs with the last CloseBrace, and
+        // rejects the rule when the braces do not pair.
         if (uboModCount === 0 && !hasAdgMods) {
             const { types } = ctx;
 
