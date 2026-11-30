@@ -815,6 +815,24 @@ export class MatchingResult {
     }
 
     /**
+     * Checks if a document-wide allowlist rule disables filtering for the
+     * request. The rule can be either the basic rule or the document rule, for
+     * example when it is passed as a frame rule.
+     *
+     * @param basicRule Basic rule of the matching result.
+     * @param documentRule Document rule of the matching result.
+     *
+     * @returns True if a document-wide allowlist rule disables filtering.
+     */
+    private static isDocumentAllowlisted(
+        basicRule: NetworkRule | null,
+        documentRule: NetworkRule | null,
+    ): boolean {
+        return MatchingResult.isUrlblockAllowlistRule(basicRule)
+            || MatchingResult.isUrlblockAllowlistRule(documentRule);
+    }
+
+    /**
      * Returns an array of removeparam rules.
      *
      * @returns Array of removeparam rules.
@@ -824,7 +842,7 @@ export class MatchingResult {
             return [];
         }
 
-        if (MatchingResult.isUrlblockAllowlistRule(this.basicRule)) {
+        if (MatchingResult.isDocumentAllowlisted(this.basicRule, this.documentRule)) {
             return [];
         }
 
@@ -847,7 +865,7 @@ export class MatchingResult {
             return [];
         }
 
-        if (MatchingResult.isUrlblockAllowlistRule(this.basicRule)) {
+        if (MatchingResult.isDocumentAllowlisted(this.basicRule, this.documentRule)) {
             return [];
         }
 

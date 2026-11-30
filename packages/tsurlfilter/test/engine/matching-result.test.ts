@@ -1258,6 +1258,26 @@ describe('MatchingResult constructor handling removeparam rules', () => {
 
         expect(result.getRemoveParamRules()).toEqual([]);
     });
+
+    it('returns no rules if a document allowlist rule is the source rule', () => {
+        const result = new MatchingResult(
+            [createNetworkRule('||example.org^$removeparam=p1', 0)],
+            createNetworkRule('@@||example.org^$document', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
+
+    it('returns no rules if a urlblock allowlist rule is the source rule', () => {
+        const result = new MatchingResult(
+            [createNetworkRule('||example.org^$removeparam=p1', 0)],
+            createNetworkRule('@@||example.org^$urlblock', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
 });
 
 describe('MatchingResult constructor handling removeheader rules', () => {
@@ -1311,6 +1331,15 @@ describe('MatchingResult constructor handling removeheader rules', () => {
 
         const found = result.getRemoveHeaderRules();
         expect(found.length).toBe(0);
+    });
+
+    it('returns no rules if a document allowlist rule is the source rule', () => {
+        const result = new MatchingResult(
+            [createNetworkRule('||example.org^$removeheader=h2', 0)],
+            createNetworkRule('@@||example.org^$document', 0),
+        );
+
+        expect(result.getRemoveHeaderRules()).toEqual([]);
     });
 
     it('work if urlblock allowlist rule will disable all $removeheader rules ', () => {

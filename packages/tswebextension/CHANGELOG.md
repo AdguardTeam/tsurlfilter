@@ -66,6 +66,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `history.replaceState()` are now resolved against the base URI from
   before the navigation, so `$removeparam` rules remove tracking
   parameters synchronously instead of leaving them in the address bar.
+- A document-wide allowlist, e.g. `@@||example.org^$document`, now also stops
+  matching `$removeparam` rules for the page, so tracking parameters stay in
+  the URL of an allowlisted page instead of being removed (via
+  [@adguard/tsurlfilter]).
 
 ### Security
 
