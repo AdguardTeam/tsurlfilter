@@ -438,5 +438,30 @@ describe('MessagesApi', () => {
                 }),
             }));
         });
+
+        it('uses sender url for hits from a prerendered main document', async () => {
+            getTabFrame.mockReturnValue({ url: FRAME_URL });
+
+            const result = await messagesApi.handleMessage(
+                createMessage() as any,
+                {
+                    ...createSender(1234, SENDER_URL),
+                    frameType: MessageSenderFrameType.OutermostFrame,
+                },
+            );
+
+            expect(result).toBe(true);
+            // A prerendered main document can report a non-zero frame id
+            // that even has a tracked frame record of the previous page.
+            // Its hits must be attributed to the document's own url.
+            expect(getTabFrame).not.toHaveBeenCalled();
+            expect(publishEvent).toHaveBeenCalledWith(expect.objectContaining({
+                type: FilteringEventType.ApplyCosmeticRule,
+                data: expect.objectContaining({
+                    frameUrl: SENDER_URL,
+                    frameDomain: 'example.net',
+                }),
+            }));
+        });
     });
 });

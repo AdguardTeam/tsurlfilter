@@ -43,9 +43,7 @@ export const isDocumentPrerendering = (): boolean => {
  * @returns Promise that resolves when the document is active.
  */
 export const waitUntilDocumentActivated = (): Promise<void> => {
-    const prerenderingDocument = document as PrerenderingDocument;
-
-    if (prerenderingDocument.prerendering !== true) {
+    if (!isDocumentPrerendering()) {
         return Promise.resolve();
     }
 
@@ -55,7 +53,7 @@ export const waitUntilDocumentActivated = (): Promise<void> => {
         // The document may have been activated between the check above and
         // the listener registration, e.g. by a polyfill flipping the flag
         // without dispatching the event. Resolve instead of waiting forever.
-        if (prerenderingDocument.prerendering !== true) {
+        if (!isDocumentPrerendering()) {
             resolve();
         }
     });

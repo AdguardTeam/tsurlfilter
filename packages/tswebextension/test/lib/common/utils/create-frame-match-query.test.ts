@@ -123,11 +123,10 @@ describe('createFrameMatchQuery', () => {
             expect(matchQuery.frameRule).toBe(STALE_RULE);
         });
 
-        it('ignores the outermost frame type when no resolver is provided', () => {
+        it('ignores non-outermost frame types', () => {
             const tabContext = createTabContext(PREVIOUS_PAGE_URL, STALE_RULE);
 
-            // The options object is never built without a resolver, this
-            // only guards against a partially built one.
+            // Sub-frame senders keep the tab-context-based classification.
             const matchQuery = createFrameMatchQuery(
                 PRERENDERED_PAGE_URL,
                 1234,
