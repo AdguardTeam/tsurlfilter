@@ -302,6 +302,27 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             expectedArgument: 'data-x="a)b"',
         },
         {
+            // a quoted value may end with a colon, a comma or an equals sign, which
+            // also start a quoted value
+            actual: 'div:matches-css(a: "x):")',
+            expectedArgument: 'a: "x):"',
+        },
+        {
+            // the same for a comma
+            actual: 'div:matches-css(a: "x),")',
+            expectedArgument: 'a: "x),"',
+        },
+        {
+            // the same for an equals sign
+            actual: 'div:matches-css(a: "x)=")',
+            expectedArgument: 'a: "x)="',
+        },
+        {
+            // the same after another value of the argument
+            actual: 'div:matches-css(a: "x):", b: "z):")',
+            expectedArgument: 'a: "x):", b: "z):"',
+        },
+        {
             // the same for an apostrophe-quoted value
             actual: "div:matches-css(a: 'x)y', b: 'z)w')",
             expectedArgument: "a: 'x)y', b: 'z)w'",
@@ -404,6 +425,12 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
         {
             actual: 'div:matches-attr(data-x="a)b"):matches-css(a: /c/)',
             expected: ['data-x="a)b"', 'a: /c/'],
+        },
+        {
+            // a quoted value that ends with a colon does not pair with a quote of the
+            // following pseudo-class
+            actual: 'div:matches-css(a: "x):"):contains("y")',
+            expected: ['a: "x):"', '"y"'],
         },
     ])("should tokenize '$actual' as separate pseudo-classes", ({ actual, expected }) => {
         expect(collectFunctionArguments(actual)).toEqual(expected);

@@ -108,6 +108,7 @@ const findRegexpLiteralEnd = (
     let classHasParenthesis = false;
     let depth = 0;
     let escaped = false;
+    let lastRightSquareBracket: number | undefined;
 
     for (let index = start + 1; index < limit; index += 1) {
         const code = context.getRelativeCode(index);
@@ -141,10 +142,15 @@ const findRegexpLiteralEnd = (
         }
 
         if (code === CodePoint.LeftSquareBracket) {
+            // The index is the same for the whole scan, so it is requested once
+            if (lastRightSquareBracket === undefined) {
+                lastRightSquareBracket = getLastRightSquareBracket(context);
+            }
+
             // A class without a closing bracket in the rest of the source cannot end
             // before the limit, so the literal is incomplete. Stop instead of scanning
             // the rest of the source for every opener.
-            if (getLastRightSquareBracket(context) <= context.offset + index) {
+            if (lastRightSquareBracket <= context.offset + index) {
                 return -1;
             }
 
@@ -240,13 +246,69 @@ const isFunctionArgumentStart = (context: TokenizerContext, index: number): bool
 };
 
 /**
+ * Finds the closing quote of a quoted value that opens at the given index.
+ *
+ * Escapes are read in pairs, so a quote preceded by an odd number of reverse solidi is
+ * plain text. The value is complete when a comma, a semicolon, a right parenthesis, a
+ * right square bracket or the end of the source follows its closing quote, possibly
+ * after whitespace. Such a value belongs to a following part of the selector, e.g. the
+ * attribute value in `div[class*=' ']` or the argument in `span:contains("c")`.
+ *
+ * @param context Reference to the tokenizer context instance.
+ * @param start Index of the opening quote relative to the argument start.
+ * @param limit End of the source range to scan, relative to the argument start.
+ *
+ * @returns Index of the closing quote relative to the argument start, or `-1` if the
+ * quote does not open a complete quoted value.
+ */
+const findCompleteValueEnd = (context: TokenizerContext, start: number, limit: number): number => {
+    const quote = context.getRelativeCode(start);
+    let escaped = false;
+
+    for (let index = start + 1; index < limit; index += 1) {
+        const code = context.getRelativeCode(index);
+
+        if (escaped) {
+            escaped = false;
+            continue;
+        }
+
+        if (code === CodePoint.ReverseSolidus) {
+            escaped = true;
+            continue;
+        }
+
+        if (code === quote) {
+            let nextIndex = index + 1;
+            while (nextIndex < limit && isWhitespace(context.getRelativeCode(nextIndex) ?? 0)) {
+                nextIndex += 1;
+            }
+
+            const next = nextIndex < limit ? context.getRelativeCode(nextIndex) : undefined;
+
+            if (next === undefined
+                || next === CodePoint.Comma
+                || next === CodePoint.SemiColon
+                || next === CodePoint.RightParenthesis
+                || next === CodePoint.RightSquareBracket) {
+                return index;
+            }
+
+            return -1;
+        }
+    }
+
+    return -1;
+};
+
+/**
  * Finds the closing quote of a quoted value.
  *
  * Escapes are read in pairs, so a quote preceded by an odd number of reverse solidi is
  * plain text. The quote ends the value only when the rest of the argument follows it,
  * i.e. a comma, a semicolon or the closing parenthesis, possibly after whitespace.
- * A quote that opens a value or a function argument instead is more likely the opening
- * quote of a following pseudo-class, e.g. the quote in `div[class*=' ']` in
+ * A quote that opens a complete value or a function argument instead belongs to a later
+ * part of the selector, e.g. the quote in `div[class*=' ']` in
  * `div:contains(blockId: 'R-A), div[class*=' ']`. It must not pair with the quote of
  * the current value, so a value of a following pseudo-class cannot extend the current
  * argument.
@@ -276,9 +338,10 @@ const findQuoteEnd = (context: TokenizerContext, start: number, limit: number): 
         }
 
         if (code === quote) {
-            // A quote that opens a value or a function argument belongs to a later
-            // part of the selector, so this value has no closing quote
-            if (isQuotedValueStart(context, index) || isFunctionArgumentStart(context, index)) {
+            // A quote that opens a complete value or a function argument belongs to a
+            // later part of the selector, so this value has no closing quote
+            if ((isQuotedValueStart(context, index) || isFunctionArgumentStart(context, index))
+                && findCompleteValueEnd(context, index, limit) >= 0) {
                 return -1;
             }
 
@@ -311,9 +374,11 @@ const findQuoteEnd = (context: TokenizerContext, start: number, limit: number): 
  * The argument ends at the first unescaped right parenthesis which closes it. A
  * parenthesis inside a quoted value, e.g. `:matches-css(a: "x)y", b: /c/)`, does not
  * close the argument, and neither does a parenthesis inside a complete regexp literal,
- * e.g. `:has-text(/a[)]b/)`. A quote or a literal that starts inside the argument is
- * skipped as a whole, so a quote or a regexp of a following pseudo-class cannot extend
- * the argument.
+ * e.g. `:has-text(/a[)]b/)`. A quoted value and a complete literal are skipped as a
+ * whole, so a quote or a regexp of a following pseudo-class cannot extend the argument.
+ * Only a quote that opens a value, i.e. one that follows a colon, a comma or an equals
+ * sign, is skipped, so a quote in plain text, e.g. in `:contains(it's)`, stays plain
+ * text.
  *
  * @param context Reference to the tokenizer context instance, positioned at the start
  * of the argument.

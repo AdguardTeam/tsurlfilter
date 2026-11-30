@@ -1938,6 +1938,23 @@ describe('CssSelectorListParser', () => {
                 ],
             },
             {
+                // a quoted value may end with a colon, a comma or an equals sign,
+                // which also start a quoted value
+                actual: 'div:matches-css(a: "x):", b: "z)=")',
+                expected: [
+                    { name: 'matches-css', argument: 'a: "x):", b: "z)="' },
+                ],
+            },
+            {
+                // the same when the quoted value ends with a colon and a following
+                // pseudo-class contains a quote
+                actual: 'div:matches-css(a: "x):"):contains("y")',
+                expected: [
+                    { name: 'matches-css', argument: 'a: "x):"' },
+                    { name: 'contains', argument: '"y"' },
+                ],
+            },
+            {
                 // an apostrophe in plain text does not open a quoted value
                 actual: "div:contains(it's):matches-css(color: /red/)",
                 expected: [
