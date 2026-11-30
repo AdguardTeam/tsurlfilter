@@ -1221,6 +1221,43 @@ describe('MatchingResult constructor handling removeparam rules', () => {
         const found = result.getRemoveParamRules();
         expect(found.length).toBe(2);
     });
+
+    it('returns no rules if a document allowlist rule disables filtering', () => {
+        const ruleTexts = [
+            '||example.org^$removeparam=p1',
+            '@@||example.org^$document',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
+
+    it('returns no rules if a urlblock allowlist rule disables filtering', () => {
+        const ruleTexts = [
+            '||example.org^$removeparam=p1',
+            '@@||example.org^$urlblock',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
+
+    it('returns no rules for a blocking $all rule under a document allowlist', () => {
+        const ruleTexts = [
+            '||example.org^$all',
+            '||example.org^$removeparam=p1',
+            '@@||example.org^$document',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
 });
 
 describe('MatchingResult constructor handling removeheader rules', () => {

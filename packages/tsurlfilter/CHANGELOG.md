@@ -74,6 +74,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   chain needs a case-sensitive match. In such a mixed chain, a
   case-insensitive regexp becomes case-sensitive, because the merged regexp has
   a single flag set.
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now
+  disables matched `$removeparam` rules, so the page URL is no longer cleaned
+  when the user allowlists the site.
 
 ### Security
 

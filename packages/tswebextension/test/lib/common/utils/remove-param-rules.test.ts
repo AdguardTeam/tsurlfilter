@@ -5,13 +5,14 @@ import {
     vi,
 } from 'vitest';
 
-import { RemoveParamModifier } from '@adguard/tsurlfilter';
+import { MatchingResult, RemoveParamModifier } from '@adguard/tsurlfilter';
 
 import { type RemoveParamDescriptor } from '../../../../src/lib/common/utils/remove-param-rules';
 import {
     filterEffectiveRemoveParamRules,
     getRemoveParamDescriptors,
 } from '../../../../src/lib/common/utils/remove-param-rules';
+import { createNetworkRule } from '../../../helpers/rule-creator';
 
 describe('getRemoveParamDescriptors', () => {
     it('returns null when matchingResult is null', () => {
@@ -44,6 +45,30 @@ describe('getRemoveParamDescriptors', () => {
         const result = getRemoveParamDescriptors({
             requestUrl: 'https://example.com/?page=1',
             frameUrl: 'https://example.com/',
+            frameRule: null,
+            engineApi: mockEngineApi,
+        });
+
+        expect(result).toBeNull();
+    });
+
+    it('returns null when a document-wide allowlist disables removeparam rules', () => {
+        const matchingResult = new MatchingResult(
+            [
+                createNetworkRule('@@||example.org^$document', 0),
+                createNetworkRule('||example.org^$removeparam=p1', 0),
+            ],
+            null,
+        );
+        const mockEngineApi = {
+            matchRequest: vi.fn().mockReturnValue(matchingResult),
+            retrieveRuleText: vi.fn(),
+            retrieveOriginalRuleText: vi.fn(),
+        };
+
+        const result = getRemoveParamDescriptors({
+            requestUrl: 'https://example.org/?p1=1',
+            frameUrl: 'https://example.org/',
             frameRule: null,
             engineApi: mockEngineApi,
         });

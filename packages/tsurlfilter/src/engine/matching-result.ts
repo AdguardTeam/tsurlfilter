@@ -801,12 +801,30 @@ export class MatchingResult {
     }
 
     /**
+     * Checks if the rule is an allowlist rule with `$urlblock`, which disables
+     * filtering for the whole document.
+     *
+     * @param rule Rule to check.
+     *
+     * @returns True if the rule disables filtering for the whole document.
+     */
+    private static isUrlblockAllowlistRule(rule: NetworkRule | null): boolean {
+        return !!rule
+            && rule.isAllowlist()
+            && rule.isOptionEnabled(NetworkRuleOption.Urlblock);
+    }
+
+    /**
      * Returns an array of removeparam rules.
      *
      * @returns Array of removeparam rules.
      */
     public getRemoveParamRules(): NetworkRule[] {
         if (!this.removeParamRules) {
+            return [];
+        }
+
+        if (MatchingResult.isUrlblockAllowlistRule(this.basicRule)) {
             return [];
         }
 
@@ -829,9 +847,7 @@ export class MatchingResult {
             return [];
         }
 
-        if (this.basicRule
-            && this.basicRule.isAllowlist()
-            && this.basicRule.isOptionEnabled(NetworkRuleOption.Urlblock)) {
+        if (MatchingResult.isUrlblockAllowlistRule(this.basicRule)) {
             return [];
         }
 
