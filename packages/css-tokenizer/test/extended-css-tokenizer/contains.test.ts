@@ -370,7 +370,7 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             expectedArgument: "blockId: 'R-A",
         },
         {
-            // the same for a quote inside a regexp literal of a nested pseudo-class
+            // the same for an unclosed quote in a nested pseudo-class
             actual: "div:has(> script:contains(blockId: 'R-A)) + div[class*=' ']",
             expectedArgument: "> script:contains(blockId: 'R-A)",
         },
