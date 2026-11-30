@@ -51,28 +51,20 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
 - A regexp literal in a following extended CSS pseudo-class no longer extends
   the argument of the previous one, so `:contains(foo):matches-css(color: /red/)`
   and `:matches-css(position: fixed):matches-css(z-index: /\d+/)` tokenize as
-  two separate pseudo-classes. The search stops at the right parenthesis that
-  closes the argument, so it cannot reach a later pseudo-class, and it no
-  longer scans the rest of the selector for every pseudo-class. A literal that
-  starts inside the argument may still contain that parenthesis, e.g.
-  `:has-text(/a[)]b/)`.
+  two separate pseudo-classes. A literal that starts inside the argument may
+  still contain the closing parenthesis, e.g. `:has-text(/a[)]b/)`.
 - A right parenthesis inside a quoted value no longer closes an extended CSS
-  pseudo-class argument early, e.g. `:matches-css(a: "x)y", b: /c/)` keeps
-  the whole argument. A quoted value is recognized after a colon, a comma or
-  an equals sign, so `:matches-attr(data-x="a)b")` and
-  `:matches-css(a: /c[)]d/, e: "f)g")` keep their arguments as well. An
-  apostrophe in plain text, e.g. `:contains(it's)`, does not start a quoted
-  value, so it does not hide the closing parenthesis.
+  pseudo-class argument early when the value follows a colon, a comma or an
+  equals sign, e.g. `:matches-css(a: "x)y", b: /c/)`,
+  `:matches-attr(data-x="a)b")` and `:matches-css(a: "x):")` keep the whole
+  argument. An apostrophe in plain text, e.g. `:contains(it's)`, does not hide
+  the closing parenthesis.
 - A quote inside a regexp literal no longer pairs with a quote of a following
-  pseudo-class, and a quote whose closing quote is not followed by the rest of
-  the argument is plain text. Selectors such as
-  `:contains(/a:"b/), span:contains("c")` and
+  pseudo-class, so `:contains(/a:"b/), span:contains("c")` and
   `:has(:contains(/label:"open/)):contains("next")` tokenize as separate
   pseudo-classes.
-- A character class of a regexp literal that has no closing square bracket in
-  the rest of the selector no longer makes tokenization of a long selector
-  quadratic: such a literal is rejected as soon as the class opens instead of
-  scanning the rest of the selector for every opener.
+- A long selector with a regexp character class that has no closing square
+  bracket no longer makes tokenization slow.
 
 ### Security
 
