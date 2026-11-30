@@ -51,18 +51,12 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
 - A regexp literal in a following extended CSS pseudo-class no longer extends
   the argument of the previous one, so `:contains(foo):matches-css(color: /red/)`
   and `:matches-css(position: fixed):matches-css(z-index: /\d+/)` tokenize as
-  two separate pseudo-classes. A literal that starts inside the argument may
-  still contain the closing parenthesis, e.g. `:has-text(/a[)]b/)`.
+  two separate pseudo-classes.
 - A right parenthesis inside a quoted value no longer closes an extended CSS
   pseudo-class argument early when the value follows a colon, a comma or an
   equals sign, e.g. `:matches-css(a: "x)y", b: /c/)`,
   `:matches-attr(data-x="a)b")` and `:matches-css(a: "x):")` keep the whole
-  argument. An apostrophe in plain text, e.g. `:contains(it's)`, does not hide
-  the closing parenthesis.
-- A quote inside a regexp literal no longer pairs with a quote of a following
-  pseudo-class, so `:contains(/a:"b/), span:contains("c")` and
-  `:has(:contains(/label:"open/)):contains("next")` tokenize as separate
-  pseudo-classes.
+  argument.
 - A long selector with a regexp character class that has no closing square
   bracket no longer makes tokenization slow.
 

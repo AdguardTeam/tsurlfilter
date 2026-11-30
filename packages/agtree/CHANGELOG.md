@@ -82,9 +82,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A right parenthesis inside a quoted value no longer closes an extended CSS
   pseudo-class argument early, e.g. `div:matches-css(a: "x)y", b: /c/)` keeps
   the whole argument. Selectors such as
-  `div:contains(Ready: "a)b"):contains(/two/)` parse as two pseudo-classes,
-  and an apostrophe in plain text, e.g. `div:contains(it's)`, does not hide
-  the closing parenthesis.
+  `div:contains(Ready: "a)b"):contains(/two/)` parse as two pseudo-classes.
 
 ### Security
 
