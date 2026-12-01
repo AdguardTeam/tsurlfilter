@@ -332,6 +332,7 @@ export class CosmeticApi extends CosmeticApiCommon {
             : undefined;
         if (frameContext
             && extCssState
+            && extCssState.marked
             && extCssState.documentId === frameContext.documentId
             && extCssState.preparedCosmeticResult === frameContext.preparedCosmeticResult) {
             data.extCssMarkersState = extCssState.applied
@@ -429,13 +430,26 @@ export class CosmeticApi extends CosmeticApiCommon {
             // The cache can be written by the initial marked CSS injection
             // before the floating ExtendedCss injection settles, so a cache
             // hit alone does not prove that the marked ExtendedCss rules were
-            // applied. Only a success record for this prepared result does,
-            // while a missing record means the injection is still pending.
-            const areExtCssMarkersApplied = extCssState?.preparedCosmeticResult
-                === preparedCosmeticResult
-                && extCssState?.applied === true;
+            // applied. Only a successful marked record for this document and
+            // prepared result does, while a missing record means the injection
+            // is still pending.
+            const areExtCssMarkersApplied = extCssState?.marked === true
+                && extCssState.documentId === documentId
+                && extCssState.preparedCosmeticResult === preparedCosmeticResult
+                && extCssState.applied;
 
-            if (preparedCosmeticResult && !areExtCssMarkersApplied) {
+            if (!areExtCssMarkersApplied) {
+                let extCssRules = preparedCosmeticResult?.extCssRules ?? null;
+                if (!preparedCosmeticResult?.areHitsStatsCollected) {
+                    const cosmeticResult = engineApi.matchCosmetic(
+                        createFrameMatchQuery(frameUrl, frameId, tabContext),
+                    );
+                    extCssRules = CosmeticApi.getExtCssRules(cosmeticResult, {
+                        areHitsStatsCollected: true,
+                        isNativeHasSupported: true,
+                    });
+                }
+
                 // The unmarked instance may still be applying; the marked
                 // rules replace it, so the queue orders them instead of racing
                 // it.
@@ -456,7 +470,9 @@ export class CosmeticApi extends CosmeticApiCommon {
                             ? CosmeticApi.extCssMarkersApplied.get(injectedFrameContext)
                             : undefined;
                         if (injectedFrameContext
-                            && injectedExtCssState?.preparedCosmeticResult
+                            && injectedExtCssState?.marked === true
+                            && injectedExtCssState.documentId === documentId
+                            && injectedExtCssState.preparedCosmeticResult
                                 === preparedCosmeticResult
                             && injectedExtCssState.applied) {
                             extCssApplied = true;
@@ -465,8 +481,8 @@ export class CosmeticApi extends CosmeticApiCommon {
 
                         extCssApplied = await CosmeticApi.injectExtCssRules(
                             { tabId, frameId, documentId },
-                            preparedCosmeticResult.extCssRules,
-                            preparedCosmeticResult.areHitsStatsCollected,
+                            extCssRules,
+                            true,
                         );
 
                         const recordedFrameContext = CosmeticApi.getRecordsFrameContext(
@@ -481,7 +497,7 @@ export class CosmeticApi extends CosmeticApiCommon {
                             recordedFrameContext,
                             preparedCosmeticResult,
                             extCssApplied,
-                            preparedCosmeticResult.areHitsStatsCollected,
+                            true,
                         );
 
                         if (extCssApplied) {
@@ -504,8 +520,8 @@ export class CosmeticApi extends CosmeticApiCommon {
                 return data;
             }
 
-            // The marked native CSS is in place and no failed ExtendedCss
-            // injection is recorded for this prepared result.
+            // The marked native CSS is in place and a successful marked
+            // ExtendedCss injection is recorded for this document and result.
             data.extCssMarkersState = ExtCssMarkersState.Applied;
             return data;
         }
@@ -555,11 +571,11 @@ export class CosmeticApi extends CosmeticApiCommon {
                     ? CosmeticApi.extCssMarkersApplied.get(injectedFrameContext)
                     : undefined;
                 const areExtCssMarkersApplied = !!injectedFrameContext
-                    && extCssState?.applied === true
+                    && extCssState?.marked === true
+                    && extCssState.documentId === documentId
+                    && extCssState.applied
                     && extCssState.preparedCosmeticResult
-                        === injectedFrameContext.preparedCosmeticResult
-                    && injectedFrameContext.preparedCosmeticResult?.areHitsStatsCollected
-                        === true;
+                        === injectedFrameContext.preparedCosmeticResult;
 
                 extCssApplied = areExtCssMarkersApplied
                     ? true
