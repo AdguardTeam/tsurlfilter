@@ -71,9 +71,10 @@ export type ContentScriptCosmeticData = {
      *
      * The background applies ExtendedCss, so it is the only side that can
      * report whether the marked rules reached the document. A reapply response
-     * carries that confirmed state on both manifest versions; the initial
-     * `GetCosmeticData` response carries `ContentScript` instead, because the
-     * background has no outcome to report at that point.
+     * carries that confirmed state on both manifest versions; a
+     * `GetCosmeticData` response carries `ContentScript` only until an apply
+     * for the current document and rule set has finished, and reports its
+     * outcome after that.
      */
     extCssMarkersState: ExtCssMarkersState;
 
