@@ -291,9 +291,9 @@ export class CosmeticApi extends CosmeticApiCommon {
             isAppStarted: false,
             areHitsStatsCollected: false,
             areNativeHitsStatsCollected: false,
-            // ExtendedCss is injected by the background, but the marker state
-            // is not reported back to the content script on MV2, so the value
-            // means "marker state not reported by the background".
+            // ExtendedCss is injected by the background; this value means
+            // that it has no confirmed outcome for the current document and
+            // rule set.
             extCssMarkersState: ExtCssMarkersState.ContentScript,
             extCssRules: null,
             nativeCssSelectors: null,
@@ -309,21 +309,13 @@ export class CosmeticApi extends CosmeticApiCommon {
         const areHitsStatsCollected = configuration?.settings.collectStats || false;
 
         data.isAppStarted = isAppStarted;
-        data.areHitsStatsCollected = areHitsStatsCollected;
 
         const tabContext = tabsApi.getTabContext(tabId);
+        data.areHitsStatsCollected = CosmeticApi.resolveCollectStats(tabId, tabContext);
 
         if (!tabContext?.info.url) {
             return data;
         }
-
-        // Do not collect hits stats if website is allowlisted.
-        const effectiveCollectStats = isCollectStatsEnabledForDocument(
-            areHitsStatsCollected,
-            tabContext.mainFrameRule,
-        );
-
-        data.areHitsStatsCollected = effectiveCollectStats;
 
         let cosmeticResult;
 
@@ -407,6 +399,33 @@ export class CosmeticApi extends CosmeticApiCommon {
     }
 
     /**
+     * Resolves the effective hit stats collection state for a document.
+     *
+     * @param tabId Tab id.
+     * @param tabContext Tab context, if already known.
+     *
+     * @returns Whether CSS hits are collected for the document.
+     */
+    private static resolveCollectStats(
+        tabId: number,
+        tabContext = tabsApi.getTabContext(tabId),
+    ): boolean {
+        const { isStorageInitialized, configuration } = appContext;
+        const areHitsStatsCollected = isStorageInitialized
+            && (configuration?.settings.collectStats || false);
+
+        if (!isStorageInitialized || !tabContext?.info.url) {
+            return areHitsStatsCollected;
+        }
+
+        // Do not collect hits stats if website is allowlisted.
+        return isCollectStatsEnabledForDocument(
+            areHitsStatsCollected,
+            tabContext.mainFrameRule,
+        );
+    }
+
+    /**
      * Builds the reapply response for a frame whose context describes a
      * navigation that has not committed.
      *
@@ -420,24 +439,11 @@ export class CosmeticApi extends CosmeticApiCommon {
      * @returns Content script data for the document that sent the request.
      */
     private static getAwaitingCommitData(tabId: number): ContentScriptCosmeticData {
-        const { isStorageInitialized, isAppStarted, configuration } = appContext;
-
-        const areHitsStatsCollected = isStorageInitialized
-            && (configuration?.settings.collectStats || false);
-
-        const tabContext = tabsApi.getTabContext(tabId);
-
-        let effectiveCollectStats = areHitsStatsCollected;
-        if (isStorageInitialized && tabContext?.info.url) {
-            effectiveCollectStats = isCollectStatsEnabledForDocument(
-                areHitsStatsCollected,
-                tabContext.mainFrameRule,
-            );
-        }
+        const { isStorageInitialized, isAppStarted } = appContext;
 
         return {
             isAppStarted: isStorageInitialized && isAppStarted,
-            areHitsStatsCollected: effectiveCollectStats,
+            areHitsStatsCollected: CosmeticApi.resolveCollectStats(tabId),
             areNativeHitsStatsCollected: false,
             extCssMarkersState: ExtCssMarkersState.NotRequired,
             extCssRules: null,

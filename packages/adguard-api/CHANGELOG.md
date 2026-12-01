@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and ship the result as `adguard-extcss.js` at the extension root, which the
   library passes as `/adguard-extcss.js`. Without that file ExtendedCSS rules
   do not apply.
+- Updated [@adguard/assistant] to `v4.4.17`.
 
 ### Deprecated
 

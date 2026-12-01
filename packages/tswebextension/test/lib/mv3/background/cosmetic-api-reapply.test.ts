@@ -606,6 +606,30 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
         expect(executeExtCssMock).toHaveBeenCalledTimes(1);
     });
 
+    it('injects ExtendedCss into a new document that shares the prepared result', async () => {
+        const frameContext = makeExtCssFrameContext('doc-1');
+        tabsApiMock.getFrameContext.mockReturnValue(frameContext);
+
+        await CosmeticApi.reapplyMarkedCosmeticData(
+            'https://example.org/',
+            TAB_ID,
+            FRAME_ID,
+        );
+
+        expect(executeExtCssMock).toHaveBeenCalledTimes(1);
+
+        // The new document inherits the same prepared result object.
+        frameContext.documentId = 'doc-2';
+
+        await applyExtCssRules(frameContext);
+
+        expect(executeExtCssMock).toHaveBeenCalledTimes(2);
+        expect(executeExtCssMock).toHaveBeenLastCalledWith(expect.objectContaining({
+            documentId: 'doc-2',
+            collectStats: false,
+        }));
+    });
+
     it('does not inject marked CSS again when applyCss runs after reapply', async () => {
         tabsApiMock.getFrameContext.mockReturnValue({
             documentId: 'doc-1',

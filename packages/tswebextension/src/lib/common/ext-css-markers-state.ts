@@ -7,9 +7,10 @@ export enum ExtCssMarkersState {
      *
      * Both manifest versions apply ExtendedCss in the page from the
      * background, so the background is the only side that reports the state.
-     * It carries this value in the initial `GetCosmeticData` response, before
-     * it has an outcome to report; a reapply response carries the confirmed
-     * state on both manifest versions.
+     * The initial `GetCosmeticData` response carries this value only until an
+     * apply for the current document and rule set has finished; initial and
+     * reapply responses report the confirmed outcome after that on both
+     * manifest versions.
      */
     ContentScript = 'contentScript',
 
