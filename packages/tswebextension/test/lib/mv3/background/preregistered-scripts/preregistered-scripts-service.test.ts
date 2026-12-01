@@ -1114,7 +1114,7 @@ describe('PreregisteredScriptsService', () => {
             const keptHash = await computeRuleHash(keptRule);
             const secondHash = await computeRuleHash(secondRule);
             setupEngine({ 'youtube.com': [cancelledRule, keptRule] });
-            // Both hashes are in the manifest, so a late read would produce a
+            // All three hashes are in the manifest, so a late read would produce a
             // descriptor the assertion can tell apart from the snapshot one.
             setupManifest(
                 [cancelledHash, keptHash, secondHash],

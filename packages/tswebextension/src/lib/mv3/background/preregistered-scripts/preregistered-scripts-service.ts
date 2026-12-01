@@ -544,14 +544,14 @@ export class PreregisteredScriptsService {
      * registration (`excludeMatches`), so the browser never injects the
      * script there — the same verdict the engine returns for them.
      *
-     * @param hostnames            Preregistered hostnames (already normalized).
-     * @param scriptsPath          Extension-relative path to preregistered scripts.
-     * @param manifest             Build-time manifest.
-     * @param exclusions           URL exclusions resolved from the live rule set.
-     * @param scriptRules          Rules of every registered host, snapshotted with the
-     *                             exclusions before the first `await` so one sync reads one rule set.
+     * @param hostnames Preregistered hostnames (already normalized).
+     * @param scriptsPath Extension-relative path to preregistered scripts.
+     * @param manifest Build-time manifest.
+     * @param exclusions URL exclusions resolved from the live rule set.
+     * @param scriptRules Rules of every registered host, snapshotted with the
+     * exclusions before the first `await` so one sync reads one rule set.
      * @param cancelledScriptRules Rules cancelled by runtime `$path`/`$url`
-     *                              exceptions, snapshotted with the rules.
+     * exceptions, snapshotted with the rules.
      *
      * @returns Content-script descriptors for the covered hostnames. The
      * actual coverage is read separately from the active registrations.
@@ -561,7 +561,7 @@ export class PreregisteredScriptsService {
         scriptsPath: string,
         manifest: PreregisteredScriptsManifest,
         exclusions: JsExclusions,
-        scriptRules: ReadonlyMap<string, ReturnType<typeof getHostnameScriptRules>>,
+        scriptRules: ReadonlyMap<string, readonly ScriptRule[]>,
         cancelledScriptRules: CancelledScriptRules,
     ): Promise<ContentScriptDescriptor[]> {
         const manifestHashes = new Set(manifest.hashes);
@@ -580,9 +580,8 @@ export class PreregisteredScriptsService {
             logger.debug(`[tsweb.PreregisteredScriptsService.buildDomainScripts]: Rule ${hash} on "${hostname}" ${reason}, keeping dynamic injection`);
         };
 
-        // Process hostnames in bounded batches: the per-host engine match is
-        // cheap, but the fan-out of `crypto.subtle` hashing must stay
-        // bounded when the hostname list grows.
+        // Process hostnames in bounded batches so the fan-out of
+        // `crypto.subtle` hashing stays bounded as the hostname list grows.
         for (let i = 0; i < hostnames.length; i += HOST_LOOKUP_BATCH_SIZE) {
             const batch = hostnames.slice(i, i + HOST_LOOKUP_BATCH_SIZE);
 
