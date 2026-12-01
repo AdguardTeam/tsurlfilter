@@ -13,8 +13,8 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
 
 ### Changed
 
-- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 ||
-  >=26.12.1`, so older Node.js versions are no longer supported.
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
 
 ### Deprecated
 
