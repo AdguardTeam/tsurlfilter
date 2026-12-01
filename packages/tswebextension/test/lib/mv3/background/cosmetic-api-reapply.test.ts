@@ -959,7 +959,7 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
     });
 
     it('reports failed ExtendedCss markers after an engine guard failure', async () => {
-        const frameContext = makeExtCssFrameContext('doc-1');
+        const frameContext = makeMarkedExtCssFrameContext('doc-1');
         tabsApiMock.getFrameContext.mockReturnValue(frameContext);
         executeExtCssMock.mockRejectedValue(new ExtCssGuardError({
             error: ExtCssApplyError.EngineNotLoaded,
@@ -983,7 +983,7 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
     });
 
     it('reports failed ExtendedCss markers for an empty engine script url', async () => {
-        const frameContext = makeExtCssFrameContext('doc-1');
+        const frameContext = makeMarkedExtCssFrameContext('doc-1');
         tabsApiMock.getFrameContext.mockReturnValue(frameContext);
         const { extCssScriptUrl } = appContextMock.configuration.settings;
         appContextMock.configuration.settings.extCssScriptUrl = '';
