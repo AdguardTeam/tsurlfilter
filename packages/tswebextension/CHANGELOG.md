@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ExtendedCss rules in MV3 now apply sooner: the background service worker
   injects them as soon as a document commits, so the elements they hide no
   longer flash during page load.
+- Updated [@adguard/assistant] to `v4.4.17`.
 
 ### Deprecated
 
@@ -24,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed path-scoped and stale `$removeparam` rules removing parameters from
+  the wrong SPA route or hash fragment.
 - The MV3 rules-limits page could overcount unsafe rules, because the
   excluded-rule list shared by the total and unsafe limit errors included rules
   dropped by the other limit. The total limit error now carries only the rules
@@ -122,6 +125,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   excluded domain that it takes for a regexp and keeps a slash-leading value
   that is not one as a plain excluded domain, so the exclusion has no effect
   there.
+- In MV3, a `$domain` value with a wildcard that does not end it, e.g.
+  `$domain=~*.example.com`, is now a conversion error instead of a dropped
+  domain condition, and a `$denyallow` value with a wildcard, e.g.
+  `$denyallow=example.*`, is now a conversion error instead of a wildcard
+  expansion (via [@adguard/dnr-converter]).
+- In MV3, a permitted `$to` list that keeps no domain DNR can represent, e.g.
+  `$to=foo*` or `$to=/foo/`, is now a conversion error instead of a rule that
+  applies to every request. A negated `$to` entry and a bare `*` keep their
+  meaning (via [@adguard/dnr-converter]).
+- In MV3, a `$domain`, `$to` or `$denyallow` value with an invalid regexp,
+  e.g. `$domain=~/a\/` or `$domain=~/a[/`, is now a conversion error instead
+  of producing a rule with a wrong domain condition, e.g. one that applies on
+  every site (via [@adguard/dnr-converter]).
+- A rule pattern with an escaped closing slash, e.g. `/a\/$script`, is now a
+  basic MV3 rule instead of an unsupported regexp (via
+  [@adguard/dnr-converter]).
 - Path-relative URLs passed to `history.pushState()` and
   `history.replaceState()` are now resolved against the base URI from
   before the navigation, so `$removeparam` rules remove tracking
