@@ -63,6 +63,7 @@ export class CosmeticApi extends CosmeticApiCommon {
      */
     protected static extCssMarkersApplied = new WeakMap<object, {
         preparedCosmeticResult: PreparedCosmeticResultMV3 | undefined;
+        documentId: string | undefined;
         applied: boolean;
         /**
          * Whether the applied instance was built with hit markers. An instance
@@ -108,13 +109,14 @@ export class CosmeticApi extends CosmeticApiCommon {
      * @param marked Whether the applied rules carry hit markers.
      */
     protected static setExtCssMarkersApplied(
-        frameContext: object,
+        frameContext: MarkedCssFrameContext,
         preparedCosmeticResult: PreparedCosmeticResultMV3 | undefined,
         applied: boolean,
         marked: boolean,
     ): void {
         CosmeticApi.extCssMarkersApplied.set(frameContext, {
             preparedCosmeticResult,
+            documentId: frameContext.documentId,
             applied,
             marked,
         });
@@ -330,6 +332,7 @@ export class CosmeticApi extends CosmeticApiCommon {
             : undefined;
         if (frameContext
             && extCssState
+            && extCssState.documentId === frameContext.documentId
             && extCssState.preparedCosmeticResult === frameContext.preparedCosmeticResult) {
             data.extCssMarkersState = extCssState.applied
                 ? ExtCssMarkersState.Applied
@@ -1201,6 +1204,7 @@ export class CosmeticApi extends CosmeticApiCommon {
         if (!areHitsStatsCollected
             && extCssState?.applied
             && extCssState.marked
+            && extCssState.documentId === documentId
             && extCssState.preparedCosmeticResult === preparedCosmeticResult) {
             return;
         }

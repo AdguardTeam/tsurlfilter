@@ -23,8 +23,20 @@ import { type RemoveParamDescriptor } from '../utils/remove-param-rules';
  * 1. Capture `document.baseURI` before calling the original method, so a
  * path-relative URL is resolved against the pre-navigation base.
  * 2. Call the original method immediately (SPA behaviour is preserved).
- * 3. If the URL contains query parameters, apply parameter removal synchronously.
+ * 3. If the URL contains query parameters, apply the path-independent
+ * descriptors synchronously. A path-scoped descriptor is left to the
+ * background re-match, because the page cannot prove that its pattern matches
+ * the destination path.
  * 4. If the URL changed, call `replaceState` to update the address bar.
+ *
+ * The background passes the URL it matched the descriptors for. The initial
+ * call and the updater both apply the full descriptor list, but only while the
+ * page is still at that URL. A navigation that happens before the injection or
+ * the update arrives makes the list stale, and the page ignores it, so the
+ * list cannot clean a URL that its rules were not matched for. The comparison
+ * includes the fragment, because a rule pattern can match it. The background
+ * re-matches a fragment-only change on `onReferenceFragmentUpdated` and sends
+ * a new list for that URL.
  *
  * **Important**: every constant and helper referenced inside the function
  * body is declared as a local variable so that
@@ -34,15 +46,21 @@ import { type RemoveParamDescriptor } from '../utils/remove-param-rules';
  * @param rawDescriptors Array of serialized rule descriptors to apply.
  * Passed directly from the background (MV3 via `args`, MV2 via JSON embed).
  * @param nonce Random token used as the window property name for the
- * updater function, making it unguessable by page scripts.
+ * updater function.
  * @param secret Secret token that must be passed to the updater on every
- * call.  Prevents page scripts that discover the property name from
- * tampering with the descriptor list.
+ * call. In MV3 it stops page scripts that find the updater from tampering
+ * with the descriptor list. In MV2 the inline `<script>` element that
+ * `executeInjection()` and `executeUpdate()` add to the page contains both
+ * tokens, so a page script can read them and call the updater, for example
+ * with an empty descriptor list.
+ * @param matchedUrl URL the background matched the descriptors for. The
+ * initial pass is skipped when the page is no longer at this URL.
  */
 export function patchHistoryForRemoveParam(
     rawDescriptors: RemoveParamDescriptor[],
     nonce: string,
     secret: string,
+    matchedUrl: string,
 ): void {
     /**
      * Parsed descriptor used internally.
@@ -51,6 +69,7 @@ export function patchHistoryForRemoveParam(
         valueRegExp: RegExp | null;
         isAllowlist: boolean;
         isNegated: boolean;
+        isPathIndependent: boolean;
     }
 
     /**
@@ -151,6 +170,7 @@ export function patchHistoryForRemoveParam(
                     valueRegExp: regex,
                     isAllowlist: rawDesc.isAllowlist,
                     isNegated,
+                    isPathIndependent: rawDesc.isPathIndependent,
                 });
             } catch {
                 // Skip the descriptor: one invalid value must not disable
@@ -273,29 +293,59 @@ export function patchHistoryForRemoveParam(
     }
 
     /**
-     * Applies all loaded descriptors to a URL, returning the cleaned URL
-     * and the list of descriptors that actually modified it.
+     * Checks that the page is still at the URL the background matched a
+     * descriptor list for.
+     *
+     * The fragment is part of the comparison: a rule pattern can match the
+     * fragment (`||example.com/start?x=1#search$removeparam=source`), so a
+     * list matched for one fragment must not clean another one. The background
+     * re-matches a fragment-only change on `onReferenceFragmentUpdated` and
+     * sends the list for the new URL.
+     *
+     * @param url URL the background matched the descriptors for.
+     *
+     * @returns True if the page is still at that URL, fragment included.
+     */
+    function isMatchedUrlCurrent(url: string): boolean {
+        return window.location.href === url;
+    }
+
+    /**
+     * Applies loaded descriptors to a URL.
      *
      * @param url The URL to process.
+     * @param pathIndependentOnly If true, apply only the descriptors whose
+     * rule pattern matches the whole host. The other descriptors are left to
+     * the background re-match.
      *
-     * @returns Object with cleaned URL and applied descriptors, or null if
-     * no changes were made.
+     * @returns The cleaned URL, or null if no changes were made.
      */
-    function applyDescriptors(
-        url: string,
-    ): { cleanedUrl: string; applied: Descriptor[] } | null {
+    function applyDescriptors(url: string, pathIndependentOnly: boolean): string | null {
         if (!descriptors || descriptors.length === 0) {
             return null;
         }
 
         let purgedUrl = url;
-        const applied: Descriptor[] = [];
 
         for (const desc of descriptors) {
+            if (pathIndependentOnly && !desc.isPathIndependent) {
+                continue;
+            }
+
             if (desc.isAllowlist) {
                 // Allowlist rules are handled by MatchingResult in the
-                // background — if an allowlist rule is present, the
+                // background: if an allowlist rule is present, the
                 // corresponding blocking rule should have been filtered out.
+                //
+                // The page cannot evaluate allowlist rules. The background
+                // filters the list against the document URL, but it does not
+                // account for a destination-scoped allowlist rule, and a
+                // document-wide allowlist rule does not yet clear the list.
+                // A blocking rule can therefore clean a URL that an allowlist
+                // rule covers. The background re-match corrects the descriptor
+                // list for later navigations, but an already applied removal
+                // cannot be reverted. We accept this limitation instead of
+                // building a page-side rule-matching engine.
                 continue;
             }
 
@@ -312,27 +362,19 @@ export function patchHistoryForRemoveParam(
                 const queryIndex = urlWithoutHash.indexOf('?');
 
                 if (queryIndex >= 0) {
-                    const newUrl = urlWithoutHash.substring(0, queryIndex) + hashSuffix;
-                    if (newUrl !== purgedUrl) {
-                        applied.push(desc);
-                        purgedUrl = newUrl;
-                    }
+                    purgedUrl = urlWithoutHash.substring(0, queryIndex) + hashSuffix;
                 }
                 continue;
             }
 
-            const modifiedUrl = cleanUrlParams(purgedUrl, desc.valueRegExp, desc.isNegated);
-            if (modifiedUrl !== purgedUrl) {
-                applied.push(desc);
-                purgedUrl = modifiedUrl;
-            }
+            purgedUrl = cleanUrlParams(purgedUrl, desc.valueRegExp, desc.isNegated);
         }
 
         if (purgedUrl === url) {
             return null;
         }
 
-        return { cleanedUrl: purgedUrl, applied };
+        return purgedUrl;
     }
 
     /**
@@ -341,22 +383,31 @@ export function patchHistoryForRemoveParam(
      * @param state History state.
      * @param title Page title.
      * @param absoluteUrl Absolute URL to process.
+     * @param pathIndependentOnly If true, apply only the path-independent
+     * descriptors. Used by the synchronous pass of the patched History API
+     * methods.
      */
-    function processUrl(state: unknown, title: string, absoluteUrl: string): void {
-        const result = applyDescriptors(absoluteUrl);
-        if (!result) {
+    function processUrl(
+        state: unknown,
+        title: string,
+        absoluteUrl: string,
+        pathIndependentOnly: boolean,
+    ): void {
+        const cleanedUrl = applyDescriptors(absoluteUrl, pathIndependentOnly);
+        if (cleanedUrl === null) {
             return;
         }
 
-        if (result.cleanedUrl !== absoluteUrl && window.location.href === absoluteUrl) {
-            originalReplaceState.call(window.history, state, title, result.cleanedUrl);
+        if (window.location.href === absoluteUrl) {
+            originalReplaceState.call(window.history, state, title, cleanedUrl);
         }
     }
 
     /**
      * Creates a patched version of a History API method that preserves the
-     * native method's observable properties (name, length, toString) to
-     * reduce detectability.
+     * native method's observable properties (`name`, `length`) to reduce
+     * detectability. The `toString()` output is not spoofed and returns the
+     * source of the wrapper.
      *
      * @param originalMethod The original `pushState` or `replaceState`.
      * @param methodName The name of the method being patched.
@@ -394,7 +445,10 @@ export function patchHistoryForRemoveParam(
                 return;
             }
 
-            processUrl(state, title, absoluteUrl);
+            // Apply only the path-independent descriptors here. The background
+            // re-matches the destination URL on `onHistoryStateUpdated` and
+            // sends the correct full list through the updater.
+            processUrl(state, title, absoluteUrl, true);
         };
 
         // Match the native method's observable properties.
@@ -418,7 +472,13 @@ export function patchHistoryForRemoveParam(
         value: createPatchedMethod(originalReplaceState, 'replaceState'),
     });
 
-    processUrl(window.history.state, document.title, window.location.href);
+    // Apply the descriptors only when the page is still at the URL the
+    // background matched them for. The injection is asynchronous: the page
+    // may have navigated to another route in the meantime, and the descriptor
+    // list for the current route arrives on its own.
+    if (isMatchedUrlCurrent(matchedUrl)) {
+        processUrl(window.history.state, document.title, window.location.href, false);
+    }
 
     // Expose a non-enumerable updater function on `window` keyed by the
     // injection nonce.  The background calls this directly via
@@ -426,8 +486,22 @@ export function patchHistoryForRemoveParam(
     // `<script>` element injection (MV2), so no broadcasting through
     // `window.postMessage` or extension messaging is needed.
     Object.defineProperty(window, nonce, {
-        value: (token: string, rawDescs: RemoveParamDescriptor[]) => {
+        value: (
+            token: string,
+            rawDescs: RemoveParamDescriptor[],
+            updateMatchedUrl: string,
+        ) => {
             if (token !== secret) {
+                return;
+            }
+
+            // The background matched this list for `updateMatchedUrl`. When
+            // the page moved to another URL before the update arrived, the
+            // list is stale: do not overwrite the current descriptors or
+            // clean a URL that they were not matched for. The update for the
+            // newer URL arrives on its own, because the background re-matches
+            // every same-document navigation, fragment changes included.
+            if (!isMatchedUrlCurrent(updateMatchedUrl)) {
                 return;
             }
 
@@ -438,14 +512,15 @@ export function patchHistoryForRemoveParam(
 
             descriptors = parseDescriptors(rawDescs);
 
+            const currentUrl = window.location.href;
+
             // Apply newly loaded descriptors to the current URL immediately.
             // This handles the case where the page navigated (via pushState)
             // before descriptors were available — the SPA navigation that
             // triggered onHistoryStateUpdated may have already placed
             // tracking params in the address bar.
-            const currentUrl = window.location.href;
             if (currentUrl.startsWith('http') && currentUrl.includes('?')) {
-                processUrl(window.history.state, '', currentUrl);
+                processUrl(window.history.state, '', currentUrl, false);
             }
         },
         configurable: false,

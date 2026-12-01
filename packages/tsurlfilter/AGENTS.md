@@ -20,8 +20,7 @@ tables.
 - **Testing**: Vitest (with `@vitest/coverage-v8`)
 - **Linting**: ESLint (airbnb-typescript base), `eslint-plugin-jsdoc`,
   `eslint-plugin-boundaries`
-- **Output Formats**: ESM (`dist/es/`), UMD (`dist/tsurlfilter.umd.js`),
-  IIFE (`dist/tsurlfilter.iife.js`), type declarations (`dist/types/`)
+- **Output Formats**: ESM (`dist/es/`) and type declarations (`dist/types/`)
 - **Target Platform**: Node.js and browser environments
 - **Project Type**: Package inside the `tsurlfilter` pnpm monorepo
 
@@ -60,8 +59,7 @@ packages/tsurlfilter/
 
 ## Build And Test Commands
 
-- `pnpm build` — full build: clean dist, emit types, bundle via Rollup, build
-  metadata
+- `pnpm build` — full build: clean dist, emit types, bundle via Rollup
 - `pnpm test` — run unit tests via Vitest
 - `pnpm test:light` — run tests excluding the heavyweight engine-startup test
 - `pnpm test:coverage` — run tests with V8 coverage
