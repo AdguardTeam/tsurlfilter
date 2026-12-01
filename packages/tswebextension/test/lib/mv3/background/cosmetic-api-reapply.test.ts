@@ -214,7 +214,7 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
     });
 
     it('reports applied ExtendedCss markers after the initial injection', async () => {
-        const frameContext = makeExtCssFrameContext('doc-1');
+        const frameContext = makeMarkedExtCssFrameContext('doc-1');
         tabsApiMock.getFrameContext.mockReturnValue(frameContext);
 
         await applyExtCssRules(frameContext);
@@ -229,7 +229,7 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
     });
 
     it('reports failed ExtendedCss markers after a failed initial injection', async () => {
-        const frameContext = makeExtCssFrameContext('doc-1');
+        const frameContext = makeMarkedExtCssFrameContext('doc-1');
         tabsApiMock.getFrameContext.mockReturnValue(frameContext);
         executeExtCssMock.mockRejectedValue(new Error('injection failed'));
         vi.spyOn(logger, 'info').mockImplementation(() => {});
@@ -630,6 +630,73 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
         }));
     });
 
+    it('does not report ExtendedCss markers from a stale document', async () => {
+        const frameContext = makeMarkedExtCssFrameContext('doc-1');
+        tabsApiMock.getFrameContext.mockReturnValue(frameContext);
+
+        await applyExtCssRules(frameContext);
+
+        frameContext.documentId = 'doc-2';
+
+        const data = CosmeticApi.getContentScriptData(
+            'https://example.org/',
+            TAB_ID,
+            FRAME_ID,
+        );
+
+        expect(data.extCssMarkersState).toBe(ExtCssMarkersState.NotRequired);
+    });
+
+    it('does not report unmarked ExtendedCss rules as applied markers', async () => {
+        const frameContext = makeExtCssFrameContext('doc-1');
+        tabsApiMock.getFrameContext.mockReturnValue(frameContext);
+
+        await applyExtCssRules(frameContext);
+
+        const data = CosmeticApi.getContentScriptData(
+            'https://example.org/',
+            TAB_ID,
+            FRAME_ID,
+        );
+
+        expect(data.extCssMarkersState).toBe(ExtCssMarkersState.NotRequired);
+    });
+
+    it('does not report an unmarked success while marked reapply is pending', async () => {
+        const frameContext = makeExtCssFrameContext('doc-1');
+        tabsApiMock.getFrameContext.mockReturnValue(frameContext);
+
+        await applyExtCssRules(frameContext);
+
+        let resolveInjection!: () => void;
+        executeExtCssMock.mockImplementationOnce(() => new Promise<void>((resolve) => {
+            resolveInjection = resolve;
+        }));
+
+        const reapply = CosmeticApi.reapplyMarkedCosmeticData(
+            'https://example.org/',
+            TAB_ID,
+            FRAME_ID,
+        );
+
+        await Promise.resolve();
+        await Promise.resolve();
+
+        const pendingData = CosmeticApi.getContentScriptData(
+            'https://example.org/',
+            TAB_ID,
+            FRAME_ID,
+        );
+
+        expect(pendingData.extCssMarkersState).toBe(ExtCssMarkersState.NotRequired);
+
+        resolveInjection();
+        const data = await reapply;
+
+        expect(data.extCssMarkersState).toBe(ExtCssMarkersState.Applied);
+        expect(executeExtCssMock).toHaveBeenCalledTimes(2);
+    });
+
     it('does not inject marked CSS again when applyCss runs after reapply', async () => {
         tabsApiMock.getFrameContext.mockReturnValue({
             documentId: 'doc-1',
@@ -1016,6 +1083,54 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
         expect(executeExtCssMock).toHaveBeenCalledTimes(1);
         expect(data.extCssMarkersState).toBe(ExtCssMarkersState.Applied);
         expect(data.areNativeHitsStatsCollected).toBe(true);
+    });
+
+    it('replaces unmarked ExtendedCss rules on a marked CSS cache hit', async () => {
+        const frameContext = makeMarkedExtCssFrameContext('doc-1');
+        tabsApiMock.getFrameContext.mockReturnValue(frameContext);
+
+        await applyCss(TAB_ID, FRAME_ID, 'marked');
+
+        frameContext.preparedCosmeticResult.areHitsStatsCollected = false;
+        await applyExtCssRules(frameContext);
+
+        const data = await CosmeticApi.reapplyMarkedCosmeticData(
+            'https://example.org/',
+            TAB_ID,
+            FRAME_ID,
+        );
+
+        expect(executeExtCssMock).toHaveBeenCalledTimes(2);
+        expect(executeExtCssMock).toHaveBeenLastCalledWith(expect.objectContaining({
+            documentId: 'doc-1',
+            collectStats: true,
+        }));
+        expect(data.extCssMarkersState).toBe(ExtCssMarkersState.Applied);
+        expect(insertCSSMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reuse an ExtendedCss record from another document on a cache hit', async () => {
+        const frameContext = makeMarkedExtCssFrameContext('doc-1');
+        tabsApiMock.getFrameContext.mockReturnValue(frameContext);
+
+        await applyExtCssRules(frameContext);
+        await applyCss(TAB_ID, FRAME_ID, 'marked');
+
+        frameContext.documentId = 'doc-2';
+        await applyCss(TAB_ID, FRAME_ID, 'marked');
+
+        const data = await CosmeticApi.reapplyMarkedCosmeticData(
+            'https://example.org/',
+            TAB_ID,
+            FRAME_ID,
+        );
+
+        expect(executeExtCssMock).toHaveBeenCalledTimes(2);
+        expect(executeExtCssMock).toHaveBeenLastCalledWith(expect.objectContaining({
+            documentId: 'doc-2',
+            collectStats: true,
+        }));
+        expect(data.extCssMarkersState).toBe(ExtCssMarkersState.Applied);
     });
 
     it('injects the marked rules when the pending cache hit operation fails', async () => {
