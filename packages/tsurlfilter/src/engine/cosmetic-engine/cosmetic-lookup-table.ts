@@ -207,6 +207,46 @@ export class CosmeticLookupTable {
     }
 
     /**
+     * Returns all rules of this table, blocking and allowlist, regardless of
+     * hostname.
+     *
+     * The table keeps only storage indexes for domain-scoped and allowlist
+     * rules, so the rules are materialized on call. This is build tooling: the
+     * matching path never needs the full rule set, and callers that only need
+     * a single rule type should use the table of that type.
+     *
+     * @returns Cosmetic rules of every role; the order is not guaranteed.
+     */
+    public getAllRules(): CosmeticRule[] {
+        const ruleIndexes = new Set<number>();
+
+        for (const indexes of this.byHostname.values()) {
+            for (const index of indexes) {
+                ruleIndexes.add(index);
+            }
+        }
+        for (const index of this.seqScanRuleIndexes) {
+            ruleIndexes.add(index);
+        }
+        for (const indexes of this.allowlist.values()) {
+            for (const index of indexes) {
+                ruleIndexes.add(index);
+            }
+        }
+
+        const rules: CosmeticRule[] = [...this.genericRules];
+
+        for (const index of ruleIndexes) {
+            const rule = this.ruleStorage.retrieveCosmeticRule(index);
+            if (rule) {
+                rules.push(rule);
+            }
+        }
+
+        return rules;
+    }
+
+    /**
      * Finds rules by hostname.
      *
      * @param request Request to check.

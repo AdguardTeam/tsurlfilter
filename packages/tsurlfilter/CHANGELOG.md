@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added `Engine.getJsRules()` and `parseJsInjectionRules()` — the JS/scriptlet rules of a
+  compiled engine or of filter list text, for build tooling that pre-builds the rule allowlist.
 - Added `normalizeAllowlistDomain()` — it turns an allowlist entry into the domain
   it describes: lower case, without the scheme, the credentials, the port, the path,
   the query or the fragment that an imported or an old entry may carry, and without

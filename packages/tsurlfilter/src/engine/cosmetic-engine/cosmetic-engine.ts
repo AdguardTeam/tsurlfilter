@@ -164,6 +164,21 @@ export class CosmeticEngine {
     }
 
     /**
+     * Returns all JS/scriptlet rules, blocking and allowlist, regardless of
+     * hostname.
+     *
+     * This is build tooling: the extension pre-builds the JS rule allowlist
+     * from the whole rule set, and the rules must come from the same parser the
+     * runtime matches with, so that the pre-built keys cannot diverge from the
+     * runtime keys. The matching path never needs it.
+     *
+     * @returns JS/scriptlet rules; the order is not guaranteed.
+     */
+    public getJsRules(): CosmeticRule[] {
+        return this.jsLookupTable.getAllRules();
+    }
+
+    /**
      * Checks if a JS/scriptlet rule is cancelled by an allowlist exception.
      *
      * @param request Request to check.

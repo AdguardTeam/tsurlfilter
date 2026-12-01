@@ -438,6 +438,29 @@ export class Engine {
     }
 
     /**
+     * Returns all JS/scriptlet rules of this engine, including allowlist
+     * exceptions: the pre-built JS rule allowlist is generated from the full
+     * rule set, and dropping the exceptions would change the shipped artifact.
+     * Scriptlet rules are included — check `CosmeticRule.isScriptlet` to tell
+     * them apart.
+     *
+     * Build tooling needs the whole JS rule set, not a per-host match: the
+     * extension pre-builds the JS rule allowlist and the preregistered
+     * bundles, and the rules must be taken from the same parser the runtime
+     * matches with, so the pre-built keys cannot diverge from the runtime
+     * keys. The matching path never needs the full set.
+     *
+     * Callers that build one engine per filter list get the rules in filter
+     * list order; with several lists the rule indexes of different lists
+     * interleave.
+     *
+     * @returns JS/scriptlet rules, sorted by rule index.
+     */
+    public getJsRules(): CosmeticRule[] {
+        return this.cosmeticEngine.getJsRules().sort((a, b) => a.getIndex() - b.getIndex());
+    }
+
+    /**
      * Checks if a JS/scriptlet rule is cancelled by an allowlist exception.
      *
      * @param request Request to check.
