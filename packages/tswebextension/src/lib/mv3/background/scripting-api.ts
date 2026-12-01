@@ -5,9 +5,9 @@ import { appContext } from './app-context';
 import { type LocalScriptFunction } from './services/local-script-rules-service';
 
 /**
- * Parameters for applying CSS rules.
+ * Target of an injection.
  */
-export type InsertCSSParams = {
+type ExecuteTarget = {
     /**
      * The ID of the tab.
      */
@@ -19,33 +19,20 @@ export type InsertCSSParams = {
     frameId: number;
 
     /**
-     * The ID of the document. If set, the CSS is injected into this document
+     * The ID of the document. If set, the injection goes into this document
      * instead of the document the frame currently shows.
      */
     documentId?: string;
+};
 
+/**
+ * Parameters for applying CSS rules.
+ */
+export type InsertCSSParams = ExecuteTarget & {
     /**
      * The CSS text to be applied.
      */
     cssText: string;
-};
-
-export type ExecuteTarget = {
-    /**
-     * The ID of the tab.
-     */
-    tabId: number;
-
-    /**
-     * The ID of the frame.
-     */
-    frameId: number;
-
-    /**
-     * The ID of the document. If set, the script is executed in this document
-     * instead of the document the frame currently shows.
-     */
-    documentId?: string;
 };
 
 /**

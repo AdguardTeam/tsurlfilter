@@ -169,6 +169,7 @@ import { DocumentApi } from './document-api';
 import { engineApi } from './engine-api';
 import { type RequestData } from './request/events/request-event';
 import {
+    MAX_URL_LENGTH,
     type OnBeforeRequestDetailsType,
     type OnErrorOccurredDetailsType,
     RequestEvents,
@@ -193,27 +194,7 @@ type CommitDetails = Pick<
 /**
  * Details of a document that reports its own commit.
  */
-export type UnreportedCommitDetails = {
-    /**
-     * Tab id.
-     */
-    tabId: number;
-
-    /**
-     * Frame id.
-     */
-    frameId: number;
-
-    /**
-     * Document id.
-     */
-    documentId: string;
-
-    /**
-     * Document url.
-     */
-    url: string;
-};
+type UnreportedCommitDetails = Required<Omit<CommitDetails, 'timeStamp'>>;
 
 /**
  * API for applying rules from background service by handling
@@ -896,10 +877,11 @@ export class WebRequestApi {
      * `webNavigation.onCommitted` comes before the content script request, so
      * there this method changes nothing.
      *
-     * Also does nothing if the frame context describes another URL. Its
-     * prepared cosmetic result is matched for the last navigation request of
-     * the frame. When a newer navigation has already started in the frame,
-     * that result belongs to the next document and must not get into this one.
+     * Also does nothing if the frame has no context or its context describes
+     * another URL. The prepared cosmetic result of the context is matched for
+     * the last navigation request of the frame. When a newer navigation has
+     * already started in the frame, that result belongs to the next document
+     * and must not get into this one.
      *
      * @see {@link https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3623}
      *
@@ -915,35 +897,46 @@ export class WebRequestApi {
 
         const frameContext = tabsApi.getFrameContext(tabId, frameId);
 
-        if (!frameContext || !WebRequestApi.isSameDocumentUrl(frameContext.url, url)) {
+        if (frameContext?.committedDocumentId === documentId) {
             return;
         }
 
-        WebRequestApi.onCommitted(
-            {
-                tabId,
-                frameId,
-                documentId,
-                url,
-                timeStamp: Date.now(),
-            },
-            documentId,
-        );
+        if (!frameContext) {
+            logger.debug(`[tsweb.WebRequestApi.handleUnreportedCommit]: no frame context for tabId ${tabId} and frameId ${frameId}, skipping the document ${documentId} with url ${url}`);
+            return;
+        }
+
+        if (!WebRequestApi.isSameDocumentUrl(frameContext.url, url)) {
+            logger.debug(`[tsweb.WebRequestApi.handleUnreportedCommit]: frame context of tabId ${tabId} and frameId ${frameId} describes ${frameContext.url}, skipping the document ${documentId} with url ${url}`);
+            return;
+        }
+
+        WebRequestApi.onCommitted({ ...details, timeStamp: Date.now() }, documentId);
     }
 
     /**
-     * Checks whether two URLs point to the same document. The fragment is not
-     * a part of a navigation request, so it is not compared.
+     * Checks whether two URLs point to the same document.
+     *
+     * The URLs are compared the way a navigation request shows them. The
+     * fragment is not a part of the request, so it is dropped. A request URL
+     * is cut to {@link MAX_URL_LENGTH}, while a document reports its full
+     * URL, so both are cut.
      *
      * @param firstUrl First URL.
      * @param secondUrl Second URL.
      *
-     * @returns True if the URLs differ in the fragment at most.
+     * @returns True if the URLs point to the same document.
      */
     private static isSameDocumentUrl(firstUrl: string, secondUrl: string): boolean {
         const FRAGMENT_SEPARATOR = '#';
 
-        return firstUrl.split(FRAGMENT_SEPARATOR, 1)[0] === secondUrl.split(FRAGMENT_SEPARATOR, 1)[0];
+        const getRequestUrl = (url: string): string => {
+            const [urlWithoutFragment = ''] = url.split(FRAGMENT_SEPARATOR, 1);
+
+            return urlWithoutFragment.slice(0, MAX_URL_LENGTH);
+        };
+
+        return getRequestUrl(firstUrl) === getRequestUrl(secondUrl);
     }
 
     /**

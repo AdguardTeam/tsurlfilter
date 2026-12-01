@@ -32,12 +32,6 @@ import { engineApi } from './engine-api';
 import { CookieFiltering } from './services/cookie-filtering/cookie-filtering';
 import { WebRequestApi } from './web-request-api';
 
-/**
- * Message sender with the id of the document that sent the message. Chromium
- * sets it, but the polyfill typings do not describe it.
- */
-type MessageSenderWithDocumentId = browser.Runtime.MessageSender & Pick<chrome.runtime.MessageSender, 'documentId'>;
-
 export type ContentScriptCookieRulesData = {
     /**
      * Is app started.
@@ -176,7 +170,7 @@ export class MessagesApi {
      * @returns Content script data for applying cosmetic rules or null if no data.
      */
     private async handleGetCosmeticData(
-        sender: MessageSenderWithDocumentId,
+        sender: browser.Runtime.MessageSender,
         payload?: unknown,
     ): Promise<ContentScriptCosmeticData | undefined> {
         logger.trace('[tsweb.MessagesApi.handleGetCosmeticData]: received call: ', payload);
@@ -208,7 +202,8 @@ export class MessagesApi {
 
         // The content script runs in a committed document. If the browser has
         // not reported this commit, cosmetic rules are injected from here.
-        // It goes before the wait below, which then covers this injection too.
+        // It goes before the wait below: when hit stats are collected, the
+        // wait covers this injection too.
         // A request to re-apply hits comes from a document that has been
         // running for a while, so it does not report a commit.
         if (sender.documentId && !res.data.reapplyHits) {

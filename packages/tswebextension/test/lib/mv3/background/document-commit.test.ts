@@ -1,6 +1,7 @@
 import sinonChrome from 'sinon-chrome';
 import {
     afterEach,
+    beforeAll,
     beforeEach,
     describe,
     expect,
@@ -13,6 +14,7 @@ import { CosmeticResult, type ScriptletData } from '@adguard/tsurlfilter';
 import { MAIN_FRAME_ID } from '../../../../src/lib/common/constants';
 import { MESSAGE_HANDLER_NAME, MessageType } from '../../../../src/lib/common/message-constants';
 import { MessagesApi } from '../../../../src/lib/mv3/background/messages-api';
+import { MAX_URL_LENGTH, RequestEvents } from '../../../../src/lib/mv3/background/request/events/request-events';
 import {
     removeParamInjectionService,
 } from '../../../../src/lib/mv3/background/services/remove-param-injection-service';
@@ -130,6 +132,35 @@ const startNavigation = (url: string, frameId = MAIN_FRAME_ID): void => {
 };
 
 /**
+ * Makes the browser send the navigation request of the main frame, and no web
+ * navigation events. The cosmetic result of the frame is prepared by the
+ * request handler from the rules the engine returns.
+ *
+ * @param url Url of the navigation request.
+ */
+const sendNavigationRequest = (url: string): void => {
+    const cosmeticResult = new CosmeticResult();
+    cosmeticResult.CSS.append(createCosmeticRule('example.org#$#h1 { color: red !important; }', 1));
+    engineApiMock.matchRequest.mockReturnValue({
+        getCosmeticOption: vi.fn(),
+        getBasicResult: vi.fn(() => null),
+        getPopupRule: vi.fn(() => null),
+    });
+    engineApiMock.getCosmeticResult.mockReturnValue(cosmeticResult);
+
+    sinonChrome.webRequest.onBeforeRequest.dispatch({
+        requestId: 'navigation-request',
+        tabId: TAB_ID,
+        frameId: MAIN_FRAME_ID,
+        parentFrameId: -1,
+        type: 'main_frame',
+        method: 'GET',
+        url,
+        timeStamp: Date.now(),
+    });
+};
+
+/**
  * Makes the browser report the commit of a document.
  *
  * @param documentId Document id.
@@ -203,6 +234,10 @@ const getScriptTargets = (): unknown[] => {
 };
 
 describe('Cosmetic rules injection on document commit', () => {
+    beforeAll(() => {
+        RequestEvents.init();
+    });
+
     beforeEach(() => {
         vi.mocked(chrome.scripting.insertCSS).mockReset();
         vi.mocked(chrome.scripting.executeScript).mockReset();
@@ -295,6 +330,23 @@ describe('Cosmetic rules injection on document commit', () => {
         startNavigation(PAGE_URL);
 
         await startContentScript(FIRST_DOCUMENT_ID, `${PAGE_URL}#section`);
+
+        expect(getCssTargets()).toEqual([firstDocumentTarget]);
+    });
+
+    it('injects into a document of which the browser has sent the navigation request only', async () => {
+        sendNavigationRequest(PAGE_URL);
+
+        await startContentScript(FIRST_DOCUMENT_ID);
+
+        expect(getCssTargets()).toEqual([firstDocumentTarget]);
+    });
+
+    it('injects into a document whose url is longer than a request url can be', async () => {
+        const longUrl = `${PAGE_URL}?query=${'a'.repeat(MAX_URL_LENGTH)}`;
+        sendNavigationRequest(longUrl);
+
+        await startContentScript(FIRST_DOCUMENT_ID, longUrl);
 
         expect(getCssTargets()).toEqual([firstDocumentTarget]);
     });
