@@ -72,6 +72,98 @@ describe('Rule', () => {
                 Rule.createFromText(1, 0, String.raw`||example.org^$domain=~/a\/|example.org`);
             }).toThrow('Unclosed regexp literal, no closing delimiter found');
         });
+
+        it.each([
+            String.raw`||example.org^$domain=~/a\/`,
+            '||example.org^$domain=~//',
+            '||example.org^$domain=/',
+            '||example.org^$denyallow=/',
+            String.raw`||example.org^$denyallow=/a\/`,
+            String.raw`||example.org^$to=~/a\/`,
+        ])('rejects a slash-led value that is not a regexp literal: %s', (text) => {
+            expect(() => {
+                Rule.createFromText(1, 0, text);
+            }).toThrow('Invalid regular expression as domain pattern');
+        });
+
+        it.each([
+            '||example.org^$domain=/a[/',
+            '||example.org^$denyallow=/(/',
+        ])('rejects a regexp literal that does not compile: %s', (text) => {
+            expect(() => {
+                Rule.createFromText(1, 0, text);
+            }).toThrow('Invalid regular expression as domain pattern');
+        });
+
+        it.each([
+            '||example.org^$domain=~*.example.com',
+            '||example.org^$domain=*.example.com',
+            '||example.org^$domain=example.com|*.example.com',
+            '||example.org^$domain=foo.*.bar',
+        ])('rejects a misplaced wildcard in $domain: %s', (text) => {
+            expect(() => {
+                Rule.createFromText(1, 0, text);
+            }).toThrow('Wildcards are only supported for top-level domains');
+        });
+
+        it.each([
+            '||example.org^$domain=*',
+            '||example.org^$domain=~*',
+            '||example.org^$domain=foo*',
+            '||example.org^$domain=~foo*',
+            '||example.org^$domain=.*',
+            '||example.org^$domain=~.*',
+            '||example.org^$domain=*.example.*',
+            '||example.org^$to=*',
+            '||example.org^$to=~*',
+            '||example.org^$to=foo*',
+            '||example.org^$to=~foo*',
+            '||example.org^$to=*.example.com',
+            '||example.org^$to=foo.*.bar',
+        ])('accepts every wildcard that MV2 accepts: %s', (text) => {
+            expect(() => {
+                Rule.createFromText(1, 0, text);
+            }).not.toThrow();
+        });
+
+        it.each([
+            '||example.org^$denyallow=*.example.com',
+            '||example.org^$denyallow=*',
+            '||example.org^$denyallow=foo*',
+            '||example.org^$denyallow=example.*',
+        ])('rejects a wildcard in $denyallow: %s', (text) => {
+            expect(() => {
+                Rule.createFromText(1, 0, text);
+            }).toThrow('$denyallow does not support wildcards');
+        });
+
+        it('accepts a top-level-domain wildcard in permitted $domain', () => {
+            const [rule] = Rule.createFromText(1, 0, '||example.org^$domain=example.*');
+
+            expect(rule.permittedDomains).toEqual(['example.*']);
+        });
+
+        it('accepts a top-level-domain wildcard in restricted $domain', () => {
+            const [rule] = Rule.createFromText(1, 0, '||example.org^$domain=~example.*');
+
+            expect(rule.restrictedDomains).toEqual(['example.*']);
+        });
+
+        it('accepts a top-level-domain wildcard in $to', () => {
+            const [rule] = Rule.createFromText(1, 0, '||example.org^$to=example.*');
+
+            expect(rule.permittedToDomains).toEqual(['example.*']);
+        });
+
+        it.each([
+            [String.raw`||example.org^$domain=/a\\/`, String.raw`/a\\/`],
+            [String.raw`||example.org^$domain=/^example\.org$/`, String.raw`/^example\.org$/`],
+            ['||example.org^$domain=example.com', 'example.com'],
+        ])('accepts a valid domain value: %s', (text, expectedDomain) => {
+            const [rule] = Rule.createFromText(1, 0, text);
+
+            expect(rule.permittedDomains).toEqual([expectedDomain]);
+        });
     });
 
     describe('getText', () => {
