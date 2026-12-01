@@ -7,6 +7,8 @@ import {
     vi,
 } from 'vitest';
 
+import { CosmeticOption, MatchingResult } from '@adguard/tsurlfilter';
+
 import { MAIN_FRAME_ID } from '../../../../src/lib/common/constants';
 import { DocumentLifecycle } from '../../../../src/lib/common/interfaces';
 import { appContext } from '../../../../src/lib/mv3/background/app-context';
@@ -15,6 +17,7 @@ import { CosmeticFrameProcessor } from '../../../../src/lib/mv3/background/cosme
 import { DocumentApi } from '../../../../src/lib/mv3/background/document-api';
 import { engineApi } from '../../../../src/lib/mv3/background/engine-api';
 import { tabsApi } from '../../../../src/lib/mv3/tabs/tabs-api';
+import { createNetworkRule } from '../../../helpers/rule-creator';
 
 vi.mock('../../../../src/lib/mv3/tabs/tabs-api', () => ({
     tabsApi: {
@@ -159,6 +162,44 @@ describe('CosmeticFrameProcessor', () => {
             expect(vi.mocked(tabsApi.resetBlockedRequestsCount)).not.toHaveBeenCalled();
             expect(vi.mocked(tabsApi.setMainFrameRule)).not.toHaveBeenCalled();
             expect(vi.mocked(tabsApi.updateFrameContext)).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('handleFrame with network and cosmetic rules', () => {
+        it('keeps the cosmetic exception when a network rule decides the basic result', () => {
+            const url = 'https://example.com/';
+            const blockingRule = createNetworkRule('||example.com^', 0);
+            const matchingResult = new MatchingResult([
+                blockingRule,
+                createNetworkRule('@@||example.com^$generichide', 0),
+            ], null);
+
+            vi.mocked(DocumentApi.matchFrame).mockReturnValue(null);
+            vi.mocked(engineApi.matchRequest).mockReturnValue(matchingResult);
+            vi.mocked(engineApi.getCosmeticResult).mockReturnValue({
+                elementHiding: { generic: [], specific: [] },
+                CSS: { generic: [], specific: [] },
+                getScriptRules: vi.fn().mockReturnValue([]),
+            } as any);
+
+            CosmeticFrameProcessor.handleFrame({
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                parentFrameId: -1,
+                url,
+                timeStamp: Date.now(),
+                documentLifecycle: DocumentLifecycle.Active,
+            });
+
+            // The network rule decides the request, but it must not bypass the
+            // cosmetic exception when onCommitted recalculates this frame.
+            expect(matchingResult.getBasicResult()).toBe(blockingRule);
+            expect(vi.mocked(engineApi.getCosmeticResult)).toHaveBeenCalledWith(
+                url,
+                CosmeticOption.CosmeticOptionSpecificCSS
+                | CosmeticOption.CosmeticOptionJS
+                | CosmeticOption.CosmeticOptionHtml,
+            );
         });
     });
 
