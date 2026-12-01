@@ -208,6 +208,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Malformed CSS hit markers no longer break cosmetic application in MV2: a
   `URIError` from `decodeURIComponent` is treated as a non-matching marker
   instead of propagating.
+- Popup exceptions such as `@@||example.com^$popup` no longer close a popup tab
+  blocked by a plain `$popup` rule; an `$all` rule keeps closing it.
+- Cosmetic exceptions such as `@@||example.com^$generichide` no longer cancel
+  blocking, `$redirect` and `$popup` rules for the same request (via
+  [@adguard/tsurlfilter]).
 
 ### Security
 
