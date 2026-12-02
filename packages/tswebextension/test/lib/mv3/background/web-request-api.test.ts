@@ -55,6 +55,7 @@ vi.mock('../../../../src/lib/mv3/tabs/tabs-api', () => ({
     tabsApi: {
         createTabContextIfNotExists: vi.fn(),
         setFrameContext: vi.fn(),
+        updateFrameContext: vi.fn(),
         getTabFrameRule: vi.fn(),
         incrementTabBlockedRequestCount: vi.fn(),
     },

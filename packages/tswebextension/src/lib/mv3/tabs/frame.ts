@@ -74,4 +74,21 @@ export class FrameMV3 extends FrameCommon {
      * the two comes second finds the document id here and does nothing.
      */
     public committedDocumentId?: string;
+
+    /**
+     * Id of the navigation request that loads the document of the frame.
+     */
+    public requestId?: string;
+
+    /**
+     * Url the response to the navigation request came from, i.e. the url of
+     * the document that the request loads.
+     *
+     * It differs from `url` when the browser redirects the request without
+     * sending `webRequest.onBeforeRequest` for the new url. Chromium does so
+     * from the second DNR redirect in a row, e.g. when several `$removeparam`
+     * rules apply to one url, and then the response is the first event that
+     * brings the final url.
+     */
+    public responseUrl?: string;
 }

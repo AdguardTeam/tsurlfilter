@@ -74,6 +74,8 @@ const SUBFRAME_ID = 5;
 const SUBFRAME_URL = 'https://frame.example.org/widget';
 const ASSISTANT_FRAME_ID = 7;
 const ASSISTANT_FRAME_URL = 'about:blank';
+const NAVIGATION_REQUEST_ID = 'navigation-request';
+const PREFETCH_REQUEST_ID = 'prefetch-request';
 const FIRST_DOCUMENT_ID = 'DOCUMENT-1';
 const SECOND_DOCUMENT_ID = 'DOCUMENT-2';
 const CSS_TEXT = 'h1 { display: none !important; }';
@@ -149,12 +151,56 @@ const sendNavigationRequest = (url: string): void => {
     engineApiMock.getCosmeticResult.mockReturnValue(cosmeticResult);
 
     sinonChrome.webRequest.onBeforeRequest.dispatch({
-        requestId: 'navigation-request',
+        requestId: NAVIGATION_REQUEST_ID,
         tabId: TAB_ID,
         frameId: MAIN_FRAME_ID,
         parentFrameId: -1,
         type: 'main_frame',
         method: 'GET',
+        url,
+        timeStamp: Date.now(),
+    });
+};
+
+/**
+ * Makes the browser prefetch a page for the document which the main frame
+ * shows, and receive the response.
+ *
+ * @param url Url of the prefetched page.
+ */
+const prefetchPage = (url: string): void => {
+    const details = {
+        requestId: PREFETCH_REQUEST_ID,
+        tabId: TAB_ID,
+        frameId: MAIN_FRAME_ID,
+        parentFrameId: -1,
+        // Only prefetch requests of the main frame have a document id.
+        documentId: FIRST_DOCUMENT_ID,
+        type: 'main_frame',
+        method: 'GET',
+        url,
+        timeStamp: Date.now(),
+    };
+
+    sinonChrome.webRequest.onBeforeRequest.dispatch(details);
+    sinonChrome.webRequest.onResponseStarted.dispatch({ ...details, statusCode: 200 });
+};
+
+/**
+ * Makes the browser receive the response to the navigation request of the
+ * main frame.
+ *
+ * @param url Url the response came from.
+ */
+const startResponse = (url: string): void => {
+    sinonChrome.webRequest.onResponseStarted.dispatch({
+        requestId: NAVIGATION_REQUEST_ID,
+        tabId: TAB_ID,
+        frameId: MAIN_FRAME_ID,
+        parentFrameId: -1,
+        type: 'main_frame',
+        method: 'GET',
+        statusCode: 200,
         url,
         timeStamp: Date.now(),
     });
@@ -347,6 +393,29 @@ describe('Cosmetic rules injection on document commit', () => {
         sendNavigationRequest(longUrl);
 
         await startContentScript(FIRST_DOCUMENT_ID, longUrl);
+
+        expect(getCssTargets()).toEqual([firstDocumentTarget]);
+    });
+
+    it('injects into a document whose url the browser has sent with the response only', async () => {
+        // From the second DNR redirect in a row the browser does not send
+        // `onBeforeRequest` for the new url, e.g. when several `$removeparam`
+        // rules apply to one url.
+        sendNavigationRequest(`${PAGE_URL}?first=1&second=2`);
+        sendNavigationRequest(`${PAGE_URL}?second=2`);
+        startResponse(PAGE_URL);
+
+        await startContentScript(FIRST_DOCUMENT_ID);
+
+        expect(getCssTargets()).toEqual([firstDocumentTarget]);
+    });
+
+    it('injects into a document that has prefetched another page before its content script started', async () => {
+        sendNavigationRequest(PAGE_URL);
+        startResponse(PAGE_URL);
+        prefetchPage(OTHER_PAGE_URL);
+
+        await startContentScript(FIRST_DOCUMENT_ID);
 
         expect(getCssTargets()).toEqual([firstDocumentTarget]);
     });

@@ -345,6 +345,8 @@ export class WebRequestApi {
                     parentDocumentId: details.parentDocumentId,
                 }));
             }
+
+            tabsApi.updateFrameContext(tabId, frameId, { requestId });
         }
 
         if (!isHttpOrWsRequest(requestUrl)) {
@@ -458,11 +460,23 @@ export class WebRequestApi {
             return;
         }
 
-        const { requestType, tabId, frameId } = context;
+        const {
+            requestType,
+            requestId,
+            tabId,
+            frameId,
+        } = context;
 
         if (requestType !== RequestType.Document
             && requestType !== RequestType.SubDocument) {
             return;
+        }
+
+        // Other document requests share the frame id with the navigation
+        // request of the frame, e.g. prefetch ones, and their responses say
+        // nothing about the document the frame is going to show.
+        if (tabsApi.getFrameContext(tabId, frameId)?.requestId === requestId) {
+            tabsApi.updateFrameContext(tabId, frameId, { responseUrl: details.url });
         }
 
         if (WebRequestApi.isAssistantFrame(tabId, details)) {
@@ -906,8 +920,10 @@ export class WebRequestApi {
             return;
         }
 
-        if (!WebRequestApi.isSameDocumentUrl(frameContext.url, url)) {
-            logger.debug(`[tsweb.WebRequestApi.handleUnreportedCommit]: frame context of tabId ${tabId} and frameId ${frameId} describes ${frameContext.url}, skipping the document ${documentId} with url ${url}`);
+        const frameUrl = frameContext.responseUrl ?? frameContext.url;
+
+        if (!WebRequestApi.isSameDocumentUrl(frameUrl, url)) {
+            logger.debug(`[tsweb.WebRequestApi.handleUnreportedCommit]: frame context of tabId ${tabId} and frameId ${frameId} describes ${frameUrl}, skipping the document ${documentId} with url ${url}`);
             return;
         }
 
