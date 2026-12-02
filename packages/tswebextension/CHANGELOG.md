@@ -59,8 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   injected by the background, like the rest of that engine's rules, and a
   failed injection no longer reports the markers as applied. A live disable
   also stops the ExtendedCss hits that the page reports to the background
-  directly, and the hits of an allowlisted document never reach the filtering
-  log.
+  directly. After the configuration loads, the hits of an allowlisted document
+  do not reach the filtering log.
 - In MV3, enabling CSS hits collection on an open page keeps the marked
   ExtendedCss instance, so ExtendedCss hits are still counted for the rest of
   the document.

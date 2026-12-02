@@ -320,18 +320,24 @@ export class CosmeticApi extends CosmeticApiCommon {
         let cosmeticResult;
 
         const frameContext = tabsApi.getFrameContext(tabId, frameId);
+        // Until the navigation commits, the context belongs to the incoming
+        // document while the content script still runs in the displayed one.
+        // Match the requesting URL, but do not store its data on that context.
+        const isAwaitingCommit = frameContext?.extCssAwaitingCommit === true;
         const nativeHitsState = frameContext
             ? CosmeticApi.nativeHitsMarkersApplied.get(frameContext)
             : undefined;
         data.areNativeHitsStatsCollected = !!nativeHitsState?.applied
             && nativeHitsState.preparedCosmeticResult === frameContext?.preparedCosmeticResult;
 
-        if (!frameContext || !frameContext.cosmeticResult) {
+        if (!frameContext || isAwaitingCommit || !frameContext.cosmeticResult) {
             const matchQuery = createFrameMatchQuery(frameUrl, frameId, tabContext);
 
             cosmeticResult = engineApi.matchCosmetic(matchQuery);
 
-            tabsApi.updateFrameContext(tabId, frameId, { cosmeticResult });
+            if (!isAwaitingCommit) {
+                tabsApi.updateFrameContext(tabId, frameId, { cosmeticResult });
+            }
         } else {
             cosmeticResult = frameContext.cosmeticResult;
         }
@@ -353,9 +359,11 @@ export class CosmeticApi extends CosmeticApiCommon {
             });
 
             if (frameContext) {
-                tabsApi.updateFrameContext(tabId, frameId, {
-                    extCssData: { extCssRules, areHitsStatsCollected },
-                });
+                if (!isAwaitingCommit) {
+                    tabsApi.updateFrameContext(tabId, frameId, {
+                        extCssData: { extCssRules, areHitsStatsCollected },
+                    });
+                }
             } else if (isAppStarted && extCssRules) {
                 // Nothing else reaches a frame without a context, so apply the
                 // on-demand rules from here. Such a frame exists only during

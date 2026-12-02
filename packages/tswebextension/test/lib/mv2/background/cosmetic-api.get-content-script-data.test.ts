@@ -7,9 +7,11 @@ import {
     vi,
 } from 'vitest';
 
+import { CosmeticResult } from '@adguard/tsurlfilter';
+
 import { ExtCssMarkersState } from '../../../../src/lib/common/cosmetic-api';
 import { EXTCSS_PROTOCOL } from '../../../../src/lib/common/extcss-protocol';
-import { tabsApi } from '../../../../src/lib/mv2/background/api';
+import { engineApi, tabsApi } from '../../../../src/lib/mv2/background/api';
 import { appContext } from '../../../../src/lib/mv2/background/app-context';
 import { type ConfigurationMV2Context } from '../../../../src/lib/mv2/background/configuration';
 import { CosmeticApi } from '../../../../src/lib/mv2/background/cosmetic-api';
@@ -66,6 +68,7 @@ describe('CosmeticApi.getContentScriptData', () => {
 
     beforeEach(() => {
         vi.restoreAllMocks();
+        vi.mocked(engineApi.matchCosmetic).mockReset();
         vi.mocked(tabsApi.getTabContext).mockReset();
         vi.mocked(tabsApi.getFrameContext).mockReset();
         vi.mocked(tabsApi.updateFrameContext).mockReset();
@@ -109,6 +112,42 @@ describe('CosmeticApi.getContentScriptData', () => {
         expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(tabId, frameId, {
             extCssData: { extCssRules: rules, areHitsStatsCollected: false },
         });
+    });
+
+    it('does not store requesting document rules on an awaiting-commit context', () => {
+        const frameContext = makeExtCssFrameContext([]);
+        frameContext.extCssAwaitingCommit = true;
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
+
+        const requestingResult = new CosmeticResult();
+        vi.mocked(engineApi.matchCosmetic).mockReturnValue(requestingResult);
+        const rules = ['.displayed:has(.child) { display: none !important; }'];
+        const getExtCssRulesSpy = vi.spyOn(CosmeticApi, 'getExtCssRules').mockReturnValue(rules);
+
+        CosmeticApi.getContentScriptData(frameUrl, tabId, frameId);
+
+        expect(engineApi.matchCosmetic).toHaveBeenCalledTimes(1);
+        expect(getExtCssRulesSpy).toHaveBeenCalledWith(requestingResult, expect.any(Object));
+        expect(tabsApi.updateFrameContext).not.toHaveBeenCalled();
+    });
+
+    it('matches the requesting document instead of using the incoming result', () => {
+        const frameContext = makeExtCssFrameContext([]);
+        frameContext.extCssAwaitingCommit = true;
+        frameContext.cosmeticResult = new CosmeticResult();
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
+
+        const requestingResult = new CosmeticResult();
+        vi.mocked(engineApi.matchCosmetic).mockReturnValue(requestingResult);
+        const getNativeCssSelectorsSpy = vi.spyOn(CosmeticApi, 'getNativeCssSelectors');
+        const getExtCssRulesSpy = vi.spyOn(CosmeticApi, 'getExtCssRules');
+
+        CosmeticApi.getContentScriptData(frameUrl, tabId, frameId);
+
+        expect(engineApi.matchCosmetic).toHaveBeenCalledTimes(1);
+        expect(getNativeCssSelectorsSpy).toHaveBeenCalledWith(requestingResult, expect.any(Object));
+        expect(getExtCssRulesSpy).toHaveBeenCalledWith(requestingResult, expect.any(Object));
+        expect(tabsApi.updateFrameContext).not.toHaveBeenCalled();
     });
 
     it('injects the on-demand rules when the frame has no context', () => {
