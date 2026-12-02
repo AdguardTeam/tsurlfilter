@@ -176,9 +176,8 @@ export class MatchingResult {
         // Iterate through the list of rules and fill the MatchingResult
         for (const rule of rules) {
             if (rule.hasCosmeticOption()) {
-                if (!this.cosmeticExceptionRule || rule.isHigherPriority(this.cosmeticExceptionRule)) {
-                    this.cosmeticExceptionRule = rule;
-                }
+                this.cosmeticExceptionRule = MatchingResult
+                    .pickWithHigherPriority(this.cosmeticExceptionRule, rule);
 
                 /**
                  * Some rules include both cosmetic options and network modifiers,
@@ -241,15 +240,11 @@ export class MatchingResult {
             if (rule.isOptionEnabled(NetworkRuleOption.Popup)
                 // This check needed to split $all rules from $popup rules
                 && !MatchingResult.isDocumentRule(rule)) {
-                // Pick the highest priority $popup rule, otherwise a blocking
-                // $popup rule may override an allowlist one (or vice versa)
-                // depending on the order the rules are matched in: the lookup
-                // tables return rules ordered by their table and by the
-                // position of the match in the URL, not by priority.
+                // A single-rule slot: the highest priority rule wins, so
+                // `@@||x.com^$popup,important` beats `||x.com^$popup` regardless
+                // of the filter list order.
                 // Rules of equal priority keep the first matched one.
-                if (!this.popupRule || rule.isHigherPriority(this.popupRule)) {
-                    this.popupRule = rule;
-                }
+                this.popupRule = MatchingResult.pickWithHigherPriority(this.popupRule, rule);
                 continue;
             }
 
@@ -263,10 +258,30 @@ export class MatchingResult {
                 }
             }
 
-            if (!this.basicRule || rule.isHigherPriority(this.basicRule)) {
-                this.basicRule = rule;
-            }
+            this.basicRule = MatchingResult.pickWithHigherPriority(this.basicRule, rule);
         }
+    }
+
+    /**
+     * Picks the rule to keep in a single-rule slot.
+     *
+     * Three slots keep exactly one rule and therefore compare priorities on
+     * insert: `basicRule`, `cosmeticExceptionRule` and `popupRule`. Without the
+     * comparison the winner would be the last matched rule, i.e. the result
+     * would depend on the order of rules in the filter lists. Slots that keep an
+     * array resolve priorities in their getters.
+     *
+     * @param current Rule currently kept in the slot.
+     * @param candidate Rule matched for the same request.
+     *
+     * @returns The rule with the higher priority.
+     */
+    private static pickWithHigherPriority(current: NetworkRule | null, candidate: NetworkRule): NetworkRule {
+        if (!current || candidate.isHigherPriority(current)) {
+            return candidate;
+        }
+
+        return current;
     }
 
     /**
@@ -294,16 +309,6 @@ export class MatchingResult {
      */
     public getBasicResult(): NetworkRule | null {
         let basic = this.basicRule;
-
-        // e.g. @@||example.com^$generichide
-        if (this.cosmeticExceptionRule && (!basic || this.cosmeticExceptionRule.isHigherPriority(basic))) {
-            // special case: `||example.org^$document` should not be allowlisted by cosmetic exception rules
-            if (basic && !basic.isAllowlist() && MatchingResult.isDocumentRule(basic)) {
-                return basic;
-            }
-
-            return this.cosmeticExceptionRule;
-        }
 
         if (!basic) {
             // Only document-level frame rule would be returned as a basic result,
@@ -343,7 +348,25 @@ export class MatchingResult {
         }
 
         if (!basic) {
-            return this.popupRule;
+            basic = this.popupRule;
+        }
+
+        // A cosmetic exception (`$elemhide`, `$generichide`, `$specifichide`,
+        // `$jsinject`) only disables cosmetic rules: it must not allow, block,
+        // redirect or replace a request that a network rule has already decided.
+        // It is reported only when no network rule decides the request, and
+        // instead of a plain allowlist rule it outranks, so that the filtering
+        // log keeps showing it.
+        //
+        // A document-level allowlist (`$document`, `$urlblock`, `$genericblock`,
+        // `$content`) stays the basic result: `isFilteringDisabled()` and
+        // `getCookieRules()` of the frame's sub-requests depend on it.
+        if (this.cosmeticExceptionRule
+            && (!basic
+                || (basic.isAllowlist()
+                    && !basic.isDocumentLevelAllowlistRule()
+                    && this.cosmeticExceptionRule.isHigherPriority(basic)))) {
+            return this.cosmeticExceptionRule;
         }
 
         return basic;
@@ -564,33 +587,29 @@ export class MatchingResult {
             return blockingRules;
         }
 
-        if (allowlistRules.length > 0) {
-            const allowlistRuleWithEmptyOption = allowlistRules
-                .find((allowlistRule) => allowlistRule.getAdvancedModifierValue() === '');
+        const allowlistRuleWithEmptyOption = allowlistRules
+            .find((allowlistRule) => allowlistRule.getAdvancedModifierValue() === '');
 
-            const result: NetworkRule[] = [];
-            blockingRules.forEach((blockRule) => {
-                if (allowlistRuleWithEmptyOption
-                    && !blockRule.isHigherPriority(allowlistRuleWithEmptyOption)) {
-                    result.push(allowlistRuleWithEmptyOption);
-                    return;
-                }
+        const result: NetworkRule[] = [];
+        blockingRules.forEach((blockRule) => {
+            if (allowlistRuleWithEmptyOption
+                && !blockRule.isHigherPriority(allowlistRuleWithEmptyOption)) {
+                result.push(allowlistRuleWithEmptyOption);
+                return;
+            }
 
-                const allowlistingRule = allowlistRules.find((a) => {
-                    return !blockRule.isHigherPriority(a) && allowlistPredicate.call(this, blockRule)(a);
-                });
-
-                if (allowlistingRule) {
-                    result.push(allowlistingRule);
-                } else {
-                    result.push(blockRule);
-                }
+            const allowlistingRule = allowlistRules.find((a) => {
+                return !blockRule.isHigherPriority(a) && allowlistPredicate.call(this, blockRule)(a);
             });
 
-            return result.filter((item, pos) => result.indexOf(item) === pos);
-        }
+            if (allowlistingRule) {
+                result.push(allowlistingRule);
+            } else {
+                result.push(blockRule);
+            }
+        });
 
-        return blockingRules;
+        return result.filter((item, pos) => result.indexOf(item) === pos);
     }
 
     /**
