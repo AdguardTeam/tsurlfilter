@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The content script no longer bundles the ExtendedCSS engine; ExtendedCSS
   rules are applied by the `@adguard/tswebextension` background.
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
 
 ### Deprecated
 

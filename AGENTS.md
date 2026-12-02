@@ -10,7 +10,7 @@ high-level extension APIs (`adguard-api`, `adguard-api-mv3`).
 
 ## Technical Context
 
-- **Language/Version**: TypeScript, Node.js ≥ 22
+- **Language/Version**: TypeScript, Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`
 - **Package Manager**: pnpm v10.33.4 with workspaces and
   [catalogs](https://pnpm.io/catalogs) (`pnpm-workspace.yaml`)
 - **Orchestration**: Lerna 8 (independent versioning) + Nx (cacheable builds)
@@ -79,7 +79,8 @@ All commands are run from the repository root unless noted otherwise.
 - **Run all tests**: `npx lerna run test`
 - **Run all benchmarks**: `npx lerna run bench` (per-package `pnpm bench`;
   browser numbers via `pnpm bench:browser` where available — `agtree` and
-  `css-tokenizer` have a browser project, `tsurlfilter` does not)
+  `css-tokenizer` have a browser project, `tsurlfilter` and `tswebextension`
+  do not)
 - **Build all packages**: `npx lerna run build`
 - **Build a specific package**: `npx lerna run build --scope=<package-name>`
   (e.g. `--scope=@adguard/tsurlfilter`; Lerna builds dependencies
