@@ -79,7 +79,8 @@ All commands are run from the repository root unless noted otherwise.
 - **Run all tests**: `npx lerna run test`
 - **Run all benchmarks**: `npx lerna run bench` (per-package `pnpm bench`;
   browser numbers via `pnpm bench:browser` where available — `agtree` and
-  `css-tokenizer` have a browser project, `tsurlfilter` does not)
+  `css-tokenizer` have a browser project, `tsurlfilter` and `tswebextension`
+  do not)
 - **Build all packages**: `npx lerna run build`
 - **Build a specific package**: `npx lerna run build --scope=<package-name>`
   (e.g. `--scope=@adguard/tsurlfilter`; Lerna builds dependencies

@@ -60,5 +60,6 @@ See `DEVELOPMENT.md` for how to run them and the full workflow.
 
 - Node-only benchmarks (those reading fixtures via `node:fs`, or importing
   `tsurlfilter-v3`) are excluded from the browser project via
-  `test.benchmark.exclude`; `tsurlfilter` has no browser project at all.
+  `test.benchmark.exclude`; `tsurlfilter` and `tswebextension` have no browser
+  project at all.
 

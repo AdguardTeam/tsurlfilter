@@ -319,18 +319,25 @@ export class CosmeticControllerCommon {
                 },
             });
 
-            if (!res) {
-                this.pendingProbesCollector.stop();
-                return;
-            }
+            // A stale document response carries no marked data. Like an empty
+            // or app-start response, it is temporary and uses the same budget.
+            const isStaleDocumentResponse = !!res
+                && res.areHitsStatsCollected
+                && !res.areNativeHitsStatsCollected
+                && res.extCssMarkersState === ExtCssMarkersState.NotRequired;
 
-            if (!res.isAppStarted
+            if ((!res || !res.isAppStarted || isStaleDocumentResponse)
                 && this.reapplyTries < CosmeticControllerCommon.MAX_GET_COSMETIC_DATA_TRIES) {
                 this.reapplyTries += 1;
                 setTimeout(
                     () => this.reapplyMarkedCosmeticData(),
                     CosmeticControllerCommon.GET_COSMETIC_DATA_RETRY_TIMEOUT_MS,
                 );
+                return;
+            }
+
+            if (!res || isStaleDocumentResponse) {
+                this.pendingProbesCollector.stop();
                 return;
             }
 

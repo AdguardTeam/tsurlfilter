@@ -165,6 +165,10 @@ type ExtCssInjectionInFlight = {
     preparedCosmeticResult: PreparedCosmeticResultCommon | undefined;
     documentId: string | undefined;
     /**
+     * Whether the operation applied its rules. Undefined while it is pending.
+     */
+    applied: boolean | undefined;
+    /**
      * Settles when the operation and its record writes are done.
      */
     promise: Promise<void>;
@@ -305,6 +309,7 @@ export class CosmeticApiCommon {
      */
     protected static nativeHitsMarkersApplied = new WeakMap<object, {
         preparedCosmeticResult: PreparedCosmeticResultCommon | undefined;
+        documentId: string | undefined;
         applied: boolean;
     }>();
 
@@ -418,12 +423,13 @@ export class CosmeticApiCommon {
      * @param applied Whether marked native CSS is applied.
      */
     protected static setNativeHitsMarkersApplied(
-        frameContext: object,
+        frameContext: MarkedCssFrameContext,
         preparedCosmeticResult: PreparedCosmeticResultCommon | undefined,
         applied: boolean,
     ): void {
         CosmeticApiCommon.nativeHitsMarkersApplied.set(frameContext, {
             preparedCosmeticResult,
+            documentId: frameContext.documentId,
             applied,
         });
     }
