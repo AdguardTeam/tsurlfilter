@@ -74,6 +74,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- ABP CSS injection detection (`##selector { declarations }`) no longer
+  counts `[` / `]` inside a quoted attribute value, so
+  `##div[data-v="["] {color:red}` is parsed as a CSS injection rule instead
+  of an element hiding rule.
 - HTML filtering rules can now contain a right parenthesis or the other
   quote character inside a single-quoted `:xpath()` literal, e.g.
   `##^div:xpath(//div[contains(text(),')')])` and

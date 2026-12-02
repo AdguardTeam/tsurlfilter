@@ -493,9 +493,13 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
         //
         // Requirements for a positive match:
         //   1. Body ends with a CloseBrace token (ignoring trailing whitespace)
-        //   2. There is a top-level OpenBrace (outside square brackets) that is
-        //      not the very first non-whitespace token (there must be a selector)
-        //   3. The OpenBrace has the matching CloseBrace at the end
+        //   2. There is a top-level OpenBrace (outside square brackets and
+        //      attribute-value CSS strings) that is not the very first
+        //      non-whitespace token (there must be a selector)
+        //
+        // This scan does not check the brace pairing. `AdgCssInjectionParser`
+        // checks that this OpenBrace pairs with the last CloseBrace, and
+        // rejects the rule when the braces do not pair.
         if (uboModCount === 0 && !hasAdgMods) {
             const { types } = ctx;
 
@@ -510,21 +514,39 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
                 let bracketDepth = 0;
                 for (let ti = bodyStartTi; ti < lastNonWsTi; ti += 1) {
                     const tt = types[ti];
+
+                    // Skip a CSS string span that ends at a closing quote or
+                    // a bad-string line break (see
+                    // `isCssStringUnterminated()`); an unterminated quote
+                    // stays a plain token. A quote is a string delimiter only
+                    // inside an attribute selector, so an apostrophe in, for
+                    // example, `:has-text(It's)` stays plain text.
+                    if (tt === TokenType.Quote || tt === TokenType.Apostrophe) {
+                        const insideAttribute = bracketDepth > 0;
+                        const spanLength = cssStringSpanLength(
+                            types,
+                            ti,
+                            endTi,
+                            insideAttribute,
+                            insideAttribute,
+                        );
+                        if (spanLength > 0) {
+                            ti += spanLength - 1;
+                            continue;
+                        }
+                    }
+
                     if (tt === TokenType.OpenSquare) {
                         bracketDepth += 1;
                     } else if (tt === TokenType.CloseSquare) {
                         bracketDepth -= 1;
                     } else if (bracketDepth === 0 && tt === TokenType.OpenBrace) {
-                        // Ensure there is selector content before the brace
-                        // (at least one non-whitespace token before it)
-                        let hasSelectorBefore = false;
-                        for (let si = bodyStartTi; si < ti; si += 1) {
-                            if (types[si] !== TokenType.Whitespace) {
-                                hasSelectorBefore = true;
-                                break;
-                            }
-                        }
-                        if (hasSelectorBefore) {
+                        // Ensure there is selector content before the brace.
+                        // `parseCommonCosmeticHeader()` skips leading
+                        // whitespace, so the body start token is never
+                        // whitespace and `ti > bodyStartTi` means that the
+                        // body has a selector.
+                        if (ti > bodyStartTi) {
                             ctx.data[CR_FLAGS_OFFSET] |= CR_FLAG_BODY_ABP_CSS_INJECTION;
                         }
                         break;
