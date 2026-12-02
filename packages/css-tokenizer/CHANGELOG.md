@@ -62,7 +62,7 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
   inside the quotes, e.g. `:matches-css(a: "x)y" !important)` keeps the whole
   argument.
 - A long selector with a regexp character class that has no closing square
-  bracket no longer makes tokenization slow.
+  bracket of its own no longer makes tokenization slow.
 
 ### Security
 
