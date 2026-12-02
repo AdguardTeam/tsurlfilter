@@ -43,8 +43,8 @@ const DOMAIN_LIST_PIPE_SEPARATOR = '|';
  *
  * Selects the wildcard rules that MV2 applies to the modifier value:
  * `$domain` validates wildcard placement, `$denyallow` rejects every
- * wildcard, and `$to` does not validate wildcards (`ToModifier` only splits
- * the list).
+ * wildcard, and `$to` does not validate wildcards (`ToModifier` parses the
+ * value like `$domain` but accepts any wildcard position).
  */
 enum DomainListModifier {
     /**
@@ -1103,20 +1103,17 @@ export class Rule {
      *
      * A value that starts with a slash but is not a regexp literal, and a
      * regexp literal whose pattern does not compile, are rejected for all
-     * three modifiers. MV2 rejects such a value only in `$domain` and
-     * `$denyallow`: `ToModifier` does not validate `$to`, so MV2 keeps a
-     * rule with an invalid `$to` value (a negated one applies on every site)
-     * while MV3 reports it.
+     * three modifiers, as `ToModifier` and `DomainModifier` do in MV2.
      *
      * Wildcards are validated the way MV2 validates the value of each
      * modifier, because a value that MV2 rejects must not work in MV3 only:
      * - `$domain` rejects a wildcard that does not end the value, e.g.
      *   `*.example.com`, as `DomainModifier` rejects it in MV2.
-     * - `$to` accepts every wildcard: `ToModifier` does not validate the
-     *   value. A trailing wildcard such as `foo*` matches no host in MV2, so
-     *   the converter drops the entry while the rule keeps its other entries
-     *   and reports a conversion error if the whole permitted list is lost
-     *   and no negated entry keeps a restriction.
+     * - `$to` accepts every wildcard: `ToModifier` does not validate
+     *   wildcard placement. A trailing wildcard such as `foo*` matches no
+     *   host in MV2, so the converter drops the entry while the rule keeps its
+     *   other entries and reports a conversion error if the whole permitted
+     *   list is lost and no negated entry keeps a restriction.
      * - `$denyallow` rejects every wildcard, like MV2 and the
      *   `@adguard/agtree` modifier validator.
      *
@@ -1202,9 +1199,9 @@ export class Rule {
                 }
 
                 // `DomainModifier` rejects a wildcard that does not end the
-                // value in MV2. `ToModifier` does not validate `$to`, so
-                // there such a value only matches no host and is dropped by
-                // the converter.
+                // value in MV2. `ToModifier` does not validate wildcard
+                // placement, so there such a value only matches no host and is
+                // dropped by the converter.
                 if (
                     modifier === DomainListModifier.Domain
                     && !domain.endsWith(MASK_ANY_CHARACTER)

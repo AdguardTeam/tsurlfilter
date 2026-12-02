@@ -212,6 +212,29 @@ describe('FilterConverter', () => {
             expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
         });
 
+        it.each([
+            String.raw`||ads^$to=/ex[0-9]+\.com/`,
+            String.raw`||ads^$to=~/ex[0-9]+\.com/`,
+            String.raw`||ads^$to=example.com|/ex[0-9]+\.org/`,
+        ])('reports a $to value that DNR cannot represent: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(EmptyDomainsError);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it('keeps requestDomains for a plain permitted $to value', async () => {
+            const filter = createFilter(['||ads^$to=example.com']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const declarativeRules = await ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.requestDomains).toEqual(['example.com']);
+        });
+
         it('keeps a permitted $to wildcard that matches every host', async () => {
             const filter = createFilter(['||example.org^$to=*']);
             const [{ ruleset, errors }] = await converter.convert([filter]);

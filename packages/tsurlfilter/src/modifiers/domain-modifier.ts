@@ -73,13 +73,19 @@ export class DomainModifier {
      *
      * @param domainListNode Domain list node to process.
      * @param nonBasicModifier Whether values use the non-basic modifier escape syntax.
+     * @param validateWildcards Whether to reject a wildcard that does not end
+     *   a value. Pass `false` for a modifier that accepts any wildcard, e.g. `$to`.
      *
      * @returns Processed domain list with normalized values
      * (permitted and restricted domains) ({@link ProcessedDomainList}).
      *
      * @throws An error if a domain value is invalid.
      */
-    public static processDomainList(domainListNode: DomainList, nonBasicModifier = false): ProcessedDomainList {
+    public static processDomainList(
+        domainListNode: DomainList,
+        nonBasicModifier = false,
+        validateWildcards = true,
+    ): ProcessedDomainList {
         const result: ProcessedDomainList = {
             permittedDomains: [],
             restrictedDomains: [],
@@ -90,7 +96,8 @@ export class DomainModifier {
         for (const { exception, value: domain } of domains) {
             const normalized = DomainModifier.normalizeDomain(domain, separator, nonBasicModifier);
 
-            if (!SimpleRegex.isRegexPattern(normalized)
+            if (validateWildcards
+                && !SimpleRegex.isRegexPattern(normalized)
                 && normalized.includes(WILDCARD)
                 && !normalized.endsWith(WILDCARD)) {
                 throw new SyntaxError(`Wildcards are only supported for top-level domains: "${normalized}"`);
@@ -112,10 +119,17 @@ export class DomainModifier {
      * @param domains Domain list string or AGTree DomainList node.
      * @param separator Separator — `,` or `|`.
      * @param nonBasicModifier Whether values come from a non-basic `[$domain=...]` modifier.
+     * @param validateWildcards Whether to reject a wildcard that does not end
+     *   a value. Pass `false` for a modifier that accepts any wildcard, e.g. `$to`.
      *
      * @throws An error if the domains string is empty or invalid.
      */
-    constructor(domains: string | DomainList, separator: DomainSeparator, nonBasicModifier = false) {
+    constructor(
+        domains: string | DomainList,
+        separator: DomainSeparator,
+        nonBasicModifier = false,
+        validateWildcards = true,
+    ) {
         let processed: ProcessedDomainList;
 
         if (isString(domains)) {
@@ -130,14 +144,14 @@ export class DomainModifier {
                 throw new SyntaxError('At least one domain must be specified');
             }
 
-            processed = DomainModifier.processDomainList(node, nonBasicModifier);
+            processed = DomainModifier.processDomainList(node, nonBasicModifier, validateWildcards);
         } else {
             // domain list node stores the separator
             if (separator !== domains.separator) {
                 throw new SyntaxError('Separator mismatch');
             }
 
-            processed = DomainModifier.processDomainList(domains, nonBasicModifier);
+            processed = DomainModifier.processDomainList(domains, nonBasicModifier, validateWildcards);
         }
 
         this.restrictedDomains = processed.restrictedDomains.length > 0 ? processed.restrictedDomains : null;

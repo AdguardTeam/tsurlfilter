@@ -297,6 +297,34 @@ describe('RuleConverter', () => {
             expect(result).toBeNull();
         });
 
+        it('returns EmptyDomainsError if a permitted $to list loses a regexp value', async () => {
+            const rule = createRuleMock({
+                permittedToDomains: ['example.com', '/foo/'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: { requestDomains: ['example.com'] },
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeInstanceOf(EmptyDomainsError);
+        });
+
+        it('returns EmptyDomainsError if a restricted $to list contains a regexp value', async () => {
+            const rule = createRuleMock({
+                restrictedToDomains: ['/foo/'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: {},
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeInstanceOf(EmptyDomainsError);
+        });
+
         it('returns UnsupportedRegexpError if regex is unsupported', async () => {
             vi.spyOn(re2Validator, 'isRegexSupported').mockImplementationOnce(async () => {
                 throw new Error('Unsupported regexp');

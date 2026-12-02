@@ -428,6 +428,23 @@ export class RegularRuleConverter {
     }
 
     /**
+     * Checks whether a `$to` list contains a value that DNR cannot represent.
+     *
+     * A bare `*` is not reported: its MV2 meaning is not modeled by the
+     * converter yet, see AG-62981.
+     *
+     * @param domains `$to` domains from a network rule.
+     *
+     * @returns `true` if the list contains a value DNR drops.
+     */
+    private static hasUnrepresentableToDomain(domains: string[] | null | undefined): boolean {
+        return domains?.some((domain) => (
+            domain !== MASK_ANY_CHARACTER
+            && !RegularRuleConverter.isRepresentableDomain(domain)
+        )) ?? false;
+    }
+
+    /**
      * Checks if {@link Rule} can be converted to {@link RuleActionType.AllowAllRequests}.
      *
      * @param rule {@link Rule} to check.
@@ -1264,6 +1281,8 @@ export class RegularRuleConverter {
      * Verifies whether the converted {@link DeclarativeRule}:
      * - has non-empty resource types,
      * - has non-empty initiator domains if the original rule has permitted domains,
+     * - does not drop a `$to` domain that DNR cannot represent and that
+     *   restricts the rule,
      * - has non-empty request domains if the original rule has permitted `$to`
      *   domains that DNR cannot represent and the condition has no excluded
      *   request domains,
@@ -1304,6 +1323,23 @@ export class RegularRuleConverter {
                 const msg = `Conversion initiatorDomains is empty, but original rule's domains not: "${ruleText}"`;
                 return new EmptyDomainsError(msg, rule, declarativeRule);
             }
+        }
+
+        // A `$to` value that DNR cannot represent must not disappear from the
+        // converted rule: a lost permitted value narrows the rule, and a lost
+        // restricted value widens it. A negated `$to` entry overrides the
+        // permitted list in MV2, so a lost permitted value is harmless only
+        // while a negated list is present. A bare `*` is not reported yet, see
+        // AG-62981.
+        const hasLostPermittedToDomains = (rule.restrictedToDomains?.length ?? 0) === 0
+            && RegularRuleConverter.hasUnrepresentableToDomain(rule.permittedToDomains);
+        const hasLostRestrictedToDomains = RegularRuleConverter.hasUnrepresentableToDomain(
+            rule.restrictedToDomains,
+        );
+        if (hasLostPermittedToDomains || hasLostRestrictedToDomains) {
+            const ruleText = RuleGenerator.generate(rule.node);
+            const msg = `Conversion drops $to domains of the original rule: "${ruleText}"`;
+            return new EmptyDomainsError(msg, rule, declarativeRule);
         }
 
         // Check for empty request domains if the original rule has permitted

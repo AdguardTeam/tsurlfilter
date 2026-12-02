@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `$to` values that contain a regular expression now match as written:
+  escaped pipes stay inside the expression, and the expression keeps its
+  case, e.g. `$to=/foo\D\.bar/` and `$to=/a\.(com\|org)/`. A value that is
+  not a valid regular expression, e.g. `$to=/(/` or `$to=/a\/`, is now
+  rejected with an error instead of producing a rule that never matches or
+  applies everywhere.
 - HTML filtering and CSS injection rules that contain a right parenthesis
   or the other quote character inside a single-quoted `:xpath()` literal now
   load and convert, e.g. `##^div:xpath(//div[contains(text(),')')])` and
