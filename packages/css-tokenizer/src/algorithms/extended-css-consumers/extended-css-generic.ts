@@ -332,13 +332,16 @@ const findCompleteValueEnd = (context: TokenizerContext, start: number, limit: n
  * Finds the closing quote of a quoted value.
  *
  * Escapes are read in pairs, so a quote preceded by an odd number of reverse solidi is
- * plain text. The quote ends the value only when the rest of the argument follows it,
- * i.e. a comma, a semicolon, a right square bracket, the closing parenthesis or the end
- * of the source, possibly after whitespace. A quote that opens a complete value or a
- * function argument instead belongs to a later part of the selector, e.g. the quote
- * in `div[class*=' ']` in `div:contains(blockId: 'R-A), div[class*=' ']`. It must not
- * pair with the quote of the current value, so a value of a following pseudo-class
- * cannot extend the current argument.
+ * plain text. A closing quote is rejected only when a complete quoted value or a
+ * pseudo-class function argument starts at it, because such a quote belongs to a later
+ * part of the selector, e.g. the quote in `div[class*=' ']` in
+ * `div:contains(blockId: 'R-A), div[class*=' ']`. It must not pair with the quote of the
+ * current value, so a value of a following pseudo-class cannot extend the current
+ * argument.
+ *
+ * Any other quote closes the value, even when more tokens of the value follow it, e.g.
+ * the quote in `:matches-css(font-family: "a)b" serif)`. A quote that does not close the
+ * value would let the parenthesis inside it end the argument.
  *
  * @param context Reference to the tokenizer context instance.
  * @param start Index of the opening quote relative to the argument start.
@@ -361,7 +364,7 @@ const findQuoteEnd = (context: TokenizerContext, start: number, limit: number): 
         return -1;
     }
 
-    return isCompleteValueEnd(context, end, limit) ? end : -1;
+    return end;
 };
 
 /**

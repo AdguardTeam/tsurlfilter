@@ -57,6 +57,10 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
   equals sign, e.g. `:matches-css(a: "x)y", b: /c/)`,
   `:matches-attr(data-x="a)b")` and `:matches-css(a: "x):")` keep the whole
   argument.
+- A quoted value that continues with more tokens after its closing quote no
+  longer ends an extended CSS pseudo-class argument at a right parenthesis
+  inside the quotes, e.g. `:matches-css(a: "x)y" !important)` keeps the whole
+  argument.
 - A long selector with a regexp character class that has no closing square
   bracket no longer makes tokenization slow.
 

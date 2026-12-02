@@ -1962,6 +1962,14 @@ describe('CssSelectorListParser', () => {
                     { name: 'matches-css', argument: 'color: /red/' },
                 ],
             },
+            {
+                // a quoted value that continues with more tokens keeps the whole
+                // argument, so the parenthesis inside the quotes does not close it
+                actual: 'div:matches-css(font-family: "a)b" serif, color: /c/)',
+                expected: [
+                    { name: 'matches-css', argument: 'font-family: "a)b" serif, color: /c/' },
+                ],
+            },
         ])("should parse '$actual' as separate pseudo-classes", ({ actual, expected }) => {
             const selectorList = SelectorListParser.parse(actual);
 

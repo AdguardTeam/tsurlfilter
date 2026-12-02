@@ -83,6 +83,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   pseudo-class argument early, e.g. `div:matches-css(a: "x)y", b: /c/)` keeps
   the whole argument. Selectors such as
   `div:contains(Ready: "a)b"):contains(/two/)` parse as two pseudo-classes.
+- A quoted value that continues with more tokens after its closing quote no
+  longer ends an extended CSS argument at a right parenthesis inside the
+  quotes, e.g. `div:matches-css(a: "x)y" !important)` keeps the whole argument.
 
 ### Security
 

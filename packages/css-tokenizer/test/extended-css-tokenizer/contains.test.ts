@@ -385,6 +385,17 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             actual: "div:has(> script:contains(blockId: 'R-A)) + div[class*=' ']",
             expectedArgument: "> script:contains(blockId: 'R-A)",
         },
+        {
+            // a quoted value that continues with more tokens keeps the whole argument,
+            // so the parenthesis inside the quotes does not close it
+            actual: 'div:matches-css(font-family: "a)b" serif, color: /c/)',
+            expectedArgument: 'font-family: "a)b" serif, color: /c/',
+        },
+        {
+            // the same for a quoted value followed by `!important`
+            actual: 'div:matches-css(a: "x)y" !important)',
+            expectedArgument: 'a: "x)y" !important',
+        },
     ])("should close the $actual pseudo-class after '$expectedArgument'", ({ actual, expectedArgument }) => {
         expect(collectFunctionArguments(actual)[0]).toBe(expectedArgument);
     });
