@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - ExtendedCss rules in MV3 are now injected by the background service worker
   after a document commits, without blocking startup on the injection.
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
 - Updated [@adguard/assistant] to `v4.4.17`.
 
 ### Deprecated

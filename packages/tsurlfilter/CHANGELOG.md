@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+
 ### Deprecated
 
 ### Removed
@@ -112,6 +115,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `$jsinject`) no longer allow requests blocked by network rules or cancel
   `$redirect` and `$popup` rules, e.g. `||ads.example.com^` now applies next
   to `@@||example.com^$generichide` [AdguardBrowserExtension#3006].
+- Rule texts returned by `Engine.retrieveRuleText()`, rules held in
+  `MatchingResult` and `CosmeticResult`, and the originals and conversion
+  errors of a `FilterList` no longer keep the whole filter list text in
+  memory.
 
 ### Security
 
