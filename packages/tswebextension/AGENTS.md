@@ -12,7 +12,7 @@ content scripts and a CLI for build-time tasks.
 ## Technical Context
 
 - **Language/Version**: TypeScript (ESM output plus one minified IIFE script
-  asset), Node.js ≥ 22
+  asset), Node.js (see the root `engines.node`)
 - **Primary Dependencies**: `@adguard/tsurlfilter` (blocking engine),
   `@adguard/dnr-converter` (DNR rule conversion), `@adguard/agtree` (rule
   parsing), `@adguard/logger` (logging), `@adguard/scriptlets`,

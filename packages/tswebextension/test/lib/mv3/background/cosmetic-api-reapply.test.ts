@@ -264,6 +264,40 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
         expect(data.areNativeHitsStatsCollected).toBe(true);
     });
 
+    it('does not reuse native markers from another document with the same prepared result', async () => {
+        const frameContext = makeMarkedExtCssFrameContext('doc-1');
+        tabsApiMock.getFrameContext.mockReturnValue(frameContext);
+
+        await applyCss(TAB_ID, FRAME_ID, 'marked');
+
+        const initial = CosmeticApi.getContentScriptData(
+            'https://example.org/',
+            TAB_ID,
+            FRAME_ID,
+        );
+        expect(initial.areNativeHitsStatsCollected).toBe(true);
+
+        // The new document inherits the same prepared result object, but it
+        // does not inherit the stylesheet injected into the previous document.
+        frameContext.documentId = 'doc-2';
+
+        const next = CosmeticApi.getContentScriptData(
+            'https://example.org/',
+            TAB_ID,
+            FRAME_ID,
+        );
+        expect(next.areNativeHitsStatsCollected).toBe(false);
+
+        const reapplied = await CosmeticApi.reapplyMarkedCosmeticData(
+            'https://example.org/',
+            TAB_ID,
+            FRAME_ID,
+        );
+
+        expect(insertCSSMock).toHaveBeenCalledTimes(2);
+        expect(reapplied.areNativeHitsStatsCollected).toBe(true);
+    });
+
     it('does not report prepared markers when initial injection failed', async () => {
         tabsApiMock.getFrameContext.mockReturnValue({
             preparedCosmeticResult: {
@@ -1085,6 +1119,56 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
         expect(data.areNativeHitsStatsCollected).toBe(true);
     });
 
+    it('restarts when the prepared result changes during the queue wait', async () => {
+        const frameContext = makeMarkedExtCssFrameContext('doc-1');
+        tabsApiMock.getFrameContext.mockReturnValue(frameContext);
+
+        await applyCss(TAB_ID, FRAME_ID, 'marked');
+        const { promise, resolve } = await startPendingExtCssInjection(frameContext);
+
+        const reapply = CosmeticApi.reapplyMarkedCosmeticData(
+            'https://example.org/',
+            TAB_ID,
+            FRAME_ID,
+        );
+
+        await Promise.resolve();
+        await Promise.resolve();
+
+        // A recalculation replaces the prepared result while the reapply waits.
+        // The old rules must not be injected or recorded for the live result.
+        frameContext.preparedCosmeticResult = {
+            cssText: 'marked again',
+            extCssRules: ['.live-result { display: none !important; }'],
+            areHitsStatsCollected: true,
+        };
+
+        resolve();
+        await promise;
+        const stale = await reapply;
+
+        expect(executeExtCssMock).toHaveBeenCalledTimes(1);
+        expect(stale.extCssMarkersState).toBe(ExtCssMarkersState.NotRequired);
+        expect(stale.areNativeHitsStatsCollected).toBe(false);
+
+        const liveRules = ['.live-result { display: none !important; }'];
+        vi.spyOn(CosmeticApi, 'getExtCssRules').mockReturnValue(liveRules);
+        const data = await CosmeticApi.reapplyMarkedCosmeticData(
+            'https://example.org/',
+            TAB_ID,
+            FRAME_ID,
+        );
+
+        expect(executeExtCssMock).toHaveBeenCalledTimes(2);
+        expect(executeExtCssMock).toHaveBeenLastCalledWith(expect.objectContaining({
+            cssRules: liveRules,
+            collectStats: true,
+        }));
+        expect(insertCSSMock).toHaveBeenCalledTimes(2);
+        expect(data.extCssMarkersState).toBe(ExtCssMarkersState.Applied);
+        expect(data.areNativeHitsStatsCollected).toBe(true);
+    });
+
     it('replaces unmarked ExtendedCss rules on a marked CSS cache hit', async () => {
         const frameContext = makeMarkedExtCssFrameContext('doc-1');
         tabsApiMock.getFrameContext.mockReturnValue(frameContext);
@@ -1424,6 +1508,33 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
         // The awaited operation applied the same prepared result, so the
         // second call injects nothing.
         expect(executeExtCssMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('injects again after the awaited operation fails', async () => {
+        const frameContext = makeExtCssFrameContext('doc-1');
+        tabsApiMock.getFrameContext.mockReturnValue(frameContext);
+        vi.spyOn(logger, 'info').mockImplementation(() => {});
+
+        let rejectInjection!: (error: Error) => void;
+        executeExtCssMock.mockImplementationOnce(() => new Promise<boolean>((_resolve, reject) => {
+            rejectInjection = reject;
+        }));
+
+        const first = applyExtCssRules(frameContext);
+        const second = applyExtCssRules(frameContext);
+
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(executeExtCssMock).toHaveBeenCalledTimes(1);
+
+        rejectInjection(new Error('injection failed'));
+        await first;
+        await second;
+
+        // A recorded failure leaves no applied instance, so the next operation
+        // must inject instead of treating the failed attempt as a success.
+        expect(executeExtCssMock).toHaveBeenCalledTimes(2);
     });
 
     it('starts a different prepared result only after the pending injection settles', async () => {

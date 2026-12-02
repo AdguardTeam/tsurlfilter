@@ -45,6 +45,21 @@ type LogJsRulesParamsMv3 = LogJsRulesParams & {
 };
 
 /**
+ * Marked ExtendedCss state recorded for a frame context.
+ */
+type ExtCssMarkersAppliedRecord = {
+    preparedCosmeticResult: PreparedCosmeticResultMV3 | undefined;
+    documentId: string | undefined;
+    applied: boolean;
+    /**
+     * Whether the applied instance was built with hit markers. An instance
+     * without them reports no hits, so a marked one must not be replaced
+     * while the document is unchanged.
+     */
+    marked: boolean;
+};
+
+/**
  * Cosmetic api class.
  * Used to prepare and inject javascript and css into pages.
  */
@@ -62,26 +77,15 @@ export class CosmeticApi extends CosmeticApiCommon {
     /**
      * Actual marked ExtendedCss state per frame context.
      */
-    protected static extCssMarkersApplied = new WeakMap<object, {
-        preparedCosmeticResult: PreparedCosmeticResultMV3 | undefined;
-        documentId: string | undefined;
-        applied: boolean;
-        /**
-         * Whether the applied instance was built with hit markers. An instance
-         * without them reports no hits, so a marked one must not be replaced
-         * while the document is unchanged.
-         */
-        marked: boolean;
-    }>();
+    protected static extCssMarkersApplied = new WeakMap<object, ExtCssMarkersAppliedRecord>();
 
     /**
      * Waits for a marked native CSS injection that is still in progress.
      *
-     * ExtendedCss is deliberately not awaited here: its payload is large and
-     * compiled in every matched frame, so making the ordinary cosmetic data
-     * response wait for it would block the content script. Only the marked
-     * re-apply waits for a pending ExtendedCss injection, because it replaces
-     * the same document's instance.
+     * ExtendedCss operations are not awaited here: every one of them — the
+     * ordinary apply, the dispose and the marked re-apply — is serialized by
+     * the per-document queue in the MV3 background, because each replaces the
+     * same document's instance.
      *
      * @param tabId Tab id.
      * @param frameId Frame id.
@@ -121,6 +125,51 @@ export class CosmeticApi extends CosmeticApiCommon {
             applied,
             marked,
         });
+    }
+
+    /**
+     * Returns the marked ExtendedCss record for the live document and prepared
+     * result.
+     *
+     * @param frameContext Live frame context.
+     * @param documentId Document the operation targets.
+     *
+     * @returns The matching record, or undefined when the record is stale or
+     * belongs to an unmarked instance.
+     */
+    private static getMarkedExtCssRecord(
+        frameContext: MarkedCssFrameContext | undefined,
+        documentId: string | undefined,
+    ): ExtCssMarkersAppliedRecord | undefined {
+        if (!frameContext || frameContext.documentId !== documentId) {
+            return undefined;
+        }
+
+        const state = CosmeticApi.extCssMarkersApplied.get(frameContext);
+
+        if (state?.marked !== true
+            || state.documentId !== documentId
+            || state.preparedCosmeticResult !== frameContext.preparedCosmeticResult) {
+            return undefined;
+        }
+
+        return state;
+    }
+
+    /**
+     * Checks whether marked ExtendedCss is applied to the live document and
+     * its current prepared result.
+     *
+     * @param frameContext Live frame context.
+     * @param documentId Document the operation targets.
+     *
+     * @returns True only for a successful marked injection.
+     */
+    private static isMarkedExtCssApplied(
+        frameContext: MarkedCssFrameContext | undefined,
+        documentId: string | undefined,
+    ): boolean {
+        return CosmeticApi.getMarkedExtCssRecord(frameContext, documentId)?.applied === true;
     }
 
     /**
@@ -323,19 +372,17 @@ export class CosmeticApi extends CosmeticApiCommon {
             ? CosmeticApi.nativeHitsMarkersApplied.get(frameContext)
             : undefined;
         data.areNativeHitsStatsCollected = !!nativeHitsState?.applied
+            && nativeHitsState.documentId === frameContext?.documentId
             && nativeHitsState.preparedCosmeticResult === frameContext?.preparedCosmeticResult;
 
         // The ExtendedCss rules are prepared and applied by the background, so
         // only its record of the last injection can tell whether the marked
         // rules reached this document.
-        const extCssState = frameContext
-            ? CosmeticApi.extCssMarkersApplied.get(frameContext)
-            : undefined;
-        if (frameContext
-            && extCssState
-            && extCssState.marked
-            && extCssState.documentId === frameContext.documentId
-            && extCssState.preparedCosmeticResult === frameContext.preparedCosmeticResult) {
+        const extCssState = CosmeticApi.getMarkedExtCssRecord(
+            frameContext,
+            frameContext?.documentId,
+        );
+        if (extCssState) {
             data.extCssMarkersState = extCssState.applied
                 ? ExtCssMarkersState.Applied
                 : ExtCssMarkersState.Failed;
@@ -426,7 +473,6 @@ export class CosmeticApi extends CosmeticApiCommon {
             );
 
             const { preparedCosmeticResult } = recordsFrameContext;
-            const extCssState = CosmeticApi.extCssMarkersApplied.get(recordsFrameContext);
 
             // The cache can be written by the initial marked CSS injection
             // before the floating ExtendedCss injection settles, so a cache
@@ -434,10 +480,10 @@ export class CosmeticApi extends CosmeticApiCommon {
             // applied. Only a successful marked record for this document and
             // prepared result does, while a missing record means the injection
             // is still pending.
-            const areExtCssMarkersApplied = extCssState?.marked === true
-                && extCssState.documentId === documentId
-                && extCssState.preparedCosmeticResult === preparedCosmeticResult
-                && extCssState.applied;
+            const areExtCssMarkersApplied = CosmeticApi.isMarkedExtCssApplied(
+                recordsFrameContext,
+                documentId,
+            );
 
             if (!areExtCssMarkersApplied) {
                 let extCssRules = preparedCosmeticResult?.extCssRules ?? null;
@@ -455,6 +501,7 @@ export class CosmeticApi extends CosmeticApiCommon {
                 // rules replace it, so the queue orders them instead of racing
                 // it.
                 let extCssApplied = false;
+                let preparedResultChanged = false;
                 const injected = await CosmeticApi.runQueuedExtCssOperation({
                     frameContext: recordsFrameContext,
                     documentId,
@@ -467,17 +514,19 @@ export class CosmeticApi extends CosmeticApiCommon {
                             frameContext,
                             documentId,
                         );
-                        const injectedExtCssState = injectedFrameContext
-                            ? CosmeticApi.extCssMarkersApplied.get(injectedFrameContext)
-                            : undefined;
                         if (injectedFrameContext
-                            && injectedExtCssState?.marked === true
-                            && injectedExtCssState.documentId === documentId
-                            && injectedExtCssState.preparedCosmeticResult
-                                === preparedCosmeticResult
-                            && injectedExtCssState.applied) {
+                            && injectedFrameContext.preparedCosmeticResult !== preparedCosmeticResult) {
+                            // The rules and native CSS captured before the wait
+                            // belong to the old prepared result. Injecting or
+                            // recording them for the live result would poison
+                            // its cache, so ask the content script to restart.
+                            preparedResultChanged = true;
+                            return false;
+                        }
+
+                        if (CosmeticApi.isMarkedExtCssApplied(injectedFrameContext, documentId)) {
                             extCssApplied = true;
-                            return;
+                            return extCssApplied;
                         }
 
                         extCssApplied = await CosmeticApi.injectExtCssRules(
@@ -490,20 +539,20 @@ export class CosmeticApi extends CosmeticApiCommon {
                             frameContext,
                             documentId,
                         );
-                        if (!recordedFrameContext) {
-                            return;
+                        if (recordedFrameContext) {
+                            CosmeticApi.setExtCssMarkersApplied(
+                                recordedFrameContext,
+                                preparedCosmeticResult,
+                                extCssApplied,
+                                true,
+                            );
+
+                            if (extCssApplied) {
+                                CosmeticApi.setMarkedCssInjected(recordedFrameContext);
+                            }
                         }
 
-                        CosmeticApi.setExtCssMarkersApplied(
-                            recordedFrameContext,
-                            preparedCosmeticResult,
-                            extCssApplied,
-                            true,
-                        );
-
-                        if (extCssApplied) {
-                            CosmeticApi.setMarkedCssInjected(recordedFrameContext);
-                        }
+                        return extCssApplied;
                     },
                 });
 
@@ -511,6 +560,12 @@ export class CosmeticApi extends CosmeticApiCommon {
                 // settled, so the request describes a document the frame
                 // context no longer holds.
                 if (!injected) {
+                    return data;
+                }
+
+                if (preparedResultChanged) {
+                    data.areNativeHitsStatsCollected = false;
+                    data.extCssMarkersState = ExtCssMarkersState.NotRequired;
                     return data;
                 }
 
@@ -568,15 +623,10 @@ export class CosmeticApi extends CosmeticApiCommon {
                     frameContext,
                     documentId,
                 );
-                const extCssState = injectedFrameContext
-                    ? CosmeticApi.extCssMarkersApplied.get(injectedFrameContext)
-                    : undefined;
-                const areExtCssMarkersApplied = !!injectedFrameContext
-                    && extCssState?.marked === true
-                    && extCssState.documentId === documentId
-                    && extCssState.applied
-                    && extCssState.preparedCosmeticResult
-                        === injectedFrameContext.preparedCosmeticResult;
+                const areExtCssMarkersApplied = CosmeticApi.isMarkedExtCssApplied(
+                    injectedFrameContext,
+                    documentId,
+                );
 
                 extCssApplied = areExtCssMarkersApplied
                     ? true
@@ -605,6 +655,8 @@ export class CosmeticApi extends CosmeticApiCommon {
                         true,
                     );
                 }
+
+                return extCssApplied;
             },
         });
 
@@ -653,6 +705,7 @@ export class CosmeticApi extends CosmeticApiCommon {
             : undefined;
         if (recordsFrameContext
             && nativeHitsState?.applied
+            && nativeHitsState.documentId === documentId
             && nativeHitsState.preparedCosmeticResult === recordsFrameContext.preparedCosmeticResult) {
             data.areNativeHitsStatsCollected = true;
             if (extCssApplied) {
@@ -1085,9 +1138,10 @@ export class CosmeticApi extends CosmeticApiCommon {
      * @param params.preparedCosmeticResult Prepared result the operation
      * applies, when it can be attributed to one.
      * @param params.skipIfSettledSameResult Whether to skip the operation when
-     * the awaited one settled the same prepared result.
+     * the awaited one successfully applied the same prepared result.
      * @param params.operation Operation to run after the queue settles. Its
-     * record writes must be part of it, so the next operation reads them.
+     * outcome and record writes must be part of it, so the next operation reads
+     * them.
      *
      * @returns True when the operation ran, false when it was skipped because
      * the frame moved on to another document or the same prepared result was
@@ -1098,7 +1152,7 @@ export class CosmeticApi extends CosmeticApiCommon {
         documentId: string | undefined;
         preparedCosmeticResult?: PreparedCosmeticResultMV3;
         skipIfSettledSameResult?: boolean;
-        operation: () => Promise<void>;
+        operation: () => Promise<boolean>;
     }): Promise<boolean> {
         const {
             frameContext,
@@ -1139,10 +1193,10 @@ export class CosmeticApi extends CosmeticApiCommon {
 
             if (skipIfSettledSameResult
                 && preparedCosmeticResult !== undefined
-                && settled.preparedCosmeticResult === preparedCosmeticResult) {
-                // The settled operation applied this prepared result, or failed
-                // and recorded the outcome, so a second injection would only
-                // replace an identical instance.
+                && settled.preparedCosmeticResult === preparedCosmeticResult
+                && settled.applied === true) {
+                // Only a successful operation leaves the requested instance in
+                // the document. A failure must be retried by this waiter.
                 return false;
             }
 
@@ -1155,6 +1209,7 @@ export class CosmeticApi extends CosmeticApiCommon {
         const entry = {
             preparedCosmeticResult,
             documentId,
+            applied: undefined as boolean | undefined,
             promise: new Promise<void>((resolve) => {
                 settle = resolve;
             }),
@@ -1165,7 +1220,7 @@ export class CosmeticApi extends CosmeticApiCommon {
         CosmeticApi.extCssInjectionInFlight.set(frameContext, entry);
 
         try {
-            await operation();
+            entry.applied = await operation();
         } finally {
             settle();
 
@@ -1200,10 +1255,10 @@ export class CosmeticApi extends CosmeticApiCommon {
      * The injection runs through the per-document ExtendedCss queue: it
      * registers its entry before the engine asset call starts, so a marked
      * re-apply for the same document can wait for it even though the caller
-     * does not await this injection. When the awaited operation carried the
-     * same prepared result, its outcome is already recorded and no second
-     * injection is made. An applied marked instance for the same prepared
-     * result is kept, because these rules carry no markers.
+     * does not await this injection. When the awaited operation successfully
+     * applied the same prepared result, no second injection is made. An
+     * applied marked instance for the same prepared result is kept, because
+     * these rules carry no markers.
      *
      * @param frameContext Frame context with the prepared ExtendedCss rules.
      *
@@ -1226,13 +1281,8 @@ export class CosmeticApi extends CosmeticApiCommon {
         // the prepared result still carries the unmarked strings. Injecting
         // them here would dispose the marked instance, so ExtendedCss hits
         // would stop being counted until the next document.
-        const extCssState = CosmeticApi.extCssMarkersApplied.get(frameContext);
-
         if (!areHitsStatsCollected
-            && extCssState?.applied
-            && extCssState.marked
-            && extCssState.documentId === documentId
-            && extCssState.preparedCosmeticResult === preparedCosmeticResult) {
+            && CosmeticApi.isMarkedExtCssApplied(frameContext, documentId)) {
             return;
         }
 
@@ -1240,9 +1290,8 @@ export class CosmeticApi extends CosmeticApiCommon {
             frameContext,
             documentId,
             preparedCosmeticResult,
-            // An operation that already applied these rules recorded its
-            // outcome, so a second injection would replace an identical
-            // instance.
+            // A successful operation that already applied these rules makes a
+            // second injection redundant. A failed one must not skip this call.
             skipIfSettledSameResult: true,
             operation: async () => {
                 const applied = await CosmeticApi.injectExtCssRules(
@@ -1265,6 +1314,8 @@ export class CosmeticApi extends CosmeticApiCommon {
                         areHitsStatsCollected,
                     );
                 }
+
+                return applied;
             },
         });
     }

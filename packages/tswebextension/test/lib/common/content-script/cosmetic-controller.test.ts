@@ -1247,6 +1247,111 @@ describe.each(controllers)('%s collect hit stats changes', (_name, CosmeticContr
         }
     });
 
+    it.each([
+        {
+            label: 'an empty response',
+            firstResponse: undefined,
+        },
+        {
+            label: 'a stale document response',
+            firstResponse: {
+                isAppStarted: true,
+                areHitsStatsCollected: true,
+                areNativeHitsStatsCollected: false,
+                extCssMarkersState: ExtCssMarkersState.NotRequired,
+                extCssRules: null,
+                nativeCssSelectors: null,
+            },
+        },
+    ])('retries marked data after $label', async ({ firstResponse }) => {
+        const restoreMutationObserver = mockMutationObserver();
+        vi.useFakeTimers();
+        let reapplyRequests = 0;
+
+        try {
+            vi.spyOn(SendMessageModule, 'sendAppMessage')
+                .mockImplementation(async (message) => {
+                    const isReapply = message.type === MessageType.GetCosmeticData
+                        && (message.payload as { reapplyHits?: boolean }).reapplyHits;
+
+                    if (isReapply) {
+                        reapplyRequests += 1;
+                        return reapplyRequests === 1
+                            ? firstResponse
+                            : getCosmeticData([], true);
+                    }
+
+                    return {
+                        ...getCosmeticData([], true),
+                        areNativeHitsStatsCollected: false,
+                        extCssMarkersState: ExtCssMarkersState.Applied,
+                    };
+                });
+
+            const cosmeticController = createController(CosmeticController);
+            cosmeticController.init();
+
+            await vi.advanceTimersByTimeAsync(0);
+            expect(reapplyRequests).toBe(1);
+
+            const retryTimeout = (CosmeticControllerCommon as unknown as {
+                GET_COSMETIC_DATA_RETRY_TIMEOUT_MS: number;
+            }).GET_COSMETIC_DATA_RETRY_TIMEOUT_MS;
+            await vi.advanceTimersByTimeAsync(retryTimeout);
+
+            expect(reapplyRequests).toBe(2);
+        } finally {
+            vi.useRealTimers();
+            restoreMutationObserver();
+        }
+    });
+
+    it('does not retry a final response with collection disabled', async () => {
+        const restoreMutationObserver = mockMutationObserver();
+        vi.useFakeTimers();
+        let reapplyRequests = 0;
+
+        try {
+            vi.spyOn(SendMessageModule, 'sendAppMessage')
+                .mockImplementation(async (message) => {
+                    const isReapply = message.type === MessageType.GetCosmeticData
+                        && (message.payload as { reapplyHits?: boolean }).reapplyHits;
+
+                    if (isReapply) {
+                        reapplyRequests += 1;
+                        return {
+                            ...getCosmeticData([], false),
+                            areNativeHitsStatsCollected: false,
+                        };
+                    }
+
+                    return {
+                        ...getCosmeticData([], true),
+                        areNativeHitsStatsCollected: false,
+                        extCssMarkersState: ExtCssMarkersState.Applied,
+                    };
+                });
+
+            const cosmeticController = createController(CosmeticController);
+            cosmeticController.init();
+            const collectorObserver = MutationObserverMock.last!;
+
+            await vi.advanceTimersByTimeAsync(0);
+            expect(reapplyRequests).toBe(1);
+            expect(collectorObserver.isDisconnected).toBe(true);
+
+            const retryTimeout = (CosmeticControllerCommon as unknown as {
+                GET_COSMETIC_DATA_RETRY_TIMEOUT_MS: number;
+            }).GET_COSMETIC_DATA_RETRY_TIMEOUT_MS;
+            await vi.advanceTimersByTimeAsync(retryTimeout * 2);
+
+            expect(reapplyRequests).toBe(1);
+        } finally {
+            vi.useRealTimers();
+            restoreMutationObserver();
+        }
+    });
+
     it('retries marked data after a failed reapply', async () => {
         const restoreMutationObserver = mockMutationObserver();
         let reapplyRequests = 0;
@@ -1273,6 +1378,11 @@ describe.each(controllers)('%s collect hit stats changes', (_name, CosmeticContr
                 });
 
             const cosmeticController = createController(CosmeticController);
+            // Keep this case on the explicit-enable path. Automatic retries of
+            // empty responses are covered by the fake-timer cases above.
+            (cosmeticController as unknown as { reapplyTries: number }).reapplyTries = (
+                CosmeticControllerCommon as unknown as { MAX_GET_COSMETIC_DATA_TRIES: number }
+            ).MAX_GET_COSMETIC_DATA_TRIES;
             cosmeticController.init();
 
             // Enable collection before the unmarked cosmetic data response
@@ -1353,6 +1463,11 @@ describe.each(controllers)('%s collect hit stats changes', (_name, CosmeticContr
                 });
 
             const cosmeticController = createController(CosmeticController);
+            // The explicit enable must drive the second request in this case,
+            // not the automatic empty-response retry.
+            (cosmeticController as unknown as { reapplyTries: number }).reapplyTries = (
+                CosmeticControllerCommon as unknown as { MAX_GET_COSMETIC_DATA_TRIES: number }
+            ).MAX_GET_COSMETIC_DATA_TRIES;
             cosmeticController.init();
 
             triggerRuntimeMessage({
