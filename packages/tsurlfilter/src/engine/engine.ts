@@ -445,10 +445,11 @@ export class Engine {
      * them apart.
      *
      * Build tooling needs the whole JS rule set, not a per-host match: the
-     * extension pre-builds the JS rule allowlist and the preregistered
-     * bundles, and the rules must be taken from the same parser the runtime
-     * matches with, so the pre-built keys cannot diverge from the runtime
-     * keys. The matching path never needs the full set.
+     * extension pre-builds the JS rule allowlist from it, and the rules must
+     * be taken from the same parser the runtime matches with, so the pre-built
+     * keys cannot diverge from the runtime keys. The matching path never needs
+     * the full set, and the preregistered-script collector matches rules per
+     * hostname instead.
      *
      * Callers that build one engine per filter list get the rules in filter
      * list order; with several lists the rule indexes of different lists
