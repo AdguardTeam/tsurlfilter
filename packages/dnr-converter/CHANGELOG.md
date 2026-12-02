@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `regexValidatorNode` and the `convert` CLI command free every regexp they
+  validate, so a Node.js process that converts many filters no longer runs out
+  of memory.
 - A `$domain` value with a wildcard that does not end it, e.g.
   `$domain=~*.example.com`, is now a conversion error instead of a dropped
   domain condition, as in MV2. A `$denyallow` value with a wildcard, e.g.
