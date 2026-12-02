@@ -104,12 +104,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `image()`, `cross-fade()` and their `-webkit-*` variants) now match
   case-insensitively, so mixed-case function names such as `URL("...")` or
   `Image-Set("..." 1x)` can no longer be used to load external resources.
-- The `$domain` value was split on every `|`, so a regular expression
-  containing one (`$domain=/a|b/`) was torn into pieces and the rule was filed
-  under keys that never match; an escaped separator, spaces around a separator
-  and an uppercase name had the same effect. The value is now split and
-  normalized the way the parser reads it: a `|` inside `/.../` stays in the
-  pattern, values are trimmed, and plain domain names are lowercased.
+- Rules whose `$domain` list contains a `|` inside a regular expression
+  (`$domain=/a|b/`), an escaped separator, spaces around a separator or an
+  uppercase domain name now match the domains they name.
 - The `shortcut*` fast path is skipped for `$match-case` rules: `/ads/*`
   matches `/ADS/` only when the modifier is absent, and the pattern is compiled
   as a case-sensitive regex otherwise.

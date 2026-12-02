@@ -542,9 +542,11 @@ Known limitations:
   `$match-case`, an uppercase spelling of the host, an exception ranked at
   least as high that keeps JS injection on) keeps its host on the dynamic
   path. For most of these the registration cannot exclude the page; the
-  uppercase host is the other direction — the engine matches no URL there, so
-  an exclusion anchored to the lowercased host would drop pages the engine
-  allows. Only the affected host falls back.
+  uppercase host in a `||host` pattern is the other direction: the engine
+  matches no URL there, so an exclusion anchored to the lowercased host would
+  drop pages the engine allows. Other uppercase host spellings fall back
+  conservatively because lowercasing them for an exclusion may change which
+  pages lose scriptlets. Only the affected host falls back.
 - The path of a match pattern is compared case-sensitively by the browser and
   case-insensitively by the engine, so an uppercase spelling of an excluded
   path (`/ADS` for `/ads`) still receives the scriptlets. A rule whose path is
