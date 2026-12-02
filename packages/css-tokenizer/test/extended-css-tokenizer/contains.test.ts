@@ -396,6 +396,18 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             actual: 'div:matches-css(a: "x)y" !important)',
             expectedArgument: 'a: "x)y" !important',
         },
+        {
+            // a quote inside a regexp literal of a following pseudo-class must not
+            // pair with an unclosed quote
+            actual: "div:contains(foo:'bar):matches-css(a: /[']/)",
+            expectedArgument: "foo:'bar",
+        },
+        {
+            // the same when the regexp is the whole argument of the following
+            // pseudo-class
+            actual: "div:contains(foo:'bar):has-text(/[']/)",
+            expectedArgument: "foo:'bar",
+        },
     ])("should close the $actual pseudo-class after '$expectedArgument'", ({ actual, expectedArgument }) => {
         expect(collectFunctionArguments(actual)[0]).toBe(expectedArgument);
     });
@@ -453,6 +465,18 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             // following pseudo-class
             actual: 'div:matches-css(a: "x):"):contains("y")',
             expected: ['a: "x):"', '"y"'],
+        },
+        {
+            // a quote inside a regexp literal of the following pseudo-class does not
+            // pair with an unclosed quote
+            actual: "div:contains(foo:'bar):matches-css(a: /[']/)",
+            expected: ["foo:'bar", "a: /[']/"],
+        },
+        {
+            // the same when the regexp is the whole argument of the following
+            // pseudo-class
+            actual: "div:contains(foo:'bar):has-text(/[']/)",
+            expected: ["foo:'bar", "/[']/"],
         },
     ])("should tokenize '$actual' as separate pseudo-classes", ({ actual, expected }) => {
         expect(collectFunctionArguments(actual)).toEqual(expected);

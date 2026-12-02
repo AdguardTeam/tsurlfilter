@@ -1970,6 +1970,24 @@ describe('CssSelectorListParser', () => {
                     { name: 'matches-css', argument: 'font-family: "a)b" serif, color: /c/' },
                 ],
             },
+            {
+                // an unclosed quote must not pair with a quote inside a regexp
+                // literal of the following pseudo-class
+                actual: "div:contains(foo:'bar):matches-css(a: /[']/)",
+                expected: [
+                    { name: 'contains', argument: "foo:'bar" },
+                    { name: 'matches-css', argument: "a: /[']/" },
+                ],
+            },
+            {
+                // the same when the regexp is the whole argument of the following
+                // pseudo-class
+                actual: "div:contains(foo:'bar):has-text(/[']/)",
+                expected: [
+                    { name: 'contains', argument: "foo:'bar" },
+                    { name: 'has-text', argument: "/[']/" },
+                ],
+            },
         ])("should parse '$actual' as separate pseudo-classes", ({ actual, expected }) => {
             const selectorList = SelectorListParser.parse(actual);
 

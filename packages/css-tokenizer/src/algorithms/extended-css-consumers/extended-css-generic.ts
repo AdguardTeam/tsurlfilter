@@ -174,10 +174,32 @@ const findRegexpLiteralEnd = (
 };
 
 /**
+ * Checks whether the token at the given index starts the argument of a pseudo-class
+ * function, e.g. the quote in `span:contains("c")` or the solidus in
+ * `span:contains(/a/)`.
+ *
+ * @param context Reference to the tokenizer context instance.
+ * @param index Index of the token relative to the argument start.
+ *
+ * @returns `true` if the token starts a pseudo-class function argument, `false`
+ * otherwise.
+ */
+const isFunctionArgumentStart = (context: TokenizerContext, index: number): boolean => {
+    let previousIndex = index - 1;
+    while (previousIndex >= 0 && isWhitespace(context.getRelativeCode(previousIndex) ?? 0)) {
+        previousIndex -= 1;
+    }
+
+    return context.getRelativeCode(previousIndex) === CodePoint.LeftParenthesis
+        && isPseudoClassFunctionOpening(context, previousIndex);
+};
+
+/**
  * Checks whether the solidus at the given index opens a regexp literal.
  *
- * A literal is either the whole argument, e.g. `:has-text(/a/)`, or the value of a
- * `property: value` argument, e.g. `:matches-css(background-image: /^url\(/)`. Any other
+ * A literal is either the whole argument, e.g. `:has-text(/a/)`, the value of a
+ * `property: value` argument, e.g. `:matches-css(background-image: /^url\(/)`, or the
+ * argument of a following pseudo-class function, e.g. `span:contains(/a/)`. Any other
  * solidus is plain text, so arguments such as `:has-text(http://example.com/a)` keep
  * their previous behavior.
  *
@@ -196,7 +218,8 @@ const isRegexpLiteralStart = (context: TokenizerContext, index: number): boolean
         previousIndex -= 1;
     }
 
-    return context.getRelativeCode(previousIndex) === CodePoint.Colon;
+    return context.getRelativeCode(previousIndex) === CodePoint.Colon
+        || isFunctionArgumentStart(context, index);
 };
 
 /**
@@ -226,30 +249,12 @@ const isQuotedValueStart = (context: TokenizerContext, index: number): boolean =
 };
 
 /**
- * Checks whether the quote at the given index opens the argument of a pseudo-class
- * function, e.g. the quote in `span:contains("c")`.
- *
- * @param context Reference to the tokenizer context instance.
- * @param index Index of the quote relative to the argument start.
- *
- * @returns `true` if the quote starts a pseudo-class function argument, `false`
- * otherwise.
- */
-const isFunctionArgumentStart = (context: TokenizerContext, index: number): boolean => {
-    let previousIndex = index - 1;
-    while (previousIndex >= 0 && isWhitespace(context.getRelativeCode(previousIndex) ?? 0)) {
-        previousIndex -= 1;
-    }
-
-    return context.getRelativeCode(previousIndex) === CodePoint.LeftParenthesis
-        && isPseudoClassFunctionOpening(context, previousIndex);
-};
-
-/**
  * Finds the first unescaped quote that matches the opening quote.
  *
  * Escapes are read in pairs, so a quote preceded by an odd number of reverse solidi is
- * plain text and does not close the value.
+ * plain text and does not close the value. A complete regexp literal is skipped as a
+ * whole, so a quote inside it, e.g. the quote of the character class in `/[']/`, is plain
+ * text too and does not close the value.
  *
  * @param context Reference to the tokenizer context instance.
  * @param start Index of the opening quote relative to the argument start.
@@ -277,6 +282,14 @@ const findQuoteIndex = (context: TokenizerContext, start: number, limit: number)
 
         if (code === quote) {
             return index;
+        }
+
+        if (code === CodePoint.Solidus && isRegexpLiteralStart(context, index)) {
+            const literalEnd = findRegexpLiteralEnd(context, index, limit);
+
+            if (literalEnd >= 0) {
+                index = literalEnd;
+            }
         }
     }
 
@@ -332,12 +345,12 @@ const findCompleteValueEnd = (context: TokenizerContext, start: number, limit: n
  * Finds the closing quote of a quoted value.
  *
  * Escapes are read in pairs, so a quote preceded by an odd number of reverse solidi is
- * plain text. A closing quote is rejected only when a complete quoted value or a
- * pseudo-class function argument starts at it, because such a quote belongs to a later
- * part of the selector, e.g. the quote in `div[class*=' ']` in
- * `div:contains(blockId: 'R-A), div[class*=' ']`. It must not pair with the quote of the
- * current value, so a value of a following pseudo-class cannot extend the current
- * argument.
+ * plain text. A quote inside a complete regexp literal is plain text as well. A closing
+ * quote is rejected only when a complete quoted value or a pseudo-class function argument
+ * starts at it, because such a quote belongs to a later part of the selector, e.g. the
+ * quote in `div[class*=' ']` in `div:contains(blockId: 'R-A), div[class*=' ']`. It must
+ * not pair with the quote of the current value, so a value of a following pseudo-class
+ * cannot extend the current argument.
  *
  * Any other quote closes the value, even when more tokens of the value follow it, e.g.
  * the quote in `:matches-css(font-family: "a)b" serif)`. A quote that does not close the
@@ -377,7 +390,8 @@ const findQuoteEnd = (context: TokenizerContext, start: number, limit: number): 
  * whole, so a quote or a regexp of a following pseudo-class cannot extend the argument.
  * Only a quote that opens a value, i.e. one that follows a colon, a comma or an equals
  * sign, is skipped, so a quote in plain text, e.g. in `:contains(it's)`, stays plain
- * text.
+ * text. A quote inside a complete regexp literal, e.g. the quote of the character class
+ * in `/[']/`, is plain text too, so an unclosed quote does not pair with it.
  *
  * @param context Reference to the tokenizer context instance, positioned at the start
  * of the argument.
