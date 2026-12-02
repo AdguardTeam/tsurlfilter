@@ -116,6 +116,9 @@ export class MatchingResult {
      * request should be blocked by closing the tab or opening a dummy
      * blocking page, or an allowlist rule, which unblocks the popup:
      * consumers must check `isAllowlist()` before closing the tab.
+     * An allowlist `$popup` rule does not close the tab by itself, but a
+     * document-level blocking rule (`$all`, `$popup,document`) can still
+     * close it even when an allowlist `$popup` rule matched.
      * We should store it separately from other rules, because $popup
      * has an intersection by use cases with $all, which is stored
      * as a basic rule.
@@ -289,6 +292,9 @@ export class MatchingResult {
      *
      * Note: it can be an allowlist rule, which unblocks the popup,
      * so consumers must check `isAllowlist()` before closing the tab.
+     * An allowlist `$popup` rule does not close the tab by itself, but a
+     * document-level blocking rule (`$all`, `$popup,document`) can still
+     * close it even when an allowlist `$popup` rule matched.
      *
      * @returns The popup rule or null if not found.
      */
