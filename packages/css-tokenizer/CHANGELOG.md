@@ -58,15 +58,8 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
 - A right parenthesis inside a quoted value no longer closes an extended CSS
   pseudo-class argument early when the value follows a colon, a comma or an
   equals sign, e.g. `:matches-css(a: "x)y", b: /c/)`,
-  `:matches-attr(data-x="a)b")` and `:matches-css(a: "x):")` keep the whole
-  argument.
-- A quoted value that continues with more tokens after its closing quote no
-  longer ends an extended CSS pseudo-class argument at a right parenthesis
-  inside the quotes, e.g. `:matches-css(a: "x)y" !important)` keeps the whole
-  argument.
-- A long selector with many regexp literals, or with a regexp character class
-  that has no closing square bracket of its own, no longer makes tokenization
-  slow.
+  `:matches-attr(data-x="a)b")`, `:matches-css(a: "x):")` and
+  `:matches-css(a: "x)y" !important)` keep the whole argument.
 
 ### Security
 
