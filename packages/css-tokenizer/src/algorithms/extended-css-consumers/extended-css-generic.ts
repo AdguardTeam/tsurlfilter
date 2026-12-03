@@ -32,41 +32,248 @@ const isPseudoClassFunctionOpening = (context: TokenizerContext, index: number):
 };
 
 /**
- * Caches the index of the last right square bracket of the source for each tokenizer
- * context.
+ * Positions of the code points that can change the state of a regexp literal scan.
  *
- * The index does not depend on the argument, so it is computed once per source instead
- * of once per pseudo-class argument.
+ * Every list is sorted in ascending order, and every position is absolute.
  */
-const lastRightSquareBracketCache = new WeakMap<TokenizerContext, number>();
+interface StructuralPositions {
+    /**
+     * Positions of all structural code points
+     */
+    all: number[];
+
+    /**
+     * Positions of unescaped opening parentheses
+     */
+    leftParentheses: number[];
+
+    /**
+     * Positions of unescaped closing parentheses
+     */
+    rightParentheses: number[];
+
+    /**
+     * Positions of unescaped opening square brackets
+     */
+    leftSquareBrackets: number[];
+
+    /**
+     * Positions of unescaped closing square brackets
+     */
+    rightSquareBrackets: number[];
+}
 
 /**
- * Returns the index of the last right square bracket of the source.
+ * Caches the structural code points of the source for each tokenizer context.
+ *
+ * The positions do not depend on the argument, so they are collected once per source
+ * instead of once per pseudo-class argument. An escaped code point is not structural,
+ * so the lists are valid for a scan that starts at any unescaped code point.
+ */
+const structuralPositionsCache = new WeakMap<TokenizerContext, StructuralPositions>();
+
+/**
+ * Collects the positions of the structural code points of the source.
  *
  * @param context Reference to the tokenizer context instance.
  *
- * @returns Index of the last right square bracket in the source, or `-1` if the source
- * has none.
+ * @returns Positions of the structural code points of the source.
  */
-const getLastRightSquareBracket = (context: TokenizerContext): number => {
-    const cached = lastRightSquareBracketCache.get(context);
+const getStructuralPositions = (context: TokenizerContext): StructuralPositions => {
+    const cached = structuralPositionsCache.get(context);
 
     if (cached !== undefined) {
         return cached;
     }
 
-    let lastRightSquareBracket = -1;
+    const positions: StructuralPositions = {
+        all: [],
+        leftParentheses: [],
+        rightParentheses: [],
+        leftSquareBrackets: [],
+        rightSquareBrackets: [],
+    };
 
-    for (let index = context.length - 1; index >= 0; index -= 1) {
-        if (context.getRelativeCode(index - context.offset) === CodePoint.RightSquareBracket) {
-            lastRightSquareBracket = index;
-            break;
+    let escaped = false;
+
+    for (let index = 0; index < context.length; index += 1) {
+        const code = context.getRelativeCode(index - context.offset);
+
+        if (escaped) {
+            escaped = false;
+            continue;
+        }
+
+        if (code === CodePoint.ReverseSolidus) {
+            escaped = true;
+            continue;
+        }
+
+        switch (code) {
+            case CodePoint.LeftParenthesis:
+                positions.all.push(index);
+                positions.leftParentheses.push(index);
+                break;
+            case CodePoint.RightParenthesis:
+                positions.all.push(index);
+                positions.rightParentheses.push(index);
+                break;
+            case CodePoint.LeftSquareBracket:
+                positions.all.push(index);
+                positions.leftSquareBrackets.push(index);
+                break;
+            case CodePoint.RightSquareBracket:
+                positions.all.push(index);
+                positions.rightSquareBrackets.push(index);
+                break;
+            case CodePoint.Solidus:
+                positions.all.push(index);
+                break;
+            default:
+                break;
         }
     }
 
-    lastRightSquareBracketCache.set(context, lastRightSquareBracket);
+    structuralPositionsCache.set(context, positions);
 
-    return lastRightSquareBracket;
+    return positions;
+};
+
+/**
+ * Returns the first position of a sorted list that is not less than the given index.
+ *
+ * @param positions Sorted positions.
+ * @param index Index to start from.
+ *
+ * @returns The first position that is not less than the index, or `-1` if the list has
+ * none.
+ */
+const findNextPosition = (positions: number[], index: number): number => {
+    let low = 0;
+    let high = positions.length;
+
+    while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+
+        if (positions[middle] < index) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+
+    return low < positions.length ? positions[low] : -1;
+};
+
+/**
+ * Returns the smallest of the given positions, ignoring the missing ones.
+ *
+ * @param first First position, or `-1` if it is missing.
+ * @param second Second position, or `-1` if it is missing.
+ *
+ * @returns The smallest of the given positions, or `-1` if both are missing.
+ */
+const findEarliestPosition = (first: number, second: number): number => {
+    if (first < 0) {
+        return second;
+    }
+
+    if (second < 0) {
+        return first;
+    }
+
+    return first < second ? first : second;
+};
+
+/**
+ * Returns the index of the next code point that the regexp literal scan must inspect.
+ *
+ * Outside a character class the scan inspects brackets, parentheses and soliduses.
+ * Inside a class it inspects only the right parenthesis and the right square bracket
+ * that closes the class, and after a right parenthesis also opening parentheses and
+ * square brackets, because they can show that the class spans the rest of the selector.
+ *
+ * @param structure Positions of the structural code points of the source.
+ * @param index Absolute index to start from.
+ * @param inClass Whether the scan is inside a character class.
+ * @param classHasParenthesis Whether the current class already has a right parenthesis.
+ *
+ * @returns Absolute index of the next code point to inspect, or `-1` if there is none.
+ */
+const findNextInspectablePosition = (
+    structure: StructuralPositions,
+    index: number,
+    inClass: boolean,
+    classHasParenthesis: boolean,
+): number => {
+    if (!inClass) {
+        return findNextPosition(structure.all, index);
+    }
+
+    if (!classHasParenthesis) {
+        return findEarliestPosition(
+            findNextPosition(structure.rightSquareBrackets, index),
+            findNextPosition(structure.rightParentheses, index),
+        );
+    }
+
+    return findEarliestPosition(
+        findEarliestPosition(
+            findNextPosition(structure.rightSquareBrackets, index),
+            findNextPosition(structure.leftParentheses, index),
+        ),
+        findNextPosition(structure.leftSquareBrackets, index),
+    );
+};
+
+/**
+ * Caches the results of regexp literal scans for each tokenizer context.
+ *
+ * A scan that starts outside a character class and at the top level of the parentheses
+ * reaches the same end from any earlier code point, so the same suffix is not scanned
+ * again. Positions and results are absolute, and the cache is valid while the scan limit
+ * does not change.
+ */
+interface LiteralScanCache {
+    /**
+     * Absolute end of the scanned range the results belong to
+     */
+    limit: number;
+    /**
+     * Absolute result of the scan that starts at an absolute position, keyed by the
+     * position
+     */
+    results: Map<number, number>;
+}
+
+/**
+ * Results of the regexp literal scans, keyed by the tokenizer context.
+ */
+const literalScanCache = new WeakMap<TokenizerContext, LiteralScanCache>();
+
+/**
+ * Returns the result map of the regexp literal scans of the source.
+ *
+ * The map is cleared when the scan limit changes, because a result that was found for
+ * one range may be outside another one.
+ *
+ * @param context Reference to the tokenizer context instance.
+ * @param limit Absolute end of the scan range.
+ *
+ * @returns Absolute result of each completed scan, keyed by the absolute start position.
+ */
+const getLiteralScanResults = (context: TokenizerContext, limit: number): Map<number, number> => {
+    let cache = literalScanCache.get(context);
+
+    if (cache === undefined) {
+        cache = { limit, results: new Map() };
+        literalScanCache.set(context, cache);
+    } else if (cache.limit !== limit) {
+        cache.limit = limit;
+        cache.results.clear();
+    }
+
+    return cache.results;
 };
 
 /**
@@ -92,6 +299,11 @@ const getLastRightSquareBracket = (context: TokenizerContext): number => {
  * the literal incomplete. Such a literal is rejected as soon as the class opens instead
  * of scanning the rest of the source for every opener.
  *
+ * The scan jumps from one structural code point to the next, so it does not read plain
+ * text and the content of a class that has no parenthesis. It also reuses the result of
+ * an earlier scan of the same suffix, so a long argument with many literal openers stays
+ * linear.
+ *
  * @param context Reference to the tokenizer context instance.
  * @param start Index of the opening solidus relative to the argument start.
  * @param limit End of the source range to scan, relative to the argument start.
@@ -104,24 +316,45 @@ const findRegexpLiteralEnd = (
     start: number,
     limit: number,
 ): number => {
+    const structure = getStructuralPositions(context);
+    const absoluteLimit = context.offset + limit;
+    const scanResults = getLiteralScanResults(context, absoluteLimit);
+
+    let absoluteIndex = context.offset + start + 1;
+    let absoluteEnd = -1;
     let inClass = false;
     let classHasParenthesis = false;
     let depth = 0;
-    let escaped = false;
-    let lastRightSquareBracket: number | undefined;
+    let visitedPositions: number[] | undefined;
 
-    for (let index = start + 1; index < limit; index += 1) {
+    while (absoluteIndex < absoluteLimit) {
+        const nextIndex = findNextInspectablePosition(structure, absoluteIndex, inClass, classHasParenthesis);
+
+        if (nextIndex < 0 || nextIndex >= absoluteLimit) {
+            break;
+        }
+
+        absoluteIndex = nextIndex + 1;
+
+        if (!inClass && depth === 0) {
+            // A scan that continues from here in the same state reaches the same end,
+            // so an earlier result for the same suffix is reused
+            const cached = scanResults.get(nextIndex);
+
+            if (cached !== undefined) {
+                absoluteEnd = cached;
+                break;
+            }
+
+            if (visitedPositions === undefined) {
+                visitedPositions = [];
+            }
+
+            visitedPositions.push(nextIndex);
+        }
+
+        const index = nextIndex - context.offset;
         const code = context.getRelativeCode(index);
-
-        if (escaped) {
-            escaped = false;
-            continue;
-        }
-
-        if (code === CodePoint.ReverseSolidus) {
-            escaped = true;
-            continue;
-        }
 
         if (inClass) {
             if (code === CodePoint.RightSquareBracket) {
@@ -135,23 +368,18 @@ const findRegexpLiteralEnd = (
                         && context.getRelativeCode(index - 1) !== CodePoint.RightParenthesis))) {
                 // The class spans what looks like the rest of the selector, so the
                 // parenthesis in it is more likely the pseudo-class closing parenthesis.
-                return -1;
+                break;
             }
 
             continue;
         }
 
         if (code === CodePoint.LeftSquareBracket) {
-            // The index is the same for the whole scan, so it is requested once
-            if (lastRightSquareBracket === undefined) {
-                lastRightSquareBracket = getLastRightSquareBracket(context);
-            }
-
             // A class without a closing bracket in the rest of the source cannot end
             // before the limit, so the literal is incomplete. Stop instead of scanning
             // the rest of the source for every opener.
-            if (lastRightSquareBracket <= context.offset + index) {
-                return -1;
+            if (findNextPosition(structure.rightSquareBrackets, nextIndex + 1) < 0) {
+                break;
             }
 
             inClass = true;
@@ -161,16 +389,23 @@ const findRegexpLiteralEnd = (
         } else if (code === CodePoint.RightParenthesis) {
             // An unbalanced parenthesis outside a class is not a valid regexp
             if (depth === 0) {
-                return -1;
+                break;
             }
 
             depth -= 1;
         } else if (code === CodePoint.Solidus) {
-            return depth === 0 ? index : -1;
+            absoluteEnd = depth === 0 ? nextIndex : -1;
+            break;
         }
     }
 
-    return -1;
+    if (visitedPositions !== undefined) {
+        for (let index = 0; index < visitedPositions.length; index += 1) {
+            scanResults.set(visitedPositions[index], absoluteEnd);
+        }
+    }
+
+    return absoluteEnd < 0 ? -1 : absoluteEnd - context.offset;
 };
 
 /**
