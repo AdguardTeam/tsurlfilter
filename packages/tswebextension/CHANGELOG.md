@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In MV3, ad slots could stay hidden forever on pages that Chrome loaded via
+  prerendering while the site was disabled from filtering. Cosmetic and cookie
+  rules for such documents are now matched by the document's own URL instead
+  of the previous page's state, and the content script requests cosmetic data
+  only after the prerendered document becomes active
+  [AdguardBrowserExtension#3618].
 - Fixed path-scoped and stale `$removeparam` rules removing parameters from
   the wrong SPA route or hash fragment.
 - The MV3 rules-limits page could overcount unsafe rules, because the
@@ -294,6 +300,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [AdguardBrowserExtension#3475]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3475
 [AdguardBrowserExtension#3538]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3538
 [AdguardBrowserExtension#3553]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3553
+[AdguardBrowserExtension#3618]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3618
 [7.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tswebextension-v7.0.0
 
 ## [6.0.1] - 2026-10-15
