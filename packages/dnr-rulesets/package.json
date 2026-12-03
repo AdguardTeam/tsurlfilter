@@ -58,7 +58,7 @@
     "homepage": "https://github.com/AdguardTeam/tsurlfilter/tree/master/packages/dnr-rulesets#readme",
     "dependencies": {
         "@adguard/dnr-converter": "workspace:^",
-        "@adguard/re2-wasm": "1.2.0",
+        "@adguard/re2-wasm": "1.3.0",
         "@adguard/agtree": "workspace:^",
         "@adguard/logger": "workspace:^",
         "axios": "catalog:",
