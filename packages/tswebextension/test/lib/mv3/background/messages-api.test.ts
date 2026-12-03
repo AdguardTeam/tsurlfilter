@@ -7,9 +7,12 @@ import {
 } from 'vitest';
 
 import { FilteringEventType } from '../../../../src/lib/common/filtering-log';
+import { FrameType } from '../../../../src/lib/common/interfaces';
 import { MESSAGE_HANDLER_NAME, MessageType } from '../../../../src/lib/common/message-constants';
 import { CosmeticApi } from '../../../../src/lib/mv3/background/cosmetic-api';
+import { DocumentApi } from '../../../../src/lib/mv3/background/document-api';
 import { MessagesApi } from '../../../../src/lib/mv3/background/messages-api';
+import { CookieFiltering } from '../../../../src/lib/mv3/background/services/cookie-filtering/cookie-filtering';
 
 vi.mock('../../../../src/lib/mv3/background/engine-api', () => ({
     engineApi: {
@@ -43,8 +46,16 @@ vi.mock('../../../../src/lib/mv3/background/cosmetic-api', () => ({
     },
 }));
 
+vi.mock('../../../../src/lib/mv3/background/document-api', () => ({
+    DocumentApi: {
+        matchFrame: vi.fn(),
+    },
+}));
+
 vi.mock('../../../../src/lib/mv3/background/services/cookie-filtering/cookie-filtering', () => ({
-    CookieFiltering: {},
+    CookieFiltering: {
+        getBlockingRules: vi.fn().mockReturnValue([]),
+    },
 }));
 
 const TAB_ID = 1;
@@ -60,6 +71,48 @@ const PAYLOAD = [
         element: 'div[id^="div-gpt-ad"]',
     },
 ];
+
+const DOCUMENT_ID = 'doc-1';
+
+/**
+ * Replaces the global chrome webNavigation frame lookup with a fresh mock.
+ *
+ * Sinon-chrome exposes the API members as getter-only (but configurable)
+ * properties, so the property is redefined.
+ *
+ * @returns The getFrame mock.
+ */
+const resetGetFrame = (): ReturnType<typeof vi.fn> => {
+    const getFrame = vi.fn();
+    Object.defineProperty(chrome.webNavigation, 'getFrame', {
+        configurable: true,
+        value: getFrame,
+    });
+    return getFrame;
+};
+
+/**
+ * Stubs the global chrome webNavigation frame lookup.
+ *
+ * @param frameType Frame type to resolve, or undefined to reject.
+ *
+ * @returns The getFrame mock.
+ */
+const stubGetFrame = (frameType?: string): ReturnType<typeof vi.fn> => {
+    const getFrame = resetGetFrame();
+
+    if (frameType === undefined) {
+        getFrame.mockRejectedValue(new Error('cannot resolve frame'));
+    } else {
+        getFrame.mockResolvedValue({
+            documentId: DOCUMENT_ID,
+            documentLifecycle: 'active',
+            frameType,
+        });
+    }
+
+    return getFrame;
+};
 
 /**
  * Creates a minimal sender object for the css hits stats message.
@@ -194,7 +247,7 @@ describe('MessagesApi', () => {
             expect(result).toBe(data);
             expect(tabsApi.createTabContextIfNotExists).toHaveBeenCalledWith(TAB_ID, TAB_URL);
             expect(tabsApi.updateTabMainFrameRule).not.toHaveBeenCalled();
-            expect(CosmeticApi.getContentScriptData).toHaveBeenCalledWith(TAB_URL, TAB_ID, 0);
+            expect(CosmeticApi.getContentScriptData).toHaveBeenCalledWith(TAB_URL, TAB_ID, 0, undefined);
         });
 
         it('waits for the pending injection before reapply', async () => {
@@ -246,8 +299,251 @@ describe('MessagesApi', () => {
                 TAB_URL,
                 TAB_ID,
                 0,
+                undefined,
             );
             expect(tabsApi.updateTabMainFrameRule).not.toHaveBeenCalled();
+        });
+
+        it('passes the outermost frame sender context for document-level queries', async () => {
+            stubGetFrame('outermost_frame');
+            const tabsApi = {
+                createTabContextIfNotExists: vi.fn(),
+                updateTabMainFrameRule: vi.fn(),
+            };
+            vi.mocked(CosmeticApi.getContentScriptData).mockReturnValue({
+                isAppStarted: true,
+                areHitsStatsCollected: true,
+                areNativeHitsStatsCollected: true,
+                extCssRules: null,
+                nativeCssSelectors: null,
+            });
+            vi.mocked(CosmeticApi.waitForPendingCssInjection).mockResolvedValue(undefined);
+            const messagesApi = new MessagesApi(
+                { isStarted: true } as any,
+                tabsApi as any,
+                {} as any,
+            );
+
+            await messagesApi.handleMessage({
+                handlerName: MESSAGE_HANDLER_NAME,
+                type: MessageType.GetCosmeticData,
+                payload: { documentUrl: TAB_URL },
+            }, {
+                tab: { id: TAB_ID, url: TAB_URL },
+                // A prerendered main frame can have a non-zero frame id.
+                frameId: 1234,
+                documentId: DOCUMENT_ID,
+            } as any);
+
+            expect(chrome.webNavigation.getFrame).toHaveBeenCalledWith({
+                tabId: TAB_ID,
+                documentId: DOCUMENT_ID,
+            });
+            expect(CosmeticApi.getContentScriptData).toHaveBeenCalledWith(
+                TAB_URL,
+                TAB_ID,
+                1234,
+                expect.objectContaining({
+                    frameType: FrameType.OutermostFrame,
+                    matchFrameRule: expect.any(Function),
+                }),
+            );
+
+            // The resolved rule matcher must delegate to the document API.
+            const options = vi.mocked(CosmeticApi.getContentScriptData).mock.calls[0][3];
+            options?.matchFrameRule?.(TAB_URL);
+            expect(DocumentApi.matchFrame).toHaveBeenCalledWith(TAB_URL);
+        });
+
+        it('passes the outermost frame sender context for a reapply query', async () => {
+            stubGetFrame('outermost_frame');
+            const tabsApi = {
+                createTabContextIfNotExists: vi.fn(),
+                updateTabMainFrameRule: vi.fn(),
+            };
+            vi.mocked(CosmeticApi.reapplyMarkedCosmeticData).mockReturnValue(Promise.resolve({
+                isAppStarted: true,
+                areHitsStatsCollected: true,
+                areNativeHitsStatsCollected: true,
+                extCssRules: null,
+                nativeCssSelectors: null,
+            }));
+            vi.mocked(CosmeticApi.waitForPendingCssInjection).mockResolvedValue(undefined);
+            const messagesApi = new MessagesApi(
+                { isStarted: true } as any,
+                tabsApi as any,
+                {} as any,
+            );
+
+            await messagesApi.handleMessage({
+                handlerName: MESSAGE_HANDLER_NAME,
+                type: MessageType.GetCosmeticData,
+                payload: {
+                    documentUrl: TAB_URL,
+                    reapplyHits: true,
+                },
+            }, {
+                tab: { id: TAB_ID, url: TAB_URL },
+                frameId: 0,
+                documentId: DOCUMENT_ID,
+            } as any);
+
+            expect(CosmeticApi.reapplyMarkedCosmeticData).toHaveBeenCalledWith(
+                TAB_URL,
+                TAB_ID,
+                0,
+                expect.objectContaining({
+                    frameType: FrameType.OutermostFrame,
+                    matchFrameRule: expect.any(Function),
+                }),
+            );
+        });
+
+        it('omits the sender context for a sub-frame sender', async () => {
+            stubGetFrame('sub_frame');
+            const tabsApi = {
+                createTabContextIfNotExists: vi.fn(),
+                updateTabMainFrameRule: vi.fn(),
+            };
+            vi.mocked(CosmeticApi.getContentScriptData).mockReturnValue({
+                isAppStarted: true,
+                areHitsStatsCollected: true,
+                areNativeHitsStatsCollected: true,
+                extCssRules: null,
+                nativeCssSelectors: null,
+            });
+            vi.mocked(CosmeticApi.waitForPendingCssInjection).mockResolvedValue(undefined);
+            const messagesApi = new MessagesApi(
+                { isStarted: true } as any,
+                tabsApi as any,
+                {} as any,
+            );
+
+            await messagesApi.handleMessage({
+                handlerName: MESSAGE_HANDLER_NAME,
+                type: MessageType.GetCosmeticData,
+                payload: { documentUrl: SENDER_URL },
+            }, {
+                tab: { id: TAB_ID, url: TAB_URL },
+                frameId: FRAME_ID,
+                documentId: DOCUMENT_ID,
+            } as any);
+
+            expect(CosmeticApi.getContentScriptData).toHaveBeenCalledWith(
+                SENDER_URL,
+                TAB_ID,
+                FRAME_ID,
+                undefined,
+            );
+        });
+
+        it('omits the sender context when the document id is unknown', async () => {
+            resetGetFrame();
+            const tabsApi = {
+                createTabContextIfNotExists: vi.fn(),
+                updateTabMainFrameRule: vi.fn(),
+            };
+            vi.mocked(CosmeticApi.getContentScriptData).mockReturnValue({
+                isAppStarted: true,
+                areHitsStatsCollected: true,
+                areNativeHitsStatsCollected: true,
+                extCssRules: null,
+                nativeCssSelectors: null,
+            });
+            vi.mocked(CosmeticApi.waitForPendingCssInjection).mockResolvedValue(undefined);
+            const messagesApi = new MessagesApi(
+                { isStarted: true } as any,
+                tabsApi as any,
+                {} as any,
+            );
+
+            await messagesApi.handleMessage({
+                handlerName: MESSAGE_HANDLER_NAME,
+                type: MessageType.GetCosmeticData,
+                payload: { documentUrl: TAB_URL },
+            }, {
+                tab: { id: TAB_ID, url: TAB_URL },
+                frameId: 0,
+            } as any);
+
+            expect(chrome.webNavigation.getFrame).not.toHaveBeenCalled();
+            expect(CosmeticApi.getContentScriptData).toHaveBeenCalledWith(
+                TAB_URL,
+                TAB_ID,
+                0,
+                undefined,
+            );
+        });
+
+        it('omits the sender context when the frame cannot be resolved', async () => {
+            stubGetFrame(undefined);
+            const tabsApi = {
+                createTabContextIfNotExists: vi.fn(),
+                updateTabMainFrameRule: vi.fn(),
+            };
+            vi.mocked(CosmeticApi.getContentScriptData).mockReturnValue({
+                isAppStarted: true,
+                areHitsStatsCollected: true,
+                areNativeHitsStatsCollected: true,
+                extCssRules: null,
+                nativeCssSelectors: null,
+            });
+            vi.mocked(CosmeticApi.waitForPendingCssInjection).mockResolvedValue(undefined);
+            const messagesApi = new MessagesApi(
+                { isStarted: true } as any,
+                tabsApi as any,
+                {} as any,
+            );
+
+            await messagesApi.handleMessage({
+                handlerName: MESSAGE_HANDLER_NAME,
+                type: MessageType.GetCosmeticData,
+                payload: { documentUrl: TAB_URL },
+            }, {
+                tab: { id: TAB_ID, url: TAB_URL },
+                frameId: 0,
+                documentId: DOCUMENT_ID,
+            } as any);
+
+            expect(CosmeticApi.getContentScriptData).toHaveBeenCalledWith(
+                TAB_URL,
+                TAB_ID,
+                0,
+                undefined,
+            );
+        });
+
+        it('resolves the cookie rules with the document-level sender context', async () => {
+            stubGetFrame('outermost_frame');
+            const tabsApi = {
+                createTabContextIfNotExists: vi.fn(),
+                updateTabMainFrameRule: vi.fn(),
+            };
+            const messagesApi = new MessagesApi(
+                { isStarted: true } as any,
+                tabsApi as any,
+                {} as any,
+            );
+
+            await messagesApi.handleMessage({
+                handlerName: MESSAGE_HANDLER_NAME,
+                type: MessageType.GetCookieRules,
+                payload: { documentUrl: TAB_URL },
+            }, {
+                tab: { id: TAB_ID, url: TAB_URL },
+                frameId: 0,
+                documentId: DOCUMENT_ID,
+            } as any);
+
+            expect(CookieFiltering.getBlockingRules).toHaveBeenCalledWith(
+                TAB_URL,
+                TAB_ID,
+                0,
+                expect.objectContaining({
+                    frameType: FrameType.OutermostFrame,
+                    matchFrameRule: expect.any(Function),
+                }),
+            );
         });
     });
 
@@ -355,6 +651,32 @@ describe('MessagesApi', () => {
                 data: expect.objectContaining({
                     frameUrl: TAB_URL,
                     frameDomain: 'example.com',
+                }),
+            }));
+        });
+
+        it('uses sender url for hits from a prerendered main document', async () => {
+            stubGetFrame('outermost_frame');
+            getTabFrame.mockReturnValue({ url: FRAME_URL });
+
+            const result = await messagesApi.handleMessage(
+                createMessage() as any,
+                {
+                    ...createSender(1234, SENDER_URL),
+                    documentId: DOCUMENT_ID,
+                },
+            );
+
+            expect(result).toBe(true);
+            // A prerendered main document can report a non-zero frame id
+            // that even has a tracked frame record of the previous page.
+            // Its hits must be attributed to the document's own url.
+            expect(getTabFrame).not.toHaveBeenCalled();
+            expect(publishEvent).toHaveBeenCalledWith(expect.objectContaining({
+                type: FilteringEventType.ApplyCosmeticRule,
+                data: expect.objectContaining({
+                    frameUrl: SENDER_URL,
+                    frameDomain: 'example.net',
                 }),
             }));
         });

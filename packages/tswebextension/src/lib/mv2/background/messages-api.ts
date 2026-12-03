@@ -1,8 +1,6 @@
 /* eslint-disable class-methods-use-this */
 import { type Runtime } from 'webextension-polyfill';
 
-import { NetworkRuleOption } from '@adguard/tsurlfilter';
-
 import { isCollectStatsEnabledForDocument } from '../../common/collect-hit-stats';
 import { MAIN_FRAME_ID } from '../../common/constants';
 import { type CookieRule } from '../../common/content-script/cookie-controller';
@@ -19,9 +17,11 @@ import {
 } from '../../common/message';
 import { MessageType } from '../../common/message-constants';
 import { ContentType } from '../../common/request-type';
+import { getSenderFrameId } from '../../common/utils/get-sender-frame-id';
 import { logger } from '../../common/utils/logger';
 import { nanoid } from '../../common/utils/nanoid';
 import { getRuleTextsByIndex } from '../../common/utils/rule-text-provider';
+import { toCookieRule } from '../../common/utils/to-cookie-rule';
 import { getDomain } from '../../common/utils/url';
 
 import { cookieFiltering, engineApi } from './api';
@@ -199,11 +199,7 @@ export class MessagesApi {
         }
 
         const tabId = sender.tab.id;
-        let { frameId } = sender;
-
-        if (!frameId) {
-            frameId = MAIN_FRAME_ID;
-        }
+        const frameId = getSenderFrameId(sender);
 
         if (sender.tab.url) {
             this.tabsApi.createTabContextIfNotExists(tabId, sender.tab.url);
@@ -241,26 +237,11 @@ export class MessagesApi {
         }
 
         const tabId = sender.tab.id;
-        let { frameId } = sender;
-
-        if (!frameId) {
-            frameId = MAIN_FRAME_ID;
-        }
+        const frameId = getSenderFrameId(sender);
 
         const cookieRules = cookieFiltering.getBlockingRules(res.data.documentUrl, tabId, frameId);
 
-        return cookieRules.map((rule) => ({
-            ruleIndex: rule.getIndex(),
-            match: rule.getAdvancedModifierValue(),
-            isThirdParty: rule.isOptionEnabled(NetworkRuleOption.ThirdParty),
-            filterId: rule.getFilterListId(),
-            isAllowlist: rule.isAllowlist(),
-            isImportant: rule.isOptionEnabled(NetworkRuleOption.Important),
-            isDocumentLevel: rule.isDocumentLevelAllowlistRule(),
-            isCsp: rule.isOptionEnabled(NetworkRuleOption.Csp),
-            isCookie: rule.isOptionEnabled(NetworkRuleOption.Cookie),
-            advancedModifier: rule.getAdvancedModifierValue(),
-        }));
+        return cookieRules.map(toCookieRule);
     }
 
     /**
@@ -375,7 +356,7 @@ export class MessagesApi {
             return false;
         }
 
-        const frameId = sender.frameId ?? MAIN_FRAME_ID;
+        const frameId = getSenderFrameId(sender);
 
         let { url } = tabContext.info;
 

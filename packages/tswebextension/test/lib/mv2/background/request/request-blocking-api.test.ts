@@ -87,12 +87,13 @@ const getGetBlockingResponseParamsData = (
 };
 
 describe('Request Blocking Api - shouldCollapseElement', () => {
-    const mockMatchingResult = (ruleText?: string): void => {
+    const mockMatchingResult = (ruleText?: string | string[]): void => {
         let matchingResult: MatchingResult | null = null;
 
         if (ruleText) {
-            const rule = createNetworkRule(ruleText, 0);
-            matchingResult = new MatchingResult([rule], null);
+            const ruleTexts = Array.isArray(ruleText) ? ruleText : [ruleText];
+            const rules = ruleTexts.map((text) => createNetworkRule(text, 0));
+            matchingResult = new MatchingResult(rules, null);
         }
 
         vi.spyOn(engineApi, 'matchRequest').mockReturnValue(matchingResult);
@@ -103,6 +104,21 @@ describe('Request Blocking Api - shouldCollapseElement', () => {
 
         expect(
             RequestBlockingApi.shouldCollapseElement(1, 'example.org', 'example.org', RequestType.Document),
+        ).toBe(true);
+    });
+
+    it('collapses a frame blocked by a rule despite a $generichide exception', () => {
+        // Before the fix the cosmetic exception was the basic result, so a
+        // blocked frame was never collapsed and stayed visible on the page.
+        mockMatchingResult(['||ads.example.com^', '@@||example.com^$generichide']);
+
+        expect(
+            RequestBlockingApi.shouldCollapseElement(
+                1,
+                'https://ads.example.com/hit',
+                'https://example.com/',
+                RequestType.SubDocument,
+            ),
         ).toBe(true);
     });
 
@@ -163,6 +179,17 @@ describe('Request Blocking Api - getBlockingResponse', () => {
         vi.resetAllMocks();
     });
 
+    it('blocking rule cancels a subdocument request despite a $generichide exception', () => {
+        const data = getGetBlockingResponseParamsData(
+            ['||ads.example.com^', '@@||example.com^$generichide'],
+            'https://ads.example.com/hit',
+            RequestType.SubDocument,
+            ContentType.Subdocument,
+        );
+
+        expect(RequestBlockingApi.getBlockingResponse(data)).toEqual({ cancel: true });
+    });
+
     describe('tab is new', () => {
         beforeEach(() => {
             vi.spyOn(tabsApi, 'isNewPopupTab').mockReturnValue(true);
@@ -187,6 +214,24 @@ describe('Request Blocking Api - getBlockingResponse', () => {
             );
             const response = RequestBlockingApi.getBlockingResponse(data);
             expect(response).toEqual({ cancel: true });
+        });
+
+        it('does not close the tab when a $popup exception matches', () => {
+            const rules = [
+                '||example.com^',
+                '@@||example.com^$popup',
+            ];
+            const data = getGetBlockingResponseParamsData(
+                rules,
+                'http://example.com',
+                RequestType.Document,
+                ContentType.Document,
+            );
+
+            // The popup slot holds an allowlist rule: it disables closing, so the
+            // main page is not blocked either (a plain rule does not permit
+            // document requests).
+            expect(RequestBlockingApi.getBlockingResponse(data)).toBeUndefined();
         });
 
         it('explicit modifiers popup and document, document request - close tab', () => {
