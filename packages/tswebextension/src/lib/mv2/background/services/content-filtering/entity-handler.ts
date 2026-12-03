@@ -7,24 +7,31 @@
  */
 export class EntityHandler {
     /**
-     * Escapes specific entities in an HTML string.
+     * HTML character references are decoded by DOMParser.  Preserve all of
+     * them through parsing because the response charset may not encode their
+     * resulting Unicode code points.
+     */
+    private static readonly CHARACTER_REFERENCE = '(?:#[xX][A-Fa-f0-9]+|#[0-9]+|[A-Za-z][A-Za-z0-9]+)';
+
+    /**
+     * Escapes character references in an HTML string.
      *
      * @param html String to escape.
      *
      * @returns Escaped string.
      */
     static escapeEntities(html: string): string {
-        return html.replace(/&#x([A-Fa-f0-9]{4});/g, '&amp;#x$1;');
+        return html.replace(new RegExp(`&(${EntityHandler.CHARACTER_REFERENCE});`, 'g'), '&amp;$1;');
     }
 
     /**
-     * Reverts escaped entities back to their original form.
+     * Reverts escaped character references back to their original form.
      *
      * @param html String to revert.
      *
      * @returns Reverted string.
      */
     static revertEntities(html: string): string {
-        return html.replace(/&amp;#x([A-Fa-f0-9]{4});/g, '&#x$1;');
+        return html.replace(new RegExp(`&amp;(${EntityHandler.CHARACTER_REFERENCE});`, 'g'), '&$1;');
     }
 }
