@@ -1988,6 +1988,15 @@ describe('CssSelectorListParser', () => {
                     { name: 'has-text', argument: "/[']/" },
                 ],
             },
+            {
+                // an unclosed quote in plain text must not pair with an apostrophe
+                // in the following pseudo-class
+                actual: "div:contains(foo:'bar):contains(it's)",
+                expected: [
+                    { name: 'contains', argument: "foo:'bar" },
+                    { name: 'contains', argument: "it's" },
+                ],
+            },
         ])("should parse '$actual' as separate pseudo-classes", ({ actual, expected }) => {
             const selectorList = SelectorListParser.parse(actual);
 
@@ -2022,6 +2031,30 @@ describe('CssSelectorListParser', () => {
                 // the same for a quote inside a nested pseudo-class
                 actual: "div:has(> script:contains(blockId: 'R-A)) + div[class*=' ']",
                 expected: [{ name: 'has', argument: "> script:contains(blockId: 'R-A)" }],
+            },
+            {
+                // an unclosed quote in plain text must not pair with an apostrophe
+                // in the following selector
+                actual: "div:contains(a:'b), div:contains(it's)",
+                expected: [{ name: 'contains', argument: "a:'b" }],
+            },
+            {
+                // an unclosed quote must not pair with an attribute value that
+                // has an attribute flag
+                actual: "div:contains(blockId: 'R-A), div[class*='ad' i]",
+                expected: [{ name: 'contains', argument: "blockId: 'R-A" }],
+            },
+            {
+                // an unclosed quote must not pair with a quoted value of the
+                // following selector that starts with whitespace
+                actual: "div:contains(foo:'bar), div:contains(x ' ')",
+                expected: [{ name: 'contains', argument: "foo:'bar" }],
+            },
+            {
+                // an unclosed quote must not pair with an adjacent pair of quotes
+                // in the following selector
+                actual: "div:contains(foo:'bar), div:contains(a'')",
+                expected: [{ name: 'contains', argument: "foo:'bar" }],
             },
         ])("should parse '$actual' without swallowing the following selector", ({ actual, expected }) => {
             const selectorList = SelectorListParser.parse(actual);

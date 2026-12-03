@@ -386,6 +386,36 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             expectedArgument: "> script:contains(blockId: 'R-A)",
         },
         {
+            // an unclosed quote in plain text must not pair with an apostrophe
+            // in the following pseudo-class
+            actual: "div:contains(a:'b), div:contains(it's)",
+            expectedArgument: "a:'b",
+        },
+        {
+            // an unclosed quote must not pair with an attribute value that has
+            // an attribute flag
+            actual: "div:contains(blockId: 'R-A), div[class*='ad' i]",
+            expectedArgument: "blockId: 'R-A",
+        },
+        {
+            // an unclosed quote must not pair with an attribute value with a
+            // space that is not the whole value
+            actual: "div:contains(blockId: 'R-A), div[class*=' ad']",
+            expectedArgument: "blockId: 'R-A",
+        },
+        {
+            // an unclosed quote must not pair with a quoted value of the following
+            // selector that starts with whitespace
+            actual: "div:contains(foo:'bar), div:contains(x ' ')",
+            expectedArgument: "foo:'bar",
+        },
+        {
+            // an unclosed quote must not pair with an adjacent pair of quotes in the
+            // following selector
+            actual: "div:contains(foo:'bar), div:contains(a'')",
+            expectedArgument: "foo:'bar",
+        },
+        {
             // a quoted value that continues with more tokens keeps the whole argument,
             // so the parenthesis inside the quotes does not close it
             actual: 'div:matches-css(font-family: "a)b" serif, color: /c/)',
@@ -477,6 +507,29 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             // pseudo-class
             actual: "div:contains(foo:'bar):has-text(/[']/)",
             expected: ["foo:'bar", "/[']/"],
+        },
+        {
+            // an unclosed quote in plain text must not pair with an apostrophe
+            // in the following pseudo-class
+            actual: "div:contains(a:'b), div:contains(it's)",
+            expected: ["a:'b", "it's"],
+        },
+        {
+            // an unclosed quote must not pair with an attribute value that has
+            // an attribute flag
+            actual: "div:contains(blockId: 'R-A), div[class*='ad' i]",
+            expected: ["blockId: 'R-A"],
+        },
+        {
+            // an unclosed quote must not pair with a quoted value that starts
+            // with whitespace
+            actual: "div:contains(foo:'bar), div:contains(x ' ')",
+            expected: ["foo:'bar", "x ' '"],
+        },
+        {
+            // an unclosed quote must not pair with an adjacent pair of quotes
+            actual: "div:contains(foo:'bar), div:contains(a'')",
+            expected: ["foo:'bar", "a''"],
         },
     ])("should tokenize '$actual' as separate pseudo-classes", ({ actual, expected }) => {
         expect(collectFunctionArguments(actual)).toEqual(expected);

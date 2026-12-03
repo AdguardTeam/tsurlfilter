@@ -96,6 +96,14 @@ describe('Element hiding rules constructor', () => {
         checkRuleIsValid(String.raw`/^example[0-9]+\.com$/##.advertisement`);
         checkRuleIsValid(String.raw`/example\d{1,}\.(com|org)/##.ad`);
         checkRuleIsValid(String.raw`/^[a-z0-9]{5,}\.(?=.*[a-z])(?=.*[0-9])[a-z0-9]{17,}\.(cfd|sbs|shop)$/#$?#*:contains(/(test1|test2)77/i) { scrollbar-width: thin!important; }`);
+        checkRuleIsValid('example.org#$?#div:has(script:contains(blockId: \'R-A)) { content: \'x\' !important; }');
+        checkRuleIsValid('example.org#$?#div:has(script:contains(blockId: \'R-A)) { content: \' x\' !important; }');
+        // the style block reaches the declaration validation, not a tokenizer error
+        expect(() => {
+            const rule = 'example.org#$?#div:has(script:contains(blockId: \'R-A)) '
+                + '{ background: url(\'a.png\') !important; }';
+            createCosmeticRule(rule, 0);
+        }).toThrow(new SyntaxError("Using 'url()' is not allowed"));
         checkRuleIsValid(String.raw`[$path=/id]/^[a-z0-9]{5,}\.(?=.*[a-z])(?=.*[0-9])[a-z0-9]{17,}\.(cfd|sbs|shop)$/#?#body:contains(/(test1|test2)77/i) div:matches-css(position: fixed):has(> img)`);
         checkRuleIsValid(String.raw`[$domain=/example\d{1,}\.(com|org)/]##.ad`);
         // Incomplete regex patterns (like /foo without closing /) are allowed when last in modifier list
