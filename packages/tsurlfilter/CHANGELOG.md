@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Async engine creation now yields through `MessageChannel` tasks instead of nested zero-delay timers when available,
+  avoiding timer throttling while preserving event-loop responsiveness. Environments without `MessageChannel` keep the
+  previous timer behavior.
+
 ### Deprecated
 
 ### Removed
