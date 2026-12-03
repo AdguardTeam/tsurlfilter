@@ -11,12 +11,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+
 ### Deprecated
 
 ### Removed
 
 ### Fixed
 
+- A `$domain` value with a wildcard that does not end it, e.g.
+  `$domain=~*.example.com`, is now a conversion error instead of a dropped
+  domain condition, as in MV2. A `$denyallow` value with a wildcard, e.g.
+  `$denyallow=example.*`, is now a conversion error instead of a wildcard
+  expansion, as in MV2 and the `@adguard/agtree` modifier validator.
+- A permitted `$to` list that keeps no domain DNR can represent, e.g.
+  `$to=foo*` or `$to=/foo/`, is now a conversion error instead of a rule that
+  applies to every request. A negated `$to` entry and a bare `*` keep their
+  meaning.
 - Rules with an unclosed regexp literal that is followed by another list
   item in a `$domain`, `$denyallow` or `$to` value are now rejected during
   parsing instead of producing an invalid DNR domain, e.g.
