@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Engine } from '../../src/engine/engine';
 import { parseJsInjectionRules } from '../../src/filterlist/parse-js-rules';
+import { type CosmeticRule } from '../../src/rules/cosmetic-rule';
 
 const FILTER_LIST_ID = 1;
 
@@ -113,14 +114,24 @@ describe('parseJsInjectionRules', () => {
             'example.*#%#console.log(3)',
             '/^example\\.(com|org)$/#%#console.log(4)',
             'example.com,example.org#%#console.log(5)',
+            'example.net,~sub.example.net#%#console.log(7)',
             'example.com#@%#console.log(6)',
             'example.com#%#//scriptlet(\'set-constant\', \'foo\')',
         ].join('\n');
 
         const engine = Engine.createSync({ filters: [{ id: FILTER_LIST_ID, content }] });
 
-        expect(parseJsInjectionRules(FILTER_LIST_ID, content).map((rule) => rule.getContent()))
-            .toEqual(engine.getJsRules().map((rule) => rule.getContent()));
+        // The allowlist artifact keys carry the body and the domain scope, so
+        // parity has to cover both: a rule with permitted and restricted
+        // domains is in the list above.
+        const describeRules = (rules: CosmeticRule[]) => rules.map((rule) => ({
+            body: rule.getContent(),
+            permittedDomains: rule.getPermittedDomains(),
+            restrictedDomains: rule.getRestrictedDomains(),
+        }));
+
+        expect(describeRules(parseJsInjectionRules(FILTER_LIST_ID, content)))
+            .toEqual(describeRules(engine.getJsRules()));
     });
 
     it('parses JS injection rules and keeps the order of the list', () => {
