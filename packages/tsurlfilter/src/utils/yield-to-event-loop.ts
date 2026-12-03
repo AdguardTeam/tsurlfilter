@@ -2,8 +2,9 @@
  * Yields execution to the next event loop task.
  *
  * `MessageChannel` avoids the minimum delay applied to nested timers while still
- * allowing pending tasks to run. The timer fallback supports environments where
- * `MessageChannel` is unavailable.
+ * allowing pending tasks, including browser messages and UI updates, to run.
+ * A promise microtask would not return control to the event loop. The timer
+ * fallback supports environments where `MessageChannel` is unavailable.
  *
  * @returns Promise resolved in a subsequent event loop task.
  */
