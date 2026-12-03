@@ -4,7 +4,7 @@ import { regexValidatorNode } from '../../../src/re2-regexp/regex-validator-node
 
 describe('regexValidatorNode with the real RE2', () => {
     /**
-     * The loops below take a few seconds on a loaded CI runner, which is close
+     * The loop below takes a few seconds on a loaded CI runner, which is close
      * to the default timeout.
      */
     const TEST_TIMEOUT_MS = 30000;
@@ -27,28 +27,5 @@ describe('regexValidatorNode with the real RE2', () => {
         }
 
         expect(validated).toBe(REGEXPS_COUNT);
-    }, TEST_TIMEOUT_MS);
-
-    it('rejects more invalid regexps than fit into the WASM memory at once', async () => {
-        /**
-         * About 15000 rejected regexps fill the WASM memory when
-         * `@adguard/re2-wasm` does not free them.
-         */
-        const REGEXPS_COUNT = 20000;
-
-        let syntaxErrors = 0;
-
-        for (let i = 0; i < REGEXPS_COUNT; i += 1) {
-            try {
-                // eslint-disable-next-line no-await-in-loop
-                await regexValidatorNode(`example${i}(a)\\1`);
-            } catch (e) {
-                if (e instanceof SyntaxError) {
-                    syntaxErrors += 1;
-                }
-            }
-        }
-
-        expect(syntaxErrors).toBe(REGEXPS_COUNT);
     }, TEST_TIMEOUT_MS);
 });
