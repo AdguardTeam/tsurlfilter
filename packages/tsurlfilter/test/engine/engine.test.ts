@@ -863,6 +863,10 @@ describe('TestEngineMatchRequest - popup rules priority', () => {
         RequestType.Document,
     );
 
+    // eslint-disable-next-line max-len
+    const cannaPowerBlockerText = '/^https?:\\/\\/.*\\.(jpg|jpeg|gif|png|php|svg|ico|js|txt|css)/$popup,domain=canna-power.to';
+    const cannaPowerExceptionText = '@@||canna-power.to/links.php?action=$popup,domain=canna-power.to';
+
     const cannaPowerRequest = new Request(
         'http://canna-power.to/links.php?action=xyz',
         'http://canna-power.to/',
@@ -922,20 +926,13 @@ describe('TestEngineMatchRequest - popup rules priority', () => {
     });
 
     it.each([
-        ['blocking rule first', [
-            '/^https?:\\/\\/.*\\.(jpg|jpeg|gif|png|php|svg|ico|js|txt|css)/$popup,domain=canna-power.to',
-            '@@||canna-power.to/links.php?action=$popup,domain=canna-power.to',
-        ]],
-        ['allowlist rule first', [
-            '@@||canna-power.to/links.php?action=$popup,domain=canna-power.to',
-            '/^https?:\\/\\/.*\\.(jpg|jpeg|gif|png|php|svg|ico|js|txt|css)/$popup,domain=canna-power.to',
-        ]],
+        ['blocking rule first', [cannaPowerBlockerText, cannaPowerExceptionText]],
+        ['allowlist rule first', [cannaPowerExceptionText, cannaPowerBlockerText]],
     ])('canna-power case: allowlist $popup rule unblocks a popup regardless of the order (%s)', (_name, rules) => {
-        const exceptionText = '@@||canna-power.to/links.php?action=$popup,domain=canna-power.to';
         const { popupText, basicText } = matchPopupRequest(rules, cannaPowerRequest);
 
-        expect(popupText).toBe(exceptionText);
-        expect(basicText).toBe(exceptionText);
+        expect(popupText).toBe(cannaPowerExceptionText);
+        expect(basicText).toBe(cannaPowerExceptionText);
     });
 
     it('important blocking $popup rule still blocks a popup allowed by a plain $popup exception', () => {
@@ -978,12 +975,13 @@ describe('TestEngineMatchRequest - popup rules priority', () => {
         const blockingAllRuleText = '||example.org^$all';
         const popupBlockerText = '||example.org^$popup,domain=example.org';
 
-        const { popupText } = matchPopupRequest([
+        const { popupText, basicText } = matchPopupRequest([
             blockingAllRuleText,
             popupBlockerText,
         ]);
 
         expect(popupText).toBe(popupBlockerText);
+        expect(basicText).toBe(blockingAllRuleText);
     });
 
     it('$badfilter removes a $popup rule', () => {
@@ -999,11 +997,12 @@ describe('TestEngineMatchRequest - popup rules priority', () => {
     it('document-level exception still disables popup blocking', () => {
         const documentExceptionText = '@@||example.org^$document';
 
-        const { basicText } = matchPopupRequest([
+        const { popupText, basicText } = matchPopupRequest([
             documentExceptionText,
             blockerRegexpText,
         ]);
 
+        expect(popupText).toBe(blockerRegexpText);
         expect(basicText).toBe(documentExceptionText);
     });
 
@@ -1017,18 +1016,15 @@ describe('TestEngineMatchRequest - popup rules priority', () => {
         });
 
         // Third-party popup: the rule should match.
-        const thirdPartyEngine = Engine.createSync({
-            filters: [{ id: 1, content: thirdPartyBlockerText }],
-        });
-        const thirdPartyResult = thirdPartyEngine.matchRequest(new Request(
+        const thirdPartyRequest = new Request(
             'http://example.org/',
             'http://other.org/',
             RequestType.Document,
-        ));
-        const popupRule = thirdPartyResult.getPopupRule();
-        expect(popupRule).toBeTruthy();
-        expect(thirdPartyEngine.retrieveRuleText(popupRule!.getFilterListId(), popupRule!.getIndex()))
-            .toBe(thirdPartyBlockerText);
+        );
+        expect(matchPopupRequest([thirdPartyBlockerText], thirdPartyRequest)).toStrictEqual({
+            popupText: thirdPartyBlockerText,
+            basicText: thirdPartyBlockerText,
+        });
     });
 });
 

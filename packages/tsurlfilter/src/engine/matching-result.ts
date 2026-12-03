@@ -112,17 +112,15 @@ export class MatchingResult {
 
     /**
      * PopupRule - the highest priority matched $popup rule.
-     * It can be either a blocking rule, which specifies that the document
-     * request should be blocked by closing the tab or opening a dummy
-     * blocking page, or an allowlist rule, which unblocks the popup:
-     * consumers must check `isAllowlist()` before closing the tab.
-     * An allowlist `$popup` rule does not close the tab by itself, but a
-     * document-level blocking rule (`$all`, `$popup,document`) can still
-     * close it even when an allowlist `$popup` rule matched.
+     * Document-level rules (`$all`, `$popup,document`) never enter this
+     * slot, they stay in the basic rules, so a rule in this slot can
+     * block the popup only by closing its tab, never by showing a
+     * blocking page.
      * We should store it separately from other rules, because $popup
      * has an intersection by use cases with $all, which is stored
      * as a basic rule.
      *
+     * @see {@link MatchingResult.getPopupRule} for the consumer contract.
      * @see {@link https://kb.adguard.com/en/general/how-to-create-your-own-ad-filters#popup-modifier}
      */
     private popupRule: NetworkRule | null;
@@ -290,11 +288,12 @@ export class MatchingResult {
     /**
      * Returns the popup rule.
      *
-     * Note: it can be an allowlist rule, which unblocks the popup,
-     * so consumers must check `isAllowlist()` before closing the tab.
-     * An allowlist `$popup` rule does not close the tab by itself, but a
-     * document-level blocking rule (`$all`, `$popup,document`) can still
-     * close it even when an allowlist `$popup` rule matched.
+     * It can be either a blocking rule or an allowlist rule, so consumers
+     * must check `isAllowlist()` before closing the tab.
+     * Note that an allowlist rule here does not guarantee that the popup
+     * stays open: a document-level blocking rule (`$all`,
+     * `$popup,document`) can still close it, and a plain allowlist rule
+     * also loses the slot to an `$important` blocking `$popup` rule.
      *
      * @returns The popup rule or null if not found.
      */
