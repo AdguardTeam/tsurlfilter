@@ -227,54 +227,46 @@ const findNextInspectablePosition = (
 };
 
 /**
- * Caches the results of regexp literal scans for each tokenizer context.
- *
- * A scan that starts outside a character class and at the top level of the parentheses
- * reaches the same end from any earlier code point, so the same suffix is not scanned
- * again. Positions and results are absolute, and the cache is valid while the scan limit
- * does not change.
- */
-interface LiteralScanCache {
-    /**
-     * Absolute end of the scanned range the results belong to
-     */
-    limit: number;
-    /**
-     * Absolute result of the scan that starts at an absolute position, keyed by the
-     * position
-     */
-    results: Map<number, number>;
-}
-
-/**
  * Results of the regexp literal scans, keyed by the tokenizer context.
+ *
+ * A scan is deterministic for its position and its state, so a result that was found
+ * for one state is valid for every later scan that reaches the same state. Positions and
+ * results are absolute, and every caller scans up to the end of the source.
  */
-const literalScanCache = new WeakMap<TokenizerContext, LiteralScanCache>();
+const literalScanCache = new WeakMap<TokenizerContext, Map<number, Map<number, number>>>();
 
 /**
  * Returns the result map of the regexp literal scans of the source.
  *
- * The map is cleared when the scan limit changes, because a result that was found for
- * one range may be outside another one.
- *
  * @param context Reference to the tokenizer context instance.
- * @param limit Absolute end of the scan range.
  *
- * @returns Absolute result of each completed scan, keyed by the absolute start position.
+ * @returns Absolute result of each completed scan, keyed by the scan state.
  */
-const getLiteralScanResults = (context: TokenizerContext, limit: number): Map<number, number> => {
-    let cache = literalScanCache.get(context);
+const getLiteralScanResults = (context: TokenizerContext): Map<number, Map<number, number>> => {
+    let results = literalScanCache.get(context);
 
-    if (cache === undefined) {
-        cache = { limit, results: new Map() };
-        literalScanCache.set(context, cache);
-    } else if (cache.limit !== limit) {
-        cache.limit = limit;
-        cache.results.clear();
+    if (results === undefined) {
+        results = new Map();
+        literalScanCache.set(context, results);
     }
 
-    return cache.results;
+    return results;
 };
+
+/**
+ * Builds the outer key of the state of a regexp literal scan.
+ *
+ * @param index Absolute index of the next code point to inspect.
+ * @param inClass Whether the scan is inside a character class.
+ * @param classHasParenthesis Whether the current class already has a right parenthesis.
+ *
+ * @returns Key of the scan state that does not depend on the parenthesis depth.
+ */
+const getLiteralScanIndexKey = (
+    index: number,
+    inClass: boolean,
+    classHasParenthesis: boolean,
+): number => index * 4 + (inClass ? 2 : 0) + (classHasParenthesis ? 1 : 0);
 
 /**
  * Finds the closing solidus of a regexp literal, if the literal is complete and its
@@ -301,8 +293,8 @@ const getLiteralScanResults = (context: TokenizerContext, limit: number): Map<nu
  *
  * The scan jumps from one structural code point to the next, so it does not read plain
  * text and the content of a class that has no parenthesis. It also reuses the result of
- * an earlier scan of the same suffix, so a long argument with many literal openers stays
- * linear.
+ * an earlier scan that reached the same state, so a long argument with many literal
+ * openers stays linear.
  *
  * @param context Reference to the tokenizer context instance.
  * @param start Index of the opening solidus relative to the argument start.
@@ -318,14 +310,14 @@ const findRegexpLiteralEnd = (
 ): number => {
     const structure = getStructuralPositions(context);
     const absoluteLimit = context.offset + limit;
-    const scanResults = getLiteralScanResults(context, absoluteLimit);
+    const scanResults = getLiteralScanResults(context);
 
     let absoluteIndex = context.offset + start + 1;
     let absoluteEnd = -1;
     let inClass = false;
     let classHasParenthesis = false;
     let depth = 0;
-    let visitedPositions: number[] | undefined;
+    let visitedStates: Array<[number, number]> | undefined;
 
     while (absoluteIndex < absoluteLimit) {
         const nextIndex = findNextInspectablePosition(structure, absoluteIndex, inClass, classHasParenthesis);
@@ -336,22 +328,21 @@ const findRegexpLiteralEnd = (
 
         absoluteIndex = nextIndex + 1;
 
-        if (!inClass && depth === 0) {
-            // A scan that continues from here in the same state reaches the same end,
-            // so an earlier result for the same suffix is reused
-            const cached = scanResults.get(nextIndex);
+        // A scan that continues from here in the same state reaches the same end, so
+        // an earlier result for the same state is reused
+        const indexKey = getLiteralScanIndexKey(nextIndex, inClass, classHasParenthesis);
+        const cached = scanResults.get(indexKey)?.get(depth);
 
-            if (cached !== undefined) {
-                absoluteEnd = cached;
-                break;
-            }
-
-            if (visitedPositions === undefined) {
-                visitedPositions = [];
-            }
-
-            visitedPositions.push(nextIndex);
+        if (cached !== undefined) {
+            absoluteEnd = cached;
+            break;
         }
+
+        if (visitedStates === undefined) {
+            visitedStates = [];
+        }
+
+        visitedStates.push([indexKey, depth]);
 
         const index = nextIndex - context.offset;
         const code = context.getRelativeCode(index);
@@ -399,9 +390,17 @@ const findRegexpLiteralEnd = (
         }
     }
 
-    if (visitedPositions !== undefined) {
-        for (let index = 0; index < visitedPositions.length; index += 1) {
-            scanResults.set(visitedPositions[index], absoluteEnd);
+    if (visitedStates !== undefined) {
+        for (let index = 0; index < visitedStates.length; index += 1) {
+            const [indexKey, visitedDepth] = visitedStates[index];
+            let depthResults = scanResults.get(indexKey);
+
+            if (depthResults === undefined) {
+                depthResults = new Map();
+                scanResults.set(indexKey, depthResults);
+            }
+
+            depthResults.set(visitedDepth, absoluteEnd);
         }
     }
 
