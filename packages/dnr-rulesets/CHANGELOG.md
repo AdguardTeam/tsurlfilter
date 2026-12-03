@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+
 ### Deprecated
 
 ### Removed
@@ -24,9 +27,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   domains that the badfilter covers, so the built MV3 rulesets keep rules that
   were previously removed for every domain. A target rule without `$domain` is
   still cancelled completely.
+- A `$domain` value with a wildcard that does not end it, e.g.
+  `$domain=~*.example.com`, is now a conversion error instead of a dropped
+  domain condition, and a `$denyallow` value with a wildcard, e.g.
+  `$denyallow=example.*`, is now a conversion error instead of a wildcard
+  expansion (via `@adguard/dnr-converter`).
+- A permitted `$to` list that keeps no domain DNR can represent, e.g.
+  `$to=foo*` or `$to=/foo/`, is now a conversion error instead of a rule that
+  applies to every request. A negated `$to` entry and a bare `*` keep their
+  meaning (via `@adguard/dnr-converter`).
 - Rules with an unclosed regexp literal that is followed by another list
   item in a `$domain`, `$denyallow` or `$to` value are now rejected during
   conversion instead of producing an invalid DNR domain (via
+  `@adguard/dnr-converter`).
+- A `$domain`, `$to` or `$denyallow` value with an invalid regexp, e.g.
+  `$domain=~/a\/` or `$domain=~/a[/`, is now a conversion error instead of
+  producing a rule with a wrong domain condition, e.g. one that applies on
+  every site (via `@adguard/dnr-converter`).
+- A rule pattern with an escaped closing slash, e.g. `/a\/$script`, is now a
+  basic pattern instead of an unsupported regexp (via
   `@adguard/dnr-converter`).
 
 ### Security
