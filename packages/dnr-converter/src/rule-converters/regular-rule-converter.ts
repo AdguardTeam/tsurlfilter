@@ -129,6 +129,7 @@ import {
     EmptyResourcesError,
     isConversionError,
     UnexpectedConversionError,
+    UnrepresentableDomainsError,
     UnsupportedModifierError,
     UnsupportedRegexpError,
 } from '../errors/conversion-errors';
@@ -428,20 +429,54 @@ export class RegularRuleConverter {
     }
 
     /**
-     * Checks whether a `$to` list contains a value that DNR cannot represent.
+     * Checks whether a `$to` list contains a regexp value that DNR cannot
+     * represent.
      *
-     * A bare `*` is not reported: its MV2 meaning is not modeled by the
-     * converter yet, see AG-62981.
+     * A non-TLD wildcard value such as `foo*` or `*.example.com` matches no
+     * host in MV2, so dropping it does not change the matched requests. A
+     * regexp value can match a host, so DNR must not drop it silently.
      *
      * @param domains `$to` domains from a network rule.
      *
-     * @returns `true` if the list contains a value DNR drops.
+     * @returns `true` if the list contains a regexp value DNR drops.
      */
-    private static hasUnrepresentableToDomain(domains: string[] | null | undefined): boolean {
-        return domains?.some((domain) => (
-            domain !== MASK_ANY_CHARACTER
-            && !RegularRuleConverter.isRepresentableDomain(domain)
-        )) ?? false;
+    private static hasUnrepresentableToRegexp(domains: string[] | null | undefined): boolean {
+        return domains?.some((domain) => isRegexPattern(domain)) ?? false;
+    }
+
+    /**
+     * Checks whether dropping unrepresentable values from a restricted `$to`
+     * list exposes the permitted list.
+     *
+     * MV2 ignores the permitted `$to` list when a restricted list is present.
+     * A restricted list that contains only values DNR drops leaves no
+     * `excludedRequestDomains`, so the converted rule would use
+     * `requestDomains` from the permitted list and match fewer hosts than MV2.
+     *
+     * @param rule Source rule.
+     *
+     * @returns `true` if the dropped restricted list narrows the rule.
+     */
+    private static hasLostRestrictedToOverride(rule: Rule): boolean {
+        const { permittedToDomains, restrictedToDomains } = rule;
+
+        if (!restrictedToDomains || restrictedToDomains.length === 0) {
+            return false;
+        }
+
+        // A representable value keeps `excludedRequestDomains`, so the
+        // converted condition still excludes a host MV2 excludes.
+        if (restrictedToDomains.some((domain) => RegularRuleConverter.isRepresentableDomain(domain))) {
+            return false;
+        }
+
+        // A permitted bare `*` produces no `requestDomains`, so the converted
+        // rule stays unrestricted.
+        if (permittedToDomains?.includes(MASK_ANY_CHARACTER)) {
+            return false;
+        }
+
+        return permittedToDomains?.some((domain) => RegularRuleConverter.isRepresentableDomain(domain)) ?? false;
     }
 
     /**
@@ -933,7 +968,11 @@ export class RegularRuleConverter {
         }
 
         // set `requestDomains`
-        const permittedToDomains = RegularRuleConverter.prepareDeclarativeDomains(rule.permittedToDomains);
+        // A bare `*` in a permitted `$to` list means no restriction in MV2, so
+        // the other entries must not narrow the condition; see AG-62981.
+        const permittedToDomains = rule.permittedToDomains?.includes(MASK_ANY_CHARACTER)
+            ? []
+            : RegularRuleConverter.prepareDeclarativeDomains(rule.permittedToDomains);
         if (permittedToDomains.length > 0) {
             condition.requestDomains = permittedToDomains;
         }
@@ -1301,7 +1340,9 @@ export class RegularRuleConverter {
      * - {@link UnsupportedRegexpError} if the regexp is not supported
      *   by RE2 syntax (See {@link https://github.com/google/re2/wiki/Syntax | syntax}),
      * - {@link EmptyDomainsError} if the declarative rule has empty domains
-     *   while the original rule has non-empty domains.
+     *   while the original rule has non-empty domains,
+     * - {@link UnrepresentableDomainsError} if the declarative rule cannot
+     *   keep a `$to` value that matches hosts in MV2.
      */
     protected static async checkRuleApplication(
         rule: Rule,
@@ -1325,30 +1366,13 @@ export class RegularRuleConverter {
             }
         }
 
-        // A `$to` value that DNR cannot represent must not disappear from the
-        // converted rule: a lost permitted value narrows the rule, and a lost
-        // restricted value widens it. A negated `$to` entry overrides the
-        // permitted list in MV2, so a lost permitted value is harmless only
-        // while a negated list is present. A bare `*` is not reported yet, see
-        // AG-62981.
-        const hasLostPermittedToDomains = (rule.restrictedToDomains?.length ?? 0) === 0
-            && RegularRuleConverter.hasUnrepresentableToDomain(rule.permittedToDomains);
-        const hasLostRestrictedToDomains = RegularRuleConverter.hasUnrepresentableToDomain(
-            rule.restrictedToDomains,
-        );
-        if (hasLostPermittedToDomains || hasLostRestrictedToDomains) {
-            const ruleText = RuleGenerator.generate(rule.node);
-            const msg = `Conversion drops $to domains of the original rule: "${ruleText}"`;
-            return new EmptyDomainsError(msg, rule, declarativeRule);
-        }
-
         // Check for empty request domains if the original rule has permitted
         // `$to` domains that DNR cannot represent. Without `requestDomains`
         // the rule matches every request, while MV2 matches no host for a
         // value such as `foo*`. A negated `$to` entry overrides the permitted
         // list in MV2, so a surviving `excludedRequestDomains` keeps the
-        // converted rule restricted; a bare `*` matches every host in MV2, so
-        // an empty list keeps its meaning there; see AG-62981.
+        // converted rule restricted; a bare `*` in the permitted list produces
+        // no `requestDomains` and keeps its meaning there; see AG-62981.
         const { permittedToDomains } = rule;
         const { requestDomains, excludedRequestDomains } = declarativeRule.condition;
         if (
@@ -1362,6 +1386,24 @@ export class RegularRuleConverter {
                 const msg = `Conversion requestDomains is empty, but original rule's $to domains not: "${ruleText}"`;
                 return new EmptyDomainsError(msg, rule, declarativeRule);
             }
+        }
+
+        // A `$to` value that DNR cannot represent must not disappear from the
+        // converted rule: a lost permitted value narrows the rule, and a lost
+        // restricted value widens it. A negated `$to` entry overrides the
+        // permitted list in MV2, so a lost permitted value is harmless only
+        // while a negated list is present.
+        const permittedHasBareWildcard = rule.permittedToDomains?.includes(MASK_ANY_CHARACTER) ?? false;
+        const hasLostPermittedToDomains = !permittedHasBareWildcard
+            && (rule.restrictedToDomains?.length ?? 0) === 0
+            && RegularRuleConverter.hasUnrepresentableToRegexp(rule.permittedToDomains);
+        const hasLostRestrictedToDomains = RegularRuleConverter.hasUnrepresentableToRegexp(
+            rule.restrictedToDomains,
+        ) || RegularRuleConverter.hasLostRestrictedToOverride(rule);
+        if (hasLostPermittedToDomains || hasLostRestrictedToDomains) {
+            const ruleText = RuleGenerator.generate(rule.node);
+            const msg = `Conversion cannot represent $to domains of the original rule: "${ruleText}"`;
+            return new UnrepresentableDomainsError(msg, rule, declarativeRule);
         }
 
         // Check for unsupported regexps

@@ -25,7 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   case, e.g. `$to=/foo\D\.bar/` and `$to=/a\.(com\|org)/`. A value that is
   not a valid regular expression, e.g. `$to=/(/` or `$to=/a\/`, is now
   rejected with an error instead of producing a rule that never matches or
-  applies everywhere.
+  applies everywhere. A `$to` list that ends with a separator now reports
+  `Value list cannot end with a separator`.
 - HTML filtering and CSS injection rules that contain a right parenthesis
   or the other quote character inside a single-quoted `:xpath()` literal now
   load and convert, e.g. `##^div:xpath(//div[contains(text(),')')])` and
@@ -46,11 +47,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `https://example.com/?q=/a\/`, not a page path. `/` still matches every
   path as a plain pattern, while `[$path=//]` used to match every path and
   now matches only relative URLs that contain `//`.
-- `$domain` and `$denyallow` values whose unclosed regexp literal is
-  followed by another list item, e.g. `$domain=~/a\/|example.org` and
-  `$domain=~/|example.org`, are now rejected by the list parser with
-  `Unclosed regexp literal, no closing delimiter found` (via
-  [@adguard/agtree]). Previously the parser kept the rest of the list in
+- `$domain`, `$denyallow` and `$to` values whose unclosed regexp literal is
+  followed by another list item, e.g. `$domain=~/a\/|example.org`,
+  `$domain=~/|example.org` or `$to=~/a\/|example.org`, are now rejected by
+  the list parser with `Unclosed regexp literal, no closing delimiter found`
+  (via [@adguard/agtree]). Previously the parser kept the rest of the list in
   one value that could not match a host, so a negated value left an empty
   restriction and the rule applied on every site.
   `DomainModifier` now rejects a single trailing `$domain` or `$denyallow`

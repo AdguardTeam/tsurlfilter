@@ -1110,17 +1110,18 @@ export class Rule {
      * - `$domain` rejects a wildcard that does not end the value, e.g.
      *   `*.example.com`, as `DomainModifier` rejects it in MV2.
      * - `$to` accepts every wildcard: `ToModifier` does not validate
-     *   wildcard placement. A trailing wildcard such as `foo*` matches no
-     *   host in MV2, so the converter drops the entry while the rule keeps its
-     *   other entries and reports a conversion error if the whole permitted
-     *   list is lost and no negated entry keeps a restriction.
+     *   wildcard placement. A non-TLD wildcard such as `foo*` matches no host
+     *   in MV2, so the converter drops the entry. A regexp value can match a
+     *   host and has no DNR form, so it is a conversion error unless a
+     *   restricted list or a bare `*` in the permitted list keeps the rule
+     *   unrestricted.
      * - `$denyallow` rejects every wildcard, like MV2 and the
      *   `@adguard/agtree` modifier validator.
      *
-     * A bare `*` matches every host in MV2: in a permitted list it means "no
-     * restriction", in an excluded one "the rule never applies". The
-     * converter drops it for now, which changes a rule that uses it in
-     * `$domain` or in `$to`; see AG-62981.
+     * A bare `*` in a permitted list means "no restriction" in MV2: the
+     * converter drops it and emits no `requestDomains`. A bare `*` in a
+     * restricted list means "the rule never applies" in MV2: the converter
+     * drops it for now, which changes such a rule; see AG-62981.
      *
      * A wildcard top-level domain, e.g. `example.*`, is kept and expanded by
      * the converter into the popular top-level domains.

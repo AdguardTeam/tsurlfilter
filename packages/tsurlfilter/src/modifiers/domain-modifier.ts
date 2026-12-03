@@ -36,15 +36,19 @@ export interface ProcessedDomainList {
  * This is a helper class that is used specifically to work
  * with domains restrictions.
  *
- * There are two options how you can add a domain restriction:
- * - `$domain` modifier;
- * - domains list for the cosmetic rules.
+ * The class serves three consumers:
+ * - the `$domain` modifier;
+ * - the domains list of a cosmetic rule;
+ * - the `$to` modifier, which uses the `$domain` value syntax but accepts any
+ *   wildcard position.
  *
  * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#domain-modifier}
  * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#cosmetic-rules}
  *
- * The only difference between them is that in one case we use `|` as a separator,
- * and in the other case - `,`.
+ * The consumers use a different list separator: `|` for the `$domain` and
+ * `$to` modifiers, and `,` for a cosmetic domain list. The `validateWildcards`
+ * flag selects whether a wildcard must end the value, as `$domain` requires;
+ * `$to` passes `false`.
  *
  * Domain values are normalized while the list is processed: the separator escape
  * is resolved in every value, plain and wildcard domains are lower-cased, and

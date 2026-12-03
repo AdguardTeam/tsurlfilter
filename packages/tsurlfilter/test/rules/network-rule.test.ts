@@ -1766,6 +1766,24 @@ describe('NetworkRule.match', () => {
         expect(rule.match(request)).toBeFalsy();
     });
 
+    it('accepts any wildcard position in $to', () => {
+        expect(createNetworkRule('/ads^$to=*.example.com', 0).getPermittedToDomains())
+            .toEqual(['*.example.com']);
+        expect(createNetworkRule('/ads^$to=foo*', 0).getPermittedToDomains()).toEqual(['foo*']);
+        expect(createNetworkRule('/ads^$to=*', 0).getPermittedToDomains()).toEqual(['*']);
+        expect(createNetworkRule('/ads^$to=~*', 0).getRestrictedToDomains()).toEqual(['*']);
+    });
+
+    it('lets a restricted $to list override a permitted list', () => {
+        const rule = createNetworkRule('/ads^$to=example.com|~evil.com', 0);
+
+        let request = new Request('https://good.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://evil.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+    });
+
     it('work with regexp patterns that contain special character classes', () => {
         let rule = createNetworkRule(String.raw`/api\.github\.com\/\w{5}\/AdguardTeam/`, 0);
 

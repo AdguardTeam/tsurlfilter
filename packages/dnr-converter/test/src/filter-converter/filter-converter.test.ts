@@ -13,6 +13,7 @@ import { SimpleRegex } from '@adguard/tsurlfilter';
 import { type RuleCondition } from '../../../src/declarative-rule/rule-condition';
 import {
     EmptyDomainsError,
+    UnrepresentableDomainsError,
     UnsupportedModifierError,
     UnsupportedRegexpError,
 } from '../../../src/errors/conversion-errors';
@@ -214,14 +215,54 @@ describe('FilterConverter', () => {
 
         it.each([
             String.raw`||ads^$to=/ex[0-9]+\.com/`,
-            String.raw`||ads^$to=~/ex[0-9]+\.com/`,
-            String.raw`||ads^$to=example.com|/ex[0-9]+\.org/`,
-        ])('reports a $to value that DNR cannot represent: %s', async (text) => {
+        ])('reports a permitted $to regexp that DNR cannot represent: %s', async (text) => {
             const filter = createFilter([text]);
             const [{ ruleset, errors }] = await converter.convert([filter]);
 
             expect(errors).toHaveLength(1);
             expect(errors[0]).toBeInstanceOf(EmptyDomainsError);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it.each([
+            String.raw`||ads^$to=~/ex[0-9]+\.com/`,
+            String.raw`||ads^$to=example.com|/ex[0-9]+\.org/`,
+        ])('reports a partial or restricted $to regexp that DNR cannot represent: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(UnrepresentableDomainsError);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it('keeps a permitted $to list that loses a wildcard matching no host', async () => {
+            const filter = createFilter(['||ads^$to=example.com|foo*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const [declarativeRule] = await ruleset.getDeclarativeRules();
+            expect(declarativeRule.condition.requestDomains).toEqual(['example.com']);
+        });
+
+        it.each([
+            '||ads^$to=*|example.com',
+            String.raw`||ads^$to=*|/ex[0-9]+\.com/`,
+        ])('keeps a permitted $to list that contains a bare wildcard: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const [declarativeRule] = await ruleset.getDeclarativeRules();
+            expect(declarativeRule.condition.requestDomains).toBeUndefined();
+        });
+
+        it('reports a dropped restricted wildcard that exposes a permitted list', async () => {
+            const filter = createFilter(['||ads^$to=example.com|~foo*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(UnrepresentableDomainsError);
             expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
         });
 
