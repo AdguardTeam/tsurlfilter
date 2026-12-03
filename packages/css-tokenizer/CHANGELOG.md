@@ -61,8 +61,9 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
   longer ends an extended CSS pseudo-class argument at a right parenthesis
   inside the quotes, e.g. `:matches-css(a: "x)y" !important)` keeps the whole
   argument.
-- A long selector with a regexp character class that has no closing square
-  bracket of its own no longer makes tokenization slow.
+- A long selector with many regexp literals, or with a regexp character class
+  that has no closing square bracket of its own, no longer makes tokenization
+  slow.
 
 ### Security
 
