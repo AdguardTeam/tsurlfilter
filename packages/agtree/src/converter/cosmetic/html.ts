@@ -219,6 +219,8 @@ export const ERROR_MESSAGES = {
     SPECIAL_PSEUDO_CLASS_SELECTOR_ARGUMENT_INT: "Argument of special pseudo-class selector '%s' must be an integer, got '%s'",
     SPECIAL_PSEUDO_CLASS_SELECTOR_ARGUMENT_POSITIVE: "Argument of special pseudo-class selector '%s' must be a positive integer, got '%s'",
     SPECIAL_PSEUDO_CLASS_SELECTOR_NOT_SUPPORTED: "Special pseudo-class selector '%s' is not supported in conversion",
+    // eslint-disable-next-line max-len
+    UNREPRESENTABLE_TEXT_CONSTRAINTS: 'Chained uBlock text constraints with mixed case sensitivity or capturing groups cannot be merged without changing their matching semantics',
 } as const;
 /* eslint-enable max-len */
 
@@ -2037,14 +2039,17 @@ export class HtmlRuleConverter extends RuleConverterBase {
 
     /**
      * Merges uBlock text constraints into one AdGuard `:contains()` regexp.
-     * Each constraint becomes a lookahead. A merged regexp has one flag set,
-     * so plain text uses ASCII case-fold classes when any embedded regexp is
-     * case-sensitive. `[\s\S]` scans the whole text without changing the dot
-     * semantics of embedded uBlock regexps.
+     * Each constraint becomes a lookahead. Constraints with mixed case
+     * sensitivity or capturing groups cannot be represented by one portable
+     * JavaScript regexp without changing their matching semantics, so those
+     * conversions are rejected. `[\s\S]` scans the whole text without
+     * changing the dot semantics of embedded uBlock regexps.
      *
      * @param constraints Text constraints to merge, at least two.
      *
      * @returns Argument for the AdGuard `:contains()` pseudo-class.
+     *
+     * @throws If the constraints cannot be merged faithfully.
      */
     private static mergeUboTextConstraints(constraints: UboTextConstraint[]): string {
         let minLength: number | null = null;
@@ -2058,10 +2063,25 @@ export class HtmlRuleConverter extends RuleConverterBase {
             }
         }
 
+        const hasCaseInsensitiveConstraint = constraints.some(
+            (constraint) => constraint.kind === UboTextConstraintKind.Text
+                || (constraint.kind === UboTextConstraintKind.Regexp
+                    && constraint.argument.endsWith(`${SLASH}i`)),
+        );
         const isCaseSensitive = constraints.some(
             (constraint) => constraint.kind === UboTextConstraintKind.Regexp
                 && !constraint.argument.endsWith(`${SLASH}i`),
         );
+        const hasCapturingGroup = constraints.some(
+            (constraint) => constraint.kind === UboTextConstraintKind.Regexp
+                && HtmlRuleConverter.hasCapturingGroup(
+                    constraint.argument.slice(1, constraint.argument.endsWith(`${SLASH}i`) ? -2 : -1),
+                ),
+        );
+
+        if ((hasCaseInsensitiveConstraint && isCaseSensitive) || hasCapturingGroup) {
+            throw new RuleConversionError(ERROR_MESSAGES.UNREPRESENTABLE_TEXT_CONSTRAINTS);
+        }
 
         let merged = `${SLASH}${CARET}`;
 
@@ -2073,9 +2093,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
             switch (constraint.kind) {
                 case UboTextConstraintKind.Text: {
                     if (constraint.value !== EMPTY) {
-                        const text = isCaseSensitive
-                            ? HtmlRuleConverter.escapeMergedUboTextConstraint(constraint.value)
-                            : RegExpUtils.escapeRegexSpecials(constraint.value);
+                        const text = RegExpUtils.escapeRegexSpecials(constraint.value);
 
                         merged += `(?=[\\s\\S]*?${text})`;
                     }
@@ -2124,27 +2142,50 @@ export class HtmlRuleConverter extends RuleConverterBase {
     }
 
     /**
-     * Escapes plain uBlock text for a case-sensitive merged regexp while
-     * preserving its case-insensitive matching through ASCII character classes.
+     * Checks whether a regexp pattern contains a capturing group. Escaped
+     * parentheses and parentheses inside character classes are ignored.
      *
-     * @param value Plain text constraint to escape.
+     * @param pattern Regexp pattern without delimiters or flags.
      *
-     * @returns Escaped, case-folded regexp text.
+     * @returns Whether the pattern contains a numbered or named capture.
      */
-    private static escapeMergedUboTextConstraint(value: string): string {
-        let result = EMPTY;
+    private static hasCapturingGroup(pattern: string): boolean {
+        let inCharacterClass = false;
 
-        for (const char of value) {
-            if (char >= 'a' && char <= 'z') {
-                result += `[${char}${char.toUpperCase()}]`;
-            } else if (char >= 'A' && char <= 'Z') {
-                result += `[${char}${char.toLowerCase()}]`;
-            } else {
-                result += RegExpUtils.escapeRegexSpecials(char);
+        for (let i = 0; i < pattern.length; i += 1) {
+            if (pattern[i] === '\\') {
+                i += 1;
+                continue;
+            }
+
+            if (pattern[i] === '[') {
+                inCharacterClass = true;
+                continue;
+            }
+
+            if (pattern[i] === ']') {
+                inCharacterClass = false;
+                continue;
+            }
+
+            if (pattern[i] !== '(' || inCharacterClass) {
+                continue;
+            }
+
+            if (pattern[i + 1] !== '?') {
+                return true;
+            }
+
+            if (
+                pattern[i + 2] === '<'
+                && pattern[i + 3] !== '='
+                && pattern[i + 3] !== '!'
+            ) {
+                return true;
             }
         }
 
-        return result;
+        return false;
     }
 
     /**

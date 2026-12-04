@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import { createNodeConversionResult } from '../../../src/converter/base-interfaces/conversion-result';
 import { ERROR_MESSAGES, HtmlRuleConverter } from '../../../src/converter/cosmetic/html';
+import { RawFilterListConverter } from '../../../src/converter/raw-filter-list';
 import { RawRuleConverter } from '../../../src/converter/raw-rule';
 import { NotImplementedError } from '../../../src/errors/not-implemented-error';
 import { RuleGenerator } from '../../../src/generator';
@@ -1058,10 +1059,6 @@ describe('HtmlRuleConverter', () => {
                         expected: ['$$div:contains(/^(?=[\\s\\S]*?a)(?=[\\s\\S]*?b)/i)'],
                     },
                     {
-                        actual: '##^div:has-text(Ab):has-text(/c/)',
-                        expected: ['$$div:contains(/^(?=[\\s\\S]*?[Aa][bB])(?=[\\s\\S]*?(?:c))/)'],
-                    },
-                    {
                         actual: '##^div:has-text(a):has-text(/B/i)',
                         expected: ['$$div:contains(/^(?=[\\s\\S]*?a)(?=[\\s\\S]*?(?:B))/i)'],
                     },
@@ -1072,10 +1069,6 @@ describe('HtmlRuleConverter', () => {
                     {
                         actual: '##^div:contains(foo):has-text(bar)',
                         expected: ['$$div:contains(/^(?=[\\s\\S]*?foo)(?=[\\s\\S]*?bar)/i)'],
-                    },
-                    {
-                        actual: '##^div:has-text(/a/i):has-text(/b/)',
-                        expected: ['$$div:contains(/^(?=[\\s\\S]*?(?:a))(?=[\\s\\S]*?(?:b))/)'],
                     },
                     {
                         actual: '##^div:has-text(a) > span:has-text(b)',
@@ -1368,23 +1361,34 @@ describe('HtmlRuleConverter', () => {
                     expect(regexp.test('mc only')).toBe(false);
                 });
 
-                test('should preserve plain text and regexp case semantics in a mixed chain', () => {
-                    const regexp = extractContainsRegexp(
-                        convertToAdgText('##^script:has-text("ab"):has-text(/C/)'),
+                test.each([
+                    '##^script:has-text("ab"):has-text(/C/)',
+                    '##^script:has-text(ä):has-text(/C/)',
+                    '##^script:has-text(/a/i):has-text(/b/)',
+                    '##^script:has-text(/(a)\\1/):has-text(/(b)\\1/)',
+                    '##^script:has-text(/(?<first>a)\\k<first>/):has-text(/(?<second>b)\\k<second>/)',
+                ])('should reject an unrepresentable merge: %s', (rule) => {
+                    expect(() => convertToAdgText(rule)).toThrowError(
+                        ERROR_MESSAGES.UNREPRESENTABLE_TEXT_CONSTRAINTS,
                     );
-
-                    expect(regexp.test('abC')).toBe(true);
-                    expect(regexp.test('ABC')).toBe(true);
-                    expect(regexp.test('abc')).toBe(false);
                 });
 
-                test('should make a case-insensitive regexp in a mixed chain case-sensitive', () => {
+                test('tolerant list conversion keeps an unrepresentable chain unchanged', () => {
+                    const source = '##^script:has-text(/(a)\\1/):has-text(/(b)\\1/)';
+                    const conversion = RawFilterListConverter.convertToAdg(source);
+
+                    expect(conversion.converted).toBe(source);
+                    expect(conversion.errors).toHaveLength(1);
+                    expect(conversion.errors[0].message).toBe(ERROR_MESSAGES.UNREPRESENTABLE_TEXT_CONSTRAINTS);
+                });
+
+                test('should keep non-capturing regexp groups in a merged chain', () => {
                     const regexp = extractContainsRegexp(
-                        convertToAdgText('##^script:has-text(/a/i):has-text(/b/)'),
+                        convertToAdgText('##^script:has-text(/(?:\\(a)(?=b)/):has-text(/c/)'),
                     );
 
-                    expect(regexp.test('ab')).toBe(true);
-                    expect(regexp.test('Ab')).toBe(false);
+                    expect(regexp.test('(abc')).toBe(true);
+                    expect(regexp.test('(ac')).toBe(false);
                 });
 
                 test('should keep a chained regexp with the i flag case-insensitive', () => {
@@ -1394,14 +1398,6 @@ describe('HtmlRuleConverter', () => {
 
                     expect(regexp.test('ADMC')).toBe(true);
                     expect(regexp.test('admc')).toBe(true);
-                });
-
-                test('should keep the merged case-fold regexp parseable', () => {
-                    const converted = convertToAdgText('##^script:has-text("ab"):has-text(/C/)');
-
-                    expect(RuleGenerator.generate(
-                        parser.parse(converted, { parseHtmlFilteringRuleBodies: true }) as HtmlFilteringRule,
-                    )).toBe(converted);
                 });
 
                 test('should merge plain text with min-text-length', () => {
