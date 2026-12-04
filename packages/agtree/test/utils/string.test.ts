@@ -12,6 +12,13 @@ describe('String utils', () => {
         expect(StringUtils.findNextUnescapedCharacter(SPACE, ',')).toEqual(-1);
     });
 
+    test('findNextUnescapedCharacterWithEscapeCount', () => {
+        // An even run of escape characters leaves the character unescaped.
+        expect(StringUtils.findNextUnescapedCharacterWithEscapeCount(String.raw`a\\,b`, ',')).toEqual(3);
+        // An odd run escapes the character.
+        expect(StringUtils.findNextUnescapedCharacterWithEscapeCount(String.raw`a\\\,b`, ',')).toEqual(-1);
+    });
+
     test('findNextUnescapedCharacterBackwards', () => {
         expect(StringUtils.findNextUnescapedCharacterBackwards(String.raw`a\a\aa`, 'a')).toEqual(5);
         expect(StringUtils.findNextUnescapedCharacterBackwards(String.raw`a\a\aa`, 'a', 4)).toEqual(0);

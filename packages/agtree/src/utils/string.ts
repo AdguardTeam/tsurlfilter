@@ -59,6 +59,39 @@ export class StringUtils {
     }
 
     /**
+     * Finds the first occurrence of a character that is not escaped.
+     *
+     * Unlike {@link findNextUnescapedCharacter}, this method counts the run of
+     * preceding escape characters: an odd run escapes the character, an even
+     * run does not.
+     *
+     * @param pattern Source pattern.
+     * @param searchedCharacter Searched character.
+     * @param start Start index.
+     * @param escapeCharacter Escape character, \ by default.
+     * @param end End index (excluded).
+     *
+     * @returns Index or -1 if the character not found.
+     */
+    public static findNextUnescapedCharacterWithEscapeCount(
+        pattern: string,
+        searchedCharacter: string,
+        start = 0,
+        escapeCharacter: string = ESCAPE_CHARACTER,
+        end = pattern.length,
+    ): number {
+        for (let i = start; i < end; i += 1) {
+            if (
+                pattern[i] === searchedCharacter
+                && !StringUtils.isEscaped(pattern, i, escapeCharacter)
+            ) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
      * Finds the first occurrence in backward direction of a character that isn't preceded by an escape character.
      *
      * @param pattern Source pattern.

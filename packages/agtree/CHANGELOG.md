@@ -19,7 +19,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 - The modifier list parser now treats a value that starts with a quote (`"`
   or `'`) as quoted, so a comma inside it no longer splits the modifier list,
-  e.g. `$reason="Tracker, ads"`.
+  e.g. `$reason="Tracker, ads"`. A quoted value must have a closing quote,
+  otherwise the rule is invalid.
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 - uBO→ADG conversion now accepts `:contains()` in uBlock HTML filtering
@@ -34,6 +35,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- A modifier value that ends with a backslash, e.g. `$reason=Path\\`, no
+  longer takes the following modifiers into the value.
 - HTML filtering rules can now contain a right parenthesis or the other
   quote character inside a single-quoted `:xpath()` literal, e.g.
   `##^div:xpath(//div[contains(text(),')')])` and

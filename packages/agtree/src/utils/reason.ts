@@ -4,13 +4,16 @@
 
 import {
     BACKSLASH,
+    COMMA,
     CR,
+    DOLLAR_SIGN,
     DOUBLE_QUOTE,
     FF,
     LF,
     SINGLE_QUOTE,
     TAB,
 } from './constants';
+import { StringUtils } from './string';
 
 /**
  * Length of a `\uXXXX` escape sequence without the leading reverse solidus.
@@ -68,6 +71,7 @@ export class ReasonUtils {
             if (
                 (quote === DOUBLE_QUOTE || quote === SINGLE_QUOTE)
                 && value[value.length - 1] === quote
+                && !StringUtils.isEscaped(value, value.length - 1)
             ) {
                 value = value.slice(1, -1);
             }
@@ -79,9 +83,9 @@ export class ReasonUtils {
     /**
      * Unescapes JSON-style escape sequences in a string.
      *
-     * Supported sequences are `\"`, `\'`, `\\`, `\/`, `\b`, `\f`, `\n`,
-     * `\r`, `\t` and `\uXXXX`. An unknown or incomplete sequence is kept as
-     * written.
+     * Supported sequences are `\"`, `\'`, `\\`, `\/`, `\,`, `\$`, `\b`,
+     * `\f`, `\n`, `\r`, `\t` and `\uXXXX`. An unknown or incomplete sequence
+     * is kept as written.
      *
      * @param value String to unescape.
      *
@@ -105,6 +109,8 @@ export class ReasonUtils {
                 case SINGLE_QUOTE:
                 case BACKSLASH:
                 case '/':
+                case COMMA:
+                case DOLLAR_SIGN:
                     result += nextChar;
                     i += 1;
                     break;

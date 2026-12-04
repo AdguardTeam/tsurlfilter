@@ -47,6 +47,20 @@ describe('Reason utils', () => {
                 expected: '"Tracker',
             },
             {
+                // A closing quote preceded by an odd run of backslashes is
+                // escaped, so it is part of the value and is not stripped.
+                actual: String.raw`"Tracker\"`,
+                expected: '"Tracker"',
+            },
+            {
+                actual: String.raw`Tracker\, ads`,
+                expected: 'Tracker, ads',
+            },
+            {
+                actual: String.raw`\$5`,
+                expected: '$5',
+            },
+            {
                 actual: '"Line 1\\nLine 2\\tTabbed"',
                 expected: 'Line 1\nLine 2\tTabbed',
             },
@@ -103,6 +117,11 @@ describe('Reason utils', () => {
 
         test('unescapes an escaped single quote', () => {
             expect(ReasonUtils.unescape("Don\\'t")).toBe("Don't");
+        });
+
+        test('unescapes an escaped comma and dollar sign', () => {
+            expect(ReasonUtils.unescape(String.raw`Tracker\, ads`)).toBe('Tracker, ads');
+            expect(ReasonUtils.unescape(String.raw`\$5`)).toBe('$5');
         });
     });
 });

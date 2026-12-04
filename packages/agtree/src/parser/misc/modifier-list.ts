@@ -1,4 +1,5 @@
 /* eslint-disable no-param-reassign */
+import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { type ModifierList } from '../../nodes';
 import { MODIFIERS_SEPARATOR } from '../../utils/constants';
 import { StringUtils } from '../../utils/string';
@@ -54,12 +55,17 @@ export class ModifierListParser extends BaseParser {
             // Look for the `=` sign to find where the modifier value starts
             let useSimpleSearch = false;
             let useQuotedSearch = false;
+            let quotedValueStart = -1;
             const equalsIndex = raw.indexOf('=', offset);
             if (equalsIndex !== -1 && equalsIndex < raw.length - 1) {
-                const valueStart = equalsIndex + 1;
+                // Skip whitespace after the assignment operator to detect the
+                // value type correctly, e.g. `$reason= "..."`.
+                const valueStart = StringUtils.skipWS(raw, equalsIndex + 1);
+
                 // Check if value starts with a quote
                 if (raw[valueStart] === '"' || raw[valueStart] === "'") {
                     useQuotedSearch = true;
+                    quotedValueStart = valueStart;
                 } else if (raw[valueStart] === '/' && raw[valueStart + 1] !== '/') {
                     // Look for a closing / for the regex pattern
                     // Search through the rest of the string for an unescaped /
@@ -103,6 +109,23 @@ export class ModifierListParser extends BaseParser {
             // Find the index of the first unescaped comma
             let nextSeparator;
             if (useQuotedSearch) {
+                // A quoted value must be closed. Otherwise the parser would
+                // put the rest of the modifier list into the value, e.g.
+                // `$reason="oops,domain=example.org` would lose `$domain`.
+                const closingQuoteIndex = StringUtils.findNextUnescapedCharacterWithEscapeCount(
+                    raw,
+                    raw[quotedValueStart],
+                    quotedValueStart + 1,
+                );
+
+                if (closingQuoteIndex === -1) {
+                    throw new AdblockSyntaxError(
+                        'Unclosed quoted value in modifier list',
+                        baseOffset + quotedValueStart,
+                        baseOffset + raw.length,
+                    );
+                }
+
                 // A value that starts with a quote may contain commas, e.g.
                 // `$reason="Comma, is part of the message"`.
                 nextSeparator = StringUtils.findNextUnquotedUnescapedCharacter(
@@ -111,8 +134,11 @@ export class ModifierListParser extends BaseParser {
                     offset,
                 );
             } else if (useSimpleSearch) {
-                // Use simple search for incomplete regex patterns
-                nextSeparator = StringUtils.findNextUnescapedCharacter(
+                // Use simple search for incomplete regex patterns.
+                // Count the escape run so a value that ends with an escaped
+                // backslash, e.g. `$reason=Path\\`, does not take the following
+                // modifiers into the value.
+                nextSeparator = StringUtils.findNextUnescapedCharacterWithEscapeCount(
                     raw,
                     MODIFIERS_SEPARATOR,
                     offset,

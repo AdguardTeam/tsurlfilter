@@ -65,6 +65,10 @@ describe('ModifierListParser', () => {
             'Modifier value cannot be empty',
         );
 
+        expect(() => ModifierListParser.parse('reason="oops,domain=example.org')).toThrowError(
+            'Unclosed quoted value in modifier list',
+        );
+
         // Empty modifiers
         expect(ModifierListParser.parse(EMPTY)).toEqual<ModifierList>({
             type: 'ModifierList',
