@@ -54,10 +54,20 @@ export const AGENT_FIELD_END = 1;
 export const MAX_AGENT_COUNT = 480;
 
 /**
- * A filter-list header naming the same agent twice, e.g.
- * `[Adblock Plus 2.0 3.1]`.
+ * Matches a version within an agent token, including tokens with punctuation
+ * or suffixes such as `2.0,` and `2.0-beta`.
  */
-const DUPLICATED_VERSIONS_PATTERN = /^Adblock Plus\s+v?\d[\w.]*\s+v?\d[\w.]*$/;
+export const AGENT_VERSION_PATTERN = /\b\d+\.\d+(\.\d+)?\b/;
+
+/**
+ * Tokens considered whitespace between an agent name and its versions.
+ */
+const AGENT_TOKEN_SEPARATOR_PATTERN = /[ \t]+/;
+
+/**
+ * Complete Adblock Plus agent name followed by a version separator.
+ */
+const ADBLOCK_PLUS_HEADER_PATTERN = /^Adblock Plus[ \t]/;
 
 /**
  * Parser for adblock agent comment rules (`[Agent1; Agent2]`).
@@ -158,8 +168,14 @@ export class AgentCommentParser implements StructuralParser {
                 data[dataOffset + CM_AGENT_RECORDS_OFFSET + AGENT_FIELD_START],
                 data[dataOffset + CM_AGENT_RECORDS_OFFSET + AGENT_FIELD_END],
             );
-            if (DUPLICATED_VERSIONS_PATTERN.test(agent)) {
-                throw new AdblockSyntaxError('Duplicated versions are not allowed', ruleStart, ruleEnd);
+            if (ADBLOCK_PLUS_HEADER_PATTERN.test(agent)) {
+                const versionCount = agent.split(AGENT_TOKEN_SEPARATOR_PATTERN)
+                    .filter((token) => AGENT_VERSION_PATTERN.test(token))
+                    .length;
+
+                if (versionCount > 1) {
+                    throw new AdblockSyntaxError('Duplicated versions are not allowed', ruleStart, ruleEnd);
+                }
             }
         }
 

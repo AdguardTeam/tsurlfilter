@@ -15,15 +15,14 @@
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
 import { skipWs, skipWsBack, tokenStart } from '../context';
-import { LE_BUFFER_SIZE } from '../misc/logical-expression';
 import type { StructuralParser } from '../types';
 
 import { AgentCommentParser } from './agent';
 import { HintCommentParser } from './hint';
 import { isMetadataComment, MetadataCommentParser } from './metadata';
-import { CM_PREP_LE_DATA_OFFSET, PreprocessorCommentParser } from './preprocessor';
+import { PreprocessorCommentParser } from './preprocessor';
 import { SimpleCommentParser } from './simple';
-import { CommentKind } from './types';
+import { CM_COMMENT_MIN_DATA_SLOTS, CommentKind } from './types';
 
 export { CommentKind };
 
@@ -39,12 +38,10 @@ export class CommentParser implements StructuralParser {
      * Minimum `ctx.data` slots required by this classifier (and any comment
      * sub-parser it dispatches to) with the default capacity.
      *
-     * The preprocessor parser embeds a logical-expression node tree at
-     * `CM_PREP_LE_DATA_OFFSET`; that sub-buffer is the largest among all
-     * comment types:
-     *   CM_PREP_LE_DATA_OFFSET(5) + LE_BUFFER_SIZE(162) = 167.
+     * The fixed comment-record capacity covers both 240 hint records and 480
+     * agent records, as well as the smaller preprocessor union buffer.
      */
-    public static readonly MIN_DATA_SLOTS = CM_PREP_LE_DATA_OFFSET + LE_BUFFER_SIZE;
+    public static readonly MIN_DATA_SLOTS = CM_COMMENT_MIN_DATA_SLOTS;
 
     /**
      * Identifies the comment sub-type and fills `ctx.data` via the

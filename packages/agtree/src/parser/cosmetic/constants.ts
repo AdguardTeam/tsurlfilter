@@ -1,6 +1,8 @@
 /* eslint-disable no-bitwise, jsdoc/require-description-complete-sentence */
 
+import { CM_COMMENT_MIN_DATA_SLOTS } from '../comment/types';
 import { SL_MIN_DATA_SLOTS } from '../css/selector-list/constants';
+import { MODIFIER_RECORD_STRIDE } from '../network/constants';
 
 /**
  * @file Cosmetic rule parser data layout constants.
@@ -140,6 +142,16 @@ export const CR_FLAG_BODY_UBO_SCRIPTLET = 1 << 11;
 export const DOMAIN_RECORD_STRIDE = 3;
 
 /**
+ * Default maximum number of modifier records per rule.
+ */
+export const DEFAULT_MODIFIER_CAPACITY = 64;
+
+/**
+ * Default maximum number of domain records per cosmetic rule.
+ */
+export const DEFAULT_DOMAIN_CAPACITY = 128;
+
+/**
  * Domain record field: start offset of domain value (after ~).
  */
 export const DOMAIN_FIELD_VALUE_START = 0;
@@ -192,6 +204,16 @@ export const SCRIPTLET_BODY_DATA_CAPACITY = 128;
  * Extends the standard 5-field layout with 2 extra fields for source range.
  */
 export const UBO_MODIFIER_RECORD_STRIDE = 7;
+
+/**
+ * Maximum modifier record stride across network and cosmetic rules.
+ * Domain records start after this reserved region regardless of which
+ * modifier layout is used.
+ */
+export const MAX_MODIFIER_RECORD_STRIDE = Math.max(
+    MODIFIER_RECORD_STRIDE,
+    UBO_MODIFIER_RECORD_STRIDE,
+) as 7;
 
 /**
  * UBO modifier record field: start offset of modifier name.
@@ -385,11 +407,19 @@ export const HF_RESPONSEHEADER_SLOTS = 4;
 
 /**
  * Minimum total data slots required by {@link HtmlFilteringParser}: the
- * cosmetic rule header followed by the selector-list region. The
+ * complete default cosmetic layout followed by the selector-list region.
+ * Keeping the modifier, domain and scriptlet regions is required because HTML
+ * filtering rules can carry all of them before their selectors. The
  * responseheader fields need only four slots, so the selector-list size
  * covers both body formats.
  */
-export const HF_MIN_DATA_SLOTS = CR_MODIFIER_RECORDS_OFFSET + SL_MIN_DATA_SLOTS;
+export const HF_MIN_DATA_SLOTS = Math.max(
+    CR_MODIFIER_RECORDS_OFFSET
+        + DEFAULT_MODIFIER_CAPACITY * MAX_MODIFIER_RECORD_STRIDE
+        + DEFAULT_DOMAIN_CAPACITY * DOMAIN_RECORD_STRIDE
+        + SCRIPTLET_BODY_DATA_CAPACITY,
+    CM_COMMENT_MIN_DATA_SLOTS,
+) + SL_MIN_DATA_SLOTS;
 
 // ---------------------------------------------------------------------------
 // AdGuard CSS injection sub-kind

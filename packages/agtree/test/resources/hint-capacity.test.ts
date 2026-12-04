@@ -17,6 +17,10 @@ import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { RuleGenerator } from '../../src/generator/rule-generator';
 import type { HintCommentRule } from '../../src/nodes';
 import { NodeType } from '../../src/nodes';
+import { CommentParser } from '../../src/parser/comment/classifier';
+import { HintCommentParser } from '../../src/parser/comment/hint';
+import { createParserContext, initParserContext } from '../../src/parser/context';
+import { Tokenizer } from '../../src/tokenizer/tokenizer';
 
 /**
  * Builds a hint comment with `count` hints.
@@ -119,6 +123,19 @@ describe('hint capacity (F-006)', () => {
             expect(hint.end).toBeGreaterThan(hint.start as number);
             expect(hint.end).toBeLessThanOrEqual(source.length);
         }
+    });
+
+    test('the advertised comment minimum fits a full hint list', () => {
+        const source = buildHints(240);
+        const tokenizer = new Tokenizer(1024);
+        const ctx = createParserContext();
+        ctx.data = new Int32Array(CommentParser.MIN_DATA_SLOTS);
+        tokenizer.setSource(source);
+        initParserContext(ctx, source, tokenizer);
+
+        CommentParser.parse(ctx);
+
+        expect(HintCommentParser.count(ctx.data)).toBe(240);
     });
 });
 

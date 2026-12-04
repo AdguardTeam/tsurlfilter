@@ -443,15 +443,18 @@ describe('CommentAstBuilder — agent comments', () => {
             expect(() => parseCommentRule('[;]')).toThrowError('Agent name cannot be empty');
         });
 
-        test('[Adblock Plus 2.0 3.1] — duplicated versions are rejected', () => {
+        test.each([
+            '[Adblock Plus 2.0 3.1]',
+            '[Adblock Plus 2.0, 3.1]',
+            '[Adblock Plus 2.0-beta 3.1]',
+        ])('%s — duplicated versions are rejected', (source) => {
             // 4.x rejects the header instead of keeping only the last version.
-            expect(() => parseCommentRule('[Adblock Plus 2.0 3.1]'))
-                .toThrowError('Duplicated versions are not allowed');
+            expect(() => parseCommentRule(source)).toThrowError('Duplicated versions are not allowed');
         });
 
         test.each([
             '[Adblock Plus 1.2 beta]',
-            '[Adblock Plus 2.0, 3.1]',
+            '[Adblock PlusExtra 1.0 2.0]',
         ])('%s — non-duplicated version text is accepted', (source) => {
             expect(() => parseCommentRule(source)).not.toThrow();
         });

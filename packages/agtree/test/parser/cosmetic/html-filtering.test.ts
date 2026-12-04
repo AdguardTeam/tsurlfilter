@@ -11,7 +11,6 @@ import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
 import { RuleClassifier } from '../../../src/parser/classifier';
 import {
     createParserContext,
-    DATA_HEADER_SIZE,
     initParserContext,
     selectorListDataOffset,
     tokenStart,
@@ -22,6 +21,7 @@ import {
     CR_FLAG_BODY_UBO_RESPONSEHEADER,
     CR_FLAG_EXCEPTION,
     CR_FLAGS_OFFSET,
+    CR_MODIFIER_RECORDS_OFFSET,
     CR_SEP_KIND_ADG_HTML_FILTERING,
     CR_SEP_KIND_MASK,
     CR_SEP_KIND_SHIFT,
@@ -40,8 +40,13 @@ import {
     DEFAULT_MAX_COMPLEX,
     SelectorListParser,
     SL_COUNT_OFFSET,
-    SL_MIN_DATA_SLOTS,
 } from '../../../src/parser/css/selector-list';
+import {
+    MODIFIER_FIELD_NAME_END,
+    MODIFIER_FIELD_NAME_START,
+    MODIFIER_FIELD_VALUE_END,
+    MODIFIER_FIELD_VALUE_START,
+} from '../../../src/parser/network/constants';
 import { StructuralRuleParser } from '../../../src/parser/rule';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
 
@@ -137,9 +142,10 @@ function slChild(i: number) {
 }
 
 describe('HtmlFilteringParser — minimum data buffer', () => {
-    test('reserves the cosmetic header before the selector-list region', () => {
-        const source = 'example.com$$script[data-src="banner"]';
+    test('preserves modifiers and selectors at the advertised minimum', () => {
+        const source = '[$domain=example.com]example.org$$script[data-src="banner"]';
         const localCtx = createParserContext();
+        const defaultDataLength = localCtx.data.length;
         localCtx.data = new Int32Array(StructuralRuleParser.MIN_DATA_SLOTS);
         tokenizer.setSource(source);
         initParserContext(localCtx, source, tokenizer);
@@ -147,8 +153,18 @@ describe('HtmlFilteringParser — minimum data buffer', () => {
         const classified = RuleClassifier.classify(localCtx, 0, localCtx.tokenCount);
         AdgHtmlFilteringParser.parse(localCtx, classified);
 
-        expect(StructuralRuleParser.MIN_DATA_SLOTS).toBe(DATA_HEADER_SIZE + SL_MIN_DATA_SLOTS);
-        expect(selectorListDataOffset(localCtx)).toBe(DATA_HEADER_SIZE);
+        expect(StructuralRuleParser.MIN_DATA_SLOTS).toBe(defaultDataLength);
+
+        const modifier = CR_MODIFIER_RECORDS_OFFSET;
+        expect(source.slice(
+            localCtx.data[modifier + MODIFIER_FIELD_NAME_START],
+            localCtx.data[modifier + MODIFIER_FIELD_NAME_END],
+        )).toBe('domain');
+        expect(source.slice(
+            localCtx.data[modifier + MODIFIER_FIELD_VALUE_START],
+            localCtx.data[modifier + MODIFIER_FIELD_VALUE_END],
+        )).toBe('example.com');
+
         expect(localCtx.data[CR_BODY_START]).toBe(source.indexOf('script'));
         expect(localCtx.data[selectorListDataOffset(localCtx) + SL_COUNT_OFFSET]).toBe(1);
     });

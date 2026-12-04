@@ -18,11 +18,14 @@ import { CM_COMMENT_MIN_DATA_SLOTS } from './comment/types';
 import {
     CR_MODIFIER_RECORDS_OFFSET,
     slDataOffset as crSlDataOffset,
+    DEFAULT_DOMAIN_CAPACITY,
+    DEFAULT_MODIFIER_CAPACITY,
+    DOMAIN_RECORD_STRIDE,
+    MAX_MODIFIER_RECORD_STRIDE,
     SCRIPTLET_BODY_DATA_CAPACITY,
-    UBO_MODIFIER_RECORD_STRIDE,
 } from './cosmetic/constants';
 import { SL_MIN_DATA_SLOTS } from './css/selector-list/constants';
-import { MODIFIER_RECORD_STRIDE, NR_MODIFIER_RECORDS_OFFSET } from './network/constants';
+import { NR_MODIFIER_RECORDS_OFFSET } from './network/constants';
 
 /**
  * Parse status: success — structural data in `data` is complete.
@@ -44,17 +47,6 @@ export const CTX_STATUS_OVERFLOW = 1;
 export const CTX_STATUS_HARD_CAP = 2;
 
 /**
- * Maximum modifier record stride across all rule types.
- * Network/ADG cosmetic modifiers use stride 5, uBO uses stride 7.
- * Domain records start after maxMods * MAX_MODIFIER_RECORD_STRIDE to
- * guarantee no overlap regardless of which modifier type is stored.
- */
-export const MAX_MODIFIER_RECORD_STRIDE = Math.max(
-    MODIFIER_RECORD_STRIDE,
-    UBO_MODIFIER_RECORD_STRIDE,
-) as 7;
-
-/**
  * Offset where the shared domain-records region begins, relative to the rule
  * header.
  *
@@ -72,24 +64,6 @@ export const DATA_HEADER_SIZE = Math.max(NR_MODIFIER_RECORDS_OFFSET, CR_MODIFIER
  * Shared default across network and comment rules.
  */
 const DEFAULT_TOKEN_CAPACITY = 1024;
-
-/**
- * Default maximum number of modifiers per network rule.
- * Most network rules have 1-5 modifiers; 64 provides headroom.
- */
-const DEFAULT_MODIFIER_CAPACITY = 64;
-
-/**
- * Default maximum number of domains per cosmetic rule.
- * Most cosmetic rules have 1-10 domains; 128 provides headroom.
- * This can grow dynamically if needed.
- */
-const DEFAULT_DOMAIN_CAPACITY = 128;
-
-/**
- * Domain record stride (3 slots: valueStart, valueEnd, flags).
- */
-const DOMAIN_RECORD_STRIDE = 3;
 
 /**
  * Shared parser context.
