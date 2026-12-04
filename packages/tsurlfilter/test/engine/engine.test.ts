@@ -1533,7 +1533,7 @@ describe('Async engine creation', () => {
         }
 
         // Schedule a macrotask that sets a flag.
-        // If createAsync correctly yields via setTimeout, this macrotask
+        // If createAsync correctly yields to the event loop, this macrotask
         // will run during engine creation, before createAsync resolves.
         let macrotaskRanDuringCreation = false;
         const asyncEnginePromise = Engine.createAsync({
@@ -1541,8 +1541,8 @@ describe('Async engine creation', () => {
         });
 
         // This setTimeout callback is a macrotask. It will only execute
-        // between other macrotasks — i.e. only if createAsync actually
-        // yields to the event loop via setTimeout.
+        // between other tasks — i.e. only if createAsync actually yields
+        // to the event loop.
         setTimeout(() => {
             macrotaskRanDuringCreation = true;
         }, 0);
@@ -1572,8 +1572,8 @@ describe('Async engine creation', () => {
         const engine = await asyncEnginePromise;
 
         expect(engine.getRulesCount()).toBe(ruleCount);
-        // With fewer rules than CHUNK_SIZE, no setTimeout-based yield occurs
-        // during the scanning loop, so the macrotask should not have run yet.
+        // With fewer rules than CHUNK_SIZE, no event-loop yield occurs during
+        // the scanning loop, so the macrotask should not have run yet.
         expect(macrotaskRanDuringCreation).toBe(false);
     });
 });

@@ -79,7 +79,8 @@ All commands are run from the repository root unless noted otherwise.
 - **Run all tests**: `npx lerna run test`
 - **Run all benchmarks**: `npx lerna run bench` (per-package `pnpm bench`;
   browser numbers via `pnpm bench:browser` where available — `agtree` and
-  `css-tokenizer` have a browser project, `tsurlfilter` does not)
+  `css-tokenizer` have a browser project, `tsurlfilter` and `tswebextension`
+  do not)
 - **Build all packages**: `npx lerna run build`
 - **Build a specific package**: `npx lerna run build --scope=<package-name>`
   (e.g. `--scope=@adguard/tsurlfilter`; Lerna builds dependencies
@@ -188,7 +189,9 @@ You MUST follow the following rules for EVERY task that you perform:
 
 - For `@adguard/tsurlfilter` and `@adguard/tswebextension`, build first
   (`pnpm build`), then run `pnpm test:prod` which includes lint, smoke tests,
-  and the full test suite.
+  and the full test suite. For `@adguard/tswebextension`, also run
+  `pnpm test:e2e:firefox` (prerequisite: `npx playwright install firefox`);
+  `test:prod` does not run the Firefox e2e specs, but CI does.
 
 - You MUST use `workspace:^` for internal monorepo dependencies.
 
@@ -210,10 +213,6 @@ You MUST follow the following rules for EVERY task that you perform:
   bullet per user-visible effect. Do not narrate the old behavior or what did
   not change, and leave out internal mechanics and follow-up tickets. When an
   example needs a domain, use `example.com` or `example.org`.
-
-- Do NOT repeat the subsection heading verb at the start of an entry: under
-  `Added`, write `Support for ...`, not `Added support for ...`; under
-  `Changed`, write `The ...`, not `Changed the ...`.
 
 - When making changes to a package, consider updating changelogs of dependent
   packages that may be affected.
@@ -257,6 +256,10 @@ You MUST follow the following rules for EVERY task that you perform:
    packages). Code MUST pass `pnpm lint:code`.
 
 3. **JSDoc** is required in most packages (enforced by `eslint-plugin-jsdoc`).
+   Keep it short — one sentence per tag when possible. Do not repeat what's
+   already obvious from the parameter/method name, don't restate the
+   implementation, and don't add usage examples or rationale unless the
+   behavior is genuinely non-obvious. Long descriptions don't get read.
 
 4. **Consistent `zod` version** across all packages is mandatory to avoid
    schema incompatibility. The version is pinned in `pnpm-workspace.yaml`

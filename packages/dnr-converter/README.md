@@ -140,7 +140,8 @@ npm install @adguard/dnr-converter
 ### Peer dependencies
 
 The package requires [`@adguard/re2-wasm`](https://www.npmjs.com/package/@adguard/re2-wasm)
-(`1.2.0`) as a peer dependency for regex validation.
+as a peer dependency for regex validation. The required version is listed in
+`peerDependencies` of the package.
 
 ## API overview
 
