@@ -232,9 +232,31 @@ export class PendingProbesCollector {
     }
 
     /**
-     * Starts DOM observation.
+     * Starts DOM observation and arms the observation timeout.
+     *
+     * Use it once the document is active: the timeout starts the
+     * {@link MAX_OBSERVATION_TIME_MS} budget.
      */
     public start(): void {
+        this.startObservation();
+
+        if (!this.observer || this.observationTimeoutId !== null) {
+            return;
+        }
+
+        this.observationTimeoutId = window.setTimeout(() => {
+            this.observationTimeoutId = null;
+            this.disconnect();
+        }, PendingProbesCollector.MAX_OBSERVATION_TIME_MS);
+    }
+
+    /**
+     * Starts DOM observation without arming the observation timeout.
+     *
+     * Observation begins at document start, including in a prerendering
+     * document, so baits added and removed before activation are not lost.
+     */
+    public startObservation(): void {
         if (this.observer) {
             return;
         }
@@ -254,11 +276,6 @@ export class PendingProbesCollector {
             childList: true,
             subtree: true,
         });
-
-        this.observationTimeoutId = window.setTimeout(() => {
-            this.observationTimeoutId = null;
-            this.disconnect();
-        }, PendingProbesCollector.MAX_OBSERVATION_TIME_MS);
     }
 
     /**
