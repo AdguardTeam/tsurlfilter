@@ -597,16 +597,7 @@ export class NetworkRule implements IRule {
     /**
      * Unescaped text of the `$reason` modifier.
      */
-    private reason: string | undefined;
-
-    /**
-     * Whether the rule explicitly has the `$document` or `$doc` modifier.
-     *
-     * `$reason` requires `$document`, but several document-level allowlist
-     * modifiers also set the document request type, so the request-type mask
-     * cannot be used for that check.
-     */
-    private hasDocumentModifier = false;
+    private reason: string | null = null;
 
     /**
      * Rule text as written in the filter list, kept only when the rule was
@@ -1095,9 +1086,9 @@ export class NetworkRule implements IRule {
      *
      * @see {@link https://adguard.app/kb/general/ad-filtering/create-own-filters/#reason-modifier}
      *
-     * @returns The reason text or `undefined` if the rule has no `$reason` modifier.
+     * @returns The reason text or `null` if the rule has no `$reason` modifier.
      */
-    public getReason(): string | undefined {
+    public getReason(): string | null {
         return this.reason;
     }
 
@@ -1580,6 +1571,8 @@ export class NetworkRule implements IRule {
      * @throws An error if there is an unsupported modifier.
      */
     private loadOptions(node: NetworkRuleNode): void {
+        let hasDocumentModifier = false;
+
         for (const option of node.modifiers?.children ?? []) {
             let value = EMPTY_STRING;
 
@@ -1587,10 +1580,12 @@ export class NetworkRule implements IRule {
                 value = option.value.value;
             }
 
-            this.loadOption(option.name.value, value, option.exception);
+            if (this.loadOption(option.name.value, value, option.exception)) {
+                hasDocumentModifier = true;
+            }
         }
 
-        this.validateOptions();
+        this.validateOptions(hasDocumentModifier);
     }
 
     /**
@@ -1845,9 +1840,12 @@ export class NetworkRule implements IRule {
      * @param optionValue Modifier value.
      * @param exception True if the modifier is negated.
      *
+     * @returns True if the modifier explicitly permits document requests:
+     * `$document`, `$doc`, or `$all`.
+     *
      * @throws An error if there is an unsupported modifier.
      */
-    private loadOption(optionName: string, optionValue: string, exception = false): void {
+    private loadOption(optionName: string, optionValue: string, exception = false): boolean {
         const { OPTIONS, NEGATABLE_OPTIONS } = NetworkRule;
 
         if (optionName.startsWith(OPTIONS.NOOP)) {
@@ -1857,7 +1855,7 @@ export class NetworkRule implements IRule {
              * and can appear in a rule as many times as it's needed.
              */
             if (!optionName.split(OPTIONS.NOOP).some((s) => !!s)) {
-                return;
+                return false;
             }
         }
 
@@ -1971,7 +1969,6 @@ export class NetworkRule implements IRule {
                     break;
                 }
 
-                this.hasDocumentModifier = true;
                 this.setRequestType(RequestType.Document, true);
                 // In the case of allowlist rules $document implicitly includes
                 // all these modifiers: `$content`, `$elemhide`, `$jsinject`,
@@ -1982,7 +1979,7 @@ export class NetworkRule implements IRule {
                     this.setOptionEnabled(NetworkRuleOption.Urlblock, true, true);
                     this.setOptionEnabled(NetworkRuleOption.Content, true, true);
                 }
-                break;
+                return true;
             // $stealth
             case OPTIONS.STEALTH:
                 this.setOptionEnabled(NetworkRuleOption.Stealth, true);
@@ -2183,9 +2180,8 @@ export class NetworkRule implements IRule {
                 Object.values(RequestType).forEach((type) => {
                     this.setRequestType(type, true);
                 });
-                this.hasDocumentModifier = true;
                 this.setOptionEnabled(NetworkRuleOption.Popup, true);
-                break;
+                return true;
             // $empty and $mp4
             // Deprecated in favor of $redirect
             case OPTIONS.EMPTY:
@@ -2200,6 +2196,8 @@ export class NetworkRule implements IRule {
                 throw new SyntaxError(`Unknown modifier: ${modifierView}`);
             }
         }
+
+        return false;
     }
 
     /**
@@ -2335,9 +2333,12 @@ export class NetworkRule implements IRule {
 
     /**
      * Validates rule options.
+     *
+     * @param hasDocumentModifier True if the rule explicitly permits document
+     * requests with `$document`, `$doc`, or `$all`.
      */
-    private validateOptions(): void {
-        if (this.reason !== undefined && !this.hasDocumentModifier) {
+    private validateOptions(hasDocumentModifier: boolean): void {
+        if (this.reason !== null && !hasDocumentModifier) {
             throw new SyntaxError('$reason modifier is only allowed with $document modifier');
         }
 

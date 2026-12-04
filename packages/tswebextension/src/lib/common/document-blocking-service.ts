@@ -246,7 +246,7 @@ export abstract class DocumentBlockingServiceCommon {
         url.searchParams.set(DocumentBlockingServiceCommon.BLOCKING_PAGE_FILTER_ID_PARAM, filterListId.toString());
 
         const reason = rule.getReason();
-        if (reason !== undefined) {
+        if (reason !== null) {
             url.searchParams.set(DocumentBlockingServiceCommon.BLOCKING_PAGE_REASON_PARAM, reason);
         }
 

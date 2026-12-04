@@ -82,7 +82,7 @@ describe('NetworkRule constructor', () => {
     });
 
     it('returns reason for $reason rules', () => {
-        expect(createNetworkRule('||example.org^$document', 0).getReason()).toBeUndefined();
+        expect(createNetworkRule('||example.org^$document', 0).getReason()).toBeNull();
 
         expect(
             createNetworkRule('||example.org^$document,reason=Tracker', 0).getReason(),
@@ -102,6 +102,22 @@ describe('NetworkRule constructor', () => {
         expect(
             createNetworkRule(String.raw`||example.org^$document,reason='Don\'t track'`, 0).getReason(),
         ).toBe("Don't track");
+        expect(
+            createNetworkRule(String.raw`||example.org^$document,reason=Path\\,domain=example.org`, 0).getReason(),
+        ).toBe('Path\\');
+        expect(
+            createNetworkRule(String.raw`||example.org^$document,reason=Tracker\, ads`, 0).getReason(),
+        ).toBe('Tracker, ads');
+    });
+
+    it('keeps modifiers after an unquoted $reason that ends with a backslash', () => {
+        const rule = createNetworkRule(
+            String.raw`||example.org^$document,reason=Path\\,domain=example.org`,
+            0,
+        );
+
+        expect(rule.getPermittedDomains()).toEqual(['example.org']);
+        expect(rule.getReason()).toBe('Path\\');
     });
 
     it('keeps $reason passive', () => {
