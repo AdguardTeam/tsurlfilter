@@ -10,7 +10,8 @@ and a rule converter for translating rules between syntaxes.
 
 ## Technical Context
 
-- **Language/Version**: TypeScript (ESM-only output), Node.js ≥ 22
+- **Language/Version**: TypeScript (ESM-only output), Node.js (see the root
+  `engines.node`)
 - **Primary Dependencies**: `zod` (schema validation), `tldts` (domain
   parsing), `is-ip`, `json5`, `sprintf-js`, `camelcase-keys`, `clone-deep`,
   `glob-to-regexp`. `@adguard/css-tokenizer` is a devDependency only: the

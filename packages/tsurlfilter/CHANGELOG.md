@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
 - `:contains()` arguments of HTML filtering rules are now handled exactly
   like CoreLibs does: the argument is the raw text between the parentheses
   of the pseudo-class, so wrapping quotes of any kind (e.g.

@@ -49,6 +49,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Changed
 
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
 - Data readers (`NetworkRuleDataReader`, `CosmeticRuleDataReader`) refuse to
   read once the parser context has been reused by another parse: every getter
   compares the context generation captured at construction. They borrow
@@ -103,6 +105,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   ADG→ADG conversion accepts is no longer rejected in the other direction.
   Only uBlock-only constructs such as `:min-text-length()` still raise the
   mixed-syntax error.
+- uBO→ADG conversion now accepts `:contains()` in uBlock HTML filtering
+  rules and converts it like `:has-text()`, e.g. `##^div:contains(foo)`
+  becomes `$$div:contains(/foo/i)`. uBlock Origin accepts this pseudo-class
+  in `##^` rules and normalizes it to `:has-text()`. Previously the
+  converter threw a mixed-syntax error.
 
 ### Deprecated
 
