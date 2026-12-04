@@ -16,6 +16,7 @@ import {
     type IndexedStorageNetworkRuleParts,
     type IndexedStorageRuleParts,
 } from '../rules/rule';
+import { yieldToEventLoop } from '../utils/yield-to-event-loop';
 
 import { CHUNK_SIZE } from './constants';
 import { CosmeticEngine } from './cosmetic-engine/cosmetic-engine';
@@ -227,13 +228,9 @@ export class Engine {
             if (counter >= CHUNK_SIZE) {
                 counter = 0;
 
-                // Pause rule scanning and let the browser handle pending UI
-                // updates (repaints, user input, etc.) before continuing.
-                // We use setTimeout (macrotask) instead of Promise.resolve()
-                // (microtask) because microtasks don't give the browser a
-                // chance to refresh the screen or respond to user actions.
+                // Pause rule scanning and let the browser handle pending tasks before continuing.
                 // eslint-disable-next-line no-await-in-loop
-                await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+                await yieldToEventLoop();
             }
 
             const ruleParts = scanner.getRuleParts();
