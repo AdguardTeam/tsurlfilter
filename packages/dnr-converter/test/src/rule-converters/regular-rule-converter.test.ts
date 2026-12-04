@@ -1747,6 +1747,20 @@ describe('RuleConverter', () => {
             expect(rules[0].condition.initiatorDomains).toEqual(['example.org']);
         });
 
+        it('keeps modifiers after an unquoted $reason that ends with a backslash', async () => {
+            const rules = await convert(String.raw`||example.com^$document,reason=Path\\,domain=example.org`);
+
+            expect(rules.length).toBeGreaterThan(0);
+            expect(rules[0].condition.initiatorDomains).toEqual(['example.org']);
+        });
+
+        it('converts a plain $doc rule like $document', async () => {
+            const withDoc = await convert('||example.com^$doc');
+            const withDocument = await convert('||example.com^$document');
+
+            expect(withDoc).toEqual(withDocument);
+        });
+
         it('adds a main_frame rule with requestDomains for a document CSP rule', async () => {
             const rules = await convert("*$document,csp=script-src-attr 'none',domain=example.com");
 

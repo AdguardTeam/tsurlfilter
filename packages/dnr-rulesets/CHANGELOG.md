@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Rules with the `$reason` modifier are no longer dropped during conversion
-  [tsurlfilter#163]. The modifier is ignored in the generated DNR rules.
+- Rules with the `$reason` modifier are converted; the modifier is ignored in
+  the generated DNR rules [tsurlfilter#163].
 
 ### Changed
 

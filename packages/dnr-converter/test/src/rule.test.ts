@@ -82,6 +82,12 @@ describe('Rule', () => {
             expect(rule.isModifierEnabled(OPTION_NAMES.DOCUMENT)).toBe(true);
         });
 
+        it('accepts the $doc alias without $reason', () => {
+            const [rule] = Rule.createFromText(1, 0, '||example.com^$doc');
+
+            expect(rule.isModifierEnabled(OPTION_NAMES.DOCUMENT)).toBe(true);
+        });
+
         it('rejects $reason without $document', () => {
             expect(() => {
                 Rule.createFromText(1, 0, '||example.com^$reason="Tracker"');
@@ -100,6 +106,12 @@ describe('Rule', () => {
         it('accepts $all with $reason', () => {
             expect(() => {
                 Rule.createFromText(1, 0, '||example.com^$all,reason=Tracker');
+            }).not.toThrow();
+        });
+
+        it('accepts $reason on an allowlist rule with $document', () => {
+            expect(() => {
+                Rule.createFromText(1, 0, '@@||example.com^$document,reason=Tracker');
             }).not.toThrow();
         });
 
