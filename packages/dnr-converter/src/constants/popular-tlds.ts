@@ -10,7 +10,7 @@
  *
  * Keep values lowercase, ASCII, and without a leading dot.
  */
-export const POPULAR_TLDS = [
+export const POPULAR_TLDS: readonly string[] = [
     'ac',
     'ae',
     'agency',
@@ -186,4 +186,4 @@ export const POPULAR_TLDS = [
     'xyz',
     'za',
     'zone',
-] as const;
+];

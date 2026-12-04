@@ -477,7 +477,7 @@ describe('Allowlist Api', () => {
             {
                 entries: [], host: 'example.com', expectedMv2: false, expectedMv3: false,
             },
-            // An imported entry without an allowlist rule is dropped instead of throwing.
+            // An imported entry without an allowlist rule is dropped, so no host matches it.
             {
                 entries: ['0.0.0.0 example.com'], host: 'example.com', expectedMv2: false, expectedMv3: false,
             },

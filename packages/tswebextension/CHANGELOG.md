@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `allowlist.isDomainListed()` and the `allowlist.invertedMatch` getter expose
+  the hosts selected by the inverted allowlist, so consumers can apply the same
+  selection as frame matching and canvas protection.
+
 ### Changed
 
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
@@ -29,17 +33,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [AdguardBrowserExtension#3618].
 - Fixed path-scoped and stale `$removeparam` rules removing parameters from
   the wrong SPA route or hash fragment.
-- Fixed inverted allowlist wildcard matching. The page-level decision, canvas
-  protection and the network layer now select the same hosts: a `*.example.com`
-  entry covers the apex and every subdomain depth, and an `example.*` entry
-  covers the supported domains and their subdomains. In MV2 a plain entry still
-  covers only the host and its `www.` subdomain, while in MV3 it covers every
-  subdomain through the `*.` twin the DNR rule needs. In MV3 the page-level
-  decision also follows what the DNR rule can express: entries with a wildcard
-  inside a label are ignored, and a wildcard TLD covers only the popular
-  top-level domains of the converter. An entry that produces no allowlist rule,
-  such as a hosts-file line from an imported list, no longer ends up in the
-  generated allowlist rules or in the DNR `$to` list.
+- In the inverted allowlist mode, a `*.example.com` entry now covers the apex and
+  subdomains at any depth in the page-level decision, canvas protection and
+  network filtering, which previously selected different hosts for the same
+  entry.
+- In the inverted allowlist mode, an `example.*` entry covers any TLD in MV2 and
+  the popular top-level domains of the converter in MV3, so the page-level
+  decision, canvas protection and network filtering agree within each manifest.
+- In the MV3 inverted allowlist mode, a plain `example.com` entry now covers
+  subdomains at any depth, because the DNR rule for the entry does. MV2 keeps
+  the host and `www.` limit for plain entries.
+- In the MV2 inverted allowlist mode, a `www.*` entry now also covers hosts such
+  as `www.example.com`.
+- In the MV3 inverted allowlist mode, an entry the DNR rule cannot express, such
+  as `*example.com`, is now ignored by the page-level decision and canvas
+  protection as well, so cosmetic and scriptlet filtering agree with network
+  filtering.
+- An allowlist entry that produces no allowlist rule, such as a hosts-file line
+  from an imported list, no longer ends up in the generated allowlist rules or
+  in the DNR `$to` list.
 - The MV3 rules-limits page could overcount unsafe rules, because the
   excluded-rule list shared by the total and unsafe limit errors included rules
   dropped by the other limit. The total limit error now carries only the rules
