@@ -11,9 +11,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Added
 
-- Added support for the `$reason` modifier. The parser keeps its value as
-  written, `ReasonUtils` unescapes JSON-style escapes, and the validator
-  accepts the modifier only with a non-empty value.
+- Added support for the `$reason` modifier [tsurlfilter#163]. The parser
+  keeps its value as written, `ReasonUtils` unescapes JSON-style escapes, and
+  the validator accepts the modifier only with a non-empty value.
 
 ### Changed
 
@@ -87,6 +87,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   backslash, e.g. `/a\\/`, stays a RegExp literal.
 
 ### Security
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [4.4.0] - 2026-11-12
 

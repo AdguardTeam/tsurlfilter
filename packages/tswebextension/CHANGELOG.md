@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The document blocking page URL now carries the `$reason` modifier value of
-  the applied rule in the `reason` query parameter.
+  the applied rule in the `reason` query parameter [tsurlfilter#163].
 
 ### Changed
 
@@ -157,6 +157,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [@adguard/tsurlfilter]).
 
 ### Security
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [7.0.1] - 2026-11-17
 

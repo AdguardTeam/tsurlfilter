@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Rules with the `$reason` modifier are now accepted and converted like the
-  same rules without it, because DNR has no equivalent. The modifier still
-  requires `$document`, and its value must not be empty.
+  same rules without it, because DNR has no equivalent [tsurlfilter#163].
+  The modifier still requires `$document`, and its value must not be empty.
 - `Rule.applyBadfilters()` applies `$badfilter` rules to a rule and returns the
   narrowed copy, or `null` when a badfilter cancels the rule completely.
   `Rule.withPermittedDomains()` and `Rule.withExcludedDomains()` create copies
@@ -86,6 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   produce an unsupported `regexFilter`.
 
 ### Security
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [2.1.1] - 2026-11-17
 
