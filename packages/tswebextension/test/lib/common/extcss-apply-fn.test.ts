@@ -11,6 +11,10 @@ import {
     vi,
 } from 'vitest';
 
+// Installs the engine the way the background does: the prebuilt script asset
+// goes into the document before the rule strings.
+import '../../../src/lib/common/extcss-engine';
+
 import { EXTCSS_REMOVED_ELEMENTS_KEY } from '../../../src/lib/common/content-script/extcss-removed-elements';
 import { extCssInjectedApply, extCssInjectedDispose } from '../../../src/lib/common/extcss-apply-fn';
 import { EXTCSS_PROTOCOL, type ExtCssProtocol } from '../../../src/lib/common/extcss-protocol';
@@ -36,7 +40,7 @@ const createSerializedApply = (): typeof extCssInjectedApply => {
     return new Function(`return (${String(extCssInjectedApply)});`)() as typeof extCssInjectedApply;
 };
 
-describe('extCssInjectedApply (inlined bundle)', () => {
+describe('extCssInjectedApply (prebuilt engine asset)', () => {
     it('hides a matching :has() element after being called', () => {
         document.body.innerHTML = '<div class="ad"><span class="child">ad</span></div>';
 
@@ -75,8 +79,8 @@ describe('extCssInjectedApply (inlined bundle)', () => {
         // `escapeRegExp`, which contains `$&`. jsdom normalizes `color: red`
         // to `rgb(255, 0, 0)` (parentheses are regex metacharacters that
         // `escapeRegExp` must escape), so this rule only hides the element when
-        // the inlined engine is intact. With the corrupted inliner the
-        // escaped value becomes garbage and the regex no longer matches.
+        // the bundled engine is intact. A corrupted script asset build turns
+        // the escaped value into garbage and the regex no longer matches.
         document.body.innerHTML = '<div class="ad" style="color: red">ad</div>';
 
         createSerializedApply()(
@@ -218,8 +222,28 @@ function stubOneShotThrowingMutationObserver(): void {
     vi.stubGlobal('MutationObserver', OneShotThrowingMutationObserver);
 }
 
+/**
+ * Reinstalls the ExtendedCss engine with `window.MutationObserver` stubbed for
+ * its first construction.
+ *
+ * The engine reads the native observer when its module is evaluated, and the
+ * prebuilt script asset is such a module. A document that loads the asset after
+ * the stub — which is what this helper models — therefore gets an engine whose
+ * first observer construction throws.
+ */
+const installEngineWithOneShotThrowingObserver = async (): Promise<void> => {
+    stubOneShotThrowingMutationObserver();
+
+    try {
+        vi.resetModules();
+        await import('../../../src/lib/common/extcss-engine');
+    } finally {
+        vi.unstubAllGlobals();
+    }
+};
+
 describe('extCssInjectedApply — atomic re-apply', () => {
-    it('restores the previous filtering when the new apply throws', () => {
+    it('restores the previous filtering when the new apply throws', async () => {
         document.body.innerHTML = '<div class="ad"><span class="child">ad</span></div>';
 
         createSerializedApply()(['.ad:has(.child) { display: none !important; }'], false, EXTCSS_PROTOCOL);
@@ -232,17 +256,13 @@ describe('extCssInjectedApply — atomic re-apply', () => {
         expect(w.__adguardExtCss).toBeTruthy();
 
         // Force the next apply to throw deterministically.
-        stubOneShotThrowingMutationObserver();
+        await installEngineWithOneShotThrowingObserver();
 
-        try {
-            expect(() => createSerializedApply()(
-                ['.never-matches { display: none !important; }'],
-                false,
-                EXTCSS_PROTOCOL,
-            )).toThrow('simulated apply failure');
-        } finally {
-            vi.unstubAllGlobals();
-        }
+        expect(() => createSerializedApply()(
+            ['.never-matches { display: none !important; }'],
+            false,
+            EXTCSS_PROTOCOL,
+        )).toThrow('simulated apply failure');
 
         // The failed apply must NOT leave the page unprotected: the previous
         // rule strings are re-applied on a fresh instance.
@@ -252,7 +272,7 @@ describe('extCssInjectedApply — atomic re-apply', () => {
         expect(ad.style.getPropertyPriority('display')).toBe('important');
     });
 
-    it('reverts the failed apply\'s styles before restoring the previous rule set', () => {
+    it('reverts the failed apply\'s styles before restoring the previous rule set', async () => {
         document.body.innerHTML = '<div class="ad">ad</div>';
 
         createSerializedApply()(['.ad { display: none !important; }'], false, EXTCSS_PROTOCOL);
@@ -262,17 +282,13 @@ describe('extCssInjectedApply — atomic re-apply', () => {
 
         // The failing apply matches `.ad` and sets `visibility: hidden` before
         // the observer construction throws.
-        stubOneShotThrowingMutationObserver();
+        await installEngineWithOneShotThrowingObserver();
 
-        try {
-            expect(() => createSerializedApply()(
-                ['.ad { visibility: hidden !important; }'],
-                false,
-                EXTCSS_PROTOCOL,
-            )).toThrow('simulated apply failure');
-        } finally {
-            vi.unstubAllGlobals();
-        }
+        expect(() => createSerializedApply()(
+            ['.ad { visibility: hidden !important; }'],
+            false,
+            EXTCSS_PROTOCOL,
+        )).toThrow('simulated apply failure');
 
         // The failed instance is disposed by the inject source, so its style is
         // reverted instead of becoming the restored instance's `originalStyle`
@@ -442,7 +458,7 @@ describe('extCssInjectedApply — CSS hits stats', () => {
         // retained marked rules are restored. The restore must follow the
         // retained instance's setting and keep the callback: the rules still
         // carry markers.
-        stubOneShotThrowingMutationObserver();
+        await installEngineWithOneShotThrowingObserver();
 
         try {
             expect(() => apply(
@@ -485,7 +501,7 @@ describe('extCssInjectedApply — CSS hits stats', () => {
         ];
         delete retained.collectStats;
 
-        stubOneShotThrowingMutationObserver();
+        await installEngineWithOneShotThrowingObserver();
 
         try {
             expect(() => apply(
@@ -560,6 +576,14 @@ describe('extCssInjectedApply — CSS hits stats', () => {
             instanceKey: '__customExtCss',
             // eslint-disable-next-line no-underscore-dangle -- deliberate test marker key
             removedElementsKey: '__customExtCssRemoved',
+            // eslint-disable-next-line no-underscore-dangle -- deliberate test marker key
+            countedHitsKey: '__customExtCssCountedHits',
+            // The engine asset is installed under the shared key and version:
+            // the custom protocol must keep pointing at it, otherwise nothing
+            // can apply.
+            engineKey: EXTCSS_PROTOCOL.engineKey,
+            engineVersion: EXTCSS_PROTOCOL.engineVersion,
+            applyErrors: EXTCSS_PROTOCOL.applyErrors,
         } as unknown as ExtCssProtocol;
         const customMarkerRule = '.ad:has(.child) { display: none !important; '
             + 'content: \'custommarker1%3B2\' !important; }';
@@ -640,6 +664,96 @@ describe('extCssInjectedApply — CSS hits stats', () => {
         expect(sendMessageSpy).toHaveBeenCalledTimes(1);
     });
 
+    it('does not replay a hit the background declined', async () => {
+        document.body.innerHTML = '<div class="ad"><span class="child">ad</span></div>';
+
+        // The background drops the batch, e.g. because collection is off.
+        sendMessageSpy.mockResolvedValue(false);
+
+        createSerializedApply()([MARKER_RULE], true, EXTCSS_PROTOCOL);
+
+        await new Promise((resolve) => { setTimeout(resolve, 0); });
+        expect(sendMessageSpy).toHaveBeenCalledTimes(1);
+
+        // A later apply that is not an equal-rules no-op builds a new instance
+        // and matches the same element with the same marker rule. The pair is
+        // still counted from the declined batch, so it is not reported again:
+        // collection off means not collected, not deferred.
+        createSerializedApply()(
+            [MARKER_RULE, '.unrelated { display: none !important; }'],
+            true,
+            EXTCSS_PROTOCOL,
+        );
+
+        await new Promise((resolve) => { setTimeout(resolve, 0); });
+        expect(sendMessageSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the dedupe state when a failed restore drops the retained instance', async () => {
+        const engine = window[EXTCSS_PROTOCOL.engineKey];
+        if (!engine) {
+            throw new Error('The engine asset must be installed by the test setup');
+        }
+
+        document.body.innerHTML = '<div class="ad"><span class="child">ad</span></div>';
+
+        const w = window as unknown as Record<string, unknown>;
+        const rulesA = [MARKER_RULE];
+        const rulesB = ['.banner { display: none !important; }'];
+
+        const applySpy = vi.spyOn(engine, 'applyExtendedCss');
+
+        try {
+            createSerializedApply()(rulesA, true, EXTCSS_PROTOCOL);
+
+            await new Promise((resolve) => { setTimeout(resolve, 0); });
+            expect(sendMessageSpy).toHaveBeenCalledTimes(1);
+
+            // The replacement and the restore of the previous rule set both
+            // throw, so the retained instance is dropped.
+            applySpy
+                .mockImplementationOnce(() => {
+                    throw new Error('apply B failed');
+                })
+                .mockImplementationOnce(() => {
+                    throw new Error('restore A failed');
+                });
+
+            expect(() => createSerializedApply()(rulesB, true, EXTCSS_PROTOCOL))
+                .toThrow('apply B failed');
+            expect(w[EXTCSS_PROTOCOL.instanceKey]).toBeUndefined();
+
+            // The per-node dedupe map lives on `window`, so the dead instance
+            // does not take it along: the same element-and-rule pair is not
+            // reported a second time.
+            createSerializedApply()(rulesA, true, EXTCSS_PROTOCOL);
+
+            await new Promise((resolve) => { setTimeout(resolve, 0); });
+            expect(sendMessageSpy).toHaveBeenCalledTimes(1);
+            expect(applySpy).toHaveBeenCalledTimes(4);
+        } finally {
+            applySpy.mockRestore();
+        }
+    });
+
+    it('reports the same pair again in a new session after a disposal', async () => {
+        document.body.innerHTML = '<div class="ad"><span class="child">ad</span></div>';
+
+        createSerializedApply()([MARKER_RULE], true, EXTCSS_PROTOCOL);
+
+        await new Promise((resolve) => { setTimeout(resolve, 0); });
+        expect(sendMessageSpy).toHaveBeenCalledTimes(1);
+
+        // A disposal ends the filtering session and drops the dedupe map, so
+        // the next apply reports the same pair again.
+        extCssInjectedDispose(EXTCSS_PROTOCOL);
+
+        createSerializedApply()([MARKER_RULE], true, EXTCSS_PROTOCOL);
+
+        await new Promise((resolve) => { setTimeout(resolve, 0); });
+        expect(sendMessageSpy).toHaveBeenCalledTimes(2);
+    });
+
     it('reports hits for elements matched after a re-injection', async () => {
         document.body.innerHTML = '<div id="first" class="ad"><span class="child">ad</span></div>';
 
@@ -690,6 +804,74 @@ describe('extCssInjectedApply — CSS hits stats', () => {
     });
 });
 
+describe('extCssInjectedApply — prebuilt engine asset', () => {
+    it('reads the engine installed by the script asset protocol key', () => {
+        const engine = window[EXTCSS_PROTOCOL.engineKey];
+        expect(engine).toBeDefined();
+
+        document.body.innerHTML = '<div class="ad"><span class="child">ad</span></div>';
+
+        createSerializedApply()(['.ad:has(.child) { display: none !important; }'], false, EXTCSS_PROTOCOL);
+
+        const ad = document.querySelector('.ad') as HTMLElement;
+        expect(ad.style.getPropertyValue('display')).toBe('none');
+    });
+
+    it('reports a failure instead of applying when the engine asset was not injected', () => {
+        document.body.innerHTML = '<div class="ad"><span class="child">ad</span></div>';
+        const engine = window[EXTCSS_PROTOCOL.engineKey];
+        delete window[EXTCSS_PROTOCOL.engineKey];
+
+        try {
+            const result = createSerializedApply()(
+                ['.ad:has(.child) { display: none !important; }'],
+                false,
+                EXTCSS_PROTOCOL,
+            );
+
+            expect(result).toEqual({
+                error: EXTCSS_PROTOCOL.applyErrors.engineNotLoaded,
+                message: expect.stringContaining('ExtendedCss engine is not loaded'),
+            });
+
+            const ad = document.querySelector('.ad') as HTMLElement;
+            expect(ad.style.getPropertyValue('display')).toBe('');
+        } finally {
+            window[EXTCSS_PROTOCOL.engineKey] = engine;
+        }
+    });
+
+    it('reports a failure instead of applying when the engine asset has another version', () => {
+        document.body.innerHTML = '<div class="ad"><span class="child">ad</span></div>';
+        const engine = window[EXTCSS_PROTOCOL.engineKey];
+
+        if (!engine) {
+            throw new Error('The test setup must install the engine asset');
+        }
+
+        // A stale copy of the asset, e.g. one shipped by an older package.
+        window[EXTCSS_PROTOCOL.engineKey] = { ...engine, version: '0.0.0-other' };
+
+        try {
+            const result = createSerializedApply()(
+                ['.ad:has(.child) { display: none !important; }'],
+                false,
+                EXTCSS_PROTOCOL,
+            );
+
+            expect(result).toEqual({
+                error: EXTCSS_PROTOCOL.applyErrors.engineVersionMismatch,
+                message: expect.stringContaining('ExtendedCss engine version mismatch'),
+            });
+
+            const ad = document.querySelector('.ad') as HTMLElement;
+            expect(ad.style.getPropertyValue('display')).toBe('');
+        } finally {
+            window[EXTCSS_PROTOCOL.engineKey] = engine;
+        }
+    });
+});
+
 describe('extCssInjectedDispose', () => {
     it('disposes the retained instance and reverts its styles', () => {
         document.body.innerHTML = '<div class="ad">ad</div>';
@@ -715,16 +897,158 @@ describe('extCssInjectedDispose', () => {
         expect(() => extCssInjectedDispose(EXTCSS_PROTOCOL)).not.toThrow();
     });
 
-    it('clears the key even when the retained dispose throws', () => {
+    it('applies for real after a failed disposal of the same rules', () => {
+        const rules = ['.ad { display: none !important; }'];
+
+        document.body.innerHTML = '<div class="ad">ad</div>';
+        createSerializedApply()(rules, false, EXTCSS_PROTOCOL);
+
+        const w = window as unknown as Record<string, unknown>;
+        const retained = w[EXTCSS_PROTOCOL.instanceKey] as {
+            dispose: () => void;
+            cssRules?: string[];
+        };
+        const realDispose = Object.getPrototypeOf(retained).dispose as () => void;
+
+        // `dispose()` disconnects observation before it reverts the styles, so
+        // a disposal can tear the instance down and still throw.
+        const disposeSpy = vi.spyOn(retained, 'dispose').mockImplementationOnce(() => {
+            realDispose.call(retained);
+            throw new Error('dispose failed');
+        });
+
+        try {
+            expect(() => extCssInjectedDispose(EXTCSS_PROTOCOL)).toThrow('dispose failed');
+
+            // The instance is not trustworthy any more, so its rule metadata is
+            // gone and the key is kept for a later disposal.
+            expect(retained.cssRules).toBeUndefined();
+            expect(w[EXTCSS_PROTOCOL.instanceKey]).toBe(retained);
+
+            // A request for the same rules applies for real instead of taking
+            // the equal-rules no-op on rules that are not in the page.
+            expect(createSerializedApply()(rules, false, EXTCSS_PROTOCOL)).toBe(true);
+            // The failed disposal, then the disposable instance again before
+            // the real apply.
+            expect(disposeSpy).toHaveBeenCalledTimes(2);
+        } finally {
+            disposeSpy.mockRestore();
+        }
+    });
+
+    it('keeps the retained instance when its dispose throws', () => {
         const dispose = vi.fn(() => {
             throw new Error('dispose failed');
         });
         const w = window as unknown as Record<string, unknown>;
-        w[EXTCSS_PROTOCOL.instanceKey] = { dispose };
+        const retained = { dispose };
+        w[EXTCSS_PROTOCOL.instanceKey] = retained;
 
-        expect(() => extCssInjectedDispose(EXTCSS_PROTOCOL)).not.toThrow();
+        // A throwing dispose leaves the old styles and observer active, so the
+        // error escapes and the key stays set: the background reports a failed
+        // disposal and a later one retries the same instance.
+        expect(() => extCssInjectedDispose(EXTCSS_PROTOCOL)).toThrow('dispose failed');
 
         expect(dispose).toHaveBeenCalledTimes(1);
-        expect(w[EXTCSS_PROTOCOL.instanceKey]).toBeNull();
+        expect(w[EXTCSS_PROTOCOL.instanceKey]).toBe(retained);
+    });
+});
+
+describe('extCssInjectedApply — replacement disposal failure', () => {
+    it('does not apply a replacement when the previous disposal throws', () => {
+        const engine = window[EXTCSS_PROTOCOL.engineKey];
+        if (!engine) {
+            throw new Error('The engine asset must be installed by the test setup');
+        }
+
+        const rulesA = ['.a { display: none !important; }'];
+        const rulesB = ['.b { display: none !important; }'];
+        const w = window as unknown as Record<string, unknown>;
+
+        document.body.innerHTML = '<div class="a"></div><div class="b"></div>';
+
+        createSerializedApply()(rulesA, false, EXTCSS_PROTOCOL);
+
+        const retained = w[EXTCSS_PROTOCOL.instanceKey] as {
+            dispose: () => void;
+            cssRules?: string[];
+        };
+        expect(retained).toBeTruthy();
+
+        const applySpy = vi.spyOn(engine, 'applyExtendedCss');
+        const disposeSpy = vi.spyOn(retained, 'dispose').mockImplementation(() => {
+            throw new Error('previous dispose failed');
+        });
+
+        try {
+            expect(() => createSerializedApply()(rulesB, false, EXTCSS_PROTOCOL))
+                .toThrow('previous dispose failed');
+
+            // The replacement is aborted before the new rules are applied, and
+            // the old instance stays reachable for another disposal.
+            expect(applySpy).not.toHaveBeenCalled();
+            expect(w[EXTCSS_PROTOCOL.instanceKey]).toBe(retained);
+            // Its rule metadata is dropped, so the instance cannot authorize
+            // the equal-rules no-op later.
+            expect(retained.cssRules).toBeUndefined();
+
+            // Once the disposal works again, the same rules apply for real.
+            disposeSpy.mockRestore();
+            expect(createSerializedApply()(rulesA, false, EXTCSS_PROTOCOL)).toBe(true);
+            expect(applySpy).toHaveBeenCalledTimes(1);
+        } finally {
+            applySpy.mockRestore();
+            disposeSpy.mockRestore();
+        }
+    });
+});
+
+describe('extCssInjectedApply — restore failure', () => {
+    it('drops the retained rule set when the restore also throws', () => {
+        const engine = window[EXTCSS_PROTOCOL.engineKey];
+        if (!engine) {
+            throw new Error('The engine asset must be installed by the test setup');
+        }
+
+        const instanceA = { dispose: vi.fn() };
+        const rulesA = ['.a { display: none !important; }'];
+        const rulesB = ['.b { display: none !important; }'];
+        const w = window as unknown as Record<string, unknown>;
+
+        // The stubbed engine succeeds by default, fails the replacement and
+        // fails the restore of the previous rule set.
+        const applySpy = vi.spyOn(engine, 'applyExtendedCss')
+            .mockImplementation(() => instanceA as never);
+
+        try {
+            expect(createSerializedApply()(rulesA, false, EXTCSS_PROTOCOL)).toBe(true);
+            expect(w[EXTCSS_PROTOCOL.instanceKey]).toBe(instanceA);
+
+            applySpy
+                .mockImplementationOnce(() => {
+                    throw new Error('apply B failed');
+                })
+                .mockImplementationOnce(() => {
+                    throw new Error('restore A failed');
+                });
+
+            expect(() => createSerializedApply()(rulesB, false, EXTCSS_PROTOCOL))
+                .toThrow('apply B failed');
+
+            // The retained object still named rule set A, but its instance is
+            // gone and the restore failed, so the key and its metadata must be
+            // dropped.
+            expect(w[EXTCSS_PROTOCOL.instanceKey]).toBeUndefined();
+
+            // A later request for the same rule set applies for real instead of
+            // taking the equal-rules no-op on rules that are not in the page.
+            expect(createSerializedApply()(rulesA, false, EXTCSS_PROTOCOL)).toBe(true);
+
+            expect(applySpy).toHaveBeenCalledTimes(4);
+            expect(applySpy).toHaveBeenLastCalledWith(rulesA);
+            expect(w[EXTCSS_PROTOCOL.instanceKey]).toBe(instanceA);
+        } finally {
+            applySpy.mockRestore();
+        }
     });
 });

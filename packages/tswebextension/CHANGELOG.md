@@ -31,8 +31,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   serializes the shared payload into a `tabs.executeScript` code string, and
   in MV3 the background injects them after a document commits, without
   blocking startup on the injection.
+- **BREAKING:** ExtendedCSS is now applied from the prebuilt
+  `dist/extcss-inject.js` asset (the new `./extcss-inject` entry point): the
+  background injects this file into a frame before it passes the matching
+  rule strings. Copy the file into the extension and point the new required
+  `settings.extCssScriptUrl` option to it, otherwise ExtendedCSS rules do not
+  apply. The asset must come from the same package version: a stale asset is
+  logged as an error instead of running an older engine.
+  Because the option is required, a configuration persisted by a previous
+  version no longer parses, so merge the stored settings with the new
+  defaults on upgrade.
 - MV2 `:contains()` now uses the `init()` snapshot of the native
   `textContent` getter, matching MV3.
+- A cosmetic injection whose frame context is gone is no longer retried, so a
+  closed tab or a replaced document does not repeat it up to a hundred times.
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 - Updated [@adguard/assistant] to `v4.4.17`.
@@ -43,6 +55,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- ExtendedCss CSS hits are no longer reported twice after a failed apply
+  dropped the retained instance: the per-node dedupe state is kept per
+  document and cleared only when the document's filtering session ends.
+- An ExtendedCss apply or disposal that threw in the page is no longer
+  recorded as completed: the injected functions return an explicit success
+  sentinel, and the background accepts only that value, so a missing result
+  (`executeScript` resolves with `null` after an in-page exception) is
+  reported as a failure. A replacement is aborted when disposing the previous
+  instance throws, a failed disposal or replacement drops the retained rule
+  set and the applied record so a later request applies or disposes again
+  instead of taking the equal-rules no-op, and a cleanup failure after a
+  partial apply is reported together with the apply error.
 - In MV3, ad slots could stay hidden forever on pages that Chrome loaded via
   prerendering while the site was disabled from filtering. Cosmetic and cookie
   rules for such documents are now matched by the document's own URL instead

@@ -11,22 +11,24 @@ content scripts and a CLI for build-time tasks.
 
 ## Technical Context
 
-- **Language/Version**: TypeScript (ESM-only output), Node.js (see the root
-  `engines.node`)
+- **Language/Version**: TypeScript (ESM output plus one minified IIFE script
+  asset), Node.js (see the root `engines.node`)
 - **Primary Dependencies**: `@adguard/tsurlfilter` (blocking engine),
   `@adguard/dnr-converter` (DNR rule conversion), `@adguard/agtree` (rule
   parsing), `@adguard/logger` (logging), `@adguard/scriptlets`,
   `@adguard/assistant`, `@adguard/extended-css`, `webextension-polyfill`,
   `zod` (schema validation), `lodash-es`, `lru-cache`, `idb` (IndexedDB
   wrapper), `superjson`, `bowser`, `tldts`
-- **Build Toolchain**: Rollup (with `@rollup/plugin-swc`), `rollup-plugin-dts`
+- **Build Toolchain**: Rollup (with `@rollup/plugin-swc`, and
+  `@rollup/plugin-terser` for the IIFE asset), `rollup-plugin-dts`
   (type bundling), `tsc` + custom `transform-dts.ts`
 - **Testing**: Vitest (multi-project config: `mv2`, `mv3`, `common`,
   `browser`, `canvas-native`), with `@vitest/coverage-v8`, `fake-indexeddb`,
   `sinon-chrome` and `@vitest/browser-playwright`
 - **Linting**: ESLint (airbnb-typescript base), `eslint-plugin-jsdoc`,
   `@vitest/eslint-plugin`
-- **Output Format**: ESM bundles + content scripts, type declarations
+- **Output Format**: ESM bundles + content scripts + one minified IIFE asset
+  (`dist/extcss-inject.js`, listed in `sideEffects`), type declarations
   (`dist/types/`)
 - **Target Platform**: Browser extensions (MV2 and MV3)
 - **Project Type**: Package inside the `tsurlfilter` pnpm monorepo
@@ -148,15 +150,16 @@ You MUST follow the following rules for EVERY task that you perform:
    `common/` to avoid duplication.
 
 3. **Multiple export paths.** The package exposes subpath exports for MV2,
-   MV3, content scripts, CLI, assistant inject, CSS hits counter, and filters
-   storage. New public API MUST be exported through the appropriate barrel.
+   MV3, content scripts, CLI, assistant inject, ExtendedCss inject asset, CSS
+   hits counter, and filters storage. New public API MUST be exported through
+   the appropriate barrel.
 
    **Rationale**: Consumers import only what they need; content scripts are
    side-effectful and must be separate entry points.
 
 4. **Content scripts are side-effectful.** Files like `content-script.js`,
-   `assistant-inject.js`, and `gpc.mv3.js` are marked as `sideEffects` in
-   `package.json` and execute on injection.
+   `assistant-inject.js`, `extcss-inject.js`, and `gpc.mv3.js` are marked as
+   `sideEffects` in `package.json` and execute on injection.
 
    **Rationale**: These scripts run in the page context and must not be
    tree-shaken.

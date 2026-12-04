@@ -395,9 +395,16 @@ export class MessagesApi {
             return false;
         }
 
-        // The marked ExtendedCss rules stay in the page after collection is
-        // disabled: the injected function has no pause channel, so it keeps
-        // reporting. Drop its hits here instead of publishing them.
+        /**
+         * The marked ExtendedCss rules stay in the page after collection is
+         * disabled: the injected function has no pause channel, so it keeps
+         * reporting. Drop its hits here instead of publishing them.
+         *
+         * A hit dropped here stays counted in the page payload: the injected
+         * function already marked the element-and-rule pair, so it is not
+         * replayed when collection is enabled later. Collection off means not
+         * collected.
+         */
         const collectStats = appContext.configuration?.settings.collectStats;
         if (collectStats === false) {
             return false;

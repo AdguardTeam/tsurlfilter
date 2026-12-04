@@ -7,9 +7,10 @@ import {
     vi,
 } from 'vitest';
 
-import { EXTCSS_PROTOCOL } from '../../../../src/lib/common/extcss-protocol';
+import { EXTCSS_PROTOCOL, type ExtCssApplyResult } from '../../../../src/lib/common/extcss-protocol';
 import { logger } from '../../../../src/lib/common/utils/logger';
 import { tabsApi } from '../../../../src/lib/mv2/background/api';
+import { appContext } from '../../../../src/lib/mv2/background/app-context';
 import { CosmeticApi } from '../../../../src/lib/mv2/background/cosmetic-api';
 import { serializeExtCssDisposeForCode, serializeExtCssForCode } from '../../../../src/lib/mv2/background/extcss-code';
 import { FrameMV2, type PreparedCosmeticResultMV2 } from '../../../../src/lib/mv2/background/tabs/frame';
@@ -23,7 +24,13 @@ vi.mock('../../../../src/lib/mv2/background/api', () => ({
 }));
 
 vi.mock('../../../../src/lib/mv2/background/app-context', () => ({
-    appContext: {},
+    appContext: {
+        configuration: {
+            settings: {
+                extCssScriptUrl: 'extcss-inject.js',
+            },
+        },
+    },
 }));
 
 vi.mock('../../../../src/lib/mv2/background/services/local-script-rules-service', () => ({
@@ -91,7 +98,8 @@ describe('CosmeticApi.applyExtCss', () => {
     beforeEach(() => {
         vi.restoreAllMocks();
         vi.mocked(tabsApi.getFrameContext).mockReset();
-        vi.spyOn(TabsApi, 'injectScript').mockResolvedValue();
+        vi.spyOn(TabsApi, 'injectScript').mockResolvedValue(true);
+        vi.spyOn(TabsApi, 'injectScriptFile').mockResolvedValue();
     });
 
     afterEach(() => {
@@ -111,6 +119,46 @@ describe('CosmeticApi.applyExtCss', () => {
             0,
             serializeExtCssForCode(rules, false, EXTCSS_PROTOCOL),
         );
+    });
+
+    it('injects the prebuilt engine script before the serialized apply code', async () => {
+        const rules = ['.ad:has(.child) { display: none !important; }'];
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue(makeFrameContext(makePrepared(rules)));
+
+        await CosmeticApi.applyExtCss(1, 0);
+
+        expect(TabsApi.injectScriptFile).toHaveBeenCalledTimes(1);
+        expect(TabsApi.injectScriptFile).toHaveBeenCalledWith(1, 0, 'extcss-inject.js');
+        // The engine has to be installed before the rules are applied.
+        expect(vi.mocked(TabsApi.injectScriptFile).mock.invocationCallOrder[0])
+            .toBeLessThan(vi.mocked(TabsApi.injectScript).mock.invocationCallOrder[0]);
+    });
+
+    it('does not inject the engine script when disposing', async () => {
+        vi.mocked(tabsApi.getFrameContext)
+            .mockReturnValue(makeFrameContext(makePrepared(null)));
+
+        await CosmeticApi.applyExtCss(1, 0);
+
+        expect(TabsApi.injectScriptFile).not.toHaveBeenCalled();
+    });
+
+    it('does not inject the rules when the engine script url is not configured', async () => {
+        const rules = ['.ad:has(.child) { display: none !important; }'];
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue(makeFrameContext(makePrepared(rules)));
+        const { configuration } = appContext;
+        appContext.configuration = undefined;
+        const errorSpy = vi.spyOn(logger, 'error');
+
+        try {
+            await CosmeticApi.applyExtCss(1, 0);
+
+            expect(TabsApi.injectScriptFile).not.toHaveBeenCalled();
+            expect(TabsApi.injectScript).not.toHaveBeenCalled();
+            expect(errorSpy).toHaveBeenCalledTimes(1);
+        } finally {
+            appContext.configuration = configuration;
+        }
     });
 
     it('forwards areHitsStatsCollected to the serializer', async () => {
@@ -303,8 +351,8 @@ describe('CosmeticApi.applyExtCss', () => {
         const replacement = makeFrameContext(makePrepared(rules));
         vi.mocked(tabsApi.getFrameContext).mockReturnValue(original);
 
-        let resolveFirst!: () => void;
-        vi.mocked(TabsApi.injectScript).mockImplementationOnce(() => new Promise<void>((resolve) => {
+        let resolveFirst!: (result: boolean) => void;
+        vi.mocked(TabsApi.injectScript).mockImplementationOnce(() => new Promise<boolean>((resolve) => {
             resolveFirst = resolve;
         }));
 
@@ -321,7 +369,7 @@ describe('CosmeticApi.applyExtCss', () => {
 
         // The frame context is replaced while the first payload is in flight.
         vi.mocked(tabsApi.getFrameContext).mockReturnValue(replacement);
-        resolveFirst();
+        resolveFirst(true);
 
         await first;
         const isSecondApplied = await second;
@@ -334,25 +382,57 @@ describe('CosmeticApi.applyExtCss', () => {
         expect(replacement.extCssAppliedData).toBeUndefined();
     });
 
+    it('does not inject the code when the document changed while the asset was injected', async () => {
+        const rules = ['.ad:has(.child) { display: none !important; }'];
+        const frameContext = makeFrameContext(makePrepared(rules));
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
+
+        let resolveAsset!: () => void;
+        vi.mocked(TabsApi.injectScriptFile).mockImplementation(() => new Promise<void>((resolve) => {
+            resolveAsset = resolve;
+        }));
+
+        const injection = CosmeticApi.applyExtCss(1, 0);
+
+        await vi.waitFor(() => {
+            expect(TabsApi.injectScriptFile).toHaveBeenCalledTimes(1);
+        });
+
+        // A same-URL commit keeps the context and bumps the document version.
+        frameContext.extCssDocumentVersion += 1;
+
+        resolveAsset();
+        await injection;
+
+        // The too-late code string would have replaced the new document's
+        // rules, so it is not injected at all.
+        expect(TabsApi.injectScript).not.toHaveBeenCalled();
+        expect(frameContext.extCssAppliedData).toBeUndefined();
+    });
+
     it('does not mark a document that was committed during the injection', async () => {
         const rules = ['.ad:has(.child) { display: none !important; }'];
         const frameContext = makeFrameContext(makePrepared(rules));
         vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
 
-        let resolveInjection!: () => void;
-        vi.mocked(TabsApi.injectScript).mockImplementation(() => new Promise<void>((resolve) => {
+        let resolveInjection!: (result: boolean) => void;
+        vi.mocked(TabsApi.injectScript).mockImplementation(() => new Promise<boolean>((resolve) => {
             resolveInjection = resolve;
         }));
 
         const injection = CosmeticApi.applyExtCss(1, 0);
 
-        await flushOperations();
+        // The engine asset is injected before the code string, so the code
+        // call happens in a microtask and the injection is still in flight.
+        await vi.waitFor(() => {
+            expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
+        });
 
         // A same-URL commit keeps the context and bumps the document version.
         frameContext.extCssDocumentVersion += 1;
         frameContext.extCssAppliedData = undefined;
 
-        resolveInjection();
+        resolveInjection(true);
         await injection;
 
         expect(frameContext.extCssAppliedData).toBeUndefined();
@@ -363,8 +443,8 @@ describe('CosmeticApi.applyExtCss', () => {
         const frameContext = makeFrameContext(makePrepared(rules));
         vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
 
-        let resolveInjection!: () => void;
-        vi.mocked(TabsApi.injectScript).mockImplementation(() => new Promise<void>((resolve) => {
+        let resolveInjection!: (result: boolean) => void;
+        vi.mocked(TabsApi.injectScript).mockImplementation(() => new Promise<boolean>((resolve) => {
             resolveInjection = resolve;
         }));
 
@@ -374,7 +454,7 @@ describe('CosmeticApi.applyExtCss', () => {
 
         expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
 
-        resolveInjection();
+        resolveInjection(true);
         await injection;
 
         expect(frameContext.extCssAppliedData).toEqual(rules);
@@ -385,9 +465,90 @@ describe('CosmeticApi.applyExtCss', () => {
         const frameContext = makeFrameContext(makePrepared(rules));
         vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
 
-        await CosmeticApi.applyExtCss(1, 0);
+        // The apply code returns the success sentinel.
+        vi.mocked(TabsApi.injectScript).mockResolvedValue(true);
 
+        const isApplied = await CosmeticApi.applyExtCss(1, 0);
+
+        expect(isApplied).toBe(true);
         expect(frameContext.extCssAppliedData).toEqual(rules);
+    });
+
+    it('does not record the applied rule set when the code resolves without the success sentinel', async () => {
+        vi.useFakeTimers();
+
+        try {
+            const rules = ['.ad:has(.child) { display: none !important; }'];
+            const frameContext = makeFrameContext(makePrepared(rules));
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
+
+            // Chromium resolves the code injection after an in-page exception
+            // with no value, which must not pass as an applied rule set.
+            vi.mocked(TabsApi.injectScript).mockResolvedValue(undefined);
+
+            const injection = CosmeticApi.applyExtCss(1, 0);
+            await vi.runAllTimersAsync();
+            const isApplied = await injection;
+
+            expect(isApplied).toBe(false);
+            expect(frameContext.extCssAppliedData).toBeUndefined();
+            // The operation left the queue and released its marker.
+            expect(frameContext.extCssInjectionChain).toBeUndefined();
+            expect(frameContext.extCssInjectionMarker).toBeUndefined();
+
+            // A later call is not blocked by the failed operation.
+            vi.mocked(TabsApi.injectScript).mockResolvedValue(true);
+
+            const isAppliedLater = await CosmeticApi.applyExtCss(1, 0);
+
+            expect(isAppliedLater).toBe(true);
+            expect(frameContext.extCssAppliedData).toEqual(rules);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('clears the applied record when the replacement fails and applies again later', async () => {
+        vi.useFakeTimers();
+
+        try {
+            const firstRules = ['.ad:has(.child) { display: none !important; }'];
+            const secondRules = ['.banner:has(.close) { display: none !important; }'];
+            const frameContext = makeFrameContext(makePrepared(firstRules));
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
+
+            await CosmeticApi.applyExtCss(1, 0);
+            expect(frameContext.extCssAppliedData).toEqual(firstRules);
+
+            // The replacement throws in the page, and so does the restore of
+            // the previous rule set, so the document may hold no rule set.
+            frameContext.preparedCosmeticResult = makePrepared(secondRules);
+            const injectionsBefore = vi.mocked(TabsApi.injectScript).mock.calls.length;
+            vi.mocked(TabsApi.injectScript).mockResolvedValue(undefined);
+
+            const injection = CosmeticApi.applyExtCss(1, 0);
+            await vi.runAllTimersAsync();
+            const isApplied = await injection;
+
+            expect(isApplied).toBe(false);
+            // The record must not keep claiming the previous rule set.
+            expect(frameContext.extCssAppliedData).toBeUndefined();
+            expect(frameContext.extCssHitsMarkersApplied).toBe(false);
+            expect(frameContext.extCssInstanceMayExist).toBe(true);
+
+            // A later request for the first rule set injects again instead of
+            // trusting the stale record.
+            vi.mocked(TabsApi.injectScript).mockResolvedValue(true);
+            frameContext.preparedCosmeticResult = makePrepared(firstRules);
+
+            const isAppliedLater = await CosmeticApi.applyExtCss(1, 0);
+
+            expect(isAppliedLater).toBe(true);
+            expect(vi.mocked(TabsApi.injectScript).mock.calls.length).toBeGreaterThan(injectionsBefore);
+            expect(frameContext.extCssAppliedData).toEqual(firstRules);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('re-injects when the stored rule set changes', async () => {
@@ -423,7 +584,7 @@ describe('CosmeticApi.applyExtCss', () => {
         vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
         vi.mocked(TabsApi.injectScript)
             .mockRejectedValueOnce(new Error('Missing host permission'))
-            .mockResolvedValueOnce();
+            .mockResolvedValueOnce(true);
 
         const injection = CosmeticApi.applyExtCss(1, 0);
 
@@ -439,6 +600,109 @@ describe('CosmeticApi.applyExtCss', () => {
         expect(frameContext.extCssAppliedData).toEqual(rules);
     });
 
+    it('does not retry when the frame context is gone', async () => {
+        vi.useFakeTimers();
+        const rules = ['.ad:has(.child) { display: none !important; }'];
+        const frameContext = makeFrameContext(makePrepared(rules));
+        let currentContext: FrameMV2 | undefined = frameContext;
+        vi.mocked(tabsApi.getFrameContext).mockImplementation(() => currentContext);
+        vi.mocked(TabsApi.injectScript).mockImplementation(async () => {
+            // The document the payload belongs to is gone when the call fails.
+            currentContext = undefined;
+            throw new Error('The frame was removed');
+        });
+
+        await CosmeticApi.applyExtCss(1, 0);
+
+        expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
+        // Nothing can apply these rules any more, so the marker is released.
+        expect(frameContext.extCssInjectionMarker).toBeUndefined();
+
+        await vi.advanceTimersByTimeAsync(10);
+
+        expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not retry a resolved engine guard failure and logs it as an error', async () => {
+        vi.useFakeTimers();
+        const rules = ['.ad:has(.child) { display: none !important; }'];
+        const frameContext = makeFrameContext(makePrepared(rules));
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
+        vi.mocked(TabsApi.injectScript).mockResolvedValueOnce({
+            error: 'engine-not-loaded' as ExtCssApplyResult['error'],
+            message: 'ExtendedCss engine is not loaded',
+        });
+        const errorSpy = vi.spyOn(logger, 'error');
+
+        const injection = CosmeticApi.applyExtCss(1, 0);
+
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
+        expect(frameContext.extCssAppliedData).toBeUndefined();
+        // No retry is pending, so a later event may try again.
+        expect(frameContext.extCssInjectionMarker).toBeUndefined();
+        expect(errorSpy).toHaveBeenCalledWith(
+            expect.stringContaining('engine-not-loaded'),
+        );
+
+        // Another attempt cannot install the missing asset.
+        await vi.advanceTimersByTimeAsync(10);
+        await injection;
+
+        expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a failed apply when the engine script url is empty', async () => {
+        const rules = ['.ad:has(.child) { display: none !important; }'];
+        const frameContext = makeFrameContext(makePrepared(rules));
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
+        const { configuration } = appContext;
+        if (!configuration) {
+            throw new Error('The test configuration must be set');
+        }
+        const { extCssScriptUrl } = configuration.settings;
+        configuration.settings.extCssScriptUrl = '';
+        const errorSpy = vi.spyOn(logger, 'error');
+
+        try {
+            const isApplied = await CosmeticApi.applyExtCss(1, 0);
+
+            // Without the asset the rules cannot be applied, so the operation
+            // reports a failure instead of running the payload.
+            expect(isApplied).toBe(false);
+            expect(TabsApi.injectScriptFile).not.toHaveBeenCalled();
+            expect(TabsApi.injectScript).not.toHaveBeenCalled();
+            expect(errorSpy).toHaveBeenCalledTimes(1);
+        } finally {
+            configuration.settings.extCssScriptUrl = extCssScriptUrl;
+        }
+    });
+
+    it('reports a failed apply when the code injection throws after the asset was injected', async () => {
+        vi.useFakeTimers();
+
+        try {
+            const rules = ['.ad:has(.child) { display: none !important; }'];
+            const frameContext = makeFrameContext(makePrepared(rules));
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
+            vi.mocked(TabsApi.injectScript).mockRejectedValue(
+                new Error('Cannot access contents of the page'),
+            );
+
+            const injection = CosmeticApi.applyExtCss(1, 0);
+            await vi.runAllTimersAsync();
+            const isApplied = await injection;
+
+            // The asset was injected, but the apply never reached the page.
+            expect(isApplied).toBe(false);
+            expect(TabsApi.injectScriptFile).toHaveBeenCalled();
+            expect(frameContext.extCssAppliedData).toBeUndefined();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('keeps the in-flight marker while a retry is pending', async () => {
         vi.useFakeTimers();
 
@@ -449,7 +713,7 @@ describe('CosmeticApi.applyExtCss', () => {
             vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
             vi.mocked(TabsApi.injectScript)
                 .mockRejectedValueOnce(new Error('Missing host permission'))
-                .mockResolvedValue();
+                .mockResolvedValue(true);
 
             const injection = CosmeticApi.applyExtCss(1, 0);
 
@@ -481,19 +745,23 @@ describe('CosmeticApi.applyExtCss', () => {
         ));
         vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
 
-        let resolveFirst!: () => void;
-        let resolveSecond!: () => void;
+        let resolveFirst!: (result: boolean) => void;
+        let resolveSecond!: (result: boolean) => void;
         vi.mocked(TabsApi.injectScript)
-            .mockImplementationOnce(() => new Promise<void>((resolve) => {
+            .mockImplementationOnce(() => new Promise<boolean>((resolve) => {
                 resolveFirst = resolve;
             }))
-            .mockImplementationOnce(() => new Promise<void>((resolve) => {
+            .mockImplementationOnce(() => new Promise<boolean>((resolve) => {
                 resolveSecond = resolve;
             }));
 
         const first = CosmeticApi.applyExtCss(1, 0);
 
-        await flushOperations();
+        // Wait until the code-string injection of the first call is in flight:
+        // it runs after the engine asset call, in a microtask.
+        await vi.waitFor(() => {
+            expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
+        });
 
         // A same-URL commit keeps the context and bumps the document version,
         // so the commit handler starts its own injection for the new document.
@@ -501,18 +769,18 @@ describe('CosmeticApi.applyExtCss', () => {
 
         const second = CosmeticApi.applyExtCss(1, 0);
 
-        await flushOperations();
+        await vi.waitFor(() => {
+            expect(TabsApi.injectScript).toHaveBeenCalledTimes(2);
+        });
 
-        expect(TabsApi.injectScript).toHaveBeenCalledTimes(2);
-
-        resolveFirst();
+        resolveFirst(true);
         await first;
 
         // The first injection belongs to the previous document, so it must not
         // release the marker of the second one.
         expect(frameContext.extCssInjectionMarker).toBeDefined();
 
-        resolveSecond();
+        resolveSecond(true);
         await second;
 
         expect(frameContext.extCssInjectionMarker).toBeUndefined();
@@ -545,10 +813,10 @@ describe('CosmeticApi.applyExtCss', () => {
         const frameContext = makeFrameContext(makePrepared(rules));
         vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
 
-        let resolveSecond!: () => void;
+        let resolveSecond!: (result: boolean) => void;
         vi.mocked(TabsApi.injectScript)
             .mockRejectedValueOnce(new Error('Missing host permission'))
-            .mockImplementationOnce(() => new Promise<void>((resolve) => {
+            .mockImplementationOnce(() => new Promise<boolean>((resolve) => {
                 resolveSecond = resolve;
             }));
 
@@ -571,33 +839,130 @@ describe('CosmeticApi.applyExtCss', () => {
         expect(TabsApi.injectScript).toHaveBeenCalledTimes(2);
         expect(frameContext.extCssInjectionMarker).toBe(1);
 
-        resolveSecond();
+        resolveSecond(true);
         await second;
         await first;
 
         expect(frameContext.extCssInjectionMarker).toBeUndefined();
     });
 
-    it('attempts the disposal once and records it even when it fails', async () => {
+    it('does not record a failed disposal and does not retry it within the event', async () => {
         vi.useFakeTimers();
+
+        try {
+            const frameContext = makeFrameContext(makePrepared(null), false, true);
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
+            vi.mocked(TabsApi.injectScript).mockRejectedValue(new Error('Missing host permission'));
+
+            const isDisposed = await CosmeticApi.applyExtCss(1, 0);
+
+            expect(isDisposed).toBe(false);
+            expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
+
+            await vi.advanceTimersByTimeAsync(20);
+
+            // The disposal keeps its one-attempt-per-event policy: no retry is
+            // armed, and the failed attempt is not recorded as a disposal.
+            expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
+            expect(frameContext.extCssInjectionMarker).toBeUndefined();
+            expect(frameContext.extCssDisposedDocumentVersion).toBeUndefined();
+            expect(frameContext.extCssInstanceMayExist).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('does not record the disposed document when the disposal returns no sentinel', async () => {
         const frameContext = makeFrameContext(makePrepared(null), false, true);
         vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
-        vi.mocked(TabsApi.injectScript).mockRejectedValue(new Error('Missing host permission'));
+        // Chromium resolves the code injection with no value when the in-page
+        // disposal throws.
+        vi.mocked(TabsApi.injectScript).mockResolvedValue(undefined);
 
-        await CosmeticApi.applyExtCss(1, 0);
+        const isDisposed = await CosmeticApi.applyExtCss(1, 0);
 
-        expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
+        expect(isDisposed).toBe(false);
+        expect(frameContext.extCssDisposedDocumentVersion).toBeUndefined();
 
-        await vi.advanceTimersByTimeAsync(20);
+        // A later event disposes again, and a successful attempt is recorded.
+        vi.mocked(TabsApi.injectScript).mockResolvedValue(true);
 
-        // The dispose has no retry, so a failed attempt cannot arm a second
-        // chain, and the document is recorded as disposed all the same.
-        expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
-        expect(frameContext.extCssInjectionMarker).toBeUndefined();
+        const isDisposedLater = await CosmeticApi.applyExtCss(1, 0);
+
+        expect(isDisposedLater).toBe(true);
+        expect(TabsApi.injectScript).toHaveBeenCalledTimes(2);
         expect(frameContext.extCssDisposedDocumentVersion).toBe(0);
     });
 
-    it('does not dispose again from a later event after a failed attempt', async () => {
+    it('does not trust the applied rule set after a failed disposal', async () => {
+        const rules = ['.ad:has(.child) { display: none !important; }'];
+        const frameContext = makeFrameContext(makePrepared(rules));
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
+
+        await CosmeticApi.applyExtCss(1, 0);
+        expect(frameContext.extCssAppliedData).toEqual(rules);
+
+        // The rule set becomes empty and the disposal throws in the page.
+        frameContext.preparedCosmeticResult = makePrepared(null);
+        vi.mocked(TabsApi.injectScript).mockResolvedValue(undefined);
+
+        expect(await CosmeticApi.applyExtCss(1, 0)).toBe(false);
+
+        // The instance may be torn down, so its rule set cannot authorize the
+        // equal-rules no-op, and the context keeps signaling that an instance
+        // may be present.
+        expect(frameContext.extCssAppliedData).toBeUndefined();
+        expect(frameContext.extCssInstanceMayExist).toBe(true);
+
+        // The same rules arrive again and are applied for real.
+        vi.mocked(TabsApi.injectScript).mockResolvedValue(true);
+        frameContext.preparedCosmeticResult = makePrepared(rules);
+        const callsBefore = vi.mocked(TabsApi.injectScript).mock.calls.length;
+
+        expect(await CosmeticApi.applyExtCss(1, 0)).toBe(true);
+        expect(vi.mocked(TabsApi.injectScript).mock.calls.length).toBeGreaterThan(callsBefore);
+        expect(frameContext.extCssAppliedData).toEqual(rules);
+    });
+
+    it('disposes again after a failed replacement that followed a disposal', async () => {
+        vi.useFakeTimers();
+
+        try {
+            const rules = ['.ad:has(.child) { display: none !important; }'];
+            const frameContext = makeFrameContext(makePrepared(null), false, true);
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
+
+            // The empty rule set is disposed and the disposal is recorded.
+            await CosmeticApi.applyExtCss(1, 0);
+            expect(frameContext.extCssDisposedDocumentVersion).toBe(0);
+
+            // A non-empty rule set arrives and its apply fails.
+            frameContext.preparedCosmeticResult = makePrepared(rules);
+            vi.mocked(TabsApi.injectScript).mockResolvedValue(undefined);
+            const injection = CosmeticApi.applyExtCss(1, 0);
+            await vi.runAllTimersAsync();
+
+            expect(await injection).toBe(false);
+            // The stale marker must not describe the document any more.
+            expect(frameContext.extCssDisposedDocumentVersion).toBeUndefined();
+
+            // The rule set is empty again, so the disposal must run again
+            // instead of being skipped by the previous marker.
+            vi.mocked(TabsApi.injectScript).mockResolvedValue(true);
+            frameContext.preparedCosmeticResult = makePrepared(null);
+            const callsBefore = vi.mocked(TabsApi.injectScript).mock.calls.length;
+
+            expect(await CosmeticApi.applyExtCss(1, 0)).toBe(true);
+
+            expect(vi.mocked(TabsApi.injectScript).mock.calls.length).toBe(callsBefore + 1);
+            expect(vi.mocked(TabsApi.injectScript).mock.lastCall?.[2])
+                .toBe(serializeExtCssDisposeForCode(EXTCSS_PROTOCOL));
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('retries the disposal on a later event after a failed attempt', async () => {
         const frameContext = makeFrameContext(makePrepared(null), false, true);
         vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
         vi.mocked(TabsApi.injectScript).mockRejectedValue(new Error('Missing host permission'));
@@ -605,7 +970,8 @@ describe('CosmeticApi.applyExtCss', () => {
         await CosmeticApi.applyExtCss(1, 0);
         await CosmeticApi.applyExtCss(1, 0);
 
-        expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
+        expect(TabsApi.injectScript).toHaveBeenCalledTimes(2);
+        expect(frameContext.extCssDisposedDocumentVersion).toBeUndefined();
     });
 
     it('skips the injection when an equal rule set was applied', async () => {
@@ -659,31 +1025,38 @@ describe('CosmeticApi.applyExtCss', () => {
         const frameContext = makeFrameContext(makePrepared(unmarkedRules));
         vi.mocked(tabsApi.getFrameContext).mockReturnValue(frameContext);
 
-        const resolvers: Array<() => void> = [];
-        vi.mocked(TabsApi.injectScript).mockImplementation(() => new Promise<void>((resolve) => {
+        const resolvers: Array<(result: boolean) => void> = [];
+        vi.mocked(TabsApi.injectScript).mockImplementation(() => new Promise<boolean>((resolve) => {
             resolvers.push(resolve);
         }));
 
         const unmarked = CosmeticApi.applyExtCss(1, 0);
+
+        // The engine asset is injected before the code string, so the code
+        // injection of the unmarked payload starts in a microtask.
+        await vi.waitFor(() => {
+            expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
+        });
+
         const marked = CosmeticApi.applyExtCss(1, 0, {
             extCssData: { extCssRules: markedRules, areHitsStatsCollected: true },
             force: true,
         });
 
-        await flushOperations();
-
         // The injected payload disposes the current instance before it
         // applies, so the marked copy waits for the unmarked one to settle.
+        await flushOperations();
         expect(TabsApi.injectScript).toHaveBeenCalledTimes(1);
         expect(frameContext.extCssAppliedData).toBeUndefined();
 
-        resolvers[0]();
+        resolvers[0](true);
         await unmarked;
-        await flushOperations();
 
-        expect(TabsApi.injectScript).toHaveBeenCalledTimes(2);
+        await vi.waitFor(() => {
+            expect(TabsApi.injectScript).toHaveBeenCalledTimes(2);
+        });
 
-        resolvers[1]();
+        resolvers[1](true);
         await marked;
 
         expect(frameContext.extCssAppliedData).toEqual(markedRules);

@@ -25,6 +25,7 @@ const { appContextMock, tabsApiMock, engineApiMock } = vi.hoisted(() => ({
         configuration: {
             settings: {
                 collectStats: true,
+                extCssScriptUrl: 'extcss-inject.js',
             },
         },
     },
@@ -144,8 +145,10 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
         engineApiMock.matchCosmetic.mockReturnValue(cosmeticResult);
 
         // The ExtendedCSS rules are injected from the background, so the
-        // native CSS and the ExtendedCSS payload are mocked separately.
-        vi.spyOn(TabsApi, 'injectScript').mockResolvedValue();
+        // native CSS, the engine asset and the ExtendedCSS payload are mocked
+        // separately.
+        vi.spyOn(TabsApi, 'injectScriptFile').mockResolvedValue(undefined);
+        vi.spyOn(TabsApi, 'injectScript').mockResolvedValue(true);
         const frameContext = makeFrameContext(makePrepared('unmarked', false));
         markExtCssInjected(frameContext);
         tabsApiMock.getFrameContext.mockReturnValue(frameContext);
@@ -469,6 +472,32 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
         expect(injectSpy).toHaveBeenCalledTimes(1);
     });
 
+    it('stops initial CSS retries when the document version changes in place', async () => {
+        vi.useFakeTimers();
+
+        // A browser without a per-document id keeps the generated
+        // `${tabId}-${frameId}` id across a same-URL reload, and a commit
+        // mutates the context in place, so only the document version tells
+        // the two documents apart.
+        const frameContext = makeFrameContext(
+            makePrepared('marked', true),
+            `${TAB_ID}-${FRAME_ID}`,
+        );
+        markExtCssInjected(frameContext);
+        tabsApiMock.getFrameContext.mockReturnValue(frameContext);
+        const injectSpy = vi.spyOn(CosmeticApi, 'injectCss')
+            .mockRejectedValue(new Error('injection failed'));
+
+        const injection = CosmeticApi.applyCss(TAB_ID, FRAME_ID);
+
+        await vi.advanceTimersByTimeAsync(0);
+        frameContext.extCssDocumentVersion += 1;
+        await vi.advanceTimersByTimeAsync(10);
+        await injection;
+
+        expect(injectSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('stops retrying when the frame navigates during the retry delay', async () => {
         vi.useFakeTimers();
 
@@ -559,7 +588,7 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
         vi.spyOn(CosmeticApi, 'injectCss').mockResolvedValue();
         vi.spyOn(TabsApi, 'injectScript')
             .mockRejectedValueOnce(new Error('transient failure'))
-            .mockResolvedValue();
+            .mockResolvedValue(true);
         vi.useFakeTimers();
 
         const resultPromise = CosmeticApi.reapplyMarkedCosmeticData(
@@ -593,6 +622,8 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
                 failingCalls -= 1;
                 throw new Error('transient failure');
             }
+
+            return true;
         });
 
         vi.useFakeTimers();
@@ -628,7 +659,7 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
         const injectCssSpy = vi.spyOn(CosmeticApi, 'injectCss')
             .mockRejectedValueOnce(new Error('transient failure'))
             .mockResolvedValue();
-        vi.spyOn(TabsApi, 'injectScript').mockResolvedValue();
+        vi.spyOn(TabsApi, 'injectScript').mockResolvedValue(true);
 
         vi.useFakeTimers();
 
@@ -658,8 +689,8 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
     it('does not inject marked native CSS into the next document after a navigation', async () => {
         const injectCssSpy = vi.spyOn(CosmeticApi, 'injectCss').mockResolvedValue();
 
-        let resolveInjection!: () => void;
-        vi.spyOn(TabsApi, 'injectScript').mockImplementation(() => new Promise<void>((resolve) => {
+        let resolveInjection!: (result: boolean) => void;
+        vi.spyOn(TabsApi, 'injectScript').mockImplementation(() => new Promise<boolean>((resolve) => {
             resolveInjection = resolve;
         }));
 
@@ -678,7 +709,7 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
         // A same-URL commit keeps the context and bumps the document version
         // while the payload is in flight.
         frameContext.extCssDocumentVersion += 1;
-        resolveInjection();
+        resolveInjection(true);
 
         const data = await resultPromise;
 
