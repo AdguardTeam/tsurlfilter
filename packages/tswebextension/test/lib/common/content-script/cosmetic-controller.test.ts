@@ -12,7 +12,6 @@ import {
 } from 'vitest';
 import browser from 'webextension-polyfill';
 
-import { ExtendedCss } from '@adguard/extended-css';
 import { CosmeticResult } from '@adguard/tsurlfilter';
 
 import { CosmeticControllerCommon } from '../../../../src/lib/common/content-script/cosmetic-controller';
@@ -819,199 +818,6 @@ describe.each(controllers)('%s collect hit stats changes', (_name, CosmeticContr
         }
     });
 
-    it('re-applies marked ExtendedCss rules on live enable', async () => {
-        const restoreMutationObserver = mockMutationObserver();
-        const disposeSpy = vi.spyOn(ExtendedCss.prototype, 'dispose');
-        document.body.innerHTML = '<div id="live-ext-bait" class="ad_header">text</div>';
-
-        const rules = ['#?#.ad_header:contains(text)'];
-
-        try {
-            const sendAppMessageSpy = vi.spyOn(SendMessageModule, 'sendAppMessage')
-                .mockImplementation(async (message) => {
-                    const isReapply = message.type === MessageType.GetCosmeticData
-                        && (message.payload as { reapplyHits?: boolean }).reapplyHits;
-
-                    return getCosmeticData(rules, !!isReapply);
-                });
-
-            const cosmeticController = createController(CosmeticController);
-            cosmeticController.init();
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 20);
-            });
-
-            triggerRuntimeMessage({
-                handlerName: 'tsWebExtension',
-                type: MessageType.SetCollectHitStats,
-                payload: { isCollectStats: true },
-            });
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 20);
-            });
-
-            // The marked ExtendedCss rule must be applied to the element that
-            // was already in the document when collection was enabled.
-            expect(getBaitStats(sendAppMessageSpy, 0).length).toBeGreaterThan(0);
-            expect(disposeSpy).toHaveBeenCalled();
-        } finally {
-            document.body.innerHTML = '';
-            restoreMutationObserver();
-        }
-    });
-
-    it('does not reapply already marked ExtendedCss rules', async () => {
-        const restoreMutationObserver = mockMutationObserver();
-        const disposeSpy = vi.spyOn(ExtendedCss.prototype, 'dispose');
-        document.body.innerHTML = '<div class="ad_header">text</div>';
-
-        const rules = ['#?#.ad_header:contains(text)'];
-
-        try {
-            const sendAppMessageSpy = vi.spyOn(SendMessageModule, 'sendAppMessage')
-                .mockImplementation(async (message) => {
-                    const isReapply = message.type === MessageType.GetCosmeticData
-                        && (message.payload as { reapplyHits?: boolean }).reapplyHits;
-
-                    return {
-                        ...getCosmeticData(rules, true),
-                        areNativeHitsStatsCollected: !!isReapply,
-                    };
-                });
-
-            const cosmeticController = createController(CosmeticController);
-            cosmeticController.init();
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 20);
-            });
-
-            expect(sendAppMessageSpy).toHaveBeenCalledWith(expect.objectContaining({
-                payload: expect.objectContaining({ reapplyHits: true }),
-            }));
-            expect(disposeSpy).not.toHaveBeenCalled();
-        } finally {
-            document.body.innerHTML = '';
-            restoreMutationObserver();
-        }
-    });
-
-    it('keeps applied ExtendedCss rules when reapply has no rules', async () => {
-        const restoreMutationObserver = mockMutationObserver();
-        const disposeSpy = vi.spyOn(ExtendedCss.prototype, 'dispose');
-        document.body.innerHTML = '<div id="preserved-ext-bait" class="ad_header">text</div>';
-
-        const rules = ['#?#.ad_header:contains(text)'];
-
-        try {
-            vi.spyOn(SendMessageModule, 'sendAppMessage')
-                .mockImplementation(async (message) => {
-                    const isReapply = message.type === MessageType.GetCosmeticData
-                        && (message.payload as { reapplyHits?: boolean }).reapplyHits;
-
-                    return isReapply
-                        ? getCosmeticData([], true)
-                        : getCosmeticData(rules, false);
-                });
-
-            const cosmeticController = createController(CosmeticController);
-            cosmeticController.init();
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 20);
-            });
-
-            expect(disposeSpy).not.toHaveBeenCalled();
-            disposeSpy.mockClear();
-
-            triggerRuntimeMessage({
-                handlerName: 'tsWebExtension',
-                type: MessageType.SetCollectHitStats,
-                payload: { isCollectStats: true },
-            });
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 20);
-            });
-
-            expect(disposeSpy).not.toHaveBeenCalled();
-        } finally {
-            document.body.innerHTML = '';
-            restoreMutationObserver();
-        }
-    });
-
-    it('applies marked ExtendedCss rules when native CSS injection failed', async () => {
-        const restoreMutationObserver = mockMutationObserver();
-        document.body.innerHTML = '<div id="native-failed-bait" class="ad_header">text</div>';
-
-        const rules = ['#?#.ad_header:contains(text)'];
-        let reapplyRequests = 0;
-
-        try {
-            const sendAppMessageSpy = vi.spyOn(SendMessageModule, 'sendAppMessage')
-                .mockImplementation(async (message) => {
-                    const isReapply = message.type === MessageType.GetCosmeticData
-                        && (message.payload as { reapplyHits?: boolean }).reapplyHits;
-
-                    if (isReapply) {
-                        reapplyRequests += 1;
-                        return {
-                            ...getCosmeticData(rules, true),
-                            areNativeHitsStatsCollected: false,
-                        };
-                    }
-
-                    return getCosmeticData([], false);
-                });
-
-            const cosmeticController = createController(CosmeticController);
-            cosmeticController.init();
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 20);
-            });
-
-            triggerRuntimeMessage({
-                handlerName: 'tsWebExtension',
-                type: MessageType.SetCollectHitStats,
-                payload: { isCollectStats: true },
-            });
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 20);
-            });
-
-            // ExtendedCss hits do not depend on the native CSS injection.
-            expect(getBaitStats(sendAppMessageSpy, 0).length).toBeGreaterThan(0);
-            expect(reapplyRequests).toBe(1);
-
-            // Native markers are still missing, so the next enable retries
-            // the marked-data request.
-            triggerRuntimeMessage({
-                handlerName: 'tsWebExtension',
-                type: MessageType.SetCollectHitStats,
-                payload: { isCollectStats: false },
-            });
-            triggerRuntimeMessage({
-                handlerName: 'tsWebExtension',
-                type: MessageType.SetCollectHitStats,
-                payload: { isCollectStats: true },
-            });
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 20);
-            });
-
-            expect(reapplyRequests).toBe(2);
-        } finally {
-            document.body.innerHTML = '';
-            restoreMutationObserver();
-        }
-    });
-
     it('requests native markers when only ExtendedCss is marked', async () => {
         const restoreMutationObserver = mockMutationObserver();
         document.body.innerHTML = '<div id="native-marker-missing-bait" class="ad_header">text</div>';
@@ -1151,11 +957,280 @@ describe.each(controllers)('%s collect hit stats changes', (_name, CosmeticContr
         },
     );
 
-    it('keeps ExtendedCss hits when collection is toggled during reapply', async () => {
+    it('requests marked data on live enable and resumes the counter', async () => {
+        const restoreMutationObserver = mockMutationObserver();
+        document.body.innerHTML = '<div id="live-ext-bait" class="ad_header">text</div>';
+
+        // ExtendedCss is applied by the background, so this page gets no
+        // ExtCSS instance that the controller could count. The marked native
+        // CSS the background injects with it shows that the counter resumed.
+        const style = document.createElement('style');
+        style.textContent = [
+            "@property --adguard-hit { syntax: '*'; inherits: false; initial-value: ''; }",
+            "div.ad_header { display: none !important; --adguard-hit: 'adguard0%3B36' !important; }",
+        ].join('\n');
+
+        let reapplyRequests = 0;
+
+        try {
+            const sendAppMessageSpy = vi.spyOn(SendMessageModule, 'sendAppMessage')
+                .mockImplementation(async (message) => {
+                    const isReapply = message.type === MessageType.GetCosmeticData
+                        && (message.payload as { reapplyHits?: boolean }).reapplyHits;
+
+                    if (isReapply) {
+                        reapplyRequests += 1;
+
+                        return {
+                            isAppStarted: true,
+                            areHitsStatsCollected: true,
+                            areNativeHitsStatsCollected: true,
+                            extCssMarkersState: ExtCssMarkersState.Applied,
+                            extCssRules: null,
+                            nativeCssSelectors: null,
+                        };
+                    }
+
+                    return {
+                        isAppStarted: true,
+                        areHitsStatsCollected: false,
+                        areNativeHitsStatsCollected: false,
+                        extCssMarkersState: ExtCssMarkersState.NotRequired,
+                        extCssRules: null,
+                        nativeCssSelectors: null,
+                    };
+                });
+
+            const cosmeticController = createController(CosmeticController);
+            cosmeticController.init();
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            // The element was already in the document when collection was
+            // enabled. The background marked its rule before the reapply
+            // response resumed the counter.
+            document.head.appendChild(style);
+
+            triggerRuntimeMessage({
+                handlerName: 'tsWebExtension',
+                type: MessageType.SetCollectHitStats,
+                payload: { isCollectStats: true },
+            });
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            expect(reapplyRequests).toBe(1);
+            expect(getBaitStats(sendAppMessageSpy, 0).length).toBeGreaterThan(0);
+        } finally {
+            style.remove();
+            document.body.innerHTML = '';
+            restoreMutationObserver();
+        }
+    });
+
+    it('does not apply ExtendedCss rules in the page', async () => {
+        const restoreMutationObserver = mockMutationObserver();
+        document.body.innerHTML = '<div class="ad_header">text</div>';
+
+        const rules = ['#?#.ad_header:contains(text)'];
+
+        try {
+            const sendAppMessageSpy = vi.spyOn(SendMessageModule, 'sendAppMessage')
+                .mockImplementation(async (message) => {
+                    const isReapply = message.type === MessageType.GetCosmeticData
+                        && (message.payload as { reapplyHits?: boolean }).reapplyHits;
+
+                    return {
+                        ...getCosmeticData(rules, true),
+                        areNativeHitsStatsCollected: !!isReapply,
+                    };
+                });
+
+            const cosmeticController = createController(CosmeticController);
+            cosmeticController.init();
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            expect(sendAppMessageSpy).toHaveBeenCalledWith(expect.objectContaining({
+                payload: expect.objectContaining({ reapplyHits: true }),
+            }));
+
+            // The background applies ExtendedCss, so a rule that arrives in the
+            // response must not hide anything in this page.
+            const bait = document.querySelector('.ad_header') as HTMLElement;
+            expect(getComputedStyle(bait).display).not.toBe('none');
+        } finally {
+            document.body.innerHTML = '';
+            restoreMutationObserver();
+        }
+    });
+
+    it('does not request marked data again when the reapply reports no ExtendedCss rules', async () => {
+        const restoreMutationObserver = mockMutationObserver();
+        document.body.innerHTML = '<div id="preserved-ext-bait" class="ad_header">text</div>';
+
+        const rules = ['#?#.ad_header:contains(text)'];
+        let reapplyRequests = 0;
+
+        try {
+            vi.spyOn(SendMessageModule, 'sendAppMessage')
+                .mockImplementation(async (message) => {
+                    const isReapply = message.type === MessageType.GetCosmeticData
+                        && (message.payload as { reapplyHits?: boolean }).reapplyHits;
+
+                    if (!isReapply) {
+                        return getCosmeticData(rules, false);
+                    }
+
+                    reapplyRequests += 1;
+
+                    return {
+                        isAppStarted: true,
+                        areHitsStatsCollected: true,
+                        areNativeHitsStatsCollected: true,
+                        extCssMarkersState: ExtCssMarkersState.NotRequired,
+                        extCssRules: null,
+                        nativeCssSelectors: null,
+                    };
+                });
+
+            const cosmeticController = createController(CosmeticController);
+            cosmeticController.init();
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            /**
+             * Sends an enable message and lets the controller process it.
+             */
+            const enableCollectStats = async (): Promise<void> => {
+                triggerRuntimeMessage({
+                    handlerName: 'tsWebExtension',
+                    type: MessageType.SetCollectHitStats,
+                    payload: { isCollectStats: true },
+                });
+
+                await new Promise((resolve) => {
+                    setTimeout(resolve, 20);
+                });
+            };
+
+            await enableCollectStats();
+            await enableCollectStats();
+
+            // The marked data is in place, so a later enable must not ask for
+            // it again.
+            expect(reapplyRequests).toBe(1);
+        } finally {
+            document.body.innerHTML = '';
+            restoreMutationObserver();
+        }
+    });
+
+    it('resumes the counter when only the ExtendedCss markers reached the page', async () => {
+        const restoreMutationObserver = mockMutationObserver();
+        document.body.innerHTML = '<div id="native-failed-bait" class="ad_header">text</div>';
+
+        let reapplyRequests = 0;
+
+        try {
+            vi.spyOn(SendMessageModule, 'sendAppMessage')
+                .mockImplementation(async (message) => {
+                    const isReapply = message.type === MessageType.GetCosmeticData
+                        && (message.payload as { reapplyHits?: boolean }).reapplyHits;
+
+                    if (isReapply) {
+                        reapplyRequests += 1;
+
+                        // The background applied the marked ExtendedCss rules
+                        // but could not add the marked native CSS.
+                        return {
+                            isAppStarted: true,
+                            areHitsStatsCollected: true,
+                            areNativeHitsStatsCollected: false,
+                            extCssMarkersState: ExtCssMarkersState.Applied,
+                            extCssRules: null,
+                            nativeCssSelectors: null,
+                        };
+                    }
+
+                    return {
+                        isAppStarted: true,
+                        areHitsStatsCollected: false,
+                        areNativeHitsStatsCollected: false,
+                        extCssMarkersState: ExtCssMarkersState.NotRequired,
+                        extCssRules: null,
+                        nativeCssSelectors: null,
+                    };
+                });
+
+            const cosmeticController = createController(CosmeticController);
+            cosmeticController.init();
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            triggerRuntimeMessage({
+                handlerName: 'tsWebExtension',
+                type: MessageType.SetCollectHitStats,
+                payload: { isCollectStats: true },
+            });
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            // ExtendedCss hits do not depend on the native CSS injection, so
+            // the counter must not stay paused.
+            const counter = (cosmeticController as unknown as {
+                cssHitsCounter?: { paused: boolean };
+            }).cssHitsCounter;
+            expect(counter?.paused).toBe(false);
+            expect(reapplyRequests).toBe(1);
+
+            // Native markers are still missing, so the next enable retries
+            // the marked-data request.
+            triggerRuntimeMessage({
+                handlerName: 'tsWebExtension',
+                type: MessageType.SetCollectHitStats,
+                payload: { isCollectStats: false },
+            });
+            triggerRuntimeMessage({
+                handlerName: 'tsWebExtension',
+                type: MessageType.SetCollectHitStats,
+                payload: { isCollectStats: true },
+            });
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            expect(reapplyRequests).toBe(2);
+        } finally {
+            document.body.innerHTML = '';
+            restoreMutationObserver();
+        }
+    });
+
+    it('resumes and reports a pending native hit when collection is toggled during a reapply', async () => {
         const restoreMutationObserver = mockMutationObserver();
         document.body.innerHTML = '';
 
-        const rules = ['#?#.ad_header:contains(text)'];
+        const style = document.createElement('style');
+        style.textContent = [
+            "@property --adguard-hit { syntax: '*'; inherits: false; initial-value: ''; }",
+            "div.native-toggle-bait { display: none !important; --adguard-hit: 'adguard0%3B39' !important; }",
+        ].join('\n');
+
+        let reapplyRequests = 0;
         let resolveReapply!: (value: ContentScriptCosmeticData) => void;
         let reapplyStartedResolve!: () => void;
 
@@ -1173,13 +1248,19 @@ describe.each(controllers)('%s collect hit stats changes', (_name, CosmeticContr
                         && (message.payload as { reapplyHits?: boolean }).reapplyHits;
 
                     if (isReapply) {
+                        reapplyRequests += 1;
                         reapplyStartedResolve();
+
                         return reapplyPromise;
                     }
 
                     return {
-                        ...getCosmeticData(rules, true),
+                        isAppStarted: true,
+                        areHitsStatsCollected: true,
                         areNativeHitsStatsCollected: false,
+                        extCssMarkersState: ExtCssMarkersState.NotRequired,
+                        extCssRules: null,
+                        nativeCssSelectors: null,
                     };
                 });
 
@@ -1188,6 +1269,8 @@ describe.each(controllers)('%s collect hit stats changes', (_name, CosmeticContr
 
             await reapplyStarted;
 
+            // The setting is disabled and enabled again while the marked data
+            // is being injected.
             triggerRuntimeMessage({
                 handlerName: 'tsWebExtension',
                 type: MessageType.SetCollectHitStats,
@@ -1200,21 +1283,107 @@ describe.each(controllers)('%s collect hit stats changes', (_name, CosmeticContr
             });
 
             const bait = document.createElement('div');
-            bait.className = 'ad_header';
+            bait.className = 'native-toggle-bait';
             bait.textContent = 'text';
             document.body.appendChild(bait);
 
+            // The background marked the rule of the element above before the
+            // reapply response resumed the counter.
+            document.head.appendChild(style);
+
             resolveReapply({
-                ...getCosmeticData(rules, true),
+                isAppStarted: true,
+                areHitsStatsCollected: true,
                 areNativeHitsStatsCollected: true,
+                extCssMarkersState: ExtCssMarkersState.Applied,
+                extCssRules: null,
+                nativeCssSelectors: null,
             });
 
             await new Promise((resolve) => {
                 setTimeout(resolve, 20);
             });
 
+            // The enable dropped during the reapply is served by the response
+            // in flight, so no second request is made.
+            expect(reapplyRequests).toBe(1);
             expect(getBaitStats(sendAppMessageSpy, 0).length).toBeGreaterThan(0);
         } finally {
+            style.remove();
+            document.body.innerHTML = '';
+            restoreMutationObserver();
+        }
+    });
+
+    it('stops reporting after a disable and leaves ExtCSS hits to the background', async () => {
+        const restoreMutationObserver = mockMutationObserver();
+        document.body.innerHTML = [
+            '<div id="extcss-bait" class="ad_header">text</div>',
+            '<div id="native-hits-after-disable" class="native-hit-bait">text</div>',
+        ].join('');
+
+        // The background hid the element with marked native CSS.
+        const style = document.createElement('style');
+        style.textContent = [
+            "@property --adguard-hit { syntax: '*'; inherits: false; initial-value: ''; }",
+            "div.native-hit-bait { display: none !important; --adguard-hit: 'adguard0%3B38' !important; }",
+        ].join('\n');
+        document.head.appendChild(style);
+
+        try {
+            const sendAppMessageSpy = vi.spyOn(SendMessageModule, 'sendAppMessage')
+                .mockResolvedValue({
+                    isAppStarted: true,
+                    areHitsStatsCollected: true,
+                    areNativeHitsStatsCollected: true,
+                    extCssMarkersState: ExtCssMarkersState.Applied,
+                    // ExtendedCss is applied by the background, so a rule
+                    // string in the response must not reach the page.
+                    extCssRules: ['.ad_header:contains(text) { display: none !important; }'],
+                    nativeCssSelectors: null,
+                });
+
+            const cosmeticController = createController(CosmeticController);
+            cosmeticController.init();
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            // The rules of the response are never applied in the page.
+            const bait = document.querySelector('#extcss-bait') as HTMLElement;
+            expect(getComputedStyle(bait).display).not.toBe('none');
+
+            triggerRuntimeMessage({
+                handlerName: 'tsWebExtension',
+                type: MessageType.SetCollectHitStats,
+                payload: { isCollectStats: false },
+            });
+
+            const counter = (cosmeticController as unknown as {
+                cssHitsCounter?: { paused: boolean };
+            }).cssHitsCounter;
+            expect(counter?.paused).toBe(true);
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            const statsAfterDisable = getBaitStats(sendAppMessageSpy, 0).length;
+
+            // A native hit found after the disable must not reach the log.
+            const lateBait = document.createElement('div');
+            lateBait.className = 'native-hit-bait';
+            lateBait.textContent = 'late';
+            document.body.appendChild(lateBait);
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            expect(getBaitStats(sendAppMessageSpy, 0)).toHaveLength(statsAfterDisable);
+        } finally {
+            style.remove();
             document.body.innerHTML = '';
             restoreMutationObserver();
         }

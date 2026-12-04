@@ -575,6 +575,10 @@ describe('MessagesApi', () => {
     describe('handleSaveCssHitsStats', () => {
         let publishEvent: ReturnType<typeof vi.fn>;
         let getTabFrame: ReturnType<typeof vi.fn>;
+        let tabContext: {
+            info: { url: string };
+            mainFrameRule?: { isFilteringDisabled: () => boolean };
+        };
         let messagesApi: MessagesApi;
 
         const createMessage = (): {
@@ -590,11 +594,10 @@ describe('MessagesApi', () => {
         beforeEach(() => {
             publishEvent = vi.fn();
             getTabFrame = vi.fn();
+            tabContext = { info: { url: TAB_URL } };
 
             const tabsApi = {
-                getTabContext: vi.fn().mockReturnValue({
-                    info: { url: TAB_URL },
-                }),
+                getTabContext: vi.fn((): typeof tabContext => tabContext),
                 getTabFrame,
             };
 
@@ -695,6 +698,36 @@ describe('MessagesApi', () => {
                 expect(publishEvent).not.toHaveBeenCalled();
             } finally {
                 appContext.configuration!.settings.collectStats = true;
+            }
+        });
+
+        it('drops hits for an allowlisted document', async () => {
+            tabContext.mainFrameRule = { isFilteringDisabled: (): boolean => true };
+
+            const result = await messagesApi.handleMessage(
+                createMessage() as any,
+                createSender(0),
+            );
+
+            expect(result).toBe(false);
+            expect(publishEvent).not.toHaveBeenCalled();
+        });
+
+        it('keeps hits when the configuration is not available yet', async () => {
+            const { configuration } = appContext;
+            appContext.configuration = undefined;
+
+            try {
+                const result = await messagesApi.handleMessage(
+                    createMessage() as any,
+                    createSender(0),
+                );
+
+                // Startup hits must not be lost while the configuration loads.
+                expect(result).toBe(true);
+                expect(publishEvent).toHaveBeenCalledTimes(PAYLOAD.length);
+            } finally {
+                appContext.configuration = configuration;
             }
         });
 

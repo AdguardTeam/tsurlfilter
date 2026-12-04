@@ -24,8 +24,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- ExtendedCss rules in MV3 are now injected by the background service worker
-  after a document commits, without blocking startup on the injection.
+- ExtendedCSS rules in MV2 and MV3 are now applied solely by the background
+  injection path — removed from the content scripts (`GetCosmeticData`
+  returns `extCssRules: null`, `@adguard/extended-css` is no longer
+  instantiated in the content-script bundles). In MV2 the background
+  serializes the shared payload into a `tabs.executeScript` code string, and
+  in MV3 the background injects them after a document commits, without
+  blocking startup on the injection.
+- MV2 `:contains()` now uses the `init()` snapshot of the native
+  `textContent` getter, matching MV3.
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 - Updated [@adguard/assistant] to `v4.4.17`.
@@ -66,7 +73,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CSS hits statistics now pause and resume immediately when the `collectStats`
   setting changes, without reloading the page. Enabling collection on an open
   page re-applies the marked cosmetic data, and a bfcache restore re-syncs the
-  state with the background.
+  state with the background. In MV2 and MV3 the marked ExtendedCss rules are
+  injected by the background, like the rest of that engine's rules, and a
+  failed injection no longer reports the markers as applied. A live disable
+  also stops the ExtendedCss hits that the page reports to the background
+  directly. After the configuration loads, the hits of an allowlisted document
+  do not reach the filtering log.
+- In MV3, enabling CSS hits collection on an open page keeps the marked
+  ExtendedCss instance, so ExtendedCss hits are still counted for the rest of
+  the document.
 - In MV3, enabling CSS hits collection on an open page counts ExtendedCss
   hits even when the marked rules are still being applied or the first
   injection failed.

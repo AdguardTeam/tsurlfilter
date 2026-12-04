@@ -399,7 +399,7 @@ export class MessagesApi {
         // disabled: the injected function has no pause channel, so it keeps
         // reporting. Drop its hits here instead of publishing them.
         const collectStats = appContext.configuration?.settings.collectStats;
-        if (!collectStats) {
+        if (collectStats === false) {
             return false;
         }
 
@@ -426,7 +426,9 @@ export class MessagesApi {
             }
         }
 
-        if (!isCollectStatsEnabledForDocument(collectStats, frameRule)) {
+        if (collectStats !== undefined
+            && !isCollectStatsEnabledForDocument(collectStats, frameRule)
+        ) {
             return false;
         }
 
