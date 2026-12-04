@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `allowlist.isDomainListed()` and the `allowlist.invertedMatch` getter expose
+  the hosts selected by the inverted allowlist, so consumers can apply the same
+  selection as frame matching and canvas protection.
 - Exported `CSS_HITS_MARKER_PREFIX` and `CSS_HITS_MARKER_PROPERTY`, the prefix
   and the `--adguard-hit` custom property that encode CSS hits.
 - `TsWebExtension.syncContentScripts()` static method (MV3-only) for dynamic
@@ -75,6 +78,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [AdguardBrowserExtension#3618].
 - Fixed path-scoped and stale `$removeparam` rules removing parameters from
   the wrong SPA route or hash fragment.
+- In the inverted allowlist mode, a `*.example.com` entry now covers the apex and
+  subdomains at any depth in the page-level decision, canvas protection and
+  network filtering, which previously selected different hosts for the same
+  entry.
+- In the inverted allowlist mode, an `example.*` entry covers any TLD in MV2 and
+  the popular top-level domains of the converter in MV3, so the page-level
+  decision, canvas protection and network filtering agree within each manifest.
+- In the MV3 inverted allowlist mode, a plain `example.com` entry now covers
+  subdomains at any depth, because the DNR rule for the entry does. MV2 keeps
+  the host and `www.` limit for plain entries.
+- In the MV2 inverted allowlist mode, a `www.*` entry now also covers hosts such
+  as `www.example.com`.
+- In the MV3 inverted allowlist mode, an entry the DNR rule cannot express, such
+  as `*example.com`, is now ignored by the page-level decision and canvas
+  protection as well, so cosmetic and scriptlet filtering agree with network
+  filtering.
+- An allowlist entry that produces no allowlist rule, such as a hosts-file line
+  from an imported list, no longer ends up in the generated allowlist rules or
+  in the DNR `$to` list.
 - The MV3 rules-limits page could overcount unsafe rules, because the
   excluded-rule list shared by the total and unsafe limit errors included rules
   dropped by the other limit. The total limit error now carries only the rules
@@ -138,8 +160,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   domains of the converter: `example.*` becomes `example.<tld>` for those, and
   `www.*` becomes `www.<tld>`, so a host like `www.example.com` stays filtered
   there. The full wildcard `*.*` becomes a rule without `$to`, and in the inverted
-  mode a list that ends up without expressible entries becomes such a rule too, so
-  network filtering matches frame matching. A disabled allowlist now adds no rule
+  mode it adds no rule at all, so network filtering stays on everywhere as the
+  page decision does; a list that ends up without expressible entries becomes
+  a rule without `$to` instead, which allows every document like frame matching.
+  A disabled allowlist now adds no rule
   at all: in the inverted mode it used to add one that allowed every document.
 - `$path` and `$url` values with an escaped closing slash, e.g.
   `[$path=/a\/]example.com##.foo`, are no longer regexps and now match their
