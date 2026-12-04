@@ -18,6 +18,7 @@ const {
     tabsApiMock,
     engineApiMock,
     insertCSSMock,
+    createFrameMatchQueryMock,
 } = vi.hoisted(() => ({
     appContextMock: {
         isStorageInitialized: true,
@@ -36,6 +37,7 @@ const {
         matchCosmetic: vi.fn(),
     },
     insertCSSMock: vi.fn(),
+    createFrameMatchQueryMock: vi.fn(),
 }));
 
 vi.mock('../../../../src/lib/mv3/background/app-context', () => ({
@@ -57,7 +59,7 @@ vi.mock('../../../../src/lib/mv3/background/scripting-api', () => ({
 }));
 
 vi.mock('../../../../src/lib/common/utils/create-frame-match-query', () => ({
-    createFrameMatchQuery: (): Record<string, unknown> => ({}),
+    createFrameMatchQuery: createFrameMatchQueryMock,
 }));
 
 describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
@@ -81,6 +83,12 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
             mainFrameRule: { isFilteringDisabled: (): boolean => false },
         });
 
+        // The legacy classification pairs the query with the tab context
+        // rule, which is what the mocked tab context holds.
+        createFrameMatchQueryMock.mockImplementation(() => ({
+            frameRule: tabsApiMock.getTabContext()?.mainFrameRule ?? null,
+        }));
+
         cosmeticResult = new CosmeticResult();
         cosmeticResult.elementHiding.append(createCosmeticRule('example.org##.banner', 0, 0));
         cosmeticResult.elementHiding.append(createCosmeticRule('example.org#?#.banner:has(> .ad)', 0, 1));
@@ -98,6 +106,31 @@ describe('CosmeticApi.reapplyMarkedCosmeticData', () => {
     afterEach(() => {
         vi.useRealTimers();
         vi.restoreAllMocks();
+    });
+
+    it('does not fall back to the tab context rule for a document-level query', async () => {
+        // A document-level sender (e.g. a prerendered main document of a
+        // non-allowlisted site) matches no document rule, while the tab
+        // context still holds the previous page's allowlist rule. The
+        // stats gate must use the query rule as is, so the stats are
+        // collected for such a document.
+        tabsApiMock.getTabContext.mockReturnValue({
+            info: { url: 'https://example.org/' },
+            mainFrameRule: { isFilteringDisabled: (): boolean => true },
+        });
+        createFrameMatchQueryMock.mockReturnValue({
+            requestType: 'document',
+            frameRule: null,
+        });
+        tabsApiMock.getFrameContext.mockReturnValue(undefined);
+
+        const data = await CosmeticApi.reapplyMarkedCosmeticData(
+            'https://example.org/',
+            TAB_ID,
+            FRAME_ID,
+        );
+
+        expect(data.areHitsStatsCollected).toBe(true);
     });
 
     it('reports the native marker state from the prepared result', () => {

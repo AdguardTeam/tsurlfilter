@@ -8,7 +8,7 @@ import {
     type LogJsRulesParams,
     type MarkedCssFrameContext,
 } from '../../common/cosmetic-api';
-import { createFrameMatchQuery } from '../../common/utils/create-frame-match-query';
+import { createFrameMatchQuery, type CreateFrameMatchQueryOptions } from '../../common/utils/create-frame-match-query';
 import { logger } from '../../common/utils/logger';
 import { getDomain, isExtensionUrl } from '../../common/utils/url';
 import { type PreparedCosmeticResultMV3 } from '../tabs/frame';
@@ -244,6 +244,8 @@ export class CosmeticApi extends CosmeticApiCommon {
      * @param frameUrl Frame url.
      * @param tabId Tab id.
      * @param frameId Frame id.
+     * @param options Optional content-script sender context, see
+     * {@link CreateFrameMatchQueryOptions}.
      *
      * @returns Content script data for applying cosmetic.
      */
@@ -251,6 +253,7 @@ export class CosmeticApi extends CosmeticApiCommon {
         frameUrl: string,
         tabId: number,
         frameId: number,
+        options?: CreateFrameMatchQueryOptions,
     ): ContentScriptCosmeticData {
         const data: ContentScriptCosmeticData = {
             isAppStarted: false,
@@ -277,10 +280,17 @@ export class CosmeticApi extends CosmeticApiCommon {
             return data;
         }
 
-        // Do not collect hits stats if website is allowlisted
+        const matchQuery = createFrameMatchQuery(frameUrl, frameId, tabContext, options);
+
+        // Do not collect hits stats if website is allowlisted. The match
+        // query frame rule is derived from the frame URL for document-level
+        // senders — e.g. prerendered main documents, whose tab context still
+        // describes the previous page — so it reflects the actual document.
+        // When no document-level rule matches the frame URL, there is no
+        // allowlist for it and the stats are collected.
         const effectiveCollectStats = isCollectStatsEnabledForDocument(
             areHitsStatsCollected,
-            tabContext.mainFrameRule,
+            matchQuery.frameRule,
         );
 
         data.areHitsStatsCollected = effectiveCollectStats;
@@ -290,8 +300,6 @@ export class CosmeticApi extends CosmeticApiCommon {
             : undefined;
         data.areNativeHitsStatsCollected = !!nativeHitsState?.applied
             && nativeHitsState.preparedCosmeticResult === frameContext?.preparedCosmeticResult;
-
-        const matchQuery = createFrameMatchQuery(frameUrl, frameId, tabContext);
 
         const cosmeticResult = engineApi.matchCosmetic(matchQuery);
 
@@ -323,6 +331,8 @@ export class CosmeticApi extends CosmeticApiCommon {
      * @param frameUrl Frame url.
      * @param tabId Tab id.
      * @param frameId Frame id.
+     * @param options Optional content-script sender context, see
+     * {@link CreateFrameMatchQueryOptions}.
      *
      * @returns Content script data with marked ExtendedCss rules.
      */
@@ -330,8 +340,9 @@ export class CosmeticApi extends CosmeticApiCommon {
         frameUrl: string,
         tabId: number,
         frameId: number,
+        options?: CreateFrameMatchQueryOptions,
     ): Promise<ContentScriptCosmeticData> {
-        const data = CosmeticApi.getContentScriptData(frameUrl, tabId, frameId);
+        const data = CosmeticApi.getContentScriptData(frameUrl, tabId, frameId, options);
 
         if (!data.areHitsStatsCollected) {
             return data;
@@ -358,7 +369,7 @@ export class CosmeticApi extends CosmeticApiCommon {
         }
 
         const cosmeticResult = engineApi.matchCosmetic(
-            createFrameMatchQuery(frameUrl, frameId, tabContext),
+            createFrameMatchQuery(frameUrl, frameId, tabContext, options),
         );
         const cssText = CosmeticApi.getCssText(cosmeticResult, {
             areHitsStatsCollected: true,

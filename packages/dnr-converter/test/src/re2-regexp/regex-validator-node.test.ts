@@ -10,7 +10,10 @@ import * as RE2Module from '@adguard/re2-wasm';
 import { regexValidatorNode } from '../../../src/re2-regexp/regex-validator-node';
 
 vi.mock('@adguard/re2-wasm', () => ({
-    RE2: vi.fn(),
+    // eslint-disable-next-line prefer-arrow-callback
+    RE2: vi.fn(function RE2Mock() {
+        return { delete: vi.fn() };
+    }),
 }));
 
 describe('regexValidatorNode', () => {
