@@ -1971,6 +1971,14 @@ describe('CssSelectorListParser', () => {
                 ],
             },
             {
+                // a right parenthesis inside a quoted value does not close the argument
+                // when an important token follows it
+                actual: 'div:matches-css(content: "a) !important")',
+                expected: [
+                    { name: 'matches-css', argument: 'content: "a) !important"' },
+                ],
+            },
+            {
                 // an unclosed quote must not pair with a quote inside a regexp
                 // literal of the following pseudo-class
                 actual: "div:contains(foo:'bar):matches-css(a: /[']/)",

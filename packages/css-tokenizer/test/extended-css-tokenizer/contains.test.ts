@@ -427,6 +427,27 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             expectedArgument: 'a: "x)y" !important',
         },
         {
+            // a right parenthesis inside a quoted value does not close the argument
+            // when an important token follows it
+            actual: 'div:matches-css(content: "a) !important")',
+            expectedArgument: 'content: "a) !important"',
+        },
+        {
+            // the same when a semicolon follows the parenthesis
+            actual: 'div:matches-css(content: "a);")',
+            expectedArgument: 'content: "a);"',
+        },
+        {
+            // the same when a right curly bracket follows the parenthesis
+            actual: 'div:matches-css(content: "a)}")',
+            expectedArgument: 'content: "a)}"',
+        },
+        {
+            // the same when another right parenthesis follows it
+            actual: 'div:matches-css(content: "a))")',
+            expectedArgument: 'content: "a))"',
+        },
+        {
             // a quote inside a regexp literal of a following pseudo-class must not
             // pair with an unclosed quote
             actual: "div:contains(foo:'bar):matches-css(a: /[']/)",

@@ -669,16 +669,22 @@ const isSelectorStart = (
 };
 
 /**
- * Checks whether a selector or a declaration follows the right parenthesis at the given
- * index.
+ * Checks whether a later selector list or declaration block follows the right
+ * parenthesis at the given index.
+ *
+ * Only a comma that starts a later selector and an opening curly bracket that starts a
+ * declaration block are reliable boundaries. A right parenthesis followed by an
+ * exclamation mark, a semicolon, a right curly bracket, another right parenthesis or
+ * the end of the source can also be value content inside a quoted value, e.g.
+ * `:matches-css(content: "a) !important")`, so these tokens do not count.
  *
  * @param context Reference to the tokenizer context instance.
  * @param index Index of the right parenthesis relative to the argument start.
  * @param end End index relative to the argument start, exclusive.
  * @param limit End of the source range to scan, relative to the argument start.
  *
- * @returns `true` if a selector or a declaration follows the parenthesis, `false`
- * otherwise.
+ * @returns `true` if a later selector or declaration block follows the parenthesis,
+ * `false` otherwise.
  */
 const hasBoundaryAfterParenthesis = (
     context: TokenizerContext,
@@ -695,12 +701,7 @@ const hasBoundaryAfterParenthesis = (
     // range as well
     const next = nextIndex < limit ? context.getRelativeCode(nextIndex) : undefined;
 
-    if (next === undefined
-        || next === CodePoint.RightParenthesis
-        || next === CodePoint.LeftCurlyBracket
-        || next === CodePoint.RightCurlyBracket
-        || next === CodePoint.SemiColon
-        || next === CodePoint.ExclamationMark) {
+    if (next === CodePoint.LeftCurlyBracket) {
         return true;
     }
 
@@ -711,10 +712,6 @@ const hasBoundaryAfterParenthesis = (
         }
 
         return isSelectorStart(context, nextIndex, end, limit);
-    }
-
-    if (next === CodePoint.Colon) {
-        return isIdentCodePoint(context.getRelativeCode(nextIndex + 1));
     }
 
     return false;
