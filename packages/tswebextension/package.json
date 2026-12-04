@@ -24,6 +24,14 @@
             "types": "./dist/types/mv3-utils.d.ts",
             "default": "./dist/mv3-utils.js"
         },
+        "./mv3/preregistered-scripts/build-contract": {
+            "types": "./dist/types/preregistered-scripts-build-contract.d.ts",
+            "default": "./dist/preregistered-scripts-build-contract.js"
+        },
+        "./mv3/preregistered-scripts/root-request": {
+            "types": "./dist/types/preregistered-scripts-root-request.d.ts",
+            "default": "./dist/preregistered-scripts-root-request.js"
+        },
         "./mv3/gpc": {
             "default": "./dist/gpc.mv3.js"
         },
@@ -85,6 +93,7 @@
         "update:companiesdb": "tsx tasks/update-companiesdb.ts",
         "start": "rollup -c rollup.config.ts --configPlugin @rollup/plugin-swc -w",
         "test": "vitest run",
+        "bench": "vitest bench --run --project \"mv3*\" --reporter=default --reporter=json --outputFile.json=.vitest/bench/tswebextension.json",
         "test:ci": "vitest run --no-cache --reporter default --reporter junit --outputFile=./tests-reports/tswebextension.xml",
         "test:mv2": "vitest run --project mv2",
         "test:mv3": "vitest run --project mv3",

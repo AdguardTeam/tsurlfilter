@@ -8,9 +8,15 @@ import cleanup from 'rollup-plugin-cleanup';
 import dts from 'rollup-plugin-dts';
 import externals from 'rollup-plugin-node-externals';
 
-// Rollup loads its config without extension lookup, so this local module is named in full.
-// eslint-disable-next-line import/extensions
+// NOTE: explicit `.ts` extension is required because Rollup's config bundler
+// (loaded via `--configPlugin @rollup/plugin-swc`) resolves exact file paths but
+// does not append the `.ts` extension to extensionless specifiers.
+// eslint-disable-next-line import/extensions -- see NOTE above
 import { canvasEngineSource } from './tasks/canvas-engine-plugin.ts';
+// eslint-disable-next-line import/extensions -- see NOTE above
+import { inlineCssHitsHelpers } from './tasks/inline-css-hits-helpers.ts';
+// eslint-disable-next-line import/extensions -- see NOTE above
+import { inlineExtCssBundle } from './tasks/inline-extcss-bundle.ts';
 
 const BUILD_DIST = 'dist';
 
@@ -21,6 +27,13 @@ const commonPlugins: Plugin[] = [
     resolve({ preferBuiltins: false }),
     cleanup({ comments: ['srcmaps'] }),
     commonjs(),
+    // Both inliners below MUST run after TypeScript so the type checker never
+    // sees the inlined `applyExtendedCss` / `cssHitsHelpers` alongside the
+    // type-only `declare const`. The two are independent — each replaces its
+    // own marker in `extcss-apply-fn.ts` — so their relative order does not
+    // matter, only that both come after `typescript()`.
+    inlineExtCssBundle(),
+    inlineCssHitsHelpers(),
 ];
 
 /**
@@ -43,6 +56,8 @@ const entryPoints = {
     cli: 'src/cli/index.ts',
     'mv3-utils': 'src/lib/mv3/utils/index.ts',
     'filters-storage': 'src/lib/common/storage/public-filters.ts',
+    'preregistered-scripts-build-contract': 'src/lib/mv3/background/preregistered-scripts/build-contract.ts',
+    'preregistered-scripts-root-request': 'src/lib/mv3/background/preregistered-scripts/root-request.ts',
 };
 
 const tswebextensionConfig: RollupOptions = {

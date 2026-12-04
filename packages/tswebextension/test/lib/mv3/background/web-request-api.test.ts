@@ -11,6 +11,7 @@ import { HTTPMethod, RequestType } from '@adguard/tsurlfilter';
 import { defaultFilteringLog } from '../../../../src/lib/common/filtering-log';
 import { DocumentLifecycle } from '../../../../src/lib/common/interfaces';
 import { ContentType } from '../../../../src/lib/common/request-type';
+import { CosmeticApi } from '../../../../src/lib/mv3/background/cosmetic-api';
 import { CosmeticFrameProcessor } from '../../../../src/lib/mv3/background/cosmetic-frame-processor';
 import { engineApi } from '../../../../src/lib/mv3/background/engine-api';
 import { RequestBlockingApi } from '../../../../src/lib/mv3/background/request/request-blocking-api';
@@ -55,6 +56,9 @@ vi.mock('../../../../src/lib/mv3/tabs/tabs-api', () => ({
     tabsApi: {
         createTabContextIfNotExists: vi.fn(),
         setFrameContext: vi.fn(),
+        getFrameContext: vi.fn(),
+        updateFrameContext: vi.fn(),
+        getTabContext: vi.fn(),
         getTabFrameRule: vi.fn(),
         incrementTabBlockedRequestCount: vi.fn(),
     },
@@ -328,5 +332,242 @@ describe('WebRequestApi MV3 prefetch handling', () => {
                 tabId: 1,
             }),
         );
+    });
+});
+
+describe('WebRequestApi MV3 onCommitted', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.spyOn(CosmeticApi, 'applyCosmeticRules').mockResolvedValue([]);
+    });
+
+    it('recalculates cosmetics when a new document reuses the frame context', () => {
+        // A new document can reuse the frame context of the previous one: the
+        // precalculation is skipped for a speculative main-frame request, and
+        // `shouldSkipRecalculation` skips a navigation whose URL and timestamp
+        // match the stored context. Without the recalculation the previous
+        // document's prepared rules are injected into the new document.
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+            url: 'https://previous.example/',
+            documentId: 'previous-document-id',
+            parentFrameId: 2,
+        } as any);
+
+        (WebRequestApi as any).onCommitted({
+            tabId: 1,
+            frameId: 0,
+            parentFrameId: -1,
+            documentId: 'activated-document-id',
+            url: 'https://activated.example/',
+            timeStamp: 456,
+            documentLifecycle: DocumentLifecycle.Active,
+        });
+
+        expect(vi.mocked(tabsApi.updateFrameContext)).toHaveBeenCalledWith(1, 0, {
+            documentId: 'activated-document-id',
+            url: 'https://activated.example/',
+            timeStamp: 456,
+            preparedCosmeticResult: undefined,
+            cosmeticResult: undefined,
+            matchingResult: undefined,
+        });
+        expect(vi.mocked(CosmeticFrameProcessor.precalculateCosmetics)).toHaveBeenCalledWith(
+            expect.objectContaining({
+                tabId: 1,
+                frameId: 0,
+                url: 'https://activated.example/',
+                // The committed event's parent frame id, not the stale one
+                // stored in the reused frame context.
+                parentFrameId: -1,
+            }),
+        );
+    });
+
+    it('recalculates cosmetics for a new document with the same URL', () => {
+        // A new document with the same URL reuses the frame context too: the
+        // URL is unchanged, but the document and its isolated world are not,
+        // so the prepared result belongs to the previous document.
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+            url: 'https://example.com/',
+            documentId: 'previous-document-id',
+        } as any);
+
+        (WebRequestApi as any).onCommitted({
+            tabId: 1,
+            frameId: 0,
+            parentFrameId: -1,
+            documentId: 'activated-document-id',
+            url: 'https://example.com/',
+            timeStamp: 456,
+            documentLifecycle: DocumentLifecycle.Active,
+        });
+
+        expect(vi.mocked(tabsApi.updateFrameContext)).toHaveBeenCalledWith(1, 0, {
+            documentId: 'activated-document-id',
+            url: 'https://example.com/',
+            timeStamp: 456,
+            preparedCosmeticResult: undefined,
+            cosmeticResult: undefined,
+            matchingResult: undefined,
+        });
+        expect(vi.mocked(CosmeticFrameProcessor.precalculateCosmetics)).toHaveBeenCalled();
+    });
+
+    it('does not recalculate cosmetics for a background page', () => {
+        // Cosmetics are never applied there, so the frame must not be
+        // recalculated — for the main frame that would also reset the tab's
+        // blocked request counter.
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+            url: 'https://example.com/',
+            documentId: 'previous-document-id',
+        } as any);
+
+        (WebRequestApi as any).onCommitted({
+            tabId: -1,
+            frameId: 0,
+            parentFrameId: -1,
+            documentId: 'new-document-id',
+            url: 'https://example.com/',
+            timeStamp: 456,
+            documentLifecycle: DocumentLifecycle.Active,
+        });
+
+        expect(vi.mocked(CosmeticFrameProcessor.precalculateCosmetics)).not.toHaveBeenCalled();
+        expect(vi.mocked(CosmeticApi.applyCosmeticRules)).not.toHaveBeenCalled();
+    });
+
+    it('does not recalculate cosmetics for an assistant frame', () => {
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+            url: 'https://example.com/',
+            documentId: 'previous-document-id',
+        } as any);
+        vi.mocked(tabsApi.getTabContext).mockReturnValue({
+            assistantInitTimestamp: 1000,
+            getFrameContext: () => ({ parentFrameId: 0 }),
+        } as any);
+
+        (WebRequestApi as any).onCommitted({
+            tabId: 1,
+            frameId: 2,
+            parentFrameId: 0,
+            documentId: 'new-document-id',
+            url: 'about:blank',
+            timeStamp: 1100,
+            documentLifecycle: DocumentLifecycle.Active,
+        });
+
+        expect(vi.mocked(CosmeticFrameProcessor.precalculateCosmetics)).not.toHaveBeenCalled();
+        expect(vi.mocked(CosmeticApi.applyCosmeticRules)).not.toHaveBeenCalled();
+    });
+
+    it('does not recalculate cosmetics for a same-document navigation', () => {
+        // A same-document navigation keeps the document, so the prepared
+        // result is still valid and the scriptlets must not be injected again.
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+            url: 'https://example.com/',
+            documentId: 'document-id',
+        } as any);
+
+        (WebRequestApi as any).onCommitted({
+            tabId: 1,
+            frameId: 0,
+            parentFrameId: -1,
+            documentId: 'document-id',
+            url: 'https://example.com/new-route',
+            timeStamp: 456,
+            documentLifecycle: DocumentLifecycle.Active,
+        });
+
+        expect(vi.mocked(CosmeticFrameProcessor.precalculateCosmetics)).not.toHaveBeenCalled();
+    });
+
+    it('does not recalculate cosmetics after an ordinary navigation', () => {
+        // `onBeforeNavigate` leaves a frame context without a document id
+        // (Chrome does not set one there), so committing that same navigation
+        // must not be taken for a replaced document: the rules were already
+        // prepared for it and the tab's blocked request counter must not be
+        // reset again.
+        vi.mocked(CosmeticFrameProcessor.shouldSkipRecalculation).mockReturnValueOnce(false);
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+            url: 'https://example.com/',
+            parentFrameId: -1,
+        } as any);
+
+        (WebRequestApi as any).onBeforeNavigate({
+            tabId: 1,
+            frameId: 0,
+            parentFrameId: -1,
+            url: 'https://example.com/',
+            timeStamp: 456,
+            documentLifecycle: DocumentLifecycle.Active,
+        });
+
+        expect(vi.mocked(CosmeticFrameProcessor.precalculateCosmetics)).toHaveBeenCalledTimes(1);
+        vi.mocked(CosmeticFrameProcessor.precalculateCosmetics).mockClear();
+
+        (WebRequestApi as any).onCommitted({
+            tabId: 1,
+            frameId: 0,
+            parentFrameId: -1,
+            documentId: 'document-id',
+            url: 'https://example.com/',
+            timeStamp: 456,
+            documentLifecycle: DocumentLifecycle.Active,
+        });
+
+        expect(vi.mocked(tabsApi.updateFrameContext)).toHaveBeenCalledWith(1, 0, {
+            documentId: 'document-id',
+        });
+        expect(vi.mocked(CosmeticFrameProcessor.precalculateCosmetics)).not.toHaveBeenCalled();
+    });
+
+    it('ignores a prerender commit', () => {
+        // A prerender commit arrives for the same tab and frame with a
+        // different document id, but it belongs to a hidden document.
+        // `handleFrame` skips its recalculation, so touching the frame context
+        // here would drop the visible document's prepared state and leave the
+        // page without cosmetics if the prerender is discarded.
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+            url: 'https://visible.example/',
+            documentId: 'visible-document-id',
+        } as any);
+
+        (WebRequestApi as any).onCommitted({
+            tabId: 1,
+            frameId: 0,
+            parentFrameId: -1,
+            documentId: 'prerendered-document-id',
+            url: 'https://prerendered.example/',
+            timeStamp: 456,
+            documentLifecycle: DocumentLifecycle.Prerender,
+        });
+
+        expect(vi.mocked(tabsApi.updateFrameContext)).not.toHaveBeenCalled();
+        expect(vi.mocked(CosmeticFrameProcessor.precalculateCosmetics)).not.toHaveBeenCalled();
+        expect(vi.mocked(CosmeticApi.applyCosmeticRules)).not.toHaveBeenCalled();
+    });
+
+    it('applies cosmetics for a prerender commit in a sub-frame', () => {
+        // Activation recommits only the main frame, so an iframe that already
+        // committed during the prerender never gets a second commit. Its
+        // cosmetics must be applied now instead of being skipped with the
+        // main frame's prerender commit.
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue(undefined);
+
+        (WebRequestApi as any).onCommitted({
+            tabId: 1,
+            frameId: 7,
+            parentFrameId: 0,
+            documentId: 'prerendered-iframe-document-id',
+            url: 'https://frame.example/',
+            timeStamp: 456,
+            documentLifecycle: DocumentLifecycle.Prerender,
+        });
+
+        expect(vi.mocked(CosmeticApi.applyCosmeticRules)).toHaveBeenCalledWith({
+            tabId: 1,
+            frameId: 7,
+            shouldApplyCss: true,
+        });
     });
 });

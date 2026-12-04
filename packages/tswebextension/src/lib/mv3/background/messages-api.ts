@@ -6,7 +6,7 @@ import { MAIN_FRAME_ID } from '../../common/constants';
 import { type CookieRule } from '../../common/content-script/cookie-controller';
 import { type ContentScriptCosmeticData } from '../../common/cosmetic-api';
 import { defaultFilteringLog, FilteringEventType, type FilteringLog } from '../../common/filtering-log';
-import { FrameType } from '../../common/interfaces';
+import { FrameType, type MatchQuery } from '../../common/interfaces';
 import {
     getAssistantCreateRulePayloadValidator,
     getCookieRulesPayloadValidator,
@@ -260,12 +260,18 @@ export class MessagesApi {
             this.tabsApi.createTabContextIfNotExists(tabId, sender.tab.url);
         }
 
-        await CosmeticApi.waitForPendingCssInjection(tabId, frameId);
+        await CosmeticApi.waitForPendingCssInjection(tabId, frameId, sender.documentId);
 
         const options = await this.getFrameMatchQueryOptions(tabId, sender);
 
         if (res.data.reapplyHits) {
-            return CosmeticApi.reapplyMarkedCosmeticData(res.data.documentUrl, tabId, frameId, options);
+            return CosmeticApi.reapplyMarkedCosmeticData(
+                res.data.documentUrl,
+                tabId,
+                frameId,
+                options,
+                sender.documentId,
+            );
         }
 
         return CosmeticApi.getContentScriptData(res.data.documentUrl, tabId, frameId, options);
@@ -389,25 +395,39 @@ export class MessagesApi {
             return false;
         }
 
+        // The marked ExtendedCss rules stay in the page after collection is
+        // disabled: the injected function has no pause channel, so it keeps
+        // reporting. Drop its hits here instead of publishing them.
+        const collectStats = appContext.configuration?.settings.collectStats;
+        if (!collectStats) {
+            return false;
+        }
+
         const frameId = getSenderFrameId(sender);
 
         let { url } = tabContext.info;
+        let frameRule: MatchQuery['frameRule'] = tabContext.mainFrameRule;
 
         const options = await this.getFrameMatchQueryOptions(tabId, sender);
 
         if (options?.frameType === FrameType.OutermostFrame) {
             // A prerendered main document is not the tab context main frame
             // yet: the tab context still describes the previous page.
-            // Attribute the hits of such a document to its own URL.
+            // Attribute the hits of such a document to its own URL and rule.
             if (sender.url) {
                 url = sender.url;
             }
+            frameRule = options.matchFrameRule(url);
         } else if (frameId !== MAIN_FRAME_ID) {
             const frameUrl = this.tabsApi.getTabFrame(tabId, frameId)?.url ?? sender.url;
 
             if (frameUrl) {
                 url = frameUrl;
             }
+        }
+
+        if (!isCollectStatsEnabledForDocument(collectStats, frameRule)) {
+            return false;
         }
 
         let published = false;

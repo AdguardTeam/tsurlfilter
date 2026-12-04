@@ -19,7 +19,10 @@
         // With this tsconfig, we don't need to emit any files,
         // we just want to check the types
         "noEmit": true,
-        // rollup.config.ts names its local import with the extension.
+        // Allow importing local `.ts` files with an explicit extension. Rollup's
+        // config bundler (loaded via `--configPlugin @rollup/plugin-swc`) only
+        // resolves exact file paths for `.ts` modules, so the build helpers in
+        // `tasks/` are imported with their extensions.
         "allowImportingTsExtensions": true,
         "baseUrl": ".",
         "paths": {

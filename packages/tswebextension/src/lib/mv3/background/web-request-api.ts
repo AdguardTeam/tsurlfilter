@@ -463,7 +463,7 @@ export class WebRequestApi {
 
         // Note: this is an async function, but we will not await it because
         // events do not support async listeners.
-        CosmeticApi.applyCosmeticRules(tabId, frameId, false).catch((e) => {
+        CosmeticApi.applyCosmeticRules({ tabId, frameId, shouldApplyCss: false }).catch((e) => {
             logger.error(`[tsweb.WebRequestApi.onResponseStarted]: error applying cosmetic rules for tabId ${tabId} and frameId ${frameId}`, e);
         });
     }
@@ -852,11 +852,95 @@ export class WebRequestApi {
      *
      * @param details Navigation event details.
      */
-    private static onCommitted(details: chrome.webNavigation.WebNavigationFramedCallbackDetails): void {
-        const { tabId, frameId, documentId } = details;
+    private static onCommitted(
+        details: chrome.webNavigation.WebNavigationFramedCallbackDetails & {
+            /**
+             * Chrome passes the parent frame id to `onCommitted`, but its
+             * typings narrow this event to the framed details without it.
+             */
+            parentFrameId?: number;
+        },
+    ): void {
+        const {
+            tabId,
+            frameId,
+            documentId,
+            url,
+            timeStamp,
+            documentLifecycle,
+        } = details;
 
-        // This is necessary mainly to update documentId
-        tabsApi.updateFrameContext(tabId, frameId, { documentId });
+        /**
+         * A prerendered main frame belongs to a hidden document: `handleFrame`
+         * skips its cosmetic recalculation, so updating the frame context here
+         * would drop the visible document's prepared state and leave it without
+         * cosmetics if the prerender is discarded. Mirrors the prerender
+         * guards in `onBeforeRequest` and `onBeforeNavigate`.
+         *
+         * Only the main frame is skipped: activation recommits the main frame
+         * but not an iframe that already committed during the prerender, so a
+         * skipped iframe would never receive its cosmetics.
+         */
+        if (frameId === MAIN_FRAME_ID && documentLifecycle === DocumentLifecycle.Prerender) {
+            return;
+        }
+
+        const frameContext = tabsApi.getFrameContext(tabId, frameId);
+
+        /**
+         * A new document can be committed into a frame context that still
+         * holds the previous document's data, so that data must be dropped and
+         * the cosmetics recalculated for the committed document. Otherwise the
+         * previous document's rules are injected into it.
+         *
+         * On a prerender activation Chrome fires `onBeforeNavigate` again in
+         * frame 0 with the `active` lifecycle, so that path normally
+         * precalculates the activated page. This branch covers the cases where
+         * the precalculation was skipped: `onBeforeRequest` and
+         * `onBeforeNavigate` skip a speculative main-frame request, and
+         * `shouldSkipRecalculation` skips a navigation whose URL and timestamp
+         * match the stored context.
+         *
+         * Keyed on the document only: a same-document navigation keeps the
+         * document id, so the prepared result stays valid there, while a new
+         * document whose URL equals the previous one is still detected.
+         * Comparing the URLs would miss it, and the two values come from
+         * different APIs (`webRequest` and `webNavigation`), so they are not
+         * guaranteed to be equal anyway.
+         *
+         * Only a context that already belongs to a committed document can be
+         * stale: `onBeforeNavigate` and a main-frame `onBeforeRequest` carry no
+         * `documentId`, so an ordinary navigation must not count as a new
+         * document here. Otherwise every frame precalculates a second time
+         * right before the injection, and the main frame resets the tab's
+         * blocked request counter again.
+         */
+        const isNewDocument = !!frameContext
+            && frameContext.documentId !== undefined
+            && frameContext.documentId !== documentId;
+
+        /**
+         * For a new document refresh the URL and the timestamp; for the same
+         * document only the document id is updated.
+         *
+         * Nothing prepared for the previous document may survive into the new
+         * one, so its prepared, matching and cosmetic results are dropped
+         * here, even if the recalculation below bails out.
+         */
+        tabsApi.updateFrameContext(
+            tabId,
+            frameId,
+            isNewDocument
+                ? {
+                    documentId,
+                    url,
+                    timeStamp,
+                    preparedCosmeticResult: undefined,
+                    cosmeticResult: undefined,
+                    matchingResult: undefined,
+                }
+                : { documentId },
+        );
 
         if (WebRequestApi.isAssistantFrame(tabId, details)) {
             logger.debug(`[tsweb.WebRequestApi.onCommitted]: assistant frame detected, skipping cosmetics injection for tabId ${tabId} and frameId: ${frameId}`);
@@ -868,9 +952,24 @@ export class WebRequestApi {
             return;
         }
 
+        // Cosmetics are never applied to assistant frames or extension pages,
+        // so their frames must not be recalculated either: for the main frame
+        // that would also reset the tab's blocked request counter.
+        if (isNewDocument && frameContext) {
+            CosmeticFrameProcessor.precalculateCosmetics({
+                tabId,
+                frameId,
+                parentFrameId: details.parentFrameId ?? frameContext.parentFrameId,
+                url,
+                timeStamp,
+                parentDocumentId: details.parentDocumentId,
+                documentLifecycle: details.documentLifecycle,
+            });
+        }
+
         // Note: this is an async function, but we will not await it because
         // events do not support async listeners.
-        CosmeticApi.applyCosmeticRules(tabId, frameId, true).catch((e) => {
+        CosmeticApi.applyCosmeticRules({ tabId, frameId, shouldApplyCss: true }).catch((e) => {
             logger.error('[tsweb.WebRequestApi.onCommitted]: error on cosmetics injection: ', e);
         });
 
