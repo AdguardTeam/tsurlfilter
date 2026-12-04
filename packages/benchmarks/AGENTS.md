@@ -63,10 +63,11 @@ See `DEVELOPMENT.md` for how to run them and the full workflow.
   alias versions up to date and pin the published baselines exactly for
   stable A/B runs.
 
-- Every benchmark imports the current package from its **built** `dist/`
-  bundle (via the package `exports` map) so it competes as an optimized bundle.
+- The AGTree and tsurlfilter benchmarks import the current package from its
+  **built** `dist/` bundle (via the package `exports` map) so it competes as an
+  optimized bundle. The css-tokenizer competitor benchmark imports `../src`.
   Type-only imports may still point at `src/`; they are erased at runtime.
-  Build the package before running benchmarks.
+  Build AGTree or tsurlfilter before running their benchmarks.
 
 - Benchmarks are not a CI regression gate; they run manually/locally.
 

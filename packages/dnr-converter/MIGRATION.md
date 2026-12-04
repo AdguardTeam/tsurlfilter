@@ -13,7 +13,7 @@ and install the new package:
 pnpm install @adguard/dnr-converter
 # @adguard/re2-wasm is declared as a peer dependency in @adguard/dnr-converter;
 # install the version from its peerDependencies alongside:
-pnpm install @adguard/re2-wasm@<version>
+pnpm install @adguard/re2-wasm@1.3.0
 ```
 
 ## Import Path Changes

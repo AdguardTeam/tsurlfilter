@@ -173,12 +173,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `##^script:has-text("admc")` becomes `$$script:contains(/admc/i)` (via
   [@adguard/agtree]). The case-insensitive match folds ASCII case only.
   Chained text constraints of one element selector are merged into a single
-  `:contains()` regexp, because CoreLibs rejects an element selector with more
-  than one regexp `:contains()`. A plain text stays case-insensitive in a
-  merged chain. The merged regexp keeps the `i` flag unless a constraint in the
-  chain needs a case-sensitive match. In such a mixed chain, a
-  case-insensitive regexp becomes case-sensitive, because the merged regexp has
-  a single flag set.
+  `:contains()` regexp only when this preserves every constraint's case
+  sensitivity, because CoreLibs rejects an element selector with more than one
+  regexp `:contains()`. A chain that mixes case-insensitive and case-sensitive
+  constraints is rejected; tolerant filter-list conversion keeps the original
+  rule.
 
 [Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v6.1.0...HEAD
 

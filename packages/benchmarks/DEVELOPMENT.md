@@ -64,14 +64,15 @@ Results are printed to the console and written as JSON under `.vitest/bench/`.
 
 ### Build Before Benchmarking
 
-Every comparative benchmark imports the **current** package through its built
-`dist/` bundle via the package `exports` map, so it measures the built code and
-not the TypeScript sources (Vite serves `src/` module-by-module, which
-deoptimizes cross-module calls and inflates the current leg 1.7–11×). This
-applies to `agtree`'s `parser.bench.ts`, `converter.bench.ts`,
+The AGTree and tsurlfilter comparative benchmarks import the **current**
+package through its built `dist/` bundle via the package `exports` map, so they
+measure the built code and not the TypeScript sources (Vite serves `src/`
+module-by-module, which deoptimizes cross-module calls and inflates the current
+leg 1.7–11×). This applies to `agtree`'s `parser.bench.ts`, `converter.bench.ts`,
 `parse-fixture.bench.ts` and `converter-fixture.bench.ts`, and to all
-`tsurlfilter` engine benches. Build the package under test before running
-those benchmarks:
+`tsurlfilter` engine benches. The css-tokenizer competitor benchmark imports
+`../src` instead. Build the package under test before running the AGTree or
+tsurlfilter benchmarks:
 
 ```bash
 cd packages/<package>
@@ -167,11 +168,13 @@ compare against.
   `"@adguard/tsurlfilter@3>@adguard/agtree"`), not the workspace agtree v5, so
   its `./serializer`/`./deserializer` imports keep working.
 
-- **Built-package imports only.** Every bench imports the current package from
-  its **built** `dist/` bundle via the package `exports` map, so both legs of a
-  comparison run as optimized bundles — build first (see "Build Before
-  Benchmarking"). Type-only imports may still point at `src/`; they are erased
-  at runtime and keep declaration identity with the shared test helpers.
+- **Built-package imports for AGTree and tsurlfilter.** Their benchmarks import
+  the current package from its **built** `dist/` bundle via the package
+  `exports` map, so both legs of a comparison run as optimized bundles — build
+  first (see "Build Before Benchmarking"). The css-tokenizer competitor
+  benchmark imports `../src`. Type-only imports may still point at `src/`; they
+  are erased at runtime and keep declaration identity with the shared test
+  helpers.
   Baseline v4 options must be spread over the v4 defaults
   (`{ ...defaultParserOptions, ...overrides }`): `RuleParser.parse` replaces
   the defaults instead of merging with them, so passing only `includeRaws` and
