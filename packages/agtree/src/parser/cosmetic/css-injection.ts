@@ -12,6 +12,7 @@
 import { cssStringLength, isCssStringUnterminated } from '../../css/tokenizer/css-token-mapping';
 import { isCssIdentRun } from '../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
+import { EMPTY_DECLARATION_LIST_MESSAGE, EmptyDeclarationListError } from '../../errors/empty-declaration-list-error';
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
 import {
@@ -175,13 +176,7 @@ function findCloseBrace(
     return -1;
 }
 
-/**
- * Error message used when a `#$#` body has braces but no declaration between
- * them. The rule dispatcher treats this as an ABP snippet (4.x behaviour)
- * instead of surfacing the error, because `{}` is common snippet argument
- * text.
- */
-export const EMPTY_DECLARATION_LIST_MESSAGE = 'CSS injection declaration list is empty';
+export { EMPTY_DECLARATION_LIST_MESSAGE };
 
 /**
  * Reject any non-whitespace tokens between a closing brace and the end of the
@@ -550,8 +545,7 @@ export class AdgCssInjectionParser implements StructuralParser {
         const dlEndTi = lastNonWs(ctx, dlCandidateStartTi, innerCloseBraceTi);
 
         if (dlEndTi < 0) {
-            throw new AdblockSyntaxError(
-                EMPTY_DECLARATION_LIST_MESSAGE,
+            throw new EmptyDeclarationListError(
                 ends[innerOpenBraceTi],
                 ends[innerCloseBraceTi],
             );

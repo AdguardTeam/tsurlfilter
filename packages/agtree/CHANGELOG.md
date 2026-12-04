@@ -119,6 +119,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- ABP snippet fallback and selector-list capacity handling now use dedicated
+  `AdblockSyntaxError` subclasses instead of comparing error messages. Their
+  messages and ranges are unchanged, and unrelated syntax errors still
+  propagate.
 - `findLast()` accepts an ordinary boolean predicate again, like `find()` and
   `findAll()`, while retaining type-guard narrowing.
 - A pathologically nested preprocessor expression, e.g. `!#if` with 5,000

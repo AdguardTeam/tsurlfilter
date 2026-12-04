@@ -7,6 +7,7 @@
 
 import { UboPseudoName } from '../common/ubo-selector-common';
 import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
+import { EmptyDeclarationListError } from '../errors/empty-declaration-list-error';
 import { TokenType } from '../tokenizer/token-types';
 
 import { RuleClassifier, RuleKind } from './classifier';
@@ -42,7 +43,7 @@ import {
     UBO_MODIFIER_RECORD_STRIDE,
 } from './cosmetic/constants';
 import { parseCommonCosmeticHeader } from './cosmetic/cosmetic-common';
-import { AdgCssInjectionParser, EMPTY_DECLARATION_LIST_MESSAGE } from './cosmetic/css-injection';
+import { AdgCssInjectionParser } from './cosmetic/css-injection';
 import { ElementHidingParser } from './cosmetic/element-hiding';
 import { AdgHtmlFilteringParser, UboHtmlFilteringParser } from './cosmetic/html-filtering';
 import { ScriptletBodyParser } from './cosmetic/scriptlet-body';
@@ -386,10 +387,7 @@ export class StructuralRuleParser implements RootParser<RuleParserOptions> {
                                 // declaration block: 4.x falls back to the snippet
                                 // parser. Any other CSS error (e.g. `remove: false`)
                                 // is a real CSS-injection problem and propagates.
-                                if (!(
-                                    error instanceof AdblockSyntaxError
-                                    && error.message === EMPTY_DECLARATION_LIST_MESSAGE
-                                )) {
+                                if (!(error instanceof EmptyDeclarationListError)) {
                                     throw error;
                                 }
                                 parsed = false;

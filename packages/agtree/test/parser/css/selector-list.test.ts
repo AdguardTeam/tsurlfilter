@@ -15,6 +15,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
+import { SelectorListCapacityError } from '../../../src/errors/selector-list-capacity-error';
 import { createParserContext, initParserContext } from '../../../src/parser/context';
 import {
     CHILD_FIELD_0,
@@ -35,6 +36,10 @@ import {
     NO_VALUE,
     SelectorListParser,
 } from '../../../src/parser/css/selector-list';
+import {
+    isSelectorListCapacityError,
+    SELECTOR_LIST_MAX_COMPLEX_MESSAGE,
+} from '../../../src/parser/css/selector-list/selector-list';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
 
 const tokenizer = new Tokenizer(1024);
@@ -605,7 +610,7 @@ describe('User Story 6 — Error cases', () => {
             ctx.tokenCount,
             DATA_OFFSET,
             1, // maxComplex
-        )).toThrow(AdblockSyntaxError);
+        )).toThrow(SelectorListCapacityError);
     });
 
     test('maxComplex=1: single selector that is the second would throw (finalization path regression)', () => {
@@ -647,7 +652,31 @@ describe('User Story 6 — Error cases', () => {
             ctx.tokenCount,
             DATA_OFFSET,
             1,
-        )).toThrow(AdblockSyntaxError);
+        )).toThrow(SelectorListCapacityError);
+    });
+
+    test('maxChildren overflow uses the typed capacity error', () => {
+        const source = 'div span';
+        tokenizer.setSource(source);
+        initParserContext(ctx, source, tokenizer);
+
+        expect(() => SelectorListParser.parse(
+            ctx,
+            0,
+            ctx.tokenCount,
+            DATA_OFFSET,
+            DEFAULT_MAX_COMPLEX,
+            1,
+        )).toThrow(SelectorListCapacityError);
+    });
+
+    test('capacity classification does not depend on the error message', () => {
+        const error = new AdblockSyntaxError(SELECTOR_LIST_MAX_COMPLEX_MESSAGE, 0, 1);
+
+        expect(isSelectorListCapacityError(error)).toBe(false);
+        expect(isSelectorListCapacityError(
+            new SelectorListCapacityError(SELECTOR_LIST_MAX_COMPLEX_MESSAGE, 0, 1),
+        )).toBe(true);
     });
 });
 
