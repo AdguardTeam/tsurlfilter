@@ -80,7 +80,7 @@ const build = async (browser: BrowserFilters): Promise<void> => {
         RESOURCES_DIR,
         destRulesetsDir,
         {
-            debug: false,
+            debug: true,
             prettifyJson: false,
             additionalProperties: {
                 version: getVersion(),

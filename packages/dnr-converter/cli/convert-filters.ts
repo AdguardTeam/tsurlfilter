@@ -116,21 +116,16 @@ export const convertFilters = async (
         { resourcesPath, withSourceMap: true },
     );
 
-    let errorsCount = 0;
-    let limitationsCount = 0;
-    const allErrors: ConversionResult<IRulesetWithSourceMap>['errors'] = [];
-    const allLimitations: ConversionResult<IRulesetWithSourceMap>['limitations'] = [];
+    let allErrors: ConversionResult<IRulesetWithSourceMap>['errors'] = [];
+    let allLimitations: ConversionResult<IRulesetWithSourceMap>['limitations'] = [];
 
     for (const converted of results) {
-        errorsCount += converted.errors.length;
-        limitationsCount += converted.limitations.length;
+        allErrors = allErrors.concat(converted.errors);
+        allLimitations = allLimitations.concat(converted.limitations);
 
         if (!debug) {
             continue;
         }
-
-        allErrors.push(...converted.errors);
-        allLimitations.push(...converted.limitations);
 
         const filterId = converted.ruleset.getId();
         console.log('======================================');
@@ -162,7 +157,7 @@ export const convertFilters = async (
 
     console.log(`Converted rulesets: ${results.length}`);
 
-    console.log(`Errors: ${errorsCount}`);
+    console.log(`Errors: ${allErrors.length}`);
 
     if (debug && allErrors.length > 0) {
         console.log('======================================');
@@ -171,7 +166,7 @@ export const convertFilters = async (
         allErrors.forEach((e) => console.log(e.message));
     }
 
-    console.log(`Skipped converting for rules: ${limitationsCount}`);
+    console.log(`Skipped converting for rules: ${allLimitations.length}`);
 
     if (debug && allLimitations.length > 0) {
         console.log('======================================');
