@@ -42,6 +42,7 @@ import {
     SINGLE_QUOTE,
     SLASH,
 } from '../../utils/constants';
+import { LEGACY_HTML_CHARACTER_REFERENCE_NAMES } from '../../utils/html-character-references';
 import { RegExpUtils } from '../../utils/regexp';
 import { SPECIAL_PSEUDO_CLASS_NAMES } from '../../utils/special-pseudo-classes';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
@@ -182,33 +183,6 @@ const SPECIAL_PSEUDO_CLASS_NAME_SET = new Set<string>(SPECIAL_PSEUDO_CLASS_NAMES
  * @see {@link https://html.spec.whatwg.org/multipage/syntax.html#raw-text-elements}
  */
 const RAW_TEXT_ELEMENTS = new Set<string>(['script', 'style']);
-
-/**
- * Named HTML character references that browsers decode even without the
- * trailing semicolon (the legacy references of the HTML named character
- * references table).
- *
- * Other named references are decoded only with a trailing semicolon, while
- * numeric references are decoded with or without it.
- *
- * @see {@link https://html.spec.whatwg.org/multipage/named-characters.html}
- */
-const LEGACY_HTML_CHARACTER_REFERENCE_NAMES = [
-    'AElig', 'AMP', 'Aacute', 'Acirc', 'Agrave', 'Aring', 'Atilde', 'Auml',
-    'COPY', 'Ccedil', 'ETH', 'Eacute', 'Ecirc', 'Egrave', 'Euml', 'GT',
-    'Iacute', 'Icirc', 'Igrave', 'Iuml', 'LT', 'Ntilde', 'Oacute', 'Ocirc',
-    'Ograve', 'Oslash', 'Otilde', 'Ouml', 'QUOT', 'REG', 'THORN', 'Uacute',
-    'Ucirc', 'Ugrave', 'Uuml', 'Yacute',
-    'aacute', 'acirc', 'acute', 'aelig', 'agrave', 'amp', 'aring', 'atilde',
-    'auml', 'brvbar', 'ccedil', 'cedil', 'cent', 'copy', 'curren', 'deg',
-    'divide', 'eacute', 'ecirc', 'egrave', 'eth', 'euml', 'frac12', 'frac14',
-    'frac34', 'gt', 'iacute', 'icirc', 'iexcl', 'igrave', 'iquest', 'iuml',
-    'laquo', 'lt', 'macr', 'micro', 'middot', 'nbsp', 'not', 'ntilde',
-    'oacute', 'ocirc', 'ograve', 'ordf', 'ordm', 'oslash', 'otilde', 'ouml',
-    'para', 'plusmn', 'pound', 'quot', 'raquo', 'reg', 'sect', 'shy', 'sup1',
-    'sup2', 'sup3', 'szlig', 'thorn', 'times', 'uacute', 'ucirc', 'ugrave',
-    'uml', 'uuml', 'yacute', 'yen', 'yuml',
-];
 
 /**
  * Matches an HTML character reference that a browser decodes in an element's

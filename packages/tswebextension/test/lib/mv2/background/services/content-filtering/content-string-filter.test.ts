@@ -80,7 +80,7 @@ describe('Content string filter', () => {
 
     it('preserves character references for legacy-charset responses', () => {
         const legacyContent = '<!doctype html><html><head><meta charset="windows-1251"></head>'
-            + '<body>&#8288; &#128293; &#128522; &larr; &rarr;'
+            + '<body>&#8288; &#128293; &#128522; &larr; &rarr; &#128293 &copy'
             + '<script>window.getPropertyPriority=requestAnimationFrame;</script></body></html>';
         const htmlRules = [
             createCosmeticRule('$$script:contains(/\\.getPropertyPriority.*=requestAnimationFrame/)', 1),
@@ -94,10 +94,10 @@ describe('Content string filter', () => {
             mockEngineApi,
         );
 
-        const modified = contentStringFilter.applyRules(legacyContent);
+        const modified = contentStringFilter.applyRules(legacyContent, true);
 
         expect(modified).toBe('<!DOCTYPE html>\r\n<html><head><meta charset="windows-1251"></head>'
-            + '<body>&#8288; &#128293; &#128522; &larr; &rarr;</body></html>');
+            + '<body>&#8288; &#128293; &#128522; &larr; &rarr; &#128293 &copy</body></html>');
     });
 
     it('applies replace rules to content', () => {

@@ -17,7 +17,7 @@ export interface ContentStringFilterInterface {
     /**
      * Applies Html and Replace rules to content string.
      */
-    applyRules: (content: string) => string;
+    applyRules: (content: string, preserveCharacterReferences?: boolean) => string;
 }
 
 /**
@@ -64,12 +64,13 @@ export class ContentStringFilter implements ContentStringFilterInterface {
      * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#replace-modifier}
      *
      * @param content Content string.
+     * @param preserveCharacterReferences Whether to preserve character references through parsing.
      *
      * @returns Modified content string.
      */
-    public applyRules(content: string): string {
+    public applyRules(content: string, preserveCharacterReferences = false): string {
         if (this.htmlRules && this.htmlRules.length > 0 && this.isHtmlContentType()) {
-            content = this.applyHtmlRules(content);
+            content = this.applyHtmlRules(content, preserveCharacterReferences);
         }
 
         if (this.replaceRules
@@ -111,11 +112,12 @@ export class ContentStringFilter implements ContentStringFilterInterface {
      * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#html-filtering-rules}
      *
      * @param content Content string.
+     * @param preserveCharacterReferences Whether to preserve character references through parsing.
      *
      * @returns Modified content string.
      */
-    private applyHtmlRules(content: string): string {
-        const doc = documentParser.parse(content);
+    private applyHtmlRules(content: string, preserveCharacterReferences: boolean): string {
+        const doc = documentParser.parse(content, preserveCharacterReferences);
 
         if (!doc) {
             return content;
@@ -186,7 +188,11 @@ export class ContentStringFilter implements ContentStringFilterInterface {
             // For example: `$$:contains(test)`, this is valid case and matches CoreLibs behavior
             const docHtml = doc.documentElement?.outerHTML || '';
 
-            return doctype + EntityHandler.revertEntities(docHtml);
+            const serializedHtml = preserveCharacterReferences
+                ? EntityHandler.revertEntities(docHtml)
+                : docHtml;
+
+            return doctype + serializedHtml;
         }
 
         return content;

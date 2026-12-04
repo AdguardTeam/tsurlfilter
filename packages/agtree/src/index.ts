@@ -129,6 +129,7 @@ export {
 } from './utils/quotes';
 export { type Position, PositionProvider } from './utils/position-provider';
 export { RuleCategorizer } from './utils/categorizer';
+export { LEGACY_HTML_CHARACTER_REFERENCE_NAMES } from './utils/html-character-references';
 export { SPECIAL_PSEUDO_CLASS_NAMES } from './utils/special-pseudo-classes';
 
 // Constants

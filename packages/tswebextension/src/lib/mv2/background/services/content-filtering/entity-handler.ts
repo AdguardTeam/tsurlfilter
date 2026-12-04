@@ -1,3 +1,5 @@
+import { LEGACY_HTML_CHARACTER_REFERENCE_NAMES } from '@adguard/agtree';
+
 /**
  * Handles HTML entities.
  * This is a workaround for the following issue:
@@ -7,11 +9,38 @@
  */
 export class EntityHandler {
     /**
-     * HTML character references are decoded by DOMParser.  Preserve all of
+     * HTML character references are decoded by DOMParser. Preserve all of
      * them through parsing because the response charset may not encode their
      * resulting Unicode code points.
      */
-    private static readonly CHARACTER_REFERENCE = '(?:#[xX][A-Fa-f0-9]+|#[0-9]+|[A-Za-z][A-Za-z0-9]+)';
+    private static readonly LEGACY_CHARACTER_REFERENCE = LEGACY_HTML_CHARACTER_REFERENCE_NAMES.join('|');
+
+    /**
+     * Named references require a trailing semicolon unless they are in the
+     * legacy list. Numeric references are decoded with or without it.
+     */
+    private static readonly CHARACTER_REFERENCE_WITH_SEMICOLON = [
+        '(?:#[xX][A-Fa-f0-9]+|#[0-9]+|[A-Za-z][A-Za-z0-9]+);',
+    ].join('');
+
+    private static readonly CHARACTER_REFERENCE_WITHOUT_SEMICOLON = [
+        `(?:#[xX][A-Fa-f0-9]+|#[0-9]+|(?:${EntityHandler.LEGACY_CHARACTER_REFERENCE})(?![A-Za-z0-9]))`,
+    ].join('');
+
+    private static readonly CHARACTER_REFERENCE = [
+        EntityHandler.CHARACTER_REFERENCE_WITH_SEMICOLON,
+        EntityHandler.CHARACTER_REFERENCE_WITHOUT_SEMICOLON,
+    ].join('|');
+
+    private static readonly ESCAPABLE_CHARACTER_REFERENCE = new RegExp(
+        `&(${EntityHandler.CHARACTER_REFERENCE})`,
+        'g',
+    );
+
+    private static readonly REVERTIBLE_CHARACTER_REFERENCE = new RegExp(
+        `&amp;(${EntityHandler.CHARACTER_REFERENCE})`,
+        'g',
+    );
 
     /**
      * Escapes character references in an HTML string.
@@ -21,7 +50,7 @@ export class EntityHandler {
      * @returns Escaped string.
      */
     static escapeEntities(html: string): string {
-        return html.replace(new RegExp(`&(${EntityHandler.CHARACTER_REFERENCE});`, 'g'), '&amp;$1;');
+        return html.replace(EntityHandler.ESCAPABLE_CHARACTER_REFERENCE, '&amp;$1');
     }
 
     /**
@@ -32,6 +61,6 @@ export class EntityHandler {
      * @returns Reverted string.
      */
     static revertEntities(html: string): string {
-        return html.replace(new RegExp(`&amp;(${EntityHandler.CHARACTER_REFERENCE});`, 'g'), '&$1;');
+        return html.replace(EntityHandler.REVERTIBLE_CHARACTER_REFERENCE, '&$1');
     }
 }

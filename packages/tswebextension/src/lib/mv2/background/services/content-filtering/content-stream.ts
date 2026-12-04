@@ -384,7 +384,10 @@ export class ContentStream {
             return;
         }
 
-        const filteredContent = this.contentStringFilter.applyRules(this.content);
+        const filteredContent = this.contentStringFilter.applyRules(
+            this.content,
+            this.charset !== DEFAULT_CHARSET,
+        );
 
         this.writeAndCleanup(filteredContent);
 

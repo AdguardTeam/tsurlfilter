@@ -38,11 +38,13 @@ export class DocumentParser {
      * Parse html to document.
      *
      * @param html HTML content.
+     * @param preserveCharacterReferences Whether to preserve character references through parsing.
      *
      * @returns Document or null if parse error occurred.
      */
-    parse(html: string): Document | null {
-        const doc = this.parser.parseFromString(EntityHandler.escapeEntities(html), 'text/html');
+    parse(html: string, preserveCharacterReferences: boolean): Document | null {
+        const source = preserveCharacterReferences ? EntityHandler.escapeEntities(html) : html;
+        const doc = this.parser.parseFromString(source, 'text/html');
         if (this.isParseError(doc)) {
             return null;
         }

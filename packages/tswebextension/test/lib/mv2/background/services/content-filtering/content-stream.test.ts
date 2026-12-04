@@ -59,18 +59,35 @@ describe('Content stream', () => {
     } as RequestContext;
 
     // Helper function to create stream instance and mock filter
-    const createStreamInstance = (requestContext: RequestContext = context):
-    { stream: ContentStream; mockFilter: MockStreamFilter } => {
+    const createStreamInstance = (
+        requestContext: RequestContext = context,
+        stringFilter: ContentStringFilterInterface = contentStringFilter,
+    ): { stream: ContentStream; mockFilter: MockStreamFilter } => {
         const mockFilter = new MockStreamFilter();
         const stream = new ContentStream(
             requestContext,
-            contentStringFilter,
+            stringFilter,
             () => mockFilter,
             new MockFilteringLog(),
         );
         stream.init();
         return { stream, mockFilter };
     };
+
+    it('preserves character references only for legacy charsets', () => {
+        const applyRules = vi.fn((content: string) => content);
+        const stringFilter: ContentStringFilterInterface = { applyRules };
+        const utf8Data = '<html><body>&#128293;</body></html>';
+        const win1251Data = '<meta charset="windows-1251"><body>&#128293;</body>';
+
+        const utf8Stream = createStreamInstance({ ...context }, stringFilter);
+        utf8Stream.mockFilter.send(textEncoderUtf8.encode(utf8Data));
+        expect(applyRules).toHaveBeenLastCalledWith(utf8Data, false);
+
+        const win1251Stream = createStreamInstance({ ...context }, stringFilter);
+        win1251Stream.mockFilter.send(textEncoderWin1251.encode(win1251Data));
+        expect(applyRules).toHaveBeenLastCalledWith(win1251Data, true);
+    });
 
     it('checks content stream with utf-8 encoding', () => {
         const { stream, mockFilter } = createStreamInstance();
