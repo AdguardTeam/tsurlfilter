@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `TsWebExtension.syncContentScripts()` static method (MV3-only) for dynamic
+  content script synchronization via `chrome.scripting` API.
+- Optional `preregisteredScripts` MV3 configuration for synchronizing
+  persistent content-script registrations and excluding covered local rules from
+  dynamic injection. Rules that are not covered remain on the dynamic path.
+- Public utilities for hashing preregistered rules and resolving stable
+  script filenames. They are exported from
+  `@adguard/tswebextension/mv3/preregistered-scripts/build-contract`.
+  The `manifest.json` format and filename contract are shared by the build and
+  runtime.
+
 ### Changed
 
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
