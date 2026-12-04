@@ -70,6 +70,11 @@ const MODULE_RESOLUTION_ERROR_CODES = new Set([
 const ENTRY_TIMEOUT_MS = Number(process.env.DEPENDENCY_FLOORS_ENTRY_TIMEOUT_MS) || 30_000;
 
 /**
+ * Timeout for installing the tarball and all of its dependency floors.
+ */
+const INSTALL_TIMEOUT_MS = Number(process.env.DEPENDENCY_FLOORS_INSTALL_TIMEOUT_MS) || 15 * 60_000;
+
+/**
  * Source of the structured entry-point runner.
  */
 const ENTRY_RUNNER_SOURCE = fs.readFileSync(
@@ -177,7 +182,12 @@ if (!fs.existsSync(tarball)) {
 }
 
 const manifest = JSON.parse(execFileSync('tar', ['-xOf', tarball, 'package/package.json'], { encoding: 'utf8' }));
-const floors = getFloors(manifest, fail);
+let floors;
+try {
+    floors = getFloors(manifest);
+} catch (error) {
+    fail(error.message);
+}
 
 if (floors.length === 0) {
     console.log(`${manifest.name} has no @adguard/* dependencies; nothing to check`);
@@ -215,7 +225,7 @@ const install = runNpmWithRetry(
         ...specs,
         path.resolve(tarball),
     ],
-    { cwd: projectDir },
+    { cwd: projectDir, timeoutMs: INSTALL_TIMEOUT_MS },
 );
 
 if (install.status !== 0) {

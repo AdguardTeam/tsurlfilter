@@ -203,6 +203,33 @@ if [[ "$(cat "${RETRY_STATE_FILE}")" != '2' ]]; then
 fi
 echo 'PASS npm retry attempt count'
 
+# A deterministic npm failure must not be repeated.
+DETERMINISTIC_NPM_DIR="${TEMP_DIR}/deterministic-npm"
+DETERMINISTIC_STATE_FILE="${TEMP_DIR}/deterministic-count"
+mkdir -p "${DETERMINISTIC_NPM_DIR}"
+cat > "${DETERMINISTIC_NPM_DIR}/npm" <<'EOF'
+#!/usr/bin/env bash
+count=0
+if [[ -f "${DETERMINISTIC_STATE_FILE}" ]]; then
+    count="$(cat "${DETERMINISTIC_STATE_FILE}")"
+fi
+printf '%s\n' "$((count + 1))" > "${DETERMINISTIC_STATE_FILE}"
+echo 'npm ERR! code E404' >&2
+exit 1
+EOF
+chmod +x "${DETERMINISTIC_NPM_DIR}/npm"
+run_case_env 'deterministic install failure is not retried' 1 'npm ERR! code E404' \
+    "PATH=${DETERMINISTIC_NPM_DIR}:$PATH" \
+    "DETERMINISTIC_STATE_FILE=${DETERMINISTIC_STATE_FILE}" \
+    'DEPENDENCY_FLOORS_NPM_MAX_ATTEMPTS=3' \
+    'DEPENDENCY_FLOORS_NPM_RETRY_DELAY_MS=0' \
+    -- "${CONSUMER}" --source "@adguard/dep=${NEW_DEP}"
+if [[ "$(cat "${DETERMINISTIC_STATE_FILE}")" != '1' ]]; then
+    echo 'FAIL deterministic npm failure was retried' >&2
+    exit 1
+fi
+echo 'PASS deterministic npm attempt count'
+
 TIMEOUT_NPM_DIR="${TEMP_DIR}/timeout-npm"
 mkdir -p "${TIMEOUT_NPM_DIR}"
 cat > "${TIMEOUT_NPM_DIR}/npm" <<'EOF'
@@ -213,7 +240,7 @@ chmod +x "${TIMEOUT_NPM_DIR}/npm"
 run_case_env 'npm install timeout fails closed' 1 'ETIMEDOUT' \
     "PATH=${TIMEOUT_NPM_DIR}:$PATH" \
     'DEPENDENCY_FLOORS_NPM_MAX_ATTEMPTS=1' \
-    'DEPENDENCY_FLOORS_NPM_TIMEOUT_MS=50' \
+    'DEPENDENCY_FLOORS_INSTALL_TIMEOUT_MS=50' \
     -- "${CONSUMER}" --source "@adguard/dep=${NEW_DEP}"
 
 TIMEOUT_NODE="${TEMP_DIR}/timeout-node"

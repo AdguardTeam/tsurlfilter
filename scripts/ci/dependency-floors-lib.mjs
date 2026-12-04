@@ -31,6 +31,16 @@ const DEFAULT_NPM_TIMEOUT_MS = 60_000;
 const DEFAULT_NPM_RETRY_DELAY_MS = 1_000;
 
 /**
+ * Transport failures for which retrying an npm command can succeed.
+ */
+const TRANSIENT_NPM_ERROR_CODES = new Set([
+    'ETIMEDOUT',
+    'ECONNRESET',
+    'EAI_AGAIN',
+    'ENOTFOUND',
+]);
+
+/**
  * Shared array used to sleep between retries without spawning another process.
  */
 const RETRY_WAIT_ARRAY = new Int32Array(new SharedArrayBuffer(4));
@@ -57,11 +67,12 @@ const getEnvironmentNumber = (name, fallback) => {
  * Reads the `@adguard/*` runtime dependencies of a packed manifest with the floor of each range.
  *
  * @param {Record<string, any>} manifest Packed `package.json`.
- * @param {(message: string) => void} onInvalidRange Called for an unsupported range.
  *
  * @returns {Array<[string, string]>} Pairs of dependency name and floor version.
+ *
+ * @throws If an `@adguard/*` dependency has an unsupported range.
  */
-export const getFloors = (manifest, onInvalidRange) => {
+export const getFloors = (manifest) => {
     const floors = [];
 
     for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
@@ -71,8 +82,7 @@ export const getFloors = (manifest, onInvalidRange) => {
 
         const match = String(range).match(FLOOR_RANGE);
         if (!match) {
-            onInvalidRange(`Unexpected dependency range ${name}@${range} in the packed package.json`);
-            continue;
+            throw new Error(`Unexpected dependency range ${name}@${range} in the packed package.json`);
         }
 
         floors.push([name, match[1]]);
@@ -82,16 +92,32 @@ export const getFloors = (manifest, onInvalidRange) => {
 };
 
 /**
- * Runs an npm command with a timeout and bounded retries.
+ * Checks whether an npm failure can be a transient transport problem.
+ *
+ * @param {import('node:child_process').SpawnSyncReturns<string>} result Completed npm process.
+ *
+ * @returns {boolean} Whether retrying is appropriate.
+ */
+const isTransientNpmFailure = (result) => {
+    if (result.error?.code && TRANSIENT_NPM_ERROR_CODES.has(result.error.code)) {
+        return true;
+    }
+
+    const output = `${result.stderr ?? ''}\n${result.stdout ?? ''}`;
+    return [...TRANSIENT_NPM_ERROR_CODES].some((code) => output.includes(`npm ERR! code ${code}`));
+};
+
+/**
+ * Runs an npm command with a timeout and bounded retries for transient transport failures.
  *
  * @param {string[]} args npm command arguments.
- * @param {{ cwd?: string }} options Process options.
+ * @param {{ cwd?: string, timeoutMs?: number }} options Process options.
  *
  * @returns {import('node:child_process').SpawnSyncReturns<string>} Final npm result.
  */
-export const runNpmWithRetry = (args, { cwd = process.cwd() } = {}) => {
+export const runNpmWithRetry = (args, { cwd = process.cwd(), timeoutMs } = {}) => {
     const maxAttempts = Math.max(1, getEnvironmentNumber('DEPENDENCY_FLOORS_NPM_MAX_ATTEMPTS', DEFAULT_NPM_MAX_ATTEMPTS));
-    const timeout = getEnvironmentNumber('DEPENDENCY_FLOORS_NPM_TIMEOUT_MS', DEFAULT_NPM_TIMEOUT_MS);
+    const timeout = timeoutMs ?? getEnvironmentNumber('DEPENDENCY_FLOORS_NPM_TIMEOUT_MS', DEFAULT_NPM_TIMEOUT_MS);
     const retryDelay = getEnvironmentNumber('DEPENDENCY_FLOORS_NPM_RETRY_DELAY_MS', DEFAULT_NPM_RETRY_DELAY_MS);
     let result;
 
@@ -102,7 +128,7 @@ export const runNpmWithRetry = (args, { cwd = process.cwd() } = {}) => {
             timeout,
         });
 
-        if (result.status === 0 || attempt === maxAttempts) {
+        if (result.status === 0 || attempt === maxAttempts || !isTransientNpmFailure(result)) {
             return result;
         }
 

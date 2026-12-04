@@ -201,10 +201,13 @@ jobs:
           // covers devDependencies, so share the parser with a merged map.
           const pj = JSON.parse(fs.readFileSync(process.env.PACKED_JSON_PATH, 'utf8'));
           const deps = { ...pj.dependencies, ...pj.devDependencies };
-          const floors = getFloors({ ...pj, dependencies: deps }, (message) => {
-            console.error(`::error::${message}`);
+          let floors;
+          try {
+            floors = getFloors({ ...pj, dependencies: deps });
+          } catch (error) {
+            console.error(`::error::${error.message}`);
             process.exit(1);
-          });
+          }
           const missing = [];
           for (const [name, version] of floors) {
             const result = runNpmWithRetry(['view', `${name}@${version}`, 'version', '--silent']);
