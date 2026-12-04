@@ -115,6 +115,13 @@ make_tarball missing-module missing-module 1.0.0 \
 run_case 'missing module error code fails' 1 'ERR_MODULE_NOT_FOUND' \
     "${TEMP_DIR}/missing-module.tgz" --source "@adguard/dep=${NEW_DEP}"
 
+make_tarball missing-cjs-module missing-cjs-module 1.0.0 \
+    '{"dependencies":{"@adguard/dep":"^1.0.0"},"main":"index.js"}' \
+    index.js "import './missing.cjs';" \
+    missing.cjs "require('./not-present.cjs');"
+run_case 'missing CommonJS module error code fails' 1 'does not load against its dependency floors' \
+    "${TEMP_DIR}/missing-cjs-module.tgz" --source "@adguard/dep=${NEW_DEP}"
+
 make_tarball unexported-path unexported-path 1.0.0 \
     '{"dependencies":{"@adguard/dep":"^1.0.0"},"main":"index.js"}' \
     index.js "import '@adguard/dep/not-exported';"
@@ -184,7 +191,7 @@ fi
 count=$((count + 1))
 printf '%s\n' "${count}" > "${RETRY_STATE_FILE}"
 if [[ "${count}" -eq 1 ]]; then
-    echo "npm ERR! code ${RETRY_ERROR_CODE:-ECONNRESET}" >&2
+    echo "${NPM_ERROR_PREFIX:-npm ERR!} code ${RETRY_ERROR_CODE:-ECONNRESET}" >&2
     exit 1
 fi
 exec "${REAL_NPM}" "$@"
@@ -204,10 +211,11 @@ fi
 echo 'PASS npm retry attempt count'
 
 printf '0\n' > "${RETRY_STATE_FILE}"
-run_case_env 'transient broken pipe is retried' 0 'attempt 1/3 failed; retrying' \
+run_case_env 'npm 10 transient error prefix is retried' 0 'attempt 1/3 failed; retrying' \
     "PATH=${RETRY_NPM_DIR}:$PATH" \
     "REAL_NPM=${REAL_NPM}" \
     "RETRY_STATE_FILE=${RETRY_STATE_FILE}" \
+    'NPM_ERROR_PREFIX=npm error' \
     'RETRY_ERROR_CODE=EPIPE' \
     'DEPENDENCY_FLOORS_NPM_MAX_ATTEMPTS=3' \
     'DEPENDENCY_FLOORS_NPM_RETRY_DELAY_MS=0' \

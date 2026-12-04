@@ -210,9 +210,13 @@ jobs:
           }
           const missing = [];
           for (const [name, version] of floors) {
-            const result = runNpmWithRetry(['view', `${name}@${version}`, 'version', '--silent']);
+            const result = runNpmWithRetry(['view', `${name}@${version}`, 'version']);
             const out = result.status === 0 ? result.stdout.trim() : '';
-            if (!out) missing.push(`${name}@${version}`);
+            if (!out) {
+              missing.push(`${name}@${version}`);
+              const details = [result.error?.message, result.stderr, result.stdout].filter(Boolean).join('\n').trim();
+              if (details) console.error(details);
+            }
           }
           if (missing.length > 0) {
             console.error(`::error::Dependency version${missing.length > 1 ? 's' : ''} not on npm: ${missing.join(', ')}`);

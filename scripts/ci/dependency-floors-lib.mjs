@@ -107,7 +107,9 @@ const isTransientNpmFailure = (result) => {
     }
 
     const output = `${result.stderr ?? ''}\n${result.stdout ?? ''}`;
-    return [...TRANSIENT_NPM_ERROR_CODES].some((code) => output.includes(`npm ERR! code ${code}`));
+    return [...TRANSIENT_NPM_ERROR_CODES].some((code) => (
+        output.includes(`npm ERR! code ${code}`) || output.includes(`npm error code ${code}`)
+    ));
 };
 
 /**
