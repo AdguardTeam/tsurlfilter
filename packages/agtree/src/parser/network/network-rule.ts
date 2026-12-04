@@ -189,8 +189,13 @@ export class NetworkRuleParser implements StructuralParser {
         // Pattern starts here (source index)
         const patternStartIdx = tokenStart(ctx, ti);
 
-        // Find the separator $
-        const sepTi = NetworkRuleParser.findNetSeparator(ctx, ti, endTi);
+        // A whole-rule regex cannot have a modifier separator, even when its
+        // pattern contains modifier-like dollars such as `/foo$bar=baz/`.
+        // Decide this before scanning for a separator. A regex with actual
+        // modifiers is not a whole-rule regex, so its separator is still found.
+        const lastRuleTi = lastNonWs(ctx, ti, endTi);
+        const isWholeRuleRegex = lastRuleTi >= ti && isRegexLiteral(types, ti, lastRuleTi + 1);
+        const sepTi = isWholeRuleRegex ? -1 : NetworkRuleParser.findNetSeparator(ctx, ti, endTi);
 
         // Trailing whitespace is not part of the pattern. The tokenizer groups
         // it into a single Whitespace token, so the last non-whitespace token
@@ -208,7 +213,8 @@ export class NetworkRuleParser implements StructuralParser {
         // Detect regex pattern from the same trimmed range as the pattern
         // bounds, so a trailing space does not change the pattern kind.
         const patternEndTi = lastPatternTi >= 0 ? lastPatternTi + 1 : ti;
-        if (isRegexLiteral(types, ti, patternEndTi)) {
+        const isRegexPattern = isWholeRuleRegex || isRegexLiteral(types, ti, patternEndTi);
+        if (isRegexPattern) {
             d[dataOffset + NR_FLAGS_OFFSET] = flags | NR_FLAG_PATTERN_REGEX;
         }
         d[dataOffset + NR_PATTERN_START_OFFSET] = patternStartIdx;
@@ -221,33 +227,36 @@ export class NetworkRuleParser implements StructuralParser {
         } else {
             d[dataOffset + NR_MODIFIER_COUNT_OFFSET] = 0;
 
-            // No separator was found, but the rule can still end with a `$`
-            // that only pretends to start a modifier list (`||example.com^$`,
-            // `||example.com^$,`, `||example.com^$~`). 4.x rejects those as an
-            // empty modifier list; accepting them swallowed the `$` into the
-            // pattern (F-027).
-            for (let t = endTi - 1; t >= ti; t -= 1) {
-                if (types[t] !== TokenType.DollarSign) {
-                    continue;
-                }
+            // No separator was found, but a non-regex rule can still end with
+            // a `$` that only pretends to start a modifier list
+            // (`||example.com^$`, `||example.com^$,`, `||example.com^$~`). 4.x
+            // rejects those as an empty modifier list; accepting them swallowed
+            // the `$` into the pattern (F-027). Dollar signs in regex patterns
+            // belong to the pattern, including inside character classes.
+            if (!isRegexPattern) {
+                for (let t = endTi - 1; t >= ti; t -= 1) {
+                    if (types[t] !== TokenType.DollarSign) {
+                        continue;
+                    }
 
-                const after = skipWs(ctx, t + 1);
-                if (after >= endTi) {
-                    throw new AdblockSyntaxError(
-                        'Empty modifiers are not allowed',
-                        tokenStart(ctx, t),
-                        ends[t],
-                    );
-                }
-                if (types[after] === TokenType.Comma || types[after] === TokenType.Tilde) {
-                    throw new AdblockSyntaxError(
-                        'Modifier name cannot be empty',
-                        tokenStart(ctx, after),
-                        ends[after],
-                    );
-                }
+                    const after = skipWs(ctx, t + 1);
+                    if (after >= endTi) {
+                        throw new AdblockSyntaxError(
+                            'Empty modifiers are not allowed',
+                            tokenStart(ctx, t),
+                            ends[t],
+                        );
+                    }
+                    if (types[after] === TokenType.Comma || types[after] === TokenType.Tilde) {
+                        throw new AdblockSyntaxError(
+                            'Modifier name cannot be empty',
+                            tokenStart(ctx, after),
+                            ends[after],
+                        );
+                    }
 
-                break;
+                    break;
+                }
             }
 
             // `@@` alone has neither a pattern nor modifiers.

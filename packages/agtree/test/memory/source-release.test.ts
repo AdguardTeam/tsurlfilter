@@ -12,6 +12,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
+import { RawFilterListConverter } from '../../src/converter/raw-filter-list';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { createParserContext, initParserContext, resetCtxData } from '../../src/parser/context';
 import { Tokenizer } from '../../src/tokenizer/tokenizer';
@@ -100,6 +101,22 @@ describe('Released sources', () => {
         pipeline.reset();
 
         const after = heapUsed();
+        expect(after - before).toBeLessThan(MAX_RETAINED);
+    });
+
+    test('RawFilterListConverter releases the last CSS selector source', () => {
+        // Warm up the shared converter state before taking the baseline.
+        RawFilterListConverter.convertToAdg('example.com##div:contains(ad)\n');
+        const before = heapUsed();
+
+        (() => {
+            const list = `! ${'a'.repeat(LIST_SIZE)}\nexample.com##div:contains(ad)`;
+            RawFilterListConverter.convertToAdg(list);
+        })();
+
+        const after = heapUsed();
+        // Before the cursor was cleared, its tokenizer retained the selector's
+        // backing filter list even though the conversion result was discarded.
         expect(after - before).toBeLessThan(MAX_RETAINED);
     });
 

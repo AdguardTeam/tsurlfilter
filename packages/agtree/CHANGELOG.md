@@ -150,7 +150,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `NetworkRule`. The host check is bounded by the rule's own token range, so
   adblock-syntax tokens in a later rule cannot make an earlier host candidate
   fail. Locations of the resulting host rule are shifted to the rule's
-  position in the list.
+  position in the list. Inline host comments generate with one `#` marker,
+  without duplicating the marker in the stored comment value.
 - A negated regexp domain item, e.g. `$domain=~/(^|\.)example\.com/`, is
   parsed as one exception item again. Regex-ness was decided before the `~`
   was consumed, so the pattern was split at its embedded separator and the
@@ -166,13 +167,16 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Converting rules in bulk no longer allocates a CSS cursor per extended-CSS
   selector list, nor a parser pipeline per HTML filtering body; both are
   reused. A nested conversion of a legacy `[-ext-has="…"]` attribute value
-  still gets its own cursor.
+  still gets its own cursor. The shared CSS cursor releases the converted
+  selector's source when the outermost conversion finishes.
 - Malformed modifier lists are rejected again instead of being accepted with
   data loss: an empty slot (`$script,,domain=x.com`, `$script,`, `$~`) no
   longer drops every later modifier — which turned
   `||example.com^$script,,domain=x.com` into an unrestricted `$script` rule —
   and `$name=` with an empty value, a bare `@@`, and a `$` with no modifiers
-  at the end of the rule are syntax errors with a range, as in 4.x.
+  at the end of the rule are syntax errors with a range, as in 4.x. Dollar
+  signs inside regexp patterns, including modifier-like text and character
+  classes, remain pattern text instead of being treated as modifiers.
 - A non-regexp `$replace` value keeps being the modifier value:
   `$replace=important` is one `replace` modifier with the value `important`
   again, not an empty `replace` plus a stray `important` modifier.

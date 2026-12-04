@@ -66,9 +66,14 @@ export class HostRuleAstBuilder {
                 }
                 partStart = i;
             } else if (ch === COMMENT_MARKER) {
-                // Preserve the raw comment including the # and any trailing
-                // text so source reconstruction and diagnostics remain accurate.
-                comment = { value: source.slice(i), start: i, end: len };
+                const commentStart = i;
+                i += 1;
+                while (i < len && StringUtils.isWhitespace(source[i])) {
+                    i += 1;
+                }
+                // Match 4.x: the location starts at #, while the value excludes
+                // the marker and following whitespace; the generator re-adds them.
+                comment = { value: source.slice(i), start: commentStart, end: len };
                 i = len;
                 partStart = len;
             } else {

@@ -163,6 +163,11 @@ export class CssSelectorConverter extends BaseConverter {
             return CssSelectorConverter.convertSelectorList(selectorList, cursor);
         } finally {
             conversionDepth -= 1;
+            if (conversionDepth === 0) {
+                // The selector can be a slice of a much larger filter list.
+                // Do not retain that list through the module-shared cursor.
+                sharedCursor.reset(EMPTY);
+            }
         }
     }
 

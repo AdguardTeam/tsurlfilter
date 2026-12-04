@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import type { FilterListParseOptions } from '../../src/filter-list/types';
+import { FilterListGenerator } from '../../src/generator/filterlist-generator';
 import { MAX_TOKEN_CAPACITY } from '../../src/limits';
 import {
     CommentRuleType,
@@ -519,9 +520,11 @@ describe('FilterListPipeline parseHostRules parity (F-010)', () => {
     });
 
     test('returns a HostRule for a host-shaped line with parseHostRules', () => {
-        const ast = pipeline.parse('127.0.0.1 example.com', { parseHostRules: true }) as FilterList;
+        const source = '127.0.0.1 example.com # comment';
+        const ast = pipeline.parse(source, { parseHostRules: true }) as FilterList;
 
         expect(ast.children[0].type).toBe('HostRule');
+        expect(FilterListGenerator.generate(ast)).toBe(source);
     });
 
     test('returns a NetworkRule for a host-shaped line without parseHostRules', () => {

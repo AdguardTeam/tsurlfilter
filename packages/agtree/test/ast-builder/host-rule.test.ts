@@ -7,6 +7,7 @@ import {
 
 import { HostRuleAstBuilder } from '../../src/ast-builder/network/host-rule';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
+import { RuleGenerator } from '../../src/generator/rule-generator';
 import type { HostRule } from '../../src/nodes';
 
 describe('RuleParserPipeline host rules', () => {
@@ -53,18 +54,19 @@ describe('RuleParserPipeline host rules', () => {
         expect(node.hostnames.children.map((h) => h.value)).toEqual(['localhost']);
     });
 
-    it('parses a host rule with an inline comment and preserves raw comment text', () => {
+    it('parses a host rule with an inline comment and preserves comment locations', () => {
+        const source = '0.0.0.0 example.com # block this';
         const node = parser.parse(
-            '0.0.0.0 example.com # block this',
+            source,
             { parseHostRules: true, isLocIncluded: true },
         ) as HostRule;
         expect(node.type).toBe('HostRule');
         expect(node.ip.value).toBe('0.0.0.0');
         expect(node.comment).toBeDefined();
-        expect(node.comment!.value).toBe('# block this');
-        // Comment start/end should be consistent with the stored value.
-        expect(node.comment!.start).toBeGreaterThan(0);
-        expect(node.comment!.end).toBeGreaterThan(node.comment!.start!);
+        expect(node.comment!.value).toBe('block this');
+        expect(node.comment!.start).toBe(source.indexOf('#'));
+        expect(node.comment!.end).toBe(source.length);
+        expect(RuleGenerator.generate(node)).toBe(source);
     });
 
     it('returns null for a line with an IP but no hostname', () => {
