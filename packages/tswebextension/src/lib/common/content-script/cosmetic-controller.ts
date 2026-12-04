@@ -6,6 +6,7 @@ import { validateSelectors } from '../utils/selector-validator';
 
 import { CollectHitStatsListener } from './collect-hit-stats';
 import { CssHitsCounter } from './css-hits-counter';
+import { isDocumentPrerendering, waitUntilDocumentActivated } from './document-prerendering';
 import { HIDING_STYLE } from './hidden-style';
 import { PendingProbesCollector } from './pending-probes-collector';
 import { sendAppMessage } from './send-app-message';
@@ -113,10 +114,11 @@ export class CosmeticControllerCommon {
     public init(): void {
         CollectHitStatsListener.listen(this.onCollectHitStatsChange);
 
-        // Start observing the DOM before the asynchronous cosmetic data
-        // request, so that elements created and removed during the document
-        // loading are not missed by the CSS hits counter.
-        this.pendingProbesCollector.start();
+        // Observe from the start, including while prerendering: the counter
+        // is created only after activation. The timeout is armed in
+        // `process()` after the activation wait.
+        this.pendingProbesCollector.startObservation();
+
         this.process();
     }
 
@@ -125,6 +127,16 @@ export class CosmeticControllerCommon {
      * processes the response.
      */
     private async process(): Promise<void> {
+        // Do not query the background while the document is prerendering:
+        // the cosmetic data must reflect the state at activation time, and
+        // applying hiding rules to a document that can still be discarded is
+        // wasted work. Wait for `prerenderingchange` instead.
+        await waitUntilDocumentActivated();
+
+        // Observation started in `init()`; arm its timeout here, before the
+        // request, so prerendering does not spend the budget.
+        this.pendingProbesCollector.start();
+
         try {
             const res = await sendAppMessage({
                 type: MessageType.GetCosmeticData,
@@ -230,9 +242,11 @@ export class CosmeticControllerCommon {
             }
 
             if (!this.cosmeticDataApplied) {
-                if (document.readyState === 'loading') {
+                if (document.readyState === 'loading' && !isDocumentPrerendering()) {
                     // The counter is not created yet. Restart the collector
-                    // only while it still covers the loading window.
+                    // only while it still covers the loading window — and
+                    // never while the document is prerendering, so it does
+                    // not spend its budget before the document is active.
                     this.pendingProbesCollector.start();
                 }
                 return;
