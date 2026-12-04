@@ -2,6 +2,8 @@ import { type Source } from '@adguard/scriptlets';
 import { type ScriptletData } from '@adguard/tsurlfilter';
 
 import { appContext } from './app-context';
+import { extCssInjectedApply, extCssInjectedDispose } from './extcss-apply-fn';
+import { EXTCSS_PROTOCOL } from './extcss-protocol';
 import { type LocalScriptFunction } from './services/local-script-rules-service';
 
 /**
@@ -19,6 +21,11 @@ export type InsertCSSParams = {
     frameId: number;
 
     /**
+     * The ID of the document the CSS was prepared for, when known.
+     */
+    documentId?: string;
+
+    /**
      * The CSS text to be applied.
      */
     cssText: string;
@@ -34,6 +41,17 @@ type ExecuteTarget = {
      * The ID of the frame.
      */
     frameId: number;
+};
+
+/**
+ * Target of an injection prepared for a specific document.
+ */
+type DocumentTarget = ExecuteTarget & {
+    /**
+     * The ID of the document the injected content was prepared for, when
+     * known.
+     */
+    documentId?: string;
 };
 
 /**
@@ -82,6 +100,27 @@ export type ExecuteCombinedScriptParams = ExecuteTarget & {
 };
 
 /**
+ * Target of an ExtendedCss injection.
+ */
+export type ExecuteExtCssTarget = DocumentTarget;
+
+/**
+ * Parameters for executing the ExtendedCss engine + rules.
+ */
+export type ExecuteExtCssParams = ExecuteExtCssTarget & {
+    /**
+     * ExtendedCss rule strings to apply.
+     */
+    cssRules: string[];
+
+    /**
+     * Whether to register the CSS-hits `beforeStyleApplied` callback in the
+     * injected func.
+     */
+    collectStats: boolean;
+};
+
+/**
  * This class is wrapping around chrome.scripting API.
  */
 export class ScriptingApi {
@@ -91,6 +130,7 @@ export class ScriptingApi {
      * @param params Parameters for applying CSS rules.
      * @param params.tabId Tab id.
      * @param params.frameId Frame id.
+     * @param params.documentId Document the CSS was prepared for, when known.
      * @param params.cssText CSS text.
      *
      * @returns Promise that resolves when the CSS is injected.
@@ -98,12 +138,13 @@ export class ScriptingApi {
     public static async insertCSS({
         tabId,
         frameId,
+        documentId,
         cssText,
     }: InsertCSSParams): Promise<void> {
         await chrome.scripting.insertCSS({
             css: cssText,
             origin: 'USER',
-            target: { tabId, frameIds: [frameId] },
+            target: ScriptingApi.buildInjectionTarget({ tabId, frameId, documentId }),
         });
     }
 
@@ -262,5 +303,100 @@ export class ScriptingApi {
             injectImmediately: true,
             world,
         });
+    }
+
+    /**
+     * Injects the pre-bundled ExtendedCss engine and the matching rule strings
+     * into the target frame and applies them. Runs in the ISOLATED world
+     * (ExtendedCss only needs DOM access; `MutationObserver` in the isolated
+     * world observes the same DOM, including page-JS mutations) and injects
+     * immediately at `onCommitted` to minimize ad flash.
+     *
+     * The `func` is the static, self-contained `extCssInjectedApply` function
+     * whose body contains the inlined `@adguard/extended-css` engine. Inlining
+     * the engine into `func` needs no consumer packaging or configuration
+     * changes and makes the engine + rules a single atomic injection. The
+     * service-worker CSP only forbids runtime code assembly, so a pre-built
+     * `files` injection would satisfy it as well.
+     *
+     * @param params Parameters for executing ExtendedCss.
+     *
+     * @returns Promise that resolves when the engine + rules are injected.
+     */
+    public static async executeExtCss(params: ExecuteExtCssParams): Promise<void> {
+        const {
+            tabId,
+            frameId,
+            documentId,
+            cssRules,
+            collectStats,
+        } = params;
+        await chrome.scripting.executeScript({
+            target: ScriptingApi.buildInjectionTarget({ tabId, frameId, documentId }),
+            func: extCssInjectedApply,
+            args: [cssRules, collectStats, EXTCSS_PROTOCOL],
+            injectImmediately: true,
+            world: 'ISOLATED',
+        });
+    }
+
+    /**
+     * Disposes the ExtendedCss instance previously retained in the target
+     * document (if any) by injecting the self-contained
+     * {@link extCssInjectedDispose} function.
+     *
+     * Called whenever the matched ExtendedCss rule set is empty. The disposal
+     * is unconditional: the background cannot tell whether the document still
+     * holds an instance (a BFCache restore or a prerender activation recreates
+     * the frame context), so the injected function is a no-op without one.
+     *
+     * @param params Target parameters.
+     * @param params.tabId The ID of the tab.
+     * @param params.frameId The ID of the frame.
+     * @param params.documentId The ID of the document the rules were prepared
+     * for, when known.
+     *
+     * @returns Promise that resolves when the disposal is executed.
+     */
+    public static async disposeExtCss({
+        tabId,
+        frameId,
+        documentId,
+    }: ExecuteExtCssTarget): Promise<void> {
+        await chrome.scripting.executeScript({
+            target: ScriptingApi.buildInjectionTarget({ tabId, frameId, documentId }),
+            func: extCssInjectedDispose,
+            args: [EXTCSS_PROTOCOL],
+            injectImmediately: true,
+            world: 'ISOLATED',
+        });
+    }
+
+    /**
+     * Builds the `insertCSS` and `executeScript` target.
+     *
+     * The injected content is prepared for a specific document, while
+     * `frameIds` resolves to whatever document the frame holds at execution
+     * time: a navigation between queueing and executing the injection would
+     * apply the previous document's content to the new one. When the document
+     * id is known, the injection is therefore bound to it, and the API call
+     * fails instead of injecting into a different document. Frames without a
+     * document id fall back to the frame target.
+     *
+     * @param params Target parameters.
+     * @param params.tabId The ID of the tab.
+     * @param params.frameId The ID of the frame.
+     * @param params.documentId The ID of the document, when known.
+     *
+     * @returns The injection target.
+     */
+    private static buildInjectionTarget({
+        tabId,
+        frameId,
+        documentId,
+    }: DocumentTarget): chrome.scripting.InjectionTarget {
+        return documentId
+            ? { tabId, documentIds: [documentId] }
+            : { tabId, frameIds: [frameId] };
     }
 }

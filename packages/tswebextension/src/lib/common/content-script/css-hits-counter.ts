@@ -1,8 +1,9 @@
 import { type IAffectedElement } from '@adguard/extended-css';
 
-import { SEMICOLON } from '../constants';
+import { CSS_HITS_MARKER_PREFIX, CSS_HITS_MARKER_PROPERTY, SEMICOLON } from '../constants';
 import { type RuleInfoBasic } from '../rule-info';
 
+import { EXTCSS_REMOVED_ELEMENTS_KEY } from './extcss-removed-elements';
 import { HitsStorage } from './hits-storage';
 import {
     isProbeRestorable,
@@ -98,13 +99,16 @@ export class CssHitsCounter {
 
     /**
      * Marker value prefix; encodes as `adguard<id>%3B<idx>`.
+     * Alias of the shared {@link CSS_HITS_MARKER_PREFIX} constant.
      */
-    private static readonly MARKER_PREFIX = 'adguard';
+    private static readonly MARKER_PREFIX = CSS_HITS_MARKER_PREFIX;
 
     /**
      * Custom property carrying the marker (see `CosmeticApiCommon`).
+     *
+     * Alias of the shared {@link CSS_HITS_MARKER_PROPERTY} constant.
      */
-    private static readonly MARKER_PROPERTY_NAME = '--adguard-hit';
+    private static readonly MARKER_PROPERTY_NAME = CSS_HITS_MARKER_PROPERTY;
 
     /**
      * We delay countAllCssHits function if it was called too frequently from mutationObserver.
@@ -183,12 +187,18 @@ export class CssHitsCounter {
     private countedProbes = new WeakSet<Element>();
 
     /**
-     * Elements intentionally removed by ExtendedCss.
+     * Elements ExtendedCss removed with a `:remove()` rule; never restore
+     * them. MV2 records them on this instance, MV3 in the injected function's
+     * `window` set, which wins when it exists.
      *
-     * ExtendedCss reports hits for them synchronously before removal, so the
-     * counter must not restore these detached elements to the DOM.
+     * @returns Elements removed by ExtendedCss.
      */
-    private extendedCssRemovedElements = new WeakSet<Element>();
+    private get extendedCssRemovedElements(): WeakSet<Element> {
+        return window[EXTCSS_REMOVED_ELEMENTS_KEY]
+            ?? this.instanceExtendedCssRemovedElements;
+    }
+
+    private instanceExtendedCssRemovedElements = new WeakSet<Element>();
 
     /**
      * Number of counting attempts already performed for each pending probe.
@@ -521,18 +531,13 @@ export class CssHitsCounter {
     }
 
     /**
-     * ExtendedCss callback: reads the legacy `content:` marker from the
-     * parsed rule object, reports a hit, and clears the marker so it
-     * never reaches the DOM.
+     * ExtendedCss callback: collects the `content:` markers of the affected
+     * element's rules, reports the hits, and blanks the marker on the shared
+     * parsed rule, whose parsed `{filterId, ruleIndex}` stays cached per rule
+     * style, so the later elements matched by that rule are still counted.
      *
-     * The ExtendedCss path was *not* affected by AG-265 — its rules are
-     * applied imperatively, never inserted as a stylesheet, so the
-     * `content:` marker cannot leak. Reading from the parsed object is
-     * required because ExtendedCss invokes this callback **before**
-     * `setStyleToElement` writes anything to the node, so computed
-     * style is not yet populated. After parsing, the marker declaration
-     * is blanked to prevent any visible flash on rules that do not also
-     * hide the element.
+     * The marker is read from the parsed rule because ExtendedCss calls this
+     * callback before `setStyleToElement` writes to the node.
      *
      * @param affectedEl Affected element from ExtendedCss.
      *
@@ -540,6 +545,8 @@ export class CssHitsCounter {
      */
     public countAffectedByExtendedCss(affectedEl: IAffectedElement): IAffectedElement {
         if (affectedEl && affectedEl.rules && affectedEl.rules.length > 0) {
+            // ExtendedCss removes the node itself for a `:remove()` rule, so
+            // the counter must never put it back as a probe.
             const result: ICountedElement[] = [];
 
             for (const rule of affectedEl.rules) {

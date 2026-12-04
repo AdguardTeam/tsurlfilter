@@ -1,6 +1,8 @@
 import { type ExtCssConfiguration, ExtendedCss, type IAffectedElement } from '@adguard/extended-css';
 
 import { type ContentScriptCosmeticData } from '../cosmetic-api';
+// Imported directly so the content script does not bundle the cosmetic API module.
+import { ExtCssMarkersState } from '../ext-css-markers-state';
 import { MessageType } from '../message-constants';
 import { validateSelectors } from '../utils/selector-validator';
 
@@ -25,7 +27,10 @@ export class CosmeticControllerCommon {
     private static GET_COSMETIC_DATA_RETRY_TIMEOUT_MS = 100;
 
     /**
-     * Max {@link MessageType.GetCosmeticData} request limit.
+     * Max number of {@link MessageType.GetCosmeticData} retries used by the
+     * app-start budget: while the background is not started, and while it
+     * answers without a payload. Every check uses the same strict comparison,
+     * so every budget allows exactly these many retries.
      */
     private static MAX_GET_COSMETIC_DATA_TRIES = 200;
 
@@ -74,10 +79,12 @@ export class CosmeticControllerCommon {
     private cosmeticDataApplied = false;
 
     /**
-     * Whether the applied cosmetic data contains hit markers and the counter
-     * hook is attached.
+     * Whether a part of the marked data prepared by the background is still
+     * missing.
+     *
+     * Assumed until a response says otherwise, so an early enable can retry.
      */
-    private hitsMarkersApplied = false;
+    private markersOutstanding = true;
 
     /**
      * Whether the applied ExtendedCss rules contain hit markers.
@@ -150,8 +157,23 @@ export class CosmeticControllerCommon {
                 this.applyCosmetic(res);
                 return;
             }
+
+            // The background answers without a payload until the app starts
+            // and the engine prepares the document. Retry under the same
+            // app-start budget that `applyCosmetic()` uses for a response
+            // whose `isAppStarted` is false.
+            if (this.tries < CosmeticControllerCommon.MAX_GET_COSMETIC_DATA_TRIES) {
+                this.tries += 1;
+                setTimeout(
+                    this.process,
+                    CosmeticControllerCommon.GET_COSMETIC_DATA_RETRY_TIMEOUT_MS,
+                );
+                return;
+            }
         } catch {
             // Keep collecting probes while a short retry can still succeed.
+            // The rejection budget is separate from the app-start budget, so
+            // a thrown request does not consume it.
             if (this.rejectionTries
                 < CosmeticControllerCommon.MAX_GET_COSMETIC_DATA_REJECTION_TRIES) {
                 this.rejectionTries += 1;
@@ -179,11 +201,12 @@ export class CosmeticControllerCommon {
             extCssRules,
             areHitsStatsCollected,
             areNativeHitsStatsCollected,
+            extCssMarkersState,
             nativeCssSelectors,
         } = cosmeticData;
 
         if (!isAppStarted
-            && this.tries <= CosmeticControllerCommon.MAX_GET_COSMETIC_DATA_TRIES
+            && this.tries < CosmeticControllerCommon.MAX_GET_COSMETIC_DATA_TRIES
         ) {
             this.tries += 1;
 
@@ -215,14 +238,15 @@ export class CosmeticControllerCommon {
         this.extendedCssMarkersApplied = areHitsStatsCollected
             && !!extCssRules
             && extCssRules.length > 0;
-        this.hitsMarkersApplied = areHitsStatsCollected
-            && areNativeHitsStatsCollected
-            && !!this.cssHitsCounter;
+
+        const hasMarkedNativeCss = areHitsStatsCollected && areNativeHitsStatsCollected;
+        this.markersOutstanding = !hasMarkedNativeCss
+            || extCssMarkersState === ExtCssMarkersState.Failed;
 
         // A state message may arrive before the cosmetic data response. When
-        // it enabled collection and either the ExtendedCss rules or the native
-        // CSS was built without markers, ask the background for a marked copy.
-        if (collectStats && (!areHitsStatsCollected || !areNativeHitsStatsCollected)) {
+        // it enabled collection and a part of the marked data the background
+        // prepared is missing, ask the background for a marked copy.
+        if (collectStats && this.markersOutstanding) {
             this.reapplyMarkedCosmeticData();
         }
     }
@@ -258,9 +282,9 @@ export class CosmeticControllerCommon {
 
         if (isCollectStats) {
             // A previous reapply may have failed or been interrupted, leaving
-            // a counter over unmarked CSS. Resume only when the markers are
-            // actually applied.
-            if (!this.hitsMarkersApplied) {
+            // a counter over unmarked CSS. Resume only when every part the
+            // background prepared was applied.
+            if (this.markersOutstanding) {
                 this.reapplyMarkedCosmeticData();
                 return;
             }
@@ -309,18 +333,25 @@ export class CosmeticControllerCommon {
                 },
             });
 
-            if (!res) {
-                this.pendingProbesCollector.stop();
-                return;
-            }
+            // A stale document response carries no marked data. Like an empty
+            // or app-start response, it is temporary and uses the same budget.
+            const isStaleDocumentResponse = !!res
+                && res.areHitsStatsCollected
+                && !res.areNativeHitsStatsCollected
+                && res.extCssMarkersState === ExtCssMarkersState.NotRequired;
 
-            if (!res.isAppStarted
-                && this.reapplyTries <= CosmeticControllerCommon.MAX_GET_COSMETIC_DATA_TRIES) {
+            if ((!res || !res.isAppStarted || isStaleDocumentResponse)
+                && this.reapplyTries < CosmeticControllerCommon.MAX_GET_COSMETIC_DATA_TRIES) {
                 this.reapplyTries += 1;
                 setTimeout(
                     () => this.reapplyMarkedCosmeticData(),
                     CosmeticControllerCommon.GET_COSMETIC_DATA_RETRY_TIMEOUT_MS,
                 );
+                return;
+            }
+
+            if (!res || isStaleDocumentResponse) {
+                this.pendingProbesCollector.stop();
                 return;
             }
 
@@ -344,9 +375,7 @@ export class CosmeticControllerCommon {
             const hasResponseExtendedCss = !!res.extCssRules && res.extCssRules.length > 0;
             const hasMarkedNativeCss = res.areNativeHitsStatsCollected;
 
-            if (!this.extendedCssMarkersApplied
-                && res.extCssRules
-                && res.extCssRules.length > 0) {
+            if (!this.extendedCssMarkersApplied && hasResponseExtendedCss) {
                 // A response without rules can mean the background lost the
                 // tab context, not that the document has no ExtendedCss rules.
                 // Keep the applied instance in that case.
@@ -355,8 +384,10 @@ export class CosmeticControllerCommon {
             }
 
             const hasMarkedExtendedCss = this.extendedCssMarkersApplied
-                || hasResponseExtendedCss;
-            this.hitsMarkersApplied = hasMarkedNativeCss;
+                || hasResponseExtendedCss
+                || res.extCssMarkersState === ExtCssMarkersState.Applied;
+            this.markersOutstanding = !hasMarkedNativeCss
+                || res.extCssMarkersState === ExtCssMarkersState.Failed;
             this.cosmeticDataApplied = true;
             this.reapplyTries = 0;
 
@@ -382,7 +413,7 @@ export class CosmeticControllerCommon {
             if (this.reapplyRequested) {
                 this.reapplyRequested = false;
 
-                if (this.isCollectHitStatsEnabled() && !this.hitsMarkersApplied) {
+                if (this.isCollectHitStatsEnabled() && this.markersOutstanding) {
                     this.reapplyMarkedCosmeticData();
                 }
             }
