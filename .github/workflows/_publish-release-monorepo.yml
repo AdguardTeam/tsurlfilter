@@ -350,18 +350,48 @@ jobs:
     name: Notify on failure
     needs: [parse, build, publish, publish-ak, tag, mirror-and-release, notify]
     # Once the release PR merges the publish is unattended, so a failed release
-    # (npm 409, OIDC hiccup, mirror fault) must reach the channel — the old
-    # release.yml posted to Slack with always(). A cancelled run is not a
-    # failure.
+    # (npm 409, OIDC hiccup, mirror fault) must reach the channel. A cancelled
+    # run is not a failure. The message names every leg that did not succeed.
     if: ${{ failure() }}
     runs-on: team-${{ inputs.team }}
     timeout-minutes: 10
     permissions:
       contents: read
     steps:
+      - name: Build failure message
+        id: msg
+        shell: bash
+        env:
+          PACKAGE: ${{ inputs.npm_package_name }}
+          PARSE: ${{ needs.parse.result }}
+          BUILD: ${{ needs.build.result }}
+          PUBLISH: ${{ needs.publish.result }}
+          PUBLISH_AK: ${{ needs.publish-ak.result }}
+          TAG: ${{ needs.tag.result }}
+          MIRROR: ${{ needs.mirror-and-release.result }}
+          NOTIFY: ${{ needs.notify.result }}
+        run: |
+          set -euo pipefail
+          failed=""
+          for entry in "parse:$PARSE" "build:$BUILD" "publish:$PUBLISH" "publish-ak:$PUBLISH_AK" "tag:$TAG" "mirror-and-release:$MIRROR" "notify:$NOTIFY"; do
+            name="${entry%%:*}"
+            result="${entry##*:}"
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              failed="${failed:+$failed, }${name}: ${result}"
+            fi
+          done
+          if [ -z "$failed" ]; then
+            failed="see run log"
+          fi
+          printf 'text=:x: *%s* release failed (%s) — <%s/%s/actions/runs/%s|view run>\n' \
+            "$PACKAGE" "$failed" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
       - name: Send Slack notification
+        # `!cancelled()` so a broken message step cannot silence the alert; the
+        # `||` fallback posts static text when the message step produced no
+        # output.
+        if: ${{ !cancelled() }}
         uses: AdGuardSoftwareLimited/actions/actions/slack@master
         with:
           channel: ${{ inputs.slack_channel }}
-          message: ':x: *${{ inputs.npm_package_name }}* publish failed — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
+          message: "${{ steps.msg.outputs.text || format(':x: *{0}* release failed — <{1}/{2}/actions/runs/{3}|view run>', inputs.npm_package_name, github.server_url, github.repository, github.run_id) }}"
           color: danger

@@ -119,11 +119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a slash-leading value without a closing slash became a plain domain that
   never matched a host, so a negated value left an empty restriction and
   the rule applied on every site. `$domain=/a\/` was already rejected
-  because its pattern did not compile. In MV3 the rule is converted by
-  `@adguard/dnr-converter`, which does not reject such a value: it drops an
-  excluded domain that it takes for a regexp and keeps a slash-leading value
-  that is not one as a plain excluded domain, so the exclusion has no effect
-  there.
+  because its pattern did not compile.
 - In MV3, a `$domain` value with a wildcard that does not end it, e.g.
   `$domain=~*.example.com`, is now a conversion error instead of a dropped
   domain condition, and a `$denyallow` value with a wildcard, e.g.

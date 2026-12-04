@@ -541,12 +541,12 @@ export class Rule {
      * @param node Network rule AST node (must already be in AG syntax).
      * @param originalText Rule text as written in the filter list, captured
      *   before conversion to AG syntax.
+     * @param options Parse options.
      * @param overrides Optional overrides for a rule copy: permitted and
      *   restricted `$domain` entries and the priority. Used by
      *   {@link Rule.withPermittedDomains} and {@link Rule.withExcludedDomains}
      *   to narrow a rule that a `$badfilter` cancels only partly and to keep the
      *   priority that MV2 keeps for a badfiltered rule.
-     * @param options Parse options.
      *
      * @throws `SyntaxError` when the pattern contains spaces, the rule is too
      *   general, or any modifier is invalid.
@@ -556,8 +556,8 @@ export class Rule {
         index: number,
         node: NetworkRuleNode,
         originalText: string,
-        overrides?: RuleOverrides,
         options: RuleParseOptions = {},
+        overrides?: RuleOverrides,
     ) {
         this.originalText = originalText;
         const pattern = node.pattern.value;
@@ -1302,6 +1302,7 @@ export class Rule {
             this.index,
             this.node,
             this.originalText,
+            {},
             {
                 permittedDomains: this.permittedDomains ?? undefined,
                 restrictedDomains: this.restrictedDomains ?? undefined,
@@ -1555,7 +1556,7 @@ export class Rule {
             }
 
             try {
-                rules.push(new Rule(filterId, ruleIndex, ruleNode, text, undefined, options));
+                rules.push(new Rule(filterId, ruleIndex, ruleNode, text, options));
             } catch (e: unknown) {
                 throw new Error(
                     // eslint-disable-next-line max-len
