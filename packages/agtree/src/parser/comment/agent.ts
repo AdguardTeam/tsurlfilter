@@ -57,7 +57,7 @@ export const MAX_AGENT_COUNT = 480;
  * A filter-list header naming the same agent twice, e.g.
  * `[Adblock Plus 2.0 3.1]`.
  */
-const DUPLICATED_VERSIONS_PATTERN = /^Adblock Plus\s+\S+\s+\S+$/;
+const DUPLICATED_VERSIONS_PATTERN = /^Adblock Plus\s+v?\d[\w.]*\s+v?\d[\w.]*$/;
 
 /**
  * Parser for adblock agent comment rules (`[Agent1; Agent2]`).

@@ -448,6 +448,13 @@ describe('CommentAstBuilder — agent comments', () => {
             expect(() => parseCommentRule('[Adblock Plus 2.0 3.1]'))
                 .toThrowError('Duplicated versions are not allowed');
         });
+
+        test.each([
+            '[Adblock Plus 1.2 beta]',
+            '[Adblock Plus 2.0, 3.1]',
+        ])('%s — non-duplicated version text is accepted', (source) => {
+            expect(() => parseCommentRule(source)).not.toThrow();
+        });
     });
 });
 

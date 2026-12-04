@@ -51,10 +51,6 @@ export function find<N extends AnyWalkNode = AnyWalkNode>(
     return result;
 }
 
-export function findLast<N extends AnyWalkNode>(
-    root: AnyWalkNode,
-    predicate: FindTypeGuard<N>,
-): N | undefined;
 /**
  * Finds the last node matching the predicate in document order.
  * Uses reverse traversal with early stop for efficiency.

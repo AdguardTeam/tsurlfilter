@@ -544,10 +544,10 @@ export function scriptletBodyDataOffset(ctx: ParserContext): number {
  * {@link SelectorListParser.parse} when invoked from a cosmetic body
  * parser (e.g. ADG/uBO HTML filtering).
  *
- * When the rule carries an AdGuard `[$…]` modifier list, its records occupy
- * the modifier region starting at {@link CR_MODIFIER_RECORDS_OFFSET}, so the
- * selector-list region must begin *after* those records to avoid overwriting
- * them. Otherwise it coincides with the modifier-records region.
+ * The region occupies the last {@link SL_MIN_DATA_SLOTS} slots of the buffer,
+ * regardless of whether the rule carries an AdGuard `[$…]` modifier list.
+ * The buffer therefore reserves the cosmetic rule header and earlier regions
+ * before this tail region.
  *
  * @param ctx Parser context.
  *

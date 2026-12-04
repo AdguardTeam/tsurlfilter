@@ -64,6 +64,12 @@ describe('walker find utilities narrow with a type guard', () => {
         // No type guard, so no narrowing — the caller keeps the union.
         expectTypeOf(found).toEqualTypeOf<Parameters<typeof find>[0] | undefined>();
     });
+
+    test('findLast accepts an explicitly boolean predicate', () => {
+        const found = findLast(ast, (node): boolean => (node as { type?: string }).type === NodeType.Value);
+
+        expectTypeOf(found).toEqualTypeOf<Parameters<typeof findLast>[0] | undefined>();
+    });
 });
 
 describe('combineSyntax builds flags without a cast', () => {

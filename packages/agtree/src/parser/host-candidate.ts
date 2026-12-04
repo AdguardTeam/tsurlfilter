@@ -49,13 +49,15 @@ const HOST_LEGAL_TOKEN = ((): Uint8Array => {
  *   tokenizes a whole chunk at once, so its rules are token sub-ranges of one
  *   context; pass the rule's first token index to scan only that rule.
  *   Defaults to `0`, the single-rule context.
+ * @param endTi Exclusive token index at which to stop scanning. Defaults to
+ *   the end of the token stream.
  *
  * @returns True if the rule may be a host rule.
  */
-export function isHostRuleCandidate(ctx: ParserContext, startTi = 0): boolean {
-    const { types, tokenCount } = ctx;
+export function isHostRuleCandidate(ctx: ParserContext, startTi = 0, endTi = ctx.tokenCount): boolean {
+    const { types } = ctx;
 
-    for (let i = startTi; i < tokenCount; i += 1) {
+    for (let i = startTi; i < endTi; i += 1) {
         const type = types[i];
         // The rest of the line is a `#comment` — host-legal; stop scanning.
         if (type === TokenType.HashMark) {

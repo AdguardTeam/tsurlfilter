@@ -541,6 +541,13 @@ describe('FilterListPipeline parseHostRules parity (F-010)', () => {
         ]);
     });
 
+    test('does not scan later network rules when checking a host candidate', () => {
+        const source = ['127.0.0.1 example.com', '||ads.example.com^'].join('\n');
+        const ast = pipeline.parse(source, { parseHostRules: true }) as FilterList;
+
+        expect(ast.children.map((child) => child.type)).toEqual(['HostRule', 'NetworkRule']);
+    });
+
     test('shifts host-rule locations to the rule position in the list', () => {
         const source = '||example.com^\n127.0.0.1 example.com';
         const ast = pipeline.parse(source, { parseHostRules: true, isLocIncluded: true }) as FilterList;

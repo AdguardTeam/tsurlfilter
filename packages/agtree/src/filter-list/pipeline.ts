@@ -217,7 +217,11 @@ export class FilterListPipeline {
                 // line (F-010): `127.0.0.1 example.com` is a `HostRule` with
                 // the option enabled and a `NetworkRule` otherwise.
                 const hostCandidate = options?.parseHostRules
-                    && isHostRuleCandidate(ctx, FilterListPipeline.tokenIndexAt(ctx, ruleStart));
+                    && isHostRuleCandidate(
+                        ctx,
+                        FilterListPipeline.tokenIndexAt(ctx, ruleStart),
+                        FilterListPipeline.tokenIndexAt(ctx, ruleEnd),
+                    );
                 if (hostCandidate) {
                     const ruleText = source.slice(ruleStart, ruleEnd);
                     const hostRule = HostRuleAstBuilder.parse(ruleText, options);

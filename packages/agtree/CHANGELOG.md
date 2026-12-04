@@ -73,7 +73,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   (`SL_MIN_DATA_SLOTS`, 730 Int32 slots ≈ 2.9 KB) because the selector list is
   stored at the end of the buffer. Code that pre-sizes buffers from
   `ParserContext` capacities sees a larger minimum; `HF_MIN_DATA_SLOTS` now
-  equals `SL_MIN_DATA_SLOTS`.
+  includes both the cosmetic rule header and `SL_MIN_DATA_SLOTS`.
 - `CommentKind` is a regular `enum` instead of a `const enum`, so consumers
   compiling with `isolatedModules` can use it in a value position.
 - AdGuard HTML filtering rule bodies with an unbalanced or unterminated
@@ -119,6 +119,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- `findLast()` accepts an ordinary boolean predicate again, like `find()` and
+  `findAll()`, while retaining type-guard narrowing.
 - A pathologically nested preprocessor expression, e.g. `!#if` with 5,000
   parentheses, is rejected with `AdblockSyntaxError` ("nested deeper than 32
   levels") instead of overflowing the call stack with a `RangeError`. A valid
@@ -134,10 +136,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `FilterListPipeline.parse()` honours `parseHostRules`: a host-shaped line such
   as `127.0.0.1 example.com` becomes a `HostRule` when the option is enabled,
   the same AST `RuleParserPipeline.parse()` builds for it, instead of always a
-  `NetworkRule`. The host check now looks at the rule's own tokens; the
-  filter-list scanner tokenizes a whole chunk, so the previous whole-context
-  check could never match inside a multi-rule list. Locations of the resulting
-  host rule are shifted to the rule's position in the list.
+  `NetworkRule`. The host check is bounded by the rule's own token range, so
+  adblock-syntax tokens in a later rule cannot make an earlier host candidate
+  fail. Locations of the resulting host rule are shifted to the rule's
+  position in the list.
 - A negated regexp domain item, e.g. `$domain=~/(^|\.)example\.com/`, is
   parsed as one exception item again. Regex-ness was decided before the `~`
   was consumed, so the pattern was split at its embedded separator and the
@@ -166,9 +168,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Malformed comments and directives are rejected with a range instead of being
   accepted or rewritten: a hint whose argument list is never closed
   (`!+ HINT(`), an empty agent list (`[]`), an empty agent slot (`[;]`),
-  a filter-list header naming two versions
+  a filter-list header naming two version-shaped values
   (`[Adblock Plus 2.0 3.1]`, which used to keep only the last one), and
-  `!#if` / `!#include` without parameters.
+  `!#if` / `!#include` without parameters. Headers such as
+  `[Adblock Plus 1.2 beta]` and `[Adblock Plus 2.0, 3.1]` remain accepted.
 - Generating a cosmetic rule that carries an AdGuard `[$...]` modifier list
   now keeps the list on ABP snippet, uBO scriptlet and uBO HTML filtering
   bodies, so `[$path=/x]example.com##+js(aopr, a)` and

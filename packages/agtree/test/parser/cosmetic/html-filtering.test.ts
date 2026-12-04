@@ -11,6 +11,7 @@ import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
 import { RuleClassifier } from '../../../src/parser/classifier';
 import {
     createParserContext,
+    DATA_HEADER_SIZE,
     initParserContext,
     selectorListDataOffset,
     tokenStart,
@@ -39,7 +40,9 @@ import {
     DEFAULT_MAX_COMPLEX,
     SelectorListParser,
     SL_COUNT_OFFSET,
+    SL_MIN_DATA_SLOTS,
 } from '../../../src/parser/css/selector-list';
+import { StructuralRuleParser } from '../../../src/parser/rule';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
 
 const tokenizer = new Tokenizer(1024);
@@ -132,6 +135,24 @@ function slChild(i: number) {
         f5: d[base + 8],
     };
 }
+
+describe('HtmlFilteringParser — minimum data buffer', () => {
+    test('reserves the cosmetic header before the selector-list region', () => {
+        const source = 'example.com$$script[data-src="banner"]';
+        const localCtx = createParserContext();
+        localCtx.data = new Int32Array(StructuralRuleParser.MIN_DATA_SLOTS);
+        tokenizer.setSource(source);
+        initParserContext(localCtx, source, tokenizer);
+
+        const classified = RuleClassifier.classify(localCtx, 0, localCtx.tokenCount);
+        AdgHtmlFilteringParser.parse(localCtx, classified);
+
+        expect(StructuralRuleParser.MIN_DATA_SLOTS).toBe(DATA_HEADER_SIZE + SL_MIN_DATA_SLOTS);
+        expect(selectorListDataOffset(localCtx)).toBe(DATA_HEADER_SIZE);
+        expect(localCtx.data[CR_BODY_START]).toBe(source.indexOf('script'));
+        expect(localCtx.data[selectorListDataOffset(localCtx) + SL_COUNT_OFFSET]).toBe(1);
+    });
+});
 
 describe('HtmlFilteringParser — ADG', () => {
     test('ADG rule with [$…] modifier list correctly separates data regions', () => {

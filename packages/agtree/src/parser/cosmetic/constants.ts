@@ -384,12 +384,12 @@ export const HF_ARG_END = 3;
 export const HF_RESPONSEHEADER_SLOTS = 4;
 
 /**
- * Minimum free slots at the selector-list base required by
- * {@link HtmlFilteringParser}. A selector list needs {@link SL_MIN_DATA_SLOTS};
- * the responseheader fields need only four slots, so the selector-list size
- * covers both.
+ * Minimum total data slots required by {@link HtmlFilteringParser}: the
+ * cosmetic rule header followed by the selector-list region. The
+ * responseheader fields need only four slots, so the selector-list size
+ * covers both body formats.
  */
-export const HF_MIN_DATA_SLOTS = SL_MIN_DATA_SLOTS;
+export const HF_MIN_DATA_SLOTS = CR_MODIFIER_RECORDS_OFFSET + SL_MIN_DATA_SLOTS;
 
 // ---------------------------------------------------------------------------
 // AdGuard CSS injection sub-kind
