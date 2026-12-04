@@ -16,10 +16,11 @@
  * How: install the packed tarball into an empty project with every
  * `@adguard/*` dependency pinned to its exact floor, then import each public
  * entry point of the package in Node. An import fails to link when the floor
- * does not export a name the consumer imports; that, and a missing module or
- * subpath, fail the check. A package that cannot be loaded in Node for another
- * reason (a browser-only global at load time, say) only draws a warning, so a
- * runtime difference cannot block a release.
+ * does not export a name the consumer imports; that, a missing module or
+ * subpath, an invalid `exports` target, and a directory import all fail the
+ * check as module-resolution errors. A package that cannot be loaded in Node
+ * for another reason (a browser-only global at load time, say) only draws a
+ * warning, so a runtime difference cannot block a release.
  *
  * Usage: check-dependency-floors.mjs <tarball> [--source <name>=<spec>]...
  *   <tarball>  Packed package (`pnpm pack`), entries under a `package/` prefix.
@@ -45,9 +46,23 @@ import { fail, usageError } from './std-errors.mjs';
 const USAGE = 'Usage: check-dependency-floors.mjs <tarball> [--source <name>=<spec>]...';
 
 /**
- * Node module-resolution error codes that indicate a dependency-floor failure.
+ * Node module-resolution error codes that indicate the entry point cannot be
+ * loaded from the installed floor package. These fail the check: a missing
+ * module or subpath, an invalid `exports` target, a directory import, an
+ * invalid specifier or package config, or a file Node cannot load.
  */
-const FLOOR_FAILURE_CODES = new Set(['ERR_MODULE_NOT_FOUND', 'ERR_PACKAGE_PATH_NOT_EXPORTED']);
+const MODULE_RESOLUTION_ERROR_CODES = new Set([
+    'ERR_INVALID_MODULE_SPECIFIER',
+    'ERR_INVALID_PACKAGE_CONFIG',
+    'ERR_INVALID_PACKAGE_TARGET',
+    'ERR_MODULE_NOT_FOUND',
+    'ERR_PACKAGE_IMPORT_NOT_DEFINED',
+    'ERR_PACKAGE_PATH_NOT_EXPORTED',
+    'ERR_UNKNOWN_FILE_EXTENSION',
+    'ERR_UNKNOWN_MODULE_FORMAT',
+    'ERR_UNSUPPORTED_DIR_IMPORT',
+    'ERR_UNSUPPORTED_ESM_URL_SCHEME',
+]);
 
 /**
  * Timeout for loading one entry point.
@@ -241,7 +256,7 @@ for (const [index, specifier] of entryPoints.entries()) {
     }
 
     const detail = error.stack || error.message || 'unknown entry-point error';
-    if (error.name === 'SyntaxError' || FLOOR_FAILURE_CODES.has(error.code)) {
+    if (error.name === 'SyntaxError' || MODULE_RESOLUTION_ERROR_CODES.has(error.code)) {
         console.log(`FAILED   ${specifier}`);
         failures.push({ specifier, stderr: detail.trim() });
     } else {

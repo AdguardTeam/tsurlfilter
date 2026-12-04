@@ -121,6 +121,20 @@ make_tarball unexported-path unexported-path 1.0.0 \
 run_case 'unexported package path error code fails' 1 'ERR_PACKAGE_PATH_NOT_EXPORTED' \
     "${TEMP_DIR}/unexported-path.tgz" --source "@adguard/dep=${NEW_DEP}"
 
+# An `exports` target that is not a relative path, e.g. `index.js` instead of
+# `./index.js`, is a package-resolution failure, not a runtime difference.
+make_tarball dep-bad-target dep 1.0.0 \
+    '{"main":"index.js","exports":{".":"index.js"}}' index.js 'export const released = 1;'
+run_case 'invalid package target error code fails' 1 'ERR_INVALID_PACKAGE_TARGET' \
+    "${CONSUMER}" --source "@adguard/dep=${TEMP_DIR}/dep-bad-target.tgz"
+
+# An `exports` target that points at a directory, e.g. `".": "./"`, is
+# likewise a module-resolution failure.
+make_tarball dep-dir-import dep 1.0.0 \
+    '{"main":"index.js","exports":{".":"./"}}' index.js 'export const released = 1;'
+run_case 'directory import error code fails' 1 'ERR_UNSUPPORTED_DIR_IMPORT' \
+    "${CONSUMER}" --source "@adguard/dep=${TEMP_DIR}/dep-dir-import.tgz"
+
 # Matching Node's wording in an arbitrary runtime error must not turn a warning
 # into a floor failure.
 make_tarball message-spoof message-spoof 1.0.0 \
