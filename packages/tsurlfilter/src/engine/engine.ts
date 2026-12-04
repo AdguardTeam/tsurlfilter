@@ -147,10 +147,6 @@ export class Engine {
             lists.push(ruleList);
         }
 
-        // The list has been converted and wrapped: the parser's buffers, grown
-        // for the longest rule of the list, are not needed any more.
-        sharedRuleParser.reset();
-
         const storage = new RuleStorage(lists);
         const scanner = storage.createRuleStorageScanner(ScannerType.NetworkRules | ScannerType.CosmeticRules);
 
@@ -169,18 +165,21 @@ export class Engine {
             );
         }
 
-        const networkEngine = NetworkEngine.createSync(networkRulesParts, storage);
-        const cosmeticEngine = CosmeticEngine.createSync(cosmeticRulesParts, storage);
+        try {
+            const networkEngine = NetworkEngine.createSync(networkRulesParts, storage);
+            const cosmeticEngine = CosmeticEngine.createSync(cosmeticRulesParts, storage);
 
-        const engine = new Engine(
-            storage,
-            networkEngine,
-            cosmeticEngine,
-            conversionErrors,
-            documentOrStealthExceptionIndexes,
-        );
-
-        return engine;
+            return new Engine(
+                storage,
+                networkEngine,
+                cosmeticEngine,
+                conversionErrors,
+                documentOrStealthExceptionIndexes,
+            );
+        } finally {
+            // RuleFactory can parse rules while the matching engines are built.
+            sharedRuleParser.reset();
+        }
     }
 
     /**
@@ -220,10 +219,6 @@ export class Engine {
             lists.push(ruleList);
         }
 
-        // Same as in `createSync`: release the parser buffers grown while the
-        // lists were loaded, before scanning starts.
-        sharedRuleParser.reset();
-
         const storage = new RuleStorage(lists);
         const scanner = storage.createRuleStorageScanner(ScannerType.NetworkRules | ScannerType.CosmeticRules);
 
@@ -258,20 +253,27 @@ export class Engine {
             );
         }
 
-        const [networkEngine, cosmeticEngine] = await Promise.all([
+        const engineBuilders = [
             NetworkEngine.createAsync(networkRulesParts, storage),
             CosmeticEngine.createAsync(cosmeticRulesParts, storage),
-        ]);
+        ] as const;
 
-        const engine = new Engine(
-            storage,
-            networkEngine,
-            cosmeticEngine,
-            conversionErrors,
-            documentOrStealthExceptionIndexes,
-        );
+        try {
+            const [networkEngine, cosmeticEngine] = await Promise.all(engineBuilders);
 
-        return engine;
+            return new Engine(
+                storage,
+                networkEngine,
+                cosmeticEngine,
+                conversionErrors,
+                documentOrStealthExceptionIndexes,
+            );
+        } finally {
+            // Promise.all rejects before its other input settles. Wait for both
+            // builders so neither can use the shared parser after this reset.
+            await Promise.allSettled(engineBuilders);
+            sharedRuleParser.reset();
+        }
     }
 
     /**
