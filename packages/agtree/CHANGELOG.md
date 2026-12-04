@@ -11,9 +11,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Added
 
-- Added support for the `$reason` modifier [tsurlfilter#163]. The parser
-  keeps its value as written, `ReasonUtils` unescapes JSON-style escapes, and
-  the validator accepts the modifier only with a non-empty value.
+- Support for the `$reason` modifier [tsurlfilter#163]. The parser keeps its
+  value as written, `ReasonUtils` unescapes JSON-style escapes, and the
+  validator accepts the modifier only with a non-empty value.
 
 ### Changed
 

@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Added `NetworkRule.getReason()`, which returns the unescaped value of the
-  `$reason` modifier [#163]. The modifier is passive, requires `$document`,
-  and its value must not be empty.
+- `NetworkRule.getReason()` returns the unescaped value of the `$reason`
+  modifier [#163]. The modifier is passive, requires `$document`, and its
+  value must not be empty.
 - Added `NetworkRule.isPatternPathIndependent()` — it reports whether a rule
   pattern matches the whole host regardless of the path and the query.
 - Added `normalizeAllowlistDomain()` — it turns an allowlist entry into the domain

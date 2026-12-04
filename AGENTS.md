@@ -211,6 +211,10 @@ You MUST follow the following rules for EVERY task that you perform:
   not change, and leave out internal mechanics and follow-up tickets. When an
   example needs a domain, use `example.com` or `example.org`.
 
+- Do NOT repeat the subsection heading verb at the start of an entry: under
+  `Added`, write `Support for ...`, not `Added support for ...`; under
+  `Changed`, write `The ...`, not `Changed the ...`.
+
 - When making changes to a package, consider updating changelogs of dependent
   packages that may be affected.
 
