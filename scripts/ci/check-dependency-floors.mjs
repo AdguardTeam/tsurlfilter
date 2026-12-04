@@ -40,7 +40,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { getFloors, runNpmWithRetry } from './dependency-floors-lib.mjs';
+import { getEnvironmentNumber, getFloors, runNpmWithRetry } from './dependency-floors-lib.mjs';
 import { fail, usageError } from './std-errors.mjs';
 
 const USAGE = 'Usage: check-dependency-floors.mjs <tarball> [--source <name>=<spec>]...';
@@ -67,12 +67,13 @@ const MODULE_RESOLUTION_ERROR_CODES = new Set([
 /**
  * Timeout for loading one entry point.
  */
-const ENTRY_TIMEOUT_MS = Number(process.env.DEPENDENCY_FLOORS_ENTRY_TIMEOUT_MS) || 30_000;
+const ENTRY_TIMEOUT_MS = getEnvironmentNumber('DEPENDENCY_FLOORS_ENTRY_TIMEOUT_MS', 30_000);
 
 /**
- * Timeout for installing the tarball and all of its dependency floors.
+ * Total timeout for installing the tarball and all of its dependency floors,
+ * including retries.
  */
-const INSTALL_TIMEOUT_MS = Number(process.env.DEPENDENCY_FLOORS_INSTALL_TIMEOUT_MS) || 15 * 60_000;
+const INSTALL_TIMEOUT_MS = getEnvironmentNumber('DEPENDENCY_FLOORS_INSTALL_TIMEOUT_MS', 15 * 60_000);
 
 /**
  * Source of the structured entry-point runner.

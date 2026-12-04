@@ -184,7 +184,7 @@ fi
 count=$((count + 1))
 printf '%s\n' "${count}" > "${RETRY_STATE_FILE}"
 if [[ "${count}" -eq 1 ]]; then
-    echo 'npm ERR! code ECONNRESET' >&2
+    echo "npm ERR! code ${RETRY_ERROR_CODE:-ECONNRESET}" >&2
     exit 1
 fi
 exec "${REAL_NPM}" "$@"
@@ -202,6 +202,21 @@ if [[ "$(cat "${RETRY_STATE_FILE}")" != '2' ]]; then
     exit 1
 fi
 echo 'PASS npm retry attempt count'
+
+printf '0\n' > "${RETRY_STATE_FILE}"
+run_case_env 'transient broken pipe is retried' 0 'attempt 1/3 failed; retrying' \
+    "PATH=${RETRY_NPM_DIR}:$PATH" \
+    "REAL_NPM=${REAL_NPM}" \
+    "RETRY_STATE_FILE=${RETRY_STATE_FILE}" \
+    'RETRY_ERROR_CODE=EPIPE' \
+    'DEPENDENCY_FLOORS_NPM_MAX_ATTEMPTS=3' \
+    'DEPENDENCY_FLOORS_NPM_RETRY_DELAY_MS=0' \
+    -- "${CONSUMER}" --source "@adguard/dep=${NEW_DEP}"
+if [[ "$(cat "${RETRY_STATE_FILE}")" != '2' ]]; then
+    echo 'FAIL broken pipe did not make exactly two attempts' >&2
+    exit 1
+fi
+echo 'PASS broken pipe retry attempt count'
 
 # A deterministic npm failure must not be repeated.
 DETERMINISTIC_NPM_DIR="${TEMP_DIR}/deterministic-npm"
@@ -231,16 +246,40 @@ fi
 echo 'PASS deterministic npm attempt count'
 
 TIMEOUT_NPM_DIR="${TEMP_DIR}/timeout-npm"
+TIMEOUT_STATE_FILE="${TEMP_DIR}/timeout-count"
 mkdir -p "${TIMEOUT_NPM_DIR}"
 cat > "${TIMEOUT_NPM_DIR}/npm" <<'EOF'
 #!/usr/bin/env bash
+count=0
+if [[ -f "${TIMEOUT_STATE_FILE}" ]]; then
+    count="$(cat "${TIMEOUT_STATE_FILE}")"
+fi
+printf '%s\n' "$((count + 1))" > "${TIMEOUT_STATE_FILE}"
 exec sleep 2
 EOF
 chmod +x "${TIMEOUT_NPM_DIR}/npm"
-run_case_env 'npm install timeout fails closed' 1 'ETIMEDOUT' \
+run_case_env 'npm install timeout bounds all retries' 1 'ETIMEDOUT' \
     "PATH=${TIMEOUT_NPM_DIR}:$PATH" \
+    "TIMEOUT_STATE_FILE=${TIMEOUT_STATE_FILE}" \
+    'DEPENDENCY_FLOORS_NPM_MAX_ATTEMPTS=3' \
+    'DEPENDENCY_FLOORS_NPM_RETRY_DELAY_MS=0' \
+    'DEPENDENCY_FLOORS_INSTALL_TIMEOUT_MS=500' \
+    -- "${CONSUMER}" --source "@adguard/dep=${NEW_DEP}"
+if [[ ! -f "${TIMEOUT_STATE_FILE}" ]]; then
+    echo 'FAIL npm install timeout did not invoke the fake npm executable' >&2
+    printf '%s\n' "${OUTPUT}" >&2
+    exit 1
+fi
+if [[ "$(cat "${TIMEOUT_STATE_FILE}")" -ge 3 ]]; then
+    echo 'FAIL npm install retries exceeded the shared timeout budget' >&2
+    exit 1
+fi
+echo 'PASS npm install shared timeout attempt count'
+
+run_case_env 'negative timeout overrides use defaults' 0 'loads against its dependency floors' \
+    'DEPENDENCY_FLOORS_INSTALL_TIMEOUT_MS=-1' \
+    'DEPENDENCY_FLOORS_ENTRY_TIMEOUT_MS=-1' \
     'DEPENDENCY_FLOORS_NPM_MAX_ATTEMPTS=1' \
-    'DEPENDENCY_FLOORS_INSTALL_TIMEOUT_MS=50' \
     -- "${CONSUMER}" --source "@adguard/dep=${NEW_DEP}"
 
 TIMEOUT_NODE="${TEMP_DIR}/timeout-node"

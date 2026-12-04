@@ -21,7 +21,7 @@ const FLOOR_RANGE = /^[\^~]?(\d+\.\d+\.\d+(?:-[a-z]+\.[0-9]+)?)$/;
 const DEFAULT_NPM_MAX_ATTEMPTS = 3;
 
 /**
- * Default timeout for one registry operation.
+ * Default total timeout for one registry operation, including retries.
  */
 const DEFAULT_NPM_TIMEOUT_MS = 60_000;
 
@@ -36,6 +36,9 @@ const DEFAULT_NPM_RETRY_DELAY_MS = 1_000;
 const TRANSIENT_NPM_ERROR_CODES = new Set([
     'ETIMEDOUT',
     'ECONNRESET',
+    'ECONNREFUSED',
+    'EPIPE',
+    'ENETUNREACH',
     'EAI_AGAIN',
     'ENOTFOUND',
 ]);
@@ -53,7 +56,7 @@ const RETRY_WAIT_ARRAY = new Int32Array(new SharedArrayBuffer(4));
  *
  * @returns {number} Parsed non-negative integer or the fallback.
  */
-const getEnvironmentNumber = (name, fallback) => {
+export const getEnvironmentNumber = (name, fallback) => {
     const value = process.env[name];
     if (value === undefined) {
         return fallback;
@@ -108,10 +111,11 @@ const isTransientNpmFailure = (result) => {
 };
 
 /**
- * Runs an npm command with a timeout and bounded retries for transient transport failures.
+ * Runs an npm command with a total time budget and bounded retries for
+ * transient transport failures. A zero timeout disables the time budget.
  *
  * @param {string[]} args npm command arguments.
- * @param {{ cwd?: string, timeoutMs?: number }} options Process options.
+ * @param {{ cwd?: string, timeoutMs?: number }} options Process options, including the total timeout across attempts.
  *
  * @returns {import('node:child_process').SpawnSyncReturns<string>} Final npm result.
  */
@@ -119,22 +123,29 @@ export const runNpmWithRetry = (args, { cwd = process.cwd(), timeoutMs } = {}) =
     const maxAttempts = Math.max(1, getEnvironmentNumber('DEPENDENCY_FLOORS_NPM_MAX_ATTEMPTS', DEFAULT_NPM_MAX_ATTEMPTS));
     const timeout = timeoutMs ?? getEnvironmentNumber('DEPENDENCY_FLOORS_NPM_TIMEOUT_MS', DEFAULT_NPM_TIMEOUT_MS);
     const retryDelay = getEnvironmentNumber('DEPENDENCY_FLOORS_NPM_RETRY_DELAY_MS', DEFAULT_NPM_RETRY_DELAY_MS);
+    const deadline = timeout > 0 ? Date.now() + timeout : Number.POSITIVE_INFINITY;
     let result;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        const remaining = deadline - Date.now();
         result = spawnSync(process.env.DEPENDENCY_FLOORS_NPM ?? 'npm', args, {
             cwd,
             encoding: 'utf8',
-            timeout,
+            timeout: Number.isFinite(remaining) ? Math.max(1, remaining) : 0,
         });
 
-        if (result.status === 0 || attempt === maxAttempts || !isTransientNpmFailure(result)) {
+        if (
+            result.status === 0
+            || attempt === maxAttempts
+            || Date.now() >= deadline
+            || !isTransientNpmFailure(result)
+        ) {
             return result;
         }
 
         console.error(`npm ${args[0]} attempt ${attempt}/${maxAttempts} failed; retrying`);
         if (retryDelay > 0) {
-            Atomics.wait(RETRY_WAIT_ARRAY, 0, 0, retryDelay);
+            Atomics.wait(RETRY_WAIT_ARRAY, 0, 0, Math.min(retryDelay, deadline - Date.now()));
         }
     }
 
