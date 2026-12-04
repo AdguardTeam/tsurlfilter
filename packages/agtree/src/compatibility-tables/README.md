@@ -247,7 +247,7 @@ All tables extend `CompatibilityTableBase` and provide the same core methods:
 
 <!-- markdownlint-enable MD013 -->
 
-**Name lookups.** `supports`, `get`, `query`, `queryAll` and `getAll` match the name against the entry of the
+**Name lookups.** `supports`, `get`, `query` and `queryAll` match the name against the entry of the
 platform being asked: a name or alias that only another product declares is not found. For example,
 `rewrite` is an Adblock Plus modifier, so `modifiersCompatibilityTable.supports('rewrite', Platform.AdgExtChrome)`
 is `false`. Use `translate` to map a name of one product onto another, e.g.

@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `parseFilterList()` resets its shared filter list pipeline after parsing, so
+  the ruleset build no longer keeps the last filter text and the buffers grown
+  for its largest rule alive.
 - Rules with an unclosed regexp literal that is followed by another list
   item in a `$domain`, `$denyallow` or `$to` value are now rejected during
   conversion instead of producing an invalid DNR domain (via

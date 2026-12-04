@@ -182,12 +182,11 @@ section instead.
 packages must be published in **topological order**:
 
 ```text
-logger, css-tokenizer, eslint-plugin-logger-context
-  -> agtree
-    -> tsurlfilter
-      -> dnr-converter, dnr-rulesets
-        -> tswebextension
-          -> adguard-api, adguard-api-mv3
+logger, css-tokenizer, agtree, eslint-plugin-logger-context
+  -> tsurlfilter
+    -> dnr-converter, dnr-rulesets
+      -> tswebextension
+        -> adguard-api, adguard-api-mv3
 ```
 
 The order is enforced at release time. A packed `workspace:^` dependency is

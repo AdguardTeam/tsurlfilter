@@ -122,8 +122,8 @@ stable across dependency updates.
    the Vitest 5 context-fixture API.
 2. Ensure it is picked up by the package's `test.benchmark.include` glob
    (`test/**/*.bench.ts`).
-3. If it imports fixtures via `node:fs`, or imports the current implementation
-   from `src`, it is Node-only and must be excluded from the browser project —
+3. If it imports fixtures via `node:fs`, or uses a baseline alias that is not
+   browser-safe, it is Node-only and must be excluded from the browser project —
    add it to that project's `test.benchmark.exclude` (see agtree's
    `vitest.bench.config.ts`, which excludes `converter.bench.ts` from the
    browser project); otherwise `pnpm bench:browser` collects it and dies on the

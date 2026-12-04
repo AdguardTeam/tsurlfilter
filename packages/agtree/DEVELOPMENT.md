@@ -26,20 +26,6 @@ From the **monorepo root**:
 pnpm install
 ```
 
-### Build Workspace Dependencies
-
-Before working on `agtree`, build the packages it depends on:
-
-```bash
-pnpm --filter @adguard/css-tokenizer build
-```
-
-Or build everything at once using Lerna:
-
-```bash
-npx lerna run build --scope @adguard/agtree --include-dependencies
-```
-
 ### Build the Package
 
 ```bash

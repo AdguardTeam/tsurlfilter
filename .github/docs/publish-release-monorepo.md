@@ -20,8 +20,10 @@ topological publish order.
    (`latest`, or the prerelease channel like `alpha`/`beta`).
 2. **Test and build** — injects temporary versions into all publishable
    manifests, runs the package's Docker `test-<package>-output` and
-   `build-<package>-output` targets, verifies the produced `.tgz`, and uploads
-   it as an Actions artifact.
+   `build-<package>-output` targets, and verifies the produced `.tgz`. It also
+   runs `scripts/ci/check-dependency-floors.mjs`, which installs the tarball
+   with each internal `@adguard/*` dependency at its declared floor and imports
+   every entry point, before uploading the tarball as an Actions artifact.
 3. **Publish** — publishes the `.tgz` to npm with OIDC trusted publishing,
    under the computed dist-tag. With the `publish_target: ak` input the npm
    leg is skipped and the `.tgz` goes to the internal Artifact Keeper npm

@@ -36,8 +36,8 @@ test('compare implementations', async ({ bench }) => {
 Key files:
 
 - `packages/agtree/test/parser.bench.ts`, `test/converter.bench.ts` — AGTree
-  parse/convert vs `agtree-v2`, importing the current implementation from
-  source
+  parse/convert vs `agtree-v2`, importing the current implementation from the
+  **built** `@adguard/agtree` bundle
 - `packages/agtree/test/parse-fixture.bench.ts` — full filter-list parse vs
   `agtree-v4` over the committed `ag-base` corpus, importing the **built**
   `@adguard/agtree` bundle
@@ -46,8 +46,8 @@ Key files:
   **built** `@adguard/agtree` bundle (Node + Chromium/Firefox)
 - `packages/css-tokenizer/test/tokenizer.bench.ts` — tokenizer vs competitors
 - `packages/tsurlfilter/test/engine/*.bench.ts` — engine startup and request
-  matching (vs `tsurlfilter-v3`, from source) and engine init vs
-  `tsurlfilter-v6` (built bundle), Node only
+  matching vs `tsurlfilter-v3`, and engine init vs `tsurlfilter-v6`, importing
+  the current **built** `@adguard/tsurlfilter` bundle; Node only
 
 See `DEVELOPMENT.md` for how to run them and the full workflow.
 
@@ -63,12 +63,10 @@ See `DEVELOPMENT.md` for how to run them and the full workflow.
   alias versions up to date and pin the published baselines exactly for
   stable A/B runs.
 
-- Legacy inline benches import the current implementation from `src/`;
-  full-list A/B benches (`parse-fixture.bench.ts`,
-  `converter-fixture.bench.ts`, `engine-init.bench.ts`) import the current
-  package from its **built** `dist/` bundle (via the package `exports` map) so
-  it competes as an optimized bundle. Build the package before running the
-  dist-importing benches.
+- Every benchmark imports the current package from its **built** `dist/`
+  bundle (via the package `exports` map) so it competes as an optimized bundle.
+  Type-only imports may still point at `src/`; they are erased at runtime.
+  Build the package before running benchmarks.
 
 - Benchmarks are not a CI regression gate; they run manually/locally.
 

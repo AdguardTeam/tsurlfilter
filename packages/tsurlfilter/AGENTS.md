@@ -100,8 +100,8 @@ You MUST follow the following rules for EVERY task that you perform:
 ### I. Architecture
 
 1. **Multiple export paths.** The package exposes subpath exports for
-   `request-type`, `network-rule-options`, and `simple-regex`. New public API
-   MUST be exported through the appropriate barrel file.
+   `request-type`, `network-rule-options`, `simple-regex`, and `scanner-type`.
+   New public API MUST be exported through the appropriate barrel file.
 
    **Rationale**: Allows consumers to import specific functionality without
    pulling in the entire engine.
