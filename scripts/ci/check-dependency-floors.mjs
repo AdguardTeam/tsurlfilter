@@ -38,27 +38,29 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+import { getFloors, runNpmWithRetry } from './dependency-floors-lib.mjs';
 import { fail, usageError } from './std-errors.mjs';
 
 const USAGE = 'Usage: check-dependency-floors.mjs <tarball> [--source <name>=<spec>]...';
 
 /**
- * Scope of the packages whose floors are checked.
+ * Node module-resolution error codes that indicate a dependency-floor failure.
  */
-const SCOPE = '@adguard/';
+const FLOOR_FAILURE_CODES = new Set(['ERR_MODULE_NOT_FOUND', 'ERR_PACKAGE_PATH_NOT_EXPORTED']);
 
 /**
- * A dependency range that is a plain floor, e.g. `^5.0.0-alpha.0` or `~6.0.3`.
- * Same shape the "versions exist on npm" release step accepts.
+ * Timeout for loading one entry point.
  */
-const FLOOR_RANGE = /^[\^~]?(\d+\.\d+\.\d+(?:-[a-z]+\.[0-9]+)?)$/;
+const ENTRY_TIMEOUT_MS = Number(process.env.DEPENDENCY_FLOORS_ENTRY_TIMEOUT_MS) || 30_000;
 
 /**
- * Error output of Node when an entry point does not link against the floor:
- * a named import the floor does not export, a module or package it does not
- * ship, or a subpath it does not expose.
+ * Source of the structured entry-point runner.
  */
-const FLOOR_FAILURE = /does not provide an export named|ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find (?:module|package)/;
+const ENTRY_RUNNER_SOURCE = fs.readFileSync(
+    fileURLToPath(new URL('./check-dependency-floor-entry.mjs', import.meta.url)),
+    'utf8',
+);
 
 /**
  * Parses the command line.
@@ -91,32 +93,6 @@ const parseArgs = (args) => {
     }
 
     return { tarball, sources };
-};
-
-/**
- * Reads the `@adguard/*` runtime dependencies of a packed manifest with the floor of each range.
- *
- * @param {Record<string, any>} manifest Packed `package.json`.
- *
- * @returns {Array<[string, string]>} Pairs of dependency name and floor version.
- */
-const getFloors = (manifest) => {
-    const floors = [];
-
-    for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
-        if (!name.startsWith(SCOPE) || name === manifest.name) {
-            continue;
-        }
-
-        const match = String(range).match(FLOOR_RANGE);
-        if (!match) {
-            fail(`Unexpected dependency range ${name}@${range} in the packed package.json`);
-        }
-
-        floors.push([name, match[1]]);
-    }
-
-    return floors;
 };
 
 /**
@@ -186,10 +162,10 @@ if (!fs.existsSync(tarball)) {
 }
 
 const manifest = JSON.parse(execFileSync('tar', ['-xOf', tarball, 'package/package.json'], { encoding: 'utf8' }));
-const floors = getFloors(manifest);
+const floors = getFloors(manifest, fail);
 
 if (floors.length === 0) {
-    console.log(`${manifest.name} has no ${SCOPE}* dependencies; nothing to check`);
+    console.log(`${manifest.name} has no @adguard/* dependencies; nothing to check`);
     process.exit(0);
 }
 
@@ -213,8 +189,7 @@ const specs = floors.map(([name, floor]) => sources.get(name) ?? `${name}@${floo
 
 console.log(`Installing ${manifest.name}@${manifest.version} with its dependency floors: ${specs.join(', ')}`);
 
-const install = spawnSync(
-    'npm',
+const install = runNpmWithRetry(
     [
         'install',
         '--no-audit',
@@ -225,30 +200,53 @@ const install = spawnSync(
         ...specs,
         path.resolve(tarball),
     ],
-    { cwd: projectDir, encoding: 'utf8' },
+    { cwd: projectDir },
 );
 
 if (install.status !== 0) {
-    fail(`npm install failed for ${manifest.name} with its dependency floors:\n${install.stderr || install.stdout}`);
+    const detail = install.stderr || install.stdout || install.error?.message || 'unknown npm error';
+    fail(`npm install failed for ${manifest.name} with its dependency floors:\n${detail}`);
 }
 
 const failures = [];
 
-for (const specifier of entryPoints) {
+for (const [index, specifier] of entryPoints.entries()) {
+    const resultPath = path.join(projectDir, `entry-result-${index}.json`);
     const result = spawnSync(
-        process.execPath,
-        ['--input-type=module', '-e', `await import(${JSON.stringify(specifier)});`],
-        { cwd: projectDir, encoding: 'utf8' },
+        process.env.DEPENDENCY_FLOORS_NODE ?? process.execPath,
+        ['--input-type=module', '-e', ENTRY_RUNNER_SOURCE, specifier],
+        {
+            cwd: projectDir,
+            encoding: 'utf8',
+            env: { ...process.env, DEPENDENCY_FLOORS_RESULT_PATH: resultPath },
+            timeout: ENTRY_TIMEOUT_MS,
+        },
     );
 
     if (result.status === 0) {
         console.log(`ok       ${specifier}`);
-    } else if (FLOOR_FAILURE.test(result.stderr)) {
+        continue;
+    }
+
+    if (result.error || !fs.existsSync(resultPath)) {
+        const detail = result.error?.message || result.stderr || result.stdout || 'runner produced no structured error';
+        fail(`Entry-point check failed for ${specifier}: ${detail}`);
+    }
+
+    let error;
+    try {
+        error = JSON.parse(fs.readFileSync(resultPath, 'utf8'));
+    } catch (parseError) {
+        fail(`Entry-point check returned an invalid result for ${specifier}: ${parseError.message}`);
+    }
+
+    const detail = error.stack || error.message || 'unknown entry-point error';
+    if (error.name === 'SyntaxError' || FLOOR_FAILURE_CODES.has(error.code)) {
         console.log(`FAILED   ${specifier}`);
-        failures.push({ specifier, stderr: result.stderr.trim() });
+        failures.push({ specifier, stderr: detail.trim() });
     } else {
         console.log(`::warning::${specifier} could not be loaded in Node for a reason unrelated to the floors:`);
-        console.log(result.stderr.trim().split('\n').slice(0, 3).join('\n'));
+        console.log(detail.trim().split('\n').slice(0, 3).join('\n'));
     }
 }
 

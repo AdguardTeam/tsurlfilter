@@ -37,13 +37,27 @@ make_tarball() {
     tar -czf "${TEMP_DIR}/${file}.tgz" -C "${dir}" package
 }
 
-# run_case NAME EXPECTED_EXIT EXPECTED_TEXT ARGS...
+# run_case_env NAME EXPECTED_EXIT EXPECTED_TEXT [ENV=VALUE ...] -- ARGS...
 #   EXPECTED_TEXT must appear in the combined output ('' = no requirement).
-run_case() {
+run_case_env() {
     local name="$1" expected_exit="$2" expected_text="$3"
     shift 3
+    local environment=()
+    while [[ $# -gt 0 && "$1" != '--' ]]; do
+        environment+=("$1")
+        shift
+    done
+    if [[ $# -eq 0 ]]; then
+        echo "FAIL ${name}: missing -- before script arguments" >&2
+        exit 1
+    fi
+    shift
     set +e
-    OUTPUT="$(node "${SCRIPT}" "$@" 2>&1)"
+    if [[ "${#environment[@]}" -eq 0 ]]; then
+        OUTPUT="$(node "${SCRIPT}" "$@" 2>&1)"
+    else
+        OUTPUT="$(env "${environment[@]}" node "${SCRIPT}" "$@" 2>&1)"
+    fi
     local code=$?
     set -e
     if [[ "${code}" -ne "${expected_exit}" ]]; then
@@ -57,6 +71,13 @@ run_case() {
         exit 1
     fi
     echo "PASS ${name}"
+}
+
+# run_case NAME EXPECTED_EXIT EXPECTED_TEXT ARGS...
+run_case() {
+    local name="$1" expected_exit="$2" expected_text="$3"
+    shift 3
+    run_case_env "${name}" "${expected_exit}" "${expected_text}" -- "$@"
 }
 
 # The dependency's released floor and a later build of it that exports more.
@@ -87,6 +108,27 @@ if grep -qF 'bundle.umd.js' <<<"${OUTPUT}"; then
 fi
 echo 'PASS UMD entry point is skipped'
 
+# Resolution failures are classified from Node's structured error code.
+make_tarball missing-module missing-module 1.0.0 \
+    '{"dependencies":{"@adguard/dep":"^1.0.0"},"main":"index.js"}' \
+    index.js "import './not-present.js';"
+run_case 'missing module error code fails' 1 'ERR_MODULE_NOT_FOUND' \
+    "${TEMP_DIR}/missing-module.tgz" --source "@adguard/dep=${NEW_DEP}"
+
+make_tarball unexported-path unexported-path 1.0.0 \
+    '{"dependencies":{"@adguard/dep":"^1.0.0"},"main":"index.js"}' \
+    index.js "import '@adguard/dep/not-exported';"
+run_case 'unexported package path error code fails' 1 'ERR_PACKAGE_PATH_NOT_EXPORTED' \
+    "${TEMP_DIR}/unexported-path.tgz" --source "@adguard/dep=${NEW_DEP}"
+
+# Matching Node's wording in an arbitrary runtime error must not turn a warning
+# into a floor failure.
+make_tarball message-spoof message-spoof 1.0.0 \
+    '{"dependencies":{"@adguard/dep":"^1.0.0"},"main":"index.js"}' \
+    index.js "throw new Error(\"does not provide an export named 'added'\");"
+run_case 'error message alone is not a floor failure' 0 '::warning::' \
+    "${TEMP_DIR}/message-spoof.tgz" --source "@adguard/dep=${NEW_DEP}"
+
 # A package with no @adguard/* dependency has nothing to check
 make_tarball standalone standalone 1.0.0 '{"main":"index.js"}' index.js 'export const x = 1;'
 run_case 'no dependencies to check' 0 'nothing to check' "${TEMP_DIR}/standalone.tgz"
@@ -102,6 +144,75 @@ run_case 'unrelated load failure only warns' 0 '::warning::' \
 make_tarball odd-range odd-range 1.0.0 '{"dependencies":{"@adguard/dep":">=1.0.0 <2"},"main":"index.js"}' index.js 'export {};'
 run_case 'unreadable range is an error' 1 'Unexpected dependency range' \
     "${TEMP_DIR}/odd-range.tgz" --source "@adguard/dep=${NEW_DEP}"
+
+make_tarball tilde-range tilde-range 1.0.0 \
+    '{"dependencies":{"@adguard/dep":"~1.0.0"},"main":"index.js"}' index.js 'export {};'
+run_case 'tilde floor is accepted' 0 'loads against its dependency floors' \
+    "${TEMP_DIR}/tilde-range.tgz" --source "@adguard/dep=${NEW_DEP}"
+
+make_tarball prerelease-range prerelease-range 1.0.0 \
+    '{"dependencies":{"@adguard/dep":"^1.0.0-alpha.0"},"main":"index.js"}' index.js 'export {};'
+run_case 'prerelease floor is accepted' 0 'loads against its dependency floors' \
+    "${TEMP_DIR}/prerelease-range.tgz" --source "@adguard/dep=${NEW_DEP}"
+
+# A transient npm failure is retried, then the real npm performs the hermetic
+# local install on the second attempt.
+REAL_NPM="$(command -v npm)"
+RETRY_NPM_DIR="${TEMP_DIR}/retry-npm"
+RETRY_STATE_FILE="${TEMP_DIR}/retry-count"
+mkdir -p "${RETRY_NPM_DIR}"
+cat > "${RETRY_NPM_DIR}/npm" <<'EOF'
+#!/usr/bin/env bash
+count=0
+if [[ -f "${RETRY_STATE_FILE}" ]]; then
+    count="$(cat "${RETRY_STATE_FILE}")"
+fi
+count=$((count + 1))
+printf '%s\n' "${count}" > "${RETRY_STATE_FILE}"
+if [[ "${count}" -eq 1 ]]; then
+    echo 'npm ERR! code ECONNRESET' >&2
+    exit 1
+fi
+exec "${REAL_NPM}" "$@"
+EOF
+chmod +x "${RETRY_NPM_DIR}/npm"
+run_case_env 'transient install failure is retried' 0 'attempt 1/3 failed; retrying' \
+    "PATH=${RETRY_NPM_DIR}:$PATH" \
+    "REAL_NPM=${REAL_NPM}" \
+    "RETRY_STATE_FILE=${RETRY_STATE_FILE}" \
+    'DEPENDENCY_FLOORS_NPM_MAX_ATTEMPTS=3' \
+    'DEPENDENCY_FLOORS_NPM_RETRY_DELAY_MS=0' \
+    -- "${CONSUMER}" --source "@adguard/dep=${NEW_DEP}"
+if [[ "$(cat "${RETRY_STATE_FILE}")" != '2' ]]; then
+    echo 'FAIL npm retry did not make exactly two attempts' >&2
+    exit 1
+fi
+echo 'PASS npm retry attempt count'
+
+TIMEOUT_NPM_DIR="${TEMP_DIR}/timeout-npm"
+mkdir -p "${TIMEOUT_NPM_DIR}"
+cat > "${TIMEOUT_NPM_DIR}/npm" <<'EOF'
+#!/usr/bin/env bash
+exec sleep 2
+EOF
+chmod +x "${TIMEOUT_NPM_DIR}/npm"
+run_case_env 'npm install timeout fails closed' 1 'ETIMEDOUT' \
+    "PATH=${TIMEOUT_NPM_DIR}:$PATH" \
+    'DEPENDENCY_FLOORS_NPM_MAX_ATTEMPTS=1' \
+    'DEPENDENCY_FLOORS_NPM_TIMEOUT_MS=50' \
+    -- "${CONSUMER}" --source "@adguard/dep=${NEW_DEP}"
+
+TIMEOUT_NODE="${TEMP_DIR}/timeout-node"
+cat > "${TIMEOUT_NODE}" <<'EOF'
+#!/usr/bin/env bash
+exec sleep 2
+EOF
+chmod +x "${TIMEOUT_NODE}"
+run_case_env 'entry-point runner timeout fails closed' 1 'Entry-point check failed' \
+    "DEPENDENCY_FLOORS_NODE=${TIMEOUT_NODE}" \
+    'DEPENDENCY_FLOORS_ENTRY_TIMEOUT_MS=50' \
+    'DEPENDENCY_FLOORS_NPM_MAX_ATTEMPTS=1' \
+    -- "${CONSUMER}" --source "@adguard/dep=${NEW_DEP}"
 
 run_case 'missing tarball' 1 'Tarball not found' "${TEMP_DIR}/absent.tgz"
 run_case 'no arguments' 2 'usage:'

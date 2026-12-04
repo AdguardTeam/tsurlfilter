@@ -167,6 +167,8 @@ jobs:
           node --check scripts/ci/compute-affected-packages.mjs
           node --check scripts/ci/check-package-lists.mjs
           node --check scripts/ci/check-dependency-floors.mjs
+          node --check scripts/ci/check-dependency-floor-entry.mjs
+          node --check scripts/ci/dependency-floors-lib.mjs
           node --check scripts/ci/std-errors.mjs
 
       - name: Check package list drift

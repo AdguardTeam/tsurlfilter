@@ -191,30 +191,24 @@ jobs:
           # node too would be overridden by the heredoc and the script's stdin
           # would be empty — JSON.parse would throw on the first real release.
           tar -xOf "$TGZ" package/package.json > "$PACKAGE.package.json"
-          PACKED_JSON_PATH="$PACKAGE.package.json" node - <<'NODE'
-          const { execFileSync } = require('node:child_process');
-          const fs = require('node:fs');
+          PACKED_JSON_PATH="$PACKAGE.package.json" node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import { getFloors, runNpmWithRetry } from './scripts/ci/dependency-floors-lib.mjs';
 
           // Read every @adguard/* dependency's floor version from the packed
-          // manifest and check it exists on the registry.
+          // manifest and check it exists on the registry. The release-time
+          // install check reads runtime dependencies only; this step also
+          // covers devDependencies, so share the parser with a merged map.
           const pj = JSON.parse(fs.readFileSync(process.env.PACKED_JSON_PATH, 'utf8'));
           const deps = { ...pj.dependencies, ...pj.devDependencies };
-          const floors = [];
-          for (const [name, range] of Object.entries(deps)) {
-            if (!name.startsWith('@adguard/') || name === pj.name) continue;
-            const m = String(range).match(/^[\^~]?(\d+\.\d+\.\d+(?:-[a-z]+\.[0-9]+)?)$/);
-            if (!m) {
-              console.error(`::error::Unexpected dependency range ${name}@${range} in packed package.json`);
-              process.exit(1);
-            }
-            floors.push([name, m[1]]);
-          }
+          const floors = getFloors({ ...pj, dependencies: deps }, (message) => {
+            console.error(`::error::${message}`);
+            process.exit(1);
+          });
           const missing = [];
           for (const [name, version] of floors) {
-            let out = '';
-            try {
-              out = execFileSync('npm', ['view', `${name}@${version}`, 'version', '--silent'], { encoding: 'utf8' }).trim();
-            } catch { /* version not found */ }
+            const result = runNpmWithRetry(['view', `${name}@${version}`, 'version', '--silent']);
+            const out = result.status === 0 ? result.stdout.trim() : '';
             if (!out) missing.push(`${name}@${version}`);
           }
           if (missing.length > 0) {
