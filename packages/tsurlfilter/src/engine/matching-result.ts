@@ -295,9 +295,10 @@ export class MatchingResult {
      * An allowlist rule here does not guarantee that the popup stays
      * open: a document-level blocking rule (`$all`, `$popup,document`)
      * can still close it.
-     * A blocking rule here does not guarantee that the tab closes: a
-     * document-level exception (e.g. `$document`) wins the basic rules
-     * and keeps the popup open.
+     * A blocking rule here does not guarantee that the tab closes: the
+     * popup stays open when the basic result is a document-level
+     * exception (e.g. `$document`), but an `$important` document-level
+     * blocker outprioritizes such an exception.
      *
      * @returns The popup rule or null if not found.
      */
