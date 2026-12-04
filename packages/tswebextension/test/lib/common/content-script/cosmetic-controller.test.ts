@@ -148,6 +148,13 @@ describe.each(controllers)('%s short-lived probes', (_name, CosmeticController) 
             const cosmeticController = createController(CosmeticController);
             cosmeticController.init();
 
+            // The collector starts inside `process()`, after the (already
+            // resolved for a non-prerendering document) activation wait, but
+            // still before the cosmetic data request goes out.
+            await new Promise((resolve) => {
+                setTimeout(resolve, 0);
+            });
+
             // The collector must observe the DOM before the response is
             // processed, so the observer is already created at this point.
             const collectorObserver = MutationObserverMock.last!;
@@ -218,6 +225,11 @@ describe.each(controllers)('%s short-lived probes', (_name, CosmeticController) 
             const cosmeticController = createController(CosmeticController);
             cosmeticController.init();
 
+            // The collector starts inside `process()`, after the (already
+            // resolved for a non-prerendering document) activation wait, but
+            // still before the cosmetic data request goes out.
+            await Promise.resolve();
+
             const collectorObserver = MutationObserverMock.last!;
             const bait = document.createElement('div');
             bait.className = 'pending-native-bait';
@@ -259,6 +271,11 @@ describe.each(controllers)('%s short-lived probes', (_name, CosmeticController) 
 
             const cosmeticController = createController(CosmeticController);
             cosmeticController.init();
+
+            // The collector starts inside `process()`, after the (already
+            // resolved for a non-prerendering document) activation wait, but
+            // still before the cosmetic data request goes out.
+            await Promise.resolve();
 
             const collectorObserver = MutationObserverMock.last!;
 
@@ -340,6 +357,11 @@ describe.each(controllers)('%s short-lived probes', (_name, CosmeticController) 
             const cosmeticController = createController(CosmeticController);
             cosmeticController.init();
 
+            // The collector starts inside `process()`, after the (already
+            // resolved for a non-prerendering document) activation wait, but
+            // still before the cosmetic data request goes out.
+            await Promise.resolve();
+
             const collectorObserver = MutationObserverMock.last!;
 
             await new Promise((resolve) => {
@@ -348,6 +370,121 @@ describe.each(controllers)('%s short-lived probes', (_name, CosmeticController) 
 
             expect(collectorObserver.isDisconnected).toBe(true);
         } finally {
+            restoreMutationObserver();
+        }
+    });
+});
+
+describe.each(controllers)('%s prerendering', (_name, CosmeticController) => {
+    afterEach(() => {
+        delete (document as unknown as { prerendering?: boolean }).prerendering;
+    });
+
+    it('defers the cosmetic data request until the document is activated', async () => {
+        const restoreMutationObserver = mockMutationObserver();
+        const prerenderingDocument = document as unknown as { prerendering?: boolean };
+
+        try {
+            prerenderingDocument.prerendering = true;
+
+            const sendAppMessageSpy = vi.spyOn(SendMessageModule, 'sendAppMessage')
+                .mockResolvedValue(getCosmeticData([], false));
+
+            const cosmeticController = createController(CosmeticController);
+            cosmeticController.init();
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            // The background tab context still describes the previous page
+            // while the document is prerendering, so no data must be
+            // requested yet.
+            expect(sendAppMessageSpy).not.toHaveBeenCalled();
+            // The probe collector observes the DOM during prerendering, but
+            // its short-lived budget must not be spent before activation.
+            expect(MutationObserverMock.last).toBeDefined();
+            expect(
+                (cosmeticController as unknown as {
+                    pendingProbesCollector: { observationTimeoutId: number | null };
+                }).pendingProbesCollector.observationTimeoutId,
+            ).toBeNull();
+
+            // The document becomes the active page.
+            prerenderingDocument.prerendering = false;
+            document.dispatchEvent(new Event('prerenderingchange'));
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            expect(sendAppMessageSpy).toHaveBeenCalledWith(expect.objectContaining({
+                type: MessageType.GetCosmeticData,
+                payload: { documentUrl: window.location.href },
+            }));
+            // Observation continues with the same collector, so the probes
+            // gathered during the document loading are still covered.
+            expect(MutationObserverMock.last).toBeDefined();
+        } finally {
+            restoreMutationObserver();
+        }
+    });
+
+    it('counts probes added and removed while the document is prerendering', async () => {
+        const restoreMutationObserver = mockMutationObserver();
+        const prerenderingDocument = document as unknown as { prerendering?: boolean };
+
+        const style = document.createElement('style');
+        style.textContent = [
+            "@property --adguard-hit { syntax: '*'; inherits: false; initial-value: ''; }",
+            "div.prerender-bait { display: none !important; --adguard-hit: 'adguard0%3B44' !important; }",
+        ].join('\n');
+        document.head.appendChild(style);
+
+        try {
+            prerenderingDocument.prerendering = true;
+
+            const sendAppMessageSpy = vi.spyOn(SendMessageModule, 'sendAppMessage')
+                .mockResolvedValue(getCosmeticData([], true));
+
+            const cosmeticController = createController(CosmeticController);
+            cosmeticController.init();
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            // Observation starts during prerendering, so a short-lived bait
+            // created and removed before activation is collected.
+            const collectorObserver = MutationObserverMock.last!;
+            expect(sendAppMessageSpy).not.toHaveBeenCalled();
+
+            const bait = document.createElement('div');
+            bait.className = 'prerender-bait';
+            collectorObserver.trigger([{
+                addedNodes: [bait],
+                removedNodes: [],
+                type: 'childList',
+                target: document.body,
+            } as unknown as MutationRecord]);
+
+            // The document becomes the active page.
+            prerenderingDocument.prerendering = false;
+            document.dispatchEvent(new Event('prerenderingchange'));
+
+            await new Promise((resolve) => {
+                setTimeout(resolve, 20);
+            });
+
+            const stats = sendAppMessageSpy.mock.calls
+                .map(([message]) => message)
+                .filter((message) => message.type === MessageType.SaveCssHitsStats)
+                .flatMap((message) => message.payload as Array<{ filterId: number; ruleIndex: number }>);
+
+            expect(stats).toContainEqual(expect.objectContaining({ filterId: 0, ruleIndex: 44 }));
+        } finally {
+            style.remove();
+            delete prerenderingDocument.prerendering;
             restoreMutationObserver();
         }
     });
@@ -482,6 +619,11 @@ describe.each(controllers)('%s collect hit stats changes', (_name, CosmeticContr
 
             const cosmeticController = createController(CosmeticController);
             cosmeticController.init();
+
+            // The collector starts inside `process()`, after the (already
+            // resolved for a non-prerendering document) activation wait, but
+            // still before the cosmetic data request goes out.
+            await Promise.resolve();
 
             const collectorObserver = MutationObserverMock.last!;
 

@@ -7,7 +7,10 @@ import { ParsedCookie } from '../../../../common/cookie-filtering/parsed-cookie'
 import { CookieUtils } from '../../../../common/cookie-filtering/utils';
 import { defaultFilteringLog, FilteringEventType } from '../../../../common/filtering-log';
 import { ContentType } from '../../../../common/request-type';
-import { createFrameMatchQuery } from '../../../../common/utils/create-frame-match-query';
+import {
+    createFrameMatchQuery,
+    type CreateFrameMatchQueryOptions,
+} from '../../../../common/utils/create-frame-match-query';
 import { findHeaderByName } from '../../../../common/utils/headers';
 import { logger } from '../../../../common/utils/logger';
 import { nanoid } from '../../../../common/utils/nanoid';
@@ -311,17 +314,24 @@ export class CookieFiltering {
      * @param frameUrl Frame url.
      * @param tabId Tab id.
      * @param frameId Frame id.
+     * @param options Optional content-script sender context, see
+     * {@link CreateFrameMatchQueryOptions}.
      *
      * @returns List of blocking rules.
      */
-    public static getBlockingRules(frameUrl: string, tabId: number, frameId: number): NetworkRule[] {
+    public static getBlockingRules(
+        frameUrl: string,
+        tabId: number,
+        frameId: number,
+        options?: CreateFrameMatchQueryOptions,
+    ): NetworkRule[] {
         const tabContext = tabsApi.getTabContext(tabId);
 
         if (!tabContext?.info.url) {
             return [];
         }
 
-        const matchQuery = createFrameMatchQuery(frameUrl, frameId, tabContext);
+        const matchQuery = createFrameMatchQuery(frameUrl, frameId, tabContext, options);
 
         const matchingResult = engineApi.matchRequest(matchQuery);
 

@@ -10,7 +10,7 @@ high-level extension APIs (`adguard-api`, `adguard-api-mv3`).
 
 ## Technical Context
 
-- **Language/Version**: TypeScript, Node.js ≥ 22
+- **Language/Version**: TypeScript, Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`
 - **Package Manager**: pnpm v10.33.4 with workspaces and
   [catalogs](https://pnpm.io/catalogs) (`pnpm-workspace.yaml`)
 - **Orchestration**: Lerna 8 (independent versioning) + Nx (cacheable builds)
@@ -204,6 +204,12 @@ You MUST follow the following rules for EVERY task that you perform:
   release tooling, repository moves) in public `CHANGELOG.md` files —
   changelogs are user-facing. Only user-visible behavioral changes belong in
   them; describe internal changes in the PR or commit message instead.
+
+- Each `CHANGELOG.md` entry MUST be written for a user: one or two sentences
+  about what changes for them, about as long as the neighboring entries, one
+  bullet per user-visible effect. Do not narrate the old behavior or what did
+  not change, and leave out internal mechanics and follow-up tickets. When an
+  example needs a domain, use `example.com` or `example.org`.
 
 - When making changes to a package, consider updating changelogs of dependent
   packages that may be affected.
