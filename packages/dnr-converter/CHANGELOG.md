@@ -16,12 +16,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (replacing the removed `RuleParser` / `FilterListParser` / `ParserOptions`).
   Rule text for error reporting is derived from node `start`/`end` offsets
   instead of the removed `raws.text` property.
+- `@adguard/re2-wasm` peer dependency is now `1.3.0`. `regexValidatorNode` does
+  not work with older versions.
 
 ### Fixed
 
 - `RulesScanner` resets its shared filter list pipeline after each scanned
   filter. Before, it kept the text of the last filter and the buffers grown
   for its largest rule alive, which defeated `IFilter.unloadContent()`.
+- `regexValidatorNode` and the `convert` CLI command free every regexp they
+  validate, so a Node.js process that converts many filters no longer runs out
+  of memory.
 - A `$domain` value with a wildcard that does not end it, e.g.
   `$domain=~*.example.com`, is now a conversion error instead of a dropped
   domain condition, as in MV2. A `$denyallow` value with a wildcard, e.g.
