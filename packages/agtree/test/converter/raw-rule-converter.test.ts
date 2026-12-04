@@ -31,7 +31,7 @@ describe('Raw rule converter wrapper should work correctly', () => {
             {
                 actual: 'example.com##^script:has-text(foo)',
                 expected: [
-                    'example.com$$script:contains(foo)',
+                    'example.com$$script:contains(/foo/i)',
                 ],
             },
             {
@@ -199,6 +199,6 @@ describe('RawRuleConverter selector-list capacity degradation (D-16)', () => {
         const result = RawRuleConverter.convertToAdg(rule);
 
         expect(result.isConverted).toBe(true);
-        expect(result.result).toEqual([`example.com,example.org$$${selectors(8)}:contains(a)`]);
+        expect(result.result).toEqual([`example.com,example.org$$${selectors(8)}:contains(/a/i)`]);
     });
 });

@@ -93,7 +93,7 @@ describe('RawFilterListConverter (regression)', () => {
             '||delivery.tf1.fr/pub$media,redirect=noopmp3-0.1s,domain=tf1.fr',
             "example.com#%#//scriptlet('abp-snippet1', 'arg0', 'arg1')",
             "example.com#%#//scriptlet('abp-snippet2', 'arg0', 'arg1')",
-            '$$script:contains(ad)',
+            '$$script:contains(/ad/i)',
         ].join('\n');
 
         const convertedFilterList = RawFilterListConverter.convertToAdg(filterListContent);

@@ -32,6 +32,7 @@ import { isSelectorListCapacityError } from '../../parser/css/selector-list/sele
 import {
     ASTERISK,
     BACKSLASH,
+    CARET,
     CLOSE_CURLY_BRACKET,
     CLOSE_PARENTHESIS,
     CLOSE_SQUARE_BRACKET,
@@ -110,6 +111,26 @@ const SUPPORTED_ADG_ATTRIBUTE_SELECTORS = new Set<string>([
 const SUPPORTED_ADG_PSEUDO_CLASSES = new Set<string>([
     AdgPseudoClasses.Contains,
 ]);
+
+/**
+ * Names of uBlock HTML filtering pseudo-classes carrying a text constraint.
+ */
+const UBO_TEXT_PSEUDO_CLASS_NAMES = new Set<string>([
+    UboPseudoClasses.HasText,
+    UboPseudoClasses.MinTextLength,
+    AdgPseudoClasses.Contains,
+]);
+
+/**
+ * The uBlock parser validates `:min-text-length()` with a digits-only pattern.
+ */
+const UBO_MIN_TEXT_LENGTH_ARGUMENT_PATTERN = /^\d+$/;
+
+/**
+ * The uBlock parser reads only `/pattern/` and `/pattern/i` as regular expressions.
+ * Arguments with any other flag are plain text.
+ */
+const UBO_HAS_TEXT_REGEXP_PATTERN = /^\/(.+)\/(i?)$/;
 
 /**
  * Markers of special pseudo-class selectors with raw-text arguments,
@@ -237,6 +258,24 @@ type OnSpecialPseudoClassSelectorCallback = (name: string, argument: string) => 
 type OnSpecialAttributeSelectorDeferredCallback = () => void;
 
 /**
+ * Kinds of text constraints in a uBlock HTML filtering compound selector.
+ */
+enum UboTextConstraintKind {
+    Text = 'text',
+    Regexp = 'regexp',
+    MinLength = 'minLength',
+}
+
+/**
+ * A uBlock text constraint collected before conversion to one AdGuard
+ * `:contains()` pseudo-class.
+ */
+type UboTextConstraint =
+    | { kind: UboTextConstraintKind.Text; value: string }
+    | { kind: UboTextConstraintKind.Regexp; argument: string }
+    | { kind: UboTextConstraintKind.MinLength; value: number };
+
+/**
  * Union type of HTML filtering rule body generators:
  * - AdGuard HTML filtering body generator - {@link AdgHtmlFilteringBodyGenerator}
  * - uBlock HTML filtering body generator - {@link UboHtmlFilteringBodyGenerator}.
@@ -320,6 +359,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 () => {
                     isConverted = true;
                 },
+                rule.syntax === SYNTAX_UBO,
             );
         } catch (error) {
             // Tolerant fallback for AdGuard HTML filtering rules whose bodies
@@ -627,68 +667,18 @@ export class HtmlRuleConverter extends RuleConverterBase {
     }
 
     /**
-     * Handles special pseudo-class selectors during uBlock to AdGuard conversion:
-     * - `:has-text(text)` -> `:contains(text)`
-     *   direct conversion, no changes to argument
-     * - `:min-text-length(min)` -> `:contains(/^(?=.{min,}$).*\/s)`
-     *   converts to a length-matching regular expression. Bounds above the
-     *   PCRE2 quantifier limit are split, see
-     *   {@link RegExpUtils.getLengthLookahead}.
+     * Rejects a special pseudo-class selector that was not deferred during
+     * uBlock to AdGuard conversion.
      *
      * @param name Name of the special pseudo-class selector.
-     * @param argument Argument of the special pseudo-class selector.
      *
-     * @returns A {@link SimpleSelector} to add to the current complex selector.
-     *
-     * @throws If AdGuard-specific pseudo-class selector is found in uBlock rule.
+     * @throws If the pseudo-class is not supported in conversion.
      */
-    private static convertSpecialPseudoClassSelectorUboToAdg(name: string, argument: string): SimpleSelector {
-        switch (name) {
-            // `:has-text(text)` -> `:contains(text)`
-            // direct conversion, no changes to argument
-            case UboPseudoClasses.HasText: {
-                return HtmlRuleConverter.getPseudoClassSelectorNode(
-                    AdgPseudoClasses.Contains,
-                    argument,
-                );
-            }
-
-            // `:min-text-length(min)` -> `:contains(/^(?=.{min,}$).*\/s)`
-            // converts to a length-matching regular expression
-            case UboPseudoClasses.MinTextLength: {
-                // Validate length value
-                HtmlRuleConverter.assertValidLengthValue(
-                    name,
-                    argument,
-                    ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_ARGUMENT_INT,
-                    ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_ARGUMENT_POSITIVE,
-                );
-
-                // It's safe to cast to number here after validation
-                const minLength = Number(argument);
-
-                return HtmlRuleConverter.getPseudoClassSelectorNode(
-                    AdgPseudoClasses.Contains,
-                    RegExpUtils.getLengthRegexp(minLength, null),
-                );
-            }
-
-            // Throw an error if the AdGuard-specific pseudo-class selector found in uBlock rule
-            case AdgPseudoClasses.Contains: {
-                throw new RuleConversionError(sprintf(
-                    ERROR_MESSAGES.INVALID_RULE,
-                    ERROR_MESSAGES.MIXED_SYNTAX_ADG_UBO,
-                ));
-            }
-
-            // This line is unreachable due to exhausted cases, but we keep it to satisfy TS
-            default: {
-                throw new RuleConversionError(sprintf(
-                    ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_NOT_SUPPORTED,
-                    name,
-                ));
-            }
-        }
+    private static convertSpecialPseudoClassSelectorUboToAdg(name: string): never {
+        throw new RuleConversionError(sprintf(
+            ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_NOT_SUPPORTED,
+            name,
+        ));
     }
 
     /**
@@ -1113,6 +1103,9 @@ export class HtmlRuleConverter extends RuleConverterBase {
      * @param onSpecialAttributeSelectorDeferred Callback invoked instead of
      * `onSpecialAttributeSelector` when a special attribute selector is deferred.
      * Defaults to `undefined`.
+     * @param shouldMergeUboTextSelectors If true, uBlock text constraints of
+     * each compound selector are merged into one AdGuard `:contains()` regexp.
+     * Defaults to `false`.
      *
      * @returns Converted selector list without special simple selectors.
      */
@@ -1123,6 +1116,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
         onSpecialPseudoClassSelector: OnSpecialPseudoClassSelectorCallback,
         shouldMergeSpecialAttributeSelectors = false,
         onSpecialAttributeSelectorDeferred?: OnSpecialAttributeSelectorDeferredCallback,
+        shouldMergeUboTextSelectors = false,
     ): Raw | HtmlFilteringRuleBody {
         // Handle case when body is raw value string.
         // If so, parse it first as we need to work with AST nodes.
@@ -1153,6 +1147,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
             let deferredTagContentValues: string[] = [];
             let deferredWildcardValues: string[] = [];
             let lengthConstraints: { min: number | null; max: number | null } | null = null;
+            let deferredUboTextConstraints: UboTextConstraint[] = [];
 
             // Length constraints and deferred values are scoped to a compound
             // selector: appending them at the end of the complex selector
@@ -1208,6 +1203,13 @@ export class HtmlRuleConverter extends RuleConverterBase {
                                 deferredTagContentValues,
                                 deferredWildcardValues,
                                 lengthConstraints,
+                            );
+                        }
+
+                        if (shouldMergeUboTextSelectors) {
+                            HtmlRuleConverter.appendUboTextConstraints(
+                                convertedSelectors,
+                                deferredUboTextConstraints,
                             );
                         }
 
@@ -1326,6 +1328,13 @@ export class HtmlRuleConverter extends RuleConverterBase {
                         const name = selector.name.value;
                         const argument = selector.argument.value;
 
+                        if (shouldMergeUboTextSelectors && UBO_TEXT_PSEUDO_CLASS_NAMES.has(name)) {
+                            deferredUboTextConstraints.push(
+                                HtmlRuleConverter.collectUboTextConstraint(name, argument),
+                            );
+                            continue;
+                        }
+
                         // Invoke callback and:
                         // - add returned simple selector if it's not boolean
                         // - skip adding if returned value is false
@@ -1351,12 +1360,18 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 // Clone selector if previous conditions are not met
                 convertedSelectors.push(HtmlRuleConverter.cloneSelector(selector));
 
-                if (selector.type === 'SelectorCombinator' && shouldMergeSpecialAttributeSelectors) {
-                    // Start a new compound selector
-                    deferredTagContentValues = [];
-                    deferredWildcardValues = [];
-                    lengthConstraints = null;
-                    needsCompoundInit = true;
+                if (selector.type === 'SelectorCombinator') {
+                    if (shouldMergeSpecialAttributeSelectors) {
+                        // Start a new compound selector
+                        deferredTagContentValues = [];
+                        deferredWildcardValues = [];
+                        lengthConstraints = null;
+                        needsCompoundInit = true;
+                    }
+
+                    if (shouldMergeUboTextSelectors) {
+                        deferredUboTextConstraints = [];
+                    }
                 }
             }
 
@@ -1370,6 +1385,13 @@ export class HtmlRuleConverter extends RuleConverterBase {
                     deferredTagContentValues,
                     deferredWildcardValues,
                     lengthConstraints,
+                );
+            }
+
+            if (shouldMergeUboTextSelectors) {
+                HtmlRuleConverter.appendUboTextConstraints(
+                    convertedSelectors,
+                    deferredUboTextConstraints,
                 );
             }
 
@@ -1846,6 +1868,286 @@ export class HtmlRuleConverter extends RuleConverterBase {
     }
 
     /**
+     * Unquotes a uBlock HTML filtering text argument the same way uBlock's
+     * `unquoteString()` does. Leading and trailing whitespace is not trimmed.
+     *
+     * @param argument Raw argument of the special pseudo-class.
+     *
+     * @returns Unquoted text, or `null` if uBlock rejects the argument.
+     */
+    private static unquoteUboTextArgument(argument: string): string | null {
+        if (argument === EMPTY) {
+            return null;
+        }
+
+        const quote = argument.charAt(0);
+        if (quote !== DOUBLE_QUOTE && quote !== SINGLE_QUOTE) {
+            return argument;
+        }
+
+        let result = EMPTY;
+        let index = 1;
+        let isClosed = false;
+
+        for (; index < argument.length; index += 1) {
+            const char = argument.charAt(index);
+
+            if (char === quote) {
+                index += 1;
+                isClosed = true;
+                break;
+            }
+
+            if (char === BACKSLASH) {
+                index += 1;
+
+                if (index === argument.length) {
+                    break;
+                }
+
+                const nextChar = argument.charAt(index);
+
+                if (nextChar !== BACKSLASH && nextChar !== quote) {
+                    result += BACKSLASH;
+                }
+
+                result += nextChar;
+                continue;
+            }
+
+            result += char;
+        }
+
+        return isClosed && index === argument.length ? result : null;
+    }
+
+    /**
+     * Collects a uBlock `:has-text()`, `:contains()` or `:min-text-length()`
+     * constraint before the constraints of its compound selector are merged.
+     *
+     * @param name Name of the special pseudo-class selector.
+     * @param argument Raw argument of the special pseudo-class selector.
+     *
+     * @returns Collected text constraint.
+     *
+     * @throws If uBlock rejects the argument or the length value is invalid.
+     */
+    private static collectUboTextConstraint(name: string, argument: string): UboTextConstraint {
+        switch (name) {
+            case UboPseudoClasses.HasText:
+            case AdgPseudoClasses.Contains: {
+                const text = HtmlRuleConverter.unquoteUboTextArgument(argument);
+
+                if (text === null) {
+                    throw new RuleConversionError(sprintf(
+                        ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_ARGUMENT_INVALID_IN_UBO,
+                        name,
+                        argument,
+                    ));
+                }
+
+                // uBlock unquotes before deciding whether the argument is a
+                // regexp. Any flag other than `i` makes it plain text.
+                return UBO_HAS_TEXT_REGEXP_PATTERN.test(text)
+                    ? { kind: UboTextConstraintKind.Regexp, argument: text }
+                    : { kind: UboTextConstraintKind.Text, value: text };
+            }
+
+            case UboPseudoClasses.MinTextLength: {
+                HtmlRuleConverter.assertValidLengthValue(
+                    name,
+                    argument,
+                    ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_ARGUMENT_INT,
+                    ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_ARGUMENT_POSITIVE,
+                    UBO_MIN_TEXT_LENGTH_ARGUMENT_PATTERN,
+                );
+
+                return { kind: UboTextConstraintKind.MinLength, value: Number(argument) };
+            }
+
+            default: {
+                throw new RuleConversionError(sprintf(
+                    ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_NOT_SUPPORTED,
+                    name,
+                ));
+            }
+        }
+    }
+
+    /**
+     * Converts one uBlock text constraint to an AdGuard `:contains()` argument.
+     * Plain text is regexp-escaped and matched case-insensitively, as in uBlock.
+     *
+     * @param constraint Text constraint to convert.
+     *
+     * @returns Argument for the AdGuard `:contains()` pseudo-class.
+     */
+    private static convertUboTextConstraintToArgument(constraint: UboTextConstraint): string {
+        switch (constraint.kind) {
+            case UboTextConstraintKind.Text: {
+                const escapedText = constraint.value === EMPTY
+                    ? CARET
+                    : RegExpUtils.escapeRegexSpecials(constraint.value);
+
+                return `${SLASH}${escapedText}${SLASH}i`;
+            }
+
+            case UboTextConstraintKind.Regexp: {
+                return constraint.argument;
+            }
+
+            case UboTextConstraintKind.MinLength: {
+                return RegExpUtils.getLengthRegexp(constraint.value, null);
+            }
+
+            default: {
+                throw new RuleConversionError(sprintf(
+                    ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_NOT_SUPPORTED,
+                    (constraint as UboTextConstraint).kind,
+                ));
+            }
+        }
+    }
+
+    /**
+     * Appends the converted constraints of one uBlock compound selector.
+     * CoreLibs accepts at most one regexp `:contains()` per element selector,
+     * so multiple constraints are merged into a single regular expression.
+     *
+     * @param convertedSelectors Converted selectors of the compound selector.
+     * @param constraints Deferred text constraints of the compound selector.
+     */
+    private static appendUboTextConstraints(
+        convertedSelectors: (SimpleSelector | SelectorCombinator)[],
+        constraints: UboTextConstraint[],
+    ): void {
+        if (constraints.length === 0) {
+            return;
+        }
+
+        const argument = constraints.length === 1
+            ? HtmlRuleConverter.convertUboTextConstraintToArgument(constraints[0])
+            : HtmlRuleConverter.mergeUboTextConstraints(constraints);
+
+        convertedSelectors.push(HtmlRuleConverter.getPseudoClassSelectorNode(
+            AdgPseudoClasses.Contains,
+            argument,
+        ));
+    }
+
+    /**
+     * Merges uBlock text constraints into one AdGuard `:contains()` regexp.
+     * Each constraint becomes a lookahead. A merged regexp has one flag set,
+     * so plain text uses ASCII case-fold classes when any embedded regexp is
+     * case-sensitive. `[\s\S]` scans the whole text without changing the dot
+     * semantics of embedded uBlock regexps.
+     *
+     * @param constraints Text constraints to merge, at least two.
+     *
+     * @returns Argument for the AdGuard `:contains()` pseudo-class.
+     */
+    private static mergeUboTextConstraints(constraints: UboTextConstraint[]): string {
+        let minLength: number | null = null;
+
+        for (const constraint of constraints) {
+            if (
+                constraint.kind === UboTextConstraintKind.MinLength
+                && (minLength === null || constraint.value > minLength)
+            ) {
+                minLength = constraint.value;
+            }
+        }
+
+        const isCaseSensitive = constraints.some(
+            (constraint) => constraint.kind === UboTextConstraintKind.Regexp
+                && !constraint.argument.endsWith(`${SLASH}i`),
+        );
+
+        let merged = `${SLASH}${CARET}`;
+
+        if (minLength !== null) {
+            merged += HtmlRuleConverter.getMergedUboLengthLookahead(minLength);
+        }
+
+        for (const constraint of constraints) {
+            switch (constraint.kind) {
+                case UboTextConstraintKind.Text: {
+                    if (constraint.value !== EMPTY) {
+                        const text = isCaseSensitive
+                            ? HtmlRuleConverter.escapeMergedUboTextConstraint(constraint.value)
+                            : RegExpUtils.escapeRegexSpecials(constraint.value);
+
+                        merged += `(?=[\\s\\S]*?${text})`;
+                    }
+                    break;
+                }
+
+                case UboTextConstraintKind.Regexp: {
+                    const pattern = constraint.argument.endsWith(`${SLASH}i`)
+                        ? constraint.argument.slice(1, -2)
+                        : constraint.argument.slice(1, -1);
+
+                    merged += `(?=[\\s\\S]*?(?:${pattern}))`;
+                    break;
+                }
+
+                case UboTextConstraintKind.MinLength: {
+                    break;
+                }
+
+                default: {
+                    throw new RuleConversionError(sprintf(
+                        ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_NOT_SUPPORTED,
+                        (constraint as UboTextConstraint).kind,
+                    ));
+                }
+            }
+        }
+
+        merged += isCaseSensitive ? SLASH : `${SLASH}i`;
+
+        return merged;
+    }
+
+    /**
+     * Creates a whole-text minimum-length lookahead for a merged uBlock regexp.
+     * The shared length utility already splits bounds above the PCRE2 limit;
+     * every dot in its generated pattern is a wildcard and is replaced here so
+     * the lookahead also covers newlines without requiring the `s` flag.
+     *
+     * @param minLength Minimum text length.
+     *
+     * @returns Minimum-length lookahead using whole-text wildcards.
+     */
+    private static getMergedUboLengthLookahead(minLength: number): string {
+        return RegExpUtils.getLengthLookahead(minLength, null).replaceAll('.', '[\\s\\S]');
+    }
+
+    /**
+     * Escapes plain uBlock text for a case-sensitive merged regexp while
+     * preserving its case-insensitive matching through ASCII character classes.
+     *
+     * @param value Plain text constraint to escape.
+     *
+     * @returns Escaped, case-folded regexp text.
+     */
+    private static escapeMergedUboTextConstraint(value: string): string {
+        let result = EMPTY;
+
+        for (const char of value) {
+            if (char >= 'a' && char <= 'z') {
+                result += `[${char}${char.toUpperCase()}]`;
+            } else if (char >= 'A' && char <= 'Z') {
+                result += `[${char}${char.toLowerCase()}]`;
+            } else {
+                result += RegExpUtils.escapeRegexSpecials(char);
+            }
+        }
+
+        return result;
+    }
+
+    /**
      * Asserts that the given array is not empty.
      *
      * @param array Array to check.
@@ -1869,6 +2171,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
      * @param value Value to parse.
      * @param notIntErrorMessage Error message when the value is not an integer.
      * @param notPositiveErrorMessage Error message when the value is not positive.
+     * @param pattern Optional pattern the raw value must match.
      *
      * @throws If the value is not a safe non-negative integer.
      */
@@ -1877,10 +2180,11 @@ export class HtmlRuleConverter extends RuleConverterBase {
         value: string,
         notIntErrorMessage: string,
         notPositiveErrorMessage: string,
+        pattern?: RegExp,
     ): void {
         const parsed = Number(value);
 
-        if (!Number.isSafeInteger(parsed)) {
+        if ((pattern && !pattern.test(value)) || !Number.isSafeInteger(parsed)) {
             throw new RuleConversionError(
                 sprintf(
                     notIntErrorMessage,

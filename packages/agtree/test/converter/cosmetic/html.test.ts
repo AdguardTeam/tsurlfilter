@@ -983,10 +983,14 @@ describe('HtmlRuleConverter', () => {
                         expected: ['$$div:contains(/^(?=.{10,}$).*/s)'],
                     },
 
-                    // `:min-text-length()` special pseudo-class selector - multiple usages
+                    // Multiple length constraints are merged and the largest one wins
                     {
                         actual: '##^div:min-text-length(10):min-text-length(20)',
-                        expected: ['$$div:contains(/^(?=.{10,}$).*/s):contains(/^(?=.{20,}$).*/s)'],
+                        expected: ['$$div:contains(/^(?=[\\s\\S]{20,}$)/i)'],
+                    },
+                    {
+                        actual: '##^div:min-text-length(020):min-text-length(007)',
+                        expected: ['$$div:contains(/^(?=[\\s\\S]{20,}$)/i)'],
                     },
 
                     // `:min-text-length()` special pseudo-class selector - argument at the PCRE2 quantifier limit
@@ -1005,34 +1009,90 @@ describe('HtmlRuleConverter', () => {
                         actual: '##^div:min-text-length(150000)',
                         expected: ['$$div:contains(/^(?=(?:.{65535}){2}.{18930}).*/s)'],
                     },
+                    {
+                        actual: '##^div:min-text-length(65535):min-text-length(65536)',
+                        expected: ['$$div:contains(/^(?=[\\s\\S]{65535}[\\s\\S])/i)'],
+                    },
 
-                    // `:has-text()` special pseudo-class selector
+                    // Plain text is unquoted, escaped and matched case-insensitively
                     {
                         actual: '##^div:has-text(example)',
-                        expected: ['$$div:contains(example)'],
+                        expected: ['$$div:contains(/example/i)'],
                     },
-
-                    // `:has-text()` special pseudo-class selector - multiple usages
-                    {
-                        actual: '##^div:has-text(a):has-text(b)',
-                        expected: ['$$div:contains(a):contains(b)'],
-                    },
-
-                    // `:has-text()` special pseudo-class selector - double quotes are handled
                     {
                         actual: '##^div:has-text("example")',
-                        expected: ['$$div:contains("example")'],
+                        expected: ['$$div:contains(/example/i)'],
                     },
-
-                    // `:has-text()` special pseudo-class selector - single quotes are handled
                     {
-                        actual: "##^div:has-text('example')",
-                        expected: ["$$div:contains('example')"],
+                        actual: "##^div:has-text('aDmC')",
+                        expected: ['$$div:contains(/aDmC/i)'],
+                    },
+                    {
+                        actual: '##^script:has-text("a.b*c")',
+                        expected: ['$$script:contains(/a\\.b\\*c/i)'],
+                    },
+                    {
+                        actual: '##^div:has-text("a/b")',
+                        expected: ['$$div:contains(/a\\/b/i)'],
+                    },
+                    {
+                        actual: '##^div:has-text("")',
+                        expected: ['$$div:contains(/^/i)'],
+                    },
+                    {
+                        actual: '##^div:has-text( "foo" )',
+                        expected: ['$$div:contains(/ "foo" /i)'],
+                    },
+                    {
+                        actual: '##^div:has-text("a\\\\b")',
+                        expected: ['$$div:contains(/a\\\\b/i)'],
+                    },
+                    {
+                        actual: '##^div:has-text("a\\"b")',
+                        expected: ['$$div:contains(/a"b/i)'],
                     },
 
-                    // `:has-text()` special pseudo-class selector - regexp are handled
+                    // Chained constraints are merged into one CoreLibs-compatible regexp
+                    {
+                        actual: '##^div:has-text(a):has-text(b)',
+                        expected: ['$$div:contains(/^(?=[\\s\\S]*?a)(?=[\\s\\S]*?b)/i)'],
+                    },
+                    {
+                        actual: '##^div:has-text(Ab):has-text(/c/)',
+                        expected: ['$$div:contains(/^(?=[\\s\\S]*?[Aa][bB])(?=[\\s\\S]*?(?:c))/)'],
+                    },
+                    {
+                        actual: '##^div:has-text(a):has-text(/B/i)',
+                        expected: ['$$div:contains(/^(?=[\\s\\S]*?a)(?=[\\s\\S]*?(?:B))/i)'],
+                    },
+                    {
+                        actual: '##^div:has-text(ad):min-text-length(5)',
+                        expected: ['$$div:contains(/^(?=[\\s\\S]{5,}$)(?=[\\s\\S]*?ad)/i)'],
+                    },
+                    {
+                        actual: '##^div:contains(foo):has-text(bar)',
+                        expected: ['$$div:contains(/^(?=[\\s\\S]*?foo)(?=[\\s\\S]*?bar)/i)'],
+                    },
+                    {
+                        actual: '##^div:has-text(/a/i):has-text(/b/)',
+                        expected: ['$$div:contains(/^(?=[\\s\\S]*?(?:a))(?=[\\s\\S]*?(?:b))/)'],
+                    },
+                    {
+                        actual: '##^div:has-text(a) > span:has-text(b)',
+                        expected: ['$$div:contains(/a/i) > span:contains(/b/i)'],
+                    },
+
+                    // Regexp arguments retain their uBlock meaning
                     {
                         actual: '##^div:has-text(/ex.*ple/i)',
+                        expected: ['$$div:contains(/ex.*ple/i)'],
+                    },
+                    {
+                        actual: '##^div:has-text(/ads/g)',
+                        expected: ['$$div:contains(/\\/ads\\/g/i)'],
+                    },
+                    {
+                        actual: '##^div:has-text("/ex.*ple/i")',
                         expected: ['$$div:contains(/ex.*ple/i)'],
                     },
                 ])("should convert '$actual' to '$expected'", (testData) => {
@@ -1154,22 +1214,26 @@ describe('HtmlRuleConverter', () => {
                         error: "Argument of special pseudo-class selector 'min-text-length' must be an integer, got 'abc'",
                     },
 
-                    // invalid special pseudo-class selector - length value negative
+                    // uBlock accepts decimal digits only
                     {
                         input: '##^:min-text-length(-1)',
                         // eslint-disable-next-line max-len
-                        error: "Argument of special pseudo-class selector 'min-text-length' must be a positive integer, got '-1'",
+                        error: "Argument of special pseudo-class selector 'min-text-length' must be an integer, got '-1'",
+                    },
+                    {
+                        input: '##^:min-text-length(1e2)',
+                        // eslint-disable-next-line max-len
+                        error: "Argument of special pseudo-class selector 'min-text-length' must be an integer, got '1e2'",
+                    },
+                    {
+                        input: '##^div:has-text("foo"bar)',
+                        // eslint-disable-next-line max-len
+                        error: "Argument of special pseudo-class selector 'has-text' is not valid in uBlock Origin: '\"foo\"bar'",
                     },
 
                     // invalid simple selector - mixed syntax (AdGuard special attribute selector)
                     {
                         input: '##^div[tag-content="example"]',
-                        error: 'Invalid HTML filtering rule: Mixed AdGuard and uBlock syntax',
-                    },
-
-                    // invalid simple selector - mixed syntax (AdGuard special pseudo-class selector)
-                    {
-                        input: '##^div:contains(example)',
                         error: 'Invalid HTML filtering rule: Mixed AdGuard and uBlock syntax',
                     },
                 ])("should not convert '$input'", ({ input, error }) => {
@@ -1204,7 +1268,7 @@ describe('HtmlRuleConverter', () => {
                     },
                     {
                         actual: '##^div:has-text(example)',
-                        expected: ['$$div:contains(example)'],
+                        expected: ['$$div:contains(/example/i)'],
                     },
                 ])("should convert '$actual' to '$expected'", (testData) => {
                     expect(testData).toBeConvertedProperlyNew(HtmlRuleConverter, 'convertToAdg');
@@ -1225,7 +1289,7 @@ describe('HtmlRuleConverter', () => {
                     {
                         input: '##^:min-text-length(-1)',
                         // eslint-disable-next-line max-len
-                        error: "Argument of special pseudo-class selector 'min-text-length' must be a positive integer, got '-1'",
+                        error: "Argument of special pseudo-class selector 'min-text-length' must be an integer, got '-1'",
                     },
                     // Parsing errors
                     {
@@ -1242,6 +1306,112 @@ describe('HtmlRuleConverter', () => {
                             HtmlRuleConverter.convertToAdg(parser.parse(input) as HtmlFilteringRule);
                         }).toThrowError(error);
                     }
+                });
+            });
+
+            describe('uBlock :has-text() semantics', () => {
+                /**
+                 * Converts a uBlock HTML filtering rule to generated AdGuard text.
+                 *
+                 * @param rule Rule to convert.
+                 *
+                 * @returns Generated converted rule text.
+                 */
+                const convertToAdgText = (rule: string): string => {
+                    const conversionResult = HtmlRuleConverter.convertToAdg(
+                        parser.parse(rule, { parseHtmlFilteringRuleBodies: true }) as HtmlFilteringRule,
+                    );
+
+                    expect(conversionResult.isConverted).toBe(true);
+                    expect(conversionResult.result).toHaveLength(1);
+
+                    return RuleGenerator.generate(conversionResult.result[0]);
+                };
+
+                /**
+                 * Extracts the converted `:contains()` regexp.
+                 *
+                 * @param ruleText Converted rule text.
+                 *
+                 * @returns Resulting RegExp object.
+                 */
+                const extractContainsRegexp = (ruleText: string): RegExp => {
+                    const match = /:contains\(\/(.+)\/([a-z]*)\)/.exec(ruleText);
+
+                    if (match === null) {
+                        throw new Error(`No :contains() regexp found in '${ruleText}'`);
+                    }
+
+                    return new RegExp(match[1], match[2]);
+                };
+
+                test.each([
+                    { rule: '##^script:has-text("admc")', text: 'admc' },
+                    { rule: '##^script:has-text(admc)', text: 'admc' },
+                    { rule: "##^script:has-text('aDmC')", text: 'aDmC' },
+                ])("should match '$text' case-insensitively in '$rule'", ({ rule, text }) => {
+                    const regexp = extractContainsRegexp(convertToAdgText(rule));
+
+                    expect(regexp.flags).toBe('i');
+                    expect(regexp.test(text.toLowerCase())).toBe(true);
+                    expect(regexp.test(text.toUpperCase())).toBe(true);
+                });
+
+                test('should merge chained plain texts case-insensitively', () => {
+                    const regexp = extractContainsRegexp(
+                        convertToAdgText('##^script:has-text("ad"):has-text("mc")'),
+                    );
+
+                    expect(regexp.test('ADMC')).toBe(true);
+                    expect(regexp.test('admc')).toBe(true);
+                    expect(regexp.test('ad only')).toBe(false);
+                    expect(regexp.test('mc only')).toBe(false);
+                });
+
+                test('should preserve plain text and regexp case semantics in a mixed chain', () => {
+                    const regexp = extractContainsRegexp(
+                        convertToAdgText('##^script:has-text("ab"):has-text(/C/)'),
+                    );
+
+                    expect(regexp.test('abC')).toBe(true);
+                    expect(regexp.test('ABC')).toBe(true);
+                    expect(regexp.test('abc')).toBe(false);
+                });
+
+                test('should make a case-insensitive regexp in a mixed chain case-sensitive', () => {
+                    const regexp = extractContainsRegexp(
+                        convertToAdgText('##^script:has-text(/a/i):has-text(/b/)'),
+                    );
+
+                    expect(regexp.test('ab')).toBe(true);
+                    expect(regexp.test('Ab')).toBe(false);
+                });
+
+                test('should keep a chained regexp with the i flag case-insensitive', () => {
+                    const regexp = extractContainsRegexp(
+                        convertToAdgText('##^script:has-text("ad"):has-text(/mc/i)'),
+                    );
+
+                    expect(regexp.test('ADMC')).toBe(true);
+                    expect(regexp.test('admc')).toBe(true);
+                });
+
+                test('should keep the merged case-fold regexp parseable', () => {
+                    const converted = convertToAdgText('##^script:has-text("ab"):has-text(/C/)');
+
+                    expect(RuleGenerator.generate(
+                        parser.parse(converted, { parseHtmlFilteringRuleBodies: true }) as HtmlFilteringRule,
+                    )).toBe(converted);
+                });
+
+                test('should merge plain text with min-text-length', () => {
+                    const regexp = extractContainsRegexp(
+                        convertToAdgText('##^script:has-text("ad"):min-text-length(4)'),
+                    );
+
+                    expect(regexp.test('AD content')).toBe(true);
+                    expect(regexp.test('AD')).toBe(false);
+                    expect(regexp.test('no match here')).toBe(false);
                 });
             });
         });
