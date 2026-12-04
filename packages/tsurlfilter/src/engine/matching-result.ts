@@ -290,10 +290,14 @@ export class MatchingResult {
      *
      * It can be either a blocking rule or an allowlist rule, so consumers
      * must check `isAllowlist()` before closing the tab.
-     * Note that an allowlist rule here does not guarantee that the popup
-     * stays open: a document-level blocking rule (`$all`,
-     * `$popup,document`) can still close it, and a plain allowlist rule
-     * also loses the slot to an `$important` blocking `$popup` rule.
+     * The slot holds the highest priority matched `$popup` rule, so a
+     * plain allowlist rule loses to an `$important` blocking one.
+     * An allowlist rule here does not guarantee that the popup stays
+     * open: a document-level blocking rule (`$all`, `$popup,document`)
+     * can still close it.
+     * A blocking rule here does not guarantee that the tab closes: a
+     * document-level exception (e.g. `$document`) wins the basic rules
+     * and keeps the popup open.
      *
      * @returns The popup rule or null if not found.
      */
