@@ -22,6 +22,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `RulesScanner` resets its shared filter list pipeline after each scanned
   filter. Before, it kept the text of the last filter and the buffers grown
   for its largest rule alive, which defeated `IFilter.unloadContent()`.
+- A `$domain` value with a wildcard that does not end it, e.g.
+  `$domain=~*.example.com`, is now a conversion error instead of a dropped
+  domain condition, as in MV2. A `$denyallow` value with a wildcard, e.g.
+  `$denyallow=example.*`, is now a conversion error instead of a wildcard
+  expansion, as in MV2 and the `@adguard/agtree` modifier validator.
+- A permitted `$to` list that keeps no domain DNR can represent, e.g.
+  `$to=foo*` or `$to=/foo/`, is now a conversion error instead of a rule that
+  applies to every request. A negated `$to` entry and a bare `*` keep their
+  meaning.
 - Rules with an unclosed regexp literal that is followed by another list
   item in a `$domain`, `$denyallow` or `$to` value are now rejected during
   parsing instead of producing an invalid DNR domain, e.g.

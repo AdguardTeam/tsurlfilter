@@ -11,7 +11,11 @@ import { RE2 } from '@adguard/re2-wasm';
 import { SimpleRegex } from '@adguard/tsurlfilter';
 
 import { type RuleCondition } from '../../../src/declarative-rule/rule-condition';
-import { UnsupportedModifierError, UnsupportedRegexpError } from '../../../src/errors/conversion-errors';
+import {
+    EmptyDomainsError,
+    UnsupportedModifierError,
+    UnsupportedRegexpError,
+} from '../../../src/errors/conversion-errors';
 import {
     EmptyOrNegativeNumberOfRulesError,
     NegativeNumberOfRulesError,
@@ -157,6 +161,75 @@ describe('FilterConverter', () => {
             expect(errors[0]).toBeInstanceOf(RuleScanError);
             expect(errors[0].message).toContain('Invalid regular expression as domain pattern');
             expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it.each([
+            ['||example.org^$domain=~*.example.com', 'Wildcards are only supported for top-level domains'],
+            ['||example.org^$domain=*.example.com', 'Wildcards are only supported for top-level domains'],
+            ['||example.org^$denyallow=*.example.com', '$denyallow does not support wildcards'],
+            ['||example.org^$denyallow=example.*', '$denyallow does not support wildcards'],
+        ])('reports an unsupported wildcard: %s', async (text, message) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(RuleScanError);
+            expect(errors[0].message).toContain(message);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it('drops a trailing wildcard that matches no host and keeps the other domains', async () => {
+            const filter = createFilter(['||example.org^$domain=example.com|foo*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const declarativeRules = await ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.initiatorDomains).toEqual(['example.com']);
+        });
+
+        it.each([
+            '||example.org^$domain=foo*',
+            '||example.org^$domain=*',
+        ])('reports a permitted $domain list that loses every domain: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it.each([
+            '||example.org^$to=foo*',
+            '||example.org^$to=*.example.com',
+            '||example.org^$to=/foo/',
+        ])('reports a permitted $to list that DNR cannot represent: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(EmptyDomainsError);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it('keeps a permitted $to wildcard that matches every host', async () => {
+            const filter = createFilter(['||example.org^$to=*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const declarativeRules = await ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.requestDomains).toBeUndefined();
+        });
+
+        it('keeps a permitted $to list that loses every domain when a negated entry remains', async () => {
+            const filter = createFilter(['||example.org^$to=~example.com|foo*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const [declarativeRule] = await ruleset.getDeclarativeRules();
+            expect(declarativeRule.condition.requestDomains).toBeUndefined();
+            expect(declarativeRule.condition.excludedRequestDomains).toEqual(['example.com']);
         });
 
         it('still converts a plain domain value', async () => {
