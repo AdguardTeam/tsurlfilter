@@ -79,9 +79,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before the navigation, so `$removeparam` rules remove tracking
   parameters synchronously instead of leaving them in the address bar.
 - Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
-  value now load, e.g. `example.com$$div:matches-attr(data-x="a)b")` and
-  `example.com$$div:contains(Ready: "a)b"):contains(/two/)` (via
-  [@adguard/tsurlfilter]).
+  value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
+  and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
+  (via [@adguard/tsurlfilter]).
 
 ### Security
 

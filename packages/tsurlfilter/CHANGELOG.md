@@ -78,9 +78,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   case-insensitive regexp becomes case-sensitive, because the merged regexp has
   a single flag set.
 - Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
-  value now load, e.g. `example.com$$div:matches-attr(data-x="a)b")` and
-  `example.com$$div:contains(Ready: "a)b"):contains(/two/)` (via
-  [@adguard/agtree]).
+  value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
+  and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
+  (via [@adguard/agtree]).
 
 ### Security
 

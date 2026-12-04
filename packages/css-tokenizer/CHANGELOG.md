@@ -56,10 +56,10 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
   and `:matches-css(position: fixed):matches-css(z-index: /\d+/)` tokenize as
   two separate pseudo-classes.
 - A right parenthesis inside a quoted value no longer closes an extended CSS
-  pseudo-class argument early when the value follows a colon, a comma or an
-  equals sign, e.g. `:matches-css(a: "x)y", b: /c/)`,
-  `:matches-attr(data-x="a)b")`, `:matches-css(a: "x):")` and
-  `:matches-css(a: "x)y" !important)` keep the whole argument.
+  pseudo-class argument early in these shapes: `:matches-css(a: "x)y", b: /c/)`,
+  `:matches-attr(data-x="a)b")`, `:matches-css(a: "x):")`,
+  `:matches-css(a: "x)y" !important)` and
+  `:matches-css(content: "a) !important")` keep the whole argument.
 
 ### Security
 

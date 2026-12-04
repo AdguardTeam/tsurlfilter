@@ -81,10 +81,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Adjacent extended CSS pseudo-classes now parse with separate arguments, e.g.
   `div:contains(foo):matches-css(color: /red/)` and
   `div:has(> a:contains(ad)):matches-css(display: /block/)`.
-- A right parenthesis inside a quoted value no longer closes an extended CSS
-  pseudo-class argument early, e.g. `div:matches-css(a: "x)y", b: /c/)` and
-  `div:matches-css(a: "x)y" !important)` keep the whole argument. Selectors
-  such as `div:contains(Ready: "a)b"):contains(/two/)` parse as two
+- Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
+  value now parse in these shapes: `div:matches-css(a: "x)y", b: /c/)`,
+  `div:matches-css(a: "x)y" !important)` and
+  `div:contains(Ready: "a)b"):contains(/two/)`. The last one parses as two
   pseudo-classes.
 
 ### Security
