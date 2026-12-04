@@ -90,6 +90,11 @@ describe('Name lookups are pinned to the platform entry', () => {
             expect(redirectsCompatibilityTable.supports('noop.js:99', Platform.UboExtChrome)).toBe(true);
             expect(redirectsCompatibilityTable.supports('abp-resource:blank-js', Platform.AbpExtChrome)).toBe(true);
         });
+
+        it('translates string names when looking up resource type modifiers', () => {
+            expect(redirectsCompatibilityTable.getResourceTypeModifiers('noopjs', Platform.UboAny))
+                .toEqual(new Set(['script']));
+        });
     });
 
     describe('scriptlets', () => {

@@ -42,7 +42,7 @@ class RedirectsCompatibilityTable extends CompatibilityTableBase<RedirectDataSch
         let redirectData: RedirectDataSchema | null = null;
 
         if (isString(redirect)) {
-            redirectData = this.query(redirect, platform);
+            redirectData = this.translate(redirect, platform);
         } else {
             redirectData = redirect;
         }

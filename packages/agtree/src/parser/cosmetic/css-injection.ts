@@ -12,7 +12,7 @@
 import { cssStringLength, isCssStringUnterminated } from '../../css/tokenizer/css-token-mapping';
 import { isCssIdentRun } from '../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
-import { EMPTY_DECLARATION_LIST_MESSAGE, EmptyDeclarationListError } from '../../errors/empty-declaration-list-error';
+import { EmptyDeclarationListError } from '../../errors/empty-declaration-list-error';
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
 import {
@@ -175,8 +175,6 @@ function findCloseBrace(
     }
     return -1;
 }
-
-export { EMPTY_DECLARATION_LIST_MESSAGE };
 
 /**
  * Reject any non-whitespace tokens between a closing brace and the end of the
