@@ -100,6 +100,27 @@ describe('Content string filter', () => {
             + '<body>&#8288; &#128293; &#128522; &larr; &rarr; &#128293 &copy</body></html>');
     });
 
+    it('matches decoded references while preserving their source form for legacy responses', () => {
+        const legacyContent = '<html><body><p class="one&#32;two">class match</p>'
+            + '<p>&copy;</p><p>&amp;copy;</p><script>const source = "&lt;";</script></body></html>';
+        const htmlRules = [
+            createCosmeticRule('$$.two', 1),
+            createCosmeticRule('$$p:contains(©)', 1),
+            createCosmeticRule('$$script:contains(/&lt;/)', 1),
+        ];
+        const contentStringFilter = new ContentStringFilter(
+            context,
+            htmlRules,
+            null,
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+
+        const modified = contentStringFilter.applyRules(legacyContent, true);
+
+        expect(modified).toBe('<html><head></head><body><p>&amp;copy;</p></body></html>');
+    });
+
     it('applies replace rules to content', () => {
         const replaceRules = [
             createNetworkRule('||example.org^$replace=/test/a/', 1),

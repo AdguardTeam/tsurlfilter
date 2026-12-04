@@ -8,6 +8,7 @@ import {
 import { TextEncoder } from '@adguard/text-encoding';
 import { RequestType } from '@adguard/tsurlfilter';
 
+import { defaultFilteringLog } from '../../../../../../src/lib/common/filtering-log';
 import {
     type RequestContext,
     RequestContextState,
@@ -19,8 +20,11 @@ import {
 } from '../../../../../../src/lib/mv2/background/services/content-filtering/charsets';
 import { ContentStream } from '../../../../../../src/lib/mv2/background/services/content-filtering/content-stream';
 import {
+    ContentStringFilter,
     type ContentStringFilterInterface,
 } from '../../../../../../src/lib/mv2/background/services/content-filtering/content-string-filter';
+import { mockEngineApi } from '../../../../../helpers/mocks';
+import { createCosmeticRule } from '../../../../../helpers/rule-creator';
 import { MockFilteringLog } from '../../../../common/mocks';
 
 import { MockStreamFilter } from './mock-stream-filter';
@@ -87,6 +91,30 @@ describe('Content stream', () => {
         const win1251Stream = createStreamInstance({ ...context }, stringFilter);
         win1251Stream.mockFilter.send(textEncoderWin1251.encode(win1251Data));
         expect(applyRules).toHaveBeenLastCalledWith(win1251Data, true);
+    });
+
+    it('filters windows-1251 HTML without decoding character references in the encoded response', () => {
+        const html = '<!doctype html><html><head><meta charset="windows-1251"></head>'
+            + '<body>&#8288; &#128293; &#128293 &copy; &copy <p>&amp;copy;</p>'
+            + '<script>window.getPropertyPriority=requestAnimationFrame;</script></body></html>';
+        const htmlRules = [
+            createCosmeticRule('$$script:contains(/\\.getPropertyPriority.*=requestAnimationFrame/)', 1),
+        ];
+        const filter = new ContentStringFilter(
+            context,
+            htmlRules,
+            null,
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const { mockFilter } = createStreamInstance({ ...context }, filter);
+
+        mockFilter.send(textEncoderWin1251.encode(html));
+
+        expect(textDecoderWin1251.decode(mockFilter.receive())).toBe(
+            '<!DOCTYPE html>\r\n<html><head><meta charset="windows-1251"></head>'
+            + '<body>&#8288; &#128293; &#128293 &copy; &copy <p>&amp;copy;</p></body></html>',
+        );
     });
 
     it('checks content stream with utf-8 encoding', () => {

@@ -117,9 +117,12 @@ export class ContentStringFilter implements ContentStringFilterInterface {
      * @returns Modified content string.
      */
     private applyHtmlRules(content: string, preserveCharacterReferences: boolean): string {
-        const doc = documentParser.parse(content, preserveCharacterReferences);
+        const doc = documentParser.parse(content);
+        const documentForSerialization = preserveCharacterReferences
+            ? documentParser.parse(EntityHandler.escapeEntities(content))
+            : doc;
 
-        if (!doc) {
+        if (!doc || !documentForSerialization) {
             return content;
         }
 
@@ -138,7 +141,12 @@ export class ContentStringFilter implements ContentStringFilterInterface {
             for (let j = 0; j < elements.length; j += 1) {
                 const element = elements[j];
                 if (element.parentNode && !deleted.has(element)) {
+                    const correspondingElement = documentForSerialization === doc
+                        ? element
+                        : ContentStringFilter.getCorrespondingElement(element, documentForSerialization);
+
                     element.parentNode.removeChild(element);
+                    correspondingElement?.parentNode?.removeChild(correspondingElement);
 
                     const {
                         tabId,
@@ -181,12 +189,14 @@ export class ContentStringFilter implements ContentStringFilterInterface {
         // https://github.com/AdguardTeam/AdguardBrowserExtension/issues/959
         // XMLSerializer is used to serialize doctype object
         // eslint-disable-next-line no-undef
-        const doctype = doc.doctype ? `${new XMLSerializer().serializeToString(doc.doctype)}\r\n` : '';
+        const doctype = documentForSerialization.doctype
+            ? `${new XMLSerializer().serializeToString(documentForSerialization.doctype)}\r\n`
+            : '';
 
         if (deleted.size > 0) {
             // `documentElement` might be null in case if the rule matches entire document
             // For example: `$$:contains(test)`, this is valid case and matches CoreLibs behavior
-            const docHtml = doc.documentElement?.outerHTML || '';
+            const docHtml = documentForSerialization.documentElement?.outerHTML || '';
 
             const serializedHtml = preserveCharacterReferences
                 ? EntityHandler.revertEntities(docHtml)
@@ -196,6 +206,38 @@ export class ContentStringFilter implements ContentStringFilterInterface {
         }
 
         return content;
+    }
+
+    /**
+     * Finds an element in a structurally identical document by its element-child path.
+     *
+     * @param element Element from the document used for matching.
+     * @param targetDocument Document used for serialization.
+     *
+     * @returns Corresponding element or null if the documents diverged.
+     */
+    private static getCorrespondingElement(element: Element, targetDocument: Document): Element | null {
+        const indices: number[] = [];
+        let currentElement: Element | null = element;
+
+        while (currentElement?.parentElement) {
+            const parent: Element = currentElement.parentElement;
+            const index = Array.prototype.indexOf.call(parent.children, currentElement) as number;
+
+            if (index === -1) {
+                return null;
+            }
+
+            indices.push(index);
+            currentElement = parent;
+        }
+
+        let correspondingElement: Element | null = targetDocument.documentElement;
+        for (let i = indices.length - 1; i >= 0 && correspondingElement; i -= 1) {
+            correspondingElement = correspondingElement.children[indices[i]] ?? null;
+        }
+
+        return correspondingElement;
     }
 
     /**
