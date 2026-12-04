@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
+import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import { SYNTAX_ADG, SYNTAX_UBO } from '../../../src/utils/syntax-flags';
 import { parseCommentRule } from '../../helpers/parse-helpers';
 
@@ -272,5 +273,14 @@ describe('CommentAstBuilder — preprocessor comments', () => {
                 },
             });
         });
+    });
+
+    test('an unparenthesized Safari directive does not reuse earlier parameters', () => {
+        const source = '!#safari_cb_affinity is AdGuard-only';
+        const expected = new RuleParserPipeline().parse(source);
+        const reused = new RuleParserPipeline();
+        reused.parse('!#safari_cb_affinity(privacy)');
+
+        expect(reused.parse(source)).toEqual(expected);
     });
 });

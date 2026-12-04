@@ -23,3 +23,13 @@ export enum CommentKind {
  * Slot 0 in `ctx.data`: CommentKind discriminator (used by all comment parsers).
  */
 export const CM_KIND = 0;
+
+/**
+ * Minimum `ctx.data` slots required by the fixed-size comment parsers.
+ *
+ * This is the larger of the hint record buffer (`2 + 240 * 4`) and the agent
+ * record buffer (`2 + 480 * 2`). It also covers the preprocessor's 167-slot
+ * union buffer. Keeping this floor independent of cosmetic capacities makes
+ * comment limits deterministic for fresh and previously grown pipelines.
+ */
+export const CM_COMMENT_MIN_DATA_SLOTS = 962;

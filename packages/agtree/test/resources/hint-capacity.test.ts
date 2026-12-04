@@ -143,3 +143,24 @@ describe('agent capacity (F-013)', () => {
         expect(() => pipeline.parse(`[${'AdGuard; '.repeat(481)}]`)).toThrow(/maximum of 480 agents/i);
     });
 });
+
+describe('comment capacity with small cosmetic buffers', () => {
+    test.each([
+        {
+            source: buildHints(241),
+            message: 'Hint list exceeds the maximum of 240 hints',
+        },
+        {
+            source: `[${'AdGuard; '.repeat(481)}]`,
+            message: 'Agent list exceeds the maximum of 480 agents',
+        },
+    ])('fresh and grown pipelines reject the same rule', ({ source, message }) => {
+        const capacity = { tokenCapacity: 8, itemCapacity: 4, secondaryCapacity: 4 };
+        const fresh = new RuleParserPipeline(capacity);
+        const grown = new RuleParserPipeline(capacity);
+        grown.parse(GROWING_RULE);
+
+        expect(() => fresh.parse(source)).toThrow(message);
+        expect(() => grown.parse(source)).toThrow(message);
+    });
+});

@@ -14,6 +14,7 @@ import { MAX_DOMAIN_CAPACITY, MAX_MODIFIER_CAPACITY, MAX_SCRIPTLET_BODY_CAPACITY
 import { TokenType } from '../tokenizer/token-types';
 import type { Tokenizer } from '../tokenizer/tokenizer';
 
+import { CM_COMMENT_MIN_DATA_SLOTS } from './comment/types';
 import {
     CR_MODIFIER_RECORDS_OFFSET,
     slDataOffset as crSlDataOffset,
@@ -89,10 +90,6 @@ const DEFAULT_DOMAIN_CAPACITY = 128;
  * Domain record stride (3 slots: valueStart, valueEnd, flags).
  */
 const DOMAIN_RECORD_STRIDE = 3;
-
-// Minimum ctx.data slots needed to embed the LE node tree for !#if directives:
-//   CM_PREP_LE_OFFSET(5) + LE_BUFFER_SIZE(LE_HEADER(2) + LE_MAX_NODES(32) * LE_STRIDE(5)) = 167
-const CM_PREP_MIN_DATA_SLOTS = 167;
 
 /**
  * Shared parser context.
@@ -209,7 +206,7 @@ function computeDataLength(maxMods: number, maxDomains: number, maxScriptletBody
             + maxMods * MAX_MODIFIER_RECORD_STRIDE
             + maxDomains * DOMAIN_RECORD_STRIDE
             + maxScriptletBody,
-        CM_PREP_MIN_DATA_SLOTS,
+        CM_COMMENT_MIN_DATA_SLOTS,
     );
 
     return baseLength + SL_MIN_DATA_SLOTS;

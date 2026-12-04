@@ -328,7 +328,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   writing past the parser buffer. Before, the extra hints made every hint name
   alias the whole rule text (memory amplification) and a long agent list failed
   with the misleading "Agent name cannot be empty". The limits are fixed
-  constants, so they no longer depend on what the pipeline parsed before.
+  constants, so they no longer depend on what the pipeline parsed before,
+  including when custom cosmetic buffer capacities are used.
+- Reusing a pipeline no longer leaks parameters from a parenthesized
+  `!#safari_cb_affinity(...)` directive into a later unparenthesized one.
 - ABP snippets (`#$#`) whose arguments contain `{`/`}` — regex quantifiers
   such as `/a{1,2}/`, `{}` literals, `;`-separated calls — are parsed as
   snippets again instead of being routed to the CSS-injection parser and
