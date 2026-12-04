@@ -48,8 +48,7 @@ npx lerna run build --scope @adguard/tsurlfilter --include-dependencies
 pnpm --filter @adguard/tsurlfilter build
 ```
 
-This cleans `dist/`, emits type declarations, bundles via Rollup (ESM + UMD +
-IIFE), and builds metadata.
+This cleans `dist/`, emits type declarations, and bundles via Rollup (ESM).
 
 ### Running Locally
 
@@ -78,6 +77,12 @@ pnpm --filter @adguard/tsurlfilter lint:types
 # Both at once
 pnpm --filter @adguard/tsurlfilter lint
 ```
+
+Prefer a module-level `const` or a private class member for a regular
+expression that is reused or that needs a name. Give it a name that says what
+it matches: a named expression has one owner and one place to change. A
+one-off literal may stay inside the function or method, and a `g` or `y`
+expression may need a local copy so that `lastIndex` starts from zero.
 
 ### Running Tests
 
@@ -113,8 +118,6 @@ pnpm --filter @adguard/tsurlfilter build
 Build output goes to `dist/`:
 
 - `dist/es/` — ESM bundles (main + subpath entries)
-- `dist/tsurlfilter.umd.js` — UMD bundle
-- `dist/tsurlfilter.iife.js` — IIFE bundle
 - `dist/types/` — TypeScript declarations
 
 ## Common Tasks
@@ -128,10 +131,10 @@ Build output goes to `dist/`:
 
 ### Downstream Impact
 
-`@adguard/tsurlfilter` is a dependency of `@adguard/tswebextension`,
-`@adguard/dnr-rulesets`, `@adguard/api`, and `@adguard/api-mv3`. After making
-breaking or behavioral changes, verify downstream packages still build and
-pass tests.
+`@adguard/tsurlfilter` is a dependency of `@adguard/tswebextension` and
+`@adguard/dnr-converter`, and, through them, of `@adguard/dnr-rulesets`,
+`@adguard/api`, and `@adguard/api-mv3`. After making breaking or behavioral
+changes, verify downstream packages still build and pass tests.
 
 ### Generating API Documentation
 

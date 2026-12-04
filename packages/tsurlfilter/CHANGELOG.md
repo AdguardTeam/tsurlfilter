@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added `NetworkRule.isPatternPathIndependent()` — it reports whether a rule
+  pattern matches the whole host regardless of the path and the query.
 - Added `normalizeAllowlistDomain()` — it turns an allowlist entry into the domain
   it describes: lower case, without the scheme, the credentials, the port, the path,
   the query or the fragment that an imported or an old entry may carry, and without
@@ -25,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Removed stale UMD, IIFE, and CommonJS entry points from `package.json`.
 - Allowlist rules generated for a domain are now anchored to the URL host, so an
   entry for `example.com` no longer disables filtering on hosts that only start
   with it, e.g. `example.community` or `example.com.evil.org`, and no longer
@@ -106,10 +109,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `image()`, `cross-fade()` and their `-webkit-*` variants) now match
   case-insensitively, so mixed-case function names such as `URL("...")` or
   `Image-Set("..." 1x)` can no longer be used to load external resources.
+- `$popup` rules now follow rule priority instead of the filter list order,
+  so `@@||example.com^$popup,important` overrides `||example.com^$popup`.
+- Cosmetic exceptions (`$elemhide`, `$generichide`, `$specifichide`,
+  `$jsinject`) no longer allow requests blocked by network rules or cancel
+  `$redirect` and `$popup` rules, e.g. `||ads.example.com^` now applies next
+  to `@@||example.com^$generichide` [AdguardBrowserExtension#3006].
+- Rule texts returned by `Engine.retrieveRuleText()`, rules held in
+  `MatchingResult` and `CosmeticResult`, and the originals and conversion
+  errors of a `FilterList` no longer keep the whole filter list text in
+  memory.
 
 ### Security
 
 [Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v6.1.0...HEAD
+[AdguardBrowserExtension#3006]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3006
 
 ## [6.1.0] - 2026-11-12
 

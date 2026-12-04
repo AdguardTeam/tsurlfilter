@@ -53,7 +53,7 @@ export class CookieController {
     }
 
     /**
-     * Sends {@link MessageType.GetCosmeticData} message to background and process response.
+     * Sends a {@link MessageType.GetCookieRules} message to background and process response.
      */
     private async process(): Promise<void> {
         const response: ContentScriptCookieRulesData | undefined = await sendAppMessage({
