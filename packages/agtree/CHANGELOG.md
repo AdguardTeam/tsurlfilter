@@ -73,7 +73,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   (`SL_MIN_DATA_SLOTS`, 730 Int32 slots ≈ 2.9 KB) because the selector list is
   stored at the end of the buffer. Code that pre-sizes buffers from
   `ParserContext` capacities sees a larger minimum; `HF_MIN_DATA_SLOTS` now
-  includes both the cosmetic rule header and `SL_MIN_DATA_SLOTS`.
+  includes the complete default modifier, domain and scriptlet storage before
+  `SL_MIN_DATA_SLOTS`, and `CommentParser.MIN_DATA_SLOTS` covers full hint and
+  agent record lists.
 - `CommentKind` is a regular `enum` instead of a `const enum`, so consumers
   compiling with `isolatedModules` can use it in a value position.
 - AdGuard HTML filtering rule bodies with an unbalanced or unterminated
@@ -178,9 +180,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   accepted or rewritten: a hint whose argument list is never closed
   (`!+ HINT(`), an empty agent list (`[]`), an empty agent slot (`[;]`),
   a filter-list header naming two version-shaped values
-  (`[Adblock Plus 2.0 3.1]`, which used to keep only the last one), and
+  (`[Adblock Plus 2.0 3.1]`, `[Adblock Plus 2.0, 3.1]` or
+  `[Adblock Plus 2.0-beta 3.1]`, which used to keep only the last one), and
   `!#if` / `!#include` without parameters. Headers such as
-  `[Adblock Plus 1.2 beta]` and `[Adblock Plus 2.0, 3.1]` remain accepted.
+  `[Adblock Plus 1.2 beta]` remain accepted.
 - Generating a cosmetic rule that carries an AdGuard `[$...]` modifier list
   now keeps the list on ABP snippet, uBO scriptlet and uBO HTML filtering
   bodies, so `[$path=/x]example.com##+js(aopr, a)` and
@@ -232,14 +235,13 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `##^div:has-text("foo"bar)`, is rejected, as in uBlock.
 - Chained text constraints of one compound selector are merged into a single
   `:contains()` regexp, because CoreLibs allows at most one regexp
-  `:contains()` per element selector: `##^div:has-text(a):has-text(/b/)`
-  becomes `$$div:contains(/^(?=[\s\S]*?[aA])(?=[\s\S]*?(?:b))/)`, and several
+  `:contains()` per element selector: `##^div:has-text(a):has-text(/b/i)`
+  becomes `$$div:contains(/^(?=[\s\S]*?a)(?=[\s\S]*?(?:b))/i)`, and several
   `:min-text-length()` collapse to the largest one. The lookaheads use a lazy
-  scan, so a long script is not rescanned from every position. A plain text
-  in a case-sensitive chain is emitted as ASCII case-fold classes, so it keeps
-  matching like uBlock's plain text; a regexp argument with the `i` flag
-  becomes case-sensitive in such a mixed chain, because a merged regexp has a
-  single flag set.
+  scan, so a long script is not rescanned from every position. Constraints
+  with mixed case sensitivity or capturing groups are rejected instead of
+  producing a regexp with different case or backreference semantics; tolerant
+  whole-list conversion keeps the original rule and records the degradation.
 - HTML filtering rules with a right parenthesis inside a regexp character
   class now parse and convert, e.g. `##^div:has-text(/a[)]b/)` and
   `##^div:contains(/a[)]b/)` become `$$div:contains(/a[)]b/)`. Previously

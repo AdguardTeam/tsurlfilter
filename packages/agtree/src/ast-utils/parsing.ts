@@ -141,7 +141,7 @@ export const LIST_PARSE_ERROR_PREFIX = {
  *
  * A literal is an optional exception marker followed by `/`, then the pattern
  * up to the closing unescaped `/` (a backslash and the character after it
- * are skipped as a pair, so `\\/` does not close the literal and `\\\\/`
+ * are skipped as a pair, so `\/` does not close the literal and `\\/`
  * does), and the flag letters that follow it, mirroring the token-level
  * recognizer in `isRegexLiteral`.
  *
