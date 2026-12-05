@@ -593,11 +593,7 @@ export class Rule {
             const exception = modifier.exception ?? false;
             const value = modifier.value?.value ?? '';
 
-            // $doc is an alias of $document, so both modifiers share one
-            // canonical name in the converted rule.
-            const name = rawName === OPTION_NAMES.DOC
-                ? OPTION_NAMES.DOCUMENT
-                : rawName;
+            const name = rawName;
 
             // A noop modifier consists only of underscores and does not affect the rule.
             if (name.startsWith(OPTION_NAMES.NOOP)

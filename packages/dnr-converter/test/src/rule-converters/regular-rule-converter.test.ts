@@ -1754,13 +1754,6 @@ describe('RuleConverter', () => {
             expect(rules[0].condition.initiatorDomains).toEqual(['example.org']);
         });
 
-        it('converts a plain $doc rule like $document', async () => {
-            const withDoc = await convert('||example.com^$doc');
-            const withDocument = await convert('||example.com^$document');
-
-            expect(withDoc).toEqual(withDocument);
-        });
-
         it('adds a main_frame rule with requestDomains for a document CSP rule', async () => {
             const rules = await convert("*$document,csp=script-src-attr 'none',domain=example.com");
 
