@@ -334,6 +334,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      id-token: write
     steps:
       - name: Send Slack notification (npm)
         if: ${{ inputs.publish_target == 'npm' }}
@@ -376,6 +377,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      id-token: write
     steps:
       - name: Build failure message
         id: msg
