@@ -120,6 +120,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MatchingResult` and `CosmeticResult`, and the originals and conversion
   errors of a `FilterList` no longer keep the whole filter list text in
   memory.
+- Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
+  value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
+  and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
+  (via [@adguard/agtree]).
 
 ### Security
 

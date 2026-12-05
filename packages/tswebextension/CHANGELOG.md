@@ -247,6 +247,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cosmetic exceptions such as `@@||example.com^$generichide` no longer cancel
   blocking, `$redirect` and `$popup` rules for the same request (via
   [@adguard/tsurlfilter]).
+- Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
+  value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
+  and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
+  (via [@adguard/tsurlfilter]).
 
 ### Security
 
