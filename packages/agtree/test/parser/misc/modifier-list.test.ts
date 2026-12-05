@@ -69,6 +69,10 @@ describe('ModifierListParser', () => {
             'Unclosed quoted value in modifier list',
         );
 
+        expect(() => ModifierListParser.parse('reason="He said "hi",domain=example.org')).toThrowError(
+            'Unexpected characters after quoted value in modifier list',
+        );
+
         // Empty modifiers
         expect(ModifierListParser.parse(EMPTY)).toEqual<ModifierList>({
             type: 'ModifierList',

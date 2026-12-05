@@ -986,6 +986,28 @@ describe('NetworkRuleParser', () => {
                 .toThrowError('Unclosed quoted value in modifier list');
         });
 
+        test('rejects text after a quoted value', () => {
+            expect(() => NetworkRuleParser.parse(
+                '||example.com^$document,reason="He said "hi",domain=example.org',
+            )).toThrowError('Unexpected characters after quoted value in modifier list');
+        });
+
+        test('accepts whitespace after a quoted value', () => {
+            const raw = '||example.com^$document,reason="Tracker" ,domain=example.org';
+            const rule = NetworkRuleParser.parse(raw);
+            const modifiers = rule.modifiers?.children ?? [];
+
+            expect(modifiers).toHaveLength(3);
+            expect(modifiers[1]).toMatchObject({
+                name: { type: 'Value', value: 'reason' },
+                value: { type: 'Value', value: '"Tracker"' },
+            });
+            expect(modifiers[2]).toMatchObject({
+                name: { type: 'Value', value: 'domain' },
+                value: { type: 'Value', value: 'example.org' },
+            });
+        });
+
         test('rejects an empty value', () => {
             expect(() => NetworkRuleParser.parse('||example.com^$document,reason=')).toThrowError(
                 'Modifier value cannot be empty',
