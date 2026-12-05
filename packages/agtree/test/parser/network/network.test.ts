@@ -887,6 +887,14 @@ describe('NetworkRuleParser', () => {
         });
     });
 
+    test('parses a pipe-separated quoted value', () => {
+        const raw = "@@||example.com^$extension='AdGuard Assistant'|'AdGuard Popup Blocker'";
+        const rule = NetworkRuleParser.parse(raw);
+
+        expect(rule.modifiers?.children).toHaveLength(1);
+        expect(NetworkRuleGenerator.generate(rule)).toBe(raw);
+    });
+
     describe('$reason modifier', () => {
         test('parses an unquoted value', () => {
             expect(NetworkRuleParser.parse('||example.com^$document,reason=Tracker')).toMatchObject({

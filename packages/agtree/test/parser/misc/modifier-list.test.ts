@@ -675,6 +675,16 @@ describe('ModifierListParser', () => {
         });
     });
 
+    test.each([
+        "extension='AdGuard Assistant'|'AdGuard Popup Blocker'",
+        "client='Mom'|'Dad'",
+    ])('keeps a pipe-separated quoted value together: %s', (raw) => {
+        const ast = ModifierListParser.parse(raw);
+
+        expect(ast.children).toHaveLength(1);
+        expect(ModifierListGenerator.generate(ast)).toBe(raw);
+    });
+
     describe('parser options should work as expected', () => {
         test.each<{ actual: string; expected: ModifierList }>([
             {

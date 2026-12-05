@@ -126,18 +126,25 @@ export class ModifierListParser extends BaseParser {
                     );
                 }
 
-                // After the closing quote only a separator or the end of the
+                // `$reason` is the only modifier whose quoted value is the
+                // whole value. Other modifiers may continue after a quoted
+                // part, e.g. `$extension='AdGuard Assistant'|'AdGuard Popup
+                // Blocker'`. For `$reason`, only a separator or the end of the
                 // list may follow. Otherwise an unescaped quote inside the
                 // value would hide the following modifiers, e.g.
                 // `$reason="He said "hi",domain=example.org`.
-                const afterQuoteIndex = StringUtils.skipWS(raw, closingQuoteIndex + 1);
+                const modifierName = raw.slice(modifierStart, equalsIndex).trim().toLowerCase();
 
-                if (afterQuoteIndex < raw.length && raw[afterQuoteIndex] !== MODIFIERS_SEPARATOR) {
-                    throw new AdblockSyntaxError(
-                        'Unexpected characters after quoted value in modifier list',
-                        baseOffset + closingQuoteIndex + 1,
-                        baseOffset + raw.length,
-                    );
+                if (modifierName === 'reason') {
+                    const afterQuoteIndex = StringUtils.skipWS(raw, closingQuoteIndex + 1);
+
+                    if (afterQuoteIndex < raw.length && raw[afterQuoteIndex] !== MODIFIERS_SEPARATOR) {
+                        throw new AdblockSyntaxError(
+                            'Unexpected characters after quoted value in modifier list',
+                            baseOffset + closingQuoteIndex + 1,
+                            baseOffset + raw.length,
+                        );
+                    }
                 }
 
                 // A value that starts with a quote may contain commas, e.g.

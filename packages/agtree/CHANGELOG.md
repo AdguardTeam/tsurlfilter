@@ -19,9 +19,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 - The modifier list parser now treats a value that starts with a quote (`"`
   or `'`) as quoted, so a comma inside it no longer splits the modifier list,
-  e.g. `$reason="Tracker, ads"`. A quoted value must have a closing quote,
-  and only a separator or the end of the list may follow it, otherwise the
-  rule is invalid.
+  e.g. `$reason="Tracker, ads"`. A quoted value must have a closing quote;
+  for `$reason`, only a separator or the end of the list may follow it.
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 - uBO→ADG conversion now accepts `:contains()` in uBlock HTML filtering

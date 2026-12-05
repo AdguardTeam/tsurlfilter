@@ -33,6 +33,13 @@ describe('NetworkRule - client rules', () => {
         expect(modifier.getRestricted()).toContain('Mom');
         expect(modifier.getRestricted()).toContain('Dad');
 
+        rule = createNetworkRule("||example.org^$client='Mom'|'Dad'", 0);
+        expect(rule.getAdvancedModifier()).toBeInstanceOf(ClientModifier);
+        modifier = rule.getAdvancedModifier() as ClientModifier;
+        expect(modifier.getPermitted()).toHaveLength(2);
+        expect(modifier.getPermitted()).toContain('Mom');
+        expect(modifier.getPermitted()).toContain('Dad');
+
         rule = createNetworkRule("||example.org^$client=~'Mom'|~'Dad'|'Kids'", 0);
         expect(rule.getAdvancedModifier()).toBeInstanceOf(ClientModifier);
         modifier = rule.getAdvancedModifier() as ClientModifier;
