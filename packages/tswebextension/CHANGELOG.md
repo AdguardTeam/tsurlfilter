@@ -82,6 +82,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   matching `$removeparam` rules for the page, so tracking parameters stay in
   the URL of an allowlisted page instead of being removed (via
   [@adguard/tsurlfilter]).
+- Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
+  value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
+  and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
+  (via [@adguard/tsurlfilter]).
 - In MV2, a document-wide allowlist, e.g. `@@||example.org^$document`, now also
   keeps matched `$removeheader` rules from removing headers for requests on the
   allowlisted page (via [@adguard/tsurlfilter]).

@@ -48,7 +48,8 @@ derived from the package changelog and injected temporarily by
    instead of npm; its npm package is fed by the weekly `latest`-line snapshot
    of `publish-stable-dnr-rulesets.yml`, see AG-59859) → tag
    `<package>-v<version>` (created only after the publish
-   succeeds) → mirror to `AdguardTeam/tsurlfilter` + GitHub Release → Slack.
+   succeeds) → private GitHub Release in this repository and, in parallel,
+   mirror to `AdguardTeam/tsurlfilter` + public GitHub Release → Slack.
 
 There is no version-increment workflow. Start the next release by dispatching
 `prepare-release.yml` with the next version.
@@ -75,8 +76,8 @@ section instead.
 - **Partial publish** (the version is already on the registry, but a later leg
   failed — e.g. tag or mirror): do **not** re-dispatch — the publish would be
   rejected (409) and the later legs are gated on a successful publish. Re-run
-  the failed jobs of the original run instead, so the tag and GitHub Release
-  complete for the already-published version:
+  the failed jobs of the original run instead, so the tag and both GitHub
+  Releases (private and public) complete for the already-published version:
 
   ```bash
   gh run rerun <run-id> --failed
@@ -90,7 +91,7 @@ section instead.
   `if` conditions would skip the same jobs again — and re-running the publish
   leg would hit the 409 anyway. Re-dispatch with the pinned `ref` above only
   if the version is not yet on the registry, otherwise complete the
-  tag/mirror legs manually.
+  tag, private-release, and mirror legs manually.
 
 ## Scheduled automation
 
