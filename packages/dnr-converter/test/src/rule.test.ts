@@ -107,6 +107,7 @@ describe('Rule', () => {
             const rules = Rule.createFromText(1, 0, '@@||example.com^$document,reason=Tracker');
 
             expect(rules).toHaveLength(1);
+            expect(rules[0].allowlist).toBe(true);
         });
 
         it('rejects an empty $reason value', () => {
