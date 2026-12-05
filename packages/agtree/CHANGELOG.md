@@ -78,6 +78,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   keeps the backslash, and its negated form produces a valid regexp
   instead of `/^((?!a\).)*$/`. A value that ends with an escaped
   backslash, e.g. `/a\\/`, stays a RegExp literal.
+- Adjacent extended CSS pseudo-classes now parse with separate arguments, e.g.
+  `div:contains(foo):matches-css(color: /red/)` and
+  `div:has(> a:contains(ad)):matches-css(display: /block/)`.
+- Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
+  value now parse in these shapes: `div:matches-css(a: "x)y", b: /c/)`,
+  `div:matches-css(a: "x)y" !important)` and
+  `div:contains(Ready: "a)b"):contains(/two/)`. The last one parses as two
+  pseudo-classes.
 
 ### Security
 

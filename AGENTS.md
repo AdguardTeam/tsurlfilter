@@ -130,14 +130,16 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   pushes `release-bump/<package>-v<version>`, opens the release PR.
 - `publish-release.yml` — publishes a package after the release PR merges
   (Docker test/build → npm → tag `<package>-v<version>` — created only after
-  the publish succeeds → mirror → GitHub Release → Slack); thin caller of
+  the publish succeeds → private GitHub Release ∥ mirror + public GitHub
+  Release → Slack); thin caller of
   `_publish-release-monorepo.yml`. dnr-rulesets releases skip npm and publish
   to the internal Artifact Keeper instead; its npm package is fed by the weekly
   `latest`-line snapshot of the stable workflow below (AG-59859).
 - `_publish-release-monorepo.yml` — reusable monorepo publish engine
   (Docker test/build → npm or Artifact Keeper (`publish_target` input; the AK
-  leg is ungated, like the stable line) → tag after publish → mirror → GitHub
-  Release → Slack, with a failure-notify Slack job).
+  leg is ungated, like the stable line) → tag after publish → private GitHub
+  Release ∥ mirror + public GitHub Release → Slack, with a failure-notify
+  Slack job).
 - `publish-stable-dnr-rulesets.yml` — once-daily scheduled build/publish of
   `@adguard/dnr-rulesets` from the `stable/dnr-rulesets-5.0`,
   `stable/dnr-rulesets-6.0` and `stable/dnr-rulesets-6.1` branches; older
