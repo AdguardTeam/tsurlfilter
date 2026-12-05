@@ -1,13 +1,17 @@
 import { type Source } from '@adguard/scriptlets';
 import { type ScriptletData } from '@adguard/tsurlfilter';
 
+import { extCssInjectedApply, extCssInjectedDispose } from '../../common/extcss-apply-fn';
+import { ExtCssGuardError } from '../../common/extcss-guard-error';
+import { EXTCSS_PROTOCOL, type ExtCssApplyResult } from '../../common/extcss-protocol';
+
 import { appContext } from './app-context';
 import { type LocalScriptFunction } from './services/local-script-rules-service';
 
 /**
- * Target of an injection.
+ * Parameters for applying CSS rules.
  */
-type ExecuteTarget = {
+export type InsertCSSParams = {
     /**
      * The ID of the tab.
      */
@@ -19,26 +23,43 @@ type ExecuteTarget = {
     frameId: number;
 
     /**
-     * The ID of the document. If set, the injection goes into this document
-     * instead of the document the frame currently shows.
+     * The ID of the document the CSS was prepared for, when known.
      */
     documentId?: string;
-};
 
-/**
- * Parameters for applying CSS rules.
- */
-export type InsertCSSParams = ExecuteTarget & {
     /**
      * The CSS text to be applied.
      */
     cssText: string;
 };
 
+type ExecuteTarget = {
+    /**
+     * The ID of the tab.
+     */
+    tabId: number;
+
+    /**
+     * The ID of the frame.
+     */
+    frameId: number;
+};
+
+/**
+ * Target of an injection prepared for a specific document.
+ */
+type DocumentTarget = ExecuteTarget & {
+    /**
+     * The ID of the document the injected content was prepared for, when
+     * known.
+     */
+    documentId?: string;
+};
+
 /**
  * Parameters for executing script function.
  */
-export type ExecuteScriptFuncParams = ExecuteTarget & {
+export type ExecuteScriptFuncParams = DocumentTarget & {
     /**
      * The script function to be executed.
      */
@@ -58,7 +79,7 @@ export type ExecuteScriptFuncParams = ExecuteTarget & {
 /**
  * Parameters for executing scriptlet.
  */
-export type ExecuteScriptletParams = ExecuteTarget & {
+export type ExecuteScriptletParams = DocumentTarget & {
     /**
      * The scriptlet data to be executed.
      */
@@ -73,7 +94,7 @@ export type ExecuteScriptletParams = ExecuteTarget & {
 /**
  * Parameters for executing script function or scriptlet.
  */
-export type ExecuteCombinedScriptParams = ExecuteTarget & {
+export type ExecuteCombinedScriptParams = DocumentTarget & {
     /**
      * Combined script text to be injected.
      */
@@ -81,42 +102,43 @@ export type ExecuteCombinedScriptParams = ExecuteTarget & {
 };
 
 /**
+ * Target of an ExtendedCss injection.
+ */
+export type ExecuteExtCssTarget = DocumentTarget;
+
+/**
+ * Parameters for executing the ExtendedCss engine + rules.
+ */
+export type ExecuteExtCssParams = ExecuteExtCssTarget & {
+    /**
+     * ExtendedCss rule strings to apply.
+     */
+    cssRules: string[];
+
+    /**
+     * Whether to register the CSS-hits `beforeStyleApplied` callback in the
+     * injected func.
+     */
+    collectStats: boolean;
+
+    /**
+     * Path to the prebuilt ExtendedCss script asset, relative to the extension
+     * root. Injected into the frame before the rules.
+     */
+    scriptUrl: string;
+};
+
+/**
  * This class is wrapping around chrome.scripting API.
  */
 export class ScriptingApi {
-    /**
-     * Builds the injection target for the browser API.
-     *
-     * A frame id addresses whatever document the frame shows at the moment of
-     * the injection, while a document id addresses that exact document, so the
-     * document id is used when the caller knows it.
-     *
-     * @param target Injection target.
-     * @param target.tabId Tab id.
-     * @param target.frameId Frame id.
-     * @param target.documentId Document id.
-     *
-     * @returns Injection target for `chrome.scripting` and `chrome.userScripts`.
-     */
-    public static getInjectionTarget({
-        tabId,
-        frameId,
-        documentId,
-    }: ExecuteTarget): chrome.scripting.InjectionTarget {
-        if (documentId) {
-            return { tabId, documentIds: [documentId] };
-        }
-
-        return { tabId, frameIds: [frameId] };
-    }
-
     /**
      * Injects CSS into a tab.
      *
      * @param params Parameters for applying CSS rules.
      * @param params.tabId Tab id.
      * @param params.frameId Frame id.
-     * @param params.documentId Document id.
+     * @param params.documentId Document the CSS was prepared for, when known.
      * @param params.cssText CSS text.
      *
      * @returns Promise that resolves when the CSS is injected.
@@ -130,7 +152,7 @@ export class ScriptingApi {
         await chrome.scripting.insertCSS({
             css: cssText,
             origin: 'USER',
-            target: ScriptingApi.getInjectionTarget({ tabId, frameId, documentId }),
+            target: ScriptingApi.buildInjectionTarget({ tabId, frameId, documentId }),
         });
     }
 
@@ -140,7 +162,8 @@ export class ScriptingApi {
      * @param params Parameters for executing the scriptlet.
      * @param params.tabId The ID of the tab.
      * @param params.frameId The ID of the frame.
-     * @param params.documentId The ID of the document.
+     * @param params.documentId The ID of the document to inject into, when
+     * known.
      * @param params.scriptletData The scriptlet data to be executed.
      * @param params.domainName The domain name of the frame. Used for debugging.
      *
@@ -209,7 +232,7 @@ export class ScriptingApi {
          * It is possible to follow all places using this logic by searching JS_RULES_EXECUTION.
          */
         await chrome.scripting.executeScript({
-            target: ScriptingApi.getInjectionTarget({ tabId, frameId, documentId }),
+            target: ScriptingApi.buildInjectionTarget({ tabId, frameId, documentId }),
             func: scriptletData.func,
             injectImmediately: true,
             world: 'MAIN',
@@ -223,7 +246,8 @@ export class ScriptingApi {
      * @param params Parameters for executing the script.
      * @param params.tabId The ID of the tab.
      * @param params.frameId The ID of the frame.
-     * @param params.documentId The ID of the document.
+     * @param params.documentId The ID of the document to inject into, when
+     * known.
      * @param params.scriptFunction The script function to be executed.
      * @param params.args Optional arguments to pass to the script function.
      * @param params.world The execution world. Defaults to `'MAIN'`.
@@ -287,11 +311,170 @@ export class ScriptingApi {
          * It is possible to follow all places using this logic by searching JS_RULES_EXECUTION.
          */
         await chrome.scripting.executeScript({
-            target: ScriptingApi.getInjectionTarget({ tabId, frameId, documentId }),
+            target: ScriptingApi.buildInjectionTarget({ tabId, frameId, documentId }),
             func: scriptFunction,
             args: args ?? [],
             injectImmediately: true,
             world,
         });
+    }
+
+    /**
+     * Injects the prebuilt ExtendedCss script asset and the matching rule
+     * strings into the target frame and applies them. Runs in the ISOLATED
+     * world (ExtendedCss only needs DOM access; `MutationObserver` in the
+     * isolated world observes the same DOM, including page-JS mutations) and
+     * injects immediately at `onCommitted` to minimize ad flash.
+     *
+     * The asset is a static, prebuilt file that installs the engine on the
+     * document's ISOLATED world; the second call is the static
+     * `extCssInjectedApply` function, which reads the engine back and applies
+     * the rule strings. Both calls target the same frame, and both are bound
+     * to the document when its id is known, so a navigation cannot split the
+     * pair: the second call fails instead. When the id is not known, a
+     * navigation between the calls loses the installed engine with the old
+     * document, so the second call fails on the missing engine rather than
+     * applying the rules to a different document.
+     *
+     * The `files` injection also satisfies the service-worker CSP, which
+     * forbids runtime code assembly.
+     *
+     * @param params Parameters for executing ExtendedCss.
+     *
+     * @returns Promise that resolves when the engine and the rules are
+     * injected.
+     *
+     * @throws {ExtCssGuardError} If the injected apply function reports an
+     * engine guard failure. The caller reports it as a terminal failure: a
+     * stale asset cannot be fixed by another attempt.
+     * @throws {Error} If the injected apply function did not report the
+     * success sentinel. Chromium resolves `executeScript` after an in-page
+     * exception and reports `null` for it, so a missing result is a generic
+     * apply failure, not a success.
+     */
+    public static async executeExtCss(params: ExecuteExtCssParams): Promise<void> {
+        const {
+            tabId,
+            frameId,
+            documentId,
+            cssRules,
+            collectStats,
+            scriptUrl,
+        } = params;
+
+        /**
+         * Using `files` here is safe: the url is a static file from the
+         * extension's directory, i.e. pre-built and verified.
+         */
+        await chrome.scripting.executeScript({
+            target: ScriptingApi.buildInjectionTarget({ tabId, frameId, documentId }),
+            files: [scriptUrl],
+            injectImmediately: true,
+            world: 'ISOLATED',
+        });
+
+        const injectionResults = await chrome.scripting.executeScript({
+            target: ScriptingApi.buildInjectionTarget({ tabId, frameId, documentId }),
+            func: extCssInjectedApply,
+            args: [cssRules, collectStats, EXTCSS_PROTOCOL],
+            injectImmediately: true,
+            world: 'ISOLATED',
+        });
+
+        // Chromium resolves executeScript when the injected function throws,
+        // so the payload reports its outcome through the returned value: the
+        // `true` sentinel for a completed apply, or an explicit guard failure
+        // object. `null`, `undefined`, a missing array element and any other
+        // value mean the in-page call did not finish, so they are a generic
+        // apply failure instead of a success.
+        const applyResult: unknown = injectionResults?.[0]?.result;
+
+        if (applyResult === true) {
+            return;
+        }
+
+        if (applyResult !== null
+            && typeof applyResult === 'object'
+            && 'error' in applyResult
+        ) {
+            throw new ExtCssGuardError(applyResult as ExtCssApplyResult);
+        }
+
+        throw new Error(`ExtendedCss apply did not report success in tabId ${tabId} and frameId ${frameId}`);
+    }
+
+    /**
+     * Disposes the ExtendedCss instance previously retained in the target
+     * document (if any) by injecting the self-contained
+     * {@link extCssInjectedDispose} function.
+     *
+     * Called whenever the matched ExtendedCss rule set is empty. The disposal
+     * is unconditional: the background cannot tell whether the document still
+     * holds an instance (a BFCache restore or a prerender activation recreates
+     * the frame context), so the injected function is a no-op without one.
+     *
+     * @param params Target parameters.
+     * @param params.tabId The ID of the tab.
+     * @param params.frameId The ID of the frame.
+     * @param params.documentId The ID of the document the rules were prepared
+     * for, when known.
+     *
+     * @returns Promise that resolves when the disposal is executed.
+     *
+     * @throws {Error} If the injected disposal function did not report the
+     * success sentinel. An in-page disposal exception leaves the old styles
+     * and observer active, and Chromium reports it as a `null` result, so a
+     * missing sentinel must not pass as a completed disposal.
+     */
+    public static async disposeExtCss({
+        tabId,
+        frameId,
+        documentId,
+    }: ExecuteExtCssTarget): Promise<void> {
+        const injectionResults = await chrome.scripting.executeScript({
+            target: ScriptingApi.buildInjectionTarget({ tabId, frameId, documentId }),
+            func: extCssInjectedDispose,
+            args: [EXTCSS_PROTOCOL],
+            injectImmediately: true,
+            world: 'ISOLATED',
+        });
+
+        // The disposal uses the same success sentinel as the apply path: an
+        // absent result means the in-page disposal threw.
+        const disposeResult: unknown = injectionResults?.[0]?.result;
+
+        if (disposeResult === true) {
+            return;
+        }
+
+        throw new Error(`ExtendedCss disposal did not report success in tabId ${tabId} and frameId ${frameId}`);
+    }
+
+    /**
+     * Builds the target for `chrome.scripting` and `chrome.userScripts`.
+     *
+     * The injected content is prepared for a specific document, while
+     * `frameIds` resolves to whatever document the frame holds at execution
+     * time: a navigation between queueing and executing the injection would
+     * apply the previous document's content to the new one. When the document
+     * id is known, the injection is therefore bound to it, and the API call
+     * fails instead of injecting into a different document. Frames without a
+     * document id fall back to the frame target.
+     *
+     * @param params Target parameters.
+     * @param params.tabId The ID of the tab.
+     * @param params.frameId The ID of the frame.
+     * @param params.documentId The ID of the document, when known.
+     *
+     * @returns The injection target.
+     */
+    public static buildInjectionTarget({
+        tabId,
+        frameId,
+        documentId,
+    }: DocumentTarget): chrome.scripting.InjectionTarget {
+        return documentId
+            ? { tabId, documentIds: [documentId] }
+            : { tabId, frameIds: [frameId] };
     }
 }

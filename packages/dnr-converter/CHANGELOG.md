@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `POPULAR_TLDS` is now exported as a `readonly string[]`: the top-level domains
+  that a wildcard TLD entry such as `example.*` is expanded into for DNR, so
+  consumers can match the same hosts as the converted rule.
 - `Rule.applyBadfilters()` applies `$badfilter` rules to a rule and returns the
   narrowed copy, or `null` when a badfilter cancels the rule completely.
   `Rule.withPermittedDomains()` and `Rule.withExcludedDomains()` create copies
@@ -20,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
+- `@adguard/re2-wasm` peer dependency is now `1.3.0`. `regexValidatorNode` does
+  not work with older versions.
 
 ### Deprecated
 
@@ -61,6 +66,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ruleset, because such a rule can only be disabled as a whole. Wildcard-TLD
   entries are expanded with a popular TLD list, so an entry outside that list is
   not covered.
+- `regexValidatorNode` and the `convert` CLI command free every regexp they
+  validate, so a Node.js process that converts many filters no longer runs out
+  of memory.
 - A `$domain` value with a wildcard that does not end it, e.g.
   `$domain=~*.example.com`, is now a conversion error instead of a dropped
   domain condition, as in MV2. A `$denyallow` value with a wildcard, e.g.

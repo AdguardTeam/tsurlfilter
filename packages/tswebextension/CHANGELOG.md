@@ -9,8 +9,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `allowlist.isDomainListed()` and the `allowlist.invertedMatch` getter expose
+  the hosts selected by the inverted allowlist, so consumers can apply the same
+  selection as frame matching and canvas protection.
+- Exported `CSS_HITS_MARKER_PREFIX` and `CSS_HITS_MARKER_PROPERTY`, the prefix
+  and the `--adguard-hit` custom property that encode CSS hits.
+- `TsWebExtension.syncContentScripts()` static method (MV3-only) for dynamic
+  content script synchronization via `chrome.scripting` API.
+- Optional `preregisteredScripts` MV3 configuration for synchronizing
+  persistent content-script registrations and excluding covered local rules from
+  dynamic injection. Rules that are not covered remain on the dynamic path.
+- Public utilities for hashing preregistered rules and resolving stable
+  script filenames. They are exported from
+  `@adguard/tswebextension/mv3/preregistered-scripts/build-contract`.
+  The `manifest.json` format and filename contract are shared by the build and
+  runtime.
+
 ### Changed
 
+- ExtendedCSS rules in MV2 and MV3 are now applied solely by the background
+  injection path — removed from the content scripts (`GetCosmeticData`
+  returns `extCssRules: null`, `@adguard/extended-css` is no longer
+  instantiated in the content-script bundles). In MV2 the background
+  serializes the shared payload into a `tabs.executeScript` code string, and
+  in MV3 the background injects them after a document commits, without
+  blocking startup on the injection.
+- **BREAKING:** ExtendedCSS is now applied from the prebuilt
+  `dist/extcss-inject.js` asset (the new `./extcss-inject` entry point): the
+  background injects this file into a frame before it passes the matching
+  rule strings. Copy the file into the extension and point the new required
+  `settings.extCssScriptUrl` option to it, otherwise ExtendedCSS rules do not
+  apply. The asset must come from the same package version: a stale asset is
+  logged as an error instead of running an older engine.
+  Because the option is required, a configuration persisted by a previous
+  version no longer parses, so merge the stored settings with the new
+  defaults on upgrade.
+- MV2 `:contains()` now uses the `init()` snapshot of the native
+  `textContent` getter, matching MV3.
+- A cosmetic injection whose frame context is gone is no longer retried, so a
+  closed tab or a replaced document does not repeat it up to a hundred times.
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 - Updated [@adguard/assistant] to `v4.4.17`.
@@ -21,6 +58,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- ExtendedCss CSS hits are no longer reported twice after a failed apply
+  dropped the retained instance: the per-node dedupe state is kept per
+  document and cleared only when the document's filtering session ends.
+- An ExtendedCss apply or disposal that threw in the page is no longer
+  recorded as completed: the injected functions return an explicit success
+  sentinel, and the background accepts only that value, so a missing result
+  (`executeScript` resolves with `null` after an in-page exception) is
+  reported as a failure. A replacement is aborted when disposing the previous
+  instance throws, a failed disposal or replacement drops the retained rule
+  set and the applied record so a later request applies or disposes again
+  instead of taking the equal-rules no-op, and a cleanup failure after a
+  partial apply is reported together with the apply error.
 - In MV3, ad slots could stay hidden forever on pages that Chrome loaded via
   prerendering while the site was disabled from filtering. Cosmetic and cookie
   rules for such documents are now matched by the document's own URL instead
@@ -29,6 +78,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [AdguardBrowserExtension#3618].
 - Fixed path-scoped and stale `$removeparam` rules removing parameters from
   the wrong SPA route or hash fragment.
+- In the inverted allowlist mode, a `*.example.com` entry now covers the apex and
+  subdomains at any depth in the page-level decision, canvas protection and
+  network filtering, which previously selected different hosts for the same
+  entry.
+- In the inverted allowlist mode, an `example.*` entry covers any TLD in MV2 and
+  the popular top-level domains of the converter in MV3, so the page-level
+  decision, canvas protection and network filtering agree within each manifest.
+- In the MV3 inverted allowlist mode, a plain `example.com` entry now covers
+  subdomains at any depth, because the DNR rule for the entry does. MV2 keeps
+  the host and `www.` limit for plain entries.
+- In the MV2 inverted allowlist mode, a `www.*` entry now also covers hosts such
+  as `www.example.com`.
+- In the MV3 inverted allowlist mode, an entry the DNR rule cannot express, such
+  as `*example.com`, is now ignored by the page-level decision and canvas
+  protection as well, so cosmetic and scriptlet filtering agree with network
+  filtering.
+- An allowlist entry that produces no allowlist rule, such as a hosts-file line
+  from an imported list, no longer ends up in the generated allowlist rules or
+  in the DNR `$to` list.
 - The MV3 rules-limits page could overcount unsafe rules, because the
   excluded-rule list shared by the total and unsafe limit errors included rules
   dropped by the other limit. The total limit error now carries only the rules
@@ -51,7 +119,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CSS hits statistics now pause and resume immediately when the `collectStats`
   setting changes, without reloading the page. Enabling collection on an open
   page re-applies the marked cosmetic data, and a bfcache restore re-syncs the
-  state with the background.
+  state with the background. In MV2 and MV3 the marked ExtendedCss rules are
+  injected by the background, like the rest of that engine's rules, and a
+  failed injection no longer reports the markers as applied. A live disable
+  also stops the ExtendedCss hits that the page reports to the background
+  directly. After the configuration loads, the hits of an allowlisted document
+  do not reach the filtering log.
+- In MV3, enabling CSS hits collection on an open page keeps the marked
+  ExtendedCss instance, so ExtendedCss hits are still counted for the rest of
+  the document.
+- In MV3, enabling CSS hits collection on an open page counts ExtendedCss
+  hits even when the marked rules are still being applied or the first
+  injection failed.
+- In MV3, ExtendedCss rules now apply after an `about:blank` or `srcdoc`
+  subframe navigates to a new document.
 - Partial CSS hits from an interrupted full DOM scan are no longer reported;
   the next scan reports them.
 - The allowlist rules generated by `Allowlist.getAllowlistRules()` now match only
@@ -79,8 +160,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   domains of the converter: `example.*` becomes `example.<tld>` for those, and
   `www.*` becomes `www.<tld>`, so a host like `www.example.com` stays filtered
   there. The full wildcard `*.*` becomes a rule without `$to`, and in the inverted
-  mode a list that ends up without expressible entries becomes such a rule too, so
-  network filtering matches frame matching. A disabled allowlist now adds no rule
+  mode it adds no rule at all, so network filtering stays on everywhere as the
+  page decision does; a list that ends up without expressible entries becomes
+  a rule without `$to` instead, which allows every document like frame matching.
+  A disabled allowlist now adds no rule
   at all: in the inverted mode it used to add one that allowed every document.
 - `$path` and `$url` values with an escaped closing slash, e.g.
   `[$path=/a\/]example.com##.foo`, are no longer regexps and now match their
@@ -119,11 +202,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a slash-leading value without a closing slash became a plain domain that
   never matched a host, so a negated value left an empty restriction and
   the rule applied on every site. `$domain=/a\/` was already rejected
-  because its pattern did not compile. In MV3 the rule is converted by
-  `@adguard/dnr-converter`, which does not reject such a value: it drops an
-  excluded domain that it takes for a regexp and keeps a slash-leading value
-  that is not one as a plain excluded domain, so the exclusion has no effect
-  there.
+  because its pattern did not compile.
 - In MV3, a `$domain` value with a wildcard that does not end it, e.g.
   `$domain=~*.example.com`, is now a conversion error instead of a dropped
   domain condition, and a `$denyallow` value with a wildcard, e.g.
@@ -147,11 +226,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CSS injection rules with mixed-case forbidden functions such as `URL(...)` or
   `Image-Set(...)` are now rejected and can no longer load external resources
   (via [@adguard/tsurlfilter]).
+- In MV3, cosmetic rules prepared for the previous document could be applied
+  to a new document committed into the same frame (e.g. after a speculative
+  request or a prerender activation); cosmetics are now recalculated on
+  `onCommitted` when the document id changes.
+- In MV3, cosmetic rules and scriptlets now apply to `about:blank` and `srcdoc`
+  subframes created after the embedding frame has finished loading.
+- In MV3, native CSS selector repair and native CSS hit counting being
+  skipped for documents that loaded before the background engine started:
+  the content script now retries `GetCosmeticData` while the background
+  answers `undefined`, instead of giving up on the first response.
+- ExtendedCss hits are now counted for every element matched by a rule, in MV2
+  and MV3. Previously only the first element matched by a rule was counted and
+  elements matched later were not.
+- Malformed CSS hit markers no longer break cosmetic application in MV2: a
+  `URIError` from `decodeURIComponent` is treated as a non-matching marker
+  instead of propagating.
 - Popup exceptions such as `@@||example.com^$popup` no longer close a popup tab
   blocked by a plain `$popup` rule; an `$all` rule keeps closing it.
 - Cosmetic exceptions such as `@@||example.com^$generichide` no longer cancel
   blocking, `$redirect` and `$popup` rules for the same request (via
   [@adguard/tsurlfilter]).
+- Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
+  value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
+  and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
+  (via [@adguard/tsurlfilter]).
 - Fixed cosmetic rules not being applied in MV3 when the browser does not send
   navigation events, e.g. in the Edge for Game Bar widget
   [AdguardBrowserExtension#3623].

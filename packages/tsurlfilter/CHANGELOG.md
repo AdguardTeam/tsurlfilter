@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
+- Improved asynchronous engine creation performance.
 
 ### Deprecated
 
@@ -119,6 +120,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MatchingResult` and `CosmeticResult`, and the originals and conversion
   errors of a `FilterList` no longer keep the whole filter list text in
   memory.
+- Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
+  value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
+  and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
+  (via [@adguard/agtree]).
 
 ### Security
 
@@ -136,6 +141,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support of uBlock Origin `:remove-attr()` and `:remove-class()` pseudo-classes:
   rules with them are recognized as Extended CSS and passed to the Extended CSS
   engine [AdguardBrowserExtension#3538].
+- `Engine.isCosmeticRuleAllowlisted()` — a new method checking whether a
+  JS/scriptlet cosmetic rule is cancelled by an exception, with an
+  `ignoreExceptionUrlConditions` option skipping the `$path`/`$url` checks
+  of exceptions (build-time preregistration discovery).
+- `Engine.getCosmeticResult()` accepts an `ignorePath` option, and
+  `CosmeticRule.match()` — a new `ignorePath` parameter, both skipping the
+  `$path` modifier check.
 
 ### Changed
 

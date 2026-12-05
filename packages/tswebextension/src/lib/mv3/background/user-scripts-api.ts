@@ -102,7 +102,7 @@ export class UserScriptsApi {
 
         try {
             await chrome.userScripts.execute({
-                target: ScriptingApi.getInjectionTarget({ tabId, frameId, documentId }),
+                target: ScriptingApi.buildInjectionTarget({ tabId, frameId, documentId }),
                 injectImmediately: true,
                 js: [{ code }],
                 world: 'MAIN',

@@ -6,8 +6,9 @@ name: Publish release (monorepo package)
 # internal Artifact Keeper npm registry instead — used by dnr-rulesets
 # releases, whose public npm package is fed by the weekly `latest`-line
 # snapshot of publish-stable-dnr-rulesets.yml, see publish-release.yml), and
-# only then tags <package>-v<version> (after the publish succeeds), mirrors to
-# the public repo, creates a GitHub Release, and notifies Slack.
+# only then tags <package>-v<version> (after the publish succeeds), creates
+# the private GitHub Release in parallel with mirroring to the public repo and
+# creating the public GitHub Release, and notifies Slack.
 
 on:
   workflow_call:
@@ -301,16 +302,34 @@ jobs:
       contents: write
       id-token: write
 
+  gh-release:
+    # Creates the GitHub Release in this (private) repository, with the same
+    # tag, changelog, and .tgz as the mirror release. Forward-only. The same
+    # guard as mirror-and-release: the selected publish leg and the tag must
+    # succeed.
+    needs: [parse, tag, publish, publish-ak]
+    if: ${{ !cancelled() && !inputs.dry_run && needs.tag.result == 'success' && (needs.publish.result == 'success' || needs.publish-ak.result == 'success') }}
+    uses: AdGuardSoftwareLimited/actions/.github/workflows/create-gh-release.yml@master
+    with:
+      team: ${{ inputs.team }}
+      tag_name: ${{ needs.parse.outputs.tag }}
+      body: ${{ needs.parse.outputs.changelog }}
+      artifact_name: npm-package-${{ inputs.package }}
+      prerelease: ${{ needs.parse.outputs.prerelease == 'true' }}
+    # `contents: write` — create the release
+    permissions:
+      contents: write
+
   notify:
     name: Notify
-    needs: [parse, mirror-and-release]
+    needs: [parse, gh-release, mirror-and-release]
     # Same skip-propagation fix as `tag` and `mirror-and-release` — see the
     # full explanation there. `!cancelled()` must stay: without a status-check
     # function the default success() check skips this job whenever any needed
     # job upstream was skipped, and one publish leg is always skipped (the one
     # not selected by publish_target) — so without it `notify` never runs on a
     # successful release.
-    if: ${{ !cancelled() && needs.mirror-and-release.result == 'success' }}
+    if: ${{ !cancelled() && needs.gh-release.result == 'success' && needs.mirror-and-release.result == 'success' }}
     runs-on: team-${{ inputs.team }}
     timeout-minutes: 10
     permissions:
@@ -348,20 +367,51 @@ jobs:
 
   notify-failure:
     name: Notify on failure
-    needs: [parse, build, publish, publish-ak, tag, mirror-and-release, notify]
+    needs: [parse, build, publish, publish-ak, tag, gh-release, mirror-and-release, notify]
     # Once the release PR merges the publish is unattended, so a failed release
-    # (npm 409, OIDC hiccup, mirror fault) must reach the channel — the old
-    # release.yml posted to Slack with always(). A cancelled run is not a
-    # failure.
+    # (npm 409, OIDC hiccup, mirror fault) must reach the channel. A cancelled
+    # run is not a failure. The message names every leg that did not succeed.
     if: ${{ failure() }}
     runs-on: team-${{ inputs.team }}
     timeout-minutes: 10
     permissions:
       contents: read
     steps:
+      - name: Build failure message
+        id: msg
+        shell: bash
+        env:
+          PACKAGE: ${{ inputs.npm_package_name }}
+          PARSE: ${{ needs.parse.result }}
+          BUILD: ${{ needs.build.result }}
+          PUBLISH: ${{ needs.publish.result }}
+          PUBLISH_AK: ${{ needs.publish-ak.result }}
+          TAG: ${{ needs.tag.result }}
+          GH_RELEASE: ${{ needs.gh-release.result }}
+          MIRROR: ${{ needs.mirror-and-release.result }}
+          NOTIFY: ${{ needs.notify.result }}
+        run: |
+          set -euo pipefail
+          failed=""
+          for entry in "parse:$PARSE" "build:$BUILD" "publish:$PUBLISH" "publish-ak:$PUBLISH_AK" "tag:$TAG" "gh-release:$GH_RELEASE" "mirror-and-release:$MIRROR" "notify:$NOTIFY"; do
+            name="${entry%%:*}"
+            result="${entry##*:}"
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              failed="${failed:+$failed, }${name}: ${result}"
+            fi
+          done
+          if [ -z "$failed" ]; then
+            failed="see run log"
+          fi
+          printf 'text=:x: *%s* release failed (%s) — <%s/%s/actions/runs/%s|view run>\n' \
+            "$PACKAGE" "$failed" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
       - name: Send Slack notification
+        # `!cancelled()` so a broken message step cannot silence the alert; the
+        # `||` fallback posts static text when the message step produced no
+        # output.
+        if: ${{ !cancelled() }}
         uses: AdGuardSoftwareLimited/actions/actions/slack@master
         with:
           channel: ${{ inputs.slack_channel }}
-          message: ':x: *${{ inputs.npm_package_name }}* publish failed — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
+          message: "${{ steps.msg.outputs.text || format(':x: *{0}* release failed — <{1}/{2}/actions/runs/{3}|view run>', inputs.npm_package_name, github.server_url, github.repository, github.run_id) }}"
           color: danger

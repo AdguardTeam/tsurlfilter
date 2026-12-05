@@ -36,9 +36,14 @@ tar -xzf $tswebextension --strip-components=1 -C $tswebextension_nm
 # shared chunk added or renamed by the bundler is included instead of silently
 # dropping out of the sum. The smoke builder's CJS bundle tree-shakes the
 # collector, so its size is not the shipped size either.
-# Current payload: 78,723 bytes. Raise this only when a genuine size increase
-# lands, never to silence a regression.
-max_size=79400
+# Current payload: 86,251 bytes. The CSS hits lifecycle keeps the probe
+# collector, the paused-hit queue, prerender document state and the marker
+# state in the content script. The ExtendedCss `:remove()` handoff keeps its
+# shared `window` key and getter. The shared CSS hits helpers document their
+# second consumer in the prebuilt ExtendedCss asset; the engine itself is not
+# in this payload. Raise this only when a genuine size increase lands, never
+# to silence a regression.
+max_size=86400
 package_dist="node_modules/@adguard/tswebextension/dist"
 if ! filesize=$(node measure-payload.mjs "$package_dist/css-hits-counter.js"); then
     echo "Failed to measure the shipped css-hits-counter payload"
@@ -58,5 +63,42 @@ else
 fi
 
 rm $tswebextension
+
+# check that the prebuilt ExtendedCss script asset is shipped
+# The asset is injected by the background before the rule strings, so it must
+# exist in `dist`, install the engine under the key the injected apply function
+# reads, and stay small enough to inject into every frame with ExtCSS rules.
+# Current payload: ~56 KB minified with the bundled engine. Raise this only
+# when a genuine engine or helper growth lands, never to silence a regression.
+extcss_asset="$package_dist/extcss-inject.js"
+max_extcss_size=70000
+if [ ! -f "$extcss_asset" ]; then
+    echo "Shipped ExtendedCss script asset is missing: $extcss_asset"
+    echo "Testing bundling with rollup-ts ended with error"
+    exit 1
+fi
+if ! grep -q "__adguardExtCssEngine" "$extcss_asset"; then
+    echo "Shipped ExtendedCss script asset does not install the engine global"
+    echo "Testing bundling with rollup-ts ended with error"
+    exit 1
+fi
+# The asset is stamped with the package version and the background rejects an
+# asset built by another version, so a stale copy in a consumer extension is
+# reported instead of silently running an older engine.
+extcss_version=$(node -p "require('./node_modules/@adguard/tswebextension/package.json').version")
+if ! grep -q "$extcss_version" "$extcss_asset"; then
+    echo "Shipped ExtendedCss script asset is not stamped with the package version $extcss_version"
+    echo "Testing bundling with rollup-ts ended with error"
+    exit 1
+fi
+node check-extcss-asset.mjs "$extcss_asset" "$extcss_version"
+extcss_size=$(wc -c < "$extcss_asset" | tr -d ' ')
+if [ "$extcss_size" -gt $max_extcss_size ]; then
+    echo "Shipped ExtendedCss script asset is more than $max_extcss_size bytes with size $extcss_size"
+    echo "Testing bundling with rollup-ts ended with error"
+    exit 1
+else
+    echo "Shipped ExtendedCss script asset is less than or equal to $max_extcss_size bytes with size $extcss_size"
+fi
 
 echo "Testing bundling with rollup-ts ended successfully"

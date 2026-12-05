@@ -4,13 +4,10 @@ import {
     PIPE_MODIFIER_SEPARATOR,
     RuleParser,
 } from '@adguard/agtree';
-import {
-    fastHash,
-    NETWORK_RULE_OPTIONS,
-    SimpleRegex,
-    StealthOptionName,
-} from '@adguard/tsurlfilter';
+import { fastHash, NETWORK_RULE_OPTIONS, StealthOptionName } from '@adguard/tsurlfilter';
 
+import { type InvertedAllowlistMatch } from '../allowlist';
+import { AllowlistPattern } from '../allowlist-pattern';
 import { logger } from '../utils/logger';
 
 import { CanvasConditionType, CanvasRuleSkipReason } from './constants';
@@ -23,6 +20,12 @@ export interface PolicyAllowlist {
     readonly enabled: boolean;
     readonly inverted: boolean;
     readonly domains: readonly string[];
+
+    /**
+     * Hosts selected by the inverted allowlist, as frame matching and the platform network layer
+     * select them.
+     */
+    readonly invertedMatch: InvertedAllowlistMatch;
 }
 
 /**
@@ -49,21 +52,6 @@ export interface CanvasRuleExclusion {
  * Prepares deterministic canvas exclusions from filter rules and the configured allowlist.
  */
 export class CanvasPolicyCompiler {
-    /**
-     * Optional `www.` subdomain.
-     */
-    private static readonly WWW = '(?:www\\.)?';
-
-    /**
-     * Optional subdomain labels.
-     */
-    private static readonly SUBDOMAINS = '(?:[^.]+\\.)*';
-
-    /**
-     * Wildcard of an allowlist domain.
-     */
-    private static readonly HOST_WILDCARD = '.*';
-
     /**
      * Characters a rule host may contain. URL parsing would rewrite or drop the others,
      * while filtering compares the host as written.
@@ -119,7 +107,7 @@ export class CanvasPolicyCompiler {
                 const subdomains = domain.startsWith('*.');
                 const host = subdomains ? domain.slice(2) : domain;
                 if (host.includes('*')) {
-                    patterns.push(CanvasPolicyCompiler.wildcardPattern(host, subdomains));
+                    patterns.push(AllowlistPattern.hostname(host, subdomains));
                 } else {
                     (subdomains ? domains : hosts).push(host);
                 }
@@ -130,7 +118,11 @@ export class CanvasPolicyCompiler {
             documentExclusions.push(CanvasPolicyCompiler.hostCondition({ hosts, domains, patterns }));
         }
         if (allowlist.enabled && allowlist.inverted) {
-            documentExclusions.push(CanvasPolicyCompiler.invertedAllowlistExclusion(allowlist.domains));
+            const exclusion = CanvasPolicyCompiler.invertedAllowlistExclusion(allowlist.invertedMatch);
+
+            if (exclusion) {
+                documentExclusions.push(exclusion);
+            }
         }
         const policy = {
             selectors: { matches: ['<all_urls>'], excludeMatches: [...new Set(excludeMatches)].sort() },
@@ -247,54 +239,35 @@ export class CanvasPolicyCompiler {
     }
 
     /**
-     * Matches the hostname of a top-level document allowlisted by a normal-mode entry with
-     * a wildcard: the domain and its `www.` subdomain, or the domain with all subdomains for
-     * a `*.` entry. A `*` in the domain matches within the host.
+     * Matches top-level documents outside the inverted allowlist. The selected hosts are the ones
+     * frame matching selects, so protection stays off exactly where inverted filtering is off. The
+     * full wildcard selects every host and leaves no exclusion.
      *
-     * @param host Allowlist entry without the `*.` prefix.
-     * @param subdomains Whether the entry has the `*.` prefix.
+     * @param match Hosts selected by the inverted allowlist.
      *
-     * @returns Hostname regular expression source.
+     * @returns Document exclusion, or undefined when every host is selected.
      */
-    private static wildcardPattern(host: string, subdomains: boolean): string {
-        const prefix = subdomains ? CanvasPolicyCompiler.SUBDOMAINS : CanvasPolicyCompiler.WWW;
-        const pattern = SimpleRegex.escapeRegexSpecials(host).replaceAll('\\*', CanvasPolicyCompiler.HOST_WILDCARD);
-        return `${prefix}${pattern}`;
-    }
-
-    /**
-     * Matches hosted top-level documents outside the inverted allowlist. Plain entries cover the
-     * host and `www.`, while `*.` entries cover subdomains one level below the domain after
-     * stripping `www.`, mirroring the upper-level domain lookup of frame matching.
-     * Top-level documents without a hostname stay protected, as frame matching finds no domain there.
-     *
-     * @param domains Allowlist entries.
-     *
-     * @returns Document exclusion.
-     */
-    private static invertedAllowlistExclusion(domains: readonly string[]): PreparedCondition {
-        const hosts: string[] = [];
-        const parents: string[] = [];
-        for (const domain of domains) {
-            if (domain.startsWith('*.')) {
-                parents.push(domain.slice(2));
-            } else {
-                hosts.push(domain);
-            }
+    private static invertedAllowlistExclusion(match: InvertedAllowlistMatch): PreparedCondition | undefined {
+        if (match.all) {
+            return undefined;
         }
+
         return {
             type: CanvasConditionType.Not,
-            operand: CanvasPolicyCompiler.hostCondition({ hosts, parents }),
+            operand: CanvasPolicyCompiler.hostCondition({
+                hosts: match.hosts,
+                domains: match.domains,
+                patterns: match.patterns,
+            }),
         };
     }
 
     /**
      * Combines lookups into a single predicate evaluated against the top document's hostname.
      *
-     * @param lookups Hosts, domains, parent domains and hostname regular expression sources.
+     * @param lookups Hosts, domains and hostname regular expression sources.
      * @param lookups.hosts Hosts matched as written or with a `www.` prefix.
      * @param lookups.domains Domains matched together with their subdomains.
-     * @param lookups.parents Domains whose subdomains one level below match after stripping `www.`.
      * @param lookups.patterns Regular expression sources of wildcard entries.
      *
      * @returns Host predicate with deterministic, deduplicated lookups.
@@ -302,7 +275,6 @@ export class CanvasPolicyCompiler {
     private static hostCondition(lookups: {
         hosts?: readonly string[];
         domains?: readonly string[];
-        parents?: readonly string[];
         patterns?: readonly string[];
     }): HostCondition {
         const unique = (values: readonly string[] = []): string[] => [...new Set(values)].sort();
@@ -315,7 +287,6 @@ export class CanvasPolicyCompiler {
             type: CanvasConditionType.Host,
             hosts,
             domains,
-            parents: unique(lookups.parents),
         };
         return patterns.length > 0
             ? { ...condition, pattern: `^(?:${patterns.map((source) => `(?:${source})`).join('|')})$` }

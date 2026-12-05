@@ -14,6 +14,7 @@ import { CosmeticResult, type ScriptletData } from '@adguard/tsurlfilter';
 import { MAIN_FRAME_ID } from '../../../../src/lib/common/constants';
 import { MESSAGE_HANDLER_NAME, MessageType } from '../../../../src/lib/common/message-constants';
 import { MessagesApi } from '../../../../src/lib/mv3/background/messages-api';
+import { computeRuleHashCached } from '../../../../src/lib/mv3/background/preregistered-scripts/hasher';
 import { MAX_URL_LENGTH, RequestEvents } from '../../../../src/lib/mv3/background/request/events/request-events';
 import {
     removeParamInjectionService,
@@ -30,6 +31,8 @@ const { appContextMock, engineApiMock } = vi.hoisted(() => ({
         isAppStarted: true,
         startTimeMs: 1,
         cosmeticsInjectedOnStartup: false,
+        preregisteredScriptRules: undefined as Map<string, Set<string>> | undefined,
+        preregisteredScriptRulesAtBoot: undefined as Map<string, Set<string>> | undefined,
         configuration: {
             settings: {
                 collectStats: false,
@@ -99,6 +102,7 @@ const scriptletData: ScriptletData = {
  */
 const createPreparedCosmeticResult = (): PreparedCosmeticResultMV3 => ({
     cssText: CSS_TEXT,
+    extCssRules: null,
     areHitsStatsCollected: false,
     localRules: {
         scriptTexts: [],
@@ -257,6 +261,32 @@ const startContentScript = async (
     } as any);
 };
 
+/**
+ * Registers a content script that runs the scriptlet of the page. The
+ * registration is made after the background has started, so documents loaded
+ * before that have not got it.
+ */
+const registerScriptletAfterBackgroundStart = async (): Promise<void> => {
+    const rule = createCosmeticRule("example.org#%#//scriptlet('log')", 1);
+
+    const frameContext = tabsApi.getFrameContext(TAB_ID, MAIN_FRAME_ID);
+    frameContext!.preparedCosmeticResult!.localRules.rawRules = [rule];
+
+    appContextMock.preregisteredScriptRules = new Map([
+        ['example.org', new Set([await computeRuleHashCached(rule)])],
+    ]);
+    appContextMock.preregisteredScriptRulesAtBoot = new Map();
+};
+
+/**
+ * Lets the injections that have been started finish.
+ */
+const waitForInjections = async (): Promise<void> => {
+    await new Promise((resolve) => {
+        setTimeout(resolve);
+    });
+};
+
 const frameTarget = { tabId: TAB_ID, frameIds: [MAIN_FRAME_ID] };
 const firstDocumentTarget = { tabId: TAB_ID, documentIds: [FIRST_DOCUMENT_ID] };
 const secondDocumentTarget = { tabId: TAB_ID, documentIds: [SECOND_DOCUMENT_ID] };
@@ -271,12 +301,14 @@ const getCssTargets = (): unknown[] => {
 };
 
 /**
- * Returns the targets of all scripts executed so far.
+ * Returns the targets of all scriptlets executed so far.
  *
  * @returns Injection targets in the order of execution.
  */
 const getScriptTargets = (): unknown[] => {
-    return vi.mocked(chrome.scripting.executeScript).mock.calls.map(([injection]) => injection.target);
+    return vi.mocked(chrome.scripting.executeScript).mock.calls
+        .filter(([injection]) => 'func' in injection && injection.func === scriptletData.func)
+        .map(([injection]) => injection.target);
 };
 
 describe('Cosmetic rules injection on document commit', () => {
@@ -286,10 +318,13 @@ describe('Cosmetic rules injection on document commit', () => {
 
     beforeEach(() => {
         vi.mocked(chrome.scripting.insertCSS).mockReset();
-        vi.mocked(chrome.scripting.executeScript).mockReset();
+        // The result is the one the function that disposes ExtendedCss returns.
+        vi.mocked(chrome.scripting.executeScript).mockReset().mockResolvedValue([{ result: true }] as any);
         vi.mocked(removeParamInjectionService.injectRemoveParam).mockReset();
         engineApiMock.matchCosmetic.mockReturnValue(new CosmeticResult());
         appContextMock.cosmeticsInjectedOnStartup = false;
+        appContextMock.preregisteredScriptRules = undefined;
+        appContextMock.preregisteredScriptRulesAtBoot = undefined;
 
         WebRequestApi.start();
     });
@@ -299,15 +334,17 @@ describe('Cosmetic rules injection on document commit', () => {
         tabsApi.context.clear();
     });
 
-    it('injects into the frame when the browser reports the commit', async () => {
+    it('injects when the browser reports the commit', async () => {
         startNavigation(PAGE_URL);
 
         reportCommit(FIRST_DOCUMENT_ID);
 
+        // The stylesheet goes into the committed document, and the scripts
+        // into the document the frame shows, which is the committed one.
         expect(chrome.scripting.insertCSS).toHaveBeenCalledWith({
             css: CSS_TEXT,
             origin: 'USER',
-            target: frameTarget,
+            target: firstDocumentTarget,
         });
         await vi.waitFor(() => expect(getScriptTargets()).toEqual([frameTarget]));
         expect(removeParamInjectionService.injectRemoveParam).toHaveBeenCalledWith(TAB_ID, MAIN_FRAME_ID, PAGE_URL);
@@ -320,7 +357,7 @@ describe('Cosmetic rules injection on document commit', () => {
         await startContentScript(FIRST_DOCUMENT_ID);
 
         await vi.waitFor(() => expect(getScriptTargets()).toEqual([frameTarget]));
-        expect(getCssTargets()).toEqual([frameTarget]);
+        expect(getCssTargets()).toEqual([firstDocumentTarget]);
         expect(removeParamInjectionService.injectRemoveParam).toHaveBeenCalledTimes(1);
     });
 
@@ -434,7 +471,7 @@ describe('Cosmetic rules injection on document commit', () => {
         // The commit of the next document is still handled.
         reportCommit(SECOND_DOCUMENT_ID, OTHER_PAGE_URL);
 
-        expect(getCssTargets()).toEqual([frameTarget]);
+        expect(getCssTargets()).toEqual([secondDocumentTarget]);
     });
 
     it('does not inject into a frame that has no context', async () => {
@@ -469,6 +506,31 @@ describe('Cosmetic rules injection on document commit', () => {
         expect(removeParamInjectionService.injectRemoveParam).not.toHaveBeenCalled();
     });
 
+    it('does not inject a script that a registered content script has run in the document', async () => {
+        startNavigation(PAGE_URL);
+        // The background has seen the navigation request of the document, so
+        // the document has been loaded with the current registrations.
+        tabsApi.updateFrameContext(TAB_ID, MAIN_FRAME_ID, { requestId: NAVIGATION_REQUEST_ID });
+        await registerScriptletAfterBackgroundStart();
+
+        await startContentScript(FIRST_DOCUMENT_ID);
+
+        await vi.waitFor(() => expect(getCssTargets()).toEqual([firstDocumentTarget]));
+        await waitForInjections();
+        expect(getScriptTargets()).toEqual([]);
+    });
+
+    it('injects a script registered after the load of a document the background has seen no request of', async () => {
+        // The document was loaded before the background started: its frame
+        // context comes from the open tabs, not from a navigation request.
+        startNavigation(PAGE_URL);
+        await registerScriptletAfterBackgroundStart();
+
+        await startContentScript(FIRST_DOCUMENT_ID);
+
+        await vi.waitFor(() => expect(getScriptTargets()).toEqual([firstDocumentTarget]));
+    });
+
     it('injects on the reported commit of a document that was skipped on startup', async () => {
         const cosmeticResult = new CosmeticResult();
         cosmeticResult.CSS.append(createCosmeticRule('example.org#$#h1 { color: red !important; }', 1));
@@ -492,6 +554,6 @@ describe('Cosmetic rules injection on document commit', () => {
         // its commit is reported after the open tabs have been processed.
         reportCommit(FIRST_DOCUMENT_ID);
 
-        expect(getCssTargets()).toEqual([frameTarget]);
+        expect(getCssTargets()).toEqual([firstDocumentTarget]);
     });
 });
