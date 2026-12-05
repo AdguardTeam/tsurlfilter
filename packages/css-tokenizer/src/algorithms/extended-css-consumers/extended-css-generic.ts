@@ -669,13 +669,47 @@ const isSelectorStart = (
 };
 
 /**
+ * Checks whether the colon at the given index starts a pseudo-class function.
+ *
+ * A colon that is followed by an identifier and an opening parenthesis starts a later
+ * pseudo-class, e.g. the `:has-text(` in
+ * `div:contains(foo:'bar):has-text(x ' ')`. A colon in plain value text, e.g. the `:`
+ * in `:matches-css(a: "x):b")`, is not followed by an opening parenthesis and does not
+ * count.
+ *
+ * @param context Reference to the tokenizer context instance.
+ * @param index Index of the colon relative to the argument start.
+ * @param limit End of the source range to scan, relative to the argument start.
+ *
+ * @returns `true` if a pseudo-class function starts at the colon, `false` otherwise.
+ */
+const isPseudoClassFunctionStart = (
+    context: TokenizerContext,
+    index: number,
+    limit: number,
+): boolean => {
+    if (!isIdentCodePoint(context.getRelativeCode(index + 1))) {
+        return false;
+    }
+
+    let nameEnd = index + 1;
+    while (nameEnd < limit && isIdentCodePoint(context.getRelativeCode(nameEnd))) {
+        nameEnd += 1;
+    }
+
+    return context.getRelativeCode(nameEnd) === CodePoint.LeftParenthesis
+        && isPseudoClassFunctionOpening(context, nameEnd);
+};
+
+/**
  * Checks whether a later selector list or declaration block follows the right
  * parenthesis at the given index.
  *
- * Only a comma that starts a later selector and an opening curly bracket that starts a
- * declaration block are reliable boundaries. A right parenthesis followed by an
- * exclamation mark, a semicolon, a right curly bracket, another right parenthesis or
- * the end of the source can also be value content inside a quoted value, e.g.
+ * Only a comma that starts a later selector, a colon that starts a later pseudo-class
+ * function and an opening curly bracket that starts a declaration block are reliable
+ * boundaries. A right parenthesis followed by an exclamation mark, a semicolon, a right
+ * curly bracket, another right parenthesis or the end of the source can also be value
+ * content inside a quoted value, e.g.
  * `:matches-css(content: "a) !important")`, so these tokens do not count.
  *
  * @param context Reference to the tokenizer context instance.
@@ -712,6 +746,10 @@ const hasBoundaryAfterParenthesis = (
         }
 
         return isSelectorStart(context, nextIndex, end, limit);
+    }
+
+    if (next === CodePoint.Colon) {
+        return isPseudoClassFunctionStart(context, nextIndex, limit);
     }
 
     return false;

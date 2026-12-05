@@ -459,6 +459,12 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             actual: "div:contains(foo:'bar):has-text(/[']/)",
             expectedArgument: "foo:'bar",
         },
+        {
+            // an unclosed quote must not extend the argument into a following
+            // pseudo-class function whose argument contains a quote
+            actual: "div:contains(foo:'bar):has-text(x ' ')",
+            expectedArgument: "foo:'bar",
+        },
     ])("should close the $actual pseudo-class after '$expectedArgument'", ({ actual, expectedArgument }) => {
         expect(collectFunctionArguments(actual)[0]).toBe(expectedArgument);
     });
@@ -530,6 +536,12 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
             expected: ["foo:'bar", "/[']/"],
         },
         {
+            // an unclosed quote must not extend the argument into a following
+            // pseudo-class function whose argument contains a quote
+            actual: "div:contains(foo:'bar):has-text(x ' ')",
+            expected: ["foo:'bar", "x ' '"],
+        },
+        {
             // an unclosed quote in plain text must not pair with an apostrophe
             // in the following pseudo-class
             actual: "div:contains(a:'b), div:contains(it's)",
@@ -554,5 +566,20 @@ describe('Extended CSS pseudo-class argument boundaries', () => {
         },
     ])("should tokenize '$actual' as separate pseudo-classes", ({ actual, expected }) => {
         expect(collectFunctionArguments(actual)).toEqual(expected);
+    });
+
+    test('should keep an unclosed quote across a semicolon', () => {
+        // A semicolon does not separate selectors, so an unclosed quote pairs with
+        // the quote of a following pseudo-class. This is the accepted trade-off that
+        // keeps `:matches-css(content: "a);")` whole.
+        const actual = "div:contains(a:'b); div:contains(x ' ')";
+
+        expect(collectFunctionArguments(actual)).toEqual(["a:'b); div:contains(x ' '"]);
+
+        const types: TokenType[] = [];
+        tokenizeExtended(actual, (type) => types.push(type));
+
+        expect(types).not.toContain(TokenType.Semicolon);
+        expect(types.filter((type) => type === TokenType.Function)).toHaveLength(1);
     });
 });

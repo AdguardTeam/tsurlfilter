@@ -1997,6 +1997,15 @@ describe('CssSelectorListParser', () => {
                 ],
             },
             {
+                // an unclosed quote must not extend the argument into a following
+                // pseudo-class function whose argument contains a quote
+                actual: "div:contains(foo:'bar):has-text(x ' ')",
+                expected: [
+                    { name: 'contains', argument: "foo:'bar" },
+                    { name: 'has-text', argument: "x ' '" },
+                ],
+            },
+            {
                 // an unclosed quote in plain text must not pair with an apostrophe
                 // in the following pseudo-class
                 actual: "div:contains(foo:'bar):contains(it's)",
