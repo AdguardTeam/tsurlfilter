@@ -51,6 +51,11 @@ describe('String utils', () => {
         expect(StringUtils.findUnescapedNonStringNonRegexChar('\'aa\\a\' "aaa" /aaa/ /a/', 'a')).toEqual(-1);
         expect(StringUtils.findUnescapedNonStringNonRegexChar('\'aa\\a\' "a\'aa" /a\'a\'a/ /a/', 'a')).toEqual(-1);
         expect(StringUtils.findUnescapedNonStringNonRegexChar(EMPTY, 'a')).toEqual(-1);
+
+        // An even run of escape characters does not escape the character.
+        expect(StringUtils.findUnescapedNonStringNonRegexChar(String.raw`/a/\\,b`, ',')).toEqual(5);
+        // An odd run escapes the character.
+        expect(StringUtils.findUnescapedNonStringNonRegexChar(String.raw`/a/\,b`, ',')).toEqual(-1);
     });
 
     test('findNextUnquotedUnescapedCharacter', () => {

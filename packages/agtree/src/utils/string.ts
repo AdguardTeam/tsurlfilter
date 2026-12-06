@@ -209,7 +209,8 @@ export class StringUtils {
     /**
      * Finds the next occurrence of a character that:
      * - isn't part of any string literal ('literal' or "literal")
-     * - isn't part of any RegExp expression (/regexp/).
+     * - isn't part of any RegExp expression (/regexp/)
+     * - isn't escaped, i.e. not preceded by an odd run of escape characters.
      *
      * @param pattern Source pattern.
      * @param searchedCharacter Searched character.
@@ -225,14 +226,18 @@ export class StringUtils {
                 (pattern[i] === SINGLE_QUOTE_MARKER
                     || pattern[i] === DOUBLE_QUOTE_MARKER
                     || pattern[i] === REGEX_MARKER)
-                && pattern[i - 1] !== ESCAPE_CHARACTER
+                && !StringUtils.isEscaped(pattern, i)
             ) {
                 if (open === pattern[i]) {
                     open = null;
                 } else if (open === null) {
                     open = pattern[i];
                 }
-            } else if (open === null && pattern[i] === searchedCharacter && pattern[i - 1] !== ESCAPE_CHARACTER) {
+            } else if (
+                open === null
+                && pattern[i] === searchedCharacter
+                && !StringUtils.isEscaped(pattern, i)
+            ) {
                 return i;
             }
         }

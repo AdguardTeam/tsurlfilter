@@ -120,6 +120,16 @@ describe('NetworkRule constructor', () => {
         expect(rule.getReason()).toBe('Path\\');
     });
 
+    it('keeps modifiers after a $reason that starts with a slash and ends with a backslash', () => {
+        const rule = createNetworkRule(
+            String.raw`||example.org^$document,reason=/foo/\\,domain=example.org`,
+            0,
+        );
+
+        expect(rule.getPermittedDomains()).toEqual(['example.org']);
+        expect(rule.getReason()).toBe('/foo/\\');
+    });
+
     it('keeps $reason passive', () => {
         const withoutReason = createNetworkRule('||example.org^$document', 0);
         const withReason = createNetworkRule('||example.org^$document,reason=Tracker', 0);

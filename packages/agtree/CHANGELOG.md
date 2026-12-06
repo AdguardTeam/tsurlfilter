@@ -35,8 +35,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
-- A modifier value that ends with a backslash, e.g. `$reason=Path\\`, no
-  longer takes the following modifiers into the value.
+- A modifier value that ends with a backslash, e.g. `$reason=Path\\` or
+  `$reason=/foo/\\`, no longer takes the following modifiers into the value.
 - HTML filtering rules can now contain a right parenthesis or the other
   quote character inside a single-quoted `:xpath()` literal, e.g.
   `##^div:xpath(//div[contains(text(),')')])` and

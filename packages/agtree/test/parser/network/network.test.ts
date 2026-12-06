@@ -989,6 +989,25 @@ describe('NetworkRuleParser', () => {
             expect(NetworkRuleGenerator.generate(rule)).toBe(raw);
         });
 
+        test('parses a regexp-like value ending with an escaped backslash', () => {
+            const raw = String.raw`||example.com^$document,reason=/foo/\\,domain=example.org`;
+            const rule = NetworkRuleParser.parse(raw);
+            const modifiers = rule.modifiers?.children ?? [];
+
+            expect(modifiers).toHaveLength(3);
+            expect(modifiers[1]).toMatchObject({
+                type: 'Modifier',
+                name: { type: 'Value', value: 'reason' },
+                value: { type: 'Value', value: String.raw`/foo/\\` },
+            });
+            expect(modifiers[2]).toMatchObject({
+                type: 'Modifier',
+                name: { type: 'Value', value: 'domain' },
+                value: { type: 'Value', value: 'example.org' },
+            });
+            expect(NetworkRuleGenerator.generate(rule)).toBe(raw);
+        });
+
         test('rejects an unclosed quoted value', () => {
             expect(() => NetworkRuleParser.parse('||example.com^$document,reason="oops,domain=example.org'))
                 .toThrowError('Unclosed quoted value in modifier list');
