@@ -1278,6 +1278,54 @@ describe('MatchingResult constructor handling removeparam rules', () => {
         expect(result.basicRule).toBeNull();
         expect(result.getRemoveParamRules()).toEqual([]);
     });
+
+    it('keeps an important removeparam rule that outranks a document allowlist', () => {
+        const ruleTexts = [
+            '||example.org^$important,removeparam=p1',
+            '@@||example.org^$document',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveParamRules()).toHaveLength(1);
+        expect(result.getRemoveParamRules()[0]).toMatchNetworkRule(createNetworkRule(ruleTexts[0], 0));
+    });
+
+    it('keeps an important removeparam rule that outranks a document allowlist passed as the source rule', () => {
+        const importantRule = '||example.org^$important,removeparam=p1';
+
+        const result = new MatchingResult(
+            [createNetworkRule(importantRule, 0)],
+            createNetworkRule('@@||example.org^$document', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getRemoveParamRules()).toHaveLength(1);
+        expect(result.getRemoveParamRules()[0]).toMatchNetworkRule(createNetworkRule(importantRule, 0));
+    });
+
+    it('returns no rules if an important document allowlist rule outranks an important removeparam rule', () => {
+        const ruleTexts = [
+            '||example.org^$important,removeparam=p1',
+            '@@||example.org^$document,important',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
+
+    it('returns no rules if an important document allowlist rule is the source rule', () => {
+        const result = new MatchingResult(
+            [createNetworkRule('||example.org^$important,removeparam=p1', 0)],
+            createNetworkRule('@@||example.org^$document,important', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
 });
 
 describe('MatchingResult constructor handling removeheader rules', () => {
@@ -1339,6 +1387,54 @@ describe('MatchingResult constructor handling removeheader rules', () => {
             createNetworkRule('@@||example.org^$document', 0),
         );
 
+        expect(result.getRemoveHeaderRules()).toEqual([]);
+    });
+
+    it('keeps an important removeheader rule that outranks a document allowlist', () => {
+        const ruleTexts = [
+            '||example.org^$important,removeheader=h2',
+            '@@||example.org^$document',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveHeaderRules()).toHaveLength(1);
+        expect(result.getRemoveHeaderRules()[0]).toMatchNetworkRule(createNetworkRule(ruleTexts[0], 0));
+    });
+
+    it('keeps an important removeheader rule that outranks a document allowlist passed as the source rule', () => {
+        const importantRule = '||example.org^$important,removeheader=h2';
+
+        const result = new MatchingResult(
+            [createNetworkRule(importantRule, 0)],
+            createNetworkRule('@@||example.org^$document', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getRemoveHeaderRules()).toHaveLength(1);
+        expect(result.getRemoveHeaderRules()[0]).toMatchNetworkRule(createNetworkRule(importantRule, 0));
+    });
+
+    it('returns no rules if an important document allowlist rule outranks an important removeheader rule', () => {
+        const ruleTexts = [
+            '||example.org^$important,removeheader=h2',
+            '@@||example.org^$document,important',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveHeaderRules()).toEqual([]);
+    });
+
+    it('returns no rules if an important document allowlist rule is the source rule', () => {
+        const result = new MatchingResult(
+            [createNetworkRule('||example.org^$important,removeheader=h2', 0)],
+            createNetworkRule('@@||example.org^$document,important', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
         expect(result.getRemoveHeaderRules()).toEqual([]);
     });
 

@@ -802,34 +802,47 @@ export class MatchingResult {
 
     /**
      * Checks if the rule is an allowlist rule with `$urlblock`, which disables
-     * filtering for the whole document.
+     * network filtering for the whole document while cosmetic filtering stays
+     * on.
      *
      * @param rule Rule to check.
      *
-     * @returns True if the rule disables filtering for the whole document.
+     * @returns True if the rule disables network filtering for the whole document.
      */
-    private static isUrlblockAllowlistRule(rule: NetworkRule | null): boolean {
+    private static isUrlblockAllowlistRule(rule: NetworkRule | null): rule is NetworkRule {
         return !!rule
             && rule.isAllowlist()
             && rule.isOptionEnabled(NetworkRuleOption.Urlblock);
     }
 
     /**
-     * Checks if a document-wide allowlist rule disables filtering for the
-     * request. The rule can be either the basic rule or the document rule, for
-     * example when it is passed as a frame rule.
+     * Removes the rules that a document-wide allowlist rule outranks. The
+     * allowlist can be either the basic rule or the document rule, for example
+     * when it is passed as a frame rule. A rule with `$important` that outranks
+     * the allowlist still applies.
      *
+     * @param rules Rules to filter.
      * @param basicRule Basic rule of the matching result.
      * @param documentRule Document rule of the matching result.
      *
-     * @returns True if a document-wide allowlist rule disables filtering.
+     * @returns Rules that are not outranked by a document-wide allowlist rule.
      */
-    private static isDocumentAllowlisted(
+    private static excludeOutrankedByDocumentAllowlist(
+        rules: NetworkRule[],
         basicRule: NetworkRule | null,
         documentRule: NetworkRule | null,
-    ): boolean {
-        return MatchingResult.isUrlblockAllowlistRule(basicRule)
-            || MatchingResult.isUrlblockAllowlistRule(documentRule);
+    ): NetworkRule[] {
+        const allowlistRules = [basicRule, documentRule].filter(
+            MatchingResult.isUrlblockAllowlistRule,
+        );
+
+        if (allowlistRules.length === 0) {
+            return rules;
+        }
+
+        return rules.filter((rule) => !allowlistRules.some(
+            (allowlistRule) => allowlistRule.isHigherPriority(rule),
+        ));
     }
 
     /**
@@ -842,12 +855,12 @@ export class MatchingResult {
             return [];
         }
 
-        if (MatchingResult.isDocumentAllowlisted(this.basicRule, this.documentRule)) {
-            return [];
-        }
-
         return MatchingResult.filterAdvancedModifierRules(
-            this.removeParamRules,
+            MatchingResult.excludeOutrankedByDocumentAllowlist(
+                this.removeParamRules,
+                this.basicRule,
+                this.documentRule,
+            ),
             // eslint-disable-next-line arrow-body-style
             (rule) => ((x): boolean => {
                 return x.isHigherPriority(rule) && x.getAdvancedModifierValue() === rule.getAdvancedModifierValue();
@@ -865,12 +878,12 @@ export class MatchingResult {
             return [];
         }
 
-        if (MatchingResult.isDocumentAllowlisted(this.basicRule, this.documentRule)) {
-            return [];
-        }
-
         return MatchingResult.filterAdvancedModifierRules(
-            this.removeHeaderRules,
+            MatchingResult.excludeOutrankedByDocumentAllowlist(
+                this.removeHeaderRules,
+                this.basicRule,
+                this.documentRule,
+            ),
             (rule) => ((x): boolean => x.getAdvancedModifierValue() === rule.getAdvancedModifierValue()),
         );
     }
