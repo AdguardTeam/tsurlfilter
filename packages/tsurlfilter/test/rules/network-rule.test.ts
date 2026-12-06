@@ -171,6 +171,15 @@ describe('NetworkRule constructor', () => {
         );
     });
 
+    it('keeps a pipe-separated quoted $extension value together', () => {
+        const rule = createNetworkRule(
+            "@@||example.com^$extension='AdGuard Assistant'|'AdGuard Popup Blocker'",
+            0,
+        );
+
+        expect(rule.isOptionEnabled(NetworkRuleOption.Extension)).toBe(true);
+    });
+
     it('rejects an empty $reason value', () => {
         expect(() => createNetworkRule('||example.org^$document,reason=', 0)).toThrow(
             new AdblockSyntaxError('Modifier value cannot be empty', 24, 31),
