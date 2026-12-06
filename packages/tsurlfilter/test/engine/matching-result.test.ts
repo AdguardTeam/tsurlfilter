@@ -1326,6 +1326,18 @@ describe('MatchingResult constructor handling removeparam rules', () => {
         expect(result.basicRule).toBeNull();
         expect(result.getRemoveParamRules()).toEqual([]);
     });
+
+    it('keeps removeparam rules under an allowlist rule without $urlblock', () => {
+        const ruleTexts = [
+            '||example.org^$removeparam=p1',
+            '@@||example.org^$content',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveParamRules()).toHaveLength(1);
+    });
 });
 
 describe('MatchingResult constructor handling removeheader rules', () => {
