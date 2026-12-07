@@ -87,13 +87,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (via [@adguard/tsurlfilter]).
 - Elements removed by an Extended CSS rule with `:remove()` or `remove: true`
   are no longer restored to the page by CSS hit statistics.
-- `CssHitsCounter` applies its documented `elementToString` default (`true`)
-  when the option is omitted or `undefined`.
 - CSS hit statistics no longer change the selected value of a `<select>` when a
-  page rebuilds its options
-  ([#3684](https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684)).
+  page rebuilds its options [AdguardBrowserExtension#3684].
 
 ### Security
+
+[AdguardBrowserExtension#3684]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684
 
 ## [7.0.1] - 2026-11-17
 
