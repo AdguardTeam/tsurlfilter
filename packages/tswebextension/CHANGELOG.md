@@ -82,6 +82,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
   (via [@adguard/tsurlfilter]).
+- Elements removed by an Extended CSS rule with `:remove()` or `remove: true`
+  are no longer restored to the page by CSS hit statistics.
+- `CssHitsCounter` applies its documented `elementToString` default (`true`)
+  when the option is omitted or `undefined`.
 
 ### Security
 
@@ -169,12 +173,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The declarative filtering log listener is restarted when any step of
   `configure()` fails after it was stopped, so the log does not stay silent
   until the next successful `configure()`.
-- Filtering log now records CSS hits for elements that pages add and remove
-  while the page is loading, e.g. anti-adblock bait elements created by a
-  script in `<head>`.
-- `CssHitsCounter` now applies its documented `elementToString` default
-  (`true`) when the option is omitted or `undefined`; previously an options
-  object without this property disabled element stringification.
+
 - In MV3, `$domain` did not match the target hostname of a document request.
   A document request started by the browser (new tab page, address bar,
   bookmark, reload) has no initiator, so a rule such as
