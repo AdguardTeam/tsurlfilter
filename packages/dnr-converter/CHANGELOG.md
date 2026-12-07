@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `$to` rule with a negated list no longer sets `requestDomains` from the
+  permitted list, so the converted rule covers every host except the negated
+  ones, as in MV2.
 - `regexValidatorNode` and the `convert` CLI command free every regexp they
   validate, so a Node.js process that converts many filters no longer runs out
   of memory.

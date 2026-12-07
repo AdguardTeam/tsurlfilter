@@ -1446,6 +1446,38 @@ describe('RuleConverter', () => {
             expect(condition.requestDomains).toEqual(['example.com']);
         });
 
+        it('does not set requestDomains when restricted to domains are present', () => {
+            const rule = createRuleMock({
+                permittedToDomains: ['evil.com'],
+                restrictedToDomains: ['sub.one.evil.com'],
+            });
+            const condition = RegularRuleConverter.getCondition(rule);
+            expect(condition.requestDomains).toBeUndefined();
+            expect(condition.excludedRequestDomains).toEqual(['sub.one.evil.com']);
+        });
+
+        it('bases the skipped requestDomains on the source restricted to domains', () => {
+            // A restricted list that DNR cannot represent still suppresses
+            // `requestDomains`; `checkRuleApplication` reports the loss.
+            const rule = createRuleMock({
+                permittedToDomains: ['example.com'],
+                restrictedToDomains: ['/foo/'],
+            });
+            const condition = RegularRuleConverter.getCondition(rule);
+            expect(condition.requestDomains).toBeUndefined();
+            expect(condition.excludedRequestDomains).toBeUndefined();
+        });
+
+        it('does not set requestDomains for an unrepresentable permitted list beside a restricted one', () => {
+            const rule = createRuleMock({
+                permittedToDomains: ['foo*'],
+                restrictedToDomains: ['example.com'],
+            });
+            const condition = RegularRuleConverter.getCondition(rule);
+            expect(condition.requestDomains).toBeUndefined();
+            expect(condition.excludedRequestDomains).toEqual(['example.com']);
+        });
+
         it('correctly specifies excludedRequestDomains if both (deny allow and restricted to) or only provided', () => {
             const networkRule1 = createRuleMock({
                 denyAllowDomains: ['example1.com'],
