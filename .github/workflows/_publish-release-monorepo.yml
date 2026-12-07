@@ -108,6 +108,10 @@ jobs:
     # would block a re-release of the version (git-tag uses force: false).
     if: ${{ !cancelled() && !inputs.dry_run && (needs.publish.result == 'success' || needs.publish-ak.result == 'success') }}
     uses: AdGuardSoftwareLimited/actions/.github/workflows/git-tag.yml@master
+    # git-tag.yml declares `contents: write`; a reusable workflow cannot request
+    # a permission the caller withholds, so the calling job must grant it.
+    permissions:
+      contents: write
     with:
       team: ${{ inputs.team }}
       tag: ${{ needs.parse.outputs.tag }}
