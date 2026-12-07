@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
+- The filtering log no longer records CSS hits for elements that a page adds
+  and removes while loading, e.g. anti-adblock baits created by a script in
+  `<head>`.
 
 ### Deprecated
 
@@ -86,6 +89,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are no longer restored to the page by CSS hit statistics.
 - `CssHitsCounter` applies its documented `elementToString` default (`true`)
   when the option is omitted or `undefined`.
+- CSS hit statistics no longer change the selected value of a `<select>` when a
+  page rebuilds its options
+  ([#3684](https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684)).
 
 ### Security
 
@@ -173,7 +179,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The declarative filtering log listener is restarted when any step of
   `configure()` fails after it was stopped, so the log does not stay silent
   until the next successful `configure()`.
-
+- Filtering log now records CSS hits for elements that pages add and remove
+  while the page is loading, e.g. anti-adblock bait elements created by a
+  script in `<head>`.
+- `CssHitsCounter` now applies its documented `elementToString` default
+  (`true`) when the option is omitted or `undefined`; previously an options
+  object without this property disabled element stringification.
 - In MV3, `$domain` did not match the target hostname of a document request.
   A document request started by the browser (new tab page, address bar,
   bookmark, reload) has no initiator, so a rule such as
