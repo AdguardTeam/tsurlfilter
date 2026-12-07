@@ -12,6 +12,7 @@ import { RemoveParamModifier } from '@adguard/tsurlfilter';
 import { MAIN_FRAME_ID } from '../../../../../src/lib/common/constants';
 import { patchHistoryForRemoveParam } from '../../../../../src/lib/common/content-script/remove-param-main-world';
 import { defaultFilteringLog } from '../../../../../src/lib/common/filtering-log';
+import { logger } from '../../../../../src/lib/common/utils/logger';
 import { getRemoveParamDescriptors } from '../../../../../src/lib/common/utils/remove-param-rules';
 import { ScriptingApi } from '../../../../../src/lib/mv3/background/scripting-api';
 import {
@@ -31,7 +32,9 @@ vi.mock('../../../../../src/lib/mv3/background/engine-api', () => ({
 
 vi.mock('../../../../../src/lib/mv3/background/scripting-api', () => ({
     ScriptingApi: {
-        executeScriptFunc: vi.fn().mockResolvedValue(undefined),
+        executeScriptFunc: vi.fn().mockResolvedValue([
+            { frameId: MAIN_FRAME_ID, documentId: 'test-document', result: true },
+        ]),
     },
 }));
 
@@ -65,14 +68,65 @@ vi.mock('../../../../../src/lib/common/utils/url', () => ({
 }));
 
 describe('RemoveParamInjectionService (MV3)', () => {
+    let errorSpy: ReturnType<typeof vi.spyOn>;
+
+    /**
+     * Creates descriptors and matching rules for a `$removeparam=utm_source`
+     * rule.
+     *
+     * @returns Descriptors and rules returned by the descriptor resolver.
+     */
+    const createRemoveParamData = (): any => {
+        const modifier = new RemoveParamModifier('utm_source');
+        return {
+            descriptors: [{
+                value: 'utm_source',
+                isAllowlist: false,
+                isImportant: false,
+                filterId: 1,
+                ruleIndex: 0,
+                ruleText: '||example.com^$removeparam=utm_source',
+                advancedModifier: 'utm_source',
+            }],
+            rules: [
+                {
+                    isAllowlist: (): boolean => false,
+                    isOptionEnabled: (): boolean => false,
+                    getFilterListId: (): number => 1,
+                    getIndex: (): number => 0,
+                    getAdvancedModifier: (): any => modifier,
+                    getAdvancedModifierValue: (): string => 'utm_source',
+                },
+            ],
+        };
+    };
+
+    /**
+     * Sets up tab context and descriptor resolution for a matching rule.
+     */
+    const mockMatchingDescriptors = (): void => {
+        const data = createRemoveParamData();
+        vi.mocked(tabsApi.getTabContext).mockReturnValue({
+            info: { url: 'https://example.com/' },
+            mainFrameRule: null,
+        } as any);
+        vi.mocked(getRemoveParamDescriptors).mockReturnValue(data);
+    };
+
     beforeEach(() => {
         vi.clearAllMocks();
         // Reset instance state
         (removeParamInjectionService as any).removeParamInjections = new Map();
+        vi.mocked(ScriptingApi.executeScriptFunc).mockResolvedValue([
+            { frameId: MAIN_FRAME_ID, documentId: 'test-document', result: true },
+        ]);
+        errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
     });
 
     afterEach(() => {
         removeParamInjectionService.stop();
+        vi.useRealTimers();
+        errorSpy.mockRestore();
     });
 
     describe('start/stop', () => {
@@ -162,40 +216,11 @@ describe('RemoveParamInjectionService (MV3)', () => {
             expect(tabsApi.getTabContext).toHaveBeenCalledWith(1);
         });
 
-        it('injects scripts when descriptors are found', () => {
-            const descriptors = [
-                {
-                    value: 'utm_source',
-                    isAllowlist: false,
-                    isImportant: false,
-                    filterId: 1,
-                    ruleIndex: 0,
-                    ruleText: '||example.com^$removeparam=utm_source',
-                    advancedModifier: 'utm_source',
-                },
-            ];
+        it('stores and logs only after the patch result confirms installation', async () => {
+            const data = createRemoveParamData();
+            mockMatchingDescriptors();
 
-            const mockRules = [
-                {
-                    isAllowlist: (): boolean => false,
-                    isOptionEnabled: (): boolean => false,
-                    getFilterListId: (): number => 1,
-                    getIndex: (): number => 0,
-                    getAdvancedModifier: (): any => new RemoveParamModifier('utm_source'),
-                    getAdvancedModifierValue: (): string => 'utm_source',
-                },
-            ];
-
-            vi.mocked(tabsApi.getTabContext).mockReturnValue({
-                info: { url: 'https://example.com/' },
-                mainFrameRule: null,
-            } as any);
-            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
-                descriptors,
-                rules: mockRules as any,
-            });
-
-            removeParamInjectionService.injectRemoveParam(
+            await removeParamInjectionService.injectRemoveParam(
                 1,
                 MAIN_FRAME_ID,
                 'https://example.com/?utm_source=test',
@@ -207,7 +232,7 @@ describe('RemoveParamInjectionService (MV3)', () => {
                     tabId: 1,
                     frameId: MAIN_FRAME_ID,
                     scriptFunction: patchHistoryForRemoveParam,
-                    args: [descriptors, expect.any(String), expect.any(String)],
+                    args: [data.descriptors, expect.any(String), expect.any(String)],
                 }),
             );
 
@@ -215,6 +240,47 @@ describe('RemoveParamInjectionService (MV3)', () => {
             expect(
                 (removeParamInjectionService as any).removeParamInjections.has(1),
             ).toBe(true);
+            expect(defaultFilteringLog.publishEvent).toHaveBeenCalledOnce();
+        });
+
+        it('does nothing when executeScript rejects', async () => {
+            mockMatchingDescriptors();
+            vi.mocked(ScriptingApi.executeScriptFunc).mockRejectedValueOnce(new Error('no tab'));
+
+            await removeParamInjectionService.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+
+            expect(
+                (removeParamInjectionService as any).removeParamInjections.has(1),
+            ).toBe(false);
+            expect(defaultFilteringLog.publishEvent).not.toHaveBeenCalled();
+            expect(errorSpy).toHaveBeenCalledOnce();
+            expect(errorSpy.mock.calls[0][0]).toContain(
+                '[tsweb.RemoveParamInjectionService.executeInjection]',
+            );
+            expect(errorSpy.mock.calls[0][0]).toContain('tab 1, frame 0');
+        });
+
+        it('does nothing when the patch does not confirm installation', async () => {
+            mockMatchingDescriptors();
+            vi.mocked(ScriptingApi.executeScriptFunc).mockResolvedValueOnce([
+                { frameId: MAIN_FRAME_ID, documentId: 'test-document', result: false },
+            ]);
+
+            await removeParamInjectionService.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+
+            expect(
+                (removeParamInjectionService as any).removeParamInjections.has(1),
+            ).toBe(false);
+            expect(defaultFilteringLog.publishEvent).not.toHaveBeenCalled();
+            expect(errorSpy).toHaveBeenCalledOnce();
         });
 
         it('does not inject scripts when descriptors are null', () => {
@@ -245,6 +311,37 @@ describe('RemoveParamInjectionService (MV3)', () => {
             expect(
                 (removeParamInjectionService as any).removeParamInjections.has(42),
             ).toBe(false);
+        });
+
+        it('cancels a pending injection confirmation when a tab is closed', async () => {
+            mockMatchingDescriptors();
+            let resolveExecution: ((value: chrome.scripting.InjectionResult[]) => void) | undefined;
+            vi.mocked(ScriptingApi.executeScriptFunc).mockReturnValueOnce(
+                new Promise((resolve) => {
+                    resolveExecution = resolve;
+                }),
+            );
+
+            const injection = removeParamInjectionService.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+            expect(
+                (removeParamInjectionService as any).pendingConfirmations.size,
+            ).toBe(1);
+
+            (removeParamInjectionService as any).onTabRemoved(1);
+            resolveExecution?.([{ frameId: MAIN_FRAME_ID, documentId: 'test-document', result: true }]);
+            await injection;
+
+            expect(
+                (removeParamInjectionService as any).pendingConfirmations.size,
+            ).toBe(0);
+            expect(
+                (removeParamInjectionService as any).removeParamInjections.has(1),
+            ).toBe(false);
+            expect(defaultFilteringLog.publishEvent).not.toHaveBeenCalled();
         });
     });
 
@@ -298,6 +395,30 @@ describe('RemoveParamInjectionService (MV3)', () => {
             );
         });
 
+        it('sends descriptor updates after a confirmed injection', async () => {
+            mockMatchingDescriptors();
+
+            await removeParamInjectionService.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+
+            vi.mocked(ScriptingApi.executeScriptFunc).mockClear();
+            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
+                descriptors: [],
+                rules: [],
+            });
+
+            (removeParamInjectionService as any).onHistoryStateUpdated(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/spa-page',
+            );
+
+            expect(ScriptingApi.executeScriptFunc).toHaveBeenCalledOnce();
+        });
+
         it('skips non-main-frame history updates', () => {
             (removeParamInjectionService as any).onHistoryStateUpdated(
                 1,
@@ -311,37 +432,10 @@ describe('RemoveParamInjectionService (MV3)', () => {
     });
 
     describe('no-duplicate logging', () => {
-        it('does not log rules whose param is not present in the URL', () => {
-            const modifier = new RemoveParamModifier('utm_source');
-            const mockRules = [
-                {
-                    isAllowlist: (): boolean => false,
-                    isOptionEnabled: (): boolean => false,
-                    getFilterListId: (): number => 1,
-                    getIndex: (): number => 0,
-                    getAdvancedModifier: (): any => modifier,
-                    getAdvancedModifierValue: (): string => 'utm_source',
-                },
-            ];
+        it('does not log rules whose param is not present in the URL', async () => {
+            mockMatchingDescriptors();
 
-            vi.mocked(tabsApi.getTabContext).mockReturnValue({
-                info: { url: 'https://example.com/' },
-                mainFrameRule: null,
-            } as any);
-            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
-                descriptors: [{
-                    value: 'utm_source',
-                    isAllowlist: false,
-                    isImportant: false,
-                    filterId: 1,
-                    ruleIndex: 0,
-                    ruleText: '||example.com^$removeparam=utm_source',
-                }],
-                rules: mockRules as any,
-            });
-
-            // URL does NOT have utm_source param — rule is ineffective
-            removeParamInjectionService.injectRemoveParam(
+            await removeParamInjectionService.injectRemoveParam(
                 1,
                 MAIN_FRAME_ID,
                 'https://example.com/page?legit=1',
@@ -350,37 +444,10 @@ describe('RemoveParamInjectionService (MV3)', () => {
             expect(defaultFilteringLog.publishEvent).not.toHaveBeenCalled();
         });
 
-        it('logs rules only when their param IS present in the URL', () => {
-            const modifier = new RemoveParamModifier('utm_source');
-            const mockRules = [
-                {
-                    isAllowlist: (): boolean => false,
-                    isOptionEnabled: (): boolean => false,
-                    getFilterListId: (): number => 1,
-                    getIndex: (): number => 0,
-                    getAdvancedModifier: (): any => modifier,
-                    getAdvancedModifierValue: (): string => 'utm_source',
-                },
-            ];
+        it('logs rules only when their param IS present in the URL', async () => {
+            mockMatchingDescriptors();
 
-            vi.mocked(tabsApi.getTabContext).mockReturnValue({
-                info: { url: 'https://example.com/' },
-                mainFrameRule: null,
-            } as any);
-            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
-                descriptors: [{
-                    value: 'utm_source',
-                    isAllowlist: false,
-                    isImportant: false,
-                    filterId: 1,
-                    ruleIndex: 0,
-                    ruleText: '||example.com^$removeparam=utm_source',
-                }],
-                rules: mockRules as any,
-            });
-
-            // URL HAS utm_source param — rule is effective
-            removeParamInjectionService.injectRemoveParam(
+            await removeParamInjectionService.injectRemoveParam(
                 1,
                 MAIN_FRAME_ID,
                 'https://example.com/page?utm_source=test',

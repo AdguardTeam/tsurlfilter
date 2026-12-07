@@ -41,12 +41,14 @@ import { type RemoveParamDescriptor } from '../utils/remove-param-rules';
  * `executeInjection()` and `executeUpdate()` add to the page contains both
  * tokens, so a page script can read them and call the updater, for example
  * with an empty descriptor list.
+ *
+ * @returns `true` when the patch is installed, otherwise `false`.
  */
 export function patchHistoryForRemoveParam(
     rawDescriptors: RemoveParamDescriptor[],
     nonce: string,
     secret: string,
-): void {
+): boolean {
     /**
      * Parsed descriptor used internally.
      */
@@ -170,7 +172,7 @@ export function patchHistoryForRemoveParam(
     const replaceStateDesc = Object.getOwnPropertyDescriptor(proto, 'replaceState');
 
     if (!pushStateDesc?.value || !replaceStateDesc?.value) {
-        return;
+        return false;
     }
 
     const originalPushState: typeof window.history.pushState = pushStateDesc.value;
@@ -443,4 +445,16 @@ export function patchHistoryForRemoveParam(
         enumerable: false,
         writable: false,
     });
+
+    // Signal readiness to the isolated-world bridge. MV2 uses this handshake
+    // to confirm that the page Content-Security-Policy did not block the
+    // inline script. Keep the message type in sync with the MV2 injection
+    // service, and use only local code so the function stays serializable.
+    try {
+        window.postMessage({ type: 'adguard:removeparam:ready', nonce }, '*');
+    } catch {
+        // Ignore: MV3 confirms with the function result, MV2 fails on timeout.
+    }
+
+    return true;
 }

@@ -89,6 +89,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In MV2, a document-wide allowlist, e.g. `@@||example.org^$document`, now also
   keeps matched `$removeheader` rules from removing headers for requests on the
   allowlisted page (via [@adguard/tsurlfilter]).
+- In MV2, a page CSP that blocks the inline History API patch for
+  `$removeparam` rules is now detected: the filtering log no longer shows the
+  rule as applied, and the extension log records the failure.
 
 ### Security
 

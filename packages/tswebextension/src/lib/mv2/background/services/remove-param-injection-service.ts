@@ -16,6 +16,11 @@ import { type TabsApi } from '../tabs';
  */
 export class RemoveParamInjectionService extends AbstractRemoveParamInjectionService {
     /**
+     * Handshake message types used for the main-world injection confirmation.
+     */
+    private static readonly READY_MESSAGE_TYPE = 'adguard:removeparam:ready';
+
+    /**
      * Bound reference to {@link onTabRemoved} for listener registration.
      */
     private readonly onTabRemovedHandler: (tabId: number) => void;
@@ -26,6 +31,25 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
     private readonly onHistoryStateUpdatedHandler: (
         details: WebNavigation.OnCommittedDetailsType,
     ) => void;
+
+    /**
+     * Handles readiness messages forwarded by the isolated-world bridge.
+     *
+     * @param message Runtime message payload.
+     */
+    private readonly onRuntimeMessageHandler = (message: unknown): void => {
+        if (typeof message !== 'object' || message === null) {
+            return;
+        }
+
+        const { type, nonce } = message as { type?: unknown; nonce?: unknown };
+
+        if (type !== RemoveParamInjectionService.READY_MESSAGE_TYPE || typeof nonce !== 'string') {
+            return;
+        }
+
+        this.confirmInjection(nonce);
+    };
 
     /**
      * Creates a new RemoveParamInjectionService.
@@ -48,6 +72,7 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
     protected registerListeners(): void {
         browser.webNavigation.onHistoryStateUpdated.addListener(this.onHistoryStateUpdatedHandler);
         browser.tabs.onRemoved.addListener(this.onTabRemovedHandler);
+        browser.runtime.onMessage.addListener(this.onRuntimeMessageHandler);
     }
 
     /**
@@ -56,44 +81,82 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
     protected unregisterListeners(): void {
         browser.webNavigation.onHistoryStateUpdated.removeListener(this.onHistoryStateUpdatedHandler);
         browser.tabs.onRemoved.removeListener(this.onTabRemovedHandler);
+        browser.runtime.onMessage.removeListener(this.onRuntimeMessageHandler);
     }
 
     /**
      * @inheritdoc
-     * @note Pages with a strict Content-Security-Policy (e.g. `script-src 'none'` or
-     * `script-src 'self'` without `'unsafe-inline'`) will silently block the `<script>`
-     * element bridge. The `browser.tabs.executeScript` call itself succeeds — the
-     * isolated-world code that creates the tag runs fine — so the `.catch()` handler
-     * never fires and no error is surfaced to the extension. A missing injection may
-     * therefore produce no output and go undetected.
+     * @note A page Content-Security-Policy without `'unsafe-inline'` blocks the
+     * `<script>` element bridge, while `browser.tabs.executeScript` still
+     * resolves because the isolated-world code that creates the tag runs fine.
+     * The main-world patch therefore signals readiness with a `postMessage`
+     * event, and the bridge forwards it to the background. Without that event
+     * the injection stays unconfirmed and fails after the timeout.
      */
-    // eslint-disable-next-line class-methods-use-this
     protected executeInjection(
         tabId: number,
         frameId: number,
         descriptors: RemoveParamDescriptor[],
         nonce: string,
         secret: string,
-    ): void {
-        const json = JSON.stringify(descriptors);
+    ): Promise<boolean> {
+        const descriptorsJson = JSON.stringify(descriptors);
         const nonceJson = JSON.stringify(nonce);
         const secretJson = JSON.stringify(secret);
-        const mainWorldScript = `;(${patchHistoryForRemoveParam.toString()})(${json}, ${nonceJson}, ${secretJson});`;
+        const readyTypeJson = JSON.stringify(RemoveParamInjectionService.READY_MESSAGE_TYPE);
+        const mainWorldScript = `;(${patchHistoryForRemoveParam.toString()})(
+                ${descriptorsJson}, ${nonceJson}, ${secretJson});`;
+
+        const confirmation = this.createInjectionConfirmation(tabId, nonce);
 
         // Inject via <script> element so the code runs in the main world.
         // browser.tabs.executeScript runs in the isolated world — we need
         // the page's History.prototype, not the content script's copy.
-        // eslint-disable-next-line max-len
-        const code = `(function(){var s=document.createElement('script');s.textContent=${JSON.stringify(mainWorldScript)};(document.head||document.documentElement).appendChild(s);s.remove()})()`;
+        // The bridge listens for the readiness message from the main world
+        // and forwards it to the background, then cleans up its listener.
+        const code = `(function(){
+            var readyType = ${readyTypeJson};
+            var nonce = ${nonceJson};
+            var timeoutId;
+            function cleanup() {
+                window.removeEventListener('message', onMessage);
+                if (timeoutId !== undefined) {
+                    clearTimeout(timeoutId);
+                }
+            }
+            function onMessage(event) {
+                if (!event || !event.data || event.data.type !== readyType || event.data.nonce !== nonce) {
+                    return;
+                }
+                cleanup();
+                try {
+                    chrome.runtime.sendMessage({ type: readyType, nonce: nonce });
+                } catch (error) {
+                    // The extension context may be invalidated; ignore it here.
+                }
+            }
+            window.addEventListener('message', onMessage);
+            timeoutId = setTimeout(cleanup, ${RemoveParamInjectionService.INJECTION_CONFIRMATION_TIMEOUT_MS});
+            try {
+                var script = document.createElement('script');
+                script.textContent = ${JSON.stringify(mainWorldScript)};
+                (document.head || document.documentElement).appendChild(script);
+                script.remove();
+            } catch (error) {
+                cleanup();
+            }
+        })()`;
 
         browser.tabs.executeScript(tabId, {
             code,
             frameId,
             runAt: 'document_start',
             matchAboutBlank: true,
-        }).catch((e) => {
-            logger.error('[tsweb.RemoveParamInjectionService.executeInjection]: failed to inject removeparam script:', e);
+        }).catch((e: unknown) => {
+            this.failInjection(nonce, e);
         });
+
+        return confirmation;
     }
 
     /**

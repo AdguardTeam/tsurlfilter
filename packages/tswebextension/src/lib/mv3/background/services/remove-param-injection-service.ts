@@ -54,23 +54,38 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
 
     /**
      * @inheritdoc
+     * @note `chrome.scripting.executeScript` with `world: 'MAIN'` returns the
+     * result of the injected function, so the patch confirms installation by
+     * returning `true` from the main world.
      */
-    // eslint-disable-next-line class-methods-use-this
     protected executeInjection(
         tabId: number,
         frameId: number,
         descriptors: RemoveParamDescriptor[],
         nonce: string,
         secret: string,
-    ): void {
+    ): Promise<boolean> {
+        const confirmation = this.createInjectionConfirmation(tabId, nonce);
+
         ScriptingApi.executeScriptFunc({
             tabId,
             frameId,
             scriptFunction: patchHistoryForRemoveParam as LocalScriptFunction,
             args: [descriptors, nonce, secret],
-        }).catch((e) => {
-            logger.error('[tsweb.RemoveParamInjectionService.executeInjection]: failed to inject removeparam script:', e);
+        }).then((results) => {
+            if (results.some((result) => result.result === true)) {
+                this.confirmInjection(nonce);
+            } else {
+                this.failInjection(
+                    nonce,
+                    new Error('main-world patch did not confirm installation'),
+                );
+            }
+        }).catch((e: unknown) => {
+            this.failInjection(nonce, e);
         });
+
+        return confirmation;
     }
 
     /**
