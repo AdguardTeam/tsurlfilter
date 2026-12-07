@@ -111,11 +111,16 @@ export class MatchingResult {
     public readonly cosmeticExceptionRule: NetworkRule | null;
 
     /**
-     * PopupRule - this is a rule that specified which way should be used
-     * to blocking document request: close the tab or open dummy blocking page.
-     * We should store it separately from other blocking rules, because $popup
-     * has an intersection by use cases with $all.
+     * PopupRule - the highest priority matched $popup rule.
+     * Document-level rules (`$all`, `$popup,document`) never enter this
+     * slot, they stay in the basic rules, so a rule in this slot can
+     * block the popup only by closing its tab, never by showing a
+     * blocking page.
+     * We should store it separately from other rules, because $popup
+     * has an intersection by use cases with $all, which is stored
+     * as a basic rule.
      *
+     * @see {@link MatchingResult.getPopupRule} for the consumer contract.
      * @see {@link https://kb.adguard.com/en/general/how-to-create-your-own-ad-filters#popup-modifier}
      */
     private popupRule: NetworkRule | null;
@@ -239,6 +244,7 @@ export class MatchingResult {
                 // A single-rule slot: the highest priority rule wins, so
                 // `@@||x.com^$popup,important` beats `||x.com^$popup` regardless
                 // of the filter list order.
+                // Rules of equal priority keep the first matched one.
                 this.popupRule = MatchingResult.pickWithHigherPriority(this.popupRule, rule);
                 continue;
             }
@@ -280,7 +286,19 @@ export class MatchingResult {
     }
 
     /**
-     * Returns popup rule.
+     * Returns the popup rule.
+     *
+     * It can be either a blocking rule or an allowlist rule, so consumers
+     * must check `isAllowlist()` before closing the tab.
+     * The slot holds the highest priority matched `$popup` rule, so a
+     * plain allowlist rule loses to an `$important` blocking one.
+     * An allowlist rule here does not guarantee that the popup stays
+     * open: a document-level blocking rule (`$all`, `$popup,document`)
+     * can still close it.
+     * A blocking rule here does not guarantee that the tab closes: the
+     * popup stays open when the basic result is a document-level
+     * exception (e.g. `$document`), but an `$important` document-level
+     * blocker outprioritizes such an exception.
      *
      * @returns The popup rule or null if not found.
      */
