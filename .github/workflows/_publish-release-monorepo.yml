@@ -319,6 +319,7 @@ jobs:
     # `contents: write` — create the release
     permissions:
       contents: write
+      id-token: write
 
   notify:
     name: Notify
