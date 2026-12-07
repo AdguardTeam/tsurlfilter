@@ -3,6 +3,7 @@
  */
 
 import {
+    afterEach,
     describe,
     expect,
     it,
@@ -12,6 +13,15 @@ import {
 import { CssHitsCounter } from '../../../../src/lib';
 
 describe('CssHitsCounter', () => {
+    const originalMutationObserver = window.MutationObserver;
+
+    // A test below replaces `window.MutationObserver` with a mock. Restore the
+    // real constructor after every test, so a mock never leaks into later
+    // tests, including when an assertion fails.
+    afterEach(() => {
+        window.MutationObserver = originalMutationObserver;
+    });
+
     // Mock document
     document.body.innerHTML = `
         <p>test</p>
@@ -250,6 +260,47 @@ describe('CssHitsCounter', () => {
         } finally {
             bait.remove();
             style.remove();
+        }
+    });
+
+    it('does not restore a removed option into its select in the same task (AG-63343)', async () => {
+        const select = document.createElement('select');
+        const selected = document.createElement('option');
+        selected.textContent = 'Preset C';
+        select.appendChild(selected);
+        document.body.appendChild(select);
+
+        const onCssHitsFound = vi.fn();
+        const counter = new CssHitsCounter(onCssHitsFound);
+
+        try {
+            const placeholder = document.createElement('option');
+            placeholder.textContent = 'Loading...';
+
+            // The page adds and removes the placeholder in one task, so the
+            // observer sees it as a probe and would put it back.
+            select.appendChild(placeholder);
+            placeholder.remove();
+
+            // The spy is installed after the page's own append, so only a
+            // restore by the counter can be recorded.
+            const appendSpy = vi.spyOn(select, 'appendChild');
+
+            try {
+                await new Promise<void>((resolve) => {
+                    setTimeout(resolve, 0);
+                });
+
+                const restoredIntoSelect = appendSpy.mock.calls
+                    .some(([node]) => node === placeholder);
+                expect(restoredIntoSelect).toBe(false);
+                expect(placeholder.parentNode).toBeNull();
+            } finally {
+                appendSpy.mockRestore();
+            }
+        } finally {
+            counter.stop();
+            select.remove();
         }
     });
 

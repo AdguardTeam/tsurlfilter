@@ -470,14 +470,25 @@ export class CssHitsCounter {
     }
 
     /**
-     * Checks if tag is ignored.
+     * Checks whether re-inserting an element with the given tag changes the
+     * state of the page.
+     *
+     * A form control changes state when it enters the document: a selected
+     * `option` put back into its single-select unselects the current option,
+     * a checked radio unchecks the radio selected in its group. Baits are
+     * hidden `div`/`span` elements, so these tags are not needed for hit
+     * counting and must never be re-inserted
+     * (https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684).
      *
      * @param nodeTag Tag name to check.
      *
      * @returns True if tag is ignored.
      */
     private static isIgnoredNodeTag(nodeTag: string): boolean {
-        const ignoredTags = ['script'];
+        const ignoredTags = [
+            'script',
+            'option', 'optgroup', 'select', 'input', 'textarea',
+        ];
         return ignoredTags.includes(nodeTag.toLowerCase());
     }
 }
