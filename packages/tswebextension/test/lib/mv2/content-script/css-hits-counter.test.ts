@@ -304,6 +304,38 @@ describe('CssHitsCounter', () => {
         }
     });
 
+    it('counts a form control that stays in the page (AG-63343)', async () => {
+        const style = document.createElement('style');
+        style.textContent = [
+            'input.form-bait',
+            "{ display: none !important; --adguard-hit: 'adguard28%3B28' !important; }",
+        ].join(' ');
+        document.head.appendChild(style);
+
+        const onCssHitsFound = vi.fn();
+        const counter = new CssHitsCounter(onCssHitsFound);
+
+        const input = document.createElement('input');
+        input.className = 'form-bait';
+
+        try {
+            document.body.appendChild(input);
+
+            // The element stays in the page, so the observer counts it in
+            // place: only the re-insertion path skips form controls.
+            await new Promise<void>((resolve) => {
+                setTimeout(resolve, 0);
+            });
+
+            const flat = onCssHitsFound.mock.calls.flatMap((c) => c[0]);
+            expect(flat).toContainEqual(expect.objectContaining({ filterId: 28, ruleIndex: 28 }));
+        } finally {
+            input.remove();
+            counter.stop();
+            style.remove();
+        }
+    });
+
     it('counts --adguard-hit marker without leaking marker text (AG-265)', () => {
         // Emitter output under the new design: stylesheet carries an
         // `@property` declaration and the marker is a custom property.

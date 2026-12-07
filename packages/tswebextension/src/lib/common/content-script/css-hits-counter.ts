@@ -365,6 +365,15 @@ export class CssHitsCounter {
                             return;
                         }
 
+                        // Re-inserting a form control changes the state of the
+                        // page: a selected option unselects the current option
+                        // of its single-select, a checked radio unchecks its
+                        // group. Such a node is still counted in place when it
+                        // stays in the page.
+                        if (CssHitsCounter.isStatefulFormTag(node.tagName)) {
+                            continue;
+                        }
+
                         // Elements removed by ExtendedCss are reported by it,
                         // so they must not be put back into the page.
                         if (this.extendedCssRemovedElements.has(node)) {
@@ -470,25 +479,36 @@ export class CssHitsCounter {
     }
 
     /**
-     * Checks whether re-inserting an element with the given tag changes the
-     * state of the page.
-     *
-     * A form control changes state when it enters the document: a selected
-     * `option` put back into its single-select unselects the current option,
-     * a checked radio unchecks the radio selected in its group. Baits are
-     * hidden `div`/`span` elements, so these tags are not needed for hit
-     * counting and must never be re-inserted
-     * (https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684).
+     * Checks if tag is ignored.
      *
      * @param nodeTag Tag name to check.
      *
      * @returns True if tag is ignored.
      */
     private static isIgnoredNodeTag(nodeTag: string): boolean {
-        const ignoredTags = [
-            'script',
+        const ignoredTags = ['script'];
+        return ignoredTags.includes(nodeTag.toLowerCase());
+    }
+
+    /**
+     * Checks whether re-inserting an element with the given tag changes the
+     * state of the page.
+     *
+     * A form control changes state when it enters the document: a selected
+     * `option` put back into its single-select unselects the current option,
+     * a checked radio unchecks the radio selected in its group. These tags
+     * must not be re-inserted, but an element that stays in the page is still
+     * counted in place
+     * (https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684).
+     *
+     * @param nodeTag Tag name to check.
+     *
+     * @returns True if the tag must not be re-inserted.
+     */
+    private static isStatefulFormTag(nodeTag: string): boolean {
+        const statefulFormTags = [
             'option', 'optgroup', 'select', 'input', 'textarea',
         ];
-        return ignoredTags.includes(nodeTag.toLowerCase());
+        return statefulFormTags.includes(nodeTag.toLowerCase());
     }
 }
