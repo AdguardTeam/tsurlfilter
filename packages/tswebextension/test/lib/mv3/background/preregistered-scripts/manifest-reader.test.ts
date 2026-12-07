@@ -25,6 +25,19 @@ const VALID_MANIFEST = {
 };
 
 /**
+ * Builds a manifest body from {@link VALID_MANIFEST}: tests override only the
+ * field they exercise, and pass `undefined` to drop it.
+ *
+ * @param overrides Fields to replace.
+ *
+ * @returns Manifest body to serve.
+ */
+const makeManifest = (overrides: Record<string, unknown> = {}): unknown => ({
+    ...VALID_MANIFEST,
+    ...overrides,
+});
+
+/**
  * Serves the given body as the manifest fetch response.
  *
  * @param body Manifest JSON body to serve, or `null` to simulate a missing
@@ -68,11 +81,7 @@ describe('readManifest', () => {
     });
 
     it('throws on manifests written under another schema version', async () => {
-        stubManifestFetch({
-            schemaVersion: MANIFEST_SCHEMA_VERSION + 1,
-            hashes: ['0123456789abcdef'],
-            scriptletFiles: { 'set-cookie': 's-set-cookie.js' },
-        });
+        stubManifestFetch(makeManifest({ schemaVersion: MANIFEST_SCHEMA_VERSION + 1 }));
 
         // A manifest with a different version is a broken build: failing
         // the sync keeps the previous registrations instead of silently
@@ -81,76 +90,51 @@ describe('readManifest', () => {
     });
 
     it('throws when the schema version is missing', async () => {
-        stubManifestFetch({ hashes: [], scriptletFiles: {} });
+        stubManifestFetch(makeManifest({ schemaVersion: undefined }));
 
         await expect(readManifest(SCRIPTS_PATH)).rejects.toThrow('schema version');
     });
 
     it('throws when "hashes" is missing, so a truncated manifest does not unregister everything', async () => {
-        stubManifestFetch({ schemaVersion: MANIFEST_SCHEMA_VERSION, scriptletFiles: {} });
+        stubManifestFetch(makeManifest({ hashes: undefined }));
 
         await expect(readManifest(SCRIPTS_PATH)).rejects.toThrow('"hashes"');
     });
 
     it('throws when "hashes" is not an array of strings', async () => {
-        stubManifestFetch({
-            schemaVersion: MANIFEST_SCHEMA_VERSION,
-            hashes: '0123456789abcdef',
-            scriptletFiles: {},
-        });
+        stubManifestFetch(makeManifest({ hashes: '0123456789abcdef' }));
 
         await expect(readManifest(SCRIPTS_PATH)).rejects.toThrow('"hashes"');
     });
 
     it('throws when "scriptletFiles" is missing or not an object', async () => {
-        stubManifestFetch({ schemaVersion: MANIFEST_SCHEMA_VERSION, hashes: [] });
+        stubManifestFetch(makeManifest({ scriptletFiles: undefined }));
         await expect(readManifest(SCRIPTS_PATH)).rejects.toThrow('"scriptletFiles"');
 
         clearManifestCache();
-        stubManifestFetch({
-            schemaVersion: MANIFEST_SCHEMA_VERSION,
-            hashes: [],
-            scriptletFiles: ['s-set-cookie.js'],
-        });
+        stubManifestFetch(makeManifest({ scriptletFiles: ['s-set-cookie.js'] }));
         await expect(readManifest(SCRIPTS_PATH)).rejects.toThrow('"scriptletFiles"');
     });
 
     it('throws when a scriptlet file mapping is not a string', async () => {
-        stubManifestFetch({
-            schemaVersion: MANIFEST_SCHEMA_VERSION,
-            hashes: [],
-            scriptletFiles: { 'set-cookie': 1 },
-        });
+        stubManifestFetch(makeManifest({ scriptletFiles: { 'set-cookie': 1 } }));
 
         await expect(readManifest(SCRIPTS_PATH)).rejects.toThrow('"set-cookie"');
     });
 
     it('throws when a scriptlet file mapping is not an s-*.js basename', async () => {
-        stubManifestFetch({
-            schemaVersion: MANIFEST_SCHEMA_VERSION,
-            hashes: [],
-            scriptletFiles: { 'set-cookie': '../s-set-cookie.js' },
-        });
+        stubManifestFetch(makeManifest({ scriptletFiles: { 'set-cookie': '../s-set-cookie.js' } }));
 
         // The value goes straight into the MAIN-world `js` list.
         await expect(readManifest(SCRIPTS_PATH)).rejects.toThrow('s-*.js');
     });
 
     it('ignores a leftover "hostnames" field', async () => {
-        stubManifestFetch({
-            schemaVersion: MANIFEST_SCHEMA_VERSION,
-            hashes: [],
-            scriptletFiles: {},
-            hostnames: ['youtube.com'],
-        });
+        stubManifestFetch(makeManifest({ hostnames: ['youtube.com'] }));
 
-        // A leftover host list is not part of the contract: coverage comes
-        // from the built descriptors, so the field is dropped.
-        await expect(readManifest(SCRIPTS_PATH)).resolves.toEqual({
-            schemaVersion: MANIFEST_SCHEMA_VERSION,
-            hashes: [],
-            scriptletFiles: {},
-        });
+        // The host list is not part of the contract: coverage comes from
+        // the built descriptors, so the field is dropped.
+        await expect(readManifest(SCRIPTS_PATH)).resolves.toEqual(VALID_MANIFEST);
     });
 
     it('passes an abort signal to fetch, so a hung request cannot stall the sync', async () => {
@@ -171,11 +155,7 @@ describe('readManifest', () => {
     });
 
     it('parses the manifest once per scripts path', async () => {
-        stubManifestFetch({
-            schemaVersion: MANIFEST_SCHEMA_VERSION,
-            hashes: [],
-            scriptletFiles: {},
-        });
+        stubManifestFetch(makeManifest());
 
         await readManifest(SCRIPTS_PATH);
         await readManifest(SCRIPTS_PATH);
@@ -187,12 +167,7 @@ describe('readManifest', () => {
         stubManifestFetch(null);
         await expect(readManifest(SCRIPTS_PATH)).rejects.toThrow('404');
 
-        const body = {
-            schemaVersion: MANIFEST_SCHEMA_VERSION,
-            hashes: [],
-            scriptletFiles: {},
-        };
-        stubManifestFetch(body);
+        stubManifestFetch(makeManifest());
 
         // A manifest is package-immutable: refetching a broken one would
         // only stall every sync for the fetch timeout.
@@ -201,6 +176,6 @@ describe('readManifest', () => {
 
         clearManifestCache();
 
-        await expect(readManifest(SCRIPTS_PATH)).resolves.toEqual(body);
+        await expect(readManifest(SCRIPTS_PATH)).resolves.toEqual(makeManifest());
     });
 });

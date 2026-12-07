@@ -15,6 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it describes: lower case, without the scheme, the credentials, the port, the path,
   the query or the fragment that an imported or an old entry may carry, and without
   the `www.` prefix and the root label dot the generated rule covers anyway.
+- `NetworkRule.matchModifiers()` — checks a rule's modifier conditions
+  without testing the pattern, for callers that replicate the engine's
+  decision, e.g. the preregistered-scriptlet scan in
+  `@adguard/tswebextension`.
+- `getRuleTable()` and `RuleTable` are exported — the lookup table the engine
+  files a rule in. The domains table among them cannot match a request without
+  a source, so such a rule never decides a main-frame document slot.
+- `MASK_ALLOWLIST` is exported for callers that prefilter a list without
+  parsing every line.
 
 ### Changed
 
@@ -109,6 +118,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `image()`, `cross-fade()` and their `-webkit-*` variants) now match
   case-insensitively, so mixed-case function names such as `URL("...")` or
   `Image-Set("..." 1x)` can no longer be used to load external resources.
+- Rules whose `$domain` list contains a `|` inside a regular expression
+  (`$domain=/a|b/`), an escaped separator, spaces around a separator or an
+  uppercase domain name now match the domains they name.
+- The `shortcut*` fast path is skipped for `$match-case` rules: `/ads/*`
+  matches `/ADS/` only when the modifier is absent, and the pattern is compiled
+  as a case-sensitive regex otherwise.
 - `$popup` rules now follow rule priority instead of the filter list order,
   so `@@||example.com^$popup,important` overrides `||example.com^$popup`.
 - Cosmetic exceptions (`$elemhide`, `$generichide`, `$specifichide`,

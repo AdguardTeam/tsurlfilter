@@ -1121,6 +1121,27 @@ export class NetworkRule implements IRule {
             return false;
         }
 
+        if (!this.matchModifiers(request)) {
+            return false;
+        }
+
+        return this.pattern.matchPattern(request, true);
+    }
+
+    /**
+     * Checks the rule's modifier conditions against a request without testing
+     * the pattern: `match()` is this check plus the shortcut prefilter and the
+     * pattern test.
+     *
+     * Used by the runtime exclusion scan of `@adguard/tswebextension`, which
+     * asks "could this rule participate in the decision for this request"
+     * while the actual pattern is evaluated elsewhere.
+     *
+     * @param request Request to check.
+     *
+     * @returns True when every modifier condition holds.
+     */
+    public matchModifiers(request: Request): boolean {
         if (this.isOptionEnabled(NetworkRuleOption.Method) && !this.matchMethod(request.method)) {
             return false;
         }
@@ -1184,7 +1205,7 @@ export class NetworkRule implements IRule {
             return false;
         }
 
-        return this.pattern.matchPattern(request, true);
+        return true;
     }
 
     /**

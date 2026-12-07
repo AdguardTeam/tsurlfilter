@@ -116,6 +116,36 @@ describe('Pattern Tests', () => {
         )).toBeFalsy();
     });
 
+    it('matches the regex against the whole URL', () => {
+        const pattern = new Pattern('/tech.*top');
+        const tail = 'a'.repeat(Request.MAX_URL_MATCH_LENGTH + 500);
+
+        // The regex sees the whole URL: a cut at a fixed length would both
+        // hide a match that lives past it and let an end-anchored pattern
+        // match at the cut.
+        expect(pattern.matchPattern(
+            new Request(`https://example.org/tech.${tail}top`, null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.org/tech.xatop', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+    });
+
+    it('does not treat the cut of a long URL as its end', () => {
+        const pattern = new Pattern('||example.org^*.js|');
+        const tail = 'a'.repeat(Request.MAX_URL_MATCH_LENGTH - 'https://example.org/.js'.length);
+
+        // `.js` ends exactly at the cut, but the URL continues: an end anchor
+        // must not match there.
+        expect(pattern.matchPattern(
+            new Request(`https://example.org/${tail}.js&more=1`, null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+    });
+
     it('keeps an escaped backslash before the closing slash as a regexp', () => {
         // The shortcut of `/a\\/` is `a`, so `prepare()` compiles the regexp
         // whether or not `match-case` is set. The flag only removes the `i`
@@ -158,6 +188,16 @@ describe('Pattern Tests', () => {
             request,
             false,
         )).toBeFalsy();
+    });
+
+    it('does not shortcut the `pattern*` shape with $match-case', () => {
+        const pattern = new Pattern('/example/*', true);
+        const request = new Request('https://example.org/EXAMPLE/x', null, RequestType.Document);
+
+        // A substring search is case-insensitive: `$match-case` must keep the
+        // regex, otherwise the rule matches a page it does not match in the
+        // engine.
+        expect(pattern.matchPattern(request, false)).toBeFalsy();
     });
 });
 

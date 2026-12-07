@@ -1,11 +1,41 @@
 import { type NetworkRuleParts } from '../../filterlist/rule-parts';
 import { type RuleStorage } from '../../filterlist/rule-storage';
-import { DomainModifier } from '../../modifiers/domain-modifier';
+import { DomainModifier, PIPE_SEPARATOR } from '../../modifiers/domain-modifier';
 import { type Request } from '../../request';
 import { type NetworkRule } from '../../rules/network-rule';
 import { fastHash } from '../../utils/string-utils';
 
 import { type ILookupTable } from './lookup-table';
+
+/**
+ * Reads the raw `$domain` value with `DomainModifier`, i.e. with the same
+ * parse-and-normalize path the rule itself goes through. There is no second
+ * reader of the list: `|` inside a regexp literal stays in the pattern, escaped
+ * separators are resolved, values are trimmed and plain domain names are
+ * lowercased, so the table is filed under the keys a request produces.
+ *
+ * A value the parser rejects (`$domain=|host`, which `NetworkRule` refuses too)
+ * is not filed at all: the raw split would keep the rule in the table under
+ * keys its pattern can never match, i.e. hide a dead rule instead of letting it
+ * go to the sequence scan.
+ *
+ * @param text Raw `$domain` value.
+ *
+ * @returns Domain values as the engine sees them, restricted ones keeping the
+ * `~` prefix, or an empty list when the value is unusable.
+ */
+const splitDomains = (text: string): string[] => {
+    try {
+        const modifier = new DomainModifier(text, PIPE_SEPARATOR);
+
+        return [
+            ...(modifier.getPermittedDomains() ?? []),
+            ...(modifier.getRestrictedDomains() ?? []).map((domain) => `~${domain}`),
+        ];
+    } catch {
+        return [];
+    }
+};
 
 /**
  * Domain lookup table.
@@ -45,26 +75,13 @@ export class DomainsLookupTable implements ILookupTable {
             return false;
         }
 
-        const filteredDomains: string[] = [];
+        const domains = splitDomains(ruleParts.text.slice(ruleParts.domainsStart, ruleParts.domainsEnd));
 
-        const domains = ruleParts.text.slice(ruleParts.domainsStart, ruleParts.domainsEnd).split('|');
-        if (domains.length === 0) {
+        if (!DomainsLookupTable.accepts(domains)) {
             return false;
         }
 
-        for (const domain of domains) {
-            if (DomainModifier.isWildcardOrRegexDomain(domain)) {
-                return false;
-            }
-
-            if (!domain.startsWith('~')) {
-                filteredDomains.push(domain);
-            }
-        }
-
-        if (filteredDomains.length === 0) {
-            return false;
-        }
+        const filteredDomains = domains.filter((domain) => !domain.startsWith('~'));
 
         filteredDomains.forEach((domain) => {
             const hash = fastHash(domain);
@@ -78,6 +95,32 @@ export class DomainsLookupTable implements ILookupTable {
 
         this.rulesCount += 1;
         return true;
+    }
+
+    /**
+     * Checks whether the table accepts the rule's `$domain` list. Single
+     * source of the decision: `addRule()` and the public rule inspection both
+     * use it.
+     *
+     * @param domains Domains as written in the rule: restricted ones keep the
+     * `~` prefix.
+     *
+     * @returns True when the engine keeps the rule in this table.
+     */
+    public static accepts(domains: readonly string[]): boolean {
+        let hasPermitted = false;
+
+        for (const domain of domains) {
+            if (DomainModifier.isWildcardOrRegexDomain(domain)) {
+                return false;
+            }
+
+            if (!domain.startsWith('~')) {
+                hasPermitted = true;
+            }
+        }
+
+        return hasPermitted;
     }
 
     /** @inheritdoc */

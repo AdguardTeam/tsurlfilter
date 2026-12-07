@@ -23,6 +23,7 @@ import { getHost, isHttpOrWsRequest, isHttpRequest } from '../../common/utils/ur
 
 import { type ConfigurationMV3 } from './configuration';
 import FiltersApi from './filters-api';
+import { collectExceptionLines, type ExceptionSource } from './preregistered-scripts/js-exclusions';
 import { createPreregisteredRootRequest } from './preregistered-scripts/root-request';
 import { type ITrustedFilter } from './trusted-filter';
 import { UserScriptsApi } from './user-scripts-api';
@@ -94,6 +95,15 @@ export class EngineApi {
     private userFilterId: number = USER_FILTER_ID;
 
     /**
+     * Candidate page-exception lines of every list the engine was created
+     * with, per filter id. The preregistered-scripts service derives the URL
+     * exclusions of a registration from them, so the exclusions describe the
+     * same rule set the engine matches with — including `$badfilter`
+     * cancellations by another filter and the user's own rules.
+     */
+    private exceptionSources: readonly ExceptionSource[] = [];
+
+    /**
      * Starts the engine with the provided bunch of rules,
      * wrapped in filters or custom rules.
      *
@@ -110,6 +120,7 @@ export class EngineApi {
         } = config;
 
         const lists: EngineFactoryFilterList[] = [];
+        const exceptionSources: ExceptionSource[] = [];
 
         /**
          * Local (built-in) filters are always applied and are trusted.
@@ -134,6 +145,12 @@ export class EngineApi {
                     ignoreJS: false,
                     ignoreUnsafe: false,
                 });
+                // `$badfilter` compares the rule as written, and the stored
+                // list is converted: the scan reads the original spelling.
+                exceptionSources.push({
+                    filterId: filter.getId(),
+                    lines: collectExceptionLines(content.getOriginalContent()),
+                });
             } catch (e) {
                 const filterId = localFilters[i].getId();
                 logger.error(`[tsweb.EngineApi.startEngine]: cannot create IRuleList for filter ${filterId} due to: `, e);
@@ -153,6 +170,11 @@ export class EngineApi {
                         ignoreCosmetic: false,
                         ignoreJS: !filter.isTrusted(),
                         ignoreUnsafe: !filter.isTrusted(),
+                    });
+                    exceptionSources.push({
+                        filterId: filter.getId(),
+                        lines: collectExceptionLines(content),
+                        unsafeIgnored: !filter.isTrusted(),
                     });
                 } catch (e) {
                     const filterId = remoteFilters[i].getId();
@@ -181,6 +203,7 @@ export class EngineApi {
                     ignoreJS: false,
                     ignoreUnsafe: false,
                 });
+                exceptionSources.push({ filterId: USER_FILTER_ID, lines: collectExceptionLines(userrules) });
             }
         } catch (e) {
             const filterId = userRulesFilter.getId();
@@ -194,6 +217,12 @@ export class EngineApi {
                 ignoreCosmetic: true,
                 ignoreJS: false,
                 ignoreUnsafe: false,
+            });
+            // The generated `@@...$document` rule disables JS injection on
+            // every allowlisted host, so the exclusion scan has to see it.
+            exceptionSources.push({
+                filterId: ALLOWLIST_FILTER_ID,
+                lines: collectExceptionLines(allowlistRulesList),
             });
         }
 
@@ -212,6 +241,7 @@ export class EngineApi {
         // scripts.
         this.localRulesFiltersIds = localFilters.map((filter) => filter.getId());
         this.userFilterId = userRulesFilter.getId();
+        this.exceptionSources = exceptionSources;
 
         // Update configuration of engine.
         setConfiguration({
@@ -398,6 +428,18 @@ export class EngineApi {
      */
     public isUserRulesFilter(filterId: number): boolean {
         return filterId === this.userFilterId;
+    }
+
+    /**
+     * Returns the page-exception candidate lines of every list the engine was
+     * created with, per filter id. The preregistered-scripts service derives
+     * the URL exclusions of a registration from them.
+     *
+     * @returns Sources of the enabled filters; empty until the engine is
+     * started.
+     */
+    public getExceptionSources(): readonly ExceptionSource[] {
+        return this.exceptionSources;
     }
 
     /**
