@@ -1744,4 +1744,140 @@ describe('MatchingResult constructor handling urltransform rules', () => {
         const result = new MatchingResult(rules, null);
         expect(result.getUrlTransformRules()).toEqual([]);
     });
+
+    it('returns blocking rules when no allowlist rule is present', () => {
+        const ruleTexts = [
+            '||example.org^$urltransform=/X/Y/',
+            '||example.org^$urltransform=/A/B/',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getUrlTransformRules()).toHaveLength(2);
+    });
+
+    it('keeps the paired allowlist cancellation of urltransform rules', () => {
+        const ruleTexts = [
+            '||example.org^$urltransform=/X/Y/',
+            '||example.org^$urltransform=/A/B/',
+            '||example.org^$urltransform=/C/D/',
+            '@@||example.org^$urltransform=/X/Y/',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        const found = result.getUrlTransformRules();
+        expect(found).toHaveLength(3);
+        expect(found.filter((x) => x.getAdvancedModifier()?.getValue() === '/A/B/')).toHaveLength(1);
+        expect(found.filter((x) => x.getAdvancedModifier()?.getValue() === '/C/D/')).toHaveLength(1);
+        const allowlisted = found.find((x) => x.getAdvancedModifier()?.getValue() === '/X/Y/');
+        expect(allowlisted?.isAllowlist()).toBe(true);
+    });
+
+    it('returns empty array if a document allowlist rule is present', () => {
+        const ruleTexts = [
+            '||example.org^$urltransform=/X/Y/',
+            '@@||example.org^$document',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getUrlTransformRules()).toEqual([]);
+    });
+
+    it('returns empty array if a urlblock allowlist rule is present', () => {
+        const ruleTexts = [
+            '||example.org^$urltransform=/X/Y/',
+            '@@||example.org^$urlblock',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getUrlTransformRules()).toEqual([]);
+    });
+
+    it('returns empty array if a document allowlist rule is the source rule', () => {
+        const result = new MatchingResult(
+            [createNetworkRule('||example.org^$urltransform=/X/Y/', 0)],
+            createNetworkRule('@@||example.org^$document', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getUrlTransformRules()).toEqual([]);
+    });
+
+    it('returns empty array if a urlblock allowlist rule is the source rule', () => {
+        const result = new MatchingResult(
+            [createNetworkRule('||example.org^$urltransform=/X/Y/', 0)],
+            createNetworkRule('@@||example.org^$urlblock', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getUrlTransformRules()).toEqual([]);
+    });
+
+    it('keeps urltransform rules under an allowlist rule without $urlblock', () => {
+        const ruleTexts = [
+            '||example.org^$urltransform=/X/Y/',
+            '@@||example.org^$content',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getUrlTransformRules()).toHaveLength(1);
+    });
+
+    it('keeps an important urltransform rule that outranks a document allowlist', () => {
+        const importantRule = '||example.org^$important,urltransform=/X/Y/';
+        const ruleTexts = [
+            importantRule,
+            '@@||example.org^$document',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getUrlTransformRules()).toHaveLength(1);
+        expect(result.getUrlTransformRules()[0]).toMatchNetworkRule(createNetworkRule(importantRule, 0));
+    });
+
+    it('keeps an important urltransform rule that outranks a document allowlist passed as the source rule', () => {
+        const importantRule = '||example.org^$important,urltransform=/X/Y/';
+
+        const result = new MatchingResult(
+            [createNetworkRule(importantRule, 0)],
+            createNetworkRule('@@||example.org^$document', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getUrlTransformRules()).toHaveLength(1);
+        expect(result.getUrlTransformRules()[0]).toMatchNetworkRule(createNetworkRule(importantRule, 0));
+    });
+
+    it('returns empty array if an important document allowlist rule outranks an important urltransform rule', () => {
+        const ruleTexts = [
+            '||example.org^$important,urltransform=/X/Y/',
+            '@@||example.org^$document,important',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getUrlTransformRules()).toEqual([]);
+    });
+
+    it('returns empty array if an important document allowlist rule is the source rule', () => {
+        const result = new MatchingResult(
+            [createNetworkRule('||example.org^$important,urltransform=/X/Y/', 0)],
+            createNetworkRule('@@||example.org^$document,important', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getUrlTransformRules()).toEqual([]);
+    });
 });

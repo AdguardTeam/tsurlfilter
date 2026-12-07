@@ -499,6 +499,8 @@ export class MatchingResult {
     /**
      * Returns an array of urltransform rules.
      *
+     * Rules that a document-wide allowlist rule outranks are excluded.
+     *
      * Note: $urltransform rules should be applied BEFORE $removeparam rules
      * by the consumer (e.g. tswebextension).
      *
@@ -510,7 +512,11 @@ export class MatchingResult {
         }
 
         return MatchingResult.filterAdvancedModifierRules(
-            this.urlTransformRules,
+            MatchingResult.excludeOutrankedByDocumentAllowlist(
+                this.urlTransformRules,
+                this.basicRule,
+                this.documentRule,
+            ),
             (rule) => ((x): boolean => x.getAdvancedModifierValue() === rule.getAdvancedModifierValue()),
         );
     }

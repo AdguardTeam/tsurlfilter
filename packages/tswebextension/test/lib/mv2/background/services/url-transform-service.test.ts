@@ -144,6 +144,20 @@ describe('UrlTransformService', () => {
         expect(result.url).toBe(null);
     });
 
+    it('does not transform URL when a document-wide allowlist is present', () => {
+        const requestId = setupContext(
+            'https://example.org/old/page',
+            [
+                '||example.org^$urltransform=/\\/old\\//\\/new\\//',
+                '@@||example.org^$document',
+            ],
+        );
+
+        const result = urlTransformService.getTransformedUrl(requestId);
+        expect(result).toEqual({ url: null, isOriginChanged: false });
+        expect(mockFilteringLog.publishEvent).not.toHaveBeenCalled();
+    });
+
     it('returns null url when matchingResult is null', () => {
         const requestId = '12345';
 

@@ -87,6 +87,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
   keeps matched `$removeheader` rules from removing headers for requests on the
   allowlisted page.
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
+  disables matched `$urltransform` rules, so the page URL is no longer rewritten
+  on an allowlisted site.
 
 ### Security
 
