@@ -365,6 +365,7 @@ describe('WebRequestApi MV3 onCommitted', () => {
 
         expect(vi.mocked(tabsApi.updateFrameContext)).toHaveBeenCalledWith(1, 0, {
             documentId: 'activated-document-id',
+            committedDocumentId: 'activated-document-id',
             url: 'https://activated.example/',
             timeStamp: 456,
             preparedCosmeticResult: undefined,
@@ -404,6 +405,7 @@ describe('WebRequestApi MV3 onCommitted', () => {
 
         expect(vi.mocked(tabsApi.updateFrameContext)).toHaveBeenCalledWith(1, 0, {
             documentId: 'activated-document-id',
+            committedDocumentId: 'activated-document-id',
             url: 'https://example.com/',
             timeStamp: 456,
             preparedCosmeticResult: undefined,
@@ -517,6 +519,7 @@ describe('WebRequestApi MV3 onCommitted', () => {
 
         expect(vi.mocked(tabsApi.updateFrameContext)).toHaveBeenCalledWith(1, 0, {
             documentId: 'document-id',
+            committedDocumentId: 'document-id',
         });
         expect(vi.mocked(CosmeticFrameProcessor.precalculateCosmetics)).not.toHaveBeenCalled();
     });

@@ -253,10 +253,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
   (via [@adguard/tsurlfilter]).
+- Fixed cosmetic rules not being applied in MV3 when the browser does not send
+  navigation events, e.g. in the Edge for Game Bar widget
+  [AdguardBrowserExtension#3623].
 
 ### Security
 
 [tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
+[AdguardBrowserExtension#3623]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3623
 
 ## [7.0.1] - 2026-11-17
 
