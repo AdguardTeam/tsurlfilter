@@ -119,8 +119,9 @@ jobs:
     permissions:
       # Required by the called workflow's publish (npm OIDC), gh-release
       # (contents), and mirror-and-release (actions/contents/id-token) jobs;
-      # parse/build/notify are scoped to contents:read inside
-      # _publish-release-monorepo.yml.
+      # parse/build are scoped to contents:read inside
+      # _publish-release-monorepo.yml, notify/notify-failure to contents:read
+      # and id-token:write for the Slack action's OIDC token.
       actions: write    # mirror workflow disables/enables actions on the target repo
       contents: write   # create tags and push to the repo
       id-token: write   # OIDC for npm trusted publishing and Octopass
