@@ -34,6 +34,7 @@ import { DocumentApi } from './document-api';
 import { engineApi } from './engine-api';
 import { CookieFiltering } from './services/cookie-filtering/cookie-filtering';
 import { WebNavigationApi } from './web-navigation-api';
+import { WebRequestApi } from './web-request-api';
 
 export type ContentScriptCookieRulesData = {
     /**
@@ -258,6 +259,21 @@ export class MessagesApi {
 
         if (sender.tab.url) {
             this.tabsApi.createTabContextIfNotExists(tabId, sender.tab.url);
+        }
+
+        // The content script runs in a committed document. If the browser has
+        // not reported this commit, cosmetic rules are injected from here.
+        // It goes before the wait below: when hit stats are collected, the
+        // wait covers this injection too.
+        // A request to re-apply hits comes from a document that has been
+        // running for a while, so it does not report a commit.
+        if (sender.documentId && !res.data.reapplyHits) {
+            WebRequestApi.handleUnreportedCommit({
+                tabId,
+                frameId,
+                documentId: sender.documentId,
+                url: res.data.documentUrl,
+            });
         }
 
         await CosmeticApi.waitForPendingCssInjection(tabId, frameId, sender.documentId);

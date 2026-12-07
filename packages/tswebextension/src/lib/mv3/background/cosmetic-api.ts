@@ -89,6 +89,13 @@ interface ApplyCosmeticRulesParams {
      * dynamic injection. Defaults to false.
      */
     preExistingDocument?: boolean;
+
+    /**
+     * Document to inject scripts into. If not set, they are injected into the
+     * document the frame shows at the moment of injection. CSS does not need
+     * it: it is always bound to the document of the frame context.
+     */
+    documentId?: string;
 }
 
 /**
@@ -814,6 +821,8 @@ export class CosmeticApi extends CosmeticApiCommon {
      * @param tabId Tab id.
      * @param frameId Frame id.
      * @param scriptTexts Script texts to inject.
+     * @param documentId Document to inject into instead of the frame's current
+     * document.
      *
      * @returns A promise that resolves when the JS is injected.
      */
@@ -821,6 +830,7 @@ export class CosmeticApi extends CosmeticApiCommon {
         tabId: number,
         frameId: number,
         scriptTexts: string[] = [],
+        documentId?: string,
     ): Promise<void> {
         if (scriptTexts.length === 0) {
             return;
@@ -895,6 +905,7 @@ export class CosmeticApi extends CosmeticApiCommon {
                 await ScriptingApi.executeScriptFunc({
                     tabId,
                     frameId,
+                    documentId,
                     scriptFunction: localScriptFunction,
                 });
             } catch (e) {
@@ -914,12 +925,15 @@ export class CosmeticApi extends CosmeticApiCommon {
      * @param frameId Frame id.
      * @param scriptletDataList List of scriptlet data to inject.
      * @param frameContextUrl Frame context url.
+     * @param documentId Document to inject into instead of the frame's current
+     * document.
      */
     private static async applyScriptlets(
         tabId: number,
         frameId: number,
         scriptletDataList: ScriptletData[],
         frameContextUrl: string,
+        documentId?: string,
     ): Promise<void> {
         if (scriptletDataList.length === 0) {
             return;
@@ -932,6 +946,7 @@ export class CosmeticApi extends CosmeticApiCommon {
                 await ScriptingApi.executeScriptlet({
                     tabId,
                     frameId,
+                    documentId,
                     scriptletData,
                     domainName: getDomain(frameContextUrl),
                 });
@@ -1539,6 +1554,7 @@ export class CosmeticApi extends CosmeticApiCommon {
             frameId,
             shouldApplyCss,
             preExistingDocument = false,
+            documentId,
         } = params;
 
         const frameContext = tabsApi.getFrameContext(tabId, frameId);
@@ -1568,6 +1584,7 @@ export class CosmeticApi extends CosmeticApiCommon {
                     frameId,
                     localRules,
                     frameContext.url,
+                    documentId,
                 ),
             );
         } else {
@@ -1591,6 +1608,7 @@ export class CosmeticApi extends CosmeticApiCommon {
                         frameId,
                         rulesToApply,
                         frameContext.url,
+                        documentId,
                     ),
                 );
             }
@@ -1601,6 +1619,7 @@ export class CosmeticApi extends CosmeticApiCommon {
                 tabId,
                 frameId,
                 frameContext.preparedCosmeticResult.remoteRules,
+                documentId,
             ),
         );
 
@@ -1634,6 +1653,8 @@ export class CosmeticApi extends CosmeticApiCommon {
      * @param frameId Frame id.
      * @param localRules Local rules to apply.
      * @param frameContextUrl Frame context url.
+     * @param documentId Document to inject into instead of the frame's current
+     * document.
      *
      * @returns A promise that resolves when the local rules are applied.
      */
@@ -1642,11 +1663,12 @@ export class CosmeticApi extends CosmeticApiCommon {
         frameId: number,
         localRules: PreparedCosmeticResultMV3['localRules'],
         frameContextUrl: string,
+        documentId?: string,
     ): Promise<void> {
         const { scriptTexts, scriptletDataList } = localRules;
 
-        await CosmeticApi.applyJsFuncs(tabId, frameId, scriptTexts);
-        await CosmeticApi.applyScriptlets(tabId, frameId, scriptletDataList, frameContextUrl);
+        await CosmeticApi.applyJsFuncs(tabId, frameId, scriptTexts, documentId);
+        await CosmeticApi.applyScriptlets(tabId, frameId, scriptletDataList, frameContextUrl, documentId);
     }
 
     /**
@@ -1657,6 +1679,8 @@ export class CosmeticApi extends CosmeticApiCommon {
      * @param frameId Frame id.
      * @param remoteRules JS rules from remote filters, e.g. custom filters or
      * user rules.
+     * @param documentId Document to inject into instead of the frame's current
+     * document.
      *
      * @returns A promise that resolves when the remote rules are applied.
      */
@@ -1664,6 +1688,7 @@ export class CosmeticApi extends CosmeticApiCommon {
         tabId: number,
         frameId: number,
         remoteRules: PreparedCosmeticResultMV3['remoteRules'],
+        documentId?: string,
     ): Promise<void> {
         // If User scripts API is not enabled, we can not apply remote cosmetic
         // rules due to Chrome Web Store policies.
@@ -1681,6 +1706,7 @@ export class CosmeticApi extends CosmeticApiCommon {
             await UserScriptsApi.executeScripts({
                 tabId,
                 frameId,
+                documentId,
                 scriptText,
             });
         } catch (e) {
