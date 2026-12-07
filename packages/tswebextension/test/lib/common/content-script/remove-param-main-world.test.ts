@@ -585,6 +585,79 @@ describe('patchHistoryForRemoveParam', () => {
         });
     });
 
+    describe('token-free re-application (MV2)', () => {
+        it('does not define an updater when nonce and secret are omitted', () => {
+            const windowPropertiesBefore = new Set(Object.getOwnPropertyNames(window));
+
+            patchHistoryForRemoveParam([descriptor('utm_source')]);
+
+            const addedProperties = Object.getOwnPropertyNames(window)
+                .filter((property) => !windowPropertiesBefore.has(property));
+            expect(addedProperties).toEqual([]);
+        });
+
+        it('replaces the descriptor list instead of accumulating it', () => {
+            // Keep the real `replaceState` so that the patch updates the
+            // address bar and the assertions can inspect it.
+            History.prototype.replaceState = saveReplaceState;
+
+            patchHistoryForRemoveParam([descriptor('first_param')]);
+            window.history.pushState({}, '', '/page?first_param=1&second_param=2&keep=1');
+
+            // The first list removes only `first_param`.
+            expect(window.location.href).toBe('https://example.com/page?second_param=2&keep=1');
+
+            // A second application replaces the list and applies it to the
+            // current URL immediately.
+            patchHistoryForRemoveParam([descriptor('second_param')]);
+            expect(window.location.href).toBe('https://example.com/page?keep=1');
+
+            // The first list no longer applies, so `first_param` survives.
+            window.history.pushState({}, '', '/page?first_param=1&second_param=2&keep=3');
+            expect(window.location.href).toBe('https://example.com/page?first_param=1&keep=3');
+        });
+
+        it('keeps methods patched with their name and length and does not nest wrappers', () => {
+            const originalPushState = History.prototype.pushState;
+            const originalReplaceState = History.prototype.replaceState;
+            const originalPushStateLength = originalPushState.length;
+            const originalReplaceStateLength = originalReplaceState.length;
+
+            patchHistoryForRemoveParam([descriptor('first_param')]);
+            patchHistoryForRemoveParam([descriptor('second_param')]);
+
+            expect(History.prototype.pushState).not.toBe(originalPushState);
+            expect(History.prototype.replaceState).not.toBe(originalReplaceState);
+            expect(History.prototype.pushState.name).toBe('pushState');
+            expect(History.prototype.replaceState.name).toBe('replaceState');
+            expect(History.prototype.pushState.length).toBe(originalPushStateLength);
+            expect(History.prototype.replaceState.length).toBe(originalReplaceStateLength);
+
+            // Each wrapper stores the true original as a non-enumerable
+            // property. A nested wrapper would store the previous wrapper
+            // instead.
+            const storedOriginalPushState = Object.values(
+                Object.getOwnPropertyDescriptors(History.prototype.pushState),
+            ).find((propertyDescriptor) => propertyDescriptor.value === originalPushState);
+            expect(storedOriginalPushState).toBeDefined();
+            expect(storedOriginalPushState?.enumerable).toBe(false);
+
+            const storedOriginalReplaceState = Object.values(
+                Object.getOwnPropertyDescriptors(History.prototype.replaceState),
+            ).find((propertyDescriptor) => propertyDescriptor.value === originalReplaceState);
+            expect(storedOriginalReplaceState).toBeDefined();
+            expect(storedOriginalReplaceState?.enumerable).toBe(false);
+
+            // A nested wrapper would process the navigation twice and remove
+            // both parameters: one call per applied descriptor list.
+            mockReplaceState.mockClear();
+            window.history.pushState({}, '', '/page?first_param=1&second_param=2');
+            expect(mockReplaceState).toHaveBeenCalledTimes(1);
+            expect(mockReplaceState.mock.calls[0][2]).toContain('first_param=1');
+            expect(mockReplaceState.mock.calls[0][2]).not.toContain('second_param');
+        });
+    });
+
     describe('path-relative History API URLs', () => {
         beforeEach(() => {
             // Keep the real `replaceState` so that the patched method updates

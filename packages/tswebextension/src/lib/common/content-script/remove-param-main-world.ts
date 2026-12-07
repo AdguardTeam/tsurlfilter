@@ -8,6 +8,10 @@
  * (MV3 via `chrome.scripting.executeScript({ args })`, MV2 via JSON embed
  * in the serialized function body).
  *
+ * The function is re-appliable: every call replaces the descriptor set and
+ * re-applies it to the current URL. It unwraps its own previous History API
+ * wrappers before patching, so repeated MV2 injections never nest wrappers.
+ *
  * This function has **no module imports** so that it can be serialized via
  * `.toString()` for inline `<script>` injection in MV2.
  */
@@ -33,20 +37,25 @@ import { type RemoveParamDescriptor } from '../utils/remove-param-rules';
  *
  * @param rawDescriptors Array of serialized rule descriptors to apply.
  * Passed directly from the background (MV3 via `args`, MV2 via JSON embed).
- * @param nonce Random token used as the window property name for the
- * updater function.
- * @param secret Secret token that must be passed to the updater on every
- * call. In MV3 it stops page scripts that find the updater from tampering
- * with the descriptor list. In MV2 the inline `<script>` element that
- * `executeInjection()` and `executeUpdate()` add to the page contains both
- * tokens, so a page script can read them and call the updater, for example
- * with an empty descriptor list.
+ * @param nonce Optional random token used as the window property name for
+ * the updater function. MV3 passes it together with `secret`. MV2 omits both
+ * and injects the complete patch with the descriptor list only, so no token
+ * or callable updater ever reaches the page DOM.
+ * @param secret Optional secret token that must be passed to the updater on
+ * every call. In MV3 it stops page scripts that find the updater from
+ * tampering with the descriptor list. MV2 omits it.
  */
 export function patchHistoryForRemoveParam(
     rawDescriptors: RemoveParamDescriptor[],
-    nonce: string,
-    secret: string,
+    nonce?: string,
+    secret?: string,
 ): void {
+    /**
+     * Non-enumerable property key that stores the true original History
+     * method on a patched wrapper. The marker is declared inside the function
+     * body so the serialized function stays self-contained for MV2 injection.
+     */
+    const originalMethodKey = '__tswebextensionOriginalHistoryMethod__';
     /**
      * Parsed descriptor used internally.
      */
@@ -173,8 +182,28 @@ export function patchHistoryForRemoveParam(
         return;
     }
 
-    const originalPushState: typeof window.history.pushState = pushStateDesc.value;
-    const originalReplaceState: typeof window.history.replaceState = replaceStateDesc.value;
+    /**
+     * Returns the true original History method behind a wrapper produced by
+     * this function. Repeated MV2 injections must unwrap the previous wrapper
+     * instead of nesting a new wrapper around it.
+     *
+     * @param method The current History method.
+     *
+     * @returns The stored original method, or `method` if it is not a wrapper.
+     */
+    function getOriginalMethod(
+        method: typeof window.history.pushState,
+    ): typeof window.history.pushState {
+        const storedOriginal = (method as unknown as Record<string, unknown>)[originalMethodKey];
+        return typeof storedOriginal === 'function'
+            ? storedOriginal as typeof window.history.pushState
+            : method;
+    }
+
+    const originalPushState: typeof window.history.pushState = getOriginalMethod(pushStateDesc.value);
+    const originalReplaceState: typeof window.history.replaceState = getOriginalMethod(
+        replaceStateDesc.value,
+    );
 
     /**
      * Removes query parameters from a URL using a regex.
@@ -395,6 +424,15 @@ export function patchHistoryForRemoveParam(
             configurable: true,
         });
 
+        // Keep the true original method on the wrapper so a later application
+        // can unwrap it instead of nesting another wrapper.
+        Object.defineProperty(patched, originalMethodKey, {
+            value: originalMethod,
+            configurable: false,
+            enumerable: false,
+            writable: false,
+        });
+
         return patched;
     }
 
@@ -411,36 +449,40 @@ export function patchHistoryForRemoveParam(
 
     processUrl(window.history.state, document.title, window.location.href);
 
-    // Expose a non-enumerable updater function on `window` keyed by the
-    // injection nonce.  The background calls this directly via
-    // `chrome.scripting.executeScript({ world: 'MAIN' })` (MV3) or
-    // `<script>` element injection (MV2), so no broadcasting through
-    // `window.postMessage` or extension messaging is needed.
-    Object.defineProperty(window, nonce, {
-        value: (token: string, rawDescs: RemoveParamDescriptor[]) => {
-            if (token !== secret) {
-                return;
-            }
+    // MV3 passes a nonce and a secret, so keep the token-protected updater
+    // function on `window`. The background calls it directly via
+    // `chrome.scripting.executeScript({ world: 'MAIN' })`, so no broadcasting
+    // through `window.postMessage` or extension messaging is needed.
+    //
+    // MV2 omits both tokens and re-injects the complete patch instead, so the
+    // page never gets a callable updater or any token to authenticate with.
+    if (nonce !== undefined && secret !== undefined) {
+        Object.defineProperty(window, nonce, {
+            value: (token: string, rawDescs: RemoveParamDescriptor[]) => {
+                if (token !== secret) {
+                    return;
+                }
 
-            if (!rawDescs || rawDescs.length === 0) {
-                descriptors = null;
-                return;
-            }
+                if (!rawDescs || rawDescs.length === 0) {
+                    descriptors = null;
+                    return;
+                }
 
-            descriptors = parseDescriptors(rawDescs);
+                descriptors = parseDescriptors(rawDescs);
 
-            // Apply newly loaded descriptors to the current URL immediately.
-            // This handles the case where the page navigated (via pushState)
-            // before descriptors were available — the SPA navigation that
-            // triggered onHistoryStateUpdated may have already placed
-            // tracking params in the address bar.
-            const currentUrl = window.location.href;
-            if (currentUrl.startsWith('http') && currentUrl.includes('?')) {
-                processUrl(window.history.state, '', currentUrl);
-            }
-        },
-        configurable: false,
-        enumerable: false,
-        writable: false,
-    });
+                // Apply newly loaded descriptors to the current URL immediately.
+                // This handles the case where the page navigated (via pushState)
+                // before descriptors were available — the SPA navigation that
+                // triggered onHistoryStateUpdated may have already placed
+                // tracking params in the address bar.
+                const currentUrl = window.location.href;
+                if (currentUrl.startsWith('http') && currentUrl.includes('?')) {
+                    processUrl(window.history.state, '', currentUrl);
+                }
+            },
+            configurable: false,
+            enumerable: false,
+            writable: false,
+        });
+    }
 }

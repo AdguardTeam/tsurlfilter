@@ -73,6 +73,19 @@ describe('RemoveParamInjectionService (MV2)', () => {
     let mockTabsApi: any;
     let mockEngineApi: any;
     let mockFilteringLog: any;
+
+    /**
+     * Returns the code string from the latest `executeScript` call.
+     *
+     * @returns The injected code.
+     */
+    const getLastInjectedCode = (): string => {
+        const { calls } = (browser.tabs.executeScript as unknown as {
+            mock: { calls: [number, { code: string }][] };
+        }).mock;
+        return calls[calls.length - 1][1].code;
+    };
+
     beforeEach(() => {
         mockTabsApi = {
             getTabContext: vi.fn(),
@@ -224,6 +237,46 @@ describe('RemoveParamInjectionService (MV2)', () => {
 
             expect(browser.tabs.executeScript).not.toHaveBeenCalled();
         });
+
+        it('injects a token-free patch with descriptors and no updater call', () => {
+            const descriptors = [
+                {
+                    value: 'utm_source',
+                    isAllowlist: false,
+                    isImportant: false,
+                    filterId: 1,
+                    ruleIndex: 0,
+                    ruleText: '||example.com^$removeparam=utm_source',
+                },
+            ];
+
+            mockTabsApi.getTabContext.mockReturnValue({
+                info: { url: 'https://example.com/' },
+                mainFrameRule: null,
+            });
+            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
+                descriptors,
+                rules: [],
+            });
+
+            service.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+
+            const tracked = (service as any).removeParamInjections.get(1);
+            expect(tracked).toBeDefined();
+
+            const code = getLastInjectedCode();
+
+            // The complete descriptor list is embedded in the serialized patch.
+            expect(code).toContain('utm_source');
+            // No nonce, no secret and no `window[...]` updater call reach the page.
+            expect(code).not.toContain(tracked.nonce);
+            expect(code).not.toContain(tracked.secret);
+            expect(code).not.toContain('window[');
+        });
     });
 
     describe('onTabRemoved', () => {
@@ -279,6 +332,40 @@ describe('RemoveParamInjectionService (MV2)', () => {
 
             expect(mockTabsApi.getTabContext).not.toHaveBeenCalled();
             expect(TabsApi.injectScript).not.toHaveBeenCalled();
+        });
+
+        it('re-injects a token-free patch with the new descriptors', () => {
+            (service as any).removeParamInjections.set(1, {
+                nonce: 'existing-nonce',
+                secret: 'existing-secret',
+            });
+
+            mockTabsApi.getTabContext.mockReturnValue({
+                info: { url: 'https://example.com/' },
+                mainFrameRule: null,
+            });
+            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
+                descriptors: [{
+                    value: 'new_param',
+                    isAllowlist: false,
+                    isImportant: false,
+                    filterId: 1,
+                    ruleIndex: 0,
+                    ruleText: '||example.com^$removeparam=new_param',
+                }],
+                rules: [],
+            });
+
+            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/spa-page');
+
+            const code = getLastInjectedCode();
+
+            // The update path carries the new descriptors in a full patch.
+            expect(code).toContain('new_param');
+            // No nonce, no secret and no `window[...]` updater call reach the page.
+            expect(code).not.toContain('existing-nonce');
+            expect(code).not.toContain('existing-secret');
+            expect(code).not.toContain('window[');
         });
     });
 
