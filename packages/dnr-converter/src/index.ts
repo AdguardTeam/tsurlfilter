@@ -49,6 +49,7 @@ export {
     UnsupportedRegexpError,
     InvalidDeclarativeRuleError,
     UnexpectedConversionError,
+    UnrepresentableDomainsError,
     isConversionError,
 } from './errors/conversion-errors';
 export {
