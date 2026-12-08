@@ -1287,7 +1287,7 @@ export class RegularRuleConverter {
      * Verifies whether the converted {@link DeclarativeRule}:
      * - has non-empty resource types,
      * - has non-empty initiator domains if the original rule has permitted domains,
-     * - does not drop a `$to` domain that DNR cannot represent and that
+     * - does not drop a `$to` regexp that DNR cannot represent and that
      *   restricts the rule,
      * - has non-empty request domains if the original rule has permitted `$to`
      *   domains that DNR cannot represent and the condition has no excluded
@@ -1357,10 +1357,10 @@ export class RegularRuleConverter {
             }
         }
 
-        // A `$to` value that DNR cannot represent must not disappear from the
-        // converted rule: a lost permitted value narrows the rule, and a lost
-        // restricted value widens it. A negated `$to` list overrides the
-        // permitted one in MV2, so a lost permitted value is harmless while a
+        // A `$to` regexp that DNR cannot represent must not disappear from the
+        // converted rule: a lost permitted regexp narrows the rule, and a lost
+        // restricted regexp widens it. A negated `$to` list overrides the
+        // permitted one in MV2, so a lost permitted regexp is harmless while a
         // negated list is present.
         const permittedHasBareWildcard = permittedToDomains?.includes(MASK_ANY_CHARACTER) ?? false;
         const hasLostPermittedToDomains = !permittedHasBareWildcard

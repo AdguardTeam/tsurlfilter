@@ -287,6 +287,39 @@ describe('FilterConverter', () => {
             expect(declarativeRule.condition.excludedRequestDomains).toBeUndefined();
         });
 
+        it('converts a permitted and a negated $to wildcard that match no host', async () => {
+            const filter = createFilter(['||ads^$to=foo*|~bar*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const declarativeRules = await ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.requestDomains).toBeUndefined();
+            expect(declarativeRules[0].condition.excludedRequestDomains).toBeUndefined();
+        });
+
+        it('drops a permitted $to regexp beside a negated wildcard that matches no host', async () => {
+            const filter = createFilter(['||ads^$to=/foo/|~bar*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const declarativeRules = await ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.requestDomains).toBeUndefined();
+            expect(declarativeRules[0].condition.excludedRequestDomains).toBeUndefined();
+        });
+
+        it('drops a permitted $to regexp beside a representable negated list', async () => {
+            const filter = createFilter(['||ads^$to=/foo/|~evil.com']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const declarativeRules = await ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.requestDomains).toBeUndefined();
+            expect(declarativeRules[0].condition.excludedRequestDomains).toEqual(['evil.com']);
+        });
+
         it('keeps requestDomains for a plain permitted $to value', async () => {
             const filter = createFilter(['||ads^$to=example.com']);
             const [{ ruleset, errors }] = await converter.convert([filter]);
