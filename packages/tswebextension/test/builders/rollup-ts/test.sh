@@ -32,10 +32,14 @@ tar -xzf $tswebextension --strip-components=1 -C $tswebextension_nm
 }
 
 # check css hits counter size
-# The css-hits-counter smoke bundle is currently ~21 KB unminified. The guard
-# must fail loudly: a missing file or a failed `stat` used to leave the size
-# empty, the comparison errored out, and the script reported success. Raise the
+# The css-hits-counter smoke bundle is currently ~26 KB unminified (26840
+# bytes against the 30000-byte limit), so the headroom is narrow: raise the
 # limit only when a genuine size increase lands, never to silence a regression.
+# This measures the tree-shaken smoke bundle as a proxy for the shipped content
+# script, so growth confined to a shared chunk that tree-shaking drops from
+# this bundle is not caught here. The guard must fail loudly: a missing file or
+# a failed `stat` used to leave the size empty, the comparison errored out, and
+# the script reported success.
 max_size=30000
 filename="dist/css-hits-counter.js"
 if [ ! -f "$filename" ]; then

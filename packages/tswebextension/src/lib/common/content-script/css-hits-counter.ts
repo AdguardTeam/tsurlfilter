@@ -15,6 +15,39 @@ type ICountedElement = RuleInfoBasic & { element: string | Element };
 const DEFAULT_ELEMENT_TO_STRING = true;
 
 /**
+ * Tags that must never be temporarily re-inserted into the page as part of a
+ * probe's subtree.
+ *
+ * Re-inserting these re-runs page side effects: reloads a frame, re-issues a
+ * network request, restarts media or changes a form's state. The list must not
+ * include tags whose re-insertion is safe, otherwise baits that contain them,
+ * e.g. an anti-adblock bait with an already executed `<script>` child, are
+ * never restored and their hits are lost.
+ */
+const RESTRICTED_PROBE_SUBTREE_TAGS = [
+    'link', 'img', 'picture', 'source', 'iframe', 'frame', 'object',
+    'embed', 'video', 'audio', 'track',
+    // SVG image elements load their `href`, so they are resource-bearing even
+    // though the `svg` root itself is safe for inline graphics.
+    'image',
+    // Form controls nested in a restored wrapper change the page state all the
+    // same: a selected `option` unselects the current option of its
+    // single-select, a checked radio unchecks its group.
+    'option', 'optgroup', 'select', 'input', 'textarea',
+];
+
+/**
+ * Tags that must never be re-inserted into the page at all.
+ *
+ * Extends {@link RESTRICTED_PROBE_SUBTREE_TAGS}, so every tag unsafe inside a
+ * subtree is unsafe as the probe itself, and the two checks cannot drift.
+ */
+const IGNORED_PROBE_TAGS = [
+    ...RESTRICTED_PROBE_SUBTREE_TAGS,
+    'script', 'html', 'body', 'head', 'style', 'meta', 'title', 'base', 'svg',
+];
+
+/**
  * CssHitsCounter options.
  */
 interface CssHitsCounterOptions {
@@ -481,6 +514,9 @@ export class CssHitsCounter {
             }
 
             // debounce counting all css hits when mutation record fires
+            if (this.stopped) {
+                return;
+            }
             if (this.countAllCssHitsTimeoutId !== null) {
                 window.clearTimeout(this.countAllCssHitsTimeoutId);
             }
@@ -497,7 +533,7 @@ export class CssHitsCounter {
      * Starts mutation observer.
      */
     private startObserver(): void {
-        if (this.observer) {
+        if (this.observer && !this.stopped) {
             // TODO: Check, maybe we should observer for 'characterData' and
             // 'characterDataOldValue' like it was in the old extension code
             this.observer.observe(document.documentElement, {
@@ -561,16 +597,9 @@ export class CssHitsCounter {
      * @returns True if the tag must never be re-inserted.
      */
     private static isIgnoredProbeTag(nodeTag: string): boolean {
-        const ignoredTags = [
-            'script', 'html', 'body', 'head', 'style', 'link', 'meta', 'title',
-            'base', 'img', 'picture', 'source', 'iframe', 'frame', 'object',
-            'embed', 'video', 'audio', 'track', 'svg',
-            // Form controls.
-            'option', 'optgroup', 'select', 'input', 'textarea',
-        ];
         const normalizedTagName = nodeTag.toLowerCase();
 
-        return ignoredTags.includes(normalizedTagName)
+        return IGNORED_PROBE_TAGS.includes(normalizedTagName)
             // Custom elements run their callbacks on re-insertion.
             || normalizedTagName.includes('-');
     }
@@ -579,32 +608,18 @@ export class CssHitsCounter {
      * Checks whether a tag inside a probe's subtree makes the whole subtree
      * non-restorable.
      *
-     * Re-inserting these re-runs page side effects: reloads a frame, re-issues
-     * a network request, restarts media or changes a form's state. The list is
-     * narrower than {@link isIgnoredProbeTag}: it must not include tags whose
-     * re-insertion is safe, otherwise baits that contain them, e.g. an
-     * anti-adblock bait with an already executed `<script>` child, are never
-     * restored and their hits are lost.
+     * The list is narrower than {@link isIgnoredProbeTag}: an already executed
+     * `<script>` does not run again, so baits with script children stay
+     * restorable.
      *
      * @param nodeTag Tag name to check.
      *
      * @returns True if the tag makes the subtree non-restorable.
      */
     private static isRestrictedSubtreeTag(nodeTag: string): boolean {
-        const restrictedTags = [
-            'link', 'img', 'picture', 'source', 'iframe', 'frame', 'object',
-            'embed', 'video', 'audio', 'track',
-            // SVG image elements load their `href`, so they are
-            // resource-bearing even though the `svg` root itself is safe for
-            // inline graphics.
-            'image',
-            // Form controls nested in a restored wrapper change the page state
-            // all the same.
-            'option', 'optgroup', 'select', 'input', 'textarea',
-        ];
         const normalizedTagName = nodeTag.toLowerCase();
 
-        return restrictedTags.includes(normalizedTagName)
+        return RESTRICTED_PROBE_SUBTREE_TAGS.includes(normalizedTagName)
             // Custom elements inside the subtree run their callbacks too.
             || normalizedTagName.includes('-');
     }

@@ -534,6 +534,9 @@ describe('CssHitsCounter', () => {
             }
         };
 
+        const addListenerSpy = vi.spyOn(document, 'addEventListener');
+        const removeListenerSpy = vi.spyOn(document, 'removeEventListener');
+
         try {
             // A loading document makes the counter wait for
             // `readystatechange` instead of counting immediately.
@@ -545,6 +548,9 @@ describe('CssHitsCounter', () => {
             const counter = new CssHitsCounter(vi.fn());
             expect(observerCount).toBe(0);
 
+            const listener = addListenerSpy.mock.calls
+                .find(([type]) => type === 'readystatechange')?.[1];
+
             counter.stop();
             Object.defineProperty(document, 'readyState', {
                 configurable: true,
@@ -552,11 +558,93 @@ describe('CssHitsCounter', () => {
             });
             document.dispatchEvent(new Event('readystatechange'));
 
+            // The listener is removed by the same reference it was added with,
+            // otherwise it stays on `document` and the counter keeps it alive.
+            expect(removeListenerSpy).toHaveBeenCalledWith('readystatechange', listener);
+
             // A stopped counter must not resume counting when the document
             // becomes interactive.
             expect(observerCount).toBe(0);
         } finally {
+            addListenerSpy.mockRestore();
+            removeListenerSpy.mockRestore();
             restoreReadyState();
+        }
+    });
+
+    it('does not reattach the observer when stopped from the hits callback (AG-63343)', () => {
+        const style = document.createElement('style');
+        style.textContent = [
+            'div.callback-stop-bait',
+            "{ display: none !important; --adguard-hit: 'adguard29%3B29' !important; }",
+        ].join(' ');
+        document.head.appendChild(style);
+
+        let observeCount = 0;
+        let trigger: ((mutations: MutationRecord[]) => void) | undefined;
+
+        window.MutationObserver = class {
+            /**
+             * Mock constructor.
+             *
+             * @param callback Mutation callback.
+             */
+            constructor(callback: MutationCallback) {
+                trigger = (mutations): void => callback(mutations, this as unknown as MutationObserver);
+            }
+
+            /**
+             * Disconnect mock.
+             */
+            // eslint-disable-next-line class-methods-use-this
+            disconnect(): void {
+                // do nothing;
+            }
+
+            /**
+             * Observe mock.
+             */
+            // eslint-disable-next-line class-methods-use-this
+            observe(): void {
+                observeCount += 1;
+            }
+
+            /**
+             * Take records mock.
+             *
+             * @returns Empty array.
+             */
+            // eslint-disable-next-line class-methods-use-this
+            takeRecords(): MutationRecord[] {
+                return [];
+            }
+        };
+
+        let counter: CssHitsCounter | undefined;
+        const probe = document.createElement('div');
+        probe.className = 'callback-stop-bait';
+
+        try {
+            // A consumer that stops counting as soon as the first hit arrives:
+            // the counter must not reattach the observer after its own
+            // callback disabled it.
+            counter = new CssHitsCounter(() => {
+                counter?.stop();
+            });
+
+            expect(observeCount).toBe(1);
+
+            trigger!([{
+                addedNodes: [probe],
+                removedNodes: [],
+                type: 'childList',
+                target: document.body,
+            } as unknown as MutationRecord]);
+
+            expect(observeCount).toBe(1);
+        } finally {
+            counter?.stop();
+            style.remove();
         }
     });
 
