@@ -367,6 +367,56 @@ describe('RemoveParamInjectionService (MV2)', () => {
             expect(code).not.toContain('existing-secret');
             expect(code).not.toContain('window[');
         });
+
+        it('skips a re-injection when the descriptor list did not change', () => {
+            const descriptors = [{
+                value: 'utm_source',
+                isAllowlist: false,
+                isImportant: false,
+                filterId: 1,
+                ruleIndex: 0,
+                ruleText: '||example.com^$removeparam=utm_source',
+            }];
+
+            mockTabsApi.getTabContext.mockReturnValue({
+                info: { url: 'https://example.com/' },
+                mainFrameRule: null,
+            });
+            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
+                descriptors,
+                rules: [],
+            });
+
+            service.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+            expect(browser.tabs.executeScript).toHaveBeenCalledTimes(1);
+
+            vi.mocked(browser.tabs.executeScript).mockClear();
+
+            // The same resolved list must not produce another full patch.
+            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/spa-page');
+            expect(browser.tabs.executeScript).not.toHaveBeenCalled();
+
+            // A changed list produces exactly one full re-injection.
+            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
+                descriptors: [{
+                    value: 'new_param',
+                    isAllowlist: false,
+                    isImportant: false,
+                    filterId: 1,
+                    ruleIndex: 0,
+                    ruleText: '||example.com^$removeparam=new_param',
+                }],
+                rules: [],
+            });
+            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/other-page');
+
+            expect(browser.tabs.executeScript).toHaveBeenCalledTimes(1);
+            expect(getLastInjectedCode()).toContain('new_param');
+        });
     });
 
     describe('no-duplicate logging', () => {

@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In MV2, page scripts can no longer disable History API `$removeparam`
+  rules by calling an updater that the extension left on the page, so
+  tracking parameters such as `utm_source` are now removed on such pages.
 - `$path` and `$url` values with an escaped closing slash, e.g.
   `[$path=/a\/]example.com##.foo`, are no longer regexps and now match their
   literal text instead of compiling to an invalid regexp and never matching

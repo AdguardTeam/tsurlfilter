@@ -656,6 +656,38 @@ describe('patchHistoryForRemoveParam', () => {
             expect(mockReplaceState.mock.calls[0][2]).toContain('first_param=1');
             expect(mockReplaceState.mock.calls[0][2]).not.toContain('second_param');
         });
+
+        it('rejects a partial nonce/secret pair', () => {
+            expect(() => patchHistoryForRemoveParam([], TEST_NONCE)).toThrow(
+                'nonce and secret must be provided together',
+            );
+            expect(() => patchHistoryForRemoveParam([], undefined, TEST_SECRET)).toThrow(
+                'nonce and secret must be provided together',
+            );
+        });
+    });
+
+    describe('MV3 token path', () => {
+        it('does not install the re-application marker on the wrappers', () => {
+            const originalPushState = History.prototype.pushState;
+            const originalReplaceState = History.prototype.replaceState;
+
+            patchHistoryForRemoveParam([descriptor('utm_source')], TEST_NONCE, TEST_SECRET);
+
+            const pushStateDescriptors = Object.getOwnPropertyDescriptors(History.prototype.pushState);
+            const replaceStateDescriptors = Object.getOwnPropertyDescriptors(History.prototype.replaceState);
+
+            expect(
+                Object.values(pushStateDescriptors).some(
+                    (propertyDescriptor) => propertyDescriptor.value === originalPushState,
+                ),
+            ).toBe(false);
+            expect(
+                Object.values(replaceStateDescriptors).some(
+                    (propertyDescriptor) => propertyDescriptor.value === originalReplaceState,
+                ),
+            ).toBe(false);
+        });
     });
 
     describe('path-relative History API URLs', () => {

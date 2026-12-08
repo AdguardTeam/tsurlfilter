@@ -70,6 +70,25 @@ export interface RemoveParamTabContext {
 }
 
 /**
+ * Tracks an active $removeparam injection for one tab.
+ */
+interface RemoveParamInjection {
+    /**
+     * MV3 updater nonce. MV2 ignores it.
+     */
+    nonce: string;
+    /**
+     * MV3 updater secret. MV2 ignores it.
+     */
+    secret: string;
+    /**
+     * Serialized descriptors applied by the latest injection or update.
+     * Used to skip an update when the resolved list did not change.
+     */
+    descriptorsSignature?: string;
+}
+
+/**
  * Abstract base class for the $removeparam injection service, encapsulating
  * logic shared between the MV2 and MV3 implementations.
  *
@@ -78,11 +97,12 @@ export interface RemoveParamTabContext {
  */
 export abstract class AbstractRemoveParamInjectionService {
     /**
-     * Tracks tabs that have an active $removeparam injection, mapping
-     * tabId to the nonce and secret used for that injection. Used to send
-     * descriptor updates without full re-injection on SPA navigations.
+     * Tracks tabs that have an active $removeparam injection. MV3 uses the
+     * nonce and secret to send lightweight authenticated updates. MV2 ignores
+     * the tokens and uses the entry only as the "already injected" flag,
+     * because it re-injects the complete patch on every descriptor change.
      */
-    protected removeParamInjections = new Map<number, { nonce: string; secret: string }>();
+    protected removeParamInjections = new Map<number, RemoveParamInjection>();
 
     /**
      * Constructs the abstract remove param injection service.
@@ -104,8 +124,10 @@ export abstract class AbstractRemoveParamInjectionService {
      * @param tabId Tab identifier.
      * @param frameId Frame identifier.
      * @param descriptors Descriptors to inject.
-     * @param nonce Random nonce used as the window property name.
-     * @param secret Secret token for updater authentication.
+     * @param nonce Random nonce used as the window property name. MV3 uses it
+     * for its updater; MV2 ignores it.
+     * @param secret Secret token for updater authentication. MV3 uses it; MV2
+     * ignores it.
      */
     protected abstract executeInjection(
         tabId: number,
@@ -116,13 +138,16 @@ export abstract class AbstractRemoveParamInjectionService {
     ): void;
 
     /**
-     * Sends a lightweight descriptor update to an already-injected tab.
+     * Sends updated $removeparam descriptors to an already-injected tab. MV3
+     * sends a lightweight authenticated update through its updater. MV2
+     * re-injects the complete self-contained patch.
      *
      * @param tabId Tab identifier.
      * @param frameId Frame identifier.
-     * @param secret Secret token for updater authentication.
+     * @param secret Secret token for updater authentication (MV3 only).
      * @param descriptors Updated descriptors.
-     * @param nonce The nonce (window property name) of the existing injection.
+     * @param nonce The nonce (window property name) of the existing injection
+     * (MV3 only).
      */
     protected abstract executeUpdate(
         tabId: number,
@@ -187,8 +212,11 @@ export abstract class AbstractRemoveParamInjectionService {
 
         const nonce = crypto.randomUUID();
         const secret = crypto.randomUUID();
+        const descriptorsSignature = JSON.stringify(result.data.descriptors);
 
-        this.removeParamInjections.set(tabId, { nonce, secret });
+        // MV3 uses the nonce and secret for its authenticated updater. MV2
+        // ignores them and uses the map entry as the "already injected" flag.
+        this.removeParamInjections.set(tabId, { nonce, secret, descriptorsSignature });
 
         this.executeInjection(
             tabId,
@@ -203,8 +231,8 @@ export abstract class AbstractRemoveParamInjectionService {
 
     /**
      * Handles SPA navigation via History API. If the tab already has an
-     * active injection, sends a lightweight descriptor update; otherwise
-     * performs a full injection.
+     * active injection, sends a descriptor update (MV3 updater or MV2 full
+     * re-injection); otherwise performs a full injection.
      *
      * @param tabId Tab identifier.
      * @param frameId Frame identifier.
@@ -234,21 +262,22 @@ export abstract class AbstractRemoveParamInjectionService {
     }
 
     /**
-     * Sends updated $removeparam descriptors to an already-injected tab,
-     * avoiding full script re-injection.
+     * Sends updated $removeparam descriptors to an already-injected tab. MV3
+     * uses its authenticated updater; MV2 re-injects the full patch. The update
+     * is skipped when the resolved descriptor list did not change.
      *
      * @param tabId Tab id.
      * @param frameId Frame id.
      * @param url Current URL after the History API navigation.
-     * @param injection The nonce and secret of the existing injection.
-     * @param injection.nonce The injection nonce.
-     * @param injection.secret The secret token.
+     * @param injection The tracked injection state.
+     * @param injection.nonce The injection nonce (MV3 updater only).
+     * @param injection.secret The secret token (MV3 updater only).
      */
     private sendDescriptorUpdate(
         tabId: number,
         frameId: number,
         url: string,
-        injection: { nonce: string; secret: string },
+        injection: RemoveParamInjection,
     ): void {
         const result = this.resolveDescriptors(tabId, url);
         if (result.status === ResolveDescriptorsStatus.Abort) {
@@ -256,14 +285,18 @@ export abstract class AbstractRemoveParamInjectionService {
         }
 
         const descriptors = result.status === ResolveDescriptorsStatus.Match ? result.data.descriptors : [];
+        const descriptorsSignature = JSON.stringify(descriptors);
 
-        this.executeUpdate(
-            tabId,
-            frameId,
-            injection.secret,
-            descriptors,
-            injection.nonce,
-        );
+        if (descriptorsSignature !== injection.descriptorsSignature) {
+            this.executeUpdate(
+                tabId,
+                frameId,
+                injection.secret,
+                descriptors,
+                injection.nonce,
+            );
+            injection.descriptorsSignature = descriptorsSignature;
+        }
 
         if (result.status === ResolveDescriptorsStatus.Match) {
             this.logEffectiveRules(tabId, url, result.data.rules);

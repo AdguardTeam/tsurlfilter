@@ -44,16 +44,32 @@ import { type RemoveParamDescriptor } from '../utils/remove-param-rules';
  * @param secret Optional secret token that must be passed to the updater on
  * every call. In MV3 it stops page scripts that find the updater from
  * tampering with the descriptor list. MV2 omits it.
+ *
+ * @throws {Error} When only one of `nonce` or `secret` is provided.
  */
 export function patchHistoryForRemoveParam(
     rawDescriptors: RemoveParamDescriptor[],
     nonce?: string,
     secret?: string,
 ): void {
+    if ((nonce === undefined) !== (secret === undefined)) {
+        throw new Error('patchHistoryForRemoveParam: nonce and secret must be provided together');
+    }
+
+    const usesTokenUpdater = nonce !== undefined && secret !== undefined;
+
     /**
      * Non-enumerable property key that stores the true original History
      * method on a patched wrapper. The marker is declared inside the function
      * body so the serialized function stays self-contained for MV2 injection.
+     *
+     * The marker is installed only for token-free MV2 re-application. MV3 uses
+     * the authenticated updater instead and keeps its original wrapper
+     * behavior. In MV2 the marker is readable by page scripts, so page code can
+     * call the native method directly and bypass `$removeparam` for that call.
+     * This residual bypass is accepted for the token-free design: re-application
+     * must recover the native method, and a same-origin page can already reach
+     * an unpatched History method in a clean realm.
      */
     const originalMethodKey = '__tswebextensionOriginalHistoryMethod__';
     /**
@@ -380,12 +396,16 @@ export function patchHistoryForRemoveParam(
      *
      * @param originalMethod The original `pushState` or `replaceState`.
      * @param methodName The name of the method being patched.
+     * @param trackOriginal Whether to store the true original method on the
+     * wrapper for token-free MV2 re-application. MV3 passes `false` to keep its
+     * wrapper behavior unchanged.
      *
      * @returns A replacement function with the same signature.
      */
     function createPatchedMethod(
         originalMethod: typeof window.history.pushState,
         methodName: string,
+        trackOriginal: boolean,
     ): typeof window.history.pushState {
         const patched = function patchedHistoryMethod(
             this: History,
@@ -424,14 +444,18 @@ export function patchHistoryForRemoveParam(
             configurable: true,
         });
 
-        // Keep the true original method on the wrapper so a later application
-        // can unwrap it instead of nesting another wrapper.
-        Object.defineProperty(patched, originalMethodKey, {
-            value: originalMethod,
-            configurable: false,
-            enumerable: false,
-            writable: false,
-        });
+        // Keep the true original method on the wrapper so a later MV2
+        // application can unwrap it instead of nesting another wrapper. MV3
+        // does not install the marker because it updates through the
+        // authenticated updater.
+        if (trackOriginal) {
+            Object.defineProperty(patched, originalMethodKey, {
+                value: originalMethod,
+                configurable: false,
+                enumerable: false,
+                writable: false,
+            });
+        }
 
         return patched;
     }
@@ -439,12 +463,12 @@ export function patchHistoryForRemoveParam(
     // Patch immediately so we capture all navigations
     Object.defineProperty(proto, 'pushState', {
         ...pushStateDesc,
-        value: createPatchedMethod(originalPushState, 'pushState'),
+        value: createPatchedMethod(originalPushState, 'pushState', !usesTokenUpdater),
     });
 
     Object.defineProperty(proto, 'replaceState', {
         ...replaceStateDesc,
-        value: createPatchedMethod(originalReplaceState, 'replaceState'),
+        value: createPatchedMethod(originalReplaceState, 'replaceState', !usesTokenUpdater),
     });
 
     processUrl(window.history.state, document.title, window.location.href);
@@ -456,7 +480,7 @@ export function patchHistoryForRemoveParam(
     //
     // MV2 omits both tokens and re-injects the complete patch instead, so the
     // page never gets a callable updater or any token to authenticate with.
-    if (nonce !== undefined && secret !== undefined) {
+    if (usesTokenUpdater) {
         Object.defineProperty(window, nonce, {
             value: (token: string, rawDescs: RemoveParamDescriptor[]) => {
                 if (token !== secret) {

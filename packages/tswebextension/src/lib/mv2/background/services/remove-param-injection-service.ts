@@ -70,7 +70,9 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
      * list. The `nonce` and `secret` parameters inherited from
      * {@link AbstractRemoveParamInjectionService.executeInjection} are unused and
      * omitted here, so no token or callable updater reaches the page DOM. A page
-     * script cannot disable `$removeparam` by calling a token.
+     * script cannot disable `$removeparam` by calling a token. A page script can
+     * still call the native method through the readable MV2 re-application marker;
+     * this residual bypass is documented in `patchHistoryForRemoveParam`.
      */
     // eslint-disable-next-line class-methods-use-this
     protected executeInjection(
@@ -102,7 +104,11 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
      * @note MV2 re-injects the complete self-contained patch with the new
      * descriptor list. Each application replaces the descriptor set and applies
      * it to the current URL, so no token-protected updater is needed. The
-     * `secret` parameter inherited from
+     * abstract service skips an update when the resolved descriptor list did not
+     * change, so one SPA navigation adds at most one full re-injection. Every
+     * re-injection uses the `<script>` bridge, so a strict page CSP blocks an
+     * update in the same way as the initial injection. The `secret` parameter
+     * inherited from
      * {@link AbstractRemoveParamInjectionService.executeUpdate} is unused; it
      * stays declared to keep the position of `descriptors`.
      */
