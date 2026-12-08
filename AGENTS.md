@@ -167,6 +167,12 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   so a 429/5xx/timeout skips the publish instead of pushing blindly. The
   cadence is a metadata budget: the packument is ~79 MB of npm's 100 MB limit
   (AG-59859). A failure-notify job alerts Slack when any leg fails.
+- `cleanup-merged-branch.yml` — on `pull_request: closed`, deletes the merged
+  PR head branch through the shared
+  `ext-shared-actions/delete-merged-branch.yml` unless it matches the
+  keep-list. The caller keeps `release/`, `release-wip/`, `stable/`, and
+  `backup/` paths in addition to `hotfix*` and exactly `master`; one-shot
+  `release-bump/*` branches are deleted after their release PR merges.
 - `mirror.yml` — syncs master to the public `AdguardTeam/tsurlfilter` mirror.
 - `update-companiesdb.yml` — refreshes the tswebextension companies database
   every Tuesday and pushes meaningful changes with Octopass. The push avoids
