@@ -257,13 +257,34 @@ describe('FilterConverter', () => {
             expect(declarativeRule.condition.requestDomains).toBeUndefined();
         });
 
-        it('reports a dropped restricted wildcard that exposes a permitted list', async () => {
+        it('lets a negated $to list override the permitted list', async () => {
+            const filter = createFilter(['||ads^$to=example.com|~evil.com']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const [declarativeRule] = await ruleset.getDeclarativeRules();
+            expect(declarativeRule.condition.requestDomains).toBeUndefined();
+            expect(declarativeRule.condition.excludedRequestDomains).toEqual(['evil.com']);
+        });
+
+        it('drops a permitted $to regexp that a negated list overrides', async () => {
+            const filter = createFilter(['||ads^$to=/foo/|example.com|~evil.com']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const [declarativeRule] = await ruleset.getDeclarativeRules();
+            expect(declarativeRule.condition.requestDomains).toBeUndefined();
+            expect(declarativeRule.condition.excludedRequestDomains).toEqual(['evil.com']);
+        });
+
+        it('keeps a negated $to wildcard that matches no host', async () => {
             const filter = createFilter(['||ads^$to=example.com|~foo*']);
             const [{ ruleset, errors }] = await converter.convert([filter]);
 
-            expect(errors).toHaveLength(1);
-            expect(errors[0]).toBeInstanceOf(UnrepresentableDomainsError);
-            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+            expect(errors).toHaveLength(0);
+            const [declarativeRule] = await ruleset.getDeclarativeRules();
+            expect(declarativeRule.condition.requestDomains).toBeUndefined();
+            expect(declarativeRule.condition.excludedRequestDomains).toBeUndefined();
         });
 
         it('keeps requestDomains for a plain permitted $to value', async () => {
