@@ -121,6 +121,14 @@ export class MatchingResult {
     private popupRule: NetworkRule | null;
 
     /**
+     * Highest-priority allowlist rule with `$urlblock` among the matched rules
+     * and the source rule. A higher-priority allowlist without `$urlblock` can
+     * take the `basicRule` slot, so this rule is stored separately to keep the
+     * document-wide allowlist reachable.
+     */
+    private urlblockAllowlistRule: NetworkRule | null;
+
+    /**
      * Creates an instance of the MatchingResult struct and fills it with the rules.
      *
      * @param rules A list of network rules that match the request.
@@ -148,12 +156,17 @@ export class MatchingResult {
         this.headerRules = null;
         this.popupRule = null;
         this.cosmeticExceptionRule = null;
+        this.urlblockAllowlistRule = null;
 
         // eslint-disable-next-line no-param-reassign
         rules = MatchingResult.removeBadfilterRules(rules, resolveText);
 
         if (sourceRule) {
             this.documentRule = sourceRule;
+        }
+
+        if (MatchingResult.isUrlblockAllowlistRule(sourceRule)) {
+            this.urlblockAllowlistRule = sourceRule;
         }
 
         // Second - check if blocking rules (generic or all of them) are allowed
@@ -171,6 +184,12 @@ export class MatchingResult {
 
         // Iterate through the list of rules and fill the MatchingResult
         for (const rule of rules) {
+            if (MatchingResult.isUrlblockAllowlistRule(rule)
+                && (!this.urlblockAllowlistRule
+                    || rule.isHigherPriority(this.urlblockAllowlistRule))) {
+                this.urlblockAllowlistRule = rule;
+            }
+
             if (rule.hasCosmeticOption()) {
                 if (!this.cosmeticExceptionRule || rule.isHigherPriority(this.cosmeticExceptionRule)) {
                     this.cosmeticExceptionRule = rule;
@@ -514,7 +533,7 @@ export class MatchingResult {
         return MatchingResult.filterAdvancedModifierRules(
             MatchingResult.excludeOutrankedByDocumentAllowlist(
                 this.urlTransformRules,
-                this.basicRule,
+                this.urlblockAllowlistRule,
                 this.documentRule,
             ),
             (rule) => ((x): boolean => x.getAdvancedModifierValue() === rule.getAdvancedModifierValue()),

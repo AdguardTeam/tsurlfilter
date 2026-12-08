@@ -1913,4 +1913,34 @@ describe('MatchingResult constructor handling urltransform rules', () => {
         expect(result.basicRule).toBeNull();
         expect(result.getUrlTransformRules()).toEqual([]);
     });
+
+    it('returns empty array if a higher-priority allowlist shadows the document allowlist', () => {
+        const shadowingRule = '@@||example.org^$important';
+        const ruleTexts = [
+            '||example.org^$urltransform=/X/Y/',
+            '@@||example.org^$document',
+            shadowingRule,
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.basicRule).toMatchNetworkRule(createNetworkRule(shadowingRule, 0));
+        expect(result.getUrlTransformRules()).toEqual([]);
+    });
+
+    it('returns empty array if a higher-priority cosmetic allowlist shadows the document allowlist', () => {
+        const shadowingRule = '@@||example.org^$content,important';
+        const ruleTexts = [
+            '||example.org^$urltransform=/X/Y/',
+            '@@||example.org^$document',
+            shadowingRule,
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.basicRule).toMatchNetworkRule(createNetworkRule(shadowingRule, 0));
+        expect(result.getUrlTransformRules()).toEqual([]);
+    });
 });
