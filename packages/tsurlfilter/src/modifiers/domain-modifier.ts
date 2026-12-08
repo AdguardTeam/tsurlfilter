@@ -20,7 +20,7 @@ export const PIPE_SEPARATOR = '|';
 
 /**
  * Domain list separator character — `,` for the classic cosmetic domain list,
- * `|` for the `$domain` modifier.
+ * `|` for the `$domain` and `$to` modifiers.
  */
 export type DomainSeparator = typeof COMMA_SEPARATOR | typeof PIPE_SEPARATOR;
 

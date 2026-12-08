@@ -9,9 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `UnrepresentableDomainsError` is now exported. A conversion that cannot
-  keep all `$to` domains reports this error, so it can be told apart from an
-  empty domain list.
+- `UnrepresentableDomainsError` is now exported. A conversion that keeps
+  only part of a `$to` list, or drops a negated `$to` entry, reports this
+  error. A permitted list that loses every entry still reports
+  `EmptyDomainsError`.
 
 ### Changed
 
@@ -34,11 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   domain condition, as in MV2. A `$denyallow` value with a wildcard, e.g.
   `$denyallow=example.*`, is now a conversion error instead of a wildcard
   expansion, as in MV2 and the `@adguard/agtree` modifier validator.
-- A `$to` regexp value that DNR cannot represent is now a conversion error
-  instead of a dropped restriction, e.g. `$to=/foo/`, `$to=~/foo/` or
-  `$to=example.com|/foo/`. Such a rule no longer applies to every request or
-  loses part of its restriction. A bare `*` in a permitted list keeps its
-  meaning. A negated bare `*` is still dropped, so such a rule can apply
+- A `$to` value that DNR cannot represent no longer disappears silently:
+  `$to=/foo/`, `$to=foo*`, `$to=~/foo/` and
+  `$to=example.com|/foo/` are now conversion errors. A negated entry that
+  remains keeps the rule restricted and converts, e.g.
+  `$to=/foo/|~evil.com`. A permitted bare `*` keeps its meaning. A negated
+  bare `*` in a negated-only list is still dropped, so such a rule can apply
   where MV2 does not.
 - Rules with an unclosed regexp literal that is followed by another list
   item in a `$domain`, `$denyallow` or `$to` value are now rejected during

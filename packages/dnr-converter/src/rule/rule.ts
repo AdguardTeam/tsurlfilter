@@ -1113,8 +1113,8 @@ export class Rule {
      *   wildcard placement. A non-TLD wildcard such as `foo*` matches no host
      *   in MV2, so the converter drops the entry. A regexp value can match a
      *   host and has no DNR form, so it is a conversion error unless a
-     *   restricted list or a bare `*` in the permitted list keeps the rule
-     *   unrestricted.
+     *   negated list overrides the permitted one, or the permitted list
+     *   contains a bare `*`.
      * - `$denyallow` rejects every wildcard, like MV2 and the
      *   `@adguard/agtree` modifier validator.
      *
