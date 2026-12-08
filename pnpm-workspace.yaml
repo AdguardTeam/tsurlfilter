@@ -16,6 +16,33 @@ minimumReleaseAgeExclude:
   - 'vite'
   - 'tinybench'
 
+# Overrides moved here from the root package.json "pnpm" block: pnpm 11+ no
+# longer reads that field.
+overrides:
+  '@adguard/agtree': workspace:^
+  '@adguard/tsurlfilter@3>@adguard/agtree': ^3.2.3
+
+# Dependency build-script decisions. pnpm 11+ replaced neverBuiltDependencies /
+# onlyBuiltDependencies / ignoredBuiltDependencies with this map and fails an
+# install with ERR_PNPM_IGNORED_BUILDS unless every dependency that ships an
+# install/postinstall/preinstall script is listed here.
+allowBuilds:
+  # Installs or links the native SWC binary used by the build toolchain.
+  '@swc/core': true
+  # Postinstall only prints a funding banner; nothing is built.
+  'core-js': false
+  'core-js-pure': false
+  # Optional DTrace native addon for bunyan; unused here and needs node-gyp.
+  'dtrace-provider': false
+  # Installs the platform-specific esbuild binary used by the build scripts.
+  'esbuild': true
+  # Postinstall only copies the service worker for projects that configure it.
+  'msw': false
+  # Sets up the Nx daemon/native cache helpers used by Lerna/Nx.
+  'nx': true
+  # Legacy fallback for old npm; not needed on Node >= 22.
+  'spawn-sync': false
+
 # default catalog
 catalog:
   '@adguard/assistant': ^4.4.12

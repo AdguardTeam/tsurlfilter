@@ -1,13 +1,14 @@
-FROM adguard/node-ssh:22.22--0 AS base
+FROM docker.io/adguard/node-ssh:22.23--1 AS base
 SHELL ["/bin/bash", "-lc"]
 
 WORKDIR /tsurlfilter
 
 # pnpm's store-dir config expressed as the env var pnpm actually consumes
-# (npm_config_store_dir). The per-RUN `pnpm config set store-dir /pnpm-store`
-# below is redundant with this but kept as belt-and-suspenders so the store
-# always lands on the /pnpm-store cache mount regardless of pnpm's env parsing.
-ENV npm_config_store_dir=/pnpm-store
+# (pnpm_config_store_dir; pnpm 11+ no longer reads npm_config_* store settings).
+# The per-RUN `pnpm config set store-dir /pnpm-store` below is redundant with
+# this but kept as belt-and-suspenders so the store always lands on the
+# /pnpm-store cache mount regardless of pnpm's env parsing.
+ENV pnpm_config_store_dir=/pnpm-store
 # Disable Nx daemon in Docker: each RUN step is a fresh process, and the daemon
 # socket from a previous stage would cause Nx to hang for 120 s before failing.
 ENV NX_DAEMON=false
