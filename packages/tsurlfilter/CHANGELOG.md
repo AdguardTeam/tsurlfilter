@@ -120,10 +120,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MatchingResult` and `CosmeticResult`, and the originals and conversion
   errors of a `FilterList` no longer keep the whole filter list text in
   memory.
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now
+  disables the `$removeparam` rules it outranks, so the page URL is no longer
+  cleaned when the user allowlists the site. A `$removeparam` rule with
+  `$important` still applies.
 - Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
   value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
   (via [@adguard/agtree]).
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
+  disables the `$removeheader` rules it outranks, so headers stay in place on
+  the allowlisted page. A `$removeheader` rule with `$important` still
+  applies.
 
 ### Security
 

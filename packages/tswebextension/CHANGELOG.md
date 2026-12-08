@@ -247,6 +247,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cosmetic exceptions such as `@@||example.com^$generichide` no longer cancel
   blocking, `$redirect` and `$popup` rules for the same request (via
   [@adguard/tsurlfilter]).
+- A document-wide allowlist, e.g. `@@||example.org^$document`, now also stops
+  the `$removeparam` rules it outranks, so tracking parameters stay in the URL
+  of an allowlisted page instead of being removed (via
+  [@adguard/tsurlfilter]). A `$removeparam` rule with `$important` still
+  applies.
 - Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
   value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
@@ -254,6 +259,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed cosmetic rules not being applied in MV3 when the browser does not send
   navigation events, e.g. in the Edge for Game Bar widget
   [AdguardBrowserExtension#3623].
+- In MV2, a document-wide allowlist, e.g. `@@||example.org^$document`, now also
+  keeps the `$removeheader` rules it outranks from removing headers for
+  requests on the allowlisted page (via [@adguard/tsurlfilter]). A
+  `$removeheader` rule with `$important` still applies.
 
 ### Security
 
