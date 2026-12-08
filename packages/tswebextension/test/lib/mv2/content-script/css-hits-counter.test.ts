@@ -2,6 +2,8 @@
  * @vitest-environment jsdom
  */
 
+/* eslint-disable max-classes-per-file -- Tests declare a MutationObserver mock and a custom element locally. */
+
 import {
     afterEach,
     describe,
@@ -333,6 +335,228 @@ describe('CssHitsCounter', () => {
             input.remove();
             counter.stop();
             style.remove();
+        }
+    });
+
+    it('does not re-insert a custom element probe (AG-63343)', async () => {
+        let connectedCount = 0;
+
+        /**
+         * Probe custom element that counts its insertions.
+         */
+        class ReviewProbe extends HTMLElement {
+            /**
+             * Counts insertions into the document.
+             */
+            // eslint-disable-next-line class-methods-use-this
+            public connectedCallback(): void {
+                connectedCount += 1;
+            }
+        }
+
+        customElements.define('x-review-probe', ReviewProbe);
+
+        const probe = document.createElement('x-review-probe');
+        const counter = new CssHitsCounter(vi.fn());
+
+        try {
+            document.body.appendChild(probe);
+            probe.remove();
+
+            await new Promise<void>((resolve) => {
+                setTimeout(resolve, 0);
+            });
+
+            // Only the page's own insertion ran the callback: re-inserting a
+            // custom element would run it a second time.
+            expect(connectedCount).toBe(1);
+            expect(probe.parentNode).toBeNull();
+        } finally {
+            counter.stop();
+        }
+    });
+
+    it('does not restore a probe whose subtree loads resources (AG-63343)', async () => {
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = '<iframe title="probe"></iframe>';
+
+        const counter = new CssHitsCounter(vi.fn());
+
+        try {
+            document.body.appendChild(wrapper);
+            wrapper.remove();
+
+            // The spy is installed after the page's own append, so only a
+            // restore by the counter can be recorded.
+            const appendSpy = vi.spyOn(document.body, 'appendChild');
+
+            try {
+                await new Promise<void>((resolve) => {
+                    setTimeout(resolve, 0);
+                });
+
+                // Re-inserting the wrapper would reload the frame.
+                const restored = appendSpy.mock.calls.some(([node]) => node === wrapper);
+                expect(restored).toBe(false);
+                expect(wrapper.parentNode).toBeNull();
+            } finally {
+                appendSpy.mockRestore();
+            }
+        } finally {
+            counter.stop();
+        }
+    });
+
+    it('does not restore a wrapper holding a form control (AG-63343)', async () => {
+        const form = document.createElement('form');
+        const pageRadio = document.createElement('input');
+        pageRadio.type = 'radio';
+        pageRadio.name = 'group';
+        pageRadio.checked = true;
+        form.appendChild(pageRadio);
+        document.body.appendChild(form);
+
+        const counter = new CssHitsCounter(vi.fn());
+
+        try {
+            const wrapper = document.createElement('div');
+            const probeRadio = document.createElement('input');
+            probeRadio.type = 'radio';
+            probeRadio.name = 'group';
+            probeRadio.checked = true;
+            wrapper.appendChild(probeRadio);
+
+            // The page adds and removes the wrapper in one task. Restoring it
+            // would re-insert the checked radio and uncheck the page's own one.
+            form.appendChild(wrapper);
+            wrapper.remove();
+
+            const appendSpy = vi.spyOn(form, 'appendChild');
+
+            try {
+                await new Promise<void>((resolve) => {
+                    setTimeout(resolve, 0);
+                });
+
+                // The guard must look at the subtree, not only at the probe's
+                // own tag.
+                const restored = appendSpy.mock.calls.some(([node]) => node === wrapper);
+                expect(restored).toBe(false);
+                expect(wrapper.parentNode).toBeNull();
+            } finally {
+                appendSpy.mockRestore();
+            }
+        } finally {
+            counter.stop();
+            form.remove();
+        }
+    });
+
+    it('ignores a malformed --adguard-hit marker instead of throwing (AG-63343)', () => {
+        const style = document.createElement('style');
+        style.textContent = [
+            'div.broken-marker',
+            "{ display: none !important; --adguard-hit: 'adguard%ZZ' !important; }",
+        ].join(' ');
+        document.head.appendChild(style);
+
+        const target = document.createElement('div');
+        target.className = 'broken-marker';
+        document.body.appendChild(target);
+
+        let counter: CssHitsCounter | undefined;
+
+        try {
+            // jsdom reports a complete document here, so the constructor runs
+            // the full scan synchronously and decodes the marker. A malformed
+            // percent-encoding throws `URIError` in `decodeURIComponent`, and
+            // that must not escape the counter.
+            expect(() => {
+                counter = new CssHitsCounter(vi.fn());
+            }).not.toThrow();
+        } finally {
+            counter?.stop();
+            target.remove();
+            style.remove();
+        }
+    });
+
+    it('stop() detaches the readystatechange listener (AG-63343)', () => {
+        let observerCount = 0;
+
+        window.MutationObserver = class {
+            private callback: MutationCallback;
+
+            /**
+             * Mock constructor.
+             *
+             * @param callback Mutation callback.
+             */
+            constructor(callback: MutationCallback) {
+                this.callback = callback;
+                observerCount += 1;
+            }
+
+            /**
+             * Disconnect mock.
+             */
+            // eslint-disable-next-line class-methods-use-this
+            disconnect(): void {
+                // do nothing;
+            }
+
+            /**
+             * Observe mock.
+             */
+            // eslint-disable-next-line class-methods-use-this
+            observe(): void {
+                // do nothing;
+            }
+
+            /**
+             * Take records mock.
+             *
+             * @returns Empty array.
+             */
+            // eslint-disable-next-line class-methods-use-this
+            takeRecords(): MutationRecord[] {
+                return [];
+            }
+        };
+
+        const readyStateDescriptor = Object.getOwnPropertyDescriptor(document, 'readyState');
+
+        const restoreReadyState = (): void => {
+            if (readyStateDescriptor) {
+                Object.defineProperty(document, 'readyState', readyStateDescriptor);
+            } else {
+                delete (document as unknown as Record<string, unknown>).readyState;
+            }
+        };
+
+        try {
+            // A loading document makes the counter wait for
+            // `readystatechange` instead of counting immediately.
+            Object.defineProperty(document, 'readyState', {
+                configurable: true,
+                value: 'loading',
+            });
+
+            const counter = new CssHitsCounter(vi.fn());
+            expect(observerCount).toBe(0);
+
+            counter.stop();
+            Object.defineProperty(document, 'readyState', {
+                configurable: true,
+                value: 'complete',
+            });
+            document.dispatchEvent(new Event('readystatechange'));
+
+            // A stopped counter must not resume counting when the document
+            // becomes interactive.
+            expect(observerCount).toBe(0);
+        } finally {
+            restoreReadyState();
         }
     });
 

@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Older Node.js versions are no longer supported.
 - The filtering log no longer records CSS hits for elements that a page adds
   and removes while loading, e.g. anti-adblock baits created by a script in
-  `<head>`.
+  `<head>` or short-lived form controls such as the `<select>` options a page
+  rebuilds.
 
 ### Deprecated
 
@@ -85,8 +86,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
   (via [@adguard/tsurlfilter]).
-- Elements removed by an Extended CSS rule with `:remove()` or `remove: true`
-  are no longer restored to the page by CSS hit statistics.
 - CSS hit statistics no longer change the selected value of a `<select>` when a
   page rebuilds its options [AdguardBrowserExtension#3684].
 

@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -euo pipefail
+
 echo "Testing bundling with rollup-ts"
 
 # install other deps
@@ -43,7 +45,7 @@ if [ ! -f "$filename" ]; then
 fi
 # Portable file-size query: GNU stat (Linux/Docker) needs `-c %s`, BSD stat
 # (macOS) needs `-f %z`.
-filesize=$(stat -c %s "$filename" 2>/dev/null || stat -f%z "$filename")
+filesize=$(stat -c %s "$filename" 2>/dev/null || stat -f%z "$filename" 2>/dev/null || true)
 if [ -z "$filesize" ]; then
     echo "Cannot read the size of \"$filename\""
     rm $tswebextension

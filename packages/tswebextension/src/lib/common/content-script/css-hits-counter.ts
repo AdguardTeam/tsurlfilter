@@ -89,11 +89,27 @@ export class CssHitsCounter {
     private countIsWorking = false;
 
     /**
+     * Timer for the debounced full CSS hits scan.
+     */
+    private countAllCssHitsTimeoutId: number | null = null;
+
+    /**
+     * Lifecycle cleanup flag. Delayed callbacks check it before doing work.
+     */
+    private stopped = false;
+
+    /**
      * Flag determining if we should convert elements to string, or not.
      *
      * @private
      */
     private elementToString = DEFAULT_ELEMENT_TO_STRING;
+
+    /**
+     * Bound readystatechange listener, stored so {@link stop} can remove the
+     * same function reference.
+     */
+    private readonly boundStartCounter = this.startCounter.bind(this);
 
     /**
      * This function prepares calculation of css hits.
@@ -116,7 +132,7 @@ export class CssHitsCounter {
             || document.readyState === 'interactive') {
             this.countCssHits();
         } else {
-            document.addEventListener('readystatechange', this.startCounter.bind(this));
+            document.addEventListener('readystatechange', this.boundStartCounter);
         }
     }
 
@@ -124,10 +140,19 @@ export class CssHitsCounter {
      * Stops css hits counting process.
      */
     public stop(): void {
+        this.stopped = true;
         this.onCssHitsFoundCallback = (): void => {};
+
         if (this.observer) {
             this.observer.disconnect();
         }
+
+        if (this.countAllCssHitsTimeoutId !== null) {
+            window.clearTimeout(this.countAllCssHitsTimeoutId);
+            this.countAllCssHitsTimeoutId = null;
+        }
+
+        document.removeEventListener('readystatechange', this.boundStartCounter);
     }
 
     /**
@@ -195,11 +220,15 @@ export class CssHitsCounter {
      * Starts counting process.
      */
     private startCounter(): void {
+        if (this.stopped) {
+            return;
+        }
+
         if (document.readyState === 'interactive'
             || document.readyState === 'complete') {
             this.countCssHits();
 
-            document.removeEventListener('readystatechange', this.startCounter);
+            document.removeEventListener('readystatechange', this.boundStartCounter);
         }
     }
 
@@ -215,6 +244,10 @@ export class CssHitsCounter {
      * Counts css hits for already affected elements.
      */
     private countAllCssHits(): void {
+        if (this.stopped) {
+            return;
+        }
+
         // we don't start counting again all css hits till previous count process wasn't finished
         if (this.countIsWorking) {
             return;
@@ -261,6 +294,10 @@ export class CssHitsCounter {
         result: ICountedElement[],
         callback: (x: ICountedElement[]) => void,
     ): void {
+        if (this.stopped) {
+            return;
+        }
+
         const length = Math.min(end, elements.length);
         result = result.concat(this.countCssHitsForElements(elements, start, length));
         if (length === elements.length) {
@@ -334,12 +371,18 @@ export class CssHitsCounter {
             this.observer.disconnect();
         }
 
+        // A new observer replaces the previous one, so a debounce armed by
+        // the previous observer must not run a full scan anymore.
+        if (this.countAllCssHitsTimeoutId !== null) {
+            window.clearTimeout(this.countAllCssHitsTimeoutId);
+            this.countAllCssHitsTimeoutId = null;
+        }
+
         /**
          * To avoid cases where two css hits counters try to append and remove the
          * same elements one after the other, we do not append already met nodes.
          */
         const probesWeakSet = new WeakSet();
-        let timeoutId: number | null = null;
         this.observer = new MutationObserver(((mutationRecords) => {
             // Collect probe elements, count them, then remove from their targets
             const probeElements: Element[] = [];
@@ -362,21 +405,26 @@ export class CssHitsCounter {
                         // If this node has been appended to the DOM and counted once, do not add
                         // it again.
                         if (probesWeakSet.has(node)) {
-                            return;
-                        }
-
-                        // Re-inserting a form control changes the state of the
-                        // page: a selected option unselects the current option
-                        // of its single-select, a checked radio unchecks its
-                        // group. Such a node is still counted in place when it
-                        // stays in the page.
-                        if (CssHitsCounter.isStatefulFormTag(node.tagName)) {
                             continue;
                         }
 
                         // Elements removed by ExtendedCss are reported by it,
                         // so they must not be put back into the page.
                         if (this.extendedCssRemovedElements.has(node)) {
+                            continue;
+                        }
+
+                        // CSS rules could be applied to the nodes inside probe element
+                        // that's why we get all child elements of added node
+                        const childrenOfProbe: Element[] = [];
+                        ElementUtils.appendChildren(node, childrenOfProbe);
+
+                        // Never re-insert a probe that changes the page or
+                        // re-runs its side effects: resource-bearing and custom
+                        // element subtrees, and form controls. A form control
+                        // is still counted in place when it stays in the page
+                        // (https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684).
+                        if (!CssHitsCounter.isProbeRestorable(node, childrenOfProbe)) {
                             continue;
                         }
 
@@ -389,9 +437,7 @@ export class CssHitsCounter {
                         // we add it to the weak set.
                         probesWeakSet.add(node);
 
-                        // CSS rules could be applied to the nodes inside probe element
-                        // that's why we get all child elements of added node
-                        ElementUtils.appendChildren(node, childrenOfProbeElements);
+                        childrenOfProbeElements.push(...childrenOfProbe);
 
                         if (this.observer) {
                             this.observer.disconnect();
@@ -435,12 +481,12 @@ export class CssHitsCounter {
             }
 
             // debounce counting all css hits when mutation record fires
-            if (timeoutId) {
-                window.clearTimeout(timeoutId);
+            if (this.countAllCssHitsTimeoutId !== null) {
+                window.clearTimeout(this.countAllCssHitsTimeoutId);
             }
-            timeoutId = window.setTimeout(() => {
+            this.countAllCssHitsTimeoutId = window.setTimeout(() => {
+                this.countAllCssHitsTimeoutId = null;
                 this.countAllCssHits();
-                window.clearTimeout(timeoutId!);
             }, CssHitsCounter.COUNT_ALL_CSS_HITS_TIMEOUT_MS);
         }));
 
@@ -470,16 +516,24 @@ export class CssHitsCounter {
      * @returns Rule info or `null` if no marker is present.
      */
     private static getCssHitData(element: Element): RuleInfoBasic | null {
-        const value = getComputedStyle(element)
-            .getPropertyValue(CssHitsCounter.MARKER_PROPERTY_NAME);
-        if (!value) {
+        try {
+            const value = getComputedStyle(element)
+                .getPropertyValue(CssHitsCounter.MARKER_PROPERTY_NAME);
+            if (!value) {
+                return null;
+            }
+            return ElementUtils.parseInfo(value, CssHitsCounter.MARKER_PREFIX);
+        } catch {
+            // The marker value is page-controlled, so a malformed one, e.g.
+            // `adguard%ZZ`, throws `URIError` in `decodeURIComponent`, and an
+            // element may not be measurable at all. Neither must break
+            // counting: a throw here aborts cosmetic application too.
             return null;
         }
-        return ElementUtils.parseInfo(value, CssHitsCounter.MARKER_PREFIX);
     }
 
     /**
-     * Checks if tag is ignored.
+     * Checks if tag is ignored for both counting paths.
      *
      * @param nodeTag Tag name to check.
      *
@@ -491,24 +545,95 @@ export class CssHitsCounter {
     }
 
     /**
-     * Checks whether re-inserting an element with the given tag changes the
-     * state of the page.
+     * Checks whether re-inserting a probe with the given tag changes the page
+     * or re-runs its side effects.
      *
-     * A form control changes state when it enters the document: a selected
-     * `option` put back into its single-select unselects the current option,
-     * a checked radio unchecks the radio selected in its group. These tags
-     * must not be re-inserted, but an element that stays in the page is still
-     * counted in place
+     * Baits are hidden content elements, usually `div`/`span`. Re-inserting a
+     * resource-bearing or structural tag re-issues network requests, reloads a
+     * frame, re-applies styles or fires custom element callbacks. A form
+     * control changes the page state: a selected `option` put back into its
+     * single-select unselects the current option, a checked radio unchecks the
+     * radio selected in its group
      * (https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684).
      *
      * @param nodeTag Tag name to check.
      *
-     * @returns True if the tag must not be re-inserted.
+     * @returns True if the tag must never be re-inserted.
      */
-    private static isStatefulFormTag(nodeTag: string): boolean {
-        const statefulFormTags = [
+    private static isIgnoredProbeTag(nodeTag: string): boolean {
+        const ignoredTags = [
+            'script', 'html', 'body', 'head', 'style', 'link', 'meta', 'title',
+            'base', 'img', 'picture', 'source', 'iframe', 'frame', 'object',
+            'embed', 'video', 'audio', 'track', 'svg',
+            // Form controls.
             'option', 'optgroup', 'select', 'input', 'textarea',
         ];
-        return statefulFormTags.includes(nodeTag.toLowerCase());
+        const normalizedTagName = nodeTag.toLowerCase();
+
+        return ignoredTags.includes(normalizedTagName)
+            // Custom elements run their callbacks on re-insertion.
+            || normalizedTagName.includes('-');
+    }
+
+    /**
+     * Checks whether a tag inside a probe's subtree makes the whole subtree
+     * non-restorable.
+     *
+     * Re-inserting these re-runs page side effects: reloads a frame, re-issues
+     * a network request, restarts media or changes a form's state. The list is
+     * narrower than {@link isIgnoredProbeTag}: it must not include tags whose
+     * re-insertion is safe, otherwise baits that contain them, e.g. an
+     * anti-adblock bait with an already executed `<script>` child, are never
+     * restored and their hits are lost.
+     *
+     * @param nodeTag Tag name to check.
+     *
+     * @returns True if the tag makes the subtree non-restorable.
+     */
+    private static isRestrictedSubtreeTag(nodeTag: string): boolean {
+        const restrictedTags = [
+            'link', 'img', 'picture', 'source', 'iframe', 'frame', 'object',
+            'embed', 'video', 'audio', 'track',
+            // SVG image elements load their `href`, so they are
+            // resource-bearing even though the `svg` root itself is safe for
+            // inline graphics.
+            'image',
+            // Form controls nested in a restored wrapper change the page state
+            // all the same.
+            'option', 'optgroup', 'select', 'input', 'textarea',
+        ];
+        const normalizedTagName = nodeTag.toLowerCase();
+
+        return restrictedTags.includes(normalizedTagName)
+            // Custom elements inside the subtree run their callbacks too.
+            || normalizedTagName.includes('-');
+    }
+
+    /**
+     * Checks whether a detached element can be safely re-inserted into the
+     * page to read its computed style.
+     *
+     * The check covers the element itself and its whole subtree: re-inserting
+     * a `div` that contains an `iframe` reloads the frame, and a custom element
+     * inside runs its callbacks, even though the root tag looks safe.
+     *
+     * @param element Detached element to check.
+     * @param descendants Descendants of the element already collected by the
+     * caller.
+     *
+     * @returns True if the element can be re-inserted.
+     */
+    private static isProbeRestorable(element: Element, descendants: Element[]): boolean {
+        if (CssHitsCounter.isIgnoredProbeTag(element.tagName)) {
+            return false;
+        }
+
+        for (let i = 0; i < descendants.length; i += 1) {
+            if (CssHitsCounter.isRestrictedSubtreeTag(descendants[i].tagName)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
