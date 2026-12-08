@@ -86,7 +86,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
   (via [@adguard/agtree]).
 - A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
-- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
   disables the `$removeheader` rules it outranks, so headers stay in place on
   the allowlisted page. A `$removeheader` rule with `$important` still
   applies.

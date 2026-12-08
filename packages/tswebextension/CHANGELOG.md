@@ -88,7 +88,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
   (via [@adguard/tsurlfilter]).
 - In MV2, a document-wide allowlist, e.g. `@@||example.org^$document`, now also
-- In MV2, a document-wide allowlist, e.g. `@@||example.org^$document`, now also
   keeps the `$removeheader` rules it outranks from removing headers for
   requests on the allowlisted page (via [@adguard/tsurlfilter]). A
   `$removeheader` rule with `$important` still applies.
