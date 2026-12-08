@@ -16,6 +16,32 @@ minimumReleaseAgeExclude:
   - 'vite'
   - 'tinybench'
 
+# Dependency overrides (moved here from the package.json "pnpm" field, which
+# pnpm 11+ no longer reads).
+overrides:
+  '@adguard/agtree': 'workspace:^'
+  '@adguard/tsurlfilter@3>@adguard/agtree': ^3.2.3
+
+# Which dependencies may run install/postinstall scripts (pnpm 11+ requires an
+# explicit decision for every package that ships one).
+allowBuilds:
+  # Verifies the native binding and falls back to @swc/wasm if it cannot load.
+  '@swc/core': true
+  # Bundles the platform binary and creates the bin shim.
+  esbuild: true
+  # Postinstall only prints a funding banner.
+  core-js: false
+  core-js-pure: false
+  # Optional DTrace native probe (bunyan); not needed for build/test.
+  dtrace-provider: false
+  # Only copies the worker script when the consumer configures msw.workerDirectory.
+  msw: false
+  # Warms the Nx project graph for the daemon and Nx Cloud; this repo disables
+  # the Nx daemon (NX_DAEMON=false) and Lerna builds work without it.
+  nx: false
+  # Legacy spawnSync polyfill for old Node; no-op on Node 22.
+  spawn-sync: false
+
 # default catalog
 catalog:
   '@adguard/assistant': ^4.4.12
