@@ -1338,6 +1338,39 @@ describe('MatchingResult constructor handling removeparam rules', () => {
 
         expect(result.getRemoveParamRules()).toHaveLength(1);
     });
+
+    it('keeps only an important removeparam rule when an ordinary and an important rule match', () => {
+        const importantRule = '||example.org^$important,removeparam=p2';
+        const ruleTexts = [
+            '||example.org^$removeparam=p1',
+            importantRule,
+            '@@||example.org^$document',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        const found = result.getRemoveParamRules();
+        expect(found).toHaveLength(1);
+        expect(found[0]).toMatchNetworkRule(createNetworkRule(importantRule, 0));
+    });
+
+    it('checks both the direct and the frame exception rules', () => {
+        const directAllowlistRule = '@@||example.org^$content';
+        const frameAllowlistRule = '@@||example.org^$document';
+
+        const result = new MatchingResult(
+            [
+                createNetworkRule('||example.org^$removeparam=p1', 0),
+                createNetworkRule(directAllowlistRule, 0),
+            ],
+            createNetworkRule(frameAllowlistRule, 0),
+        );
+
+        expect(result.basicRule).toMatchNetworkRule(createNetworkRule(directAllowlistRule, 0));
+        expect(result.documentRule).toMatchNetworkRule(createNetworkRule(frameAllowlistRule, 0));
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
 });
 
 describe('MatchingResult constructor handling removeheader rules', () => {

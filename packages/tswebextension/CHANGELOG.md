@@ -79,16 +79,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before the navigation, so `$removeparam` rules remove tracking
   parameters synchronously instead of leaving them in the address bar.
 - A document-wide allowlist, e.g. `@@||example.org^$document`, now also stops
-  matching `$removeparam` rules for the page, so tracking parameters stay in
-  the URL of an allowlisted page instead of being removed (via
-  [@adguard/tsurlfilter]).
+  the `$removeparam` rules it outranks, so tracking parameters stay in the URL
+  of an allowlisted page instead of being removed (via
+  [@adguard/tsurlfilter]). A `$removeparam` rule with `$important` still
+  applies.
 - Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
   value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
   (via [@adguard/tsurlfilter]).
 - In MV2, a document-wide allowlist, e.g. `@@||example.org^$document`, now also
-  keeps matched `$removeheader` rules from removing headers for requests on the
-  allowlisted page (via [@adguard/tsurlfilter]).
+  keeps the `$removeheader` rules it outranks from removing headers for
+  requests on the allowlisted page (via [@adguard/tsurlfilter]). A
+  `$removeheader` rule with `$important` still applies.
 - In MV2, a page CSP that blocks the inline History API patch for
   `$removeparam` rules is now detected: the filtering log no longer shows the
   rule as applied, and the extension log records the failure.
