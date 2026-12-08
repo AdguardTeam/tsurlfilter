@@ -368,19 +368,19 @@ describe('RuleConverter', () => {
             expect(result).toBeNull();
         });
 
-        it('returns UnrepresentableDomainsError if a dropped restricted wildcard exposes requestDomains', async () => {
+        it('does not report a permitted $to regexp that a negated list overrides', async () => {
             const rule = createRuleMock({
-                permittedToDomains: ['example.com'],
-                restrictedToDomains: ['foo*'],
+                permittedToDomains: ['example.com', '/foo/'],
+                restrictedToDomains: ['evil.com'],
             });
             const declarativeRule: DeclarativeRule = {
                 id: 1,
-                condition: { requestDomains: ['example.com'] },
+                condition: { excludedRequestDomains: ['evil.com'] },
                 action: { type: RuleActionType.Block },
             };
             // @ts-expect-error Accessing private member for test purposes
             const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
-            expect(result).toBeInstanceOf(UnrepresentableDomainsError);
+            expect(result).toBeNull();
         });
 
         it('returns UnsupportedRegexpError if regex is unsupported', async () => {

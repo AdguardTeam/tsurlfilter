@@ -9,10 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `UnrepresentableDomainsError` is now exported. A conversion that keeps
-  only part of a `$to` list, or drops a negated `$to` entry, reports this
-  error. A permitted list that loses every entry still reports
-  `EmptyDomainsError`.
+- `UnrepresentableDomainsError` is now exported. It reports a `$to` regexp
+  that DNR cannot keep when dropping it would change which hosts match: a
+  permitted regexp in a rule without a negated `$to` list, and a regexp in
+  the negated list, e.g. `$to=example.com|/foo/` and `$to=~/foo/`. A
+  permitted list that loses every entry still reports `EmptyDomainsError`.
 
 ### Changed
 
@@ -27,9 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A `$to` rule with a negated list no longer sets `requestDomains` from the
-  permitted list, so the converted rule covers every host except the negated
-  ones, as in MV2.
 - `regexValidatorNode` and the `convert` CLI command free every regexp they
   validate, so a Node.js process that converts many filters no longer runs out
   of memory.
@@ -40,11 +38,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   expansion, as in MV2 and the `@adguard/agtree` modifier validator.
 - A `$to` value that DNR cannot represent no longer disappears silently:
   `$to=/foo/`, `$to=foo*`, `$to=~/foo/` and
-  `$to=example.com|/foo/` are now conversion errors. A negated entry that
-  remains keeps the rule restricted and converts, e.g.
-  `$to=/foo/|~evil.com`. A permitted bare `*` keeps its meaning. A negated
-  bare `*` in a negated-only list is still dropped, so such a rule can apply
-  where MV2 does not.
+  `$to=example.com|/foo/` are now conversion errors. A permitted bare `*`
+  keeps its meaning. A negated bare `*` is still dropped, so such a rule can
+  apply where MV2 does not.
+- A negated `$to` list now overrides the permitted one in the converted rule,
+  as in MV2: `$to=example.com|~evil.com` applies to every domain except
+  `evil.com` instead of only `example.com`. A permitted value that DNR cannot
+  represent is therefore dropped when a negated list is present, e.g.
+  `$to=/foo/|example.com|~evil.com`.
 - Rules with an unclosed regexp literal that is followed by another list
   item in a `$domain`, `$denyallow` or `$to` value are now rejected during
   parsing instead of producing an invalid DNR domain, e.g.
