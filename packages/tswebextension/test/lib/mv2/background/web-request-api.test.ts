@@ -5,15 +5,26 @@ import {
     it,
     vi,
 } from 'vitest';
-import { type WebNavigation } from 'webextension-polyfill';
+import { type WebNavigation, type WebRequest } from 'webextension-polyfill';
 
+import { HTTPMethod, MatchingResult } from '@adguard/tsurlfilter';
 import { RequestType } from '@adguard/tsurlfilter/es/request-type';
 
 import { MAIN_FRAME_ID } from '../../../../src/lib/common/constants';
-import { canvasInjection, engineApi, tabsApi } from '../../../../src/lib/mv2/background/api';
+import { ContentType } from '../../../../src/lib/common/request-type';
+import {
+    canvasInjection,
+    engineApi,
+    removeHeadersService,
+    tabsApi,
+} from '../../../../src/lib/mv2/background/api';
 import { CosmeticApi } from '../../../../src/lib/mv2/background/cosmetic-api';
-import { type RequestContext } from '../../../../src/lib/mv2/background/request/request-context-storage';
+import {
+    type RequestContext,
+    RequestContextState,
+} from '../../../../src/lib/mv2/background/request/request-context-storage';
 import { WebRequestApi } from '../../../../src/lib/mv2/background/web-request-api';
+import { createNetworkRule } from '../../../helpers/rule-creator';
 
 vi.mock('../../../../src/lib/mv2/background/api');
 
@@ -89,6 +100,70 @@ describe('web request api', () => {
             });
 
             expect(canvasInjection.inject).toHaveBeenCalledExactlyOnceWith(1, 2, 'https://example.org/');
+        });
+    });
+
+    describe('onHeadersReceived', () => {
+        const getContext = (matchingResult?: MatchingResult): RequestContext => ({
+            requestId: 'request_1',
+            eventId: 'event_1',
+            state: RequestContextState.HeadersReceived,
+            method: HTTPMethod.GET,
+            requestUrl: 'https://example.org/',
+            referrerUrl: 'https://example.org/',
+            requestType: RequestType.Document,
+            contentType: ContentType.Document,
+            tabId: 1,
+            frameId: MAIN_FRAME_ID,
+            requestFrameId: MAIN_FRAME_ID,
+            timestamp: Date.now(),
+            thirdParty: false,
+            matchingResult,
+            requestHeaders: [],
+            responseHeaders: [{
+                name: 'resp_header_name',
+                value: 'resp_header_value',
+            }],
+        });
+
+        const runOnHeadersReceived = (context: RequestContext): WebRequest.BlockingResponseOrPromiseOrVoid => {
+            // @ts-ignore - accessing private method for testing
+            return WebRequestApi.onHeadersReceived({
+                context,
+                details: { statusCode: 200 } as WebRequest.OnHeadersReceivedDetailsType,
+            });
+        };
+
+        beforeEach(() => {
+            vi.mocked(removeHeadersService.onHeadersReceived).mockClear();
+            vi.mocked(removeHeadersService.onHeadersReceived).mockReturnValue(false);
+        });
+
+        it('applies $removeheader rules that outrank a document-wide allowlist', () => {
+            const matchingResult = new MatchingResult([
+                createNetworkRule('@@||example.org^$document', 0),
+                createNetworkRule('||example.org^$removeheader=ordinary_header', 0),
+                createNetworkRule('||example.org^$important,removeheader=resp_header_name', 0),
+            ], null);
+            const context = getContext(matchingResult);
+
+            expect(context.matchingResult!.getBasicResult()?.isFilteringDisabled()).toBeTruthy();
+            expect(matchingResult.getRemoveHeaderRules().map((rule) => rule.getAdvancedModifierValue()))
+                .toEqual(['resp_header_name']);
+
+            vi.mocked(removeHeadersService.onHeadersReceived).mockReturnValueOnce(true);
+
+            const response = runOnHeadersReceived(context);
+
+            expect(removeHeadersService.onHeadersReceived).toHaveBeenCalledExactlyOnceWith(context);
+            expect(response).toEqual({ responseHeaders: context.responseHeaders });
+        });
+
+        it('does not modify headers if there is no matching result', () => {
+            const response = runOnHeadersReceived(getContext());
+
+            expect(removeHeadersService.onHeadersReceived).not.toHaveBeenCalled();
+            expect(response).toBeUndefined();
         });
     });
 });
