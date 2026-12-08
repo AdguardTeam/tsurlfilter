@@ -78,15 +78,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   case-insensitive regexp becomes case-sensitive, because the merged regexp has
   a single flag set.
 - A document-wide allowlist rule, e.g. `@@||example.org^$document`, now
-  disables matched `$removeparam` rules, so the page URL is no longer cleaned
-  when the user allowlists the site.
+  disables the `$removeparam` rules it outranks, so the page URL is no longer
+  cleaned when the user allowlists the site. A `$removeparam` rule with
+  `$important` still applies.
 - Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
   value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
   (via [@adguard/agtree]).
 - A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
-  keeps matched `$removeheader` rules from removing headers for requests on the
-  allowlisted page.
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
+  disables the `$removeheader` rules it outranks, so headers stay in place on
+  the allowlisted page. A `$removeheader` rule with `$important` still
+  applies.
 - A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
   disables matched `$urltransform` rules, so the page URL is no longer rewritten
   on an allowlisted site.
