@@ -49,6 +49,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   matches `https://evil.org//example.com/`. The `*.` form is anchored the same way,
   so `*.example.*` and the MV3 `*.` twin of `*example.com` keep their host boundary
   too.
+- `$to` regexp values now match as written: an escaped `|` stays inside the
+  regexp and its case is kept, e.g. `$to=/foo\D\.bar/` or
+  `$to=/a\.(com\|org)/`. Invalid ones, e.g. `$to=/(/` or
+  `$to=~/a\/|example.org`, are now rejected.
 - HTML filtering and CSS injection rules that contain a right parenthesis
   or the other quote character inside a single-quoted `:xpath()` literal now
   load and convert, e.g. `##^div:xpath(//div[contains(text(),')')])` and

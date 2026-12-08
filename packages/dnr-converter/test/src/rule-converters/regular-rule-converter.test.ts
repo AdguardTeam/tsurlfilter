@@ -22,6 +22,7 @@ import {
     EmptyDomainsError,
     EmptyResourcesError,
     UnexpectedConversionError,
+    UnrepresentableDomainsError,
     UnsupportedModifierError,
     UnsupportedRegexpError,
 } from '../../../src/errors/conversion-errors';
@@ -290,6 +291,91 @@ describe('RuleConverter', () => {
             const declarativeRule: DeclarativeRule = {
                 id: 1,
                 condition: { excludedRequestDomains: ['example.com'] },
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeNull();
+        });
+
+        it('returns UnrepresentableDomainsError if a permitted $to list loses a regexp value', async () => {
+            const rule = createRuleMock({
+                permittedToDomains: ['example.com', '/foo/'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: { requestDomains: ['example.com'] },
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeInstanceOf(UnrepresentableDomainsError);
+        });
+
+        it('does not report a permitted $to wildcard that matches no host', async () => {
+            const rule = createRuleMock({
+                permittedToDomains: ['example.com', 'foo*'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: { requestDomains: ['example.com'] },
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeNull();
+        });
+
+        it('does not report a permitted $to list that contains a bare wildcard and a regexp', async () => {
+            const rule = createRuleMock({
+                permittedToDomains: ['*', '/foo/'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: {},
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeNull();
+        });
+
+        it('returns UnrepresentableDomainsError if a restricted $to list contains a regexp value', async () => {
+            const rule = createRuleMock({
+                restrictedToDomains: ['/foo/'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: {},
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeInstanceOf(UnrepresentableDomainsError);
+        });
+
+        it('does not report a restricted $to wildcard that matches no host', async () => {
+            const rule = createRuleMock({
+                restrictedToDomains: ['foo*'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: {},
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeNull();
+        });
+
+        it('does not report a permitted $to regexp that a negated list overrides', async () => {
+            const rule = createRuleMock({
+                permittedToDomains: ['example.com', '/foo/'],
+                restrictedToDomains: ['evil.com'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: { excludedRequestDomains: ['evil.com'] },
                 action: { type: RuleActionType.Block },
             };
             // @ts-expect-error Accessing private member for test purposes
