@@ -632,7 +632,20 @@ export class WebRequestApi {
             },
         });
 
-        if (!context?.matchingResult || context.matchingResult.getBasicResult()?.isFilteringDisabled()) {
+        if (!context.matchingResult) {
+            return undefined;
+        }
+
+        /**
+         * A document-wide allowlist disables filtering for the page, but a
+         * `$removeheader` rule with `$important` outranks the allowlist, so it
+         * still applies to the response headers.
+         */
+        if (context.matchingResult.getBasicResult()?.isFilteringDisabled()) {
+            if (removeHeadersService.onHeadersReceived(context)) {
+                return { responseHeaders: context.responseHeaders };
+            }
+
             return undefined;
         }
 
