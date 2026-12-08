@@ -51,9 +51,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   followed by another list item, e.g. `$domain=~/a\/|example.org`,
   `$domain=~/|example.org` or `$to=~/a\/|example.org`, are now rejected by
   the list parser with `Unclosed regexp literal, no closing delimiter found`
-  (via [@adguard/agtree]). Previously the parser kept the rest of the list in
-  one value that could not match a host, so a negated value left an empty
-  restriction and the rule applied on every site.
+  (via [@adguard/agtree]). For `$domain` and `$denyallow`, the parser
+  previously kept the rest of the list in one value that could not match a
+  host, so a negated value left an empty restriction and the rule applied on
+  every site. For `$to`, the old parser split the value at every `|` instead
+  of rejecting it.
   `DomainModifier` now rejects a single trailing `$domain` or `$denyallow`
   value that starts with a slash and is not a regexp literal with
   `Invalid regular expression as domain pattern`. Before, the bare
