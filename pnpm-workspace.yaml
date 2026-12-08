@@ -3,6 +3,31 @@ packages:
   - "packages/examples/*"
   - "packages/tsurlfilter/test/builders/*"
 
+# Keep workspace packages linked to their local versions instead of the
+# published @adguard/agtree 3.x release.
+overrides:
+  '@adguard/agtree': workspace:^
+  '@adguard/tsurlfilter@3>@adguard/agtree': ^3.2.3
+
+# Dependency build-script allowlist. pnpm 11+ fails the install when a
+# dependency with a lifecycle script is missing here (strictDepBuilds).
+allowBuilds:
+  # Validates the installed native binding and falls back to WebAssembly.
+  '@swc/core': true
+  # Downloads or validates the platform binary.
+  esbuild: true
+  # Only prints a donation banner.
+  core-js: false
+  core-js-pure: false
+  # Native DTrace provider; DTrace is not available on Linux CI.
+  dtrace-provider: false
+  # Copies the MSW worker only when package.json sets msw.workerDirectory.
+  msw: false
+  # Builds the Nx project-graph cache; Nx rebuilds it on first use.
+  nx: false
+  # Adjusts package metadata only for Node versions without spawnSync.
+  spawn-sync: false
+
 # AG-54210
 # minimumReleaseAge is in minutes; 10080 = 7 days.
 minimumReleaseAge: 10080
