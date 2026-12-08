@@ -9,9 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `UnrepresentableDomainsError` is now exported. A conversion that would drop
-  a `$to` value which matches hosts in MV2 reports this error. A permitted
-  list that loses every entry still reports `EmptyDomainsError`.
+- `UnrepresentableDomainsError` is now exported. It reports a `$to` regexp
+  that DNR cannot keep when dropping it would change which hosts match: a
+  permitted regexp in a rule without a negated `$to` list, and a regexp in
+  the negated list, e.g. `$to=example.com|/foo/` and `$to=~/foo/`. A
+  permitted list that loses every entry still reports `EmptyDomainsError`.
 
 ### Changed
 
