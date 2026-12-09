@@ -344,8 +344,7 @@ export class RegularRuleConverter {
      *
      * A permitted `$to` list that loses every entry has no DNR form either:
      * {@link RegularRuleConverter.checkRuleApplication} rejects such a rule
-     * instead of letting it match every request, unless the rule also has a
-     * negated `$to` list, which overrides the permitted list in MV2.
+     * instead of letting it match every request.
      *
      * @param domains Domains from network rule modifier.
      *
@@ -933,11 +932,11 @@ export class RegularRuleConverter {
         }
 
         // set `requestDomains`
-        // MV2 ignores the permitted `$to` list while a negated list is present,
-        // so the permitted entries must not narrow the condition; a permitted
-        // bare `*` means no restriction there as well; see AG-62981.
-        const permittedToDomains = (rule.restrictedToDomains?.length ?? 0) === 0
-            && !rule.permittedToDomains?.includes(MASK_ANY_CHARACTER)
+        // A permitted `$to` list narrows the condition together with a negated
+        // one, as in MV2: `$to=a.com|~b.a.com` applies to `a.com` and its
+        // subdomains, except `b.a.com`. A permitted bare `*` means no
+        // restriction; see AG-62981.
+        const permittedToDomains = !rule.permittedToDomains?.includes(MASK_ANY_CHARACTER)
             ? RegularRuleConverter.prepareDeclarativeDomains(rule.permittedToDomains)
             : [];
         if (permittedToDomains.length > 0) {
@@ -1230,14 +1229,13 @@ export class RegularRuleConverter {
         }
 
         /**
-         * A permitted `$to` list normally sets `requestDomains`, and the
-         * additional rule would replace them with the `$domain` domains, so
-         * the skip keeps the `$to` restriction. The check reads the source
-         * `$to` list, so it also skips when a negated `$to` list or a
-         * permitted bare `*` leaves `requestDomains` unset. The additional
-         * rule is not built in that case; see AG-63560. `$denyallow` and a
-         * negated `$to` only add `excludedRequestDomains`, which the
-         * additional rule merges.
+         * A permitted `$to` list sets `requestDomains`, and the additional
+         * rule would replace them with the `$domain` domains, so the skip
+         * keeps the `$to` restriction. The check reads the source `$to` list,
+         * so it also skips when a permitted bare `*` leaves `requestDomains`
+         * unset; the additional rule is not built in that case, see AG-63560.
+         * `$denyallow` and a negated `$to` only add `excludedRequestDomains`,
+         * which the additional rule merges.
          */
         if ((rule.permittedToDomains?.length ?? 0) > 0 && permittedDomains.length > 0) {
             return null;
@@ -1291,11 +1289,9 @@ export class RegularRuleConverter {
      * Verifies whether the converted {@link DeclarativeRule}:
      * - has non-empty resource types,
      * - has non-empty initiator domains if the original rule has permitted domains,
-     * - does not drop a `$to` domain that DNR cannot represent and that
-     *   restricts the rule,
+     * - does not drop a `$to` value that DNR cannot represent,
      * - has non-empty request domains if the original rule has permitted `$to`
-     *   domains that DNR cannot represent and the condition has no excluded
-     *   request domains,
+     *   domains that DNR cannot represent,
      * - has supported regexp syntax in the `regexFilter` key.
      *
      * Note: some complex regexps are not allowed, e.g. back references,
@@ -1340,35 +1336,26 @@ export class RegularRuleConverter {
         // Check for empty request domains if the original rule has permitted
         // `$to` domains that DNR cannot represent. Without `requestDomains`
         // the rule matches every request, while MV2 matches no host for a
-        // value such as `foo*`. A negated `$to` list overrides the permitted
-        // one in MV2, so the converter emits no `requestDomains` for such a
-        // rule; a bare `*` in the permitted list produces no `requestDomains`
-        // and keeps its meaning there; see AG-62981.
+        // value such as `foo*`. A bare `*` in the permitted list produces no
+        // `requestDomains` and keeps its meaning there; see AG-62981.
         const { permittedToDomains, restrictedToDomains } = rule;
-        const hasRestrictedToDomains = (restrictedToDomains?.length ?? 0) !== 0;
-        const { requestDomains, excludedRequestDomains } = declarativeRule.condition;
+        const { requestDomains } = declarativeRule.condition;
         if (
             permittedToDomains
             && permittedToDomains.length > 0
-            && !hasRestrictedToDomains
             && !permittedToDomains.includes(MASK_ANY_CHARACTER)
-            && (!excludedRequestDomains || excludedRequestDomains.length === 0)
+            && (!requestDomains || requestDomains.length === 0)
         ) {
-            if (!requestDomains || requestDomains.length === 0) {
-                const ruleText = RuleGenerator.generate(rule.node);
-                const msg = `Conversion requestDomains is empty, but original rule's $to domains not: "${ruleText}"`;
-                return new EmptyDomainsError(msg, rule, declarativeRule);
-            }
+            const ruleText = RuleGenerator.generate(rule.node);
+            const msg = `Conversion requestDomains is empty, but original rule's $to domains not: "${ruleText}"`;
+            return new EmptyDomainsError(msg, rule, declarativeRule);
         }
 
         // A `$to` value that DNR cannot represent must not disappear from the
         // converted rule: a lost permitted value narrows the rule, and a lost
-        // restricted value widens it. A negated `$to` list overrides the
-        // permitted one in MV2, so a lost permitted value is harmless while a
-        // negated list is present.
+        // restricted value widens it.
         const permittedHasBareWildcard = permittedToDomains?.includes(MASK_ANY_CHARACTER) ?? false;
         const hasLostPermittedToDomains = !permittedHasBareWildcard
-            && !hasRestrictedToDomains
             && RegularRuleConverter.hasUnrepresentableToRegexp(permittedToDomains);
         const hasLostRestrictedToDomains = RegularRuleConverter.hasUnrepresentableToRegexp(restrictedToDomains);
         if (hasLostPermittedToDomains || hasLostRestrictedToDomains) {
