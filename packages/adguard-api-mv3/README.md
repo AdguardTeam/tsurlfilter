@@ -144,6 +144,8 @@ type Configuration = {
     - `url` - blocked URL
     - `rule` - blocking rule that triggered on this URL
     - `filterId` - ID of the filter that contains this rule (0 for user rules)
+    - `reason` - unescaped value of the `$reason` modifier of the applied rule;
+      omitted when the rule has no `$reason` modifier
 
   Example:
 

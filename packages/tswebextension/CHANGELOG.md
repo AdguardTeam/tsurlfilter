@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The document blocking page URL now carries the `$reason` modifier value of
+  the applied rule in the `reason` query parameter [tsurlfilter#163].
 - `allowlist.isDomainListed()` and the `allowlist.invertedMatch` getter expose
   the hosts selected by the inverted allowlist, so consumers can apply the same
   selection as frame matching and canvas protection.
@@ -257,6 +259,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 [AdguardBrowserExtension#3623]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3623
 
 ## [7.0.1] - 2026-11-17

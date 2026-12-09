@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The document blocking page now receives the `reason` query parameter for
+  rules with the `$reason` modifier [tsurlfilter#163].
+
 ### Changed
 
 - ExtendedCSS rules are now applied from the `@adguard/api-mv3/extcss` entry
@@ -29,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 ### Security
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [3.0.0] - 2026-09-29
 

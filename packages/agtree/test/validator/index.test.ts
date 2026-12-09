@@ -65,6 +65,7 @@ describe('ModifierValidator', () => {
                 'permissions',
                 'ping',
                 'popup',
+                'reason',
                 'redirect-rule',
                 'redirect',
                 'referrerpolicy',
@@ -435,6 +436,58 @@ describe('ModifierValidator', () => {
                         const validationResult = modifierValidator.validate(SpecificPlatform.AdgOsWindows, modifier);
                         expect(validationResult.valid).toBeTruthy();
                     });
+                });
+            });
+
+            describe('required value - $reason', () => {
+                test('reason without value is invalid', () => {
+                    const modifier = getModifier('reason');
+                    const validationResult = modifierValidator.validate(SpecificPlatform.AdgOsWindows, modifier);
+
+                    expect(validationResult.valid).toBeFalsy();
+                    expect(
+                        validationResult.error?.startsWith(VALIDATION_ERROR_PREFIX.VALUE_REQUIRED),
+                    ).toBeTruthy();
+                });
+
+                test.each([
+                    'reason=Tracker',
+                    'reason="Tracker"',
+                    'reason="Tracker, ads"',
+                    'reason="C:\\\\"',
+                    "reason='Tracker, ads'",
+                ])('%s is valid', (rawModifier) => {
+                    const modifier = getModifier(rawModifier);
+
+                    expect(
+                        modifierValidator.validate(SpecificPlatform.AdgOsWindows, modifier, false).valid,
+                    ).toBeTruthy();
+                    expect(
+                        modifierValidator.validate(SpecificPlatform.AdgOsWindows, modifier, true).valid,
+                    ).toBeTruthy();
+                });
+
+                test.each([
+                    'reason=""',
+                    "reason=''",
+                ])('%s is invalid', (rawModifier) => {
+                    const modifier = getModifier(rawModifier);
+                    const validationResult = modifierValidator.validate(SpecificPlatform.AdgOsWindows, modifier);
+
+                    expect(validationResult.valid).toBeFalsy();
+                    expect(
+                        validationResult.error?.startsWith(VALIDATION_ERROR_PREFIX.VALUE_INVALID),
+                    ).toBeTruthy();
+                });
+
+                test('reason cannot be negated', () => {
+                    const modifier = getModifier('~reason="Tracker"');
+                    const validationResult = modifierValidator.validate(SpecificPlatform.AdgOsWindows, modifier);
+
+                    expect(validationResult.valid).toBeFalsy();
+                    expect(
+                        validationResult.error?.startsWith(VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER),
+                    ).toBeTruthy();
                 });
             });
 

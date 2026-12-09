@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Rules with the `$reason` modifier are now accepted and converted like the
+  same rules without it, because DNR has no equivalent [tsurlfilter#163].
+  The modifier still requires `$document`, and its value must not be empty.
 - `POPULAR_TLDS` is now exported as a `readonly string[]`: the top-level domains
   that a wildcard TLD entry such as `example.*` is expanded into for DNR, so
   consumers can match the same hosts as the converted rule.
@@ -91,6 +94,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   produce an unsupported `regexFilter`.
 
 ### Security
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [2.1.1] - 2026-11-17
 

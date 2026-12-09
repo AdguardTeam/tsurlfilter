@@ -11,8 +11,16 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Added
 
+- Support for the `$reason` modifier [tsurlfilter#163]. The parser keeps its
+  value as written, `ReasonUtils` unescapes JSON-style escapes, and the
+  validator accepts the modifier only with a non-empty value.
+
 ### Changed
 
+- The modifier list parser now treats a value that starts with a quote (`"`
+  or `'`) as quoted, so a comma inside it no longer splits the modifier list,
+  e.g. `$reason="Tracker, ads"`. A quoted value must have a closing quote;
+  for `$reason`, only a separator or the end of the list may follow it.
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 - uBO→ADG conversion now accepts `:contains()` in uBlock HTML filtering
@@ -27,6 +35,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- A modifier value that ends with a backslash, e.g. `$reason=Path\\` or
+  `$reason=/foo/\\`, no longer takes the following modifiers into the value.
 - HTML filtering rules can now contain a right parenthesis or the other
   quote character inside a single-quoted `:xpath()` literal, e.g.
   `##^div:xpath(//div[contains(text(),')')])` and
@@ -88,6 +98,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   pseudo-classes.
 
 ### Security
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [4.4.0] - 2026-11-12
 
