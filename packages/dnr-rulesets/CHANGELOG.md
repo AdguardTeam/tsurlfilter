@@ -5,7 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## Unreleased wip v5.7
+
+### Added
+
+- Rules with the `$reason` modifier are converted; the modifier is ignored in
+  the generated DNR rules [tsurlfilter#163].
+
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+- `$badfilter` rules with `$domain` now cancel a target rule only for the
+  domains that the badfilter covers, so the built MV3 rulesets keep rules that
+  were previously removed for every domain. A target rule without `$domain` is
+  still cancelled completely.
+
+### Security
+
+## Unreleased
 
 ### Added
 
@@ -44,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `@adguard/dnr-converter`).
 
 ### Security
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [6.1.1] - 2026-11-17
 
@@ -86,6 +110,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   regexp, so they count against the rule and regex budgets.
 - Fixed `dnr-rulesets load` failing to copy packaged assets and returning a
   successful exit status after copy errors.
+
+### Security
 
 [6.1.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-rulesets-v6.1.0
 
@@ -364,7 +390,6 @@ For example, while bundling the manifest with the extension.
 
 - Improve filters compatibility with Declarative Net Request API.
 
-[Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/dnr-rulesets-v5.0.1...HEAD
 [5.0.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-rulesets-v5.0.1
 [4.2.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-rulesets-v4.2.1
 [4.2.0-beta.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-rulesets-v4.2.0-beta.1

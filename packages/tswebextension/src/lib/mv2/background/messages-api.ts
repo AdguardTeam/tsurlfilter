@@ -1,8 +1,7 @@
 /* eslint-disable class-methods-use-this */
 import { type Runtime } from 'webextension-polyfill';
 
-import { NetworkRuleOption } from '@adguard/tsurlfilter';
-
+import { isCollectStatsEnabledForDocument } from '../../common/collect-hit-stats';
 import { MAIN_FRAME_ID } from '../../common/constants';
 import { type CookieRule } from '../../common/content-script/cookie-controller';
 import { type ContentScriptCosmeticData } from '../../common/cosmetic-api';
@@ -18,12 +17,15 @@ import {
 } from '../../common/message';
 import { MessageType } from '../../common/message-constants';
 import { ContentType } from '../../common/request-type';
+import { getSenderFrameId } from '../../common/utils/get-sender-frame-id';
 import { logger } from '../../common/utils/logger';
 import { nanoid } from '../../common/utils/nanoid';
 import { getRuleTextsByIndex } from '../../common/utils/rule-text-provider';
+import { toCookieRule } from '../../common/utils/to-cookie-rule';
 import { getDomain } from '../../common/utils/url';
 
 import { cookieFiltering, engineApi } from './api';
+import { appContext } from './app-context';
 import { Assistant } from './assistant';
 import { CosmeticApi } from './cosmetic-api';
 import { RequestBlockingApi } from './request';
@@ -101,10 +103,46 @@ export class MessagesApi {
             case MessageType.SaveCssHitsStats: {
                 return this.handleSaveCssHitsStats(sender, message.payload);
             }
+            case MessageType.GetCollectHitStats: {
+                return this.handleGetCollectHitStats(sender);
+            }
             default:
         }
 
         return undefined;
+    }
+
+    /**
+     * Handles a request for the current hit stats collection state.
+     *
+     * @param sender Message sender.
+     *
+     * @returns Whether CSS hits must be collected for the sender frame, or
+     * `null` if the app is not configured yet.
+     */
+    private handleGetCollectHitStats(
+        sender: Runtime.MessageSender,
+    ): boolean | null {
+        const collectStats = appContext.configuration?.settings.collectStats;
+        if (collectStats === undefined) {
+            return null;
+        }
+
+        const tabId = sender.tab?.id;
+        if (typeof tabId !== 'number') {
+            return null;
+        }
+
+        if (sender.tab?.url) {
+            this.tabsApi.createTabContextIfNotExists(tabId, sender.tab.url);
+        }
+
+        const tabContext = this.tabsApi.getTabContext(tabId);
+        if (!tabContext) {
+            return null;
+        }
+
+        return isCollectStatsEnabledForDocument(collectStats, tabContext.mainFrameRule);
     }
 
     /**
@@ -144,10 +182,10 @@ export class MessagesApi {
      *
      * @returns Content script data for applying cosmetic rules or null if no data.
      */
-    private handleGetCosmeticData(
+    private async handleGetCosmeticData(
         sender: Runtime.MessageSender,
         payload?: unknown,
-    ): ContentScriptCosmeticData | null {
+    ): Promise<ContentScriptCosmeticData | null> {
         logger.trace('[tsweb.MessagesApi.handleGetCosmeticData]: received call: ', payload);
         if (!payload || !sender?.tab?.id) {
             return null;
@@ -161,10 +199,16 @@ export class MessagesApi {
         }
 
         const tabId = sender.tab.id;
-        let { frameId } = sender;
+        const frameId = getSenderFrameId(sender);
 
-        if (!frameId) {
-            frameId = MAIN_FRAME_ID;
+        if (sender.tab.url) {
+            this.tabsApi.createTabContextIfNotExists(tabId, sender.tab.url);
+        }
+
+        await CosmeticApi.waitForPendingCssInjection(tabId, frameId);
+
+        if (res.data.reapplyHits) {
+            return CosmeticApi.reapplyMarkedCosmeticData(res.data.documentUrl, tabId, frameId);
         }
 
         return CosmeticApi.getContentScriptData(res.data.documentUrl, tabId, frameId);
@@ -193,26 +237,11 @@ export class MessagesApi {
         }
 
         const tabId = sender.tab.id;
-        let { frameId } = sender;
-
-        if (!frameId) {
-            frameId = MAIN_FRAME_ID;
-        }
+        const frameId = getSenderFrameId(sender);
 
         const cookieRules = cookieFiltering.getBlockingRules(res.data.documentUrl, tabId, frameId);
 
-        return cookieRules.map((rule) => ({
-            ruleIndex: rule.getIndex(),
-            match: rule.getAdvancedModifierValue(),
-            isThirdParty: rule.isOptionEnabled(NetworkRuleOption.ThirdParty),
-            filterId: rule.getFilterListId(),
-            isAllowlist: rule.isAllowlist(),
-            isImportant: rule.isOptionEnabled(NetworkRuleOption.Important),
-            isDocumentLevel: rule.isDocumentLevelAllowlistRule(),
-            isCsp: rule.isOptionEnabled(NetworkRuleOption.Csp),
-            isCookie: rule.isOptionEnabled(NetworkRuleOption.Cookie),
-            advancedModifier: rule.getAdvancedModifierValue(),
-        }));
+        return cookieRules.map(toCookieRule);
     }
 
     /**
@@ -327,7 +356,26 @@ export class MessagesApi {
             return false;
         }
 
-        const frameId = sender.frameId ?? MAIN_FRAME_ID;
+        /**
+         * The ExtendedCss payload reports hits straight from the page, so a
+         * paused content-script counter cannot stop it: a live disable or an
+         * allowlisted document is filtered out here. An unknown configuration
+         * keeps the hits, so startup hits are not lost.
+         *
+         * A hit dropped here stays counted in the page payload: the injected
+         * function already marked the element-and-rule pair, so it is not
+         * replayed when collection is enabled later. Collection off means not
+         * collected.
+         */
+        const collectStats = appContext.configuration?.settings.collectStats;
+
+        if (collectStats !== undefined
+            && !isCollectStatsEnabledForDocument(collectStats, tabContext.mainFrameRule)
+        ) {
+            return false;
+        }
+
+        const frameId = getSenderFrameId(sender);
 
         let { url } = tabContext.info;
 

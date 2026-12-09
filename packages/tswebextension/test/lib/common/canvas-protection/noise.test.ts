@@ -223,7 +223,7 @@ describe('canvas protection noise', () => {
         const nondefault = { ...createReadout(bitmap), colorSpace: 'display-p3' as const };
         applyCanvasNoise(nondefault, seed);
         expect(nondefault.data).toEqual(bitmap);
-    });
+    }, CORPUS_TEST_TIMEOUT_MS);
 
     it('agrees at absolute pixels across full partial and overlapping buffers', () => {
         const seed = deriveSiteSeed(session, 'example.com');

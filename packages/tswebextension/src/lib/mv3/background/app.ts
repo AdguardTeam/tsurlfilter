@@ -17,6 +17,7 @@ import { type AppInterface, type MessageHandler } from '../../common/app';
 import { type RegistrationResult } from '../../common/canvas-protection/contracts';
 import { CanvasProtectionController } from '../../common/canvas-protection/controller';
 import { CanvasProtectionRegistration } from '../../common/canvas-protection/registration';
+import { CollectHitStatsNotifier, isCollectStatsEnabledForDocument } from '../../common/collect-hit-stats';
 import { ALLOWLIST_FILTER_ID, BLOCKING_TRUSTED_FILTER_ID } from '../../common/constants';
 import { defaultFilteringLog } from '../../common/filtering-log';
 import { logger, stringifyObjectWithoutKeys } from '../../common/utils/logger';
@@ -29,6 +30,7 @@ import { appContext } from './app-context';
 import { assistant, Assistant } from './assistant';
 import { ChromiumCanvasRegistration } from './canvas-registration';
 import { type ConfigurationMV3, type ConfigurationMV3Context, configurationMV3Validator } from './configuration';
+import { type ContentScriptDescriptor, ContentScriptManager, type SyncScriptsResult } from './content-script-manager';
 import { CspRulesManager, type CspRulesResult } from './csp-rules-manager';
 import { declarativeFilteringLog } from './declarative-filtering-log';
 import DynamicRulesApi, { type ConversionResult, type DynamicRulesCounts } from './dynamic-rules-api';
@@ -38,6 +40,7 @@ import { extSessionStorage } from './ext-session-storage';
 import FiltersApi, { type UpdateStaticFiltersResult } from './filters-api';
 import { mergeLimitations } from './limitations';
 import { MessagesApi } from './messages-api';
+import { PreregisteredScriptsService } from './preregistered-scripts/preregistered-scripts-service';
 import { RequestEvents } from './request/events/request-events';
 import { RulesetsLoaderApi } from './rulesets-loader-api';
 import { CspService } from './services/csp-service';
@@ -166,8 +169,10 @@ type FiltersUpdateInfo = {
 // Reexport types
 export type {
     ConfigurationResult,
+    ContentScriptDescriptor,
     ConversionResult,
     FailedEnableRulesetsError,
+    SyncScriptsResult,
 };
 
 /**
@@ -427,6 +432,11 @@ export class TsWebExtension implements AppInterface<
         // otherwise, it may try to log applying of removed rules. AG-36068.
         declarativeFilteringLog.stop();
 
+        // Tear down preregistration before the engine is stopped, so an
+        // in-flight sync can finish against a live engine; otherwise
+        // persistAcrossSessions registrations would keep firing after stop.
+        await PreregisteredScriptsService.stop();
+
         await TsWebExtension.removeAllFilteringRules();
 
         // Stop handle request events.
@@ -502,8 +512,13 @@ export class TsWebExtension implements AppInterface<
                 await this.applyFilteringConfiguration(configuration, res);
             } else {
                 await TsWebExtension.removeAllFilteringRules();
+                await PreregisteredScriptsService.stop();
             }
 
+            // Take the value right before the assignment: a live
+            // `setCollectHitStats()` call may have changed it during the awaits
+            // above, and the comparison below must see that change.
+            const previousCollectStats = this.configuration?.settings.collectStats;
             this.configuration = TsWebExtension.createConfigurationContext(configuration);
             res.canvasProtection = await this.canvasProtection.apply();
 
@@ -515,6 +530,23 @@ export class TsWebExtension implements AppInterface<
             await WebRequestApi.flushMemoryCache();
 
             documentBlockingService.configure(config);
+
+            if (previousCollectStats !== undefined
+                && previousCollectStats !== this.configuration.settings.collectStats) {
+                CollectHitStatsNotifier.notify(
+                    this.configuration.settings.collectStats,
+                    (tabId, tabUrl) => TsWebExtension.isCollectStatsEnabledForTab(tabId, tabUrl),
+                );
+            }
+
+            if (configuration.settings.filteringEnabled) {
+                const { debugScriptlets } = configuration.settings;
+                appContext.preregisteredScripts = configuration.preregisteredScripts;
+                await PreregisteredScriptsService.init(
+                    !debugScriptlets,
+                    configuration.preregisteredScripts,
+                );
+            }
         });
 
         logger.trace('[tsweb.TsWebExtension.configure]: end');
@@ -765,6 +797,39 @@ export class TsWebExtension implements AppInterface<
      */
     public static setLocalScriptRules(localScriptRules: LocalScriptFunctionData): void {
         localScriptRulesService.setLocalScriptRules(localScriptRules);
+    }
+
+    /**
+     * Synchronizes the content scripts for a given namespace.
+     *
+     * **MV3 only** — there is no MV2 equivalent. Dynamic content script
+     * registration is only available through the `chrome.scripting` API
+     * (Manifest V3). Consumers that branch on manifest version should
+     * guard calls to this method accordingly.
+     *
+     * Delegates to {@link ContentScriptManager.sync}. The operation
+     * is **not atomic** — unregister, register, and update are executed as
+     * independent steps via `Promise.allSettled`. Partial failures are
+     * reported in the result (`errors` plus the IDs whose desired state is
+     * not guaranteed) rather than thrown; callers should inspect the return
+     * value to detect and handle incomplete synchronization.
+     *
+     * The namespace implies ownership of all scripts matching its prefix;
+     * scripts registered outside this manager under the same prefix will
+     * be removed. See {@link ContentScriptManager} for details.
+     *
+     * @param namespace Namespace string used to prefix script IDs.
+     * @param descriptors The desired set of content scripts.
+     *
+     * @returns Promise that resolves with the per-script sync result:
+     * batch errors and the IDs of scripts whose desired state is not
+     * guaranteed after the call.
+     */
+    public static syncContentScripts(
+        namespace: string,
+        descriptors: ContentScriptDescriptor[],
+    ): Promise<SyncScriptsResult> {
+        return ContentScriptManager.sync(namespace, descriptors);
     }
 
     /**
@@ -1146,6 +1211,9 @@ export class TsWebExtension implements AppInterface<
     /**
      * Sets the debug scriptlets state.
      *
+     * Preregistration is re-evaluated immediately: verbose scriptlets exist
+     * only on the dynamic injection path.
+     *
      * @param debug Debug filtering state.
      *
      * @throws Error if {@link configuration} not set.
@@ -1155,6 +1223,9 @@ export class TsWebExtension implements AppInterface<
             throw new Error('Configuration not set');
         }
         this.configuration.settings.debugScriptlets = debug;
+
+        const { filteringEnabled } = this.configuration.settings;
+        PreregisteredScriptsService.reapplyGate(filteringEnabled && !debug);
     }
 
     /**
@@ -1169,7 +1240,43 @@ export class TsWebExtension implements AppInterface<
             throw new Error('Configuration not set');
         }
 
+        const previousCollectStats = this.configuration.settings.collectStats;
         this.configuration.settings.collectStats = isCollectStats;
+        // The setting is changed in place, but the session storage saves only
+        // an assigned configuration.
+        this.configuration = this.configuration!;
+
+        if (previousCollectStats !== isCollectStats) {
+            CollectHitStatsNotifier.notify(
+                isCollectStats,
+                (tabId, tabUrl) => TsWebExtension.isCollectStatsEnabledForTab(tabId, tabUrl),
+            );
+        }
+    }
+
+    /**
+     * Returns the effective hit stats collection state for a tab.
+     *
+     * @param tabId Tab identifier.
+     * @param tabUrl Tab URL, if known.
+     *
+     * @returns Whether hits must be collected for the tab, or `null` when the
+     * tab context is unknown.
+     */
+    private static isCollectStatsEnabledForTab(tabId: number, tabUrl?: string): boolean | null {
+        if (tabUrl) {
+            tabsApi.createTabContextIfNotExists(tabId, tabUrl);
+        }
+
+        const tabContext = tabsApi.getTabContext(tabId);
+        if (!tabContext) {
+            return null;
+        }
+
+        return isCollectStatsEnabledForDocument(
+            appContext.configuration?.settings.collectStats,
+            tabContext.mainFrameRule,
+        );
     }
 
     /**

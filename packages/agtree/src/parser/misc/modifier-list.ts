@@ -1,4 +1,5 @@
 /* eslint-disable no-param-reassign */
+import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { type ModifierList } from '../../nodes';
 import { MODIFIERS_SEPARATOR } from '../../utils/constants';
 import { StringUtils } from '../../utils/string';
@@ -6,6 +7,11 @@ import { BaseParser } from '../base-parser';
 import { defaultParserOptions } from '../options';
 
 import { ModifierParser } from './modifier-parser';
+
+/**
+ * Modifier whose value is arbitrary text, not a regular expression.
+ */
+const REASON_MODIFIER = 'reason';
 
 /**
  * `ModifierListParser` is responsible for parsing modifier lists. Please note that the name is not
@@ -52,12 +58,31 @@ export class ModifierListParser extends BaseParser {
 
             // Check if this modifier has a regexp pattern
             // Look for the `=` sign to find where the modifier value starts
-            let useSimpleSearch = false;
             const equalsIndex = raw.indexOf('=', offset);
+            let useSimpleSearch = false;
+            let useQuotedSearch = false;
+            let quotedValueStart = -1;
+            let modifierName = '';
+
             if (equalsIndex !== -1 && equalsIndex < raw.length - 1) {
-                const valueStart = equalsIndex + 1;
-                // Check if value starts with / (potential regex)
-                if (raw[valueStart] === '/' && raw[valueStart + 1] !== '/') {
+                modifierName = raw.slice(modifierStart, equalsIndex).trim().toLowerCase();
+
+                // Skip whitespace after the assignment operator to detect the
+                // value type correctly, e.g. `$reason= "..."`.
+                const valueStart = StringUtils.skipWS(raw, equalsIndex + 1);
+
+                // Check if value starts with a quote
+                if (raw[valueStart] === '"' || raw[valueStart] === "'") {
+                    useQuotedSearch = true;
+                    quotedValueStart = valueStart;
+                } else if (modifierName === REASON_MODIFIER) {
+                    // A reason is arbitrary text, not a regexp, so the
+                    // regexp-aware search below does not apply. Otherwise a
+                    // reason that starts with `/` could take the following
+                    // modifiers into the value, e.g.
+                    // `$reason=/foo/\\,domain=example.org`.
+                    useSimpleSearch = true;
+                } else if (raw[valueStart] === '/' && raw[valueStart + 1] !== '/') {
                     // Look for a closing / for the regex pattern
                     // Search through the rest of the string for an unescaped /
                     let firstClosingSlashIndex = -1;
@@ -99,9 +124,57 @@ export class ModifierListParser extends BaseParser {
 
             // Find the index of the first unescaped comma
             let nextSeparator;
-            if (useSimpleSearch) {
-                // Use simple search for incomplete regex patterns
-                nextSeparator = StringUtils.findNextUnescapedCharacter(
+            if (useQuotedSearch) {
+                // A quoted value must be closed. Otherwise the parser would
+                // put the rest of the modifier list into the value, e.g.
+                // `$reason="oops,domain=example.org` would lose `$domain`.
+                const closingQuoteIndex = StringUtils.findNextUnescapedCharacterWithEscapeCount(
+                    raw,
+                    raw[quotedValueStart],
+                    quotedValueStart + 1,
+                );
+
+                if (closingQuoteIndex === -1) {
+                    throw new AdblockSyntaxError(
+                        'Unclosed quoted value in modifier list',
+                        baseOffset + quotedValueStart,
+                        baseOffset + raw.length,
+                    );
+                }
+
+                // `$reason` is the only modifier whose quoted value is the
+                // whole value. Other modifiers may continue after a quoted
+                // part, e.g. `$extension='AdGuard Assistant'|'AdGuard Popup
+                // Blocker'`. For `$reason`, only a separator or the end of the
+                // list may follow. Otherwise an unescaped quote inside the
+                // value would hide the following modifiers, e.g.
+                // `$reason="He said "hi",domain=example.org`.
+                if (modifierName === REASON_MODIFIER) {
+                    const afterQuoteIndex = StringUtils.skipWS(raw, closingQuoteIndex + 1);
+
+                    if (afterQuoteIndex < raw.length && raw[afterQuoteIndex] !== MODIFIERS_SEPARATOR) {
+                        throw new AdblockSyntaxError(
+                            'Unexpected characters after quoted value in modifier list',
+                            baseOffset + closingQuoteIndex + 1,
+                            baseOffset + raw.length,
+                        );
+                    }
+                }
+
+                // A value that starts with a quote may contain commas, e.g.
+                // `$reason="Comma, is part of the message"`.
+                nextSeparator = StringUtils.findNextUnquotedUnescapedCharacter(
+                    raw,
+                    MODIFIERS_SEPARATOR,
+                    offset,
+                );
+            } else if (useSimpleSearch) {
+                // Use simple search for value-less modifiers, incomplete regex
+                // patterns and arbitrary text values such as `$reason`. Count
+                // the escape run so a value that ends with an escaped
+                // backslash, e.g. `$reason=Path\\`, does not take the following
+                // modifiers into the value.
+                nextSeparator = StringUtils.findNextUnescapedCharacterWithEscapeCount(
                     raw,
                     MODIFIERS_SEPARATOR,
                     offset,

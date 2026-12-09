@@ -39,6 +39,7 @@ export {
     QuoteType,
     QuoteUtils,
 } from './quotes';
+export { ReasonUtils } from './reason';
 export { type Position, PositionProvider } from './position-provider';
 export { RuleCategorizer } from './categorizer';
 export { SPECIAL_PSEUDO_CLASS_NAMES } from './special-pseudo-classes';

@@ -27,6 +27,7 @@ export const KNOWN_VALIDATORS: ReadonlySet<string> = new Set([
     'pipe_separated_domains',
     'pipe_separated_methods',
     'pipe_separated_stealth_options',
+    'reason_value',
     'regexp',
     'url',
 ]);

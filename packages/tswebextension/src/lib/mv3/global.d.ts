@@ -7,7 +7,7 @@ declare namespace chrome.userScripts {
     export interface UserScriptInjection {
         injectImmediately?: boolean;
         js: chrome.userScripts.ScriptSource[];
-        target: chrome.userScripts.InjectionTarget;
+        target: chrome.scripting.InjectionTarget;
         world?: chrome.userScripts.ExecutionWorld;
         worldId?: string;
     }

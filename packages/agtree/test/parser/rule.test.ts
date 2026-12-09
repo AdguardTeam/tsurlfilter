@@ -1280,5 +1280,19 @@ describe('RuleParser', () => {
         expect(
             parseAndGenerate('@@||example.org^$replace=/(<VAST[\\s\\S]*?>)[\\s\\S]*<\\/VAST>/v\\$1<\\/VAST>/i'),
         ).toEqual('@@||example.org^$replace=/(<VAST[\\s\\S]*?>)[\\s\\S]*<\\/VAST>/v\\$1<\\/VAST>/i');
+
+        // $reason keeps its raw value, so the round trip is exact
+        expect(parseAndGenerate('||example.com^$document,reason=Tracker')).toEqual(
+            '||example.com^$document,reason=Tracker',
+        );
+        expect(parseAndGenerate('||example.com^$document,reason="Tracker, ads"')).toEqual(
+            '||example.com^$document,reason="Tracker, ads"',
+        );
+        expect(parseAndGenerate(String.raw`||example.com^$document,reason="Line 1\nLine 2\t\u0041"`)).toEqual(
+            String.raw`||example.com^$document,reason="Line 1\nLine 2\t\u0041"`,
+        );
+        expect(parseAndGenerate(String.raw`||example.com^$document,reason="C:\\",domain=example.org`)).toEqual(
+            String.raw`||example.com^$document,reason="C:\\",domain=example.org`,
+        );
     });
 });

@@ -111,6 +111,14 @@ export class CosmeticFrameProcessor {
             remoteRules,
         } = CosmeticFrameProcessor.splitLocalRemoteScriptRules(scriptRules);
 
+        // No allowlist gate is needed here because the CosmeticEngine already
+        // returns an empty CosmeticResult (zero ExtendedCss rules) for allowlisted
+        // documents — see getCosmeticOption() → CosmeticOptionNone. With no
+        // rules, getExtCssRules() returns null and applyExtCssRules() only
+        // disposes a previously injected instance, so no hit markers are
+        // produced regardless of this flag. areHitsStatsCollected only
+        // controls whether markers are ADDED to rule strings, not which rules
+        // are selected.
         const areHitsStatsCollected = appContext.configuration?.settings.collectStats || false;
 
         const preparedCosmeticResult = {
@@ -122,6 +130,20 @@ export class CosmeticFrameProcessor {
                     isNativeHasSupported: true,
                 },
             ),
+            // ExtendedCss rules are injected directly from the background via
+            // chrome.scripting.executeScript. When CSS-hits stats are enabled,
+            // the rules carry hits markers and the injected func registers a
+            // beforeStyleApplied callback.
+            extCssRules: CosmeticApi.getExtCssRules(
+                cosmeticResult,
+                {
+                    areHitsStatsCollected,
+                    // always true for MV3
+                    // since minimum version of mv3 browser already supports :has()
+                    isNativeHasSupported: true,
+                },
+            ),
+            areHitsStatsCollected,
             // Local script rules should be processed separately
             // because they will be injected with two different calls
             // to scripting API.
@@ -166,6 +188,23 @@ export class CosmeticFrameProcessor {
         if (parentFrame) {
             tabsApi.updateFrameContext(tabId, frameId, {
                 preparedCosmeticResult: parentFrame.preparedCosmeticResult,
+                mainFrameUrl,
+            });
+            return;
+        }
+
+        // The parent's context may already be pruned: `deleteFrameContext`
+        // drops non-main frames once `FRAME_DELETION_TIMEOUT_MS` has passed,
+        // while the page can still create about:blank or srcdoc frames. Such a
+        // frame inherits the main frame's rules — this is what the content
+        // script path does for local frames, see `createFrameMatchQuery` — so
+        // fall back to the main frame instead of leaving the frame without
+        // cosmetic rules.
+        const mainFrame = tabsApi.getFrameContext(tabId, MAIN_FRAME_ID);
+
+        if (mainFrame?.preparedCosmeticResult) {
+            tabsApi.updateFrameContext(tabId, frameId, {
+                preparedCosmeticResult: mainFrame.preparedCosmeticResult,
                 mainFrameUrl,
             });
         }
@@ -357,7 +396,9 @@ export class CosmeticFrameProcessor {
 
     /**
      * Precalculate cosmetic rules for the request.
-     * This method used in the webNavigation.onBeforeNavigate event and webRequest.onBeforeRequest event.
+     * This method is used in the webNavigation.onBeforeNavigate event, the
+     * webRequest.onBeforeRequest event and the webNavigation.onCommitted event
+     * for a newly committed document.
      *
      * @param props Precalculate cosmetic props.
      */

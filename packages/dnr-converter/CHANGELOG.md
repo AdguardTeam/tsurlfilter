@@ -5,7 +5,69 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## Unreleased wip v5.7
+
+### Added
+
+- Rules with the `$reason` modifier are now accepted and converted like the
+  same rules without it, because DNR has no equivalent [tsurlfilter#163].
+  The modifier still requires `$document`, and its value must not be empty.
+- `POPULAR_TLDS` is now exported as a `readonly string[]`: the top-level domains
+  that a wildcard TLD entry such as `example.*` is expanded into for DNR, so
+  consumers can match the same hosts as the converted rule.
+- `Rule.applyBadfilters()` applies `$badfilter` rules to a rule and returns the
+  narrowed copy, or `null` when a badfilter cancels the rule completely.
+  `Rule.withPermittedDomains()` and `Rule.withExcludedDomains()` create copies
+  with a different `$domain` list, and `Rule.originalPermittedDomains` and
+  `Rule.originalRestrictedDomains` keep the `$domain` entries as written in the
+  rule text.
+
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+- The total declarative-rule limit counted rules that the unsafe-rule limit had
+  already dropped, so it could drop safe rules that fit and report a wrong
+  number of excluded rules. It now counts the rules that remain after the
+  unsafe limit.
+- `TooManyRulesError` and `TooManyUnsafeRulesError` shared one list of excluded
+  source rules, so each error listed rules excluded by the other limit.
+  `TooManyRulesError` now lists only the rules that the total limit drops, and
+  `TooManyUnsafeRulesError` also lists the unsafe rules that the total limit
+  drops, so, when the unsafe limit is exceeded too, a consumer can account for
+  the unsafe rules that these two limits exclude. Both lists hold source-rule
+  ids, one per source rule of each excluded declarative rule, so a source rule
+  that produces several excluded declarative rules is listed several times and
+  a declarative rule merged from several source rules adds several ids. The
+  unsafe list does not include unsafe rules that the regexp limit drops, so its
+  length can differ from the number of excluded unsafe rules.
+- `$badfilter` with `$domain` cancelled the whole target rule in MV3 instead of
+  only the domains that the badfilter covers, so
+  `||example.com^$domain=foo.com|bar.com` stopped applying on `bar.com` after
+  `||example.com^$domain=foo.com,badfilter`. The converter now narrows the
+  `$domain` list of the target rule, as MV2 and CoreLibs do: it removes a target
+  entry that the badfilter covers and excludes a badfilter entry that overlaps a
+  kept target entry. Regular expression domains keep their case in the
+  comparison, so `$domain=/A/` no longer cancels `$domain=/a/`, and this
+  exception applies only while neither rule has a negated `~domain`; otherwise
+  the whole text is compared. A target rule without `$domain` is still cancelled
+  completely, because the converter narrows only an existing permitted list. A
+  blocking target rule whose kept entries a regexp badfilter entry may cover is
+  also cancelled completely unless the entry is an anchored literal domain that
+  cannot match a kept domain, because DNR cannot express an exclusion that
+  matches a regexp; an exception rule is narrowed instead. A `$badfilter` from a
+  dynamic ruleset still disables a whole rule from an already-built static
+  ruleset, because such a rule can only be disabled as a whole. Wildcard-TLD
+  entries are expanded with a popular TLD list, so an entry outside that list is
+  not covered.
+
+### Security
+
+## Unreleased
 
 ### Added
 
@@ -53,6 +115,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   produce an unsupported `regexFilter`.
 
 ### Security
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [2.1.1] - 2026-11-17
 

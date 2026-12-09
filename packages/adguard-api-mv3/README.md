@@ -63,6 +63,16 @@ AdGuard API is a filtering library that provides the following features:
     import '@adguard/api-mv3/assistant';
     ```
 
+1. Import `adguard-extcss` at the top of your ExtendedCss script entry
+
+    ```ts
+    import '@adguard/api-mv3/extcss';
+    ```
+
+    The produced file installs the ExtendedCss engine, and the background
+    injects it into a frame before the matching rules. Ship it under the name
+    `adguard-extcss.js`, which the library passes as `settings.extCssScriptUrl`.
+
 ## Required web accessible resources
 
 AdGuard API MV3 requires [web accessible resources][webaccessibleresources] from the
@@ -134,6 +144,8 @@ type Configuration = {
     - `url` - blocked URL
     - `rule` - blocking rule that triggered on this URL
     - `filterId` - ID of the filter that contains this rule (0 for user rules)
+    - `reason` - unescaped value of the `$reason` modifier of the applied rule;
+      omitted when the rule has no `$reason` modifier
 
   Example:
 

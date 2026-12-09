@@ -5,7 +5,77 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## Unreleased wip v5.7
+
+### Added
+
+- `NetworkRule.getReason()` returns the unescaped value of the `$reason`
+  modifier [#163]. The modifier is passive, requires `$document`, and its
+  value must not be empty.
+- Added `NetworkRule.isPatternPathIndependent()` — it reports whether a rule
+  pattern matches the whole host regardless of the path and the query.
+- Added `normalizeAllowlistDomain()` — it turns an allowlist entry into the domain
+  it describes: lower case, without the scheme, the credentials, the port, the path,
+  the query or the fragment that an imported or an old entry may carry, and without
+  the `www.` prefix and the root label dot the generated rule covers anyway.
+
+### Changed
+
+- Improved asynchronous engine creation performance.
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+- Removed stale UMD, IIFE, and CommonJS entry points from `package.json`.
+- Allowlist rules generated for a domain are now anchored to the URL host, so an
+  entry for `example.com` no longer disables filtering on hosts that only start
+  with it, e.g. `example.community` or `example.com.evil.org`, and no longer
+  matches a URL that merely contains `//example.com` in its path or query. A
+  `*.example.com` entry keeps the same host boundary, so it no longer covers such
+  hosts either.
+- Allowlist entries are lowercased and their regexp metacharacters are escaped, a
+  URL with credentials or a root label dot (`https://user:pass@example.com/`,
+  `https://example.com./`) is matched by its host, and entries without a domain — a
+  bare `*.`, `*` or `**` — are rejected instead of producing a rule that matched
+  every URL (`*.`) or only URLs containing `www.` (`*`).
+- An entry that carries a URL is reduced to the domain it names, so
+  `example.com/path`, `example.com?x=1`, `example.com:8080`,
+  `https://user@example.com./` and `example.com\path` all cover `example.com`,
+  while `www.*` keeps its prefix and covers the hosts under `www.`.
+- A `*` inside an allowlist entry now matches within the host only, so `example.*`
+  no longer allowlists `https://example.com@evil.org/` and `*example.com` no longer
+  matches `https://evil.org//example.com/`. The `*.` form is anchored the same way,
+  so `*.example.*` and the MV3 `*.` twin of `*example.com` keep their host boundary
+  too.
+- CSS injection rules: forbidden CSS functions (`url()`, `image-set()`,
+  `image()`, `cross-fade()` and their `-webkit-*` variants) now match
+  case-insensitively, so mixed-case function names such as `URL("...")` or
+  `Image-Set("..." 1x)` can no longer be used to load external resources.
+- `$popup` rules now follow rule priority instead of the filter list order,
+  so `@@||example.com^$popup,important` overrides `||example.com^$popup`.
+- Cosmetic exceptions (`$elemhide`, `$generichide`, `$specifichide`,
+  `$jsinject`) no longer allow requests blocked by network rules or cancel
+  `$redirect` and `$popup` rules, e.g. `||ads.example.com^` now applies next
+  to `@@||example.com^$generichide` [AdguardBrowserExtension#3006].
+- Rule texts returned by `Engine.retrieveRuleText()`, rules held in
+  `MatchingResult` and `CosmeticResult`, and the originals and conversion
+  errors of a `FilterList` no longer keep the whole filter list text in
+  memory.
+- `$to` rules that list both permitted and excluded domains, e.g.
+  `$to=example.com|~sub.example.com`, now apply only to the permitted
+  domains except the excluded ones, as implemented in CoreLibs.
+- `$to` values with internationalized domains, e.g.
+  `$to=example.рф|~www.example.рф`, now apply to requests whose URL host is
+  written in punycode, as in Manifest V3.
+- A permitted bare `*` in `$to`, e.g. `$to=*`, now applies to every request,
+  including a request to an IP address.
+
+### Security
+
+## Unreleased
 
 ### Added
 
@@ -20,14 +90,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `$to` rules that list both permitted and excluded domains, e.g.
-  `$to=example.com|~sub.example.com`, now apply only to the permitted
-  domains except the excluded ones, as implemented in CoreLibs.
-- `$to` values with internationalized domains, e.g.
-  `$to=example.рф|~www.example.рф`, now apply to requests whose URL host is
-  written in punycode, as in Manifest V3.
-- A permitted bare `*` in `$to`, e.g. `$to=*`, now applies to every request,
-  including a request to an IP address.
 - `$to` regexp values now match as written: an escaped `|` stays inside the
   regexp and its case is kept, e.g. `$to=/foo\D\.bar/` or
   `$to=/a\.(com\|org)/`. Invalid ones, e.g. `$to=/(/` or
@@ -104,7 +166,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-[Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v6.1.0...HEAD
+[#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
+[AdguardBrowserExtension#3006]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3006
 
 ## [6.1.0] - 2026-11-12
 
@@ -117,6 +180,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support of uBlock Origin `:remove-attr()` and `:remove-class()` pseudo-classes:
   rules with them are recognized as Extended CSS and passed to the Extended CSS
   engine [AdguardBrowserExtension#3538].
+- `Engine.isCosmeticRuleAllowlisted()` — a new method checking whether a
+  JS/scriptlet cosmetic rule is cancelled by an exception, with an
+  `ignoreExceptionUrlConditions` option skipping the `$path`/`$url` checks
+  of exceptions (build-time preregistration discovery).
+- `Engine.getCosmeticResult()` accepts an `ignorePath` option, and
+  `CosmeticRule.match()` — a new `ignorePath` parameter, both skipping the
+  `$path` modifier check.
 
 ### Changed
 

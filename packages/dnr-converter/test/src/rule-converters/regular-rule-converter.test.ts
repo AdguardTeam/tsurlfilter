@@ -1398,6 +1398,28 @@ describe('RuleConverter', () => {
             expect(condition.initiatorDomains).toHaveLength(POPULAR_TLDS.length);
         });
 
+        it('drops an excluded entry from initiatorDomains', () => {
+            const rule = createRuleMock({
+                permittedDomains: ['example.*'],
+                restrictedDomains: ['example.com'],
+            });
+            const condition = RegularRuleConverter.getCondition(rule);
+            expect(condition.initiatorDomains).not.toContain('example.com');
+            expect(condition.initiatorDomains).toContain('example.org');
+            expect(condition.initiatorDomains).toHaveLength(POPULAR_TLDS.length - 1);
+            expect(condition.excludedInitiatorDomains).toEqual(['example.com']);
+        });
+
+        it('keeps the overlap when every permitted entry is excluded', () => {
+            const rule = createRuleMock({
+                permittedDomains: ['example.com'],
+                restrictedDomains: ['example.com'],
+            });
+            const condition = RegularRuleConverter.getCondition(rule);
+            expect(condition.initiatorDomains).toEqual(['example.com']);
+            expect(condition.excludedInitiatorDomains).toEqual(['example.com']);
+        });
+
         it('expands wildcard TLD restricted domains and skips regex domains', () => {
             const rule = createRuleMock({
                 restrictedDomains: ['a.com', 'b.*', '/(^|\\.)c\\.(com|org)$/'],
@@ -1828,6 +1850,36 @@ describe('RuleConverter', () => {
             expect(result.errors).toHaveLength(0);
             return result.declarativeRules;
         };
+
+        it('drops $reason without changing the converted rule', async () => {
+            const withReason = await convert('||example.com^$document,reason="Tracker, ads"');
+            const withoutReason = await convert('||example.com^$document');
+
+            expect(withReason).toHaveLength(withoutReason.length);
+            expect(withReason.map(({ action, condition, priority }) => ({ action, condition, priority })))
+                .toEqual(withoutReason.map(({ action, condition, priority }) => ({ action, condition, priority })));
+        });
+
+        it('keeps modifiers after a quoted $reason that ends with a backslash', async () => {
+            const rules = await convert(String.raw`||example.com^$document,reason="C:\\",domain=example.org`);
+
+            expect(rules.length).toBeGreaterThan(0);
+            expect(rules[0].condition.initiatorDomains).toEqual(['example.org']);
+        });
+
+        it('keeps modifiers after an unquoted $reason that ends with a backslash', async () => {
+            const rules = await convert(String.raw`||example.com^$document,reason=Path\\,domain=example.org`);
+
+            expect(rules.length).toBeGreaterThan(0);
+            expect(rules[0].condition.initiatorDomains).toEqual(['example.org']);
+        });
+
+        it('keeps modifiers after a $reason that starts with a slash and ends with a backslash', async () => {
+            const rules = await convert(String.raw`||example.com^$document,reason=/foo/\\,domain=example.org`);
+
+            expect(rules.length).toBeGreaterThan(0);
+            expect(rules[0].condition.initiatorDomains).toEqual(['example.org']);
+        });
 
         it('adds a main_frame rule with requestDomains for a document CSP rule', async () => {
             const rules = await convert("*$document,csp=script-src-attr 'none',domain=example.com");

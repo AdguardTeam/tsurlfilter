@@ -10,17 +10,6 @@ interface OnRuleAppliedCallback {
     (data: OnRuleAppliedData): void;
 }
 
-export interface CookieRule {
-    match: string | null;
-    isThirdParty: boolean;
-    filterId: number;
-    ruleIndex: number;
-    isAllowlist: boolean;
-    isImportant: boolean;
-    isDocumentLevel: boolean;
-    advancedModifier: string | null;
-}
-
 /**
  * Represents cookie rule.
  */
