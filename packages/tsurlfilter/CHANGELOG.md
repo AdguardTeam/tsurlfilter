@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$to` values with internationalized domains, e.g.
   `$to=example.рф|~www.example.рф`, now apply to requests whose URL host is
   written in punycode, as in Manifest V3.
+- A permitted bare `*` in `$to`, e.g. `$to=*`, now applies to every request,
+  including a request to an IP address.
 - `$to` regexp values now match as written: an escaped `|` stays inside the
   regexp and its case is kept, e.g. `$to=/foo\D\.bar/` or
   `$to=/a\.(com\|org)/`. Invalid ones, e.g. `$to=/(/` or

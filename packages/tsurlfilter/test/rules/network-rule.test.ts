@@ -1790,7 +1790,7 @@ describe('NetworkRule.match', () => {
         expect(rule.match(request)).toBeFalsy();
     });
 
-    it('does not apply a restricted $to list without the permitted one', () => {
+    it('does not apply a $to rule whose permitted wildcard matches no host', () => {
         const rule = createNetworkRule('/ads^$to=foo*|~evil.com', 0);
 
         const request = new Request('https://good.com/ads', 'https://example.org/', RequestType.Script);
@@ -1814,6 +1814,19 @@ describe('NetworkRule.match', () => {
         expect(rule.match(request)).toBeFalsy();
 
         request = new Request('https://example.org/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+    });
+
+    it('applies a permitted bare $to wildcard to an IP address', () => {
+        const rule = createNetworkRule('/ads^$to=*|~evil.com', 0);
+
+        let request = new Request('https://good.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('http://192.168.0.1/ads', 'http://192.168.0.1/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://evil.com/ads', 'https://example.org/', RequestType.Script);
         expect(rule.match(request)).toBeFalsy();
     });
 

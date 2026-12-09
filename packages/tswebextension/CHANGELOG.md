@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In MV2, `$to` values with internationalized domains, e.g.
   `$to=example.рф|~www.example.рф`, now apply to requests whose URL host is
   written in punycode (via [@adguard/tsurlfilter]).
+- In MV2, a permitted bare `*` in `$to`, e.g. `$to=*`, now applies to every
+  request, including a request to an IP address (via [@adguard/tsurlfilter]).
 
 ### Security
 

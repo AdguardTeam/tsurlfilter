@@ -2,7 +2,7 @@ import { type NetworkRule as NetworkRuleNode } from '@adguard/agtree';
 import { RuleGenerator } from '@adguard/agtree/generator';
 import { defaultParserOptions, NetworkRuleParser, type ParserOptions } from '@adguard/agtree/parser';
 
-import { EMPTY_STRING } from '../common/constants';
+import { EMPTY_STRING, WILDCARD } from '../common/constants';
 import { CompatibilityTypes, isCompatibleWith } from '../configuration';
 import { type IAdvancedModifier } from '../modifiers/advanced-modifier';
 import { AppModifier, type IAppModifier } from '../modifiers/app-modifier';
@@ -1269,11 +1269,20 @@ export class NetworkRule implements IRule {
          * one, and must not match the restricted list, if there is one:
          * `$to=a.com|~b.a.com` applies to `a.com` and its subdomains, except
          * `b.a.com`. A list that is absent does not restrict the rule.
+         *
+         * A permitted bare `*` means "no restriction", so it applies to every
+         * host, an IP address included. `isDomainOrSubdomainOfAny()` needs a
+         * public suffix to match `*`, so the permitted check is skipped for
+         * such a list, as the converter does.
          */
         const permittedDomains = this.getPermittedToDomains();
         const restrictedDomains = this.getRestrictedToDomains();
 
-        if (permittedDomains && !DomainModifier.isDomainOrSubdomainOfAny(domain, permittedDomains)) {
+        if (
+            permittedDomains
+            && !permittedDomains.includes(WILDCARD)
+            && !DomainModifier.isDomainOrSubdomainOfAny(domain, permittedDomains)
+        ) {
             return false;
         }
 
