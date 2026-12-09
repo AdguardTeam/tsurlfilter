@@ -105,8 +105,9 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
 - `build.yml` — PR/push CI: finds affected packages (workspace dependency
   closure), stamps workspace dev versions via the shared `set-dev-version`
   action, and runs the Docker `test-<package>-output` targets in a matrix.
-  Also runs the `docs` job (verifies the regenerated DNR converter docs,
-  gated on the dnr-converter closure) and a `workflows` validation job
+  Also runs the `docs` job on pull requests only (verifies the regenerated
+  DNR converter docs, gated on the dnr-converter closure) and a `workflows`
+  validation job
   (script/Node syntax checks, package-list drift guard, finalize-changelog
   regression tests); a push-scoped failure-notify job alerts Slack on broken
   master builds.

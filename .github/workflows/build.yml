@@ -121,9 +121,14 @@ jobs:
     # hand-maintained YAML copy of the dependency graph. This skips the ~2.5 min
     # Docker docs build for changes that cannot affect the generated output
     # (e.g. a tswebextension-only PR).
+    # Pull requests only: a master push re-runs the same content that a green PR
+    # already validated, so it only duplicates work.
     if: >-
-      needs.changes.outputs.root-affected == 'true' ||
-      contains(fromJSON(needs.changes.outputs.matrix).include[*].target, 'dnr-converter')
+      github.event_name == 'pull_request' &&
+      (
+        needs.changes.outputs.root-affected == 'true' ||
+        contains(fromJSON(needs.changes.outputs.matrix).include[*].target, 'dnr-converter')
+      )
     runs-on: team-extensions
     timeout-minutes: 20
     steps:
