@@ -18,13 +18,26 @@ GITHUB_OUTPUT_FILE="${TEMP_DIR}/github_output"
 
 # Fake GitHub API: `ok <state>` replies 200 {"state": ...}; `status <code>`
 # replies that status (a 200 with a non-JSON body exercises the parse failure).
+# The reply file is a queue, one line per request: the first request consumes
+# the first line and later requests repeat the last consumed line, so a
+# single-line reply stays sticky while `status 503` followed by `ok open`
+# exercises the retry path.
 cat > "${TEMP_DIR}/api-server.mjs" <<'MJS'
 import http from 'node:http';
 import fs from 'node:fs';
 
 const { REPLY_FILE, PORT_FILE } = process.env;
+let lastLine = 'status 500';
 const server = http.createServer((req, res) => {
-    const line = fs.readFileSync(REPLY_FILE, 'utf8').trim();
+    const queue = fs.readFileSync(REPLY_FILE, 'utf8')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+    if (queue.length > 0) {
+        lastLine = queue.shift();
+        fs.writeFileSync(REPLY_FILE, queue.join('\n'));
+    }
+    const line = lastLine;
     if (line.startsWith('ok ')) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ state: line.slice(3) }));
@@ -92,14 +105,51 @@ run_case 'merged'        10 'open=false' "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
 set_reply 'ok unknown-state'
 run_case 'unknown state' 1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
 
+# A 5xx is transient: the script retries twice (2s + 4s backoff), warns on
+# each attempt, and fails with the exhausted attempt count.
 set_reply 'status 500'
 run_case 'http 500'      1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
+if ! grep -q 'attempt 3/3' <<<"${OUTPUT}"; then
+    echo 'FAIL http 500 case: expected exhausted attempt count in the error' >&2
+    printf '%s\n' "${OUTPUT}" >&2
+    exit 1
+fi
+if ! grep -q 'retrying in 2000ms' <<<"${OUTPUT}"; then
+    echo 'FAIL http 500 case: expected the first backoff warning' >&2
+    printf '%s\n' "${OUTPUT}" >&2
+    exit 1
+fi
+echo 'PASS http 500 retry visibility'
 
+# A retryable failure followed by success must return the gate result: the
+# first response is 503, the retry after the 2s backoff gets `ok open`.
+set_reply $'status 503\nok open'
+run_case 'retry then open' 0 'open=true' "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
+if ! grep -q 'attempt 1/3' <<<"${OUTPUT}"; then
+    echo 'FAIL retry then open case: expected the first attempt to be reported' >&2
+    printf '%s\n' "${OUTPUT}" >&2
+    exit 1
+fi
+echo 'PASS retry then open visibility'
+
+# A 4xx is not transient: no retry, fail immediately.
 set_reply 'status 404'
 run_case 'http 404'      1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
+if grep -q 'retrying' <<<"${OUTPUT}"; then
+    echo 'FAIL http 404 case: 4xx must not be retried' >&2
+    printf '%s\n' "${OUTPUT}" >&2
+    exit 1
+fi
+echo 'PASS http 404 fail-fast'
 
 set_reply 'status 200'
 run_case 'non-json 200'  1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
+if grep -q 'retrying' <<<"${OUTPUT}"; then
+    echo 'FAIL non-json 200 case: a parse error must not be retried' >&2
+    printf '%s\n' "${OUTPUT}" >&2
+    exit 1
+fi
+echo 'PASS non-json 200 fail-fast'
 
 # A closed/merged PR emits a warning annotation on stdout (workflow commands
 # are parsed from stdout only).

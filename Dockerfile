@@ -291,7 +291,20 @@ COPY --from=test-dnr-converter /out/ /
 FROM built-tswebextension AS test-tswebextension
 
 # Install both browsers and system dependencies used by the package test projects.
-RUN cd packages/tswebextension && npx playwright install --with-deps chromium firefox && \
+# Playwright downloads can hit a transient DNS failure and already retry
+# internally across mirrors; the outer bounded loop covers the install step as
+# a whole (AG-63600).
+RUN cd packages/tswebextension && \
+    installed=0; \
+    for i in 1 2 3; do \
+      if npx playwright install --with-deps chromium firefox; then installed=1; break; fi; \
+      echo "playwright install attempt $i failed, retrying"; \
+      sleep $((i * 10)); \
+    done; \
+    if [ "$installed" -ne 1 ]; then \
+      echo "playwright install failed after 3 attempts"; \
+      exit 1; \
+    fi; \
     apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri && \
     rm -rf /var/lib/apt/lists/*
 # Firefox's headless Linux WebGL tests use Mesa's surfaceless EGL backend.
@@ -576,12 +589,20 @@ COPY packages/dnr-converter/ ./packages/dnr-converter/
 
 ARG TEST_RUN_ID
 
+# DNR_FILTER_KNOWN_ONLY=true pins the build to the checked-in filter allowlist,
+# the same way dnr-rulesets-auto-build does. Without it the build downloads the
+# live FiltersRegistry catalog, so every upstream ruleset addition or removal
+# makes this pack job fail on validator-data.json drift (AG-63600).
+# DNR_RULESETS_CI_TEST=true downgrades that drift check to a visible
+# "[WARNING] ..." log line here, while the release stages stay strict: the dev
+# pack artifact is only a CI input, and a current validator-data.json is landed
+# separately on master.
 RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
     pnpm config set store-dir /pnpm-store && \
     mkdir -p /out && echo "${TEST_RUN_ID}" > /out/.test-run-id && \
-    npx lerna run build --scope @adguard/dnr-rulesets && \
+    DNR_FILTER_KNOWN_ONLY=true npx lerna run build --scope @adguard/dnr-rulesets && \
     cd packages/dnr-rulesets && \
-    pnpm validate:assets && \
+    DNR_RULESETS_CI_TEST=true pnpm validate:assets && \
     pnpm tgz && \
     mkdir -p /out/artifacts && \
     mv dnr-rulesets.tgz /out/artifacts/

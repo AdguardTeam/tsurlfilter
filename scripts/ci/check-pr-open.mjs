@@ -47,9 +47,12 @@
  * ::error:: is written to stderr by std-errors.mjs; the runner scans both
  * streams for annotations.
  *
- * The API fetch is bounded with AbortSignal.timeout(30s): without it a hung
- * connection would ride undici's ~300s default, burning half a publish leg's
- * budget (this gate runs ~14 times per push).
+ * The API fetch is bounded per attempt with AbortSignal.timeout(8s): without
+ * it a hung connection would ride undici's ~300s default, burning half a
+ * publish leg's budget (this gate runs ~14 times per push). Transient failures
+ * (network errors, HTTP 5xx and 429) get up to three attempts with 2s/4s
+ * exponential backoff, so the whole gate stays under ~30s; other 4xx responses
+ * fail fast because retrying a 403/404 cannot succeed.
  */
 
 import fs from 'node:fs';
@@ -58,27 +61,73 @@ import { fail, usageError } from './std-errors.mjs';
 
 const USAGE = 'Usage: check-pr-open.mjs <pr-url> [<gh-token>] [<output-file>]';
 
+const MAX_ATTEMPTS = 3;
+const RETRY_BASE_DELAY_MS = 2_000;
+const REQUEST_TIMEOUT_MS = 8_000;
+
 const [prUrl, ghTokenArg, outputFile = process.env.GITHUB_OUTPUT || ''] = process.argv.slice(2);
 const ghToken = ghTokenArg || process.env.GH_TOKEN;
 if (!prUrl || !ghToken) {
     usageError(USAGE);
 }
 
+/**
+ * Wait before the next attempt.
+ *
+ * @param {number} delayMs Delay in milliseconds.
+ * @returns {Promise<void>} Resolves after the delay.
+ */
+const sleep = (delayMs) => new Promise((resolve) => {
+    setTimeout(resolve, delayMs);
+});
+
+/**
+ * Tells whether an HTTP status describes a transient server-side failure.
+ *
+ * @param {number} status Response status code.
+ * @returns {boolean} `true` for 5xx and 429, which are safe to retry.
+ */
+const isRetryableStatus = (status) => status >= 500 || status === 429;
+
 let state;
-try {
-    const response = await fetch(prUrl, {
-        headers: {
-            Authorization: `Bearer ${ghToken}`,
-            Accept: 'application/vnd.github+json',
-        },
-        signal: AbortSignal.timeout(30_000),
-    });
-    if (!response.ok) {
-        fail(`Could not query PR state at ${prUrl} (HTTP ${response.status})`);
+for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    let response;
+    try {
+        response = await fetch(prUrl, {
+            headers: {
+                Authorization: `Bearer ${ghToken}`,
+                Accept: 'application/vnd.github+json',
+            },
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+    } catch (error) {
+        const message = `Could not query PR state at ${prUrl}: ${error?.message || error}`;
+        if (attempt === MAX_ATTEMPTS) {
+            fail(`${message}, attempt ${attempt}/${MAX_ATTEMPTS}`);
+        }
+        console.log(`::warning::${message}, attempt ${attempt}/${MAX_ATTEMPTS}; retrying`);
+        await sleep(RETRY_BASE_DELAY_MS * 2 ** (attempt - 1));
+        continue;
     }
-    state = (await response.json()).state;
-} catch (error) {
-    fail(`Could not query PR state at ${prUrl}: ${error?.message || error}`);
+
+    if (!response.ok) {
+        const { status } = response;
+        if (isRetryableStatus(status) && attempt < MAX_ATTEMPTS) {
+            const delayMs = RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
+            console.log(`::warning::Could not query PR state at ${prUrl} (HTTP ${status}), attempt ${attempt}/${MAX_ATTEMPTS}; retrying in ${delayMs}ms`);
+            await sleep(delayMs);
+            continue;
+        }
+        const exhaustion = attempt > 1 ? `, attempt ${attempt}/${MAX_ATTEMPTS}` : '';
+        fail(`Could not query PR state at ${prUrl} (HTTP ${status})${exhaustion}`);
+    }
+
+    try {
+        state = (await response.json()).state;
+    } catch (error) {
+        fail(`Could not query PR state at ${prUrl}: ${error?.message || error}`);
+    }
+    break;
 }
 
 /**
