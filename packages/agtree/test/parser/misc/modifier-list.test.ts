@@ -65,6 +65,14 @@ describe('ModifierListParser', () => {
             'Modifier value cannot be empty',
         );
 
+        expect(() => ModifierListParser.parse('reason="oops,domain=example.org')).toThrowError(
+            'Unclosed quoted value in modifier list',
+        );
+
+        expect(() => ModifierListParser.parse('reason="He said "hi",domain=example.org')).toThrowError(
+            'Unexpected characters after quoted value in modifier list',
+        );
+
         // Empty modifiers
         expect(ModifierListParser.parse(EMPTY)).toEqual<ModifierList>({
             type: 'ModifierList',
@@ -665,6 +673,16 @@ describe('ModifierListParser', () => {
                 },
             ],
         });
+    });
+
+    test.each([
+        "extension='AdGuard Assistant'|'AdGuard Popup Blocker'",
+        "client='Mom'|'Dad'",
+    ])('keeps a pipe-separated quoted value together: %s', (raw) => {
+        const ast = ModifierListParser.parse(raw);
+
+        expect(ast.children).toHaveLength(1);
+        expect(ModifierListGenerator.generate(ast)).toBe(raw);
     });
 
     describe('parser options should work as expected', () => {

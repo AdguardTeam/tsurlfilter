@@ -10,6 +10,21 @@ import { FrameCommon, type PreparedCosmeticResultCommon } from '../../common/tab
  */
 export type PreparedCosmeticResultMV3 = PreparedCosmeticResultCommon & {
     /**
+     * Whether CSS hits statistics collection is enabled for this frame.
+     * Drives both hits-marker encoding in `extCssRules` and the injected
+     * `beforeStyleApplied` callback registration.
+     */
+    areHitsStatsCollected: boolean;
+
+    /**
+     * ExtendedCss rule strings (`selector { style }`) to inject directly from
+     * the background via `chrome.scripting.executeScript`. `null` when there
+     * are no matching ExtendedCss rules, in which case nothing is applied and a
+     * previously injected instance is disposed, if any.
+     */
+    extCssRules: string[] | null;
+
+    /**
      * Prepared cosmetic result for MV3 with scriptlets data and script texts.
      */
     localRules: {
@@ -63,4 +78,32 @@ export class FrameMV3 extends FrameCommon {
      * and may not be available immediately, but it should be available.
      */
     public preparedCosmeticResult?: PreparedCosmeticResultMV3;
+
+    /**
+     * Id of the document whose commit has been handled, i.e. the document
+     * either got its cosmetic rules or was found to need none.
+     *
+     * The commit of a document is handled once. It is normally reported by
+     * `webNavigation.onCommitted`, but when the browser does not send this
+     * event, the document's content script reports it instead. Whichever of
+     * the two comes second finds the document id here and does nothing.
+     */
+    public committedDocumentId?: string;
+
+    /**
+     * Id of the navigation request that loads the document of the frame.
+     */
+    public requestId?: string;
+
+    /**
+     * Url the response to the navigation request came from, i.e. the url of
+     * the document that the request loads.
+     *
+     * It differs from `url` when the browser redirects the request without
+     * sending `webRequest.onBeforeRequest` for the new url. Chromium does so
+     * from the second DNR redirect in a row, e.g. when several `$removeparam`
+     * rules apply to one url, and then the response is the first event that
+     * brings the final url.
+     */
+    public responseUrl?: string;
 }

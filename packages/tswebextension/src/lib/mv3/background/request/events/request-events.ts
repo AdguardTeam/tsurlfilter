@@ -13,7 +13,10 @@ import { RequestContextState, requestContextStorage } from '../request-context-s
 
 import { type RequestData, RequestEvent } from './request-event';
 
-const MAX_URL_LENGTH = 1024 * 16;
+/**
+ * Maximum length of a request url. Longer urls are cut to this length.
+ */
+export const MAX_URL_LENGTH = 1024 * 16;
 
 type ChromiumBrowser = typeof browser & {
     webRequest: {

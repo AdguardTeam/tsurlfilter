@@ -21,10 +21,14 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
     private readonly onTabRemovedHandler: (tabId: number) => void;
 
     /**
-     * Bound reference to {@link onHistoryStateUpdated} for listener registration.
+     * Bound reference to {@link onUrlUpdated} for listener registration. It
+     * serves both same-document navigation events, so the listener types are
+     * united.
      */
-    private readonly onHistoryStateUpdatedHandler: (
-        details: WebNavigation.OnCommittedDetailsType,
+    private readonly onUrlUpdatedHandler: (
+        details:
+        | WebNavigation.OnHistoryStateUpdatedDetailsType
+        | WebNavigation.OnReferenceFragmentUpdatedDetailsType,
     ) => void;
 
     /**
@@ -37,8 +41,12 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
     constructor(tabsApi: TabsApi, engineApi: EngineApi, filteringLog: FilteringLogInterface) {
         super(tabsApi, engineApi, filteringLog);
         this.onTabRemovedHandler = this.onTabRemoved.bind(this);
-        this.onHistoryStateUpdatedHandler = (details: WebNavigation.OnCommittedDetailsType): void => {
-            this.onHistoryStateUpdated(details.tabId, details.frameId, details.url);
+        this.onUrlUpdatedHandler = (
+            details:
+            | WebNavigation.OnHistoryStateUpdatedDetailsType
+            | WebNavigation.OnReferenceFragmentUpdatedDetailsType,
+        ): void => {
+            this.onUrlUpdated(details.tabId, details.frameId, details.url);
         };
     }
 
@@ -46,7 +54,8 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
      * {@inheritDoc AbstractRemoveParamInjectionService.registerListeners}.
      */
     protected registerListeners(): void {
-        browser.webNavigation.onHistoryStateUpdated.addListener(this.onHistoryStateUpdatedHandler);
+        browser.webNavigation.onHistoryStateUpdated.addListener(this.onUrlUpdatedHandler);
+        browser.webNavigation.onReferenceFragmentUpdated.addListener(this.onUrlUpdatedHandler);
         browser.tabs.onRemoved.addListener(this.onTabRemovedHandler);
     }
 
@@ -54,7 +63,8 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
      * {@inheritDoc AbstractRemoveParamInjectionService.unregisterListeners}.
      */
     protected unregisterListeners(): void {
-        browser.webNavigation.onHistoryStateUpdated.removeListener(this.onHistoryStateUpdatedHandler);
+        browser.webNavigation.onHistoryStateUpdated.removeListener(this.onUrlUpdatedHandler);
+        browser.webNavigation.onReferenceFragmentUpdated.removeListener(this.onUrlUpdatedHandler);
         browser.tabs.onRemoved.removeListener(this.onTabRemovedHandler);
     }
 
@@ -67,21 +77,28 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
      * never fires and no error is surfaced to the extension. A missing injection may
      * therefore produce no output and go undetected.
      * @note MV2 injects the complete self-contained patch with only the descriptor
-     * list. The `nonce` and `secret` parameters inherited from
-     * {@link AbstractRemoveParamInjectionService.executeInjection} are unused and
-     * omitted here, so no token or callable updater reaches the page DOM. A page
-     * script cannot disable `$removeparam` by calling a token. A page script can
-     * still call the native method through the readable MV2 re-application marker;
-     * this residual bypass is documented in `patchHistoryForRemoveParam`.
+     * list and the matched URL. The `nonce` and `secret` parameters inherited from
+     * {@link AbstractRemoveParamInjectionService.executeInjection} are unused, so
+     * no token or callable updater reaches the page DOM. A page script cannot
+     * disable `$removeparam` by calling a token. A page script can still call the
+     * native method through the readable MV2 re-application marker; this residual
+     * bypass is documented in `patchHistoryForRemoveParam`.
      */
     // eslint-disable-next-line class-methods-use-this
     protected executeInjection(
         tabId: number,
         frameId: number,
         descriptors: RemoveParamDescriptor[],
+        _nonce: string,
+        _secret: string,
+        url: string,
     ): void {
         const json = JSON.stringify(descriptors);
-        const mainWorldScript = `;(${patchHistoryForRemoveParam.toString()})(${json});`;
+        const urlJson = JSON.stringify(url);
+        // The token-free page function keeps the inherited parameter order:
+        // descriptors, nonce, secret, matched URL. MV2 passes no tokens.
+        const args = `${json}, undefined, undefined, ${urlJson}`;
+        const mainWorldScript = `;(${patchHistoryForRemoveParam.toString()})(${args});`;
 
         // Inject via <script> element so the code runs in the main world.
         // browser.tabs.executeScript runs in the isolated world — we need
@@ -107,10 +124,11 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
      * abstract service skips an update when the resolved descriptor list did not
      * change, so one SPA navigation adds at most one full re-injection. Every
      * re-injection uses the `<script>` bridge, so a strict page CSP blocks an
-     * update in the same way as the initial injection. The `secret` parameter
-     * inherited from
-     * {@link AbstractRemoveParamInjectionService.executeUpdate} is unused; it
-     * stays declared to keep the position of `descriptors`.
+     * update in the same way as the initial injection. The `secret` and `nonce`
+     * parameters inherited from
+     * {@link AbstractRemoveParamInjectionService.executeUpdate} are unused; they
+     * stay declared to keep the inherited parameter positions, including the
+     * matched URL that comes after them.
      */
     // eslint-disable-next-line class-methods-use-this
     protected executeUpdate(
@@ -118,9 +136,15 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
         frameId: number,
         _secret: string,
         descriptors: RemoveParamDescriptor[],
+        _nonce: string,
+        url: string,
     ): void {
         const descsJson = JSON.stringify(descriptors);
-        const mainWorldScript = `;(${patchHistoryForRemoveParam.toString()})(${descsJson});`;
+        const urlJson = JSON.stringify(url);
+        // The token-free page function keeps the inherited parameter order:
+        // descriptors, nonce, secret, matched URL. MV2 passes no tokens.
+        const args = `${descsJson}, undefined, undefined, ${urlJson}`;
+        const mainWorldScript = `;(${patchHistoryForRemoveParam.toString()})(${args});`;
 
         // Inject a <script> element from the isolated world to execute
         // code in the main world, then remove it immediately.

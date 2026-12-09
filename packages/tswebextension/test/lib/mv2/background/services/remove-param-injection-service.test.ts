@@ -25,6 +25,10 @@ vi.mock('webextension-polyfill', () => {
         default: {
             webNavigation: {
                 onHistoryStateUpdated: { addListener, removeListener },
+                onReferenceFragmentUpdated: {
+                    addListener: vi.fn(),
+                    removeListener: vi.fn(),
+                },
             },
             tabs: {
                 onRemoved: {
@@ -111,6 +115,8 @@ describe('RemoveParamInjectionService (MV2)', () => {
             service.start();
             expect(browser.webNavigation.onHistoryStateUpdated.addListener)
                 .toHaveBeenCalledOnce();
+            expect(browser.webNavigation.onReferenceFragmentUpdated.addListener)
+                .toHaveBeenCalledOnce();
             expect(browser.tabs.onRemoved.addListener)
                 .toHaveBeenCalledOnce();
         });
@@ -119,6 +125,8 @@ describe('RemoveParamInjectionService (MV2)', () => {
             service.start();
             service.stop();
             expect(browser.webNavigation.onHistoryStateUpdated.removeListener)
+                .toHaveBeenCalledOnce();
+            expect(browser.webNavigation.onReferenceFragmentUpdated.removeListener)
                 .toHaveBeenCalledOnce();
             expect(browser.tabs.onRemoved.removeListener)
                 .toHaveBeenCalledOnce();
@@ -173,6 +181,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
                     value: 'utm_source',
                     isAllowlist: false,
                     isImportant: false,
+                    isPathIndependent: true,
                     filterId: 1,
                     ruleIndex: 0,
                     ruleText: '||example.com^$removeparam=utm_source',
@@ -215,6 +224,16 @@ describe('RemoveParamInjectionService (MV2)', () => {
                     code: expect.stringContaining('createElement'),
                 }),
             );
+            // The matched URL travels to the page as the last argument, after
+            // the descriptors, the nonce and the secret.
+            expect(browser.tabs.executeScript).toHaveBeenCalledWith(
+                1,
+                expect.objectContaining({
+                    code: expect.stringContaining(
+                        String.raw`\"https://example.com/?utm_source=test\");`,
+                    ),
+                }),
+            );
 
             // Should track the injection
             expect(
@@ -244,6 +263,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
                     value: 'utm_source',
                     isAllowlist: false,
                     isImportant: false,
+                    isPathIndependent: true,
                     filterId: 1,
                     ruleIndex: 0,
                     ruleText: '||example.com^$removeparam=utm_source',
@@ -292,7 +312,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
         });
     });
 
-    describe('onHistoryStateUpdated', () => {
+    describe('onUrlUpdated', () => {
         /**
          * Creates a minimal effective `$removeparam` rule for cleanup checks.
          *
@@ -312,13 +332,13 @@ describe('RemoveParamInjectionService (MV2)', () => {
         it('calls injectRemoveParam for tabs without existing injection', () => {
             mockTabsApi.getTabContext.mockReturnValue(null);
 
-            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/new-page');
+            (service as any).onUrlUpdated(1, MAIN_FRAME_ID, 'https://example.com/new-page');
 
             // Should attempt injection (will fail at getTabContext, but proves the path)
             expect(mockTabsApi.getTabContext).toHaveBeenCalledWith(1);
         });
 
-        it('sends descriptor update for tabs with existing injection', () => {
+        it('re-injects the full patch for tabs with existing injection', () => {
             (service as any).removeParamInjections.set(1, { nonce: 'existing-nonce', secret: 'existing-secret' });
 
             mockTabsApi.getTabContext.mockReturnValue({
@@ -330,21 +350,22 @@ describe('RemoveParamInjectionService (MV2)', () => {
                 rules: [],
             });
 
-            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/spa-page');
+            (service as any).onUrlUpdated(1, MAIN_FRAME_ID, 'https://example.com/spa-page');
 
-            // Should use browser.tabs.executeScript for descriptor update
-            // instead of TabsApi.injectScript (full re-injection)
+            // The update goes through `browser.tabs.executeScript` with the
+            // full token-free patch instead of `TabsApi.injectScript`.
             expect(TabsApi.injectScript).not.toHaveBeenCalled();
-            expect(browser.tabs.executeScript).toHaveBeenCalledWith(
-                1,
-                expect.objectContaining({
-                    frameId: MAIN_FRAME_ID,
-                }),
-            );
+            expect(browser.tabs.executeScript).toHaveBeenCalledTimes(1);
+
+            // The matched URL travels to the page after the descriptors and
+            // the unused nonce and secret placeholders.
+            const code = getLastInjectedCode();
+            expect(code).toContain(String.raw`\"https://example.com/spa-page\");`);
+            expect(code).not.toContain('window[');
         });
 
         it('skips non-main-frame history updates', () => {
-            (service as any).onHistoryStateUpdated(1, 1, 'https://example.com/iframe');
+            (service as any).onUrlUpdated(1, 1, 'https://example.com/iframe');
 
             expect(mockTabsApi.getTabContext).not.toHaveBeenCalled();
             expect(TabsApi.injectScript).not.toHaveBeenCalled();
@@ -365,6 +386,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
                     value: 'new_param',
                     isAllowlist: false,
                     isImportant: false,
+                    isPathIndependent: true,
                     filterId: 1,
                     ruleIndex: 0,
                     ruleText: '||example.com^$removeparam=new_param',
@@ -372,7 +394,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
                 rules: [createRemoveParamRule('new_param')] as any,
             });
 
-            (service as any).onHistoryStateUpdated(
+            (service as any).onUrlUpdated(
                 1,
                 MAIN_FRAME_ID,
                 'https://example.com/spa-page?new_param=track',
@@ -393,6 +415,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
                 value: 'utm_source',
                 isAllowlist: false,
                 isImportant: false,
+                isPathIndependent: true,
                 filterId: 1,
                 ruleIndex: 0,
                 ruleText: '||example.com^$removeparam=utm_source',
@@ -417,7 +440,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
             vi.mocked(browser.tabs.executeScript).mockClear();
 
             // The same resolved list must not produce another full patch.
-            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/spa-page');
+            (service as any).onUrlUpdated(1, MAIN_FRAME_ID, 'https://example.com/spa-page');
             expect(browser.tabs.executeScript).not.toHaveBeenCalled();
 
             // A changed list produces exactly one full re-injection.
@@ -426,13 +449,14 @@ describe('RemoveParamInjectionService (MV2)', () => {
                     value: 'new_param',
                     isAllowlist: false,
                     isImportant: false,
+                    isPathIndependent: true,
                     filterId: 1,
                     ruleIndex: 0,
                     ruleText: '||example.com^$removeparam=new_param',
                 }],
                 rules: [],
             });
-            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/other-page');
+            (service as any).onUrlUpdated(1, MAIN_FRAME_ID, 'https://example.com/other-page');
 
             expect(browser.tabs.executeScript).toHaveBeenCalledTimes(1);
             expect(getLastInjectedCode()).toContain('new_param');
@@ -443,6 +467,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
                 value: 'utm_source',
                 isAllowlist: false,
                 isImportant: false,
+                isPathIndependent: true,
                 filterId: 1,
                 ruleIndex: 0,
                 ruleText: '||example.com^$removeparam=utm_source',
@@ -470,7 +495,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
             // The list is unchanged, but the URL still has a parameter to
             // remove. The wrapper may have been bypassed, so the patch must be
             // re-injected.
-            (service as any).onHistoryStateUpdated(
+            (service as any).onUrlUpdated(
                 1,
                 MAIN_FRAME_ID,
                 'https://example.com/page?utm_source=track',
@@ -481,7 +506,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
             // The patch's own cleanup event arrives with a clean URL and is
             // still skipped.
             vi.mocked(browser.tabs.executeScript).mockClear();
-            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/page');
+            (service as any).onUrlUpdated(1, MAIN_FRAME_ID, 'https://example.com/page');
             expect(browser.tabs.executeScript).not.toHaveBeenCalled();
         });
 
@@ -490,6 +515,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
                 value: 'utm_source',
                 isAllowlist: false,
                 isImportant: false,
+                isPathIndependent: true,
                 filterId: 1,
                 ruleIndex: 0,
                 ruleText: '||example.com^$removeparam=utm_source',
@@ -515,10 +541,45 @@ describe('RemoveParamInjectionService (MV2)', () => {
 
             // No rule matches anymore, so the update must clear the list.
             vi.mocked(getRemoveParamDescriptors).mockReturnValue(null);
-            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/page');
+            (service as any).onUrlUpdated(1, MAIN_FRAME_ID, 'https://example.com/page');
 
             expect(browser.tabs.executeScript).toHaveBeenCalledTimes(1);
-            expect(getLastInjectedCode()).toContain(')([]);');
+            expect(getLastInjectedCode()).toContain(
+                String.raw`)([], undefined, undefined, \"https://example.com/page\");`,
+            );
+        });
+
+        it('re-matches the URL when the fragment changes', () => {
+            (service as any).removeParamInjections.set(1, {
+                nonce: 'existing-nonce',
+                secret: 'existing-secret',
+            });
+
+            mockTabsApi.getTabContext.mockReturnValue({
+                info: { url: 'https://example.com/' },
+                mainFrameRule: null,
+            });
+            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
+                descriptors: [],
+                rules: [],
+            });
+
+            service.start();
+
+            // The registered fragment listener must go through the same
+            // re-match path, because a rule pattern can match the fragment.
+            const listener = vi.mocked(browser.webNavigation.onReferenceFragmentUpdated.addListener)
+                .mock.calls[0]?.[0] as (details: unknown) => void;
+            listener({
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                url: 'https://example.com/page#section',
+            });
+
+            // The full token-free patch is re-injected for the fragment URL.
+            expect(getLastInjectedCode()).toContain(
+                String.raw`\"https://example.com/page#section\");`,
+            );
         });
     });
 
@@ -545,6 +606,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
                     value: 'utm_source',
                     isAllowlist: false,
                     isImportant: false,
+                    isPathIndependent: true,
                     filterId: 1,
                     ruleIndex: 0,
                     ruleText: '||example.com^$removeparam=utm_source',
@@ -584,6 +646,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
                     value: 'utm_source',
                     isAllowlist: false,
                     isImportant: false,
+                    isPathIndependent: true,
                     filterId: 1,
                     ruleIndex: 0,
                     ruleText: '||example.com^$removeparam=utm_source',

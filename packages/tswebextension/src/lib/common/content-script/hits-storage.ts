@@ -5,12 +5,10 @@ export class HitsStorage {
     /**
      * Map storage.
      *
-     * A `WeakMap` is used so that counted elements are not retained for the
-     * page lifetime. This matters for the short-lived probes collected during
-     * loading: their detached subtrees are not referenced anywhere else once
-     * they are dropped, and the storage must not keep them alive.
+     * A `WeakMap` keeps the same `isCounted`/`setCounted` contract without
+     * retaining an element after the page drops it.
      */
-    private map = new WeakMap<object, string>();
+    private map = new WeakMap<object, Set<string>>();
 
     /**
      * Checks if element is counted.
@@ -21,7 +19,7 @@ export class HitsStorage {
      * @returns True if element is counted.
      */
     public isCounted(element: object, rule: string): boolean {
-        return this.map.get(element) === rule;
+        return this.map.get(element)?.has(rule) ?? false;
     }
 
     /**
@@ -31,6 +29,12 @@ export class HitsStorage {
      * @param rule Rule text.
      */
     public setCounted(element: object, rule: string): void {
-        this.map.set(element, rule);
+        let rules = this.map.get(element);
+        if (!rules) {
+            rules = new Set();
+            this.map.set(element, rules);
+        }
+
+        rules.add(rule);
     }
 }
