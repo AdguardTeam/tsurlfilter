@@ -21,16 +21,28 @@ import { CssHitsCounter } from '../../src/lib/common/content-script/css-hits-cou
  * assert that the node is not re-inserted, but not that the user's selection
  * survives.
  */
+const BAIT_STYLE = [
+    "@property --adguard-hit { syntax: '*'; inherits: false; initial-value: ''; }",
+    "div.adguard-bait { display: none !important; --adguard-hit: 'adguard3%3B7' !important; }",
+].join('\n');
+
 describe('CssHitsCounter: <select> state (AdguardBrowserExtension#3684)', () => {
     let counter: CssHitsCounter | undefined;
+    let style: HTMLStyleElement | undefined;
 
     afterEach(() => {
         counter?.stop();
         counter = undefined;
+        style?.remove();
+        style = undefined;
         document.body.innerHTML = '';
     });
 
     test('keeps the selection when a page rebuilds its options in one task', async () => {
+        style = document.createElement('style');
+        style.textContent = BAIT_STYLE;
+        document.head.appendChild(style);
+
         document.body.innerHTML = '<select id="presets"></select>';
         const select = document.getElementById('presets') as HTMLSelectElement;
 
@@ -43,8 +55,17 @@ describe('CssHitsCounter: <select> state (AdguardBrowserExtension#3684)', () => 
         select.selectedIndex = 3;
         expect(select.value).toBe('3');
 
+        const hits: Array<{ filterId: number; ruleIndex: number }> = [];
+        let resolveHit: (() => void) | undefined;
+        const hitSeen = new Promise<void>((resolve) => {
+            resolveHit = resolve;
+        });
+
         // The counter observes the page before the rebuild happens.
-        counter = new CssHitsCounter(() => {});
+        counter = new CssHitsCounter((stats) => {
+            stats.forEach((stat) => hits.push(stat));
+            resolveHit?.();
+        });
 
         // One task, like a SPA restoring its saved selection on load: the page
         // adds a placeholder option, selects it, removes it and selects the
@@ -61,15 +82,22 @@ describe('CssHitsCounter: <select> state (AdguardBrowserExtension#3684)', () => 
         expect(placeholder.selected).toBe(true);
         expect(select.value).toBe('3');
 
-        // MutationObserver callbacks run as microtasks, so one macrotask is
-        // enough for the counter to process the rebuild and restore the probe
-        // if it is allowed to. Re-inserting the selected placeholder drops the
-        // selection to the first option here.
-        await new Promise<void>((resolve) => {
-            setTimeout(resolve, 0);
-        });
+        // A regular bait added and removed in the same task. The counter
+        // restores and counts it in the same mutation batch, so its hit is the
+        // barrier: when it arrives, the counter has already processed the
+        // placeholder too. Without it the assertions below could pass on a
+        // counter that never ran.
+        const bait = document.createElement('div');
+        bait.className = 'adguard-bait';
+        document.body.appendChild(bait);
+        bait.remove();
 
+        await hitSeen;
+
+        expect(hits).toContainEqual(expect.objectContaining({ filterId: 3, ruleIndex: 7 }));
+        // Re-inserting the selected placeholder would drop the selection to
+        // the first option here.
         expect(select.selectedIndex).toBe(3);
         expect(select.value).toBe('3');
-    });
+    }, 5000);
 });
