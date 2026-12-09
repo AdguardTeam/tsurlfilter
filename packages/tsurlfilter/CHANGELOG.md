@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `NetworkRule.getReason()` returns the unescaped value of the `$reason`
+  modifier [#163]. The modifier is passive, requires `$document`, and its
+  value must not be empty.
 - Added `NetworkRule.isPatternPathIndependent()` — it reports whether a rule
   pattern matches the whole host regardless of the path and the query.
 - Added `normalizeAllowlistDomain()` — it turns an allowlist entry into the domain
@@ -140,6 +143,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 [Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v6.1.0...HEAD
+[#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 [AdguardBrowserExtension#3006]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3006
 
 ## [6.1.0] - 2026-11-12

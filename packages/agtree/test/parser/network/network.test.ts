@@ -887,6 +887,161 @@ describe('NetworkRuleParser', () => {
         });
     });
 
+    test('parses a pipe-separated quoted value', () => {
+        const raw = "@@||example.com^$extension='AdGuard Assistant'|'AdGuard Popup Blocker'";
+        const rule = NetworkRuleParser.parse(raw);
+
+        expect(rule.modifiers?.children).toHaveLength(1);
+        expect(NetworkRuleGenerator.generate(rule)).toBe(raw);
+    });
+
+    describe('$reason modifier', () => {
+        test('parses an unquoted value', () => {
+            expect(NetworkRuleParser.parse('||example.com^$document,reason=Tracker')).toMatchObject({
+                modifiers: {
+                    type: 'ModifierList',
+                    children: [
+                        {
+                            type: 'Modifier',
+                            name: { type: 'Value', value: 'document' },
+                        },
+                        {
+                            type: 'Modifier',
+                            name: { type: 'Value', value: 'reason' },
+                            value: { type: 'Value', value: 'Tracker' },
+                        },
+                    ],
+                },
+            });
+        });
+
+        test('parses a quoted value and keeps it as written', () => {
+            const raw = String.raw`||example.com^$document,reason="Tracker, ads: \"A\""`;
+
+            expect(NetworkRuleParser.parse(raw)).toMatchObject({
+                modifiers: {
+                    type: 'ModifierList',
+                    children: [
+                        { type: 'Modifier', name: { type: 'Value', value: 'document' } },
+                        {
+                            type: 'Modifier',
+                            name: { type: 'Value', value: 'reason' },
+                            value: { type: 'Value', value: String.raw`"Tracker, ads: \"A\""` },
+                        },
+                    ],
+                },
+            });
+        });
+
+        test('parses a quoted value with JSON-style escapes', () => {
+            const raw = String.raw`||example.com^$document,reason="Line 1\nLine 2\t\u0041"`;
+
+            expect(NetworkRuleParser.parse(raw)).toMatchObject({
+                modifiers: {
+                    type: 'ModifierList',
+                    children: [
+                        { type: 'Modifier', name: { type: 'Value', value: 'document' } },
+                        {
+                            type: 'Modifier',
+                            name: { type: 'Value', value: 'reason' },
+                            value: { type: 'Value', value: String.raw`"Line 1\nLine 2\t\u0041"` },
+                        },
+                    ],
+                },
+            });
+        });
+
+        test('parses a quoted value ending with an escaped backslash', () => {
+            const raw = String.raw`||example.com^$document,reason="C:\\",domain=example.org`;
+            const rule = NetworkRuleParser.parse(raw);
+            const modifiers = rule.modifiers?.children ?? [];
+
+            expect(modifiers).toHaveLength(3);
+            expect(modifiers[1]).toMatchObject({
+                type: 'Modifier',
+                name: { type: 'Value', value: 'reason' },
+                value: { type: 'Value', value: String.raw`"C:\\"` },
+            });
+            expect(modifiers[2]).toMatchObject({
+                type: 'Modifier',
+                name: { type: 'Value', value: 'domain' },
+                value: { type: 'Value', value: 'example.org' },
+            });
+            expect(NetworkRuleGenerator.generate(rule)).toBe(raw);
+        });
+
+        test('parses an unquoted value ending with an escaped backslash', () => {
+            const raw = String.raw`||example.com^$document,reason=Path\\,domain=example.org`;
+            const rule = NetworkRuleParser.parse(raw);
+            const modifiers = rule.modifiers?.children ?? [];
+
+            expect(modifiers).toHaveLength(3);
+            expect(modifiers[1]).toMatchObject({
+                type: 'Modifier',
+                name: { type: 'Value', value: 'reason' },
+                value: { type: 'Value', value: String.raw`Path\\` },
+            });
+            expect(modifiers[2]).toMatchObject({
+                type: 'Modifier',
+                name: { type: 'Value', value: 'domain' },
+                value: { type: 'Value', value: 'example.org' },
+            });
+            expect(NetworkRuleGenerator.generate(rule)).toBe(raw);
+        });
+
+        test('parses a regexp-like value ending with an escaped backslash', () => {
+            const raw = String.raw`||example.com^$document,reason=/foo/\\,domain=example.org`;
+            const rule = NetworkRuleParser.parse(raw);
+            const modifiers = rule.modifiers?.children ?? [];
+
+            expect(modifiers).toHaveLength(3);
+            expect(modifiers[1]).toMatchObject({
+                type: 'Modifier',
+                name: { type: 'Value', value: 'reason' },
+                value: { type: 'Value', value: String.raw`/foo/\\` },
+            });
+            expect(modifiers[2]).toMatchObject({
+                type: 'Modifier',
+                name: { type: 'Value', value: 'domain' },
+                value: { type: 'Value', value: 'example.org' },
+            });
+            expect(NetworkRuleGenerator.generate(rule)).toBe(raw);
+        });
+
+        test('rejects an unclosed quoted value', () => {
+            expect(() => NetworkRuleParser.parse('||example.com^$document,reason="oops,domain=example.org'))
+                .toThrowError('Unclosed quoted value in modifier list');
+        });
+
+        test('rejects text after a quoted value', () => {
+            expect(() => NetworkRuleParser.parse(
+                '||example.com^$document,reason="He said "hi",domain=example.org',
+            )).toThrowError('Unexpected characters after quoted value in modifier list');
+        });
+
+        test('accepts whitespace after a quoted value', () => {
+            const raw = '||example.com^$document,reason="Tracker" ,domain=example.org';
+            const rule = NetworkRuleParser.parse(raw);
+            const modifiers = rule.modifiers?.children ?? [];
+
+            expect(modifiers).toHaveLength(3);
+            expect(modifiers[1]).toMatchObject({
+                name: { type: 'Value', value: 'reason' },
+                value: { type: 'Value', value: '"Tracker"' },
+            });
+            expect(modifiers[2]).toMatchObject({
+                name: { type: 'Value', value: 'domain' },
+                value: { type: 'Value', value: 'example.org' },
+            });
+        });
+
+        test('rejects an empty value', () => {
+            expect(() => NetworkRuleParser.parse('||example.com^$document,reason=')).toThrowError(
+                'Modifier value cannot be empty',
+            );
+        });
+    });
+
     describe('parser options should work as expected', () => {
         // TODO: Add template for test.each
         test.each([

@@ -7,6 +7,9 @@ import {
 
 const SEND_APP_MESSAGE_MODULE = '../../../../src/lib/common/content-script/send-app-message';
 
+// The first import of the whole background barrel is slow on loaded CI runners.
+const BARREL_IMPORT_TIMEOUT_MS = 30_000;
+
 describe('testing barrel', () => {
     it('does not start the content script when importing background APIs', async () => {
         vi.useFakeTimers();
@@ -24,5 +27,5 @@ describe('testing barrel', () => {
             vi.useRealTimers();
             vi.doUnmock(SEND_APP_MESSAGE_MODULE);
         }
-    });
+    }, BARREL_IMPORT_TIMEOUT_MS);
 });

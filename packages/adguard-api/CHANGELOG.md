@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The document blocking page now receives the `reason` query parameter for
+  rules with the `$reason` modifier [tsurlfilter#163].
+
 ### Changed
 
 - ExtendedCSS rules in MV2 are now applied by the `@adguard/tswebextension`
@@ -34,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Firefox, which resolves a relative path against the background page.
 
 ### Security
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [4.0.1]
 

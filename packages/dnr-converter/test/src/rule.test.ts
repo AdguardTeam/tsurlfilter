@@ -68,6 +68,60 @@ describe('Rule', () => {
             }).toThrow('Unknown modifier: _whatever');
         });
 
+        it('accepts $reason with $document and ignores it', () => {
+            const [rule] = Rule.createFromText(1, 0, '||example.com^$document,reason="Tracker, ads"');
+
+            expect(rule.isModifierEnabled(OPTION_NAMES.REASON)).toBe(false);
+            expect(rule.isModifierEnabled(OPTION_NAMES.DOCUMENT)).toBe(true);
+        });
+
+        it('accepts $reason with the $doc alias', () => {
+            const [rule] = Rule.createFromText(1, 0, '||example.com^$doc,reason=Tracker');
+
+            expect(rule.isModifierEnabled(OPTION_NAMES.REASON)).toBe(false);
+            expect(rule.isModifierEnabled(OPTION_NAMES.DOCUMENT)).toBe(true);
+        });
+
+        it('rejects $reason without $document', () => {
+            expect(() => {
+                Rule.createFromText(1, 0, '||example.com^$reason="Tracker"');
+            }).toThrow('$reason modifier is only allowed with $document modifier');
+        });
+
+        it('does not treat document-level allowlist modifiers as $document for $reason', () => {
+            expect(() => {
+                Rule.createFromText(1, 0, '@@||example.com^$elemhide,reason=Tracker');
+            }).toThrow('$reason modifier is only allowed with $document modifier');
+            expect(() => {
+                Rule.createFromText(1, 0, '@@||example.com^$jsinject,reason=Tracker');
+            }).toThrow('$reason modifier is only allowed with $document modifier');
+        });
+
+        it('accepts $all with $reason', () => {
+            expect(() => {
+                Rule.createFromText(1, 0, '||example.com^$all,reason=Tracker');
+            }).not.toThrow();
+        });
+
+        it('accepts $reason on an allowlist rule with $document', () => {
+            const rules = Rule.createFromText(1, 0, '@@||example.com^$document,reason=Tracker');
+
+            expect(rules).toHaveLength(1);
+            expect(rules[0].allowlist).toBe(true);
+        });
+
+        it('rejects an empty $reason value', () => {
+            expect(() => {
+                Rule.createFromText(1, 0, '||example.com^$document,reason');
+            }).toThrow('$reason modifier value cannot be empty');
+            expect(() => {
+                Rule.createFromText(1, 0, '||example.com^$document,reason=""');
+            }).toThrow('$reason modifier value cannot be empty');
+            expect(() => {
+                Rule.createFromText(1, 0, "||example.com^$document,reason=''");
+            }).toThrow('$reason modifier value cannot be empty');
+        });
+
         it('rejects an unclosed regexp literal followed by another list item in $domain', () => {
             expect(() => {
                 Rule.createFromText(1, 0, String.raw`||example.org^$domain=~/a\/|example.org`);

@@ -6,6 +6,9 @@ It is used by [AGLint] to validate filtering rules.
 
 > [!WARNING]
 > The validator is still in development, currently it only supports [basic rules][kb-basic-rules] validation.
+> The modifier validator checks one modifier at a time, so it cannot enforce a
+> requirement that involves another modifier of the same rule, such as `$reason`
+> with `$document`. The filtering engines enforce such requirements.
 
 - [Modifier validator API](#modifier-validator-api)
     - [`exists()`](#modifier-validator-api--exists)

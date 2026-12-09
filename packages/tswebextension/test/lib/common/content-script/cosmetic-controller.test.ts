@@ -68,11 +68,9 @@ afterEach(() => {
     createdControllers.forEach((controller) => {
         const internals = controller as unknown as {
             cssHitsCounter?: { stop: () => void };
-            pendingProbesCollector?: { stop: () => void };
         };
 
         internals.cssHitsCounter?.stop();
-        internals.pendingProbesCollector?.stop();
     });
     createdControllers.length = 0;
 
@@ -124,148 +122,7 @@ const getCosmeticData = (rules: string[], areHitsStatsCollected: boolean): Conte
         nativeCssSelectors: null,
     };
 };
-describe.each(controllers)('%s short-lived probes', (_name, CosmeticController) => {
-    it('starts collecting probes before the cosmetic data request and reports them', async () => {
-        const restoreMutationObserver = mockMutationObserver();
-
-        const style = document.createElement('style');
-        style.textContent = [
-            "@property --adguard-hit { syntax: '*'; inherits: false; initial-value: ''; }",
-            "div.loading-bait { display: none !important; --adguard-hit: 'adguard0%3B42' !important; }",
-        ].join('\n');
-        document.head.appendChild(style);
-
-        try {
-            const cosmeticData: ContentScriptCosmeticData = {
-                isAppStarted: true,
-                areHitsStatsCollected: true,
-                areNativeHitsStatsCollected: true,
-                extCssMarkersState: ExtCssMarkersState.NotRequired,
-                extCssRules: [],
-                nativeCssSelectors: null,
-            };
-
-            const sendAppMessageSpy = vi.spyOn(SendMessageModule, 'sendAppMessage')
-                .mockResolvedValue(cosmeticData);
-
-            const cosmeticController = createController(CosmeticController);
-            cosmeticController.init();
-
-            // The collector starts inside `process()`, after the (already
-            // resolved for a non-prerendering document) activation wait, but
-            // still before the cosmetic data request goes out.
-            await new Promise((resolve) => {
-                setTimeout(resolve, 0);
-            });
-
-            // The collector must observe the DOM before the response is
-            // processed, so the observer is already created at this point.
-            const collectorObserver = MutationObserverMock.last!;
-
-            const bait = document.createElement('div');
-            bait.className = 'loading-bait';
-            collectorObserver.trigger([{
-                addedNodes: [bait],
-                removedNodes: [],
-                type: 'childList',
-                target: document.body,
-            } as unknown as MutationRecord]);
-
-            // Wait for the cosmetic controller to process the response.
-            await new Promise((resolve) => {
-                setTimeout(resolve, 20);
-            });
-
-            const stats = sendAppMessageSpy.mock.calls
-                .map(([message]) => message)
-                .filter((message) => message.type === MessageType.SaveCssHitsStats)
-                .flatMap((message) => message.payload as Array<{ filterId: number; ruleIndex: number }>);
-
-            expect(stats).toContainEqual(expect.objectContaining({ filterId: 0, ruleIndex: 42 }));
-            expect(bait.parentNode).toBeNull();
-        } finally {
-            style.remove();
-            restoreMutationObserver();
-        }
-    });
-
-    it('keeps loading probes while native markers are being injected', async () => {
-        const restoreMutationObserver = mockMutationObserver();
-
-        const style = document.createElement('style');
-        style.textContent = [
-            "@property --adguard-hit { syntax: '*'; inherits: false; initial-value: ''; }",
-            "div.pending-native-bait { display: none !important; --adguard-hit: 'adguard0%3B43' !important; }",
-        ].join('\n');
-
-        let resolveReapply!: (value: ContentScriptCosmeticData) => void;
-        let reapplyStartedResolve!: () => void;
-
-        const reapplyPromise = new Promise<ContentScriptCosmeticData>((resolve) => {
-            resolveReapply = resolve;
-        });
-        const reapplyStarted = new Promise<void>((resolve) => {
-            reapplyStartedResolve = resolve;
-        });
-
-        try {
-            const sendAppMessageSpy = vi.spyOn(SendMessageModule, 'sendAppMessage')
-                .mockImplementation(async (message) => {
-                    const isReapply = message.type === MessageType.GetCosmeticData
-                        && (message.payload as { reapplyHits?: boolean }).reapplyHits;
-
-                    if (isReapply) {
-                        reapplyStartedResolve();
-                        return reapplyPromise;
-                    }
-
-                    return {
-                        ...getCosmeticData([], true),
-                        areNativeHitsStatsCollected: false,
-                    };
-                });
-
-            const cosmeticController = createController(CosmeticController);
-            cosmeticController.init();
-
-            // The collector starts inside `process()`, after the (already
-            // resolved for a non-prerendering document) activation wait, but
-            // still before the cosmetic data request goes out.
-            await Promise.resolve();
-
-            const collectorObserver = MutationObserverMock.last!;
-            const bait = document.createElement('div');
-            bait.className = 'pending-native-bait';
-            collectorObserver.trigger([{
-                addedNodes: [bait],
-                removedNodes: [],
-                type: 'childList',
-                target: document.body,
-            } as unknown as MutationRecord]);
-
-            await reapplyStarted;
-
-            // The initial CSS is still being injected. The marker is added
-            // before the reapply response resumes the paused counter.
-            document.head.appendChild(style);
-            resolveReapply(getCosmeticData([], true));
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 20);
-            });
-
-            const stats = sendAppMessageSpy.mock.calls
-                .map(([message]) => message)
-                .filter((message) => message.type === MessageType.SaveCssHitsStats)
-                .flatMap((message) => message.payload as Array<{ filterId: number; ruleIndex: number }>);
-
-            expect(stats).toContainEqual(expect.objectContaining({ filterId: 0, ruleIndex: 43 }));
-        } finally {
-            style.remove();
-            restoreMutationObserver();
-        }
-    });
-
+describe.each(controllers)('%s cosmetic data retries', (_name, CosmeticController) => {
     it('retries a cosmetic data request answered without a response', async () => {
         const restoreMutationObserver = mockMutationObserver();
         vi.useFakeTimers();
@@ -289,50 +146,6 @@ describe.each(controllers)('%s short-lived probes', (_name, CosmeticController) 
             expect(sendAppMessageSpy.mock.calls[1][0]).toEqual(expect.objectContaining({
                 type: MessageType.GetCosmeticData,
             }));
-        } finally {
-            vi.useRealTimers();
-            restoreMutationObserver();
-        }
-    });
-
-    it('stops the collector after the app-start retry budget without a response', async () => {
-        const restoreMutationObserver = mockMutationObserver();
-        vi.useFakeTimers();
-
-        try {
-            // `undefined` models the background answering before the app
-            // started; the same budget as an `isAppStarted: false` response
-            // must end the loop.
-            const sendAppMessageSpy = vi.spyOn(SendMessageModule, 'sendAppMessage')
-                .mockResolvedValue(undefined);
-
-            const cosmeticController = createController(CosmeticController);
-            cosmeticController.init();
-
-            // The collector starts inside `process()`, after the (already
-            // resolved for a non-prerendering document) activation wait, but
-            // still before the cosmetic data request goes out.
-            await Promise.resolve();
-
-            const collectorObserver = MutationObserverMock.last!;
-
-            const {
-                MAX_GET_COSMETIC_DATA_TRIES: maxTries,
-                GET_COSMETIC_DATA_RETRY_TIMEOUT_MS: retryTimeout,
-            } = (CosmeticControllerCommon as unknown as {
-                MAX_GET_COSMETIC_DATA_TRIES: number;
-                GET_COSMETIC_DATA_RETRY_TIMEOUT_MS: number;
-            });
-
-            await vi.advanceTimersByTimeAsync(retryTimeout * (maxTries + 1));
-
-            expect(collectorObserver.isDisconnected).toBe(true);
-            // The initial request plus every retry of the budget.
-            expect(sendAppMessageSpy).toHaveBeenCalledTimes(maxTries + 1);
-
-            // The budget is spent, so no further timer sends another request.
-            await vi.advanceTimersByTimeAsync(retryTimeout * 10);
-            expect(sendAppMessageSpy).toHaveBeenCalledTimes(maxTries + 1);
         } finally {
             vi.useRealTimers();
             restoreMutationObserver();
@@ -391,39 +204,6 @@ describe.each(controllers)('%s short-lived probes', (_name, CosmeticController) 
             restoreMutationObserver();
         }
     });
-
-    it('stops the collector when hits stats are not collected', async () => {
-        const restoreMutationObserver = mockMutationObserver();
-
-        try {
-            vi.spyOn(SendMessageModule, 'sendAppMessage').mockResolvedValue({
-                isAppStarted: true,
-                areHitsStatsCollected: false,
-                areNativeHitsStatsCollected: false,
-                extCssMarkersState: ExtCssMarkersState.NotRequired,
-                extCssRules: [],
-                nativeCssSelectors: null,
-            });
-
-            const cosmeticController = createController(CosmeticController);
-            cosmeticController.init();
-
-            // The collector starts inside `process()`, after the (already
-            // resolved for a non-prerendering document) activation wait, but
-            // still before the cosmetic data request goes out.
-            await Promise.resolve();
-
-            const collectorObserver = MutationObserverMock.last!;
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 20);
-            });
-
-            expect(collectorObserver.isDisconnected).toBe(true);
-        } finally {
-            restoreMutationObserver();
-        }
-    });
 });
 
 describe.each(controllers)('%s prerendering', (_name, CosmeticController) => {
@@ -432,7 +212,6 @@ describe.each(controllers)('%s prerendering', (_name, CosmeticController) => {
     });
 
     it('defers the cosmetic data request until the document is activated', async () => {
-        const restoreMutationObserver = mockMutationObserver();
         const prerenderingDocument = document as unknown as { prerendering?: boolean };
 
         try {
@@ -452,14 +231,6 @@ describe.each(controllers)('%s prerendering', (_name, CosmeticController) => {
             // while the document is prerendering, so no data must be
             // requested yet.
             expect(sendAppMessageSpy).not.toHaveBeenCalled();
-            // The probe collector observes the DOM during prerendering, but
-            // its short-lived budget must not be spent before activation.
-            expect(MutationObserverMock.last).toBeDefined();
-            expect(
-                (cosmeticController as unknown as {
-                    pendingProbesCollector: { observationTimeoutId: number | null };
-                }).pendingProbesCollector.observationTimeoutId,
-            ).toBeNull();
 
             // The document becomes the active page.
             prerenderingDocument.prerendering = false;
@@ -473,70 +244,8 @@ describe.each(controllers)('%s prerendering', (_name, CosmeticController) => {
                 type: MessageType.GetCosmeticData,
                 payload: { documentUrl: window.location.href },
             }));
-            // Observation continues with the same collector, so the probes
-            // gathered during the document loading are still covered.
-            expect(MutationObserverMock.last).toBeDefined();
         } finally {
-            restoreMutationObserver();
-        }
-    });
-
-    it('counts probes added and removed while the document is prerendering', async () => {
-        const restoreMutationObserver = mockMutationObserver();
-        const prerenderingDocument = document as unknown as { prerendering?: boolean };
-
-        const style = document.createElement('style');
-        style.textContent = [
-            "@property --adguard-hit { syntax: '*'; inherits: false; initial-value: ''; }",
-            "div.prerender-bait { display: none !important; --adguard-hit: 'adguard0%3B44' !important; }",
-        ].join('\n');
-        document.head.appendChild(style);
-
-        try {
-            prerenderingDocument.prerendering = true;
-
-            const sendAppMessageSpy = vi.spyOn(SendMessageModule, 'sendAppMessage')
-                .mockResolvedValue(getCosmeticData([], true));
-
-            const cosmeticController = createController(CosmeticController);
-            cosmeticController.init();
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 20);
-            });
-
-            // Observation starts during prerendering, so a short-lived bait
-            // created and removed before activation is collected.
-            const collectorObserver = MutationObserverMock.last!;
-            expect(sendAppMessageSpy).not.toHaveBeenCalled();
-
-            const bait = document.createElement('div');
-            bait.className = 'prerender-bait';
-            collectorObserver.trigger([{
-                addedNodes: [bait],
-                removedNodes: [],
-                type: 'childList',
-                target: document.body,
-            } as unknown as MutationRecord]);
-
-            // The document becomes the active page.
-            prerenderingDocument.prerendering = false;
-            document.dispatchEvent(new Event('prerenderingchange'));
-
-            await new Promise((resolve) => {
-                setTimeout(resolve, 20);
-            });
-
-            const stats = sendAppMessageSpy.mock.calls
-                .map(([message]) => message)
-                .filter((message) => message.type === MessageType.SaveCssHitsStats)
-                .flatMap((message) => message.payload as Array<{ filterId: number; ruleIndex: number }>);
-
-            expect(stats).toContainEqual(expect.objectContaining({ filterId: 0, ruleIndex: 44 }));
-        } finally {
-            style.remove();
             delete prerenderingDocument.prerendering;
-            restoreMutationObserver();
         }
     });
 });
@@ -672,31 +381,14 @@ describe.each(controllers)('%s collect hit stats changes', (_name, CosmeticContr
             const cosmeticController = createController(CosmeticController);
             cosmeticController.init();
 
-            // The collector starts inside `process()`, after the (already
-            // resolved for a non-prerendering document) activation wait, but
-            // still before the cosmetic data request goes out.
+            // Let the controller reach the in-flight cosmetic data request.
             await Promise.resolve();
-
-            const collectorObserver = MutationObserverMock.last!;
-
-            const earlyBait = document.createElement('div');
-            earlyBait.className = 'controller-early-bait';
-            collectorObserver.trigger([{
-                addedNodes: [earlyBait],
-                removedNodes: [],
-                type: 'childList',
-                target: document.body,
-            } as unknown as MutationRecord]);
 
             triggerRuntimeMessage({
                 handlerName: 'tsWebExtension',
                 type: MessageType.SetCollectHitStats,
                 payload: { isCollectStats: false },
             });
-
-            // The collector must stop even before the counter is created, and
-            // its pending probes must not be reported by the counter.
-            expect(collectorObserver.isDisconnected).toBe(true);
 
             // Keep a marked element in the document when the stale response
             // arrives. An active counter would scan and report it.
@@ -735,8 +427,8 @@ describe.each(controllers)('%s collect hit stats changes', (_name, CosmeticContr
                 target: document.body,
             } as unknown as MutationRecord]);
 
-            // Only the fresh bait is counted. The early bait was cleared when
-            // the collector stopped.
+            // Only the fresh bait is counted. The counter was paused when the
+            // stale bait was in the document, so the stale bait is skipped.
             expect(getBaitStats(sendAppMessageSpy, 34)).toHaveLength(1);
         } finally {
             staleBait.remove();
@@ -1476,11 +1168,9 @@ describe.each(controllers)('%s collect hit stats changes', (_name, CosmeticContr
 
             const cosmeticController = createController(CosmeticController);
             cosmeticController.init();
-            const collectorObserver = MutationObserverMock.last!;
 
             await vi.advanceTimersByTimeAsync(0);
             expect(reapplyRequests).toBe(1);
-            expect(collectorObserver.isDisconnected).toBe(true);
 
             const retryTimeout = (CosmeticControllerCommon as unknown as {
                 GET_COSMETIC_DATA_RETRY_TIMEOUT_MS: number;

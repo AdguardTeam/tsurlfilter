@@ -216,4 +216,34 @@ describe('DocumentBlockingService', () => {
         // Should return undefined when documentBlockingPageUrl is not set
         expect(result).toBeUndefined();
     });
+
+    it('adds the $reason value to the blocking page URL', () => {
+        const mockedRule = createNetworkRule('||example.com^$document,reason="Tracker, ads"', 0);
+
+        const blockingUrl = (documentBlockingService as any).createBlockingUrl(
+            'chrome-extension://abc/blocking.html',
+            'https://example.com/page',
+            mockedRule,
+            7,
+        );
+        const url = new URL(blockingUrl);
+
+        expect(url.searchParams.get('reason')).toBe('Tracker, ads');
+        expect(url.searchParams.get('filterId')).toBe('7');
+        expect(url.searchParams.get('url')).toBe('https://example.com/page');
+    });
+
+    it('does not add a reason param when the rule has no $reason modifier', () => {
+        const mockedRule = createNetworkRule('||example.com^$document', 0);
+
+        const blockingUrl = (documentBlockingService as any).createBlockingUrl(
+            'chrome-extension://abc/blocking.html',
+            'https://example.com/page',
+            mockedRule,
+            7,
+        );
+        const url = new URL(blockingUrl);
+
+        expect(url.searchParams.has('reason')).toBe(false);
+    });
 });

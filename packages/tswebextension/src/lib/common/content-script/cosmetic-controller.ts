@@ -6,9 +6,8 @@ import { validateSelectors } from '../utils/selector-validator';
 
 import { CollectHitStatsListener } from './collect-hit-stats';
 import { CssHitsCounter } from './css-hits-counter';
-import { isDocumentPrerendering, waitUntilDocumentActivated } from './document-prerendering';
+import { waitUntilDocumentActivated } from './document-prerendering';
 import { HIDING_STYLE } from './hidden-style';
-import { PendingProbesCollector } from './pending-probes-collector';
 import { sendAppMessage } from './send-app-message';
 
 /**
@@ -59,11 +58,6 @@ export class CosmeticControllerCommon {
     private cssHitsCounter?: CssHitsCounter;
 
     /**
-     * Collects short-lived elements created before the counter initialization.
-     */
-    private pendingProbesCollector = new PendingProbesCollector();
-
-    /**
      * Latest hit stats collection state received from the background.
      *
      * `null` means that no update has been received yet, so the state from
@@ -108,11 +102,6 @@ export class CosmeticControllerCommon {
     public init(): void {
         CollectHitStatsListener.listen(this.onCollectHitStatsChange);
 
-        // Observe from the start, including while prerendering: the counter
-        // is created only after activation. The timeout is armed in
-        // `process()` after the activation wait.
-        this.pendingProbesCollector.startObservation();
-
         this.process();
     }
 
@@ -126,10 +115,6 @@ export class CosmeticControllerCommon {
         // applying hiding rules to a document that can still be discarded is
         // wasted work. Wait for `prerenderingchange` instead.
         await waitUntilDocumentActivated();
-
-        // Observation started in `init()`; arm its timeout here, before the
-        // request, so prerendering does not spend the budget.
-        this.pendingProbesCollector.start();
 
         try {
             const res = await sendAppMessage({
@@ -155,12 +140,10 @@ export class CosmeticControllerCommon {
                     this.process,
                     CosmeticControllerCommon.GET_COSMETIC_DATA_RETRY_TIMEOUT_MS,
                 );
-                return;
             }
         } catch {
-            // Keep collecting probes while a short retry can still succeed.
-            // The rejection budget is separate from the app-start budget, so
-            // a thrown request does not consume it.
+            // Retry a rejected request within a small budget, separate from
+            // the app-start budget, so a thrown request does not consume it.
             if (this.rejectionTries
                 < CosmeticControllerCommon.MAX_GET_COSMETIC_DATA_REJECTION_TRIES) {
                 this.rejectionTries += 1;
@@ -168,13 +151,8 @@ export class CosmeticControllerCommon {
                     this.process,
                     CosmeticControllerCommon.GET_COSMETIC_DATA_RETRY_TIMEOUT_MS,
                 );
-                return;
             }
         }
-
-        // Without a response the counter is never created, so the collected
-        // probes will never be counted: stop observing the DOM.
-        this.pendingProbesCollector.stop();
     }
 
     /**
@@ -209,12 +187,10 @@ export class CosmeticControllerCommon {
             // A paused counter is needed when the data has markers but
             // collection is off: the hook must blank them without reporting.
             // It is also used while marked native data is missing or still
-            // being injected, so pending probes survive until reapply.
+            // being injected, so ExtendedCss hits are queued until reapply.
             this.ensureCounter(
                 !collectStats || !areHitsStatsCollected || !areNativeHitsStatsCollected,
             );
-        } else {
-            this.pendingProbesCollector.stop();
         }
 
         this.cosmeticDataApplied = true;
@@ -243,18 +219,10 @@ export class CosmeticControllerCommon {
 
         if (!this.cssHitsCounter) {
             if (!isCollectStats) {
-                this.pendingProbesCollector.stop();
                 return;
             }
 
             if (!this.cosmeticDataApplied) {
-                if (document.readyState === 'loading' && !isDocumentPrerendering()) {
-                    // The counter is not created yet. Restart the collector
-                    // only while it still covers the loading window — and
-                    // never while the document is prerendering, so it does
-                    // not spend its budget before the document is active.
-                    this.pendingProbesCollector.start();
-                }
                 return;
             }
 
@@ -333,7 +301,6 @@ export class CosmeticControllerCommon {
             }
 
             if (!res || isStaleDocumentResponse) {
-                this.pendingProbesCollector.stop();
                 return;
             }
 
@@ -346,7 +313,6 @@ export class CosmeticControllerCommon {
                 // frame, e.g. because the document is allowlisted. Keep any
                 // ExtendedCss hits queued during the reapply pause.
                 this.cssHitsCounter?.pause();
-                this.pendingProbesCollector.stop();
                 return;
             }
 
@@ -362,22 +328,17 @@ export class CosmeticControllerCommon {
             this.cosmeticDataApplied = true;
             this.reapplyTries = 0;
 
-            if (document.readyState === 'loading') {
-                this.pendingProbesCollector.start();
-            }
-
             if (hasMarkedNativeCss || hasMarkedExtendedCss) {
                 // ExtendedCss hits work without the native CSS injection.
                 // Keep the flag false when native CSS failed so the next
                 // enable retries it.
                 this.cssHitsCounter?.resume();
             } else {
-                this.pendingProbesCollector.stop();
+                this.cssHitsCounter?.pause();
             }
         } catch {
             // Keep the counter paused: without marked data there is nothing
             // to report, and a later toggle can retry.
-            this.pendingProbesCollector.stop();
         } finally {
             this.reapplyInFlight = false;
 
@@ -415,10 +376,7 @@ export class CosmeticControllerCommon {
                 type: MessageType.SaveCssHitsStats,
                 payload: stats,
             });
-        }, {
-            pendingProbesCollector: this.pendingProbesCollector,
-            paused,
-        });
+        }, { paused });
     }
 
     /**
