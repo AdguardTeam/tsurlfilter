@@ -140,3 +140,42 @@ test('rejects a tarball without package/package.json', () => {
         cleanup(outputDir);
     }
 });
+
+test('rejects a second tarball carrying an already-seen manifest name', () => {
+    // Two files can hold the same embedded package identity under different
+    // file names; the duplicate check is the integrity guard that keeps one
+    // bridged package from publishing twice.
+    const outputDir = makeOutput((entries) => {
+        entries.push({
+            fileName: 'agtree-copy.tgz',
+            manifest: { name: '@adguard/agtree', version: validVersion },
+        });
+    });
+    try {
+        const result = run(outputDir);
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, /duplicate tarball for @adguard\/agtree/);
+    } finally {
+        cleanup(outputDir);
+    }
+});
+
+test('removes stale version records from a reused output directory', () => {
+    // The script wipes <out>/versions before writing, so a reused output
+    // directory cannot advertise a version from a previous run to the comment
+    // job.
+    const outputDir = makeOutput();
+    try {
+        const versionsDir = path.join(outputDir, 'versions');
+        fs.mkdirSync(versionsDir, { recursive: true });
+        fs.writeFileSync(path.join(versionsDir, 'stale.json'), '{"name":"@adguard/stale","version":"0.0.0-dev.pr0.0"}\n');
+
+        const result = run(outputDir);
+        assert.equal(result.status, 0, result.stderr);
+        const records = fs.readdirSync(versionsDir).sort();
+        assert.deepEqual(records, bridged.map((dir) => `${dir}.json`).sort());
+        assert.equal(records.includes('stale.json'), false);
+    } finally {
+        cleanup(outputDir);
+    }
+});

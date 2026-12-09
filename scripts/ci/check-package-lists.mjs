@@ -185,8 +185,29 @@ const dockerBuildSteps = [...bridgeWorkflow.matchAll(/uses:\s*\.\/\.github\/acti
 if (dockerBuildSteps !== 1) {
     fail(`devex-bridge.yml: expected exactly 1 docker-build step (the single pack build), found ${dockerBuildSteps}`);
 }
+// The single-job shape is the invariant this workflow exists to protect: a
+// re-added strategy/matrix on pack or publish silently restores the 6+6
+// cold-rebuild matrix while every other assertion still passes. Slice the two
+// job blocks out and reject any matrix there.
+const bridgeJobBlock = (jobName) => {
+    const start = bridgeWorkflow.indexOf(`\n  ${jobName}:`);
+    if (start === -1) {
+        fail(`devex-bridge.yml: '${jobName}' job block is missing`);
+    }
+    const rest = bridgeWorkflow.slice(start + 1);
+    const nextJob = rest.slice(1).match(/^\n  [a-z-]+:/m);
+    return nextJob ? rest.slice(0, nextJob.index + 1) : rest;
+};
+for (const jobName of ['pack', 'publish']) {
+    if (/^\s+(strategy:|matrix:)/m.test(bridgeJobBlock(jobName))) {
+        fail(`devex-bridge.yml: '${jobName}' must stay a single job — no strategy/matrix (the 6+6 cold-rebuild matrix is the regression AG-63601 removes)`);
+    }
+}
 const bridgeTarget = 'build-bridge-packages-output';
-if (!new RegExp(`target:\\s*${bridgeTarget}\\b`).test(bridgeWorkflow)) {
+// Assert the target on the docker-build step itself, not anywhere in the file:
+// a stray comment elsewhere must not satisfy the check.
+const dockerBuildUses = bridgeWorkflow.match(/uses:\s*\.\/\.github\/actions\/docker-build\b/);
+if (!dockerBuildUses || !new RegExp(`target:\\s*${bridgeTarget}\\b`).test(bridgeWorkflow.slice(bridgeWorkflow.indexOf(dockerBuildUses[0]), bridgeWorkflow.indexOf(dockerBuildUses[0]) + 300))) {
     fail(`devex-bridge.yml: the docker-build step must target ${bridgeTarget} (format changed?)`);
 }
 if (!new RegExp(`^FROM\\s+\\S+\\s+AS\\s+${bridgeTarget}\\s*$`, 'm').test(dockerfile)) {
@@ -195,16 +216,18 @@ if (!new RegExp(`^FROM\\s+\\S+\\s+AS\\s+${bridgeTarget}\\s*$`, 'm').test(dockerf
 
 // The single pack stage must derive its package list from the JSON source of
 // truth, not repeat it. Inspect only that stage block so unrelated COPY lines
-// elsewhere cannot trip the check.
+// elsewhere cannot trip the check, and only instruction lines — a comment
+// mentioning packages or the JSON path must not satisfy or fail the guard.
 const bridgeStageMatch = dockerfile.match(/^FROM\s+\S+\s+AS\s+build-bridge-packages\s*$([\s\S]*?)(?=^FROM\s)/m);
 if (!bridgeStageMatch) {
     fail('Dockerfile: stage build-bridge-packages is missing');
 }
 const bridgeStage = bridgeStageMatch[1];
-if (!bridgeStage.includes('scripts/ci/bridged-packages.json')) {
+const bridgeStageInstructions = bridgeStage.split('\n').filter((line) => !line.trimStart().startsWith('#'));
+if (!bridgeStageInstructions.some((line) => line.includes('scripts/ci/bridged-packages.json'))) {
     fail('Dockerfile build-bridge-packages: the pack loop must read scripts/ci/bridged-packages.json');
 }
-for (const line of bridgeStage.split('\n')) {
+for (const line of bridgeStageInstructions) {
     const namesInLine = canonicalBridged
         .filter((name) => new RegExp(`(^|[^a-z0-9-])${name}([^a-z0-9-]|$)`).test(line));
     if (namesInLine.length > 1) {

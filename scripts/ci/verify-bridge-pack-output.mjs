@@ -29,10 +29,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { fail } from './std-errors.mjs';
+import { fail, usageError } from './std-errors.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const usage = 'usage: verify-bridge-pack-output.mjs <pack-output-dir> <expected-suffix>';
+const usage = 'verify-bridge-pack-output.mjs <pack-output-dir> <expected-suffix>';
 
 /**
  * Read the bridged package directory names from the single source of truth.
@@ -74,7 +74,7 @@ const readPackedManifest = (tarball) => {
 const main = () => {
     const [outputDir, expectedSuffix] = process.argv.slice(2);
     if (!outputDir || !expectedSuffix) {
-        fail(`${usage} (got: ${process.argv.slice(2).join(' ') || 'no arguments'})`, 2);
+        usageError(usage);
     }
 
     const bridged = readBridgedPackages();
@@ -124,6 +124,9 @@ const main = () => {
     if (missing.length > 0) {
         fail(`pack output is missing tarballs for: ${missing.join(', ')}`);
     }
+    // Belt-and-suspenders: both checks are unreachable while the per-tarball
+    // `endsWith(stamp)` and duplicate checks above hold. They stay so a future
+    // edit to the per-tarball loop cannot silently weaken the set invariant.
     if (records.size !== expectedByName.size) {
         fail(`pack output has ${records.size} tarballs, expected exactly ${expectedByName.size}`);
     }
