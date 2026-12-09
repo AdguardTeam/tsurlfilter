@@ -168,6 +168,22 @@ describe('patchHistoryForRemoveParam', () => {
         );
     });
 
+    it('posts no readiness signal when no message type is passed', () => {
+        const postMessageSpy = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+
+        // MV3 omits the type and confirms with the return value, so nothing
+        // from the patch may reach the page main world.
+        const result = patchHistoryForRemoveParam(
+            [],
+            TEST_NONCE,
+            TEST_SECRET,
+            window.location.href,
+        );
+
+        expect(result).toBe(true);
+        expect(postMessageSpy).not.toHaveBeenCalled();
+    });
+
     it('removes named parameter', () => {
         const descriptors: RemoveParamDescriptor[] = [
             descriptor('utm_source'),

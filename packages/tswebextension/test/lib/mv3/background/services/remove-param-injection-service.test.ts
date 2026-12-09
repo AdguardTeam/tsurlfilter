@@ -12,7 +12,6 @@ import { RemoveParamModifier } from '@adguard/tsurlfilter';
 import { MAIN_FRAME_ID } from '../../../../../src/lib/common/constants';
 import { patchHistoryForRemoveParam } from '../../../../../src/lib/common/content-script/remove-param-main-world';
 import { defaultFilteringLog } from '../../../../../src/lib/common/filtering-log';
-import { REMOVE_PARAM_READY_MESSAGE_TYPE } from '../../../../../src/lib/common/message-constants';
 import { logger } from '../../../../../src/lib/common/utils/logger';
 import { getRemoveParamDescriptors } from '../../../../../src/lib/common/utils/remove-param-rules';
 import { ScriptingApi } from '../../../../../src/lib/mv3/background/scripting-api';
@@ -244,12 +243,13 @@ describe('RemoveParamInjectionService (MV3)', () => {
                     tabId: 1,
                     frameId: MAIN_FRAME_ID,
                     scriptFunction: patchHistoryForRemoveParam,
+                    // MV3 confirms with the execution result, so the patch
+                    // gets no readiness type and posts nothing into the page.
                     args: [
                         data.descriptors,
                         expect.any(String),
                         expect.any(String),
                         'https://example.com/?utm_source=test',
-                        REMOVE_PARAM_READY_MESSAGE_TYPE,
                     ],
                 }),
             );

@@ -1,7 +1,6 @@
 import { AbstractRemoveParamInjectionService } from '../../../common/abstract-remove-param-injection-service';
 import { patchHistoryForRemoveParam } from '../../../common/content-script/remove-param-main-world';
 import { defaultFilteringLog } from '../../../common/filtering-log';
-import { REMOVE_PARAM_READY_MESSAGE_TYPE } from '../../../common/message-constants';
 import { logger } from '../../../common/utils/logger';
 import { type RemoveParamDescriptor } from '../../../common/utils/remove-param-rules';
 import { tabsApi } from '../../tabs/tabs-api';
@@ -78,11 +77,10 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
             tabId,
             frameId,
             scriptFunction: patchHistoryForRemoveParam as LocalScriptFunction,
-            args: [descriptors, nonce, secret, url, REMOVE_PARAM_READY_MESSAGE_TYPE],
+            // MV3 confirms with the result below, so it passes no readiness
+            // type and the patch posts no signal into the page main world.
+            args: [descriptors, nonce, secret, url],
         }).then((results) => {
-            // The main-world function has run, so start the deadline only now
-            // and keep it for the result check below.
-            this.armInjectionConfirmationTimeout(nonce);
             if (results.some((result) => result.result === true)) {
                 this.confirmInjection(nonce);
             } else {

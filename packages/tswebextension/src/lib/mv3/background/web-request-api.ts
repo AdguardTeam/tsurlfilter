@@ -1127,7 +1127,7 @@ export class WebRequestApi {
 
         removeParamInjectionService.injectRemoveParam(tabId, frameId, details.url)
             .catch((e: unknown) => {
-                logger.error('[tsweb.WebRequestApi.onCommitted]: failed to inject removeparam script:', e);
+                logger.error('[tsweb.WebRequestApi.onCommitted]: error after removeparam injection:', e);
             });
     }
 

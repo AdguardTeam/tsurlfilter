@@ -55,10 +55,10 @@ import { type RemoveParamDescriptor } from '../utils/remove-param-rules';
  * with an empty descriptor list.
  * @param matchedUrl URL the background matched the descriptors for. The
  * initial pass is skipped when the page is no longer at this URL.
- * @param readyMessageType Message type of the readiness signal posted to the
- * isolated-world bridge. Passed in because the serialized function cannot
- * reference module-level constants; it must match the type the MV2 bridge and
- * the background listener use.
+ * @param readyMessageType Message type of the readiness signal that MV2 posts
+ * to the isolated-world bridge. MV3 omits it and confirms installation with
+ * the return value, so the signal never appears in a page main world. Passed
+ * in because the serialized function cannot reference module-level constants.
  *
  * @returns `true` when the patch is installed, otherwise `false`.
  */
@@ -67,7 +67,7 @@ export function patchHistoryForRemoveParam(
     nonce: string,
     secret: string,
     matchedUrl: string,
-    readyMessageType: string,
+    readyMessageType?: string,
 ): boolean {
     /**
      * Parsed descriptor used internally.
@@ -537,14 +537,16 @@ export function patchHistoryForRemoveParam(
         writable: false,
     });
 
-    // Signal readiness to the isolated-world bridge. MV2 uses this handshake
-    // to confirm that the page Content-Security-Policy did not block the
-    // inline script. The type comes in as an argument because the serialized
-    // function cannot reference module-level constants.
-    try {
-        window.postMessage({ type: readyMessageType, nonce }, '*');
-    } catch {
-        // Ignore: MV3 confirms with the function result, MV2 fails on timeout.
+    // Signal readiness to the isolated-world bridge. Only MV2 passes the
+    // type: it needs this handshake because a page Content-Security-Policy
+    // can block the inline script, while MV3 confirms with the return value.
+    // Keeping the signal out of MV3 pages hides the nonce from page scripts.
+    if (readyMessageType !== undefined) {
+        try {
+            window.postMessage({ type: readyMessageType, nonce }, '*');
+        } catch {
+            // Ignore: MV2 fails on the background timeout.
+        }
     }
 
     return true;

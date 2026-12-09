@@ -107,11 +107,6 @@ interface PendingInjection {
     nonce: string;
 
     /**
-     * Secret token used to authenticate descriptor updates.
-     */
-    secret: string;
-
-    /**
      * Latest URL whose descriptors must be applied once the patch confirms.
      */
     latestUrl: string;
@@ -292,7 +287,7 @@ export abstract class AbstractRemoveParamInjectionService {
         if (previous) {
             this.settleConfirmation(previous.nonce, false);
         }
-        this.pendingInjections.set(tabId, { nonce, secret, latestUrl: url });
+        this.pendingInjections.set(tabId, { nonce, latestUrl: url });
 
         let confirmed: boolean;
         try {
@@ -388,7 +383,7 @@ export abstract class AbstractRemoveParamInjectionService {
         // rejection is logged here instead of becoming an unhandled promise
         // rejection.
         this.injectRemoveParam(tabId, frameId, url).catch((reason: unknown) => {
-            logger.error('[tsweb.AbstractRemoveParamInjectionService.onUrlUpdated]: failed to inject removeparam script:', reason);
+            logger.error('[tsweb.AbstractRemoveParamInjectionService.onUrlUpdated]: error after removeparam injection:', reason);
         });
     }
 
@@ -405,15 +400,18 @@ export abstract class AbstractRemoveParamInjectionService {
     }
 
     /**
-     * Creates a promise that waits for the main-world patch to confirm
-     * installation and fails after a bounded timeout.
+     * Creates a promise that settles when the main-world patch confirms or
+     * fails. The deadline is started by `armInjectionConfirmationTimeout()`
+     * after the injection call is dispatched.
      *
      * @param tabId Tab identifier the injection targets.
      * @param nonce Injection nonce used as the confirmation key.
      *
      * @returns Promise that resolves with `true` when the patch confirms
-     * installation, resolves with `false` when the timeout expires, and rejects
-     * with the failure reason when the injection call fails.
+     * installation, resolves with `false` when the deadline expires or the
+     * confirmation is cancelled by `invalidateTab()`, `onTabRemoved()` or
+     * `stop()`, and rejects with the failure reason when the injection call
+     * fails.
      */
     protected createInjectionConfirmation(tabId: number, nonce: string): Promise<boolean> {
         return new Promise<boolean>((resolve, reject) => {
