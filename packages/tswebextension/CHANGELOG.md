@@ -15,8 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Older Node.js versions are no longer supported.
 - The filtering log no longer records CSS hits for elements that a page adds
   and removes while loading, e.g. anti-adblock baits created by a script in
-  `<head>` or short-lived form controls such as the `<select>` options a page
-  rebuilds.
+  `<head>`.
+- The filtering log no longer records CSS hits for form controls that a page
+  adds and removes, at any moment, because putting one back into the page
+  changes the page state.
 
 ### Deprecated
 

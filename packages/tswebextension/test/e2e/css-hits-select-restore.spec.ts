@@ -97,12 +97,12 @@ describe('CssHitsCounter: <select> state (AdguardBrowserExtension#3684)', () => 
 
         await hitSeen;
 
-        // Deferred restorations, e.g. a retrying collector that inserts the
-        // node from `setTimeout`, run after the hit callback. One macrotask
-        // lets them fire before the assertions: the selection must survive
-        // those paths too, not only the synchronous same-task restore.
+        // Deferred restorations run after the hit callback: the removed
+        // collector retried a pending probe every 100 ms, so waiting one retry
+        // window lets such a path fire before the assertions. The selection
+        // must survive it too, not only the synchronous same-task restore.
         await new Promise<void>((resolve) => {
-            setTimeout(resolve, 0);
+            setTimeout(resolve, 150);
         });
 
         expect(hits).toContainEqual(expect.objectContaining({ filterId: 3, ruleIndex: 7 }));
