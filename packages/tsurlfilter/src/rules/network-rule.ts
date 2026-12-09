@@ -1265,20 +1265,20 @@ export class NetworkRule implements IRule {
             return true;
         }
         /**
-         * The request's domain must be either explicitly permitted or not be included
-         * in the list of restricted domains for the rule to apply.
+         * The request's domain must match the permitted list, if there is
+         * one, and must not match the restricted list, if there is one:
+         * `$to=a.com|~b.a.com` applies to `a.com` and its subdomains, except
+         * `b.a.com`. A list that is absent does not restrict the rule.
          */
         const permittedDomains = this.getPermittedToDomains();
         const restrictedDomains = this.getRestrictedToDomains();
 
-        let matches = false;
-        if (permittedDomains) {
-            matches = DomainModifier.isDomainOrSubdomainOfAny(domain, permittedDomains);
+        if (permittedDomains && !DomainModifier.isDomainOrSubdomainOfAny(domain, permittedDomains)) {
+            return false;
         }
-        if (restrictedDomains) {
-            matches = !DomainModifier.isDomainOrSubdomainOfAny(domain, restrictedDomains);
-        }
-        return matches;
+
+        return !restrictedDomains
+            || !DomainModifier.isDomainOrSubdomainOfAny(domain, restrictedDomains);
     }
 
     /**

@@ -1774,13 +1774,26 @@ describe('NetworkRule.match', () => {
         expect(createNetworkRule('/ads^$to=~*', 0).getRestrictedToDomains()).toEqual(['*']);
     });
 
-    it('lets a restricted $to list override a permitted list', () => {
+    it('applies both the permitted and the restricted $to lists', () => {
         const rule = createNetworkRule('/ads^$to=example.com|~evil.com', 0);
 
-        let request = new Request('https://good.com/ads', 'https://example.org/', RequestType.Script);
+        let request = new Request('https://example.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://sub.example.com/ads', 'https://example.org/', RequestType.Script);
         expect(rule.match(request)).toBeTruthy();
 
         request = new Request('https://evil.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+
+        request = new Request('https://good.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+    });
+
+    it('does not apply a restricted $to list without the permitted one', () => {
+        const rule = createNetworkRule('/ads^$to=foo*|~evil.com', 0);
+
+        const request = new Request('https://good.com/ads', 'https://example.org/', RequestType.Script);
         expect(rule.match(request)).toBeFalsy();
     });
 
