@@ -8,10 +8,13 @@ name: Build
 # - Pull requests diff against the base branch (`origin/<base>...HEAD`).
 # - Pushes to master diff against `github.event.before` and run only the
 #   affected closure (`scripts/ci/compute-affected-packages.mjs`). Trade-offs,
-#   both accepted: a semantic merge conflict between two individually-green
+#   all accepted: a semantic merge conflict between two individually-green
 #   merges is caught by the next nightly full run, not immediately on the push;
-#   and push runs never cancel each other (see concurrency below), because each
-#   push run is the only record of its own before..HEAD range.
+#   push runs never cancel each other (see concurrency below), because each
+#   push run is the only record of its own before..HEAD range; and a *pending*
+#   push run can still be replaced by a newer push (GitHub keeps one pending
+#   run per concurrency group), which defers that range's coverage to the
+#   nightly.
 # - Release branches, `workflow_dispatch` and the nightly schedule test every
 #   target. The nightly runs daily at 03:17 UTC: a non-zero minute, because
 #   GitHub delays top-of-hour schedules, and clear of update-companiesdb.yml's
@@ -41,7 +44,12 @@ on:
 # Cancel superseded runs on the same ref and event (ext-compiler pattern),
 # except push runs: each push run diffs its own before..HEAD range, so
 # cancelling it silently drops those commits from coverage — the successor
-# diffs from THIS run's HEAD. Queued push runs execute back to back instead
+# diffs from THIS run's HEAD. One residual hole is accepted and backstopped:
+# GitHub keeps only one PENDING run per concurrency group and cancels the
+# previously pending one regardless of cancel-in-progress, so in a three-push
+# burst (A running, B pending, C arrives) B's range is never diffed and waits
+# for the next nightly full run — a cancelled run satisfies neither `failure()`
+# nor the nightly gate. The nightly is the coverage backstop for that case
 # (the prepare/publish-release workflows refuse cancellable runs for the same
 # reason). Grouping by event keeps the nightly separate: a push cannot kill
 # the nightly and the nightly cannot kill a push. A manual workflow_dispatch
@@ -233,5 +241,5 @@ jobs:
         uses: AdGuardSoftwareLimited/actions/actions/slack@master
         with:
           channel: '#adguard-extension-vcs'
-          message: ':x: *build.yml* ${{ github.event_name == ''schedule'' && ''nightly full suite'' || ''master CI'' }} failed (event: ${{ github.event_name }}) — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
+          message: ':x: *build.yml* ${{ github.event_name == ''schedule'' && ''nightly full suite'' || format(''CI on {0}'', github.ref_name) }} failed (event: ${{ github.event_name }}) — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
           color: danger

@@ -16,8 +16,10 @@
  * `@adguard/*` workspace dependencies changed.
  *
  * Benign root changes (root *.md, LICENSE, docs/**, .github/*.md and
- * .github/workflows/**) do not force the full matrix; every other root change
- * still does — see `affected-classifier.mjs` for the exact rules.
+ * .github/workflows/** except build.yml and devex-bridge.yml, which shape the
+ * test jobs and always force the full matrix) do not force the full matrix;
+ * every other root change still does — see `affected-classifier.mjs` for the
+ * exact rules.
  *
  * Both diffs pass `--no-renames`: since git 2.9 `diff.renames` defaults to on,
  * so a file moved across packages would report only its new path and the source

@@ -104,7 +104,9 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
 
 - `build.yml` — PR/push/nightly CI: finds affected packages (workspace
   dependency closure; benign root paths such as root `*.md`, `LICENSE` and
-  `.github/workflows/**` produce an empty matrix on purpose — the rules live
+  self-contained `.github/workflows/*` produce an empty matrix on purpose,
+  while `build.yml` and `devex-bridge.yml` themselves always force the full
+  matrix because they shape the jobs — the rules live
   in `scripts/ci/affected-classifier.mjs`), stamps workspace dev versions via
   the shared `set-dev-version` action, and runs the Docker
   `test-<package>-output` targets in a matrix. Master pushes run the affected
