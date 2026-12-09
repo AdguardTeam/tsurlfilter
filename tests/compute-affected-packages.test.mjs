@@ -1,13 +1,20 @@
 /**
- * @file Unit tests for `scripts/ci/affected-classifier.mjs`.
+ * @file Tests for `scripts/ci/affected-classifier.mjs` and the CLI entry that
+ * drives it.
  *
- * The classifier and the event planner are pure: these tests feed synthetic
- * changed-file lists and event fields and never call git, the network or
- * GitHub Actions. The package index is built from the real workspace, so the
- * tests also guard the workspace graph used by CI.
+ * The unit tests feed the pure classifier and event planner synthetic inputs
+ * and never call git, the network or GitHub Actions; the package index is
+ * built from the real workspace, so they also guard the workspace graph used
+ * by CI. The end-to-end tests at the bottom spawn the real CLI in a throwaway
+ * git repository to pin the `git diff` invocations themselves (rename
+ * handling and the master-push diff).
  */
 
+import { execFileSync, spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -32,7 +39,7 @@ const allTargets = targets.map(({ target }) => target);
  * @returns {{ include: Array<{ target: string }>, rootAffected: boolean, affectedTargets: string[] }}
  * Classifier output.
  */
-const classify = (changed) => classifyChangedFiles({ changed, dirByName });
+const classify = (changed) => classifyChangedFiles({ changed, dirByName, rootDir: repoRoot });
 
 test('benign root CHANGELOG.md does not force the matrix', () => {
     const { include, rootAffected } = classify(['CHANGELOG.md']);
@@ -166,6 +173,138 @@ test('examples are watched through their API dependencies', () => {
     assert.ok(affectedTargets.includes('logger'));
     assert.ok(affectedTargets.includes('examples'));
     assert.equal(affectedTargets.includes('css-tokenizer'), false);
+});
+
+/**
+ * Builds a throwaway git workspace with one package.json per target (the CLI's
+ * drift assertions require every target's npm name to resolve) and one per
+ * watched example, commits it on master and clones it, so tests can commit on
+ * top and the CLI can diff against `origin/master`.
+ *
+ * Every git call pins the identity and disables signing: the result must not
+ * depend on the machine's global git identity or gpg/ssh signing config
+ * (GIT_CONFIG_* isolate it; the -c flags supply a fixed one).
+ *
+ * @returns {{ root: string, clone: string, git: Function, gitEnv: object, gitArgs: string[] }}
+ * Fixture paths plus a pinned-identity git runner bound to the fixture root.
+ */
+const createGitFixture = () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-classifier-e2e-'));
+    const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+    const gitArgs = ['-c', 'user.name=CI', '-c', 'user.email=ci@example.com', '-c', 'commit.gpgsign=false'];
+    const git = (...args) => execFileSync('git', [...gitArgs, ...args], { cwd: root, encoding: 'utf8', env: gitEnv });
+
+    for (const { target, npm } of targets) {
+        if (!npm) continue;
+        fs.mkdirSync(path.join(root, 'packages', target), { recursive: true });
+        fs.writeFileSync(path.join(root, 'packages', target, 'package.json'), JSON.stringify({ name: npm }));
+    }
+    for (const watched of examplesWatched) {
+        // Watched names usually resolve to the top-level packages already
+        // created from the targets list; create a standalone example only
+        // when a watched name is not covered there.
+        if (targets.some(({ npm }) => npm === watched)) continue;
+        fs.mkdirSync(path.join(root, 'packages', 'examples', watched.replace(/^@adguard\//, '')), { recursive: true });
+        fs.writeFileSync(path.join(root, 'packages', 'examples', watched.replace(/^@adguard\//, ''), 'package.json'), JSON.stringify({ name: watched }));
+    }
+    git('init', '--initial-branch=master');
+    fs.writeFileSync(path.join(root, 'packages', 'agtree', 'notes.md'), 'moved later\n');
+    git('add', '.');
+    git('commit', '-m', 'fixture');
+
+    const clone = path.join(root, 'clone');
+    execFileSync('git', [...gitArgs, 'clone', '--quiet', root, clone], { env: gitEnv });
+    return { root, clone, git, gitEnv, gitArgs };
+};
+
+/**
+ * Runs the CLI inside the fixture clone with the given event environment.
+ *
+ * @param {object} fixture The createGitFixture() result.
+ * @param {Record<string, string>} eventEnv Event fields (EVENT_NAME, BASE_REF,
+ * GITHUB_REF, BEFORE_SHA).
+ * @returns {{ status: number | null, stderr: string, outputs: Record<string, string> }}
+ * Process result plus the parsed GITHUB_OUTPUT key/value map.
+ */
+const runCli = (fixture, eventEnv) => {
+    const outputFile = path.join(fixture.root, 'github-output.txt');
+    const run = spawnSync(process.execPath, [path.join(repoRoot, 'scripts', 'ci', 'compute-affected-packages.mjs')], {
+        cwd: fixture.clone,
+        encoding: 'utf8',
+        env: { ...fixture.gitEnv, GITHUB_OUTPUT: outputFile, ...eventEnv },
+    });
+    const outputs = Object.fromEntries(fs.readFileSync(outputFile, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+    return { status: run.status, stderr: run.stderr, outputs };
+};
+
+test('a real git rename out of a package keeps the package affected', async () => {
+    // The pure-classifier test above feeds both rename paths by hand, so it
+    // cannot catch a deleted `--no-renames` flag: plain `git diff --name-only`
+    // reports only the destination of a rename, which is a benign root path,
+    // and the source package would silently drop out of the matrix. This test
+    // drives the real CLI over a real rename so the flag stays pinned.
+    const fixture = createGitFixture();
+
+    fs.mkdirSync(path.join(fixture.clone, 'docs'));
+    execFileSync('git', [...fixture.gitArgs, 'mv', 'packages/agtree/notes.md', 'docs/moved.md'], { cwd: fixture.clone, env: fixture.gitEnv });
+    execFileSync('git', [...fixture.gitArgs, 'commit', '-am', 'rename out of a package'], { cwd: fixture.clone, env: fixture.gitEnv });
+
+    const { status, stderr, outputs } = runCli(fixture, { EVENT_NAME: 'pull_request', BASE_REF: 'master' });
+    assert.equal(status, 0, `CLI failed: ${stderr}`);
+    const { include } = JSON.parse(outputs.matrix.replace(/^matrix=/, ''));
+
+    // Without --no-renames git reports only docs/moved.md, the matrix
+    // comes back empty and this assertion fails.
+    assert.deepEqual(include, [{ target: 'agtree' }]);
+    assert.equal(outputs['root-affected'], 'false');
+
+    await fs.promises.rm(fixture.root, { recursive: true, force: true });
+});
+
+test('a master push diffs its own before..HEAD range', async () => {
+    const fixture = createGitFixture();
+
+    fs.writeFileSync(path.join(fixture.clone, 'packages', 'agtree', 'changed.ts'), 'export {};\n');
+    execFileSync('git', [...fixture.gitArgs, 'add', '.'], { cwd: fixture.clone, env: fixture.gitEnv });
+    execFileSync('git', [...fixture.gitArgs, 'commit', '-m', 'change agtree'], { cwd: fixture.clone, env: fixture.gitEnv });
+    const beforeSha = execFileSync('git', [...fixture.gitArgs, 'rev-parse', 'HEAD~1'], { cwd: fixture.clone, encoding: 'utf8' }).trim();
+
+    const { status, stderr, outputs } = runCli(fixture, {
+        EVENT_NAME: 'push',
+        GITHUB_REF: 'refs/heads/master',
+        BEFORE_SHA: beforeSha,
+    });
+    assert.equal(status, 0, `CLI failed: ${stderr}`);
+    const { include } = JSON.parse(outputs.matrix.replace(/^matrix=/, ''));
+    assert.deepEqual(include, [{ target: 'agtree' }]);
+    assert.equal(outputs['root-affected'], 'false');
+
+    await fs.promises.rm(fixture.root, { recursive: true, force: true });
+});
+
+test('an unreachable previous commit falls back to the full matrix', async () => {
+    const fixture = createGitFixture();
+
+    fs.writeFileSync(path.join(fixture.clone, 'packages', 'agtree', 'changed.ts'), 'export {};\n');
+    execFileSync('git', [...fixture.gitArgs, 'add', '.'], { cwd: fixture.clone, env: fixture.gitEnv });
+    execFileSync('git', [...fixture.gitArgs, 'commit', '-m', 'change agtree'], { cwd: fixture.clone, env: fixture.gitEnv });
+
+    // Well-formed 40-hex but never fetched: the force-push case. The CLI must
+    // probe reachability and overstate to a full run instead of failing.
+    const { status, stderr, outputs } = runCli(fixture, {
+        EVENT_NAME: 'push',
+        GITHUB_REF: 'refs/heads/master',
+        BEFORE_SHA: '1234567890abcdef1234567890abcdef12345678',
+    });
+    assert.equal(status, 0, `CLI failed: ${stderr}`);
+    const { include } = JSON.parse(outputs.matrix.replace(/^matrix=/, ''));
+    assert.equal(include.length, targets.length);
+    assert.equal(outputs['root-affected'], 'true');
+
+    await fs.promises.rm(fixture.root, { recursive: true, force: true });
 });
 
 const realSha = '97adc0ad9e95dcf3c4dd1cf2f6ee6a3f4d7f4c8e';

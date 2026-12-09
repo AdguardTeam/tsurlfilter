@@ -7,9 +7,11 @@ name: Build
 # Change policy (decision record):
 # - Pull requests diff against the base branch (`origin/<base>...HEAD`).
 # - Pushes to master diff against `github.event.before` and run only the
-#   affected closure (`scripts/ci/compute-affected-packages.mjs`). Trade-off: a
-#   semantic merge conflict between two individually-green merges is caught by
-#   the next nightly full run, not immediately on the push.
+#   affected closure (`scripts/ci/compute-affected-packages.mjs`). Trade-offs,
+#   both accepted: a semantic merge conflict between two individually-green
+#   merges is caught by the next nightly full run, not immediately on the push;
+#   and push runs never cancel each other (see concurrency below), because each
+#   push run is the only record of its own before..HEAD range.
 # - Release branches, `workflow_dispatch` and the nightly schedule test every
 #   target. The nightly runs daily at 03:17 UTC: a non-zero minute, because
 #   GitHub delays top-of-hour schedules, and clear of update-companiesdb.yml's
@@ -36,15 +38,19 @@ on:
 # PR runs (Settings > Actions > fork pull request workflows) before this lands
 # on the protected master path.
 
-# Cancel superseded runs on the same ref and event (ext-compiler pattern).
-# Grouping by event keeps the nightly separate: pushes still cancel each other,
-# but a push cannot kill the nightly and the nightly cannot kill a push. A
-# manual workflow_dispatch gets its own group too (event_name differs), so it
-# never cancels an in-flight nightly. Publish jobs must never be cancellable —
-# this group applies to CI only.
+# Cancel superseded runs on the same ref and event (ext-compiler pattern),
+# except push runs: each push run diffs its own before..HEAD range, so
+# cancelling it silently drops those commits from coverage — the successor
+# diffs from THIS run's HEAD. Queued push runs execute back to back instead
+# (the prepare/publish-release workflows refuse cancellable runs for the same
+# reason). Grouping by event keeps the nightly separate: a push cannot kill
+# the nightly and the nightly cannot kill a push. A manual workflow_dispatch
+# gets its own group too (event_name differs), so it never cancels an
+# in-flight nightly. Publish jobs must never be cancellable — this group
+# applies to CI only.
 concurrency:
   group: ci-ext-tsurlfilter-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
   contents: read
@@ -137,7 +143,8 @@ jobs:
     # already marks dnr-converter affected (via the workspace-dependency closure)
     # whenever any of its dependencies — tsurlfilter, agtree, logger,
     # eslint-plugin-logger-context — changed. So gating on the computed matrix's
-    # dnr-converter target (plus any root-level change) is exact and needs no
+    # dnr-converter target (plus any non-benign root-level change) is exact and
+    # needs no
     # hand-maintained YAML copy of the dependency graph. This skips the ~2.5 min
     # Docker docs build for changes that cannot affect the generated output
     # (e.g. a tswebextension-only PR).

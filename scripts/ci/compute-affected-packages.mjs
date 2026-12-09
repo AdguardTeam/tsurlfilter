@@ -75,17 +75,22 @@ const isReachableCommit = (sha) => {
 };
 
 /**
- * Runs `git diff --name-only --no-renames` for the given revision arguments.
+ * Runs `git diff --name-only --no-renames -z` for the given revision arguments.
+ *
+ * --no-renames: rename detection reports only the destination path, which
+ * would hide the package a file was moved out of. -z: without it git quotes
+ * non-ASCII paths ("caf\303\251.ts"), which then match neither `packages/` nor
+ * any benign rule and silently over-test; NUL also survives newlines in names.
  *
  * @param {string[]} revisions Revision or range arguments for the diff.
  * @returns {string[]} Changed paths relative to the repository root.
  */
 const diffNames = (revisions) => execFileSync(
     'git',
-    ['diff', '--name-only', '--no-renames', ...revisions, '--'],
+    ['diff', '--name-only', '--no-renames', '-z', ...revisions, '--'],
     { encoding: 'utf8' },
 )
-    .split('\n')
+    .split('\0')
     .filter(Boolean);
 
 const plan = resolveChangedFilesPlan({
@@ -127,7 +132,11 @@ for (const watched of examplesWatched) {
     }
 }
 
-const { include, rootAffected, affectedTargets } = classifyChangedFiles({ changed, dirByName });
+const { include, rootAffected, affectedTargets } = classifyChangedFiles({
+    changed,
+    dirByName,
+    rootDir: process.cwd(),
+});
 
 console.log(`Change plan: ${changed === null ? 'full' : plan.mode}`);
 console.log(`Changed files: ${changed === null ? '(full run — all)' : changed.length}`);

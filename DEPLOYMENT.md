@@ -95,6 +95,13 @@ section instead.
 
 ## Scheduled automation
 
+- `build.yml` runs a nightly full CI matrix (all `test-<package>-output`
+   targets) daily at 03:17 UTC on `master`; regular master pushes run only the
+   affected closure against the previous master commit. Nightly failures are
+   reported to Slack (`#adguard-extension-vcs`) and are owned by the
+   Extensions on-call: a nightly failure means a semantic merge conflict
+   between two individually-green merges, or master drift the affected-only
+   pushes could not see.
 - `update-companiesdb.yml` regenerates the tswebextension companies database
    every Tuesday at 11:00 UTC and pushes meaningful changes to `master` through
    Octopass `protected-push` (the commit avoids `[skip ci]` so `mirror.yml`

@@ -25,16 +25,17 @@ export const masterRef = 'refs/heads/master';
  * Event policy:
  * - `pull_request` compares the merge base with the base branch (`diff-base`).
  * - a push to master compares `github.event.before` with `HEAD` (`diff-before`),
- *   unless the previous SHA is missing or all-zero (new branch, force-push) —
- *   then it falls back to `full`.
+ *   unless the SHA is missing or all-zero (new branch) — then it falls back to
+ *   `full`.
  * - every other event (pushes to release or any other branch, `schedule`,
  *   `workflow_dispatch`) tests every target (`full`).
  *
  * Only the decision is pure. The CLI checks that the `diff-before` commit is
  * reachable locally and downgrades to `full` when it is not: `github.event.before`
- * is zeroed for a new branch and the checkout does not fetch a force-pushed
- * commit, so the overstatement to a full run equals the old push behavior and
- * can never lose coverage.
+ * is zeroed for a new branch, and on a force-push it is a real SHA that the
+ * checkout simply does not fetch — the reachability probe is the actual
+ * fallback, so the overstatement to a full run equals the old push behavior
+ * and can never lose coverage.
  *
  * The CLI must run every diff with `--no-renames`: since git 2.9 the
  * `diff.renames` default is on, so a file moved across packages reports only
@@ -139,8 +140,12 @@ export const createPackageIndex = (rootDir) => {
  * Checks whether a changed root-level path is benign: it cannot influence any
  * package build or test, so it must not force the full test matrix.
  *
- * Benign: root-level `*.md`, `LICENSE`, `docs/**`, `.github/*.md` (direct
- * children only) and `.github/workflows/**`. Everything else at the root keeps
+ * Benign: root-level `*.md`, `LICENSE`, `docs/**` and `.github/*.md` (direct
+ * children only). `.github/workflows/**` is benign by the explicit AG-63603
+ * decision even though workflows shape the builds: a workflow-only PR is
+ * validated by the always-running `workflows` job (syntax checks, the drift
+ * guard and the regression suites) plus the post-merge push run, and skipping
+ * the package matrix for it is deliberate. Everything else at the root keeps
  * forcing the full matrix (fail-closed): `.github/actions/**` runs inside every
  * package's build/test stages, and `Dockerfile`, `scripts/**`, `pnpm-workspace.yaml`
  * etc. also shape all builds. `.github/docs/**` intentionally stays forcing
@@ -166,12 +171,14 @@ export const isBenignRootPath = (file) => {
 /**
  * Lists the `@adguard/*` workspace dependencies of a package.
  *
- * @param {Record<string, string>} dirByName Map of npm package name to directory.
+ * @param {Record<string, string>} dirByName Map of npm package name to directory
+ * relative to `rootDir`.
  * @param {string} name npm name of the package whose dependencies to read.
+ * @param {string} rootDir Repository root the directory paths are relative to.
  * @returns {string[]} Dependency names that resolve to a known package directory.
  */
-const workspaceDeps = (dirByName, name) => {
-    const pj = JSON.parse(fs.readFileSync(path.join(dirByName[name], 'package.json'), 'utf8'));
+const workspaceDeps = (dirByName, name, rootDir) => {
+    const pj = JSON.parse(fs.readFileSync(path.join(rootDir, dirByName[name], 'package.json'), 'utf8'));
     return Object.entries({ ...pj.dependencies, ...pj.devDependencies })
         .filter(([dep, range]) => dep.startsWith('@adguard/') && String(range).startsWith('workspace'))
         .map(([dep]) => dep)
@@ -190,14 +197,15 @@ const workspaceDeps = (dirByName, name) => {
  * @param {Record<string, string>} dirByName Map of npm package name to directory.
  * @param {Set<string>} changedNames npm names of packages with changed files.
  * @param {string} name npm name of the package to check.
+ * @param {string} rootDir Repository root the directory paths are relative to.
  * @param {Set<string>} [seen] Names already visited on this DFS path.
  * @returns {boolean} True when the package or a transitive dependency changed.
  */
-const isAffected = (dirByName, changedNames, name, seen = new Set()) => {
+const isAffected = (dirByName, changedNames, name, rootDir, seen = new Set()) => {
     if (seen.has(name)) return false;
     seen.add(name);
     return changedNames.has(name)
-        || workspaceDeps(dirByName, name).some((dep) => isAffected(dirByName, changedNames, dep, seen));
+        || workspaceDeps(dirByName, name, rootDir).some((dep) => isAffected(dirByName, changedNames, dep, rootDir, seen));
 };
 
 /**
@@ -223,10 +231,13 @@ const packageOfFile = (dirByName, file) => Object.keys(dirByName)
  * @param {object} params Classification input.
  * @param {string[] | null} params.changed Changed paths, or null for "all".
  * @param {Record<string, string>} params.dirByName npm name -> package directory.
+ * @param {string} params.rootDir Repository root the directory paths are
+ * relative to; workspace dependency manifests are read against it, not the
+ * process working directory.
  * @returns {{ include: Array<{ target: string }>, rootAffected: boolean, affectedTargets: string[] }}
  * Matrix include list, the root-affected flag and the affected target names.
  */
-export const classifyChangedFiles = ({ changed, dirByName }) => {
+export const classifyChangedFiles = ({ changed, dirByName, rootDir }) => {
     const files = changed || [];
 
     const unattributed = files.some((f) => f.startsWith('packages/')
@@ -241,8 +252,8 @@ export const classifyChangedFiles = ({ changed, dirByName }) => {
     const include = targets
         .filter(({ target, npm }) => rootAffected
             || (target === 'examples'
-                ? examplesWatched.some((n) => dirByName[n] && isAffected(dirByName, changedNames, n))
-                : isAffected(dirByName, changedNames, npm)))
+                ? examplesWatched.some((n) => dirByName[n] && isAffected(dirByName, changedNames, n, rootDir))
+                : isAffected(dirByName, changedNames, npm, rootDir)))
         .map(({ target }) => ({ target }));
 
     return { include, rootAffected, affectedTargets: include.map(({ target }) => target) };
