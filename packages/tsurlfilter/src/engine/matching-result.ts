@@ -841,23 +841,26 @@ export class MatchingResult {
     }
 
     /**
-     * Removes the rules that a document-wide allowlist rule outranks. The
-     * allowlist can be either the basic rule or the document rule, for example
-     * when it is passed as a frame rule. A rule with `$important` that outranks
-     * the allowlist still applies.
+     * Removes the rules that a document-wide allowlist rule outranks. A rule
+     * with `$important` that outranks the allowlist still applies.
      *
      * @param rules Rules to filter.
-     * @param basicRule Basic rule of the matching result.
-     * @param documentRule Document rule of the matching result.
+     * @param allowlistCandidate Allowlist candidate of the matching result. Pass
+     * the highest-priority document-wide allowlist here, not necessarily the
+     * basic rule: a higher-priority allowlist without `$urlblock` can occupy
+     * the basic rule slot and hide the document-wide allowlist.
+     * @param documentRule Document rule of the matching result. It may also be
+     * a document-wide allowlist, for example when it is passed as a frame
+     * rule.
      *
      * @returns Rules that are not outranked by a document-wide allowlist rule.
      */
     private static excludeOutrankedByDocumentAllowlist(
         rules: NetworkRule[],
-        basicRule: NetworkRule | null,
+        allowlistCandidate: NetworkRule | null,
         documentRule: NetworkRule | null,
     ): NetworkRule[] {
-        const allowlistRules = [basicRule, documentRule].filter(
+        const allowlistRules = [allowlistCandidate, documentRule].filter(
             MatchingResult.isUrlblockAllowlistRule,
         );
 

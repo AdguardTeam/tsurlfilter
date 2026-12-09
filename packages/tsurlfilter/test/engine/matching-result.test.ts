@@ -1943,4 +1943,19 @@ describe('MatchingResult constructor handling urltransform rules', () => {
         expect(result.basicRule).toMatchNetworkRule(createNetworkRule(shadowingRule, 0));
         expect(result.getUrlTransformRules()).toEqual([]);
     });
+
+    it('selects the higher-priority urlblock allowlist when several are present', () => {
+        const higherPriorityAllowlist = '@@||example.org^$urlblock,important';
+        const ruleTexts = [
+            '||example.org^$important,urltransform=/X/Y/',
+            '@@||example.org^$document',
+            higherPriorityAllowlist,
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.basicRule).toMatchNetworkRule(createNetworkRule(higherPriorityAllowlist, 0));
+        expect(result.getUrlTransformRules()).toEqual([]);
+    });
 });
