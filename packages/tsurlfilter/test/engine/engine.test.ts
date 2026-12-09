@@ -6,6 +6,7 @@ import { CosmeticOption } from '../../src/engine/cosmetic-option';
 import { Engine } from '../../src/engine/engine';
 import { Request } from '../../src/request';
 import { RequestType } from '../../src/request-type';
+import type { NetworkRule } from '../../src/rules/network-rule';
 
 const createRequest = (url: string): Request => new Request(url, null, RequestType.Document);
 
@@ -849,6 +850,184 @@ describe('TestEngineMatchRequest - popup modifier', () => {
     });
 });
 
+describe('TestEngineMatchRequest - popup rules priority', () => {
+    const blockerRegexpText = '/^https?:\\/\\/.*\\.php/$popup,domain=example.org';
+    const exceptionShortcutText = '@@test.php$popup,domain=example.org';
+    const exceptionRegexpText = '@@/test\\.php/$popup,domain=example.org';
+
+    // A popup opened by window.open() arrives as a document request of a
+    // freshly created tab, see RequestBlockingApi.getBlockingResponse.
+    const popupRequest = new Request(
+        'http://example.org/test.php',
+        'http://example.org/',
+        RequestType.Document,
+    );
+
+    // eslint-disable-next-line max-len
+    const cannaPowerBlockerText = '/^https?:\\/\\/.*\\.(jpg|jpeg|gif|png|php|svg|ico|js|txt|css)/$popup,domain=canna-power.to';
+    const cannaPowerExceptionText = '@@||canna-power.to/links.php?action=$popup,domain=canna-power.to';
+
+    const cannaPowerRequest = new Request(
+        'http://canna-power.to/links.php?action=xyz',
+        'http://canna-power.to/',
+        RequestType.Document,
+    );
+
+    /**
+     * Helper to match the popup request against the given rules and resolve
+     * the texts of the popup rule and of the basic result.
+     *
+     * @param rules Rule texts.
+     * @param request Request to match, the example.org popup by default.
+     *
+     * @returns Texts of the popup rule and of the basic result, null if absent.
+     */
+    const matchPopupRequest = (
+        rules: string[],
+        request: Request = popupRequest,
+    ): { popupText: string | null; basicText: string | null } => {
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: rules.join('\n') }],
+        });
+
+        const result = engine.matchRequest(request);
+
+        const popupRule = result.getPopupRule();
+        const basicResult = result.getBasicResult();
+
+        return {
+            popupText: popupRule
+                ? engine.retrieveRuleText(popupRule.getFilterListId(), popupRule.getIndex())
+                : null,
+            basicText: basicResult
+                ? engine.retrieveRuleText(basicResult.getFilterListId(), basicResult.getIndex())
+                : null,
+        };
+    };
+
+    it.each([
+        ['blocking rule first', [blockerRegexpText, exceptionShortcutText]],
+        ['allowlist rule first', [exceptionShortcutText, blockerRegexpText]],
+    ])('allowlist $popup rule unblocks a popup regardless of the rules order (%s)', (_name, rules) => {
+        const { popupText, basicText } = matchPopupRequest(rules);
+
+        expect(popupText).toBe(exceptionShortcutText);
+        expect(basicText).toBe(exceptionShortcutText);
+    });
+
+    it.each([
+        ['blocking rule first', [blockerRegexpText, exceptionRegexpText]],
+        ['allowlist rule first', [exceptionRegexpText, blockerRegexpText]],
+    ])('regexp allowlist $popup rule unblocks a popup regardless of the rules order (%s)', (_name, rules) => {
+        const { popupText, basicText } = matchPopupRequest(rules);
+
+        expect(popupText).toBe(exceptionRegexpText);
+        expect(basicText).toBe(exceptionRegexpText);
+    });
+
+    it.each([
+        ['blocking rule first', [cannaPowerBlockerText, cannaPowerExceptionText]],
+        ['allowlist rule first', [cannaPowerExceptionText, cannaPowerBlockerText]],
+    ])('canna-power case: allowlist $popup rule unblocks a popup regardless of the order (%s)', (_name, rules) => {
+        const { popupText, basicText } = matchPopupRequest(rules, cannaPowerRequest);
+
+        expect(popupText).toBe(cannaPowerExceptionText);
+        expect(basicText).toBe(cannaPowerExceptionText);
+    });
+
+    it('important blocking $popup rule still blocks a popup allowed by a plain $popup exception', () => {
+        const importantBlockerText = '/^https?:\\/\\/.*\\.php/$popup,important,domain=example.org';
+
+        const { popupText, basicText } = matchPopupRequest([
+            importantBlockerText,
+            exceptionShortcutText,
+        ]);
+
+        expect(popupText).toBe(importantBlockerText);
+        expect(basicText).toBe(importantBlockerText);
+    });
+
+    it('important allowlist $popup rule unblocks a popup blocked by an important $popup rule', () => {
+        const importantBlockerText = '/^https?:\\/\\/.*\\.php/$popup,important,domain=example.org';
+        const importantExceptionText = '@@test.php$popup,important,domain=example.org';
+
+        const { popupText, basicText } = matchPopupRequest([
+            importantBlockerText,
+            importantExceptionText,
+        ]);
+
+        expect(popupText).toBe(importantExceptionText);
+        expect(basicText).toBe(importantExceptionText);
+    });
+
+    it.each([
+        ['generic rule first', ['||example.org^$popup', '||example.org^$popup,domain=example.org']],
+        ['specific rule first', ['||example.org^$popup,domain=example.org', '||example.org^$popup']],
+    ])('several blocking $popup rules still block the popup and the most specific one wins (%s)', (_name, rules) => {
+        const specificBlockerText = '||example.org^$popup,domain=example.org';
+        const { popupText, basicText } = matchPopupRequest(rules);
+
+        expect(popupText).toBe(specificBlockerText);
+        expect(basicText).toBe(specificBlockerText);
+    });
+
+    it('$all rule stays out of the popup rule slot', () => {
+        const blockingAllRuleText = '||example.org^$all';
+        const popupBlockerText = '||example.org^$popup,domain=example.org';
+
+        const { popupText, basicText } = matchPopupRequest([
+            blockingAllRuleText,
+            popupBlockerText,
+        ]);
+
+        expect(popupText).toBe(popupBlockerText);
+        expect(basicText).toBe(blockingAllRuleText);
+    });
+
+    it('$badfilter removes a $popup rule', () => {
+        const { popupText, basicText } = matchPopupRequest([
+            blockerRegexpText,
+            `${blockerRegexpText},badfilter`,
+        ]);
+
+        expect(popupText).toBeNull();
+        expect(basicText).toBeNull();
+    });
+
+    it('document-level exception still disables popup blocking', () => {
+        const documentExceptionText = '@@||example.org^$document';
+
+        const { popupText, basicText } = matchPopupRequest([
+            documentExceptionText,
+            blockerRegexpText,
+        ]);
+
+        expect(popupText).toBe(blockerRegexpText);
+        expect(basicText).toBe(documentExceptionText);
+    });
+
+    it('$popup,third-party keeps matching as before', () => {
+        const thirdPartyBlockerText = '||example.org^$popup,third-party';
+
+        // First-party popup: the rule should not match.
+        expect(matchPopupRequest([thirdPartyBlockerText])).toStrictEqual({
+            popupText: null,
+            basicText: null,
+        });
+
+        // Third-party popup: the rule should match.
+        const thirdPartyRequest = new Request(
+            'http://example.org/',
+            'http://other.org/',
+            RequestType.Document,
+        );
+        expect(matchPopupRequest([thirdPartyBlockerText], thirdPartyRequest)).toStrictEqual({
+            popupText: thirdPartyBlockerText,
+            basicText: thirdPartyBlockerText,
+        });
+    });
+});
+
 describe('TestEngineCosmeticResult - elemhide', () => {
     const specificRuleContent = 'banner_specific';
     const specificRule = `example.org##${specificRuleContent}`;
@@ -1532,7 +1711,7 @@ describe('Async engine creation', () => {
         }
 
         // Schedule a macrotask that sets a flag.
-        // If createAsync correctly yields via setTimeout, this macrotask
+        // If createAsync correctly yields to the event loop, this macrotask
         // will run during engine creation, before createAsync resolves.
         let macrotaskRanDuringCreation = false;
         const asyncEnginePromise = Engine.createAsync({
@@ -1540,8 +1719,8 @@ describe('Async engine creation', () => {
         });
 
         // This setTimeout callback is a macrotask. It will only execute
-        // between other macrotasks — i.e. only if createAsync actually
-        // yields to the event loop via setTimeout.
+        // between other tasks — i.e. only if createAsync actually yields
+        // to the event loop.
         setTimeout(() => {
             macrotaskRanDuringCreation = true;
         }, 0);
@@ -1571,8 +1750,8 @@ describe('Async engine creation', () => {
         const engine = await asyncEnginePromise;
 
         expect(engine.getRulesCount()).toBe(ruleCount);
-        // With fewer rules than CHUNK_SIZE, no setTimeout-based yield occurs
-        // during the scanning loop, so the macrotask should not have run yet.
+        // With fewer rules than CHUNK_SIZE, no event-loop yield occurs during
+        // the scanning loop, so the macrotask should not have run yet.
         expect(macrotaskRanDuringCreation).toBe(false);
     });
 });
@@ -1673,5 +1852,344 @@ describe('Domain-scoped rules on trailing underscore labels', () => {
         expect(result.JS.specific.map((rule) => rule.getContent()).sort())
             .toEqual(matches ? [js, scriptlet].sort() : []);
         expect(result.JS.generic.map((rule) => rule.getContent())).toEqual([genericJs]);
+    });
+});
+
+describe('Cosmetic exceptions and network blocking', () => {
+    const blockingRuleText = '||ads.example.com^';
+    const cosmeticExceptionRuleText = '@@||example.com^$generichide';
+
+    /**
+     * Returns the text of the basic result rule of the match.
+     *
+     * @param engine Engine to match the request with.
+     * @param request Request to match.
+     * @param frameRule Frame rule to pass to the engine, if the case needs one.
+     *
+     * @returns Converted rule text (read back from the filter list) or `null`.
+     */
+    const getBasicResultText = (
+        engine: Engine,
+        request: Request,
+        frameRule?: NetworkRule | null,
+    ): string | null => {
+        const basicResult = engine.matchRequest(request, frameRule).getBasicResult();
+
+        if (!basicResult) {
+            return null;
+        }
+
+        return engine.retrieveRuleText(basicResult.getFilterListId(), basicResult.getIndex());
+    };
+
+    // Only document and subdocument requests are listed: a cosmetic modifier
+    // without an explicit request type restricts its rule to those two types
+    // (`network-rule.ts`, `setRequestType(Document|SubDocument)`), so for any
+    // other type the rule is not matched at all and the case cannot fail. A
+    // modifier with an explicit type, e.g. `$generichide,script`, is matched
+    // against that type too — see the separate case below.
+    // The document row asserts the engine decision only: MV2 deliberately does
+    // not block the main frame with rules that do not permit document requests
+    // (`request-blocking-api.ts`, `getPermittedRequestTypes` check).
+    it.each([
+        ['document', RequestType.Document],
+        ['subdocument', RequestType.SubDocument],
+    ])('keeps the blocking rule for a %s request', (_name, requestType) => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: [blockingRuleText, cosmeticExceptionRuleText].join('\n'),
+            }],
+        });
+
+        const request = new Request(
+            'https://ads.example.com/hit',
+            'https://example.com/nastaveni-souhlasu',
+            requestType,
+        );
+
+        expect(getBasicResultText(engine, request)).toBe(blockingRuleText);
+    });
+
+    it.each([
+        '@@||example.com^$elemhide',
+        '@@||example.com^$specifichide',
+        '@@||example.com^$jsinject',
+    ])('keeps the blocking rule with the %s exception', (exceptionRule) => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: [blockingRuleText, exceptionRule].join('\n'),
+            }],
+        });
+
+        const request = new Request(
+            'https://ads.example.com/hit',
+            'https://example.com/nastaveni-souhlasu',
+            RequestType.SubDocument,
+        );
+
+        expect(getBasicResultText(engine, request)).toBe(blockingRuleText);
+    });
+
+    it('keeps the blocking rule when it comes from another filter list', () => {
+        const engine = Engine.createSync({
+            filters: [
+                { id: 1, content: blockingRuleText },
+                { id: 2, content: cosmeticExceptionRuleText },
+            ],
+        });
+
+        const request = new Request(
+            'https://ads.example.com/hit',
+            'https://example.com/nastaveni-souhlasu',
+            RequestType.SubDocument,
+        );
+
+        expect(getBasicResultText(engine, request)).toBe(blockingRuleText);
+    });
+
+    it.each([
+        ['a domain-scoped blocking rule', '||ads.example.com^$domain=example.com', cosmeticExceptionRuleText],
+        ['an $important cosmetic exception', blockingRuleText, '@@||example.com^$generichide,important'],
+    ])('keeps the blocking rule next to %s', (_name, blockingRule, exceptionRule) => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: [blockingRule, exceptionRule].join('\n'),
+            }],
+        });
+
+        const request = new Request(
+            'https://ads.example.com/hit',
+            'https://example.com/nastaveni-souhlasu',
+            RequestType.SubDocument,
+        );
+
+        expect(getBasicResultText(engine, request)).toBe(blockingRule);
+    });
+
+    it('still disables generic cosmetic rules of the document', () => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: ['||example.com^', cosmeticExceptionRuleText].join('\n'),
+            }],
+        });
+
+        const request = new Request(
+            'https://example.com/nastaveni-souhlasu',
+            null,
+            RequestType.Document,
+        );
+
+        expect(engine.matchRequest(request).getCosmeticOption()).toEqual(
+            CosmeticOption.CosmeticOptionSpecificCSS
+            | CosmeticOption.CosmeticOptionJS
+            | CosmeticOption.CosmeticOptionHtml,
+        );
+    });
+
+    it('reports the cosmetic exception when it outranks an allowlist rule', () => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: ['@@||ads.example.com^', cosmeticExceptionRuleText].join('\n'),
+            }],
+        });
+
+        const request = new Request(
+            'https://ads.example.com/hit',
+            'https://example.com/nastaveni-souhlasu',
+            RequestType.SubDocument,
+        );
+
+        // Both rules are allowlist rules, and the cosmetic exception has the
+        // higher priority, so it is the one reported.
+        expect(getBasicResultText(engine, request)).toBe(cosmeticExceptionRuleText);
+    });
+
+    it('keeps the blocking rule for a request type named by a cosmetic modifier', () => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: ['||ads.example^', '@@||ads.example^$generichide,script'].join('\n'),
+            }],
+        });
+
+        const request = new Request(
+            'https://ads.example/a.js',
+            'https://example.com/',
+            RequestType.Script,
+        );
+
+        // An explicit request type lifts the document-only restriction of the
+        // cosmetic modifier, so the exception matches a script request too.
+        expect(getBasicResultText(engine, request)).toBe('||ads.example^');
+    });
+
+    it('keeps a $content exception as the rule that decides the request', () => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: ['||ads.example.com^', '@@||example.com^$content'].join('\n'),
+            }],
+        });
+
+        const request = new Request(
+            'https://ads.example.com/hit',
+            'https://example.com/',
+            RequestType.SubDocument,
+        );
+
+        // `$content` is stored in the cosmetic exception group, but it is kept in
+        // `basicRule` on purpose: the `$replace` handling relies on it, so it
+        // still decides the request.
+        expect(getBasicResultText(engine, request)).toBe('@@||example.com^$content');
+    });
+
+    it('keeps the document-level allowlist of the frame next to a cosmetic exception', () => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: [
+                    '@@||example.org^$urlblock',
+                    '@@||ads.net^$generichide,domain=example.org',
+                    '||ads.net^$cookie',
+                ].join('\n'),
+            }],
+        });
+
+        const frameRule = engine.matchFrame('https://example.org/');
+        const request = new Request(
+            'https://ads.net/frame',
+            'https://example.org/',
+            RequestType.SubDocument,
+        );
+
+        const result = engine.matchRequest(request, frameRule);
+
+        // `$urlblock` disables the network rules for the document and its
+        // sub-requests: reporting the cosmetic exception instead would re-enable
+        // the `$cookie` rule for the iframe request.
+        expect(getBasicResultText(engine, request, frameRule)).toBe('@@||example.org^$urlblock');
+        expect(result.getCookieRules()).toHaveLength(0);
+    });
+
+    it.each([
+        ['the blocking rule comes first', ['||example.com^$popup', '@@||example.com^$popup,important']],
+        ['the exception comes first', ['@@||example.com^$popup,important', '||example.com^$popup']],
+    ])('keeps the higher priority popup rule when %s', (_name, rules) => {
+        const engine = Engine.createSync({ filters: [{ id: 1, content: rules.join('\n') }] });
+
+        const request = new Request('https://example.com/popup', 'https://example.org/', RequestType.Document);
+        const popupRule = engine.matchRequest(request).getPopupRule();
+
+        // The popup slot keeps the highest priority rule, not the last matched
+        // one, so the order of the rules does not decide whether the popup of an
+        // excepted site is closed.
+        expect(engine.retrieveRuleText(popupRule!.getFilterListId(), popupRule!.getIndex()))
+            .toBe('@@||example.com^$popup,important');
+    });
+
+    it('keeps an $important blocking rule blocking', () => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: ['||ads.example.com^$important', cosmeticExceptionRuleText].join('\n'),
+            }],
+        });
+
+        const request = new Request(
+            'https://ads.example.com/hit',
+            'https://example.com/nastaveni-souhlasu',
+            RequestType.SubDocument,
+        );
+
+        expect(getBasicResultText(engine, request)).toBe('||ads.example.com^$important');
+    });
+
+    it.each([
+        // The engine normalizes the resource name: `noop.js` becomes `noopjs`.
+        ['a redirect rule', ['||ads.example.com^$redirect=noop.js'], '||ads.example.com^$redirect=noopjs'],
+        [
+            'a redirect rule over a blocking rule',
+            ['||ads.example.com^', '||ads.example.com^$redirect=noop.js'],
+            '||ads.example.com^$redirect=noopjs',
+        ],
+        ['a popup rule', ['||ads.example.com^$popup'], '||ads.example.com^$popup'],
+    ])('does not suppress %s', (_name, rules, expected) => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: [...rules, cosmeticExceptionRuleText].join('\n'),
+            }],
+        });
+
+        const request = new Request(
+            'https://ads.example.com/hit',
+            'https://example.com/nastaveni-souhlasu',
+            RequestType.Document,
+        );
+
+        expect(getBasicResultText(engine, request)).toBe(expected);
+    });
+
+    it('does not suppress $replace rules', () => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: ['||ads.example.com^$replace=/X/Y/', cosmeticExceptionRuleText].join('\n'),
+            }],
+        });
+
+        const request = new Request(
+            'https://ads.example.com/hit',
+            'https://example.com/nastaveni-souhlasu',
+            RequestType.Document,
+        );
+
+        // `null` means «allow the request, the response will be modified».
+        expect(getBasicResultText(engine, request)).toBeNull();
+    });
+
+    it('keeps the document-level exception of the frame next to a cosmetic exception', () => {
+        const frameRuleText = '@@||example.org^$document';
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: [cosmeticExceptionRuleText, frameRuleText].join('\n'),
+            }],
+        });
+
+        const frameUrl = 'https://example.org/page';
+        const frameRule = engine.matchFrame(frameUrl);
+        const request = new Request('https://ads.example.com/hit', frameUrl, RequestType.SubDocument);
+        const basicResult = engine.matchRequest(request, frameRule).getBasicResult();
+
+        expect(basicResult).not.toBeNull();
+        expect(
+            engine.retrieveRuleText(basicResult!.getFilterListId(), basicResult!.getIndex()),
+        ).toBe(frameRuleText);
+        // The filtering-disabled state of the frame is what gates `$csp`, `$header`
+        // and `$cookie` rules for its sub-requests.
+        expect(basicResult!.isFilteringDisabled()).toBe(true);
+    });
+
+    it('returns the cosmetic exception when no rule blocks the request', () => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: [cosmeticExceptionRuleText].join('\n'),
+            }],
+        });
+
+        const request = new Request(
+            'https://example.com/nastaveni-souhlasu',
+            null,
+            RequestType.Document,
+        );
+
+        expect(getBasicResultText(engine, request)).toBe(cosmeticExceptionRuleText);
     });
 });

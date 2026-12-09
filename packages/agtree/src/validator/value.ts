@@ -26,6 +26,7 @@ import {
 } from '../utils/constants';
 import { DomainUtils } from '../utils/domain';
 import { QuoteType, QuoteUtils } from '../utils/quotes';
+import { ReasonUtils } from '../utils/reason';
 import { isString } from '../utils/type-guards';
 
 import {
@@ -66,6 +67,7 @@ const CustomValueFormatValidatorName = {
     Domain: 'pipe_separated_domains',
     Method: 'pipe_separated_methods',
     Permissions: 'permissions_value',
+    Reason: 'reason_value',
     ReferrerPolicy: 'referrerpolicy_value',
     StealthOption: 'pipe_separated_stealth_options',
 } as const;
@@ -676,6 +678,31 @@ const validateReferrerPolicy = (modifier: Modifier): ValidationResult => {
 };
 
 /**
+ * Checks whether the value of the `$reason` modifier is valid.
+ *
+ * The raw value may be quoted, so the length of the raw string is not enough:
+ * the unescaped reason text must not be empty.
+ *
+ * @param modifier Modifier AST node.
+ *
+ * @returns Validation result.
+ */
+const validateReasonValue = (modifier: Modifier): ValidationResult => {
+    if (!modifier.value?.value) {
+        return getValueRequiredValidationResult(modifier.name.value);
+    }
+
+    const modifierName = modifier.name.value;
+    const reason = ReasonUtils.parseValue(modifier.value.value);
+
+    if (reason.length === 0) {
+        return getInvalidValidationResult(`${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: '${modifierName}'`);
+    }
+
+    return { valid: true };
+};
+
+/**
  * Map of all available pre-defined validators for modifiers with custom `value_format`.
  */
 const CUSTOM_VALUE_FORMAT_MAP = {
@@ -685,6 +712,7 @@ const CUSTOM_VALUE_FORMAT_MAP = {
     [CustomValueFormatValidatorName.Domain]: validatePipeSeparatedDomains,
     [CustomValueFormatValidatorName.Method]: validatePipeSeparatedMethods,
     [CustomValueFormatValidatorName.Permissions]: validatePermissions,
+    [CustomValueFormatValidatorName.Reason]: validateReasonValue,
     [CustomValueFormatValidatorName.ReferrerPolicy]: validateReferrerPolicy,
     [CustomValueFormatValidatorName.StealthOption]: validatePipeSeparatedStealthOptions,
 };

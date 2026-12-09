@@ -127,6 +127,7 @@ export {
     QuoteType,
     QuoteUtils,
 } from './utils/quotes';
+export { ReasonUtils } from './utils/reason';
 export { type Position, PositionProvider } from './utils/position-provider';
 export { RuleCategorizer } from './utils/categorizer';
 export { SPECIAL_PSEUDO_CLASS_NAMES } from './utils/special-pseudo-classes';

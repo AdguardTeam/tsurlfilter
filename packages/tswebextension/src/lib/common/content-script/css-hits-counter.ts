@@ -1,15 +1,10 @@
 import { type IAffectedElement } from '@adguard/extended-css';
 
-import { SEMICOLON } from '../constants';
+import { CSS_HITS_MARKER_PREFIX, CSS_HITS_MARKER_PROPERTY, SEMICOLON } from '../constants';
 import { type RuleInfoBasic } from '../rule-info';
 
+import { EXTCSS_REMOVED_ELEMENTS_KEY } from './extcss-removed-elements';
 import { HitsStorage } from './hits-storage';
-import {
-    isProbeRestorable,
-    MAX_PENDING_PROBES,
-    type PendingProbe,
-    type PendingProbesCollector,
-} from './pending-probes-collector';
 import { ElementUtils } from './utils/element-utils';
 
 /**
@@ -21,10 +16,40 @@ type ICountedElement = RuleInfoBasic & { element: string | Element };
 const DEFAULT_ELEMENT_TO_STRING = true;
 
 /**
- * CssHitsCounter options.
+ * Tags that must never be temporarily re-inserted into the page as part of a
+ * probe's subtree.
  *
- * The pending-probes options are internal: they are used by the bundled
- * cosmetic controllers, and their types are not exported from the package.
+ * Re-inserting these re-runs page side effects: reloads a frame, re-issues a
+ * network request, restarts media or changes a form's state. The list must not
+ * include tags whose re-insertion is safe, otherwise baits that contain them,
+ * e.g. an anti-adblock bait with an already executed `<script>` child, are
+ * never restored and their hits are lost.
+ */
+const RESTRICTED_PROBE_SUBTREE_TAGS = [
+    'link', 'img', 'picture', 'source', 'iframe', 'frame', 'object',
+    'embed', 'video', 'audio', 'track',
+    // SVG image elements load their `href`, so they are resource-bearing even
+    // though the `svg` root itself is safe for inline graphics.
+    'image',
+    // Form controls nested in a restored wrapper change the page state all the
+    // same: a selected `option` unselects the current option of its
+    // single-select, a checked radio unchecks its group.
+    'option', 'optgroup', 'select', 'input', 'textarea',
+];
+
+/**
+ * Tags that must never be re-inserted into the page at all.
+ *
+ * Extends {@link RESTRICTED_PROBE_SUBTREE_TAGS}, so every tag unsafe inside a
+ * subtree is unsafe as the probe itself, and the two checks cannot drift.
+ */
+const IGNORED_PROBE_TAGS = [
+    ...RESTRICTED_PROBE_SUBTREE_TAGS,
+    'script', 'html', 'body', 'head', 'style', 'meta', 'title', 'base', 'svg',
+];
+
+/**
+ * CssHitsCounter options.
  */
 interface CssHitsCounterOptions {
     /**
@@ -37,19 +62,31 @@ interface CssHitsCounterOptions {
     elementToString?: boolean;
 
     /**
-     * Elements that were added and removed before the counter was created
-     * (see {@link PendingProbesCollector}).
+     * Start the counter in the paused state.
+     *
+     * Used when the applied cosmetic data already contains hit markers but
+     * collection is disabled, or while marked data is being reapplied.
      */
-    pendingProbes?: PendingProbe[];
+    paused?: boolean;
+}
 
+/**
+ * State of a full DOM scan.
+ *
+ * The full scan keeps its hits apart from {@link HitsStorage} until it
+ * completes. An interrupted scan is simply discarded, and a mutation counted
+ * while the scan runs commits its own entry immediately, so a re-appended
+ * element is never lost when the scan is discarded.
+ */
+interface FullScanState {
     /**
-     * Collector of short-lived elements. When set, the counter takes the
-     * already collected probes and subscribes to the collector, so probes
-     * collected later — e.g. elements added during the loading and removed
-     * after the counter initialization — are counted as well. The collector
-     * is stopped together with the counter.
+     * Hits found by the scan, keyed by element.
      */
-    pendingProbesCollector?: PendingProbesCollector;
+    pendingHits: Map<Element, {
+        filterId: number;
+        ruleIndex: number;
+        rule: string;
+    }>;
 }
 
 /**
@@ -71,13 +108,16 @@ export class CssHitsCounter {
 
     /**
      * Marker value prefix; encodes as `adguard<id>%3B<idx>`.
+     * Alias of the shared {@link CSS_HITS_MARKER_PREFIX} constant.
      */
-    private static readonly MARKER_PREFIX = 'adguard';
+    private static readonly MARKER_PREFIX = CSS_HITS_MARKER_PREFIX;
 
     /**
      * Custom property carrying the marker (see `CosmeticApiCommon`).
+     *
+     * Alias of the shared {@link CSS_HITS_MARKER_PROPERTY} constant.
      */
-    private static readonly MARKER_PROPERTY_NAME = '--adguard-hit';
+    private static readonly MARKER_PROPERTY_NAME = CSS_HITS_MARKER_PROPERTY;
 
     /**
      * We delay countAllCssHits function if it was called too frequently from mutationObserver.
@@ -85,18 +125,9 @@ export class CssHitsCounter {
     private static readonly COUNT_ALL_CSS_HITS_TIMEOUT_MS = 500;
 
     /**
-     * Delay between attempts to count pending probes, in milliseconds.
-     *
-     * The marker styles may be injected slightly later than the cosmetic
-     * data is received, so a probe that does not match any rule yet is
-     * reinserted and checked again.
+     * Maximum number of ExtendedCss hits queued while the counter is paused.
      */
-    private static readonly PENDING_PROBES_RETRY_DELAY_MS = 100;
-
-    /**
-     * Number of attempts to count pending probes.
-     */
-    private static readonly PENDING_PROBES_MAX_ATTEMPTS = 5;
+    private static readonly MAX_PENDING_EXTENDED_CSS_HITS = 500;
 
     /**
      * Callback function for counted css hits handling.
@@ -104,9 +135,28 @@ export class CssHitsCounter {
     private onCssHitsFoundCallback: (x: ICountedElement[]) => void;
 
     /**
-     * Hits storage.
+     * Hits storage for the native DOM scan, mutation paths, and the
+     * ExtendedCss hook.
+     *
+     * A rule is either native or ExtendedCss, so its marker key identifies
+     * one path and the shared storage cannot suppress the other path.
      */
     private hitsStorage: HitsStorage = new HitsStorage();
+
+    /**
+     * Elements ExtendedCss removed with a `:remove()` rule; never restore
+     * them. The injected payload of both MV2 and MV3 records them in the
+     * document's `window` set, which wins when it exists; the instance set
+     * only covers a document where no injection has run yet.
+     *
+     * @returns Elements removed by ExtendedCss.
+     */
+    private get extendedCssRemovedElements(): WeakSet<Element> {
+        return window[EXTCSS_REMOVED_ELEMENTS_KEY]
+            ?? this.instanceExtendedCssRemovedElements;
+    }
+
+    private instanceExtendedCssRemovedElements = new WeakSet<Element>();
 
     /**
      * Mutation observer.
@@ -119,65 +169,6 @@ export class CssHitsCounter {
     private countIsWorking = false;
 
     /**
-     * Probes collected before and after the counter initialization.
-     */
-    private pendingProbes: PendingProbe[] = [];
-
-    /**
-     * Collector feeding the counter with short-lived elements, if any.
-     */
-    private pendingProbesCollector: PendingProbesCollector | null = null;
-
-    /**
-     * Elements that were already temporarily re-inserted by the mutation
-     * observer.
-     */
-    private probedElements = new WeakSet<Element>();
-
-    /**
-     * Elements that the mutation observer re-inserted and successfully
-     * counted.
-     *
-     * The collector and the counter's own mutation observer can both report
-     * the same element, so {@link countPendingProbes} must not re-insert it
-     * again. Elements that did not match any rule are not added here: they
-     * are still retried by the pending probes pass, since the marker styles
-     * may be applied later.
-     */
-    private countedProbes = new WeakSet<Element>();
-
-    /**
-     * Elements intentionally removed by ExtendedCss.
-     *
-     * ExtendedCss reports hits for them synchronously before removal, so the
-     * counter must not restore these detached elements to the DOM.
-     */
-    private extendedCssRemovedElements = new WeakSet<Element>();
-
-    /**
-     * Number of counting attempts already performed for each pending probe.
-     *
-     * Attempts are tracked per probe, so probes delivered later get their own
-     * retry budget instead of sharing the in-flight one.
-     */
-    private pendingProbeAttempts = new WeakMap<PendingProbe, number>();
-
-    /**
-     * Whether a native marker hit has already been observed.
-     *
-     * The marker styles are injected as a whole, so once any element produced
-     * a hit, a probe that did not match on its first attempt will not match on
-     * a retry either. Retrying it would only keep detached subtrees alive and
-     * delay the probes that follow in the queue.
-     */
-    private markerStylesApplied = false;
-
-    /**
-     * Timer for the next attempt to count {@link pendingProbes}.
-     */
-    private pendingProbesTimeoutId: number | null = null;
-
-    /**
      * Timer for the debounced full CSS hits scan.
      */
     private countAllCssHitsTimeoutId: number | null = null;
@@ -188,6 +179,35 @@ export class CssHitsCounter {
     private stopped = false;
 
     /**
+     * Paused flag. Unlike {@link stopped}, a paused counter can be resumed.
+     */
+    private paused = false;
+
+    /**
+     * State of the running full scan. Cleared by pause and stop, so delayed
+     * batches from an interrupted scan do not report hits.
+     */
+    private fullScan: FullScanState | null = null;
+
+    /**
+     * Parsed ExtendedCss markers keyed by the shared rule style object.
+     *
+     * The marker declaration is cleared after the first read to avoid painting
+     * the marker text. ExtendedCss reuses the rule object for every affected
+     * element, so the parsed value is kept here for elements affected later.
+     */
+    private extendedCssRuleMarkers = new WeakMap<object, {
+        filterId: number;
+        ruleIndex: number;
+    }>();
+
+    /**
+     * ExtendedCss hits found while the counter was paused. They are reported
+     * on resume, because the marker declaration is cleared when first read.
+     */
+    private pendingExtendedCssHits: ICountedElement[] = [];
+
+    /**
      * Flag determining if we should convert elements to string, or not.
      *
      * @private
@@ -195,94 +215,61 @@ export class CssHitsCounter {
     private elementToString = DEFAULT_ELEMENT_TO_STRING;
 
     /**
-     * Bound readystatechange listener, stored so stop() can remove the same
-     * function reference.
+     * Bound readystatechange listener, stored so {@link stop} can remove the
+     * same function reference.
      */
     private readonly boundStartCounter = this.startCounter.bind(this);
 
     /**
-     * Attaches the mutation observer while the document is still loading when
-     * no pending probes collector is provided, so elements added and removed
-     * before the document becomes interactive are not missed. With a
-     * collector, the collector already covers that window, so the counter's
-     * own observer starts at `interactive`, together with the full DOM scan.
+     * This function prepares calculation of css hits.
+     * We are waiting for 'load' event and start calculation.
      *
      * @param callback Which receives {@link ICountedElement} and handles counted css hits.
      * @param options CssHitsCounter options.
      */
     constructor(callback: (x: ICountedElement[]) => void, options?: CssHitsCounterOptions) {
+        this.paused = options?.paused ?? false;
+
         if (options) {
-            const { elementToString, pendingProbes, pendingProbesCollector } = options;
+            const { elementToString } = options;
             if (elementToString !== undefined) {
                 this.elementToString = elementToString;
-            }
-            if (pendingProbes && pendingProbes.length > 0) {
-                // Copy the array: the counter adds probes to its own queue,
-                // so the caller's array must not change.
-                this.enqueuePendingProbes(pendingProbes);
-            }
-            if (pendingProbesCollector) {
-                this.pendingProbesCollector = pendingProbesCollector;
-
-                const collectedProbes = pendingProbesCollector.takePendingProbes();
-                if (collectedProbes.length > 0) {
-                    this.enqueuePendingProbes(collectedProbes);
-                }
-
-                pendingProbesCollector.setOnProbesCollected((probes) => {
-                    this.addPendingProbes(probes);
-                });
-
-                pendingProbesCollector.setOnObservationEnded(() => {
-                    // The collector stopped before the document became
-                    // interactive: it no longer covers the loading window, so
-                    // the counter must start its own observer.
-                    if (!this.stopped && !this.observer) {
-                        this.countCssHitsForMutations();
-                    }
-                });
             }
         }
 
         this.onCssHitsFoundCallback = callback;
 
+        if (this.paused) {
+            return;
+        }
+
         if (document.readyState === 'complete'
             || document.readyState === 'interactive') {
             this.countCssHits();
         } else {
-            // Start observing immediately during the document loading when
-            // no active collector covers that window: waiting for
-            // `readystatechange` misses elements that are added and removed
-            // before the document becomes interactive. With an active
-            // collector, the counter's own observer starts at `interactive`
-            // to avoid walking every mutation twice while the page is
-            // parsing.
-            if (!this.pendingProbesCollector?.isObserving) {
-                this.countCssHitsForMutations();
-            }
+            // Observe mutations while the document is still loading, and
+            // scan the page once it becomes interactive.
+            this.countCssHitsForMutations();
+
             document.addEventListener('readystatechange', this.boundStartCounter);
         }
-
-        // Probes collected before the counter initialization are counted
-        // after the observer is attached, so no mutation can slip between
-        // the two.
-        this.countPendingProbes();
     }
 
     /**
-     * Stops css hits counting process.
+     * Pauses css hits counting. The counter can be resumed with
+     * {@link resume}. Use {@link stop} for final teardown.
      */
-    public stop(): void {
-        this.stopped = true;
-        this.onCssHitsFoundCallback = (): void => {};
+    public pause(): void {
+        if (this.stopped || this.paused) {
+            return;
+        }
+
+        this.paused = true;
+        this.fullScan = null;
 
         if (this.observer) {
             this.observer.disconnect();
-        }
-
-        if (this.pendingProbesTimeoutId !== null) {
-            window.clearTimeout(this.pendingProbesTimeoutId);
-            this.pendingProbesTimeoutId = null;
+            this.observer = null;
         }
 
         if (this.countAllCssHitsTimeoutId !== null) {
@@ -290,79 +277,69 @@ export class CssHitsCounter {
             this.countAllCssHitsTimeoutId = null;
         }
 
-        if (this.pendingProbesCollector) {
-            this.pendingProbesCollector.stop();
-            this.pendingProbesCollector = null;
-        }
+        this.countIsWorking = false;
 
-        this.pendingProbes = [];
         document.removeEventListener('readystatechange', this.boundStartCounter);
     }
 
     /**
-     * Adds probes to the pending queue, keeping at most
-     * {@link MAX_PENDING_PROBES} probes.
-     *
-     * The earliest probes are kept: baits are usually created by a script in
-     * `<head>`, while later churn is more likely to be unrelated.
-     *
-     * @param probes Probes to enqueue.
+     * Resumes css hits counting after {@link pause}.
      */
-    private enqueuePendingProbes(probes: PendingProbe[]): void {
-        const available = MAX_PENDING_PROBES - this.pendingProbes.length;
-        if (available <= 0) {
+    public resume(): void {
+        if (this.stopped || !this.paused) {
             return;
         }
 
-        if (probes.length > available) {
-            this.pendingProbes.push(...probes.slice(0, available));
+        this.paused = false;
+
+        const { pendingExtendedCssHits } = this;
+        this.pendingExtendedCssHits = [];
+        if (pendingExtendedCssHits.length > 0) {
+            this.onCssHitsFoundCallback(pendingExtendedCssHits);
+        }
+
+        if (document.readyState === 'loading') {
+            // The constructor skips this while paused, so start its own
+            // observer now and run the full scan when the document becomes
+            // interactive.
+            this.countCssHitsForMutations();
+
+            document.addEventListener('readystatechange', this.boundStartCounter);
             return;
         }
 
-        this.pendingProbes.push(...probes);
+        this.countCssHits();
     }
 
     /**
-     * Adds probes collected after the counter initialization.
-     *
-     * The probes are counted by the regular probe processing pass. If a pass
-     * or a retry is already scheduled, the new probes are picked up by it and
-     * get their own retry budget.
-     *
-     * @param probes Probes collected by {@link PendingProbesCollector}.
+     * Stops css hits counting process.
      */
-    private addPendingProbes(probes: PendingProbe[]): void {
-        if (this.stopped || probes.length === 0) {
-            return;
+    public stop(): void {
+        this.stopped = true;
+        this.fullScan = null;
+        this.pendingExtendedCssHits = [];
+        this.onCssHitsFoundCallback = (): void => {};
+
+        if (this.observer) {
+            this.observer.disconnect();
         }
 
-        this.enqueuePendingProbes(probes);
-
-        if (this.pendingProbesTimeoutId !== null) {
-            // A pass or a retry is already scheduled and will pick the new
-            // probes up.
-            return;
+        if (this.countAllCssHitsTimeoutId !== null) {
+            window.clearTimeout(this.countAllCssHitsTimeoutId);
+            this.countAllCssHitsTimeoutId = null;
         }
 
-        this.pendingProbesTimeoutId = window.setTimeout(() => {
-            this.pendingProbesTimeoutId = null;
-            this.countPendingProbes();
-        }, 0);
+        document.removeEventListener('readystatechange', this.boundStartCounter);
     }
 
     /**
-     * ExtendedCss callback: reads the legacy `content:` marker from the
-     * parsed rule object, reports a hit, and clears the marker so it
-     * never reaches the DOM.
+     * ExtendedCss callback: collects the `content:` markers of the affected
+     * element's rules, reports the hits, and blanks the marker on the shared
+     * parsed rule, whose parsed `{filterId, ruleIndex}` stays cached per rule
+     * style, so the later elements matched by that rule are still counted.
      *
-     * The ExtendedCss path was *not* affected by AG-265 — its rules are
-     * applied imperatively, never inserted as a stylesheet, so the
-     * `content:` marker cannot leak. Reading from the parsed object is
-     * required because ExtendedCss invokes this callback **before**
-     * `setStyleToElement` writes anything to the node, so computed
-     * style is not yet populated. After parsing, the marker declaration
-     * is blanked to prevent any visible flash on rules that do not also
-     * hide the element.
+     * The marker is read from the parsed rule because ExtendedCss calls this
+     * callback before `setStyleToElement` writes to the node.
      *
      * @param affectedEl Affected element from ExtendedCss.
      *
@@ -370,42 +347,81 @@ export class CssHitsCounter {
      */
     public countAffectedByExtendedCss(affectedEl: IAffectedElement): IAffectedElement {
         if (affectedEl && affectedEl.rules && affectedEl.rules.length > 0) {
-            const result = [];
+            // ExtendedCss removes the node itself for a `:remove()` rule, so
+            // the counter must never put it back as a probe.
+            const result: ICountedElement[] = [];
 
             for (const rule of affectedEl.rules) {
                 if (rule.style?.remove === 'true') {
                     this.extendedCssRemovedElements.add(affectedEl.node);
                 }
 
-                if (rule.style && rule.style.content) {
-                    const ruleInfo = ElementUtils.parseExtendedStyleInfo(
+                if (!rule.style) {
+                    continue;
+                }
+
+                let ruleInfo = this.extendedCssRuleMarkers.get(rule.style);
+
+                if (!ruleInfo && rule.style.content) {
+                    const parsedRuleInfo = ElementUtils.parseExtendedStyleInfo(
                         rule.style.content,
                         CssHitsCounter.MARKER_PREFIX,
                     );
-                    if (ruleInfo === null) {
-                        continue;
-                    }
 
-                    const { filterId, ruleIndex } = ruleInfo;
-                    if (filterId !== undefined && ruleIndex !== undefined) {
-                        const element = this.elementToString
-                            ? ElementUtils.elementToString(affectedEl.node)
-                            : affectedEl.node;
-
-                        result.push({
-                            filterId,
-                            ruleIndex,
-                            element,
-                        });
+                    if (parsedRuleInfo
+                        && parsedRuleInfo.filterId !== undefined
+                        && parsedRuleInfo.ruleIndex !== undefined) {
+                        ruleInfo = {
+                            filterId: parsedRuleInfo.filterId,
+                            ruleIndex: parsedRuleInfo.ruleIndex,
+                        };
+                        this.extendedCssRuleMarkers.set(rule.style, ruleInfo);
 
                         // clear style content to avoid duplicate counting and
                         // to prevent the marker text from being painted.
                         rule.style.content = '';
                     }
                 }
+
+                if (!ruleInfo) {
+                    continue;
+                }
+
+                // The parsed marker is cached per shared rule style, so
+                // ExtendedCss calls this hook again on later mutation passes.
+                // Deduplicate by element and rule. Native and ExtendedCss
+                // rules have different marker keys, so one shared storage is
+                // enough.
+                const ruleAndFilterString = ruleInfo.filterId + SEMICOLON + ruleInfo.ruleIndex;
+                if (this.hitsStorage.isCounted(affectedEl.node, ruleAndFilterString)) {
+                    continue;
+                }
+
+                const element = this.elementToString
+                    ? ElementUtils.elementToString(affectedEl.node)
+                    : affectedEl.node;
+
+                const hit = {
+                    filterId: ruleInfo.filterId,
+                    ruleIndex: ruleInfo.ruleIndex,
+                    element,
+                };
+
+                if (this.paused) {
+                    if (this.pendingExtendedCssHits.length
+                        < CssHitsCounter.MAX_PENDING_EXTENDED_CSS_HITS) {
+                        this.pendingExtendedCssHits.push(hit);
+                        this.hitsStorage.setCounted(affectedEl.node, ruleAndFilterString);
+                    }
+                } else {
+                    this.hitsStorage.setCounted(affectedEl.node, ruleAndFilterString);
+                    result.push(hit);
+                }
             }
 
-            this.onCssHitsFoundCallback(result);
+            if (!this.paused) {
+                this.onCssHitsFoundCallback(result);
+            }
         }
 
         return affectedEl;
@@ -415,20 +431,13 @@ export class CssHitsCounter {
      * Starts counting process.
      */
     private startCounter(): void {
-        if (this.stopped) {
+        if (this.stopped || this.paused) {
             return;
         }
 
         if (document.readyState === 'interactive'
             || document.readyState === 'complete') {
-            // Without a collector the observer is already attached during
-            // loading. With a collector it starts now, together with the full
-            // scan after the document has been parsed.
-            if (!this.observer) {
-                this.countCssHitsForMutations();
-            }
-
-            this.countAllCssHits();
+            this.countCssHits();
 
             document.removeEventListener('readystatechange', this.boundStartCounter);
         }
@@ -438,18 +447,19 @@ export class CssHitsCounter {
      * Counts css hits.
      */
     private countCssHits(): void {
-        // Start observing first. Otherwise an element added between the
-        // initial querySelectorAll snapshot and the observer setup can be
-        // missed forever if it is removed before the next full scan.
-        this.countCssHitsForMutations();
+        if (this.stopped || this.paused) {
+            return;
+        }
+
         this.countAllCssHits();
+        this.countCssHitsForMutations();
     }
 
     /**
      * Counts css hits for already affected elements.
      */
     private countAllCssHits(): void {
-        if (this.stopped) {
+        if (this.stopped || this.paused) {
             return;
         }
 
@@ -467,6 +477,8 @@ export class CssHitsCounter {
         }
 
         this.countIsWorking = true;
+        const fullScan: FullScanState = { pendingHits: new Map() };
+        this.fullScan = fullScan;
         const elements = document.querySelectorAll('*');
         this.countCssHitsBatch(
             elements,
@@ -474,7 +486,35 @@ export class CssHitsCounter {
             CssHitsCounter.CSS_HITS_BATCH_SIZE,
             CssHitsCounter.CSS_HITS_BATCH_SIZE,
             [],
-            (result: ICountedElement[]): void => {
+            fullScan,
+            (): void => {
+                if (this.fullScan !== fullScan) {
+                    return;
+                }
+
+                this.fullScan = null;
+
+                const result: ICountedElement[] = [];
+                fullScan.pendingHits.forEach((hit, element) => {
+                    // A mutation may have counted the same rule for this
+                    // element while the scan was running. Do not report it
+                    // twice. A different rule is still a valid scan hit: the
+                    // storage keeps a set of rules per element.
+                    if (this.hitsStorage.isCounted(element, hit.rule)) {
+                        return;
+                    }
+
+                    this.hitsStorage.setCounted(element, hit.rule);
+
+                    result.push({
+                        filterId: hit.filterId,
+                        ruleIndex: hit.ruleIndex,
+                        element: this.elementToString
+                            ? ElementUtils.elementToString(element)
+                            : element,
+                    });
+                });
+
                 if (result.length > 0) {
                     this.onCssHitsFoundCallback(result);
                 }
@@ -496,6 +536,8 @@ export class CssHitsCounter {
      * @param end End of batch.
      * @param step Size of batch.
      * @param result Collection for save result.
+     * @param fullScan State keeping provisional scan hits until the scan
+     * completes.
      * @param callback Finish callback.
      */
     // eslint-disable-next-line max-len
@@ -505,14 +547,15 @@ export class CssHitsCounter {
         end: number,
         step: number,
         result: ICountedElement[],
+        fullScan: FullScanState,
         callback: (x: ICountedElement[]) => void,
     ): void {
-        if (this.stopped) {
+        if (this.stopped || this.paused || this.fullScan !== fullScan) {
             return;
         }
 
         const length = Math.min(end, elements.length);
-        result = result.concat(this.countCssHitsForElements(elements, start, length));
+        result = result.concat(this.countCssHitsForElements(elements, start, length, fullScan));
         if (length === elements.length) {
             callback(result);
             return;
@@ -523,7 +566,7 @@ export class CssHitsCounter {
 
         // Start next task with some delay
         window.setTimeout(() => {
-            this.countCssHitsBatch(elements, start, end, step, result, callback);
+            this.countCssHitsBatch(elements, start, end, step, result, fullScan, callback);
         }, CssHitsCounter.COUNT_CSS_HITS_BATCH_DELAY);
     }
 
@@ -533,7 +576,8 @@ export class CssHitsCounter {
      * @param elements Array of elements.
      * @param start Start of batch.
      * @param length Length of batch.
-     * @param countedElements Optional set receiving elements that produced a hit.
+     * @param fullScan Optional state keeping provisional scan hits until the
+     * scan completes.
      *
      * @returns Data with information about rule and element.
      */
@@ -541,7 +585,7 @@ export class CssHitsCounter {
         elements: NodeListOf<Element> | Element[],
         start: number,
         length: number | null,
-        countedElements?: Set<Element>,
+        fullScan?: FullScanState,
     ): ICountedElement[] {
         start = start || 0;
         length = length || elements.length;
@@ -554,19 +598,23 @@ export class CssHitsCounter {
                 continue;
             }
 
-            // A marker proves that the injected styles are already applied,
-            // regardless of whether this element was counted before.
-            this.markerStylesApplied = true;
-
             const { filterId, ruleIndex } = cssHitData;
             const ruleAndFilterString = filterId + SEMICOLON + ruleIndex;
 
             if (this.hitsStorage.isCounted(element, ruleAndFilterString)) {
-                countedElements?.add(element);
                 continue;
             }
+
+            if (fullScan) {
+                fullScan.pendingHits.set(element, {
+                    filterId,
+                    ruleIndex,
+                    rule: ruleAndFilterString,
+                });
+                continue;
+            }
+
             this.hitsStorage.setCounted(element, ruleAndFilterString);
-            countedElements?.add(element);
 
             result.push({
                 filterId,
@@ -599,7 +647,16 @@ export class CssHitsCounter {
             this.countAllCssHitsTimeoutId = null;
         }
 
+        /**
+         * To avoid cases where two css hits counters try to append and remove the
+         * same elements one after the other, we do not append already met nodes.
+         */
+        const probesWeakSet = new WeakSet();
         this.observer = new MutationObserver(((mutationRecords) => {
+            if (this.stopped || this.paused) {
+                return;
+            }
+
             // Collect probe elements, count them, then remove from their targets
             const probeElements: Element[] = [];
             const childrenOfProbeElements: Element[] = [];
@@ -612,7 +669,7 @@ export class CssHitsCounter {
 
                 for (let i = 0; i < mutationRecord.addedNodes.length; i += 1) {
                     const node = mutationRecord.addedNodes[i];
-                    if (!(node instanceof Element)) {
+                    if (!(node instanceof Element) || CssHitsCounter.isIgnoredNodeTag(node.tagName)) {
                         continue;
                     }
 
@@ -620,7 +677,7 @@ export class CssHitsCounter {
                     if (!node.parentNode && target) {
                         // If this node has been appended to the DOM and counted once, do not add
                         // it again.
-                        if (this.probedElements.has(node)) {
+                        if (probesWeakSet.has(node)) {
                             continue;
                         }
 
@@ -635,16 +692,12 @@ export class CssHitsCounter {
                         const childrenOfProbe: Element[] = [];
                         ElementUtils.appendChildren(node, childrenOfProbe);
 
-                        // Never re-insert resource-bearing or custom element
-                        // subtrees: it re-runs page side effects.
-                        if (!isProbeRestorable(node, childrenOfProbe)) {
-                            continue;
-                        }
-
-                        const restoreTarget = CssHitsCounter.getProbeRestoreTarget(target);
-                        // Without a connected ancestor the probe cannot be
-                        // measured in its original cascade context.
-                        if (!restoreTarget) {
+                        // Never re-insert a probe that changes the page or
+                        // re-runs its side effects: resource-bearing and custom
+                        // element subtrees, and form controls. A form control
+                        // is still counted in place when it stays in the page
+                        // (https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684).
+                        if (!CssHitsCounter.isProbeRestorable(node, childrenOfProbe)) {
                             continue;
                         }
 
@@ -655,7 +708,7 @@ export class CssHitsCounter {
 
                         // To ensure that this "probe" node has only been added once to the DOM,
                         // we add it to the weak set.
-                        this.probedElements.add(node);
+                        probesWeakSet.add(node);
 
                         childrenOfProbeElements.push(...childrenOfProbe);
 
@@ -663,12 +716,7 @@ export class CssHitsCounter {
                             this.observer.disconnect();
                         }
 
-                        CssHitsCounter.insertProbe(
-                            node,
-                            restoreTarget,
-                            mutationRecord.previousSibling,
-                            mutationRecord.nextSibling,
-                        );
+                        mutationRecord.target.appendChild(node);
                     } else if (node.parentNode && target) {
                         // Sometimes probe elements are appended to the DOM
                         potentialProbeElements.push(node);
@@ -693,27 +741,10 @@ export class CssHitsCounter {
             ElementUtils.addUnique(allProbeElements, probeElements);
 
             if (allProbeElements.length > 0) {
-                const countedElements = new Set<Element>();
-                const result = this.countCssHitsForElements(allProbeElements, 0, null, countedElements);
+                const result = this.countCssHitsForElements(allProbeElements, 0, null);
                 if (result.length > 0) {
                     this.onCssHitsFoundCallback(result);
                 }
-
-                // Remember which probes matched, so the collector does not
-                // re-insert them again. A hit on a descendant also proves
-                // that the probe was checked, so walk up from every counted
-                // element and mark all probe roots that contain it.
-                const probeRoots = new Set<Element>(probeElements);
-                countedElements.forEach((element) => {
-                    let node: Node | null = element;
-                    while (node) {
-                        if (node instanceof Element && probeRoots.has(node)) {
-                            this.countedProbes.add(node);
-                        }
-                        node = node.parentNode;
-                    }
-                });
-
                 /**
                  * Don't remove child elements of probe elements
                  * https://github.com/AdguardTeam/AdguardBrowserExtension/issues/1096.
@@ -723,6 +754,9 @@ export class CssHitsCounter {
             }
 
             // debounce counting all css hits when mutation record fires
+            if (this.stopped) {
+                return;
+            }
             if (this.countAllCssHitsTimeoutId !== null) {
                 window.clearTimeout(this.countAllCssHitsTimeoutId);
             }
@@ -736,575 +770,18 @@ export class CssHitsCounter {
     }
 
     /**
-     * Orders pending probes for processing.
-     *
-     * A probe whose target is another probe's element (or is inside it) must
-     * be processed after that probe: the ancestor has to be restored to the
-     * document before the descendant can be measured in its original parent.
-     * Dependent probes are grouped and kept in the same chunk, because
-     * restored probes are removed at the end of a chunk.
-     *
-     * @param probes Pending probes in removal order.
-     *
-     * @returns Chunks of probes in processing order.
-     */
-    private static orderPendingProbes(probes: PendingProbe[]): PendingProbe[][] {
-        const probeByElement = new Map<Element, PendingProbe>();
-        probes.forEach((probe) => {
-            probeByElement.set(probe.element, probe);
-        });
-
-        const dependencyByProbe = new Map<PendingProbe, PendingProbe | null>();
-        const getDependency = (probe: PendingProbe): PendingProbe | null => {
-            if (dependencyByProbe.has(probe)) {
-                return dependencyByProbe.get(probe) ?? null;
-            }
-
-            let dependency: PendingProbe | null = null;
-            let current: Node | null = probe.target;
-            while (current) {
-                if (current instanceof Element) {
-                    const candidate = probeByElement.get(current);
-                    if (candidate && candidate !== probe) {
-                        dependency = candidate;
-                        break;
-                    }
-                }
-
-                current = current.parentNode;
-            }
-
-            dependencyByProbe.set(probe, dependency);
-            return dependency;
-        };
-
-        const rootByProbe = new Map<PendingProbe, PendingProbe>();
-        const getRoot = (probe: PendingProbe, visiting: Set<PendingProbe>): PendingProbe => {
-            const cached = rootByProbe.get(probe);
-            if (cached) {
-                return cached;
-            }
-
-            if (visiting.has(probe)) {
-                return probe;
-            }
-
-            visiting.add(probe);
-            const dependency = getDependency(probe);
-            const root = dependency ? getRoot(dependency, visiting) : probe;
-            visiting.delete(probe);
-
-            rootByProbe.set(probe, root);
-            return root;
-        };
-
-        const depthByProbe = new Map<PendingProbe, number>();
-        const getDepth = (probe: PendingProbe, visiting: Set<PendingProbe>): number => {
-            const cached = depthByProbe.get(probe);
-            if (cached !== undefined) {
-                return cached;
-            }
-
-            if (visiting.has(probe)) {
-                return 0;
-            }
-
-            visiting.add(probe);
-            const dependency = getDependency(probe);
-            const depth = dependency ? getDepth(dependency, visiting) + 1 : 0;
-            visiting.delete(probe);
-
-            depthByProbe.set(probe, depth);
-            return depth;
-        };
-
-        const indexByProbe = new Map<PendingProbe, number>();
-        probes.forEach((probe, index) => {
-            indexByProbe.set(probe, index);
-            getDepth(probe, new Set());
-        });
-
-        const groups = new Map<PendingProbe, PendingProbe[]>();
-        const groupOrder: PendingProbe[] = [];
-        probes.forEach((probe) => {
-            const root = getRoot(probe, new Set());
-            let group = groups.get(root);
-            if (!group) {
-                group = [];
-                groups.set(root, group);
-                groupOrder.push(root);
-            }
-
-            group.push(probe);
-        });
-
-        // Process dependent groups first, so a large batch of independent
-        // probes cannot delay a container/bait pair indefinitely.
-        const orderedGroups = [
-            ...groupOrder.filter((root) => (groups.get(root)?.length ?? 0) > 1),
-            ...groupOrder.filter((root) => (groups.get(root)?.length ?? 0) <= 1),
-        ];
-
-        const getAncestors = (probe: PendingProbe): PendingProbe[] => {
-            const ancestors: PendingProbe[] = [];
-            const seen = new Set<PendingProbe>();
-            let dependency = getDependency(probe);
-            while (dependency && !seen.has(dependency)) {
-                ancestors.unshift(dependency);
-                seen.add(dependency);
-                dependency = getDependency(dependency);
-            }
-
-            return ancestors;
-        };
-
-        /**
-         * Splits a dependent group into chunks that fit the batch size when
-         * the group has independent branches.
-         *
-         * The group is sorted by depth, so each chunk keeps the ancestors of
-         * its probes. Ancestors processed in a previous chunk are added again
-         * to the next chunk, because restored probes are removed at the end
-         * of a chunk. A dependency chain deeper than the batch size is kept
-         * as one chunk, because it cannot be measured in smaller independent
-         * pieces.
-         *
-         * @param group Dependent probes sorted by depth.
-         *
-         * @returns Chunks of probes.
-         */
-        const splitDependentGroup = (group: PendingProbe[]): PendingProbe[][] => {
-            const groupChunks: PendingProbe[][] = [];
-            let groupChunk: PendingProbe[] = [];
-            let groupChunkSet = new Set<PendingProbe>();
-
-            group.forEach((probe) => {
-                const ancestors = getAncestors(probe);
-                let missingAncestors = ancestors.filter((ancestor) => !groupChunkSet.has(ancestor));
-
-                if (groupChunk.length > 0
-                    && groupChunk.length + missingAncestors.length + 1
-                        > CssHitsCounter.CSS_HITS_BATCH_SIZE) {
-                    groupChunks.push(groupChunk);
-                    groupChunk = [];
-                    groupChunkSet = new Set();
-                    missingAncestors = ancestors;
-                }
-
-                missingAncestors.forEach((ancestor) => {
-                    groupChunk.push(ancestor);
-                    groupChunkSet.add(ancestor);
-                });
-
-                groupChunk.push(probe);
-                groupChunkSet.add(probe);
-            });
-
-            if (groupChunk.length > 0) {
-                groupChunks.push(groupChunk);
-            }
-
-            // A chunk that only repeats probes from later chunks cannot make
-            // progress: after it is processed, every probe is still in the
-            // queue as an ancestor. Drop such chunks. A deep dependency chain
-            // then collapses into its last chunk, which is processed as one
-            // task, because the chain cannot be measured in smaller
-            // independent pieces.
-            const seenProbes = new Set<PendingProbe>();
-            for (let i = groupChunks.length - 1; i >= 0; i -= 1) {
-                const chunkToCheck = groupChunks[i];
-                const hasUniqueProbe = chunkToCheck
-                    .some((probe) => !seenProbes.has(probe));
-
-                if (hasUniqueProbe) {
-                    chunkToCheck.forEach((probe) => seenProbes.add(probe));
-                } else {
-                    groupChunks.splice(i, 1);
-                }
-            }
-
-            return groupChunks;
-        };
-
-        const chunks: PendingProbe[][] = [];
-        let chunk: PendingProbe[] = [];
-
-        orderedGroups.forEach((root) => {
-            const group = groups.get(root)!;
-            group.sort((a, b) => (depthByProbe.get(a)! - depthByProbe.get(b)!)
-                || ((indexByProbe.get(a) ?? 0) - (indexByProbe.get(b) ?? 0)));
-
-            // A dependent group larger than the batch size is split into
-            // chunks that keep the ancestors of every probe in the chunk.
-            if (group.length > CssHitsCounter.CSS_HITS_BATCH_SIZE) {
-                if (chunk.length > 0) {
-                    chunks.push(chunk);
-                    chunk = [];
-                }
-
-                chunks.push(...splitDependentGroup(group));
-                return;
-            }
-
-            if (chunk.length > 0
-                && chunk.length + group.length > CssHitsCounter.CSS_HITS_BATCH_SIZE) {
-                chunks.push(chunk);
-                chunk = [];
-            }
-
-            chunk.push(...group);
-
-            if (chunk.length >= CssHitsCounter.CSS_HITS_BATCH_SIZE) {
-                chunks.push(chunk);
-                chunk = [];
-            }
-        });
-
-        if (chunk.length > 0) {
-            chunks.push(chunk);
-        }
-
-        return chunks;
-    }
-
-    /**
-     * Counts probes collected before and after the counter initialization.
-     *
-     * Each probe is temporarily reinserted into the document, so that the
-     * injected marker can be read from its computed style, and removed
-     * synchronously after the counting, so it is never painted. The probes
-     * are processed in small chunks when possible, so a large queue does not
-     * block the page in one task; a dependency chain deeper than the chunk
-     * size is processed as one chunk. Nothing stays in the document between
-     * chunks.
-     *
-     * Probes are ordered by dependency: a probe removed from another probe's
-     * element is processed after that element is restored, and dependent
-     * probes are kept in the same chunk. Without this, a bait removed before
-     * its container would be measured with a detached target, and a container
-     * removed before its bait would be removed again before the bait is
-     * processed.
-     *
-     * Probes that did not match any rule are retried a few times, since the
-     * marker styles may be injected slightly after the cosmetic data is
-     * received. Once any hit is observed, the styles are known to be applied,
-     * so unmatched probes are not retried; a probe is also not retried when
-     * its own subtree already produced a hit. An ancestor probe stays queued
-     * while a probe that still needs a retry depends on it, even if the
-     * ancestor's own retry budget is exhausted.
-     *
-     * Only native stylesheet markers are detected this way: ExtendedCss
-     * rules are reported when ExtendedCss itself applies them to an element.
-     */
-    private countPendingProbes(): void {
-        if (this.stopped || this.pendingProbes.length === 0) {
-            return;
-        }
-
-        const allProbes = this.pendingProbes;
-        this.pendingProbes = [];
-
-        const chunks = CssHitsCounter.orderPendingProbes(allProbes);
-        const probes = chunks[0] ?? [];
-        // Probes that did not fit into this chunk, if any.
-        const remainingProbes = chunks.slice(1).flat();
-        // An ancestor probe is repeated in each dependent chunk; it will be
-        // processed again in a later chunk, so it must not spend its retry
-        // budget here.
-        const remainingProbeSet = new Set(remainingProbes);
-
-        // Elements that another probe in this chunk was removed from. A
-        // counted probe that is such an ancestor must be restored again,
-        // otherwise the dependent probe cannot be measured in its original
-        // parent.
-        const ancestorElements = new Set<Element>();
-        probes.forEach(({ target }) => {
-            let node: Node | null = target;
-            while (node) {
-                if (node instanceof Element) {
-                    ancestorElements.add(node);
-                }
-                node = node.parentNode;
-            }
-        });
-
-        const elementsToCount: Element[] = [];
-        const restoredProbeElements: Element[] = [];
-        const countedElements = new Set<Element>();
-        // Probes that do not need another pass: counted or intentionally
-        // skipped (e.g. their subtree must not be re-inserted).
-        const settledProbes = new Set<PendingProbe>();
-        // Maps every counted element to the probe it belongs to, so a probe
-        // is not retried once any element of its subtree has matched.
-        const probeByElement = new Map<Element, PendingProbe>();
-        let result: ICountedElement[] = [];
-
-        if (this.observer) {
-            this.observer.disconnect();
-        }
-
-        try {
-            for (let i = 0; i < probes.length; i += 1) {
-                const probe = probes[i];
-                const { element } = probe;
-
-                // The mutation observer already re-inserted and counted the
-                // element, or, once the marker styles are known to be
-                // applied, already re-inserted it without a hit. It must not
-                // be put back again unless another probe in this chunk
-                // depends on it.
-                if ((this.countedProbes.has(element)
-                    || (this.markerStylesApplied && this.probedElements.has(element)))
-                    && !ancestorElements.has(element)) {
-                    settledProbes.add(probe);
-                    continue;
-                }
-
-                // ExtendedCss already reported the hit and removed the
-                // element itself, so it must not be put back.
-                if (this.extendedCssRemovedElements.has(element)) {
-                    settledProbes.add(probe);
-                    continue;
-                }
-
-                // The page may re-attach the element (or move it into a
-                // detached container) while the probe is queued. Never move
-                // such an element: re-inserting it would tear it out of its
-                // container. A connected element can still be counted in
-                // place; a detached one cannot match any rule.
-                if (element.parentNode) {
-                    if (!element.isConnected) {
-                        settledProbes.add(probe);
-                        continue;
-                    }
-
-                    const attachedDescendants: Element[] = [];
-                    ElementUtils.appendChildren(element, attachedDescendants);
-
-                    elementsToCount.push(element);
-                    probeByElement.set(element, probe);
-                    for (let j = 0; j < attachedDescendants.length; j += 1) {
-                        elementsToCount.push(attachedDescendants[j]);
-                        probeByElement.set(attachedDescendants[j], probe);
-                    }
-                    continue;
-                }
-
-                const descendants: Element[] = [];
-                ElementUtils.appendChildren(element, descendants);
-
-                // Do not re-insert resource-bearing or custom element
-                // subtrees: it re-runs page side effects.
-                if (!isProbeRestorable(element, descendants)) {
-                    settledProbes.add(probe);
-                    continue;
-                }
-
-                const restoreTarget = CssHitsCounter.getProbeRestoreTarget(probe.target);
-                // Without a connected ancestor the probe cannot be measured
-                // in its original cascade context, so do not restore it in an
-                // unrelated position and do not burn its retry budget.
-                if (!restoreTarget) {
-                    settledProbes.add(probe);
-                    continue;
-                }
-
-                CssHitsCounter.insertProbe(
-                    element,
-                    restoreTarget,
-                    probe.previousSibling,
-                    probe.nextSibling,
-                );
-                restoredProbeElements.push(element);
-
-                elementsToCount.push(element);
-                probeByElement.set(element, probe);
-                for (let j = 0; j < descendants.length; j += 1) {
-                    elementsToCount.push(descendants[j]);
-                    probeByElement.set(descendants[j], probe);
-                }
-            }
-
-            result = this.countCssHitsForElements(elementsToCount, 0, null, countedElements);
-        } finally {
-            /**
-             * Don't remove child elements of probe elements
-             * https://github.com/AdguardTeam/AdguardBrowserExtension/issues/1096.
-             */
-            ElementUtils.removeElements(restoredProbeElements);
-            this.startObserver();
-        }
-
-        if (result.length > 0) {
-            this.onCssHitsFoundCallback(result);
-        }
-
-        // A matched element (the probe itself or one of its descendants)
-        // means the marker styles are applied, so the probe must not be
-        // retried. Each remaining probe has its own retry budget, so probes
-        // delivered while a retry is armed are not dropped with the batch
-        // they joined.
-        const probesWithHit = new Set<PendingProbe>();
-        countedElements.forEach((element) => {
-            const probe = probeByElement.get(element);
-            if (probe) {
-                probesWithHit.add(probe);
-            }
-        });
-
-        const retryProbes: PendingProbe[] = [];
-
-        for (let i = 0; i < probes.length; i += 1) {
-            const probe = probes[i];
-            if (settledProbes.has(probe) || probesWithHit.has(probe)) {
-                continue;
-            }
-
-            // The marker styles are already known to be applied: this probe
-            // did not match, and a retry would not change that.
-            if (this.markerStylesApplied) {
-                continue;
-            }
-
-            // The next chunk processes this probe again as an ancestor, so
-            // do not spend its retry budget on chunking.
-            if (remainingProbeSet.has(probe)) {
-                continue;
-            }
-
-            const attempts = (this.pendingProbeAttempts.get(probe) ?? 0) + 1;
-            this.pendingProbeAttempts.set(probe, attempts);
-
-            if (attempts < CssHitsCounter.PENDING_PROBES_MAX_ATTEMPTS) {
-                retryProbes.push(probe);
-            }
-        }
-
-        // A retrying probe still needs its ancestor to restore the original
-        // parent. Keep that ancestor queued even when its own retry budget is
-        // exhausted; otherwise the retrying probe would be measured with a
-        // detached target.
-        if (!this.markerStylesApplied
-            && (retryProbes.length > 0 || remainingProbes.length > 0)) {
-            const neededAncestorElements = new Set<Element>();
-            const collectAncestors = (probe: PendingProbe): void => {
-                let node: Node | null = probe.target;
-                while (node) {
-                    if (node instanceof Element) {
-                        neededAncestorElements.add(node);
-                    }
-                    node = node.parentNode;
-                }
-            };
-
-            retryProbes.forEach(collectAncestors);
-            remainingProbes.forEach(collectAncestors);
-
-            const retryProbeSet = new Set(retryProbes);
-            for (let i = 0; i < probes.length; i += 1) {
-                const probe = probes[i];
-                if (settledProbes.has(probe)
-                    || probesWithHit.has(probe)
-                    || retryProbeSet.has(probe)
-                    || remainingProbeSet.has(probe)) {
-                    continue;
-                }
-
-                if (neededAncestorElements.has(probe.element)) {
-                    retryProbes.push(probe);
-                    retryProbeSet.add(probe);
-                }
-            }
-        }
-
-        // Retried probes are processed before the next chunk, so their retry
-        // delay is not stretched by a large queue.
-        const queuedProbes = remainingProbes.length > 0
-            ? [...retryProbes, ...remainingProbes]
-            : retryProbes;
-
-        // A probe can appear in several dependent chunks as an ancestor; the
-        // next pass re-splits the group, so keep a single queue entry.
-        const uniqueQueuedProbes = [...new Set(queuedProbes)];
-
-        if (uniqueQueuedProbes.length === 0 || this.stopped) {
-            return;
-        }
-
-        this.pendingProbes = uniqueQueuedProbes;
-
-        // Only the retried probes need to wait for the marker styles; the
-        // next chunk of fresh probes can be processed right away.
-        const delay = retryProbes.length > 0 || remainingProbes.length === 0
-            ? CssHitsCounter.PENDING_PROBES_RETRY_DELAY_MS
-            : CssHitsCounter.COUNT_CSS_HITS_BATCH_DELAY;
-
-        this.pendingProbesTimeoutId = window.setTimeout(() => {
-            this.pendingProbesTimeoutId = null;
-            this.countPendingProbes();
-        }, delay);
-    }
-
-    /**
      * Starts mutation observer.
      */
     private startObserver(): void {
         if (this.observer && !this.stopped) {
             // TODO: Check, maybe we should observer for 'characterData' and
             // 'characterDataOldValue' like it was in the old extension code
-            this.observer.observe(document.documentElement || document, {
+            this.observer.observe(document.documentElement, {
                 childList: true,
                 subtree: true,
                 attributes: true,
             });
         }
-    }
-
-    /**
-     * Returns the node where a detached probe can be temporarily restored
-     * before `getComputedStyle` is called.
-     *
-     * The probe must be measured in its original cascade context: restoring it
-     * in a different tree position could report a hit for a rule that does not
-     * actually match the element, or miss a context-dependent rule. Therefore
-     * the original mutation target is used only if it is still a connected
-     * element. `isConnected` is inherited, so a detached target has no
-     * connected ancestor either.
-     *
-     * @param target Original mutation target.
-     *
-     * @returns The target if it is a connected element, otherwise `null`.
-     */
-    private static getProbeRestoreTarget(target: Node): Node | null {
-        return target instanceof Element && target.isConnected ? target : null;
-    }
-
-    /**
-     * Temporarily restores a detached probe to the document at its original
-     * position, when possible.
-     *
-     * @param element Detached probe element.
-     * @param target Node to append the probe to.
-     * @param previousSibling Sibling preceding the probe at the moment of the mutation.
-     * @param nextSibling Sibling following the probe at the moment of the mutation.
-     */
-    private static insertProbe(
-        element: Element,
-        target: Node,
-        previousSibling: Node | null,
-        nextSibling: Node | null,
-    ): void {
-        if (nextSibling && nextSibling.parentNode === target) {
-            target.insertBefore(element, nextSibling);
-            return;
-        }
-
-        if (previousSibling && previousSibling.parentNode === target) {
-            target.insertBefore(element, previousSibling.nextSibling);
-            return;
-        }
-
-        target.appendChild(element);
     }
 
     /**
@@ -1323,9 +800,95 @@ export class CssHitsCounter {
             }
             return ElementUtils.parseInfo(value, CssHitsCounter.MARKER_PREFIX);
         } catch {
-            // Malformed marker values (e.g. broken percent-encoding) or
-            // elements that cannot be measured should not break counting.
+            // The marker value is page-controlled, so a malformed one, e.g.
+            // `adguard%ZZ`, throws `URIError` in `decodeURIComponent`, and an
+            // element may not be measurable at all. Neither must break
+            // counting: a throw here aborts cosmetic application too.
             return null;
         }
+    }
+
+    /**
+     * Checks if tag is ignored for both counting paths.
+     *
+     * @param nodeTag Tag name to check.
+     *
+     * @returns True if tag is ignored.
+     */
+    private static isIgnoredNodeTag(nodeTag: string): boolean {
+        const ignoredTags = ['script'];
+        return ignoredTags.includes(nodeTag.toLowerCase());
+    }
+
+    /**
+     * Checks whether re-inserting a probe with the given tag changes the page
+     * or re-runs its side effects.
+     *
+     * Baits are hidden content elements, usually `div`/`span`. Re-inserting a
+     * resource-bearing or structural tag re-issues network requests, reloads a
+     * frame, re-applies styles or fires custom element callbacks. A form
+     * control changes the page state: a selected `option` put back into its
+     * single-select unselects the current option, a checked radio unchecks the
+     * radio selected in its group
+     * (https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684).
+     *
+     * @param nodeTag Tag name to check.
+     *
+     * @returns True if the tag must never be re-inserted.
+     */
+    private static isIgnoredProbeTag(nodeTag: string): boolean {
+        const normalizedTagName = nodeTag.toLowerCase();
+
+        return IGNORED_PROBE_TAGS.includes(normalizedTagName)
+            // Custom elements run their callbacks on re-insertion.
+            || normalizedTagName.includes('-');
+    }
+
+    /**
+     * Checks whether a tag inside a probe's subtree makes the whole subtree
+     * non-restorable.
+     *
+     * The list is narrower than {@link isIgnoredProbeTag}: an already executed
+     * `<script>` does not run again, so baits with script children stay
+     * restorable.
+     *
+     * @param nodeTag Tag name to check.
+     *
+     * @returns True if the tag makes the subtree non-restorable.
+     */
+    private static isRestrictedSubtreeTag(nodeTag: string): boolean {
+        const normalizedTagName = nodeTag.toLowerCase();
+
+        return RESTRICTED_PROBE_SUBTREE_TAGS.includes(normalizedTagName)
+            // Custom elements inside the subtree run their callbacks too.
+            || normalizedTagName.includes('-');
+    }
+
+    /**
+     * Checks whether a detached element can be safely re-inserted into the
+     * page to read its computed style.
+     *
+     * The check covers the element itself and its whole subtree: re-inserting
+     * a `div` that contains an `iframe` reloads the frame, and a custom element
+     * inside runs its callbacks, even though the root tag looks safe.
+     *
+     * @param element Detached element to check.
+     * @param descendants Descendants of the element already collected by the
+     * caller.
+     *
+     * @returns True if the element can be re-inserted.
+     */
+    private static isProbeRestorable(element: Element, descendants: Element[]): boolean {
+        if (CssHitsCounter.isIgnoredProbeTag(element.tagName)) {
+            return false;
+        }
+
+        for (let i = 0; i < descendants.length; i += 1) {
+            if (CssHitsCounter.isRestrictedSubtreeTag(descendants[i].tagName)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
