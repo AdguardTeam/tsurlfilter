@@ -186,12 +186,28 @@ for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
         fail(`Could not query PR state at ${prUrl} (HTTP ${status})${exhaustion}`);
     }
 
+    // The body read stays inside the retry loop: a connection that drops or
+    // stalls after the headers rejects response.json() the same way a failed
+    // fetch does (the 8s timeout signal aborts the body read too), so the
+    // first attempt must not be fatal for that. A complete but malformed JSON
+    // body is not transient — a SyntaxError fails fast.
     try {
         state = (await response.json()).state;
+        break;
     } catch (error) {
-        fail(`Could not query PR state at ${prUrl}: ${error?.message || error}`);
+        const message = `Could not query PR state at ${prUrl}: ${error?.message || error}`;
+        if (!isTransientError(error) || attempt === MAX_ATTEMPTS) {
+            fail(`${message}, attempt ${attempt}/${MAX_ATTEMPTS}`);
+        }
+        console.log(`::warning::${message}, attempt ${attempt}/${MAX_ATTEMPTS}; retrying in ${backoffDelay(attempt)}ms`);
+        // Consume the abandoned body, or undici keeps the connection out of
+        // the pool until GC and every retry opens a fresh socket. The stream
+        // may already be errored — that is the failure just caught — so a
+        // cancel rejection is swallowed.
+        await response.body?.cancel().catch(() => {});
+        await sleep(backoffDelay(attempt));
+        continue;
     }
-    break;
 }
 
 /**

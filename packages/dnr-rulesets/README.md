@@ -450,8 +450,10 @@ The file `tasks/validator-data.json` serves two purposes:
    for stable branches and in the DevEx-bridge dev-pack stage), only filter IDs
    listed in this file are downloaded.
    This prevents newly added filters in the FiltersRegistry from leaking into
-   older stable builds, and keeps the PR dev pack deterministic instead of
-   following the live registry.
+   older stable builds, and pins the PR dev pack's filter **membership** to
+   the snapshot, so the set of filters cannot change mid-run. The rule
+   **contents** are still fetched from the live FiltersRegistry at build
+   time — only the ID list is pinned, not the data.
 
 ### When to update
 

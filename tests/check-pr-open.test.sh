@@ -17,7 +17,8 @@ GITHUB_OUTPUT_FILE="${TEMP_DIR}/github_output"
 : > "${REPLY_FILE}"
 
 # Fake GitHub API: `ok <state>` replies 200 {"state": ...}; `status <code>`
-# replies that status (a 200 with a non-JSON body exercises the parse failure).
+# replies that status (a 200 with a non-JSON body exercises the parse failure;
+# a 200 whose body dies mid-stream exercises the body-read retry).
 # The reply file is a queue, one line per request: the first request consumes
 # the first line and later requests repeat the last consumed line, so a
 # single-line reply stays sticky while `status 503` followed by `ok open`
@@ -51,6 +52,14 @@ const server = http.createServer((req, res) => {
             'retry-after': '1',
         });
         res.end('{"message":"rate limit exceeded"}');
+        return;
+    }
+    if (line === 'bodydrop') {
+        // 200 + headers, then the socket dies mid-body: the fetch itself
+        // succeeds but response.json() rejects — the body-read retry path.
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.write('{"state":"op');
+        res.socket.destroy();
         return;
     }
     const code = Number(line.replace('status ', ''));
@@ -216,6 +225,15 @@ fi
 expect_output_contains 'attempt 3/3' 'dropped socket exhausts retries'
 expect_output_contains 'retrying in 1ms' 'dropped socket retry visibility'
 
+# A 200 whose body dies mid-stream is transient too: the fetch succeeds but
+# response.json() rejects with the undici "terminated" error (the body read is
+# covered by the same retry as the fetch, AG-63600 review). The retry then
+# reads a good reply, so the gate still passes.
+set_reply $'bodydrop\nok open'
+run_case 'body drop then open' 0 'open=true' "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
+expect_output_contains 'retrying' 'body drop retry visibility'
+
+# A complete but malformed JSON body is not transient: fail fast, no retry.
 set_reply 'status 200'
 run_case 'non-json 200'  1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
 expect_output_missing 'retrying' 'non-json 200 fail-fast'
