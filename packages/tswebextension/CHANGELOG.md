@@ -11,18 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-### Deprecated
-
-### Removed
-
-### Fixed
-
-### Security
-
-## [7.0.2] - 2026-12-09
-
-### Changed
-
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 - The filtering log no longer records CSS hits for elements that a page adds
@@ -32,88 +20,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   adds and removes, at any moment, because putting one back into the page
   changes the page state.
 
+### Deprecated
+
+### Removed
+
 ### Fixed
 
-- `$path` and `$url` values with an escaped closing slash, e.g.
-  `[$path=/a\/]example.com##.foo`, are no longer regexps and now match their
-  literal text instead of compiling to an invalid regexp and never matching
-  (via [@adguard/tsurlfilter]). For `http` and `https` URLs, the URL parser
-  keeps a backslash only in the query or fragment, so the example matches
-  `https://example.com/?q=/a\/`, not a page path.
-- Rules whose `$domain` or `$denyallow` value has an unclosed regexp
-  literal followed by another list item, e.g.
-  `$domain=~/a\/|example.org` and `$domain=~/|example.org`, are now
-  rejected by the list parser with
-  `Unclosed regexp literal, no closing delimiter found` (via
-  [@adguard/tsurlfilter]). Previously the parser kept the rest of the list
-  in one value that could not match a host, so a negated value turned the
-  rule on for every site.
-- Bare `$removeparam` rules no longer duplicate the hash fragment when a
-  History API URL has no query string but its fragment contains `?`, e.g.
-  `/page#route?x=1` now stays unchanged instead of becoming
-  `/page#route#route?x=1`.
-- uBO→ADG conversion of HTML filtering `:has-text()` and `:contains()` now
-  unquotes the argument and matches it case-insensitively, e.g.
-  `##^script:has-text("admc")` becomes `$$script:contains(/admc/i)` (via
-  [@adguard/tsurlfilter]). The case-insensitive match folds ASCII case only.
-  Chained text constraints of one element selector are merged into a single
-  `:contains()` regexp, because CoreLibs rejects an element selector with more
-  than one regexp `:contains()`. A plain text stays case-insensitive in a
-  merged chain. The merged regexp keeps the `i` flag unless a constraint in the
-  chain needs a case-sensitive match. In such a mixed chain, a
-  case-insensitive regexp becomes case-sensitive, because the merged regexp has
-  a single flag set.
-- A single trailing `$domain` or `$denyallow` value that starts with a
-  slash but is not a regexp literal is now rejected with
-  `Invalid regular expression as domain pattern`, e.g. `$domain=//` or
-  `$domain=/a/x` (via [@adguard/tsurlfilter]). Before, the bare delimiters
-  `/` and `//` compiled to an empty regexp that matched every domain, and
-  a slash-leading value without a closing slash became a plain domain that
-  never matched a host, so a negated value left an empty restriction and
-  the rule applied on every site. `$domain=/a\/` was already rejected
-  because its pattern did not compile.
-- In MV3, a `$domain` value with a wildcard that does not end it, e.g.
-  `$domain=~*.example.com`, is now a conversion error instead of a dropped
-  domain condition, and a `$denyallow` value with a wildcard, e.g.
-  `$denyallow=example.*`, is now a conversion error instead of a wildcard
-  expansion (via [@adguard/dnr-converter]).
-- In MV3, a `$to` value that DNR cannot represent no longer changes which
-  requests the rule matches: `$to=/foo/`, `$to=foo*`, `$to=~/foo/` and
-  `$to=example.com|/foo/` are now conversion errors. A permitted bare `*`
-  still means "no restriction". A negated bare `*` is still dropped, so
-  such a rule can apply where MV2 does not (via [@adguard/dnr-converter]).
-- In MV3, a negated `$to` list now overrides the permitted one, as in MV2:
-  `$to=example.com|~evil.com` applies to every domain except `evil.com`
-  instead of only `example.com` (via [@adguard/dnr-converter]).
-- In MV3, a `$domain`, `$to` or `$denyallow` value with an invalid regexp,
-  e.g. `$domain=~/a\/` or `$domain=~/a[/`, is now a conversion error instead
-  of producing a rule with a wrong domain condition, e.g. one that applies on
-  every site (via [@adguard/dnr-converter]).
-- A rule pattern with an escaped closing slash, e.g. `/a\/$script`, is now a
-  basic MV3 rule instead of an unsupported regexp (via
-  [@adguard/dnr-converter]).
-- Path-relative URLs passed to `history.pushState()` and
-  `history.replaceState()` are now resolved against the base URI from
-  before the navigation, so `$removeparam` rules remove tracking
-  parameters synchronously instead of leaving them in the address bar.
-- A document-wide allowlist, e.g. `@@||example.org^$document`, now also stops
-  the `$removeparam` rules it outranks, so tracking parameters stay in the URL
-  of an allowlisted page instead of being removed (via
-  [@adguard/tsurlfilter]). A `$removeparam` rule with `$important` still
-  applies.
-- Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
-  value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
-  and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
-  (via [@adguard/tsurlfilter]).
-- In MV2, a document-wide allowlist, e.g. `@@||example.org^$document`, now also
-  keeps the `$removeheader` rules it outranks from removing headers for
-  requests on the allowlisted page (via [@adguard/tsurlfilter]). A
-  `$removeheader` rule with `$important` still applies.
 - CSS hit statistics no longer change the selected value of a `<select>` when a
   page rebuilds its options [AdguardBrowserExtension#3684].
 
+### Security
+
 [AdguardBrowserExtension#3684]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684
-[7.0.2]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tswebextension-v7.0.2
 
 ## [7.0.1] - 2026-11-17
 

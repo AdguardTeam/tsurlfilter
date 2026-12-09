@@ -148,37 +148,6 @@ describe('RemoveHeadersService', () => {
         );
     });
 
-    it('applies important rules for response headers under a document-wide allowlist', () => {
-        const ordinaryHeader = {
-            name: 'ordinary_header',
-            value: 'ordinary_header_value',
-        };
-        const ordinaryRule = createNetworkRule('||example.org^$removeheader=ordinary_header', 0);
-        const importantRule = createNetworkRule(
-            '||example.org^$important,removeheader=resp_header_name',
-            0,
-        );
-        context.responseHeaders?.push(ordinaryHeader);
-        context.matchingResult = new MatchingResult([
-            createNetworkRule('@@||example.org^$document', 0),
-            ordinaryRule,
-            importantRule,
-        ], null);
-
-        const headersModified = runOnHeadersReceived();
-
-        expect(headersModified).toBeTruthy();
-        expect(context.responseHeaders).not.toContainEqual(responseHeader);
-        expect(context.responseHeaders).toContainEqual(ordinaryHeader);
-        expect(mockFilteringLog.publishEvent).toHaveBeenCalledTimes(1);
-        expect(mockFilteringLog.publishEvent).toHaveBeenCalledWith(
-            expect.objectContaining({
-                type: FilteringEventType.RemoveHeader,
-                data: expect.objectContaining(getNetworkRuleFields(importantRule)),
-            }),
-        );
-    });
-
     describe('allowlisting logic', () => {
         // Request headers cases
         it('Req: allowlists rules to prevent headers modifications', () => {

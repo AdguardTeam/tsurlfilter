@@ -23,7 +23,6 @@ import {
 import { SourceMap } from '../../../src/ruleset/source-map';
 import { expectMetadataValuesWithinBound } from '../../mocks/metadata-rule';
 import { createRuleMock } from '../../mocks/rule';
-import { loggerMocks } from '../../setup';
 
 /**
  * Creates a test IFilter from an array of rule strings.
@@ -503,31 +502,6 @@ describe('Ruleset', () => {
 
             expect(rules).toHaveLength(0);
         });
-
-        it('reads back a rule with a domain value that the current parser rejects', () => {
-            // A ruleset built by an older converter may contain such a rule.
-            // Only its text and domains are needed to match `$badfilter`.
-            const sourceRule = '||example.org^$domain=example.com|*.example.com';
-
-            const rules = RulesetWithSourceMap.getRuleBySourceRule({
-                sourceRule,
-                filterId: 1,
-            });
-
-            expect(rules).toHaveLength(1);
-            expect(rules[0].originalText).toBe(sourceRule);
-            expect(rules[0].permittedDomains).toEqual(['example.com', '*.example.com']);
-        });
-
-        it('lets a $badfilter rule cancel a rule that the current parser rejects', () => {
-            const [badfilterRule] = Rule.createFromText(1, 0, '||example.org^$badfilter');
-            const [targetRule] = RulesetWithSourceMap.getRuleBySourceRule({
-                sourceRule: '||example.org^$domain=example.com|*.example.com',
-                filterId: 2,
-            });
-
-            expect(badfilterRule.negatesBadfilter(targetRule)).toBe(true);
-        });
     });
 
     describe('deserialize', () => {
@@ -797,71 +771,6 @@ describe('Ruleset', () => {
             expect(actual.getRulesHashMap().serialize()).toBe(expected.getRulesHashMap().serialize());
             expect(await actual.getDeclarativeRules()).toStrictEqual(await expected.getDeclarativeRules());
             expect(await actual.serializeCompact([], false)).toBe(await expected.serializeCompact([], false));
-        });
-
-        /**
-         * Reads back a serialized ruleset with extra raw `$badfilter` rules,
-         * as a ruleset built by an older converter may contain.
-         *
-         * @param extraBadFilterRules Raw `$badfilter` rules to append.
-         *
-         * @returns Restored ruleset.
-         */
-        const restoreWithBadFilterRules = async (
-            extraBadFilterRules: string[],
-        ): Promise<RulesetWithSourceMap> => {
-            const staleContent = [
-                '||example.com^$document',
-                '@@||evil.com^$badfilter',
-                '@@||other.com^$badfilter',
-            ];
-            const filter = createFilter(staleContent);
-            const ruleset = await createRuleset(staleContent);
-            const compactOutput = await ruleset.serializeCompact([], false);
-            const { metadata, lazyMetadata, declarativeRules } = parseCompactRuleset(
-                'rulesetId',
-                JSON.parse(compactOutput),
-            );
-
-            const deserialized = await RulesetWithSourceMap.deserialize(
-                'rulesetId',
-                JSON.stringify(metadata),
-                async () => JSON.stringify(lazyMetadata),
-                async () => JSON.stringify(declarativeRules),
-                [filter],
-            );
-            deserialized.data.badFilterRulesRaw.push(...extraBadFilterRules);
-
-            return RulesetWithSourceMap.fromDeserialized(deserialized, 3);
-        };
-
-        it('keeps a $badfilter rule with a stale domain value', async () => {
-            // A ruleset built by an older converter may contain a value that
-            // the current parser rejects, e.g. a wildcard DNR cannot represent.
-            // The rule is only used to match text, so it stays enabled.
-            const actual = await restoreWithBadFilterRules([
-                '@@||evil.com^$badfilter,domain=*.example.com',
-            ]);
-
-            expect(actual.getBadFilterRules().map((r) => r.originalText)).toEqual([
-                '@@||evil.com^$badfilter',
-                '@@||other.com^$badfilter',
-                '@@||evil.com^$badfilter,domain=*.example.com',
-            ]);
-        });
-
-        it('skips a $badfilter rule that cannot be parsed and logs the ruleset id', async () => {
-            const actual = await restoreWithBadFilterRules([
-                '@@||evil.com^$badfilter,denyallow=~example.com',
-            ]);
-
-            expect(actual.getBadFilterRules().map((r) => r.originalText)).toEqual([
-                '@@||evil.com^$badfilter',
-                '@@||other.com^$badfilter',
-            ]);
-            expect(loggerMocks.warn).toHaveBeenCalledWith(
-                expect.stringContaining('ruleset "rulesetId"'),
-            );
         });
     });
 
