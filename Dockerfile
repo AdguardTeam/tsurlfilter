@@ -624,11 +624,13 @@ COPY --from=build-dnr-rulesets /out/ /
 # failures in the audit window (AG-63600). DNR_RULESETS_CI_TEST=true downgrades
 # the ruleset-ID drift check to a visible "[WARNING] ..." log line: the dev
 # tarball is only a CI input for the browser-extension dev builds, and a
-# current validator-data.json lands separately on master. The metadata-key
-# drift check is NOT downgraded (validate.ts throws unconditionally there), so
-# an upstream metadata-key change still fails this stage — a rare event, and
-# the honest trade-off. The release stage above keeps the strict unpinned
-# validate.
+# current validator-data.json lands separately on master. When ID drift hits
+# that path, validate.ts returns early — so the metadata-key comparison is
+# skipped for that browser too, and an upstream metadata-key change ships in
+# the dev tarball unvalidated. Accepted for dev artifacts (metadata keys drift
+# rarely, and the release path stays strict); a real metadata-key incident is
+# caught by the next release build. The release stage above keeps the strict
+# unpinned validate.
 FROM built-tsurlfilter AS build-dev-dnr-rulesets
 
 COPY packages/dnr-rulesets/ ./packages/dnr-rulesets/

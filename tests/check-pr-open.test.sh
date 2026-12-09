@@ -65,6 +65,7 @@ MJS
 
 env REPLY_FILE="${REPLY_FILE}" PORT_FILE="${PORT_FILE}" node "${TEMP_DIR}/api-server.mjs" &
 SERVER_PID=$!
+DROP_SERVER_PID=''
 trap 'rm -rf "${TEMP_DIR}"; kill "${SERVER_PID}" "${DROP_SERVER_PID}" 2>/dev/null || true' EXIT
 
 # Wait for the server to report its port.
@@ -185,17 +186,23 @@ server.listen(0, '127.0.0.1', () => {
 process.on('SIGTERM', () => server.close(() => process.exit(0)));
 MJS
 
-env PORT_FILE="${PORT_FILE}" node "${TEMP_DIR}/drop-server.mjs" &
+# A separate port file, and a hard failure when the server never reports one:
+# reusing the API server's file (or an empty port) would point the request at
+# the wrong endpoint or at port 80, and the case would pass without ever
+# exercising the UND_ERR_SOCKET retry path.
+DROP_PORT_FILE="${TEMP_DIR}/drop-port"
+env PORT_FILE="${DROP_PORT_FILE}" node "${TEMP_DIR}/drop-server.mjs" &
 DROP_SERVER_PID=$!
-# The API server wrote its port into the same file at startup; clear it so the
-# wait below sees only the drop server's fresh port.
-: > "${PORT_FILE}"
 i=0
-while [[ ! -s "${PORT_FILE}" && "${i}" -lt 50 ]]; do
+while [[ ! -s "${DROP_PORT_FILE}" && "${i}" -lt 50 ]]; do
     sleep 0.1
     i=$((i + 1))
 done
-DROP_PORT="$(cat "${PORT_FILE}")"
+if [[ ! -s "${DROP_PORT_FILE}" ]]; then
+    echo 'FAIL dropped socket: drop server did not report a port' >&2
+    exit 1
+fi
+DROP_PORT="$(cat "${DROP_PORT_FILE}")"
 set +e
 OUTPUT="$(env GITHUB_OUTPUT="${GITHUB_OUTPUT_FILE}" CHECK_PR_OPEN_RETRY_BASE_DELAY_MS=1 CHECK_PR_OPEN_REQUEST_TIMEOUT_MS=500 \
     node "${SCRIPT}" "http://127.0.0.1:${DROP_PORT}/repos/owner/repo/pulls/42" "${TOKEN}" "${OUTPUT_FILE}" 2>&1)"
