@@ -1556,9 +1556,6 @@ example 2
     },
     "condition": {
       "urlFilter": "/ads",
-      "requestDomains": [
-        "evil.com"
-      ],
       "excludedRequestDomains": [
         "not.evil.com"
       ]
