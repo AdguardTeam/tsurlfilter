@@ -12,7 +12,7 @@ name: DevEx bridge
 # dist-tag moves when another PR publishes. The consumer-side pinning tool (in
 # the browser-extension repo, tools/ci/use-dev-builds.ts) selects the HIGHEST
 # run number visible across all six packages and requires the complete set for
-# that exact run, so a partially published matrix fails loudly instead of
+# that exact run, so a partially published set fails loudly instead of
 # falling back to an older run or mixing builds from different runs.
 #
 # Cleanup is the registry's job, not CI's: `npm-internal-dev` carries an AK
@@ -24,28 +24,34 @@ name: DevEx bridge
 # republish them.
 # The extension-side PR is deliberately created by the developer, not by CI.
 #
+# Jobs (the "<=4" convention counts everything except notify-failure): changes
+# -> pack -> publish -> comment. AG-63601 collapsed the six-way pack and publish
+# matrices into ONE job each: a single pack builds the dependency chain once and
+# packs all six tarballs, then a single publish uploads all six and fails fast on
+# the first bad entry. The set is still indivisible: the next push republishes
+# all six under a new run number if any entry fails. Baseline before AG-63601
+# was 14 jobs (1 changes + 6 pack + 6 publish + 1 comment).
+#
 # Trust boundary (read before enabling): `pull_request` executes this workflow
 # from the PR's merge commit, and GitHub provisions org secrets to same-repo PR
-# runs — so the ARTIFACT_KEEPER_API_KEY reaches code (inline node/bash in this
-# file and the reviewed scripts/ci/check-pr-open.mjs / verify-tarball.sh
-# helpers) that any same-repo member who can push here controls. The publish
-# step re-validates the tarball's embedded package name against
-# `@adguard/<matrix.package>` immediately before publishing, so a tampered
-# manifest cannot publish under a different AK package identity with the org
-# credential. Fork PRs get no secrets and the secret-touching jobs are
-# additionally gated to same-repo PRs, but that does not protect against a
-# same-repo insider. This matches the org model used by build.yml: the repo
-# MUST require approval for fork / outside-collaborator PR runs, and
-# .github/CODEOWNERS requires Extensions team review of this workflow
-# and the shared scripts. The jobs
-# touching the secret run npm CLI calls / inline node / the small reviewed
-# helper scripts; they never build or execute PR package code.
+# runs. `pack` runs PR code (Docker build) but carries NO secret. Only `publish`
+# receives ARTIFACT_KEEPER_API_KEY, and it never checks out or executes PR
+# package code: it downloads the artifact produced by `pack`, validates the
+# filenames and the embedded manifests (name + the `-dev.pr<N>.<run>` suffix) with
+# reviewed helpers (scripts/ci/check-pr-open.mjs and the npm CLI), and publishes.
+# A tampered manifest therefore cannot publish under a different AK package
+# identity, and a secret cannot be exfiltrated by the build. Fork PRs get no
+# secrets and the secret-touching jobs are additionally gated to same-repo PRs,
+# but that does not protect against a same-repo insider. This matches the org
+# model used by build.yml: the repo MUST require approval for fork /
+# outside-collaborator PR runs, and .github/CODEOWNERS requires Extensions team
+# review of this workflow and the shared scripts.
 #
-# Load note: `pack` caps its Docker build matrix at max-parallel 4; build.yml's
-# `test` matrix runs 4 concurrent builds against the same shared BuildKit
-# builder. The per-workflow cap does NOT cap the combined load (~8 during a
-# synchronize). Built deliberately to keep both CIs snappy; the shared builder
-# back-pressure absorbs short spikes.
+# Load note: `pack` is now a single Docker build that builds the chain once and
+# packs all six packages, instead of a six-way matrix. Combined with build.yml's
+# four-build `test` matrix on the same shared BuildKit builder, a synchronize
+# drops from ~8 concurrent builds to ~5. Built deliberately to keep both CIs
+# snappy; the shared builder back-pressure absorbs short spikes.
 
 on:
   pull_request:
@@ -65,13 +71,19 @@ env:
   # indivisible set: cross-package workspace:^ deps are rewritten to the
   # stamped dev versions at pack time, so all six must exist with the SAME
   # suffix for the set to resolve. The single machine-readable source of truth
-  # is scripts/ci/bridged-packages.json; BRIDGED_PACKAGES (shell loops) and the
-  # pack/publish matrices below mirror it and are guarded against drift by
-  # scripts/ci/check-package-lists.mjs (matrices cannot be derived from a file
-  # — the `env` context is unavailable at matrix-parse time — so the guard
-  # keeps the copies honest).
+  # is scripts/ci/bridged-packages.json; BRIDGED_PACKAGES (pack/publish shell
+  # loops and the comment job's --with flags) mirrors it, and the Docker pack
+  # stage reads the JSON directly. scripts/ci/check-package-lists.mjs guards
+  # the copies against drift.
   BRIDGED_PACKAGES: 'dnr-converter css-tokenizer agtree tsurlfilter dnr-rulesets tswebextension'
   AK_REGISTRY: ${{ vars.ARTIFACT_KEEPER_URL }}/npm/npm-internal-dev
+  # ONE definition for the whole workflow. set-dev-version reads it through
+  # `env`, shell steps read it as $VERSION_SUFFIX, and pack and publish share
+  # the exact same value — no per-job GITHUB_ENV/GITHUB_OUTPUT plumbing.
+  # The run number is the ordering key: AK versions are immutable, so every run
+  # publishes a fresh set and the consumer pins the highest run. The guard
+  # (check-package-lists.mjs) requires exactly this single assignment.
+  VERSION_SUFFIX: pr${{ github.event.pull_request.number }}.${{ github.run_number }}
 
 jobs:
   changes:
@@ -109,18 +121,11 @@ jobs:
           ROOT_AFFECTED: ${{ steps.affected.outputs.root-affected }}
 
   pack:
-    name: Pack ${{ matrix.package }}
+    name: Pack bridged packages
     needs: changes
     if: >-
       needs.changes.outputs.bridge-needed == 'true' &&
       github.event.pull_request.head.repo.full_name == github.repository
-    strategy:
-      fail-fast: false
-      # Cap concurrent Docker builds: the shared remote BuildKit builder OOMs /
-      # drops connections under heavy parallelism (same rationale as build.yml).
-      max-parallel: 4
-      matrix:
-        package: [dnr-converter, css-tokenizer, agtree, tsurlfilter, dnr-rulesets, tswebextension]
     runs-on: team-extensions
     timeout-minutes: 30
     permissions:
@@ -129,30 +134,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Compute dev version suffix (run-scoped)
-        id: suffix
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          RUN_NUMBER: ${{ github.run_number }}
-        run: |
-          # The suffix is written to BOTH stores because they serve different
-          # consumers:
-          #   - GITHUB_ENV  -> visible as $VERSION_SUFFIX in the SHELL of later
-          #     `run:` steps (verify-tarball, ensure-suffix, etc.).
-          #   - GITHUB_OUTPUT -> visible as steps.suffix.outputs.VERSION_SUFFIX
-          #     in `with:` / `env:` EXPRESSION contexts (set-dev-version input).
-          #     Variables written to GITHUB_ENV are NOT part of the env expression
-          #     context, so the expression-consumers MUST read the output, not
-          #     `env.VERSION_SUFFIX`.
-          SUFFIX="pr${PR_NUMBER}.${RUN_NUMBER}"
-          echo "VERSION_SUFFIX=${SUFFIX}" >> "${GITHUB_ENV}"
-          echo "VERSION_SUFFIX=${SUFFIX}" >> "${GITHUB_OUTPUT}"
-
       - name: Inject development package versions
         uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/set-dev-version@master
         with:
           package-globs: packages/*/package.json
-          version-suffix: ${{ steps.suffix.outputs.VERSION_SUFFIX }}
+          version-suffix: ${{ env.VERSION_SUFFIX }}
 
       # TODO: once ext-shared-actions#15 lands on master and this workflow runs
       # against it, set-dev-version@master stamps <next-patch>-dev.pr<N>.<run_number>
@@ -160,7 +146,7 @@ jobs:
       # merges, the action cannot append the suffix, so this step is
       # load-bearing: without it every `-dev.pr<N>.<run_number>` would actually be
       # plain `-dev`. A wrong suffix (e.g. an empty VERSION_SUFFIX) is caught by
-      # the "Verify tarball contents" step below. The rewrite preserves the
+      # the "Verify packed output" step below. The rewrite preserves the
       # manifest's original indentation and line endings.
       - name: Ensure PR dev-version suffix
         shell: bash
@@ -228,84 +214,48 @@ jobs:
           }
           NODE
 
-      - name: Build package tarball
+      # ONE build: the Dockerfile's build-bridge-packages stage builds the
+      # dependency chain once (the built-tswebextension ancestry plus
+      # dnr-rulesets) and packs all six tarballs. This replaces the six-way
+      # build-<pkg>-output matrix.
+      - name: Build and pack the bridged set
         uses: ./.github/actions/docker-build
         with:
-          target: build-${{ matrix.package }}-output
+          target: build-bridge-packages-output
           dest: build-output
 
-      # Same contract as _publish-release-monorepo.yml (scripts/ci/verify-tarball.sh)
-      # plus a NAME check: the publish step derives the destination package from
-      # the PR-built tarball, so the embedded name must equal the expected AK
-      # identity while the build is still unprivileged. A missing or mismatched
-      # tarball must fail here, not at publish time. The script uses
-      # extraction-based checks (tar -xOf), NOT `tar -tzf | grep -q`: under
-      # set -o pipefail that pipeline is racy — grep -q exits on the first
-      # match, GNU tar dies of SIGPIPE ("tar: stdout: write error"), and pipefail
-      # propagates the producer's failure as a false "package.json missing" error.
-      # VERSION_SUFFIX is a job-level env var (exported by the compute step
-      # above), so it is a plain environment variable in the step shell; its
-      # value is built from the numeric PR number and the numeric run number
-      # only — no injection surface.
-      - name: Verify tarball contents
+      # The single validation point for the whole set (scripts/ci/
+      # verify-bridge-pack-output.mjs): each tarball's embedded name must be a
+      # bridged package, every version must end with this run's suffix, and the
+      # set must be exactly the six bridged packages with one shared suffix.
+      # It also writes build-output/versions/<package>.json for the comment job,
+      # preserving the flat { name, version } record shape. A missing or
+      # mismatched tarball fails here, while the build is still unprivileged.
+      # VERSION_SUFFIX comes from the workflow-level env: it is a plain
+      # environment variable in the step shell, built from the numeric PR number
+      # and the numeric run number only — no injection surface.
+      - name: Verify packed output
         shell: bash
-        env:
-          PACKAGE: ${{ matrix.package }}
-        run: |
-          set -euo pipefail
-          TGZ="build-output/artifacts/${PACKAGE}.tgz"
-          EXPECTED="$(node -p "require('./packages/${PACKAGE}/package.json').version")"
-          # verify-tarball.sh emits its ::error:: to stderr; GitHub renders step
-          # annotations from either stream, so no re-surface hop is needed.
-          bash scripts/ci/verify-tarball.sh "${TGZ}" "${EXPECTED}" "@adguard/${PACKAGE}"
-          PACKED_VERSION="$(tar -xOf "${TGZ}" package/package.json | node -e "let json = ''; process.stdin.on('data', (d) => json += d).on('end', () => process.stdout.write(JSON.parse(json).version))")"
-          case "${PACKED_VERSION}" in
-            *-dev.${VERSION_SUFFIX}) ;;
-            *) echo "::error::${TGZ} version ${PACKED_VERSION} does not end with -dev.${VERSION_SUFFIX}"; exit 1 ;;
-          esac
+        run: node scripts/ci/verify-bridge-pack-output.mjs build-output "${VERSION_SUFFIX}"
 
-      # Record the ACTUAL stamped version for the comment job. This is the
-      # single source of the dev-version map: no version arithmetic is
-      # duplicated anywhere in the workflow, so what gets advertised is exactly
-      # what was packed — it cannot drift from set-dev-version.
-      - name: Record packed version
-        shell: bash
-        env:
-          PACKAGE: ${{ matrix.package }}
-        run: |
-          set -euo pipefail
-          node -e "
-            const fs = require('node:fs');
-            const pkg = JSON.parse(fs.readFileSync(\`packages/\${process.env.PACKAGE}/package.json\`, 'utf8'));
-            fs.writeFileSync(\`\${process.env.PACKAGE}.json\`, JSON.stringify({ name: pkg.name, version: pkg.version }) + '\n');
-          "
-
-      - name: Upload version record
+      - name: Upload packed dev set
         uses: actions/upload-artifact@v7
         with:
-          name: devex-version-${{ matrix.package }}
-          path: ${{ matrix.package }}.json
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Upload dev package
-        uses: actions/upload-artifact@v7
-        with:
-          name: devex-${{ matrix.package }}
-          path: build-output/artifacts/${{ matrix.package }}.tgz
+          name: devex-bridge
+          # One directory: upload-artifact makes the artifact root this
+          # directory's contents, so `artifacts/` and `versions/` land at the
+          # root and the publish/comment jobs can read `artifacts/*.tgz` and
+          # `versions/*.json` after downloading into `.`.
+          path: build-output/
           if-no-files-found: error
           retention-days: 1
 
   publish:
-    name: Publish ${{ matrix.package }} to Artifact Keeper
+    name: Publish bridged set to Artifact Keeper
     needs: [changes, pack]
     if: >-
       needs.changes.outputs.bridge-needed == 'true' &&
       github.event.pull_request.head.repo.full_name == github.repository
-    strategy:
-      fail-fast: false
-      matrix:
-        package: [dnr-converter, css-tokenizer, agtree, tsurlfilter, dnr-rulesets, tswebextension]
     runs-on: team-extensions
     timeout-minutes: 10
     permissions:
@@ -314,25 +264,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-
-      - name: Compute dev version suffix (run-scoped)
-        id: suffix
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          RUN_NUMBER: ${{ github.run_number }}
-        run: |
-          # The suffix is written to BOTH stores because they serve different
-          # consumers:
-          #   - GITHUB_ENV  -> visible as $VERSION_SUFFIX in the SHELL of later
-          #     `run:` steps (verify-tarball, ensure-suffix, etc.).
-          #   - GITHUB_OUTPUT -> visible as steps.suffix.outputs.VERSION_SUFFIX
-          #     in `with:` / `env:` EXPRESSION contexts (set-dev-version input).
-          #     Variables written to GITHUB_ENV are NOT part of the env expression
-          #     context, so the expression-consumers MUST read the output, not
-          #     `env.VERSION_SUFFIX`.
-          SUFFIX="pr${PR_NUMBER}.${RUN_NUMBER}"
-          echo "VERSION_SUFFIX=${SUFFIX}" >> "${GITHUB_ENV}"
-          echo "VERSION_SUFFIX=${SUFFIX}" >> "${GITHUB_OUTPUT}"
 
       - name: Set up Node.js for AK registry access
         uses: actions/setup-node@v6
@@ -353,49 +284,75 @@ jobs:
           pr-url: ${{ github.event.pull_request.url }}
           github-token: ${{ github.token }}
 
-      - name: Download dev package
+      - name: Download packed dev set
         if: steps.pr-open.outputs.open == 'true'
         uses: actions/download-artifact@v8
         with:
-          name: devex-${{ matrix.package }}
+          name: devex-bridge
           path: .
 
       # Run numbers change on every workflow run, so npm publish normally
       # succeeds; a 409 only means this exact version (this exact run) was
       # already published by a re-run of the same workflow run — treat that as
       # the build being current rather than a failure. Real publish errors still
-      # fail the job loudly.
+      # fail the job loudly. Fail fast on the first bad entry: clear attribution
+      # beats a partial publish, and the next push republishes all six under a
+      # new run number.
       - name: Publish to Artifact Keeper (skip if already published)
         if: steps.pr-open.outputs.open == 'true'
         shell: bash
         env:
           NODE_AUTH_TOKEN: ${{ secrets.ARTIFACT_KEEPER_API_KEY }}
-          PACKAGE_FILE: ${{ matrix.package }}.tgz
-          PACKAGE: ${{ matrix.package }}
           TAG: devex
         run: |
           set -euo pipefail
           echo "::add-mask::${NODE_AUTH_TOKEN}"
-          # Immediate pre-publish trust check: the destination package name is
-          # derived from the PR-built tarball, so the embedded name must match
-          # the expected AK identity before the credential is used. (The pack
-          # job already verified it; this is defense-in-depth right before push.)
-          PUBLISHED_NAME="$(tar -xOf "${PACKAGE_FILE}" package/package.json | node -e "let j='';process.stdin.on('data',(d)=>j+=d).on('end',()=>process.stdout.write(JSON.parse(j).name))")"
-          if [[ "${PUBLISHED_NAME}" != "@adguard/${PACKAGE}" ]]; then
-            echo "::error::${PACKAGE_FILE} package name '${PUBLISHED_NAME}' != '@adguard/${PACKAGE}' — refusing to publish"
+          shopt -s nullglob
+          tarballs=(artifacts/*.tgz)
+          expected_count=$(wc -w <<<"${BRIDGED_PACKAGES}" | tr -d ' ')
+          if [ "${#tarballs[@]}" -ne "${expected_count}" ]; then
+            echo "::error::expected ${expected_count} tarballs in the devex-bridge artifact, found ${#tarballs[@]}"
             exit 1
           fi
-          # Auth comes from NODE_AUTH_TOKEN + the .npmrc written by setup-node,
-          # so no explicit --registry here (matches deploy-to-ak-npm.yml).
-          if out="$(npm publish "${PACKAGE_FILE}" --access public --tag "${TAG}" 2>&1)"; then
-              echo "Published ${PACKAGE_FILE} (tag ${TAG})"
-          elif grep -qE '\bE409\b|409 Conflict|already exists' <<<"${out}"; then
-              echo "::warning::${PACKAGE_FILE}: already published on AK — same run already built, skipping"
-          else
-              echo "::error::npm publish failed for ${PACKAGE_FILE}:"
-              printf '%s\n' "${out}"
+          for tarball in "${tarballs[@]}"; do
+            # Derive the destination package from the FILENAME (not from the
+            # manifest) and reject anything outside BRIDGED_PACKAGES.
+            dir_name="$(basename "${tarball}" .tgz)"
+            case " ${BRIDGED_PACKAGES} " in
+              *" ${dir_name} "*) ;;
+              *) echo "::error::${tarball}: '${dir_name}' is not a bridged package"; exit 1 ;;
+            esac
+            # Immediate pre-publish trust check: the destination package name is
+            # derived from the PR-built tarball, so the embedded name must match
+            # the expected AK identity and the version must carry this run's
+            # suffix before the credential is used. (The pack job already
+            # verified the set; this is defense-in-depth right before push.)
+            MANIFEST="$(tar -xOf "${tarball}" package/package.json)" || {
+              echo "::error::${tarball}: package/package.json is missing"
               exit 1
-          fi
+            }
+            PUBLISHED_NAME="$(node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).name" <<<"${MANIFEST}")"
+            PUBLISHED_VERSION="$(node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).version" <<<"${MANIFEST}")"
+            if [[ "${PUBLISHED_NAME}" != "@adguard/${dir_name}" ]]; then
+              echo "::error::${tarball} package name '${PUBLISHED_NAME}' != '@adguard/${dir_name}' — refusing to publish"
+              exit 1
+            fi
+            case "${PUBLISHED_VERSION}" in
+              *-dev."${VERSION_SUFFIX}") ;;
+              *) echo "::error::${tarball} version ${PUBLISHED_VERSION} does not end with -dev.${VERSION_SUFFIX}"; exit 1 ;;
+            esac
+            # Auth comes from NODE_AUTH_TOKEN + the .npmrc written by setup-node,
+            # so no explicit --registry here (matches deploy-to-ak-npm.yml).
+            if out="$(npm publish "${tarball}" --access public --tag "${TAG}" 2>&1)"; then
+                echo "Published ${tarball} (${PUBLISHED_NAME}@${PUBLISHED_VERSION}, tag ${TAG})"
+            elif grep -qE '\bE409\b|409 Conflict|already exists' <<<"${out}"; then
+                echo "::warning::${tarball}: already published on AK — same run already built, skipping"
+            else
+                echo "::error::npm publish failed for ${tarball} (${PUBLISHED_NAME}@${PUBLISHED_VERSION}):"
+                printf '%s\n' "${out}"
+                exit 1
+            fi
+          done
 
   comment:
     name: Post usage comment on the source PR
@@ -420,13 +377,12 @@ jobs:
           github-token: ${{ github.token }}
         # A closed PR must not trigger the "Dev builds published" upsert.
 
-      - name: Download version records
+      - name: Download packed dev set
         if: steps.pr-open.outputs.open == 'true'
         uses: actions/download-artifact@v8
         with:
-          pattern: devex-version-*
-          path: versions
-          merge-multiple: true
+          name: devex-bridge
+          path: .
 
       - name: Emit packed versions map
         id: versions

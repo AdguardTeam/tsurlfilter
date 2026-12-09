@@ -590,6 +590,55 @@ FROM scratch AS build-dnr-rulesets-output
 COPY --from=build-dnr-rulesets /out/ /
 
 # ============================================================================
+# Stage: build-bridge-packages
+# Builds and packs the six DevEx-bridge packages in ONE stage (AG-63601). The
+# dependency chain is already built by the built-tswebextension ancestry, so
+# this stage only adds dnr-rulesets, validates its assets, and packs the six
+# tarballs. It replaces the six per-package build-<pkg> images the bridge used
+# to fan out over; those stay for release/other consumers.
+# ============================================================================
+FROM built-tswebextension AS build-bridge-packages
+
+# dnr-converter source is already present (built-tswebextension ->
+# built-dnr-converter -> source-with-dnr-converter), so only dnr-rulesets is
+# missing. Do NOT recopy dnr-converter: a second COPY would only invalidate the
+# cache without adding anything.
+COPY packages/dnr-rulesets/ ./packages/dnr-rulesets/
+
+# Deliberately unused: the shared docker-build composite always passes
+# TEST_RUN_ID, and an unused ARG does not change the cache key. Do NOT write
+# /out/.test-run-id here — unlike a test stage, this stage has no report output,
+# and the host-side version stamp already busts the layers that matter.
+ARG TEST_RUN_ID
+
+# Version stamping (set-dev-version + the PR-suffix step) happens on the host
+# BEFORE this build, so `pnpm pack` already sees final versions and every
+# workspace:^ rewrite resolves to the same run suffix for all six tarballs.
+# Everything is built here, once:
+#   1. dnr-rulesets (the only package whose dist this ancestry does not have),
+#      with DNR_FILTER_KNOWN_ONLY=true for parity with the release stage and the
+#      AG-63600 fix;
+#   2. its assets validation with DNR_RULESETS_CI_TEST=true (dev tarballs are
+#      not release artifacts, so newly added filters must not fail the bridge);
+#   3. the six tarballs. The package list is read from
+#      scripts/ci/bridged-packages.json (copied by source-base) — there is no
+#      second hard-coded list here. Pack order does not matter: the manifests
+#      are already stamped, so each workspace:^ rewrite resolves identically.
+# versions/*.json are written host-side by scripts/ci/verify-bridge-pack-output.mjs
+# into the same --output dest, next to artifacts/.
+RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
+    pnpm config set store-dir /pnpm-store && \
+    mkdir -p /out/artifacts && \
+    DNR_FILTER_KNOWN_ONLY=true npx lerna run build --scope @adguard/dnr-rulesets && \
+    (cd packages/dnr-rulesets && DNR_RULESETS_CI_TEST=true pnpm validate:assets) && \
+    for pkg in $(node -e "process.stdout.write(require('./scripts/ci/bridged-packages.json').join(' '))"); do \
+      (cd "packages/${pkg}" && pnpm pack --out "/out/artifacts/${pkg}.tgz") || exit 1; \
+    done
+
+FROM scratch AS build-bridge-packages-output
+COPY --from=build-bridge-packages /out/ /
+
+# ============================================================================
 # Stage: build-eslint-plugin-logger-context
 # Builds @adguard/eslint-plugin-logger-context and packs .tgz
 # ============================================================================

@@ -80,16 +80,15 @@ for (const file of ['scripts/ci/resolve-release-inputs.sh', '.github/workflows/_
 
 // 4a. Every copy of the DevEx bridge package list must agree with
 //     scripts/ci/bridged-packages.json — the single machine-readable source of
-//     truth: the BRIDGED_PACKAGES env and the pack / publish package matrices
-//     in devex-bridge.yml. (The consumer-side pin tool now lives in the
+//     truth: the BRIDGED_PACKAGES env in devex-bridge.yml and the JSON read by
+//     the Docker pack stage. (The consumer-side pin tool lives in the
 //     browser-extension repo — tools/ci/use-dev-builds.ts — and declares its
-//     set via --with-<package> flags, so it is no longer checked here.)
-//     Matrices cannot be derived from a file (the `env` context is unavailable
-//     at matrix-parse time in GitHub Actions), so the guard keeps the literal
-//     copies honest instead. All copies must be a SUBSET of the publishable
+//     set via --with-<package> flags, so it is not checked here.)
+//     AG-63601 removed the six-way pack/publish matrices and the Dockerfile's
+//     package loop reads the JSON directly, so the env assignment is the only
+//     remaining in-repo copy. All copies must be a SUBSET of the publishable
 //     packages (the six the browser extension consumes), so this checks
-//     membership, not equality with `publishable`. Without covering every
-//     copy, adding a 7th package would silently miss publish.
+//     membership, not equality with `publishable`.
 const bridgeJson = JSON.parse(fs.readFileSync(path.join(repoRoot, 'scripts/ci/bridged-packages.json'), 'utf8'));
 if (!Array.isArray(bridgeJson) || bridgeJson.length === 0) {
     fail('scripts/ci/bridged-packages.json: expected a non-empty JSON array of package names');
@@ -101,16 +100,9 @@ const bridgeEnv = bridgeWorkflow.match(/BRIDGED_PACKAGES:\s*'([a-z0-9- ]+)'/);
 if (!bridgeEnv) {
     fail('devex-bridge.yml: could not find the BRIDGED_PACKAGES: \'...\' env assignment (format changed?)');
 }
-const bridgeMatrices = [...bridgeWorkflow.matchAll(/^\s*package:\s*\[([a-z0-9-]+(?:, [a-z0-9-]+)*)\]\s*$/gm)]
-    .map((m) => m[1].split(', ').map((s) => s.trim()).filter(Boolean).sort());
-if (bridgeMatrices.length !== 2) {
-    fail(`devex-bridge.yml: expected exactly 2 package matrix lines (pack + publish), found ${bridgeMatrices.length} (format changed?)`);
-}
 const bridgeLists = [
     ['scripts/ci/bridged-packages.json', canonicalBridged],
     ['devex-bridge.yml env', bridgeEnv[1].split(' ').filter(Boolean).sort()],
-    ['devex-bridge.yml pack matrix', bridgeMatrices[0]],
-    ['devex-bridge.yml publish matrix', bridgeMatrices[1]],
 ];
 const expectedBridgeJson = JSON.stringify(canonicalBridged);
 for (const [label, list] of bridgeLists) {
@@ -173,29 +165,68 @@ for (const file of versionGrammarLiterals) {
 }
 console.log('bridge version grammar: OK (all -dev.<...> literals are -dev.pr<N> or VERSION_SUFFIX interpolations)');
 
-// 4d. The devex-bridge.yml suffix must stamp the workflow run number: the
-//     consumer groups published versions by (PR, run), selects the highest
-//     run, and requires its complete set. A suffix without the run number
-//     silently breaks run grouping and reintroduces the ambiguous-heads
-//     failure this change exists to fix. The expression is duplicated
-//     (pack + publish), so the guard pins both copies.
-const runNumberSuffix = 'SUFFIX="pr${PR_NUMBER}.${RUN_NUMBER}"';
-const suffixCount = bridgeWorkflow.split(runNumberSuffix).length - 1;
-if (suffixCount !== 2) {
-    fail(
-        `devex-bridge.yml must compute ${runNumberSuffix} in both the pack and publish jobs`
-        + ` (found ${suffixCount}) — the consumer selects the highest run number, so the run segment is required`,
-    );
+// 4d. The bridge must stay ONE pack job and ONE publish job over the whole
+//     bridged set (AG-63601), and the pack build must be the single Docker
+//     stage that builds the chain once and packs all six. The workflow-level
+//     VERSION_SUFFIX must be the only definition and must carry the workflow
+//     run number: the consumer groups published versions by (PR, run), selects
+//     the highest run, and requires its complete set. A suffix without the run
+//     number silently breaks run grouping and reintroduces the ambiguous-heads
+//     failure this workflow exists to fix; a per-job recomputation is what the
+//     single-pack change removed.
+//
+//     - exactly one docker-build step, targeting build-bridge-packages-output;
+//     - that stage exists in the Dockerfile;
+//     - the Dockerfile has no second hard-coded copy of the package list (the
+//       pack loop reads scripts/ci/bridged-packages.json);
+//     - exactly one VERSION_SUFFIX assignment (the workflow-level env), holding
+//       pr<PR>.<run>.
+const dockerBuildSteps = [...bridgeWorkflow.matchAll(/uses:\s*\.\/\.github\/actions\/docker-build\b/g)].length;
+if (dockerBuildSteps !== 1) {
+    fail(`devex-bridge.yml: expected exactly 1 docker-build step (the single pack build), found ${dockerBuildSteps}`);
 }
-const runNumberEnv = 'RUN_NUMBER: ${{ github.run_number }}';
-const runNumberEnvCount = bridgeWorkflow.split(runNumberEnv).length - 1;
-if (runNumberEnvCount !== 2) {
-    fail(
-        `devex-bridge.yml must define ${runNumberEnv} in both suffix steps`
-        + ` (found ${runNumberEnvCount})`,
-    );
+const bridgeTarget = 'build-bridge-packages-output';
+if (!new RegExp(`target:\\s*${bridgeTarget}\\b`).test(bridgeWorkflow)) {
+    fail(`devex-bridge.yml: the docker-build step must target ${bridgeTarget} (format changed?)`);
 }
-console.log('bridge run-number suffix: OK (pack and publish stamp github.run_number)');
+if (!new RegExp(`^FROM\\s+\\S+\\s+AS\\s+${bridgeTarget}\\s*$`, 'm').test(dockerfile)) {
+    fail(`Dockerfile: stage '${bridgeTarget}' is missing`);
+}
+
+// The single pack stage must derive its package list from the JSON source of
+// truth, not repeat it. Inspect only that stage block so unrelated COPY lines
+// elsewhere cannot trip the check.
+const bridgeStageMatch = dockerfile.match(/^FROM\s+\S+\s+AS\s+build-bridge-packages\s*$([\s\S]*?)(?=^FROM\s)/m);
+if (!bridgeStageMatch) {
+    fail('Dockerfile: stage build-bridge-packages is missing');
+}
+const bridgeStage = bridgeStageMatch[1];
+if (!bridgeStage.includes('scripts/ci/bridged-packages.json')) {
+    fail('Dockerfile build-bridge-packages: the pack loop must read scripts/ci/bridged-packages.json');
+}
+for (const line of bridgeStage.split('\n')) {
+    const namesInLine = canonicalBridged
+        .filter((name) => new RegExp(`(^|[^a-z0-9-])${name}([^a-z0-9-]|$)`).test(line));
+    if (namesInLine.length > 1) {
+        fail(`Dockerfile build-bridge-packages: package list duplicated on one line (${namesInLine.join(', ')}); read scripts/ci/bridged-packages.json instead`);
+    }
+}
+
+const suffixAssignments = [...bridgeWorkflow.matchAll(/^\s*VERSION_SUFFIX:\s*(.+)$/gm)]
+    .map((m) => m[1].trim());
+if (suffixAssignments.length !== 1) {
+    fail(`devex-bridge.yml: expected exactly one VERSION_SUFFIX assignment (the workflow-level env), found ${suffixAssignments.length}`);
+}
+const suffixValue = suffixAssignments[0];
+if (!/^pr\$\{\{/.test(suffixValue)
+    || !suffixValue.includes('github.event.pull_request.number')
+    || !suffixValue.includes('github.run_number')) {
+    fail(`devex-bridge.yml: VERSION_SUFFIX '${suffixValue}' must be pr\${{ github.event.pull_request.number }}.\${{ github.run_number }} — the consumer selects the highest run number`);
+}
+if (/Compute dev version suffix/.test(bridgeWorkflow)) {
+    fail('devex-bridge.yml: per-job suffix recomputation must be gone; VERSION_SUFFIX is defined once at workflow level');
+}
+console.log('bridge single pack/publish: OK (one docker-build step, one VERSION_SUFFIX with github.run_number)');
 
 console.log('package list drift check passed');
 
