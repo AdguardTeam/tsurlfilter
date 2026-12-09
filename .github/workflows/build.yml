@@ -203,3 +203,45 @@ jobs:
           channel: '#adguard-extension-vcs'
           message: ':x: *build.yml* master CI failed — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
           color: danger
+
+  # Aggregate gate required by the organization ruleset, both on the default
+  # branch and on release branches. This repository uses affected-package
+  # detection, so `test` and `docs` are legitimately skipped when no target is
+  # affected; a skipped job is not a failure here. That is a deliberate
+  # deviation from the Extensions canon, where a skipped job fails the gate.
+  #
+  # Decision: 2026-12-09, AG-63619 (folded into AG-63286). `changes` and
+  # `workflows` always run, so they must succeed. A `failure`, `cancelled`, or
+  # missing result fails the gate for every job.
+  #
+  # The name is frozen: the terraform ruleset pins this exact context.
+  all-tests-passed:
+    needs: [changes, test, docs, workflows]
+    if: always()
+    runs-on: team-extensions
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Verify the required jobs passed
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const needs = ${{ toJSON(needs) }};
+            const mustSucceed = ['changes', 'workflows'];
+            const maySkip = ['test', 'docs'];
+            const bad = [];
+            for (const [name, job] of Object.entries(needs)) {
+              const result = job.result ?? '(no result)';
+              if (mustSucceed.includes(name) && result !== 'success') {
+                bad.push(`  - ${name}: ${result}`);
+              } else if (maySkip.includes(name) && !['success', 'skipped'].includes(result)) {
+                bad.push(`  - ${name}: ${result}`);
+              }
+            }
+            if (bad.length > 0) {
+              core.setFailed(`Jobs that did not pass:\n${bad.join('\n')}`);
+            } else {
+              core.info('All required CI jobs passed or were legitimately skipped.');
+            }
+
