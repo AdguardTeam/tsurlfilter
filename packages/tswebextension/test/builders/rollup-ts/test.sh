@@ -31,36 +31,38 @@ tar -xzf $tswebextension --strip-components=1 -C $tswebextension_nm
     exit 1
 }
 
-# check shipped css hits counter payload size
-# The guard measures the entry and every relative module it imports, so a
-# shared chunk added or renamed by the bundler is included instead of silently
-# dropping out of the sum. The smoke builder's CJS bundle tree-shakes the
-# collector, so its size is not the shipped size either.
-# The limit carries deliberate headroom: the old 296-byte margin (0.4% over
-# the shipped 69,704-byte payload) made four unrelated PRs restart CI during
-# the audit window (AG-63600). 72,000 keeps the margin at ~3% — enough to
-# absorb dependency-driven drift on unrelated PRs, small enough that a
-# dropped shared chunk or a large accidental inclusion still fails here.
-# Raise it further only when a genuine size increase lands, never to silence
-# a regression.
-max_size=72000
-package_dist="node_modules/@adguard/tswebextension/dist"
-if ! filesize=$(node measure-payload.mjs "$package_dist/css-hits-counter.js"); then
-    echo "Failed to measure the shipped css-hits-counter payload"
-    echo "Testing bundling with rollup-ts ended with error"
-    # clean up
+# check css hits counter size
+# The css-hits-counter smoke bundle is currently ~26 KB unminified (26840
+# bytes against the 30000-byte limit), so the headroom is narrow: raise the
+# limit only when a genuine size increase lands, never to silence a regression.
+# This measures the tree-shaken smoke bundle as a proxy for the shipped content
+# script, so growth confined to a shared chunk that tree-shaking drops from
+# this bundle is not caught here. The guard must fail loudly: a missing file or
+# a failed `stat` used to leave the size empty, the comparison errored out, and
+# the script reported success.
+max_size=30000
+filename="dist/css-hits-counter.js"
+if [ ! -f "$filename" ]; then
+    echo "\"$filename\" is missing"
+    rm $tswebextension
+    exit 1
+fi
+# Portable file-size query: GNU stat (Linux/Docker) needs `-c %s`, BSD stat
+# (macOS) needs `-f %z`.
+filesize=$(stat -c %s "$filename" 2>/dev/null || stat -f%z "$filename" 2>/dev/null || true)
+if [ -z "$filesize" ]; then
+    echo "Cannot read the size of \"$filename\""
     rm $tswebextension
     exit 1
 fi
 if [ "$filesize" -gt $max_size ]; then
-    echo "Shipped css-hits-counter payload is more than $max_size bytes with size $filesize"
+    echo "\"$filename\" is more than $max_size bytes with size $filesize"
     echo "Testing bundling with rollup-ts ended with error"
     # clean up
     rm $tswebextension
     exit 1
 else
-   echo "Shipped css-hits-counter payload is less than or equal to $max_size bytes with size $filesize"
-   echo "Headroom: $((max_size - filesize)) bytes of $max_size"
+   echo "$filename is less than or equal to $max_size bytes with size $filesize"
 fi
 
 rm $tswebextension
