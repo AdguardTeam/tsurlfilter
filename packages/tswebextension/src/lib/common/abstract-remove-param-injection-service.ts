@@ -149,6 +149,14 @@ export abstract class AbstractRemoveParamInjectionService {
     private readonly pendingConfirmations = new Map<string, PendingInjectionConfirmation>();
 
     /**
+     * Tabs whose $removeparam injection failed for the current document.
+     * A retry inside the same document would fail again after the same
+     * timeout and write the same log line on every SPA navigation, so the tab
+     * stays failed until a new document invalidates it.
+     */
+    private readonly failedInjections = new Set<number>();
+
+    /**
      * Constructs the abstract remove param injection service.
      *
      * @param tabsApi Tabs API for accessing tab context.
@@ -232,6 +240,7 @@ export abstract class AbstractRemoveParamInjectionService {
         this.unregisterListeners();
         this.removeParamInjections.clear();
         this.pendingInjections.clear();
+        this.failedInjections.clear();
     }
 
     /**
@@ -243,6 +252,7 @@ export abstract class AbstractRemoveParamInjectionService {
     public invalidateTab(tabId: number): void {
         this.removeParamInjections.delete(tabId);
         this.pendingInjections.delete(tabId);
+        this.failedInjections.delete(tabId);
         this.cancelPendingConfirmationsForTab(tabId);
     }
 
@@ -258,10 +268,11 @@ export abstract class AbstractRemoveParamInjectionService {
      *
      * @returns Promise resolved after the injection is confirmed or fails.
      * Rejects only on an unexpected error, e.g. a filtering-log publication
-     * failure; the call sites attach a rejection handler.
+     * failure; the call sites attach a rejection handler. Does nothing when
+     * the injection already failed for the current document.
      */
     public async injectRemoveParam(tabId: number, frameId: number, url: string): Promise<void> {
-        if (frameId !== MAIN_FRAME_ID) {
+        if (frameId !== MAIN_FRAME_ID || this.failedInjections.has(tabId)) {
             return;
         }
 
@@ -295,6 +306,7 @@ export abstract class AbstractRemoveParamInjectionService {
             );
         } catch (reason) {
             if (this.isCurrentInjection(tabId, nonce)) {
+                this.failedInjections.add(tabId);
                 AbstractRemoveParamInjectionService.logInjectionFailure(tabId, frameId, reason);
             }
             this.finishPendingInjection(tabId, nonce);
@@ -308,6 +320,7 @@ export abstract class AbstractRemoveParamInjectionService {
         this.finishPendingInjection(tabId, nonce);
 
         if (!confirmed) {
+            this.failedInjections.add(tabId);
             const timeoutMs = AbstractRemoveParamInjectionService.INJECTION_CONFIRMATION_TIMEOUT_MS;
             AbstractRemoveParamInjectionService.logInjectionFailure(
                 tabId,
@@ -317,6 +330,7 @@ export abstract class AbstractRemoveParamInjectionService {
             return;
         }
 
+        this.failedInjections.delete(tabId);
         this.removeParamInjections.set(tabId, { nonce, secret });
 
         if (latestUrl === url) {
@@ -383,6 +397,7 @@ export abstract class AbstractRemoveParamInjectionService {
     protected onTabRemoved(tabId: number): void {
         this.removeParamInjections.delete(tabId);
         this.pendingInjections.delete(tabId);
+        this.failedInjections.delete(tabId);
         this.cancelPendingConfirmationsForTab(tabId);
     }
 

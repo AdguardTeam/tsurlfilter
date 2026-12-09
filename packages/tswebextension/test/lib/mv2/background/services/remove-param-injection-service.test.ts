@@ -314,6 +314,55 @@ describe('RemoveParamInjectionService (MV2)', () => {
             expect(errorSpy).toHaveBeenCalledOnce();
         });
 
+        it('does not retry an injection that failed for the same document', async () => {
+            vi.useFakeTimers();
+            mockMatchingDescriptors();
+
+            const failed = service.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+            await vi.advanceTimersByTimeAsync(1000);
+            await failed;
+            expect(errorSpy).toHaveBeenCalledOnce();
+            vi.mocked(browser.tabs.executeScript).mockClear();
+
+            // A route change in the same document resolves the same rules and
+            // would fail again after the same timeout.
+            (service as any).onUrlUpdated(1, MAIN_FRAME_ID, 'https://example.com/next?utm_source=test');
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(browser.tabs.executeScript).not.toHaveBeenCalled();
+            expect(errorSpy).toHaveBeenCalledOnce();
+        });
+
+        it('retries the injection after a new document invalidates the tab', async () => {
+            vi.useFakeTimers();
+            mockMatchingDescriptors();
+
+            const failed = service.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+            await vi.advanceTimersByTimeAsync(1000);
+            await failed;
+            vi.mocked(browser.tabs.executeScript).mockClear();
+
+            service.invalidateTab(1);
+            const retry = service.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+
+            expect(browser.tabs.executeScript).toHaveBeenCalledOnce();
+
+            confirmPendingInjection();
+            await retry;
+        });
+
         it('passes the matched URL and the shared readiness message type to the main-world patch', () => {
             mockMatchingDescriptors();
 
