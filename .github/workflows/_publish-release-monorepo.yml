@@ -273,7 +273,7 @@ jobs:
           # changelog by release commit instead: it always exists, and it is
           # exactly the tree that is being published. The fallback only keeps a
           # broken git lookup from failing this reporting step.
-          commit="$(git rev-parse HEAD 2>/dev/null || true)"
+          commit="$(git rev-parse --verify -q HEAD || true)"
           commit="${commit:-${GITHUB_SHA}}"
           changelog_url="${GITHUB_SERVER_URL:-https://github.com}/${SOURCE_REPO}/blob/${commit}/${CHANGELOG_PATH}"
 
