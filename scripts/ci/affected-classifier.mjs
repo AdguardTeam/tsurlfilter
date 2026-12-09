@@ -1,0 +1,190 @@
+/**
+ * @file Pure classification logic for the CI affected-packages computation.
+ *
+ * The entry point `compute-affected-packages.mjs` reads the environment, calls
+ * git and writes $GITHUB_OUTPUT; everything that turns a list of changed files
+ * into a test-target matrix lives here, so it can be unit-tested without git,
+ * network access or GitHub Actions environment variables.
+ *
+ * The logic is dependency-free (pure fs + path): the self-hosted CI runner has
+ * no pnpm installed when this runs, so the workspace graph is read straight
+ * from each package.json.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * All CI test targets and the npm package they belong to.
+ */
+export const targets = [
+    { target: 'logger', npm: '@adguard/logger' },
+    { target: 'css-tokenizer', npm: '@adguard/css-tokenizer' },
+    { target: 'eslint-plugin-logger-context', npm: '@adguard/eslint-plugin-logger-context' },
+    { target: 'agtree', npm: '@adguard/agtree' },
+    { target: 'tsurlfilter', npm: '@adguard/tsurlfilter' },
+    { target: 'dnr-converter', npm: '@adguard/dnr-converter' },
+    { target: 'dnr-rulesets', npm: '@adguard/dnr-rulesets' },
+    { target: 'tswebextension', npm: '@adguard/tswebextension' },
+    { target: 'adguard-api', npm: '@adguard/api' },
+    { target: 'adguard-api-mv3', npm: '@adguard/api-mv3' },
+    { target: 'examples', npm: null },
+];
+
+/**
+ * Package names whose changes make the `examples` target relevant: the example
+ * apps themselves and the APIs they build on.
+ */
+export const examplesWatched = [
+    '@adguard/tswebextension',
+    '@adguard/api',
+    '@adguard/api-mv3',
+    'adguard-api-example',
+    'adguard-api-mv3-example',
+    'tswebextension-mv2',
+    'tswebextension-mv3',
+];
+
+/**
+ * Scans `packages/` and `packages/examples/` for package.json files and builds
+ * an npm-name -> directory map (paths relative to `rootDir`, POSIX style).
+ *
+ * @param {string} rootDir Repository root to scan from.
+ * @returns {Record<string, string>} Map of npm package name to package directory.
+ */
+export const createPackageIndex = (rootDir) => {
+    /** @type {Record<string, string>} */
+    const dirByName = {};
+    /**
+     * Adds every direct child directory of `dir` that has a package.json.
+     *
+     * @param {string} dir Directory relative to `rootDir`.
+     * @returns {void}
+     */
+    const scan = (dir) => {
+        for (const entry of fs.readdirSync(path.join(rootDir, dir), { withFileTypes: true })) {
+            if (!entry.isDirectory()) continue;
+            const rel = path.posix.join(dir, entry.name);
+            const pj = path.join(rootDir, rel, 'package.json');
+            if (fs.existsSync(pj)) {
+                const name = JSON.parse(fs.readFileSync(pj, 'utf8')).name;
+                if (name) dirByName[name] = rel;
+            }
+        }
+    };
+    scan('packages');
+    scan('packages/examples');
+    return dirByName;
+};
+
+/**
+ * Checks whether a changed root-level path is benign: it cannot influence any
+ * package build or test, so it must not force the full test matrix.
+ *
+ * Benign: root-level `*.md`, `LICENSE`, `docs/**`, `.github/*.md` (direct
+ * children only) and `.github/workflows/**`. Everything else at the root keeps
+ * forcing the full matrix (fail-closed): `.github/actions/**` runs inside every
+ * package's build/test stages, and `Dockerfile`, `scripts/**`, `pnpm-workspace.yaml`
+ * etc. also shape all builds. `.github/docs/**` intentionally stays forcing
+ * because the rule above matches direct `.github` children only.
+ *
+ * @param {string} file Path relative to the repository root, POSIX separators.
+ * @returns {boolean} True when the path is a benign root change.
+ */
+export const isBenignRootPath = (file) => {
+    // packages/ is never benign; the unattributed-package check handles it.
+    if (file.startsWith('packages/')) return false;
+    if (file === 'LICENSE') return true;
+    // Root-level Markdown only: no directory component (e.g. CHANGELOG.md).
+    if (!file.includes('/') && file.endsWith('.md')) return true;
+    // A root docs/ directory does not exist today; kept for a future one.
+    if (file.startsWith('docs/')) return true;
+    // Direct .github children only, so .github/docs/** keeps forcing.
+    if (/^\.github\/[^/]+\.md$/.test(file)) return true;
+    if (file.startsWith('.github/workflows/')) return true;
+    return false;
+};
+
+/**
+ * Lists the `@adguard/*` workspace dependencies of a package.
+ *
+ * @param {Record<string, string>} dirByName Map of npm package name to directory.
+ * @param {string} name npm name of the package whose dependencies to read.
+ * @returns {string[]} Dependency names that resolve to a known package directory.
+ */
+const workspaceDeps = (dirByName, name) => {
+    const pj = JSON.parse(fs.readFileSync(path.join(dirByName[name], 'package.json'), 'utf8'));
+    return Object.entries({ ...pj.dependencies, ...pj.devDependencies })
+        .filter(([dep, range]) => dep.startsWith('@adguard/') && String(range).startsWith('workspace'))
+        .map(([dep]) => dep)
+        .filter((dep) => dirByName[dep]);
+};
+
+/**
+ * Checks whether a package is affected, directly or through any transitive
+ * `@adguard/*` workspace dependency.
+ *
+ * No memoization: the result depends on the caller's `seen` set (cycle
+ * pruning), so caching by name could reuse a `false` computed on a DFS path
+ * where the only path to a changed package was pruned. The graph is small
+ * (<~30 nodes), so recomputing is cheap and correct.
+ *
+ * @param {Record<string, string>} dirByName Map of npm package name to directory.
+ * @param {Set<string>} changedNames npm names of packages with changed files.
+ * @param {string} name npm name of the package to check.
+ * @param {Set<string>} [seen] Names already visited on this DFS path.
+ * @returns {boolean} True when the package or a transitive dependency changed.
+ */
+const isAffected = (dirByName, changedNames, name, seen = new Set()) => {
+    if (seen.has(name)) return false;
+    seen.add(name);
+    return changedNames.has(name)
+        || workspaceDeps(dirByName, name).some((dep) => isAffected(dirByName, changedNames, dep, seen));
+};
+
+/**
+ * Attributes a changed file to a known package directory.
+ *
+ * @param {Record<string, string>} dirByName Map of npm package name to directory.
+ * @param {string} file Path relative to the repository root.
+ * @returns {string | undefined} npm package name owning the file, if any.
+ */
+const packageOfFile = (dirByName, file) => Object.keys(dirByName)
+    .find((name) => file.startsWith(`${dirByName[name]}/`));
+
+/**
+ * Turns a changed-file list into the CI test-target matrix.
+ *
+ * `changed === null` means the event carries no change list (a push to master),
+ * so every target is tested. For pull requests, root changes force the full
+ * matrix, except benign root paths from {@link isBenignRootPath}. Any
+ * `packages/` path that does not resolve to a known package directory also
+ * forces the full matrix — coverage is never silently pared down.
+ *
+ * @param {object} params Classification input.
+ * @param {string[] | null} params.changed Changed paths, or null for "all".
+ * @param {Record<string, string>} params.dirByName npm name -> package directory.
+ * @returns {{ include: Array<{ target: string }>, rootAffected: boolean, affectedTargets: string[] }}
+ * Matrix include list, the root-affected flag and the affected target names.
+ */
+export const classifyChangedFiles = ({ changed, dirByName }) => {
+    const files = changed || [];
+
+    const unattributed = files.some((f) => f.startsWith('packages/')
+        && !Object.values(dirByName).some((dir) => f.startsWith(`${dir}/`)));
+
+    const rootAffected = changed === null
+        || files.some((f) => !f.startsWith('packages/') && !isBenignRootPath(f))
+        || unattributed;
+
+    const changedNames = new Set(files.map((f) => packageOfFile(dirByName, f)).filter(Boolean));
+
+    const include = targets
+        .filter(({ target, npm }) => rootAffected
+            || (target === 'examples'
+                ? examplesWatched.some((n) => dirByName[n] && isAffected(dirByName, changedNames, n))
+                : isAffected(dirByName, changedNames, npm)))
+        .map(({ target }) => ({ target }));
+
+    return { include, rootAffected, affectedTargets: include.map(({ target }) => target) };
+};

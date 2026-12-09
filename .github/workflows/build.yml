@@ -164,6 +164,7 @@ jobs:
           node --check .github/actions/finalize-changelog/finalize-changelog.mjs
           node --check scripts/inject-package-versions.mjs
           node --check scripts/ci/compute-affected-packages.mjs
+          node --check scripts/ci/affected-classifier.mjs
           node --check scripts/ci/check-package-lists.mjs
           node --check scripts/ci/std-errors.mjs
 
@@ -181,6 +182,9 @@ jobs:
 
       - name: Run check-npm-version regression tests
         run: bash tests/check-npm-version.test.sh
+
+      - name: Run affected-packages classifier tests
+        run: node --test tests/compute-affected-packages.test.mjs
 
   notify-failure:
     name: Notify master CI failure
