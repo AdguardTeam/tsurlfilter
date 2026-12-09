@@ -13,12 +13,20 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
 
 ### Changed
 
-- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
-  Older Node.js versions are no longer supported.
-
 ### Deprecated
 
 ### Removed
+
+### Fixed
+
+### Security
+
+## [2.0.0] - 2026-12-09
+
+### Changed
+
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
 
 ### Fixed
 
@@ -38,7 +46,7 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
   escaped reverse solidus, e.g. `:has-text(/(a\\)/)`, now closes the
   argument as well.
 
-### Security
+[2.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/css-tokenizer-v2.0.0
 
 ## [1.3.0] - 2026-11-12
 
