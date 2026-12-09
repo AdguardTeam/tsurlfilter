@@ -212,6 +212,9 @@ export abstract class AbstractRemoveParamInjectionService {
 
         const nonce = crypto.randomUUID();
         const secret = crypto.randomUUID();
+        // Signature is best-effort: the platform injection is fire-and-forget,
+        // so an injection failure cannot be observed here. A pending effective
+        // cleanup rule forces a retry on the next history event instead.
         const descriptorsSignature = JSON.stringify(result.data.descriptors);
 
         // MV3 uses the nonce and secret for its authenticated updater. MV2
@@ -264,7 +267,8 @@ export abstract class AbstractRemoveParamInjectionService {
     /**
      * Sends updated $removeparam descriptors to an already-injected tab. MV3
      * uses its authenticated updater; MV2 re-injects the full patch. The update
-     * is skipped when the resolved descriptor list did not change.
+     * is skipped only when the resolved descriptor list did not change and the
+     * URL has no parameter left to clean.
      *
      * @param tabId Tab id.
      * @param frameId Frame id.
@@ -287,7 +291,16 @@ export abstract class AbstractRemoveParamInjectionService {
         const descriptors = result.status === ResolveDescriptorsStatus.Match ? result.data.descriptors : [];
         const descriptorsSignature = JSON.stringify(descriptors);
 
-        if (descriptorsSignature !== injection.descriptorsSignature) {
+        // A navigation can bypass the in-page wrapper, for example through the
+        // readable MV2 re-application marker, or replace the wrapper entirely.
+        // In that case the tracked signature alone must not suppress the update:
+        // a matching effective rule means the URL still needs cleanup and the
+        // wrapper must be re-installed. The patch's own cleanup event arrives
+        // with a clean URL, so it still skips.
+        const pendingCleanup = result.status === ResolveDescriptorsStatus.Match
+            && filterEffectiveRemoveParamRules(url, result.data.rules).length > 0;
+
+        if (descriptorsSignature !== injection.descriptorsSignature || pendingCleanup) {
             this.executeUpdate(
                 tabId,
                 frameId,

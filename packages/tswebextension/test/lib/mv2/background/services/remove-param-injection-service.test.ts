@@ -293,6 +293,22 @@ describe('RemoveParamInjectionService (MV2)', () => {
     });
 
     describe('onHistoryStateUpdated', () => {
+        /**
+         * Creates a minimal effective `$removeparam` rule for cleanup checks.
+         *
+         * @param value The `$removeparam` modifier value.
+         *
+         * @returns A rule-like object accepted by the descriptor resolver.
+         */
+        const createRemoveParamRule = (value: string): any => ({
+            isAllowlist: (): boolean => false,
+            isOptionEnabled: (): boolean => false,
+            getFilterListId: (): number => 1,
+            getIndex: (): number => 0,
+            getAdvancedModifier: (): any => new RemoveParamModifier(value),
+            getAdvancedModifierValue: (): string => value,
+        });
+
         it('calls injectRemoveParam for tabs without existing injection', () => {
             mockTabsApi.getTabContext.mockReturnValue(null);
 
@@ -353,10 +369,14 @@ describe('RemoveParamInjectionService (MV2)', () => {
                     ruleIndex: 0,
                     ruleText: '||example.com^$removeparam=new_param',
                 }],
-                rules: [],
+                rules: [createRemoveParamRule('new_param')] as any,
             });
 
-            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/spa-page');
+            (service as any).onHistoryStateUpdated(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/spa-page?new_param=track',
+            );
 
             const code = getLastInjectedCode();
 
@@ -416,6 +436,53 @@ describe('RemoveParamInjectionService (MV2)', () => {
 
             expect(browser.tabs.executeScript).toHaveBeenCalledTimes(1);
             expect(getLastInjectedCode()).toContain('new_param');
+        });
+
+        it('re-injects when the URL still needs cleanup with the same descriptor list', () => {
+            const descriptors = [{
+                value: 'utm_source',
+                isAllowlist: false,
+                isImportant: false,
+                filterId: 1,
+                ruleIndex: 0,
+                ruleText: '||example.com^$removeparam=utm_source',
+            }];
+            const rules = [createRemoveParamRule('utm_source')];
+
+            mockTabsApi.getTabContext.mockReturnValue({
+                info: { url: 'https://example.com/' },
+                mainFrameRule: null,
+            });
+            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
+                descriptors,
+                rules: rules as any,
+            });
+
+            service.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+            expect(browser.tabs.executeScript).toHaveBeenCalledTimes(1);
+
+            vi.mocked(browser.tabs.executeScript).mockClear();
+
+            // The list is unchanged, but the URL still has a parameter to
+            // remove. The wrapper may have been bypassed, so the patch must be
+            // re-injected.
+            (service as any).onHistoryStateUpdated(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/page?utm_source=track',
+            );
+            expect(browser.tabs.executeScript).toHaveBeenCalledTimes(1);
+            expect(getLastInjectedCode()).toContain('utm_source');
+
+            // The patch's own cleanup event arrives with a clean URL and is
+            // still skipped.
+            vi.mocked(browser.tabs.executeScript).mockClear();
+            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/page');
+            expect(browser.tabs.executeScript).not.toHaveBeenCalled();
         });
     });
 
