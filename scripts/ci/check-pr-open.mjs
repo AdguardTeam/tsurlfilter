@@ -51,8 +51,9 @@
  * it a hung connection would ride undici's ~300s default, burning half a
  * publish leg's budget (this gate runs ~14 times per push). Transient failures
  * (network errors, HTTP 5xx and 429) get up to three attempts with 2s/4s
- * exponential backoff, so the whole gate stays under ~30s; other 4xx responses
- * fail fast because retrying a 403/404 cannot succeed.
+ * exponential backoff, so the whole gate stays under ~30s; a rate-limited 403
+ * retries too (GitHub signals rate limits with 403), while other 4xx responses
+ * fail fast because retrying a genuine 401/404 cannot succeed.
  */
 
 import fs from 'node:fs';
@@ -82,12 +83,21 @@ const sleep = (delayMs) => new Promise((resolve) => {
 });
 
 /**
- * Tells whether an HTTP status describes a transient server-side failure.
+ * Tells whether an HTTP status describes a transient failure worth retrying.
+ *
+ * 5xx and 429 are transient by definition. GitHub also signals primary and
+ * secondary rate limits with HTTP 403 (with `x-ratelimit-remaining: 0` or a
+ * `retry-after` header), and the gate runs on every publish and comment job,
+ * so a rate-limited 403 must retry too. Any other 4xx fails fast: retrying a
+ * genuine 401/404 cannot succeed.
  *
  * @param {number} status Response status code.
- * @returns {boolean} `true` for 5xx and 429, which are safe to retry.
+ * @param {Headers} headers Response headers, read for rate-limit markers.
+ * @returns {boolean} `true` when the request is safe to retry.
  */
-const isRetryableStatus = (status) => status >= 500 || status === 429;
+const isRetryableStatus = (status, headers) => status >= 500
+    || status === 429
+    || (status === 403 && (headers?.get('x-ratelimit-remaining') === '0' || headers?.has('retry-after')));
 
 let state;
 for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
@@ -112,7 +122,7 @@ for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
 
     if (!response.ok) {
         const { status } = response;
-        if (isRetryableStatus(status) && attempt < MAX_ATTEMPTS) {
+        if (isRetryableStatus(status, response.headers) && attempt < MAX_ATTEMPTS) {
             const delayMs = RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
             console.log(`::warning::Could not query PR state at ${prUrl} (HTTP ${status}), attempt ${attempt}/${MAX_ATTEMPTS}; retrying in ${delayMs}ms`);
             await sleep(delayMs);

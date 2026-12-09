@@ -582,6 +582,12 @@ COPY --from=build-tswebextension /out/ /
 # Stage: build-dnr-rulesets
 # Builds @adguard/dnr-rulesets, validates rulesets, and packs .tgz
 # ============================================================================
+# This stage is shared with the release pipeline
+# (_publish-release-monorepo.yml builds build-<package>-output), so it stays
+# strict: a released ruleset set must always match tasks/validator-data.json,
+# and an upstream ruleset change must fail the release build until the
+# snapshot is updated. The DevEx bridge uses the pinned
+# build-dev-dnr-rulesets stage below instead (AG-63600).
 FROM built-tsurlfilter AS build-dnr-rulesets
 
 COPY packages/dnr-rulesets/ ./packages/dnr-rulesets/
@@ -589,14 +595,40 @@ COPY packages/dnr-converter/ ./packages/dnr-converter/
 
 ARG TEST_RUN_ID
 
-# DNR_FILTER_KNOWN_ONLY=true pins the build to the checked-in filter allowlist,
-# the same way dnr-rulesets-auto-build does. Without it the build downloads the
-# live FiltersRegistry catalog, so every upstream ruleset addition or removal
-# makes this pack job fail on validator-data.json drift (AG-63600).
-# DNR_RULESETS_CI_TEST=true downgrades that drift check to a visible
-# "[WARNING] ..." log line here, while the release stages stay strict: the dev
-# pack artifact is only a CI input, and a current validator-data.json is landed
-# separately on master.
+RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
+    pnpm config set store-dir /pnpm-store && \
+    mkdir -p /out && echo "${TEST_RUN_ID}" > /out/.test-run-id && \
+    npx lerna run build --scope @adguard/dnr-rulesets && \
+    cd packages/dnr-rulesets && \
+    pnpm validate:assets && \
+    pnpm tgz && \
+    mkdir -p /out/artifacts && \
+    mv dnr-rulesets.tgz /out/artifacts/
+
+FROM scratch AS build-dnr-rulesets-output
+COPY --from=build-dnr-rulesets /out/ /
+
+# ============================================================================
+# Stage: build-dev-dnr-rulesets
+# DevEx-bridge-only pack for @adguard/dnr-rulesets, pinned to the checked-in
+# filter allowlist and tolerant to validator-data.json drift.
+# ============================================================================
+# DNR_FILTER_KNOWN_ONLY=true builds from the checked-in allowlist, the same way
+# dnr-rulesets-auto-build does. Without it the build downloads the live
+# FiltersRegistry catalog, so every upstream ruleset addition or removal made
+# this bridge pack job fail on validator-data.json drift — 21 of the 23 pack
+# failures in the audit window (AG-63600). DNR_RULESETS_CI_TEST=true downgrades
+# the remaining drift check to a visible "[WARNING] ..." log line: the dev
+# tarball is only a CI input for the browser-extension dev builds, and a
+# current validator-data.json lands separately on master. The release stage
+# above keeps the strict unpinned validate.
+FROM built-tsurlfilter AS build-dev-dnr-rulesets
+
+COPY packages/dnr-rulesets/ ./packages/dnr-rulesets/
+COPY packages/dnr-converter/ ./packages/dnr-converter/
+
+ARG TEST_RUN_ID
+
 RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
     pnpm config set store-dir /pnpm-store && \
     mkdir -p /out && echo "${TEST_RUN_ID}" > /out/.test-run-id && \
@@ -607,8 +639,8 @@ RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
     mkdir -p /out/artifacts && \
     mv dnr-rulesets.tgz /out/artifacts/
 
-FROM scratch AS build-dnr-rulesets-output
-COPY --from=build-dnr-rulesets /out/ /
+FROM scratch AS build-dev-dnr-rulesets-output
+COPY --from=build-dev-dnr-rulesets /out/ /
 
 # ============================================================================
 # Stage: build-eslint-plugin-logger-context

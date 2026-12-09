@@ -43,6 +43,16 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify({ state: line.slice(3) }));
         return;
     }
+    if (line === 'ratelimited') {
+        // GitHub signals rate limits with HTTP 403 plus rate-limit headers.
+        res.writeHead(403, {
+            'Content-Type': 'application/json',
+            'x-ratelimit-remaining': '0',
+            'retry-after': '1',
+        });
+        res.end('{"message":"rate limit exceeded"}');
+        return;
+    }
     const code = Number(line.replace('status ', ''));
     res.writeHead(code, { 'Content-Type': 'application/json' });
     res.end(code === 200 ? 'this is not json' : '{"message":"gone"}');
@@ -141,6 +151,24 @@ if grep -q 'retrying' <<<"${OUTPUT}"; then
     exit 1
 fi
 echo 'PASS http 404 fail-fast'
+
+# A rate-limited 403 carries rate-limit headers and is transient: retry once,
+# then recover (AG-63600: the gate died on GitHub API hiccups twice).
+set_reply 'ratelimited
+ok open'
+run_case 'rate-limited 403 then open' 0 'open=true' "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
+echo 'PASS rate-limited 403 retry'
+
+# A bare 403 without rate-limit headers is a real authorization failure:
+# fail fast, no retry.
+set_reply 'status 403'
+run_case 'http 403 bare' 1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
+if grep -q 'retrying' <<<"${OUTPUT}"; then
+    echo 'FAIL http 403 bare case: non-rate-limit 403 must not be retried' >&2
+    printf '%s\n' "${OUTPUT}" >&2
+    exit 1
+fi
+echo 'PASS http 403 bare fail-fast'
 
 set_reply 'status 200'
 run_case 'non-json 200'  1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"

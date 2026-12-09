@@ -231,7 +231,11 @@ jobs:
       - name: Build package tarball
         uses: ./.github/actions/docker-build
         with:
-          target: build-${{ matrix.package }}-output
+          # dnr-rulesets packs through the pinned build-dev-dnr-rulesets stage
+          # (AG-63600): the shared build-dnr-rulesets stage is also the release
+          # build target and must stay strict. Every other package uses its
+          # regular build-<package>-output stage.
+          target: ${{ matrix.package == 'dnr-rulesets' && 'build-dev-dnr-rulesets-output' || format('build-{0}-output', matrix.package) }}
           dest: build-output
 
       # Same contract as _publish-release-monorepo.yml (scripts/ci/verify-tarball.sh)

@@ -38,9 +38,12 @@ tar -xzf $tswebextension --strip-components=1 -C $tswebextension_nm
 # collector, so its size is not the shipped size either.
 # The limit carries deliberate headroom: the old 296-byte margin (0.4% over
 # the shipped 69,704-byte payload) made four unrelated PRs restart CI during
-# the audit window (AG-63600). Raise it further only when a genuine size
-# increase lands, never to silence a regression.
-max_size=80000
+# the audit window (AG-63600). 72,000 keeps the margin at ~3% — enough to
+# absorb dependency-driven drift on unrelated PRs, small enough that a
+# dropped shared chunk or a large accidental inclusion still fails here.
+# Raise it further only when a genuine size increase lands, never to silence
+# a regression.
+max_size=72000
 package_dist="node_modules/@adguard/tswebextension/dist"
 if ! filesize=$(node measure-payload.mjs "$package_dist/css-hits-counter.js"); then
     echo "Failed to measure the shipped css-hits-counter payload"
