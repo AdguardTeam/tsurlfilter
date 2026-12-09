@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
+- The filtering log no longer records CSS hits for elements that a page adds
+  and removes while loading, e.g. anti-adblock baits created by a script in
+  `<head>`.
+- The filtering log no longer records CSS hits for form controls that a page
+  adds and removes, at any moment, because putting one back into the page
+  changes the page state.
 
 ### Deprecated
 
@@ -95,8 +101,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keeps the `$removeheader` rules it outranks from removing headers for
   requests on the allowlisted page (via [@adguard/tsurlfilter]). A
   `$removeheader` rule with `$important` still applies.
+- CSS hit statistics no longer change the selected value of a `<select>` when a
+  page rebuilds its options [AdguardBrowserExtension#3684].
 
 ### Security
+
+[AdguardBrowserExtension#3684]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684
 
 ## [7.0.1] - 2026-11-17
 
