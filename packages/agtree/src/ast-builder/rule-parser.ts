@@ -53,6 +53,8 @@ import {
     CR_SEP_KIND_MASK,
     CR_SEP_KIND_SHIFT,
     CR_SEP_KIND_UBO_HTML_FILTERING,
+    DEFAULT_DOMAIN_CAPACITY,
+    DEFAULT_MODIFIER_CAPACITY,
 } from '../parser/cosmetic/constants';
 import { isHostRuleCandidate } from '../parser/host-candidate';
 import { RuleKind, StructuralRuleParser } from '../parser/rule';
@@ -76,18 +78,6 @@ import type { ParseOptions } from './options';
  * Handles both network and comment rules with varying complexity.
  */
 const DEFAULT_TOKEN_CAPACITY = 1024;
-
-/**
- * Default maximum number of children (modifiers, hints, or agents) per rule.
- * Supports complex network rules with many modifiers or multi-agent comments.
- */
-const DEFAULT_CHILDREN_CAPACITY = 64;
-
-/**
- * Default maximum number of domains per cosmetic rule.
- * Handles common real-world filter lists.
- */
-const DEFAULT_DOMAIN_CAPACITY = 128;
 
 /**
  * Error message emitted when the token buffer reaches the hard cap with growth disabled.
@@ -232,7 +222,7 @@ export class RuleParserPipeline {
      */
     constructor(capacity?: ParserCapacity) {
         const tokenCap = capacity?.tokenCapacity ?? DEFAULT_TOKEN_CAPACITY;
-        const itemCap = capacity?.itemCapacity ?? DEFAULT_CHILDREN_CAPACITY;
+        const itemCap = capacity?.itemCapacity ?? DEFAULT_MODIFIER_CAPACITY;
         const domainCap = capacity?.secondaryCapacity ?? DEFAULT_DOMAIN_CAPACITY;
         this.grow = capacity?.grow ?? true;
         this.defaultItemCap = itemCap;

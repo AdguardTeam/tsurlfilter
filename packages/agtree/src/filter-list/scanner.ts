@@ -36,6 +36,7 @@ import {
     resetCtxData,
 } from '../parser/context';
 import type { ParserContext } from '../parser/context';
+import { DEFAULT_DOMAIN_CAPACITY, DEFAULT_MODIFIER_CAPACITY } from '../parser/cosmetic/constants';
 import type { RuleParserOptions } from '../parser/options';
 import type { RuleKind } from '../parser/rule';
 import { StructuralRuleParser } from '../parser/rule';
@@ -53,16 +54,6 @@ const ERR_DATA_BUFFER_OVERFLOW = 'Parser data buffer overflow: rule too large fo
  * Most rules are 5–50 tokens; 2048 fits ~40–100 complete rules per chunk.
  */
 const DEFAULT_TOKEN_CAPACITY = 2048;
-
-/**
- * Default modifier capacity per rule.
- */
-const DEFAULT_ITEM_CAPACITY = 64;
-
-/**
- * Default domain capacity per rule.
- */
-const DEFAULT_DOMAIN_CAPACITY = 128;
 
 /**
  * Callback type for the scanner.
@@ -191,7 +182,7 @@ export class FilterListScanner {
      */
     constructor(capacity?: ParserCapacity) {
         const tokenCap = capacity?.tokenCapacity ?? DEFAULT_TOKEN_CAPACITY;
-        const itemCap = capacity?.itemCapacity ?? DEFAULT_ITEM_CAPACITY;
+        const itemCap = capacity?.itemCapacity ?? DEFAULT_MODIFIER_CAPACITY;
         const domainCap = capacity?.secondaryCapacity ?? DEFAULT_DOMAIN_CAPACITY;
         this.grow = capacity?.grow ?? true;
         this.defaultTokenCap = tokenCap;

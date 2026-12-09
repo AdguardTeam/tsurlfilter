@@ -142,7 +142,9 @@ export const CR_FLAG_BODY_UBO_SCRIPTLET = 1 << 11;
 export const DOMAIN_RECORD_STRIDE = 3;
 
 /**
- * Default maximum number of modifier records per rule.
+ * Default maximum number of modifier records per rule. Also the default
+ * `itemCapacity` of the rule and filter-list pipelines, i.e. the number of
+ * hint and agent records a comment rule may hold.
  */
 export const DEFAULT_MODIFIER_CAPACITY = 64;
 
