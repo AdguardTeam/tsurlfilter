@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In MV2, `$to` values with internationalized domains, e.g.
+  `$to=example.рф|~www.example.рф`, now apply to requests whose URL host is
+  written in punycode (via [@adguard/tsurlfilter]).
+
 ### Security
 
 ## [7.0.2] - 2026-12-09

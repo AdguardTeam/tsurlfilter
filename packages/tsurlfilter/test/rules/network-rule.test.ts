@@ -1797,6 +1797,26 @@ describe('NetworkRule.match', () => {
         expect(rule.match(request)).toBeFalsy();
     });
 
+    it('converts internationalized $to values to punycode', () => {
+        const rule = createNetworkRule('/ads^$to=example.рф|~www.example.рф', 0);
+
+        expect(rule.getPermittedToDomains()).toEqual(['example.xn--p1ai']);
+        expect(rule.getRestrictedToDomains()).toEqual(['www.example.xn--p1ai']);
+
+        // A browser sends the host in ASCII, as in the converter's `$to` handling.
+        let request = new Request('https://example.xn--p1ai/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://sub.example.xn--p1ai/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://www.example.xn--p1ai/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+
+        request = new Request('https://example.org/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+    });
+
     it('work with regexp patterns that contain special character classes', () => {
         let rule = createNetworkRule(String.raw`/api\.github\.com\/\w{5}\/AdguardTeam/`, 0);
 
