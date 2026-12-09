@@ -15,6 +15,64 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
+ * The git ref of the main development branch.
+ */
+export const masterRef = 'refs/heads/master';
+
+/**
+ * Decides how the changed-file list is produced for the current CI event.
+ *
+ * Event policy:
+ * - `pull_request` compares the merge base with the base branch (`diff-base`).
+ * - a push to master compares `github.event.before` with `HEAD` (`diff-before`),
+ *   unless the previous SHA is missing or all-zero (new branch, force-push) —
+ *   then it falls back to `full`.
+ * - every other event (pushes to release or any other branch, `schedule`,
+ *   `workflow_dispatch`) tests every target (`full`).
+ *
+ * Only the decision is pure. The CLI checks that the `diff-before` commit is
+ * reachable locally and downgrades to `full` when it is not: `github.event.before`
+ * is zeroed for a new branch and the checkout does not fetch a force-pushed
+ * commit, so the overstatement to a full run equals the old push behavior and
+ * can never lose coverage.
+ *
+ * The CLI must run every diff with `--no-renames`: since git 2.9 the
+ * `diff.renames` default is on, so a file moved across packages reports only
+ * its new path and the source package would silently miss the change.
+ *
+ * @param {object} params Event context.
+ * @param {string | undefined} params.eventName `github.event_name`.
+ * @param {string | undefined} params.ref `GITHUB_REF`.
+ * @param {string | undefined} params.baseRef `github.base_ref` (PRs only).
+ * @param {string | undefined} params.beforeSha `github.event.before`.
+ * @returns {{ mode: 'diff-base' | 'diff-before' | 'full' }} How to build the
+ * changed-file list.
+ * @throws {Error} When a pull request event carries no base branch.
+ */
+export const resolveChangedFilesPlan = ({
+    eventName,
+    ref,
+    baseRef,
+    beforeSha,
+}) => {
+    if (eventName === 'pull_request') {
+        if (!baseRef) {
+            throw new Error('Missing BASE_REF for pull_request event');
+        }
+        return { mode: 'diff-base' };
+    }
+
+    if (eventName === 'push') {
+        if (ref !== masterRef) return { mode: 'full' };
+        // All-zero: a brand-new branch, there is no previous commit to diff.
+        if (!beforeSha || /^0+$/.test(beforeSha)) return { mode: 'full' };
+        return { mode: 'diff-before' };
+    }
+
+    return { mode: 'full' };
+};
+
+/**
  * All CI test targets and the npm package they belong to.
  */
 export const targets = [
@@ -155,8 +213,9 @@ const packageOfFile = (dirByName, file) => Object.keys(dirByName)
 /**
  * Turns a changed-file list into the CI test-target matrix.
  *
- * `changed === null` means the event carries no change list (a push to master),
- * so every target is tested. For pull requests, root changes force the full
+ * `changed === null` means the run carries no change list (full suite, e.g.
+ * schedule, release branch or an unresolvable push base), so every target is
+ * tested. Otherwise root changes force the full
  * matrix, except benign root paths from {@link isBenignRootPath}. Any
  * `packages/` path that does not resolve to a known package directory also
  * forces the full matrix — coverage is never silently pared down.
