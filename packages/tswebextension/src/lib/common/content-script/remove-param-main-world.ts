@@ -8,9 +8,11 @@
  * (MV3 via `chrome.scripting.executeScript({ args })`, MV2 via JSON embed
  * in the serialized function body).
  *
- * The function is re-appliable: every call replaces the descriptor set and
- * re-applies it to the current URL. It unwraps its own previous History API
- * wrappers before patching, so repeated MV2 injections never nest wrappers.
+ * The function is re-appliable: every call updates the descriptor state shared
+ * by all applications on the page and re-applies it to the current URL. It
+ * unwraps its own previous History API wrappers before patching, so repeated
+ * MV2 injections never nest wrappers. A wrapper the page captured before a
+ * re-application reads the shared state and sees the new descriptor list.
  *
  * This function has **no module imports** so that it can be serialized via
  * `.toString()` for inline `<script>` injection in MV2.
@@ -87,6 +89,19 @@ export function patchHistoryForRemoveParam(
      * an unpatched History method in a clean realm.
      */
     const originalMethodKey = '__tswebextensionOriginalHistoryMethod__';
+    /**
+     * Property key of the descriptor state shared by every MV2 application of
+     * this patch on the page. A re-application updates the existing object
+     * instead of replacing it, so a wrapper the page captured earlier stops
+     * reading the previous descriptor list. MV3 keeps the state in this
+     * closure, because it updates through the authenticated updater and never
+     * re-applies the whole function.
+     *
+     * The state object is readable and writable by page scripts. Tampering
+     * only bypasses removal until the background re-injects the patch, the
+     * same residual as the readable original-method marker.
+     */
+    const stateKey = '__tswebextensionRemoveParamState__';
     /**
      * Parsed descriptor used internally.
      */
@@ -205,7 +220,57 @@ export function patchHistoryForRemoveParam(
         return parsed;
     }
 
-    let descriptors: Descriptor[] | null = parseDescriptors(rawDescriptors);
+    /**
+     * Descriptor state shared by every MV2 application of this patch on the
+     * page. Wrappers installed by an earlier application keep a reference to
+     * the same object, so they read the current list after a re-application.
+     */
+    interface PatchState {
+        descriptors: Descriptor[] | null;
+    }
+
+    const parsedDescriptors = parseDescriptors(rawDescriptors);
+    let sharedState: PatchState = { descriptors: parsedDescriptors };
+
+    // MV3 keeps the state in this closure and updates it through the
+    // authenticated updater. Only the re-appliable MV2 patch needs the state
+    // to survive in the page window.
+    if (!usesTokenUpdater) {
+        try {
+            // Read the property without invoking a page-defined getter.
+            const existingState = Object.getOwnPropertyDescriptor(window, stateKey)?.value;
+            if (existingState && typeof existingState === 'object' && 'descriptors' in existingState) {
+                sharedState = existingState as PatchState;
+                sharedState.descriptors = parsedDescriptors;
+            } else {
+                Object.defineProperty(window, stateKey, {
+                    value: sharedState,
+                    configurable: false,
+                    enumerable: false,
+                    writable: false,
+                });
+            }
+        } catch {
+            // Keep the local state: the patch still applies, but a wrapper
+            // captured before this application keeps reading the previous
+            // object.
+            sharedState = { descriptors: parsedDescriptors };
+        }
+    }
+
+    /**
+     * Replaces the shared descriptor list without letting a page-frozen state
+     * object break the page's history calls.
+     *
+     * @param next The new descriptor list.
+     */
+    function setDescriptors(next: Descriptor[] | null): void {
+        try {
+            sharedState.descriptors = next;
+        } catch {
+            // A frozen shared state keeps its previous list.
+        }
+    }
 
     const proto = History.prototype;
     const pushStateDesc = Object.getOwnPropertyDescriptor(proto, 'pushState');
@@ -227,10 +292,18 @@ export function patchHistoryForRemoveParam(
     function getOriginalMethod(
         method: typeof window.history.pushState,
     ): typeof window.history.pushState {
-        const storedOriginal = (method as unknown as Record<string, unknown>)[originalMethodKey];
-        return typeof storedOriginal === 'function'
-            ? storedOriginal as typeof window.history.pushState
-            : method;
+        try {
+            const storedOriginal = Object.getOwnPropertyDescriptor(
+                method,
+                originalMethodKey,
+            )?.value;
+            return typeof storedOriginal === 'function'
+                ? storedOriginal as typeof window.history.pushState
+                : method;
+        } catch {
+            // A page-defined proxy or a throwing trap must not abort the patch.
+            return method;
+        }
     }
 
     const originalPushState: typeof window.history.pushState = getOriginalMethod(pushStateDesc.value);
@@ -366,13 +439,14 @@ export function patchHistoryForRemoveParam(
      * @returns The cleaned URL, or null if no changes were made.
      */
     function applyDescriptors(url: string, pathIndependentOnly: boolean): string | null {
-        if (!descriptors || descriptors.length === 0) {
+        const currentDescriptors = sharedState.descriptors;
+        if (!currentDescriptors || currentDescriptors.length === 0) {
             return null;
         }
 
         let purgedUrl = url;
 
-        for (const desc of descriptors) {
+        for (const desc of currentDescriptors) {
             if (pathIndependentOnly && !desc.isPathIndependent) {
                 continue;
             }
@@ -571,11 +645,11 @@ export function patchHistoryForRemoveParam(
                 }
 
                 if (!rawDescs || rawDescs.length === 0) {
-                    descriptors = null;
+                    setDescriptors(null);
                     return;
                 }
 
-                descriptors = parseDescriptors(rawDescs);
+                setDescriptors(parseDescriptors(rawDescs));
 
                 // Apply newly loaded descriptors to the current URL immediately.
                 // This handles the case where the page navigated (via pushState)

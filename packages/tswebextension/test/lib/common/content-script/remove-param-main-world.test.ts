@@ -629,7 +629,7 @@ describe('patchHistoryForRemoveParam', () => {
     });
 
     describe('token-free re-application (MV2)', () => {
-        it('does not define an updater when nonce and secret are omitted', () => {
+        it('does not install a page-callable updater when nonce and secret are omitted', () => {
             const windowPropertiesBefore = new Set(Object.getOwnPropertyNames(window));
 
             patchHistoryForRemoveParam(
@@ -639,9 +639,95 @@ describe('patchHistoryForRemoveParam', () => {
                 window.location.href,
             );
 
-            const addedProperties = Object.getOwnPropertyNames(window)
-                .filter((property) => !windowPropertiesBefore.has(property));
-            expect(addedProperties).toEqual([]);
+            // The shared descriptor state is an object, not a callable updater
+            // keyed by a nonce.
+            const addedFunctions = Object.getOwnPropertyNames(window)
+                .filter((property) => !windowPropertiesBefore.has(property))
+                .filter((property) => typeof (window as unknown as Record<string, unknown>)[property] === 'function');
+            expect(addedFunctions).toEqual([]);
+        });
+
+        it('serializes without a page-visible updater call', () => {
+            // The MV2 service embeds the real function source in a `<script>`
+            // element. The MV2 service suite mocks the function, so assert the
+            // real source here instead.
+            const body = patchHistoryForRemoveParam.toString();
+            expect(body).not.toContain('window[');
+        });
+
+        it('applies the latest descriptor list through a wrapper captured before re-application', () => {
+            // Keep the real `replaceState` so that the patch updates the
+            // address bar and the assertions can inspect it.
+            History.prototype.replaceState = saveReplaceState;
+
+            patchHistoryForRemoveParam(
+                [descriptor('first_param')],
+                undefined,
+                undefined,
+                window.location.href,
+            );
+            // A router or analytics library can capture the wrapper installed
+            // by the first application.
+            const capturedPushState = History.prototype.pushState;
+
+            patchHistoryForRemoveParam(
+                [descriptor('second_param')],
+                undefined,
+                undefined,
+                window.location.href,
+            );
+
+            // The captured wrapper must read the shared descriptor state, so
+            // it applies the new list, not the one from its own application.
+            capturedPushState.call(
+                window.history,
+                {},
+                '',
+                '/page?first_param=1&second_param=2&keep=1',
+            );
+            expect(window.location.href).toBe('https://example.com/page?first_param=1&keep=1');
+
+            // Clearing the shared state also stops the captured wrapper.
+            patchHistoryForRemoveParam(
+                [],
+                undefined,
+                undefined,
+                window.location.href,
+            );
+            capturedPushState.call(window.history, {}, '', '/page?second_param=3&keep=2');
+            expect(window.location.href).toBe('https://example.com/page?second_param=3&keep=2');
+        });
+
+        it('does not abort when the previous method has a throwing marker getter', () => {
+            const realPushState = History.prototype.pushState;
+            const wrappedPushState = function wrappedPushState(
+                this: History,
+                state: unknown,
+                title: string,
+                url?: string | URL | null,
+            ): void {
+                realPushState.call(this, state, title, url);
+            };
+            Object.defineProperty(wrappedPushState, '__tswebextensionOriginalHistoryMethod__', {
+                get(): never {
+                    throw new Error('marker getter must not run');
+                },
+                configurable: true,
+            });
+            History.prototype.pushState = wrappedPushState as unknown as typeof History.prototype.pushState;
+
+            expect(() => patchHistoryForRemoveParam(
+                [descriptor('utm_source')],
+                undefined,
+                undefined,
+                window.location.href,
+            )).not.toThrow();
+
+            mockReplaceState.mockClear();
+            window.history.pushState({}, '', '/page?utm_source=g&safe=1');
+
+            expect(mockReplaceState).toHaveBeenCalled();
+            expect(mockReplaceState.mock.calls[0][2]).not.toContain('utm_source');
         });
 
         it('replaces the descriptor list instead of accumulating it', () => {
