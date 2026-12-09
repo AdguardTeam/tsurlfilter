@@ -82,15 +82,27 @@ export const createPackageIndex = (rootDir) => {
  * package build or test, so it must not force the full test matrix.
  *
  * Benign: root-level `*.md`, `LICENSE`, `docs/**` and `.github/*.md` (direct
- * children only). `.github/workflows/**` is benign by the explicit AG-63603
- * decision even though workflows shape the builds: a workflow-only PR is
- * validated by the always-running `workflows` job (syntax checks, the drift
- * guard and the regression suites) plus the post-merge push run, and skipping
- * the package matrix for it is deliberate. Everything else at the root keeps
- * forcing the full matrix (fail-closed): `.github/actions/**` runs inside every
- * package's build/test stages, and `Dockerfile`, `scripts/**`, `pnpm-workspace.yaml`
- * etc. also shape all builds. `.github/docs/**` intentionally stays forcing
- * because the rule above matches direct `.github` children only.
+ * children only). A root `docs/` directory does not exist today — the repo
+ * keeps documentation in `.github/docs/`, `AGENTS.md` and `DEPLOYMENT.md` —
+ * the rule is carried over from the AG-63603 ticket so a future documentation
+ * tree does not silently start forcing the full matrix; if such a directory
+ * ever gains build inputs, this rule must be revisited.
+ *
+ * `.github/workflows/**` is benign EXCEPT the two workflows that shape the
+ * test jobs themselves: `build.yml` defines every package job and the Docker
+ * targets it runs, and `devex-bridge.yml` defines the bridge pack/publish
+ * jobs. A change to either forces the full matrix, so a semantic edit (a wrong
+ * Docker target, a broken job) fails on the PR run instead of surfacing only
+ * after the merge. The remaining workflows (mirror, companiesdb, release
+ * plumbing) are self-contained automations that do not run package jobs: the
+ * always-on `workflows` job validates the repo scripts and the package-list
+ * drift guard on every PR — not the changed workflow file itself — and each
+ * of these workflows exercises its own behavior when it triggers. Everything
+ * else at the root keeps forcing the full matrix (fail-closed):
+ * `.github/actions/**` runs inside every package's build/test stages, and
+ * `Dockerfile`, `scripts/**`, `pnpm-workspace.yaml` etc. also shape all
+ * builds. `.github/docs/**` intentionally stays forcing because the rule
+ * above matches direct `.github` children only.
  *
  * @param {string} file Path relative to the repository root, POSIX separators.
  * @returns {boolean} True when the path is a benign root change.
@@ -101,10 +113,14 @@ export const isBenignRootPath = (file) => {
     if (file === 'LICENSE') return true;
     // Root-level Markdown only: no directory component (e.g. CHANGELOG.md).
     if (!file.includes('/') && file.endsWith('.md')) return true;
-    // A root docs/ directory does not exist today; kept for a future one.
+    // A root docs/ directory does not exist today; kept per the AG-63603
+    // ticket for a future documentation tree (see the docstring caveat).
     if (file.startsWith('docs/')) return true;
     // Direct .github children only, so .github/docs/** keeps forcing.
     if (/^\.github\/[^/]+\.md$/.test(file)) return true;
+    // build.yml and devex-bridge.yml shape the test jobs themselves — an edit
+    // there must be caught by the PR run, not only by the nightly.
+    if (file === '.github/workflows/build.yml' || file === '.github/workflows/devex-bridge.yml') return false;
     if (file.startsWith('.github/workflows/')) return true;
     return false;
 };

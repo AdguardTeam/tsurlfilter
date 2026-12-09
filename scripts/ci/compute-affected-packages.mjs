@@ -9,8 +9,10 @@
  * (e.g. pushes to master) every target is tested.
  *
  * Benign root changes (root *.md, LICENSE, docs/**, .github/*.md and
- * .github/workflows/**) do not force the full matrix; every other root change
- * still does — see `affected-classifier.mjs` for the exact rules.
+ * .github/workflows/** except build.yml and devex-bridge.yml, which shape the
+ * test jobs and always force the full matrix) do not force the full matrix;
+ * every other root change still does — see `affected-classifier.mjs` for the
+ * exact rules.
  *
  * NOTE on a Lerna-based alternative (review thread #47): `lerna list --since
  * --include-dependents` yields the same changed-plus-dependents closure, but

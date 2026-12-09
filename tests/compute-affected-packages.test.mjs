@@ -45,11 +45,26 @@ test('benign root CHANGELOG.md does not force the matrix', () => {
     assert.equal(rootAffected, false);
 });
 
-test('workflow change does not force the matrix', () => {
-    const { include, rootAffected } = classify(['.github/workflows/build.yml']);
+test('a self-contained workflow change does not force the matrix', () => {
+    // Workflows that do not run package jobs (mirror, companiesdb, release
+    // plumbing) stay benign: they exercise their own behavior when they
+    // trigger, and the workflows job validates the repo scripts on every PR.
+    const { include, rootAffected } = classify(['.github/workflows/mirror.yml']);
 
     assert.deepEqual(include, []);
     assert.equal(rootAffected, false);
+});
+
+test('build.yml and devex-bridge.yml changes force the full matrix', () => {
+    // These two workflows define the package/bridge jobs and their Docker
+    // targets, so a semantic edit (a wrong target, a broken job) must fail on
+    // the PR run instead of surfacing only after the merge.
+    for (const file of ['.github/workflows/build.yml', '.github/workflows/devex-bridge.yml']) {
+        const { affectedTargets, rootAffected } = classify([file]);
+
+        assert.deepEqual(affectedTargets, allTargets, file);
+        assert.equal(rootAffected, true, file);
+    }
 });
 
 test('composite action change forces the full matrix', () => {
@@ -138,7 +153,7 @@ test('benign root paths are limited to the documented set', () => {
         'LICENSE',
         'docs/guide.md',
         '.github/pull_request_template.md',
-        '.github/workflows/build.yml',
+        '.github/workflows/mirror.yml',
     ];
     const failClosed = [
         'Dockerfile',
@@ -149,6 +164,8 @@ test('benign root paths are limited to the documented set', () => {
         '.github/docs/x.md',
         'docs',
         '.github/workflows',
+        '.github/workflows/build.yml',
+        '.github/workflows/devex-bridge.yml',
         'packages/foo/x.ts',
     ];
 
@@ -172,63 +189,92 @@ test('examples are watched through their API dependencies', () => {
     assert.equal(affectedTargets.includes('css-tokenizer'), false);
 });
 
+/**
+ * Creates the throwaway git repository the end-to-end tests clone and run the
+ * CLI in: one package.json per target and one per watched example, so the
+ * CLI's drift assertions pass over the synthetic workspace. Every git call
+ * pins the identity and disables signing: the result must not depend on the
+ * machine's global git identity or gpg/ssh signing config (GIT_CONFIG_*
+ * isolate it; the -c flags supply a fixed one).
+ *
+ * @returns {{ root: string, clone: string, git: Function, gitEnv: object, gitArgs: string[] }}
+ * Fixture paths plus a pinned-identity git runner bound to the fixture root.
+ */
+const createGitFixture = () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-classifier-e2e-'));
+    const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+    const gitArgs = ['-c', 'user.name=CI', '-c', 'user.email=ci@example.com', '-c', 'commit.gpgsign=false'];
+    const git = (...args) => execFileSync('git', [...gitArgs, ...args], { cwd: root, encoding: 'utf8', env: gitEnv });
+
+    for (const { target, npm } of targets) {
+        if (!npm) continue;
+        fs.mkdirSync(path.join(root, 'packages', target), { recursive: true });
+        fs.writeFileSync(path.join(root, 'packages', target, 'package.json'), JSON.stringify({ name: npm }));
+    }
+    for (const watched of examplesWatched) {
+        // Watched names usually resolve to the top-level packages already
+        // created from the targets list; create a standalone example only
+        // when a watched name is not covered there.
+        if (targets.some(({ npm }) => npm === watched)) continue;
+        fs.mkdirSync(path.join(root, 'packages', 'examples', watched.replace(/^@adguard\//, '')), { recursive: true });
+        fs.writeFileSync(path.join(root, 'packages', 'examples', watched.replace(/^@adguard\//, ''), 'package.json'), JSON.stringify({ name: watched }));
+    }
+    git('init', '--initial-branch=master');
+    fs.writeFileSync(path.join(root, 'packages', 'agtree', 'notes.md'), 'moved later\n');
+    git('add', '.');
+    git('commit', '-m', 'fixture');
+
+    // A clone gives the CLI the origin/<BASE_REF> the pull_request diff reads
+    // against.
+    const clone = path.join(root, 'clone');
+    execFileSync('git', [...gitArgs, 'clone', '--quiet', root, clone], { env: gitEnv });
+    return { root, clone, git, gitEnv, gitArgs };
+};
+
+/**
+ * Runs the CLI inside the fixture clone with the given event environment.
+ *
+ * The $GITHUB_OUTPUT file is read only when the process succeeded: on a
+ * failure the caller asserts `status` first and keeps `stderr` — the
+ * diagnostic these tests exist for. Reading a file the dying CLI never wrote
+ * would replace the real error with ENOENT.
+ *
+ * @param {object} fixture The createGitFixture() result.
+ * @param {Record<string, string>} eventEnv Event fields (EVENT_NAME, BASE_REF).
+ * @returns {{ status: number | null, stderr: string, outputs: Record<string, string> | null }}
+ * Process result plus the parsed GITHUB_OUTPUT key/value map (null on failure).
+ */
+const runCli = (fixture, eventEnv) => {
+    const outputFile = path.join(fixture.root, 'github-output.txt');
+    const run = spawnSync(process.execPath, [path.join(repoRoot, 'scripts', 'ci', 'compute-affected-packages.mjs')], {
+        cwd: fixture.clone,
+        encoding: 'utf8',
+        env: { ...fixture.gitEnv, GITHUB_OUTPUT: outputFile, ...eventEnv },
+    });
+    const outputs = run.status === 0
+        ? Object.fromEntries(fs.readFileSync(outputFile, 'utf8')
+            .split('\n')
+            .filter(Boolean)
+            .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]))
+        : null;
+    return { status: run.status, stderr: run.stderr, outputs };
+};
+
 test('a real git rename out of a package keeps the package affected', () => {
     // The pure-classifier test above feeds both rename paths by hand, so it
     // cannot catch a deleted `--no-renames` flag: plain `git diff --name-only`
     // reports only the destination of a rename, which is a benign root path,
     // and the source package would silently drop out of the matrix. This test
     // drives the real CLI over a real rename so the flag stays pinned.
-    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-classifier-e2e-'));
-    // Every git call in this test pins the identity and disables signing: the
-    // result must not depend on the machine's global git identity or gpg/ssh
-    // signing config (GIT_CONFIG_* isolate it; the -c flags supply a fixed one).
-    const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
-    const gitArgs = ['-c', 'user.name=CI', '-c', 'user.email=ci@example.com', '-c', 'commit.gpgsign=false'];
-    const git = (...args) => execFileSync('git', [...gitArgs, ...args], { cwd: fixture, encoding: 'utf8', env: gitEnv });
+    const fixture = createGitFixture();
 
     try {
-        // Fixture workspace: one package.json per target (the CLI's drift
-        // assertions require every target's npm name to resolve) and one per
-        // watched example. Names derive from the classifier module itself, so
-        // the fixture cannot drift from the target list.
-        for (const { target, npm } of targets) {
-            if (!npm) continue;
-            fs.mkdirSync(path.join(fixture, 'packages', target), { recursive: true });
-            fs.writeFileSync(path.join(fixture, 'packages', target, 'package.json'), JSON.stringify({ name: npm }));
-        }
-        for (const watched of examplesWatched) {
-            // Watched names usually resolve to the top-level packages already
-            // created from the targets list; create a standalone example only
-            // when a watched name is not covered there.
-            if (targets.some(({ npm }) => npm === watched)) continue;
-            fs.mkdirSync(path.join(fixture, 'packages', 'examples', watched.replace(/^@adguard\//, '')), { recursive: true });
-            fs.writeFileSync(path.join(fixture, 'packages', 'examples', watched.replace(/^@adguard\//, ''), 'package.json'), JSON.stringify({ name: watched }));
-        }
-        fs.writeFileSync(path.join(fixture, 'packages', 'agtree', 'notes.md'), 'moved later\n');
-        git('init', '--initial-branch=master');
-        git('add', '.');
-        git('commit', '-m', 'fixture');
+        fs.mkdirSync(path.join(fixture.clone, 'docs'));
+        execFileSync('git', [...fixture.gitArgs, 'mv', 'packages/agtree/notes.md', 'docs/moved.md'], { cwd: fixture.clone, env: fixture.gitEnv });
+        execFileSync('git', [...fixture.gitArgs, 'commit', '-am', 'rename out of a package'], { cwd: fixture.clone, env: fixture.gitEnv });
 
-        // A clone gives the CLI the origin/<BASE_REF> the pull_request diff
-        // reads against.
-        const clone = path.join(fixture, 'clone');
-        execFileSync('git', [...gitArgs, 'clone', '--quiet', fixture, clone], { env: gitEnv });
-        fs.mkdirSync(path.join(clone, 'docs'));
-        execFileSync('git', [...gitArgs, 'mv', 'packages/agtree/notes.md', 'docs/moved.md'], { cwd: clone, env: gitEnv });
-        execFileSync('git', [...gitArgs, 'commit', '-am', 'rename out of a package'], { cwd: clone, env: gitEnv });
-
-        const outputFile = path.join(fixture, 'github-output.txt');
-        const run = spawnSync(process.execPath, [path.join(repoRoot, 'scripts', 'ci', 'compute-affected-packages.mjs')], {
-            cwd: clone,
-            encoding: 'utf8',
-            env: { ...gitEnv, EVENT_NAME: 'pull_request', BASE_REF: 'master', GITHUB_OUTPUT: outputFile },
-        });
-
-        assert.equal(run.status, 0, `CLI failed: ${run.stderr}`);
-        const outputs = Object.fromEntries(fs.readFileSync(outputFile, 'utf8')
-            .split('\n')
-            .filter(Boolean)
-            .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+        const { status, stderr, outputs } = runCli(fixture, { EVENT_NAME: 'pull_request', BASE_REF: 'master' });
+        assert.equal(status, 0, `CLI failed: ${stderr}`);
         const { include } = JSON.parse(outputs.matrix.replace(/^matrix=/, ''));
 
         // Without --no-renames git reports only docs/moved.md, the matrix
@@ -236,6 +282,39 @@ test('a real git rename out of a package keeps the package affected', () => {
         assert.deepEqual(include, [{ target: 'agtree' }]);
         assert.equal(outputs['root-affected'], 'false');
     } finally {
-        fs.rmSync(fixture, { recursive: true, force: true });
+        fs.rmSync(fixture.root, { recursive: true, force: true });
+    }
+});
+
+test('a non-ASCII path inside a package attributes the package', () => {
+    // Without -z git quotes non-ASCII paths ("packages/.../\321...") — the
+    // quoted form matches neither packages/ nor a benign rule, so the matrix
+    // silently over-tests to the full run. Driving the real CLI over a file
+    // whose name needs quoting keeps the flag pinned, the way the rename test
+    // above pins --no-renames.
+    const fixture = createGitFixture();
+
+    try {
+        const srcDir = path.join(fixture.clone, 'packages', 'tswebextension', 'src');
+        fs.mkdirSync(srcDir, { recursive: true });
+        fs.writeFileSync(path.join(srcDir, 'файл.ts'), 'export {};\n');
+        execFileSync('git', [...fixture.gitArgs, 'add', '.'], { cwd: fixture.clone, env: fixture.gitEnv });
+        execFileSync('git', [...fixture.gitArgs, 'commit', '-m', 'non-ascii path'], { cwd: fixture.clone, env: fixture.gitEnv });
+
+        const { status, stderr, outputs } = runCli(fixture, { EVENT_NAME: 'pull_request', BASE_REF: 'master' });
+        assert.equal(status, 0, `CLI failed: ${stderr}`);
+        const { include } = JSON.parse(outputs.matrix.replace(/^matrix=/, ''));
+
+        // Without -z the quoted path fails the packages/ prefix check and the
+        // matrix comes back as the full run (rootAffected). The fixture has no
+        // workspace edges, so only tswebextension itself plus the examples
+        // watcher come back (same shape the rename test asserts).
+        assert.deepEqual(include.map(({ target }) => target), [
+            'tswebextension',
+            'examples',
+        ]);
+        assert.equal(outputs['root-affected'], 'false');
+    } finally {
+        fs.rmSync(fixture.root, { recursive: true, force: true });
     }
 });
