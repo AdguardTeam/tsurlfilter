@@ -245,6 +245,7 @@ jobs:
           TARGET_REPO: ${{ inputs.target_repo }}
           PUBLISH_TARGET: ${{ inputs.publish_target }}
           ENVIRONMENT: ${{ inputs.environment }}
+          DRY_RUN: ${{ inputs.dry_run }}
           SOURCE_REPO: ${{ github.repository }}
           VERSION: ${{ needs.parse.outputs.version }}
           TAG: ${{ needs.parse.outputs.tag }}
@@ -271,9 +272,12 @@ jobs:
           commit="$(git rev-parse HEAD)"
           changelog_url="https://github.com/${SOURCE_REPO}/blob/${commit}/${CHANGELOG_PATH}"
 
+          # Only the packed tarball is uploaded and published; other build
+          # outputs in this directory (e.g. `extension.zip` for the
+          # adguard-api packages) must not be presented as released files.
           release_files=""
-          if [ -d build-output/artifacts ]; then
-            release_files="$(cd build-output/artifacts && find . -type f | sed 's#^\./##' | sort)"
+          if [ -f "build-output/artifacts/${PACKAGE_FILE}" ]; then
+            release_files="${PACKAGE_FILE}"
           fi
           file_count="$(printf '%s\n' "$release_files" | awk 'NF' | wc -l | tr -d ' ')"
           files_inline="$(printf '%s\n' "$release_files" | awk 'NF' | tr '\n' ',' | sed 's/,$//; s/,/, /g')"
@@ -286,6 +290,16 @@ jobs:
             approval="${ENVIRONMENT} environment"
           fi
 
+          # A dry run is still gated by the environment, so say it here: the
+          # approval would otherwise look like a real publish.
+          dry_run="${DRY_RUN:-false}"
+          dry_run_label="no"
+          dry_run_marker=""
+          if [ "$dry_run" = 'true' ]; then
+            dry_run_label="yes (nothing is published, tagged or released)"
+            dry_run_marker=" | dry run: nothing is published"
+          fi
+
           # Keep the first 12 content lines of the released version's section,
           # which is enough to tell the reviewer what the release is.
           section="$(printf '%s\n' "${CHANGELOG_SECTION:-}" | awk 'NF')"
@@ -296,7 +310,7 @@ jobs:
           fi
           excerpt_inline="$(printf '%s' "$excerpt" | tr '\n' ' ')"
 
-          echo "::notice title=Release contents::$(escape_wf "${version} (${tag:-no tag}) | ${PACKAGE_NAME} | ${PACKAGE_FILE} | ${TARGET_REPO} | ${PUBLISH_TARGET} | files: ${files_inline:-none}")"
+          echo "::notice title=Release contents::$(escape_wf "${version} (${tag:-no tag}) | ${PACKAGE_NAME} | ${PACKAGE_FILE} | ${TARGET_REPO} | ${PUBLISH_TARGET} | files: ${files_inline:-none}${dry_run_marker}")"
           if [ -n "$excerpt_inline" ]; then
             echo "::notice title=Release notes::$(escape_wf "$excerpt_inline")"
           fi
@@ -314,6 +328,7 @@ jobs:
             echo "| Target repo | \`${TARGET_REPO}\` |"
             echo "| Publish target | \`${PUBLISH_TARGET}\` |"
             echo "| Approval | \`${approval}\` |"
+            echo "| Dry run | \`${dry_run_label}\` |"
             echo "| Release commit | \`${commit}\` |"
             echo ""
             echo "Release files (${file_count}):"
