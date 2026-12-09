@@ -181,7 +181,11 @@ console.log('bridge version grammar: OK (all -dev.<...> literals are -dev.pr<N> 
 //       pack loop reads scripts/ci/bridged-packages.json);
 //     - exactly one VERSION_SUFFIX assignment (the workflow-level env), holding
 //       pr<PR>.<run>.
-const dockerBuildSteps = [...bridgeWorkflow.matchAll(/uses:\s*\.\/\.github\/actions\/docker-build\b/g)].length;
+// Comments must not count: this file quotes steps in prose, and a quoted
+// step must not make the single-step assertion fail. Strip comment lines
+// once and use the filtered text for every structural assertion below.
+const bridgeWorkflowInstructions = bridgeWorkflow.split('\n').filter((line) => !line.trimStart().startsWith('#')).join('\n');
+const dockerBuildSteps = [...bridgeWorkflowInstructions.matchAll(/uses:\s*\.\/\.github\/actions\/docker-build\b/g)].length;
 if (dockerBuildSteps !== 1) {
     fail(`devex-bridge.yml: expected exactly 1 docker-build step (the single pack build), found ${dockerBuildSteps}`);
 }
@@ -206,8 +210,8 @@ for (const jobName of ['pack', 'publish']) {
 const bridgeTarget = 'build-bridge-packages-output';
 // Assert the target on the docker-build step itself, not anywhere in the file:
 // a stray comment elsewhere must not satisfy the check.
-const dockerBuildUses = bridgeWorkflow.match(/uses:\s*\.\/\.github\/actions\/docker-build\b/);
-if (!dockerBuildUses || !new RegExp(`target:\\s*${bridgeTarget}\\b`).test(bridgeWorkflow.slice(bridgeWorkflow.indexOf(dockerBuildUses[0]), bridgeWorkflow.indexOf(dockerBuildUses[0]) + 300))) {
+const dockerBuildUses = bridgeWorkflowInstructions.match(/uses:\s*\.\/\.github\/actions\/docker-build\b/);
+if (!dockerBuildUses || !new RegExp(`target:\\s*${bridgeTarget}\\b`).test(bridgeWorkflowInstructions.slice(bridgeWorkflowInstructions.indexOf(dockerBuildUses[0]), bridgeWorkflowInstructions.indexOf(dockerBuildUses[0]) + 300))) {
     fail(`devex-bridge.yml: the docker-build step must target ${bridgeTarget} (format changed?)`);
 }
 if (!new RegExp(`^FROM\\s+\\S+\\s+AS\\s+${bridgeTarget}\\s*$`, 'm').test(dockerfile)) {
@@ -226,6 +230,13 @@ const bridgeStage = bridgeStageMatch[1];
 const bridgeStageInstructions = bridgeStage.split('\n').filter((line) => !line.trimStart().startsWith('#'));
 if (!bridgeStageInstructions.some((line) => line.includes('scripts/ci/bridged-packages.json'))) {
     fail('Dockerfile build-bridge-packages: the pack loop must read scripts/ci/bridged-packages.json');
+}
+// The JSON read must drive a pack loop, not sit next to a hand-written list:
+// require the `for pkg in $(node -e ...bridged-packages.json...)` shape, which
+// the runtime backstop (verify-bridge-pack-output.mjs) alone cannot pin at
+// lint time.
+if (!bridgeStageInstructions.some((line) => /for\s+\w+\s+in\s+\$\(.*node\b.*bridged-packages\.json/.test(line))) {
+    fail('Dockerfile build-bridge-packages: the pack loop must iterate over scripts/ci/bridged-packages.json (for pkg in $(node -e ...))');
 }
 for (const line of bridgeStageInstructions) {
     const namesInLine = canonicalBridged
