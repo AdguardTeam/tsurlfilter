@@ -5,7 +5,77 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## Unreleased wip v5.7
+
+### Added
+
+- `NetworkRule.getReason()` returns the unescaped value of the `$reason`
+  modifier [#163]. The modifier is passive, requires `$document`, and its
+  value must not be empty.
+- Added `NetworkRule.isPatternPathIndependent()` — it reports whether a rule
+  pattern matches the whole host regardless of the path and the query.
+- Added `normalizeAllowlistDomain()` — it turns an allowlist entry into the domain
+  it describes: lower case, without the scheme, the credentials, the port, the path,
+  the query or the fragment that an imported or an old entry may carry, and without
+  the `www.` prefix and the root label dot the generated rule covers anyway.
+
+### Changed
+
+- Improved asynchronous engine creation performance.
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+- Removed stale UMD, IIFE, and CommonJS entry points from `package.json`.
+- Allowlist rules generated for a domain are now anchored to the URL host, so an
+  entry for `example.com` no longer disables filtering on hosts that only start
+  with it, e.g. `example.community` or `example.com.evil.org`, and no longer
+  matches a URL that merely contains `//example.com` in its path or query. A
+  `*.example.com` entry keeps the same host boundary, so it no longer covers such
+  hosts either.
+- Allowlist entries are lowercased and their regexp metacharacters are escaped, a
+  URL with credentials or a root label dot (`https://user:pass@example.com/`,
+  `https://example.com./`) is matched by its host, and entries without a domain — a
+  bare `*.`, `*` or `**` — are rejected instead of producing a rule that matched
+  every URL (`*.`) or only URLs containing `www.` (`*`).
+- An entry that carries a URL is reduced to the domain it names, so
+  `example.com/path`, `example.com?x=1`, `example.com:8080`,
+  `https://user@example.com./` and `example.com\path` all cover `example.com`,
+  while `www.*` keeps its prefix and covers the hosts under `www.`.
+- A `*` inside an allowlist entry now matches within the host only, so `example.*`
+  no longer allowlists `https://example.com@evil.org/` and `*example.com` no longer
+  matches `https://evil.org//example.com/`. The `*.` form is anchored the same way,
+  so `*.example.*` and the MV3 `*.` twin of `*example.com` keep their host boundary
+  too.
+- CSS injection rules: forbidden CSS functions (`url()`, `image-set()`,
+  `image()`, `cross-fade()` and their `-webkit-*` variants) now match
+  case-insensitively, so mixed-case function names such as `URL("...")` or
+  `Image-Set("..." 1x)` can no longer be used to load external resources.
+- `$popup` rules now follow rule priority instead of the filter list order,
+  so `@@||example.com^$popup,important` overrides `||example.com^$popup`.
+- Cosmetic exceptions (`$elemhide`, `$generichide`, `$specifichide`,
+  `$jsinject`) no longer allow requests blocked by network rules or cancel
+  `$redirect` and `$popup` rules, e.g. `||ads.example.com^` now applies next
+  to `@@||example.com^$generichide` [AdguardBrowserExtension#3006].
+- Rule texts returned by `Engine.retrieveRuleText()`, rules held in
+  `MatchingResult` and `CosmeticResult`, and the originals and conversion
+  errors of a `FilterList` no longer keep the whole filter list text in
+  memory.
+- `$to` rules that list both permitted and excluded domains, e.g.
+  `$to=example.com|~sub.example.com`, now apply only to the permitted
+  domains except the excluded ones, as implemented in CoreLibs.
+- `$to` values with internationalized domains, e.g.
+  `$to=example.рф|~www.example.рф`, now apply to requests whose URL host is
+  written in punycode, as in Manifest V3.
+- A permitted bare `*` in `$to`, e.g. `$to=*`, now applies to every request,
+  including a request to an IP address.
+
+### Security
+
+## Unreleased
 
 ### Added
 
@@ -20,14 +90,84 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `$to` regexp values now match as written: an escaped `|` stays inside the
+  regexp and its case is kept, e.g. `$to=/foo\D\.bar/` or
+  `$to=/a\.(com\|org)/`. Invalid ones, e.g. `$to=/(/` or
+  `$to=~/a\/|example.org`, are now rejected.
+- HTML filtering and CSS injection rules that contain a right parenthesis
+  or the other quote character inside a single-quoted `:xpath()` literal now
+  load and convert, e.g. `##^div:xpath(//div[contains(text(),')')])` and
+  `#?#div:xpath(//div[contains(text(),')')]):style(color:red)`. A
+  double-quoted literal that ends with a reverse solidus loads and converts
+  as well, e.g. `##^div:xpath(//div[@a="C:\"])` (via
+  [@adguard/agtree]). Previously such rules failed to parse or convert with a
+  syntax error.
+- `SimpleRegex.isRegexPattern()` now rejects a pattern whose closing slash
+  is escaped, e.g. `/a\/`, and the bare delimiters `/` and `//`. It counts
+  the consecutive backslashes before the closing slash: an odd count
+  escapes the slash, an even count does not. `$path` and `$url` values
+  with an escaped closing slash, e.g. `[$path=/a\/]example.com##.foo`, are
+  no longer regexps. The engine matches them as plain patterns, so they
+  match their literal text instead of compiling to an invalid regexp and
+  never matching. For `http` and `https` URLs, the URL parser keeps a
+  backslash only in the query or fragment, so the example matches
+  `https://example.com/?q=/a\/`, not a page path. `/` still matches every
+  path as a plain pattern, while `[$path=//]` used to match every path and
+  now matches only relative URLs that contain `//`.
+- `$domain` and `$denyallow` values whose unclosed regexp literal is
+  followed by another list item, e.g. `$domain=~/a\/|example.org` and
+  `$domain=~/|example.org`, are now rejected by the list parser with
+  `Unclosed regexp literal, no closing delimiter found` (via
+  [@adguard/agtree]). Previously the parser kept the rest of the list in
+  one value that could not match a host, so a negated value left an empty
+  restriction and the rule applied on every site.
+  `DomainModifier` now rejects a single trailing `$domain` or `$denyallow`
+  value that starts with a slash and is not a regexp literal with
+  `Invalid regular expression as domain pattern`. Before, the bare
+  delimiters `/` and `//` compiled to an empty regexp that matched every
+  domain, a value with an escaped closing slash failed to compile and was
+  rejected with the same message, and a slash-leading value without a
+  closing slash became a plain domain that never matched a host, so a
+  negated value left an empty restriction and the rule applied on every
+  site. A value that ends with an escaped backslash, e.g. `/a\\/`, stays a
+  regexp literal.
+- Bare `$removeparam` rules no longer treat a `?` inside a hash fragment as a
+  query delimiter, so `https://example.com/page#route?param=1` stays unchanged.
+  They also keep the hash fragment when they remove a real query string, e.g.
+  `https://example.com/page?a=1#section` becomes
+  `https://example.com/page#section` instead of `https://example.com/page`.
 - HTML filtering rules with a right parenthesis inside a regexp character
   class now load, e.g. `$$div:contains(/a[)]b/)` and
   `##^div:has-text(/a[)]b/)` (via [@adguard/agtree]). uBO `:contains()` rules
   such as `##^div:contains(foo)` are no longer reported as a conversion error.
+- uBO→ADG conversion of HTML filtering `:has-text()` and `:contains()` now
+  unquotes the argument and matches it case-insensitively, e.g.
+  `##^script:has-text("admc")` becomes `$$script:contains(/admc/i)` (via
+  [@adguard/agtree]). The case-insensitive match folds ASCII case only.
+  Chained text constraints of one element selector are merged into a single
+  `:contains()` regexp, because CoreLibs rejects an element selector with more
+  than one regexp `:contains()`. A plain text stays case-insensitive in a
+  merged chain. The merged regexp keeps the `i` flag unless a constraint in the
+  chain needs a case-sensitive match. In such a mixed chain, a
+  case-insensitive regexp becomes case-sensitive, because the merged regexp has
+  a single flag set.
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now
+  disables the `$removeparam` rules it outranks, so the page URL is no longer
+  cleaned when the user allowlists the site. A `$removeparam` rule with
+  `$important` still applies.
+- Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
+  value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
+  and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
+  (via [@adguard/agtree]).
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
+  disables the `$removeheader` rules it outranks, so headers stay in place on
+  the allowlisted page. A `$removeheader` rule with `$important` still
+  applies.
 
 ### Security
 
-[Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v6.1.0...HEAD
+[#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
+[AdguardBrowserExtension#3006]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3006
 
 ## [6.1.0] - 2026-11-12
 
@@ -40,6 +180,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support of uBlock Origin `:remove-attr()` and `:remove-class()` pseudo-classes:
   rules with them are recognized as Extended CSS and passed to the Extended CSS
   engine [AdguardBrowserExtension#3538].
+- `Engine.isCosmeticRuleAllowlisted()` — a new method checking whether a
+  JS/scriptlet cosmetic rule is cancelled by an exception, with an
+  `ignoreExceptionUrlConditions` option skipping the `$path`/`$url` checks
+  of exceptions (build-time preregistration discovery).
+- `Engine.getCosmeticResult()` accepts an `ignorePath` option, and
+  `CosmeticRule.match()` — a new `ignorePath` parameter, both skipping the
+  `$path` modifier check.
 
 ### Changed
 

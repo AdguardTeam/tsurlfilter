@@ -5,20 +5,29 @@ import {
     it,
     vi,
 } from 'vitest';
-import { type WebNavigation } from 'webextension-polyfill';
+import { type WebNavigation, type WebRequest } from 'webextension-polyfill';
 
+import { HTTPMethod, MatchingResult } from '@adguard/tsurlfilter';
 import { RequestType } from '@adguard/tsurlfilter/es/request-type';
 
-import { MAIN_FRAME_ID } from '../../../../src/lib/common/constants';
+import { MAIN_FRAME_ID, NO_PARENT_FRAME_ID } from '../../../../src/lib/common/constants';
+import { DocumentLifecycle } from '../../../../src/lib/common/interfaces';
+import { ContentType } from '../../../../src/lib/common/request-type';
 import {
     canvasInjection,
     engineApi,
+    removeHeadersService,
     removeParamInjectionService,
     tabsApi,
 } from '../../../../src/lib/mv2/background/api';
 import { CosmeticApi } from '../../../../src/lib/mv2/background/cosmetic-api';
-import { type RequestContext } from '../../../../src/lib/mv2/background/request/request-context-storage';
+import { type OnBeforeRequestDetailsType } from '../../../../src/lib/mv2/background/request/events/request-events';
+import {
+    type RequestContext,
+    RequestContextState,
+} from '../../../../src/lib/mv2/background/request/request-context-storage';
 import { WebRequestApi } from '../../../../src/lib/mv2/background/web-request-api';
+import { createNetworkRule } from '../../../helpers/rule-creator';
 
 vi.mock('../../../../src/lib/mv2/background/api');
 
@@ -37,6 +46,97 @@ describe('web request api', () => {
     it('stop', () => {
         WebRequestApi.stop();
         expect(true).toBe(true);
+    });
+
+    describe('onBeforeRequest', () => {
+        it('marks a replaced document context as awaiting its commit', () => {
+            const context = {
+                requestType: RequestType.Document,
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                requestUrl: 'https://example.com/file.zip',
+                referrerUrl: 'https://example.com/',
+                eventId: 'event-id',
+                requestId: 'request-id',
+                state: RequestContextState.BeforeRequest,
+                contentType: ContentType.Document,
+                timestamp: Date.now(),
+                thirdParty: false,
+                method: HTTPMethod.GET,
+                requestFrameId: MAIN_FRAME_ID,
+            } as RequestContext;
+
+            const details = {
+                parentFrameId: NO_PARENT_FRAME_ID,
+                documentId: 'document-id',
+                documentLifecycle: DocumentLifecycle.Active,
+            } as OnBeforeRequestDetailsType;
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onBeforeRequest({ context, details });
+
+            expect(tabsApi.setFrameContext).toHaveBeenCalledWith(
+                1,
+                MAIN_FRAME_ID,
+                expect.objectContaining({ extCssAwaitingCommit: true }),
+            );
+        });
+    });
+
+    describe('onBeforeNavigate', () => {
+        it('marks the replaced context as awaiting its commit', () => {
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onBeforeNavigate({
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                parentFrameId: NO_PARENT_FRAME_ID,
+                url: 'https://example.com/file.zip',
+                timeStamp: Date.now(),
+                documentId: 'document-id',
+                documentLifecycle: DocumentLifecycle.Active,
+            });
+
+            expect(tabsApi.setFrameContext).toHaveBeenCalledWith(
+                1,
+                MAIN_FRAME_ID,
+                expect.objectContaining({ extCssAwaitingCommit: true }),
+            );
+        });
+    });
+
+    describe('onCommitted', () => {
+        it('resets the ExtendedCSS applied state of the committed document', () => {
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+                extCssAppliedData: ['rule'],
+                extCssHitsMarkersApplied: true,
+                extCssInstanceMayExist: true,
+                extCssDocumentVersion: 3,
+            } as ReturnType<typeof tabsApi.getFrameContext>);
+
+            const mockDetails: WebNavigation.OnCommittedDetailsType = {
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                url: 'https://example.com/',
+                transitionType: 'link',
+                transitionQualifiers: [],
+                timeStamp: Date.now(),
+                documentId: 'new-document-id',
+            };
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onCommitted(mockDetails);
+
+            expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(1, MAIN_FRAME_ID, {
+                documentId: 'new-document-id',
+                extCssAppliedData: undefined,
+                extCssHitsMarkersApplied: false,
+                // The previous document's instance cannot describe the
+                // committed one, so the context must not claim it may hold one.
+                extCssInstanceMayExist: false,
+                extCssAwaitingCommit: false,
+                extCssDocumentVersion: 4,
+            });
+        });
     });
 
     describe('onCommittedOperaHook', () => {
@@ -100,6 +200,70 @@ describe('web request api', () => {
             });
 
             expect(canvasInjection.inject).toHaveBeenCalledExactlyOnceWith(1, 2, 'https://example.org/');
+        });
+    });
+
+    describe('onHeadersReceived', () => {
+        const getContext = (matchingResult?: MatchingResult): RequestContext => ({
+            requestId: 'request_1',
+            eventId: 'event_1',
+            state: RequestContextState.HeadersReceived,
+            method: HTTPMethod.GET,
+            requestUrl: 'https://example.org/',
+            referrerUrl: 'https://example.org/',
+            requestType: RequestType.Document,
+            contentType: ContentType.Document,
+            tabId: 1,
+            frameId: MAIN_FRAME_ID,
+            requestFrameId: MAIN_FRAME_ID,
+            timestamp: Date.now(),
+            thirdParty: false,
+            matchingResult,
+            requestHeaders: [],
+            responseHeaders: [{
+                name: 'resp_header_name',
+                value: 'resp_header_value',
+            }],
+        });
+
+        const runOnHeadersReceived = (context: RequestContext): WebRequest.BlockingResponseOrPromiseOrVoid => {
+            // @ts-ignore - accessing private method for testing
+            return WebRequestApi.onHeadersReceived({
+                context,
+                details: { statusCode: 200 } as WebRequest.OnHeadersReceivedDetailsType,
+            });
+        };
+
+        beforeEach(() => {
+            vi.mocked(removeHeadersService.onHeadersReceived).mockClear();
+            vi.mocked(removeHeadersService.onHeadersReceived).mockReturnValue(false);
+        });
+
+        it('applies $removeheader rules that outrank a document-wide allowlist', () => {
+            const matchingResult = new MatchingResult([
+                createNetworkRule('@@||example.org^$document', 0),
+                createNetworkRule('||example.org^$removeheader=ordinary_header', 0),
+                createNetworkRule('||example.org^$important,removeheader=resp_header_name', 0),
+            ], null);
+            const context = getContext(matchingResult);
+
+            expect(context.matchingResult!.getBasicResult()?.isFilteringDisabled()).toBeTruthy();
+            expect(matchingResult.getRemoveHeaderRules().map((rule) => rule.getAdvancedModifierValue()))
+                .toEqual(['resp_header_name']);
+
+            vi.mocked(removeHeadersService.onHeadersReceived).mockReturnValueOnce(true);
+
+            const response = runOnHeadersReceived(context);
+
+            expect(removeHeadersService.onHeadersReceived).toHaveBeenCalledExactlyOnceWith(context);
+            expect(response).toEqual({ responseHeaders: context.responseHeaders });
+        });
+
+        it('does not modify headers if there is no matching result', () => {
+            const response = runOnHeadersReceived(getContext());
+
+            expect(removeHeadersService.onHeadersReceived).not.toHaveBeenCalled();
+            expect(response).toBeUndefined();
         });
     });
 });

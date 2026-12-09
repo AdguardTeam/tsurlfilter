@@ -1,4 +1,5 @@
 export { DNR_CONVERTER_VERSION } from './version';
+export { POPULAR_TLDS } from './constants/popular-tlds';
 export { isCspDeclarativeRule } from './rule-converters/csp-converter';
 export {
     type ComputedWithSourceMapOptions,
@@ -38,7 +39,7 @@ export { InvalidMetadataChunksError } from './errors/metadata-errors';
 export { RuleScanError, isRuleScanError } from './errors/scan-errors';
 export { type CompactRulesetContent, parseCompactRuleset } from './ruleset/compact-ruleset';
 export { MetadataRuleset, METADATA_RULESET_ID } from './ruleset/metadata-ruleset';
-export { type HttpHeaderMatcher, Rule } from './rule/rule';
+export { type HttpHeaderMatcher, Rule, type RuleParseOptions } from './rule/rule';
 export { RuleDeclarativeValidator } from './rule/rule-validator';
 export { type DeclarativeRule, ResourceType, RuleActionType } from './declarative-rule';
 export {
@@ -49,6 +50,7 @@ export {
     UnsupportedRegexpError,
     InvalidDeclarativeRuleError,
     UnexpectedConversionError,
+    UnrepresentableDomainsError,
     isConversionError,
 } from './errors/conversion-errors';
 export {

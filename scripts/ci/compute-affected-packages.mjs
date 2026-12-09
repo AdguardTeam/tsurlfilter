@@ -5,10 +5,8 @@
  * `matrix={"include":[{"target":...}]}`.
  *
  * On pull requests, a package is affected when its own directory or any of its
- * transitive @adguard/* workspace dependencies changed. A change limited to a
- * package-root CHANGELOG.md does not count: release PRs touch only that file,
- * and the version is injected at publish time. On any other event (e.g. pushes
- * to master) every target is tested.
+ * transitive @adguard/* workspace dependencies changed. On any other event
+ * (e.g. pushes to master) every target is tested.
  *
  * NOTE on a Lerna-based alternative (review thread #47): `lerna list --since
  * --include-dependents` yields the same changed-plus-dependents closure, but
@@ -77,28 +75,19 @@ if (process.env.EVENT_NAME === 'pull_request') {
         .filter(Boolean);
 }
 
-// A release PR changes only packages/<pkg>/CHANGELOG.md. The package version is
-// injected at publish time, so that file carries no code to test: neither the
-// package nor its dependents need a CI run (the publish pipeline re-runs the
-// tests on the merge commit). Only a package-root CHANGELOG.md is ignored; any
-// other file in the directory still counts as a change.
-const packageChangelogs = new Set(Object.values(dirByName).map((dir) => `${dir}/CHANGELOG.md`));
-const codeChanged = changed === null ? null : changed.filter((f) => !packageChangelogs.has(f));
-const changelogOnly = changed !== null && changed.length > 0 && codeChanged.length === 0;
-
 // Root change = anything outside packages/ OR a packages/ file that cannot be
 // attributed to any known package (loose files, a brand-new package dir that is
 // not yet a target). Both must force the full matrix — never silently pare the
 // test set down to zero.
-const unattributed = (codeChanged || []).some((f) => f.startsWith('packages/')
+const unattributed = (changed || []).some((f) => f.startsWith('packages/')
     && !Object.values(dirByName).some((dir) => f.startsWith(`${dir}/`)));
 
-const rootAffected = codeChanged === null
-    || codeChanged.some((f) => !f.startsWith('packages/'))
+const rootAffected = changed === null
+    || changed.some((f) => !f.startsWith('packages/'))
     || unattributed;
 
 const changedNames = new Set(
-    (codeChanged || [])
+    (changed || [])
         .map((f) => Object.keys(dirByName).find((name) => f.startsWith(`${dirByName[name]}/`)))
         .filter(Boolean),
 );
@@ -154,9 +143,6 @@ const include = targets
     .map(({ target }) => ({ target }));
 
 console.log(`Changed files: ${changed === null ? '(push to master — all)' : changed.length}`);
-if (changelogOnly) {
-    console.log('Every changed file is a package CHANGELOG.md — no targets affected.');
-}
 console.log(`Affected targets: ${include.map((i) => i.target).join(', ') || '(none)'}`);
 console.log(`Root affected: ${rootAffected}`);
 fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify({ include })}\n`);

@@ -18,14 +18,17 @@ import type { LocalScriptFunction } from './local-script-rules-service';
  */
 export class RemoveParamInjectionService extends AbstractRemoveParamInjectionService {
     /**
-     * Bound handler for `chrome.webNavigation.onHistoryStateUpdated`.
+     * Bound handler for `chrome.webNavigation.onHistoryStateUpdated` and
+     * `chrome.webNavigation.onReferenceFragmentUpdated`. Both are
+     * same-document navigations that can change which `$removeparam` rules
+     * match, so both re-match the new URL.
      *
      * @param details Web navigation event details.
      */
-    private readonly handleHistoryStateUpdated = (
+    private readonly handleUrlUpdated = (
         details: chrome.webNavigation.WebNavigationFramedCallbackDetails,
     ): void => {
-        this.onHistoryStateUpdated(details.tabId, details.frameId, details.url);
+        this.onUrlUpdated(details.tabId, details.frameId, details.url);
     };
 
     /**
@@ -41,7 +44,8 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
      * @inheritdoc
      */
     protected registerListeners(): void {
-        chrome.webNavigation.onHistoryStateUpdated.addListener(this.handleHistoryStateUpdated);
+        chrome.webNavigation.onHistoryStateUpdated.addListener(this.handleUrlUpdated);
+        chrome.webNavigation.onReferenceFragmentUpdated.addListener(this.handleUrlUpdated);
         chrome.tabs.onRemoved.addListener(this.handleTabRemoved);
     }
 
@@ -49,7 +53,8 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
      * @inheritdoc
      */
     protected unregisterListeners(): void {
-        chrome.webNavigation.onHistoryStateUpdated.removeListener(this.handleHistoryStateUpdated);
+        chrome.webNavigation.onHistoryStateUpdated.removeListener(this.handleUrlUpdated);
+        chrome.webNavigation.onReferenceFragmentUpdated.removeListener(this.handleUrlUpdated);
         chrome.tabs.onRemoved.removeListener(this.handleTabRemoved);
     }
 
@@ -65,6 +70,7 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
         descriptors: RemoveParamDescriptor[],
         nonce: string,
         secret: string,
+        url: string,
     ): Promise<boolean> {
         const confirmation = this.createInjectionConfirmation(tabId, nonce);
 
@@ -72,7 +78,7 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
             tabId,
             frameId,
             scriptFunction: patchHistoryForRemoveParam as LocalScriptFunction,
-            args: [descriptors, nonce, secret, REMOVE_PARAM_READY_MESSAGE_TYPE],
+            args: [descriptors, nonce, secret, url, REMOVE_PARAM_READY_MESSAGE_TYPE],
         }).then((results) => {
             // The main-world function has run, so start the deadline only now
             // and keep it for the result check below.
@@ -102,12 +108,18 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
         secret: string,
         descriptors: RemoveParamDescriptor[],
         nonce: string,
+        url: string,
     ): void {
-        const scriptFunction = (token: string, descs: RemoveParamDescriptor[], nonceProp: string): void => {
+        const scriptFunction = (
+            token: string,
+            descs: RemoveParamDescriptor[],
+            nonceProp: string,
+            matchedUrl: string,
+        ): void => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const updater = (window as any)[nonceProp];
             if (typeof updater === 'function') {
-                updater(token, descs);
+                updater(token, descs, matchedUrl);
             }
         };
 
@@ -115,7 +127,7 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
             tabId,
             frameId,
             scriptFunction: scriptFunction as LocalScriptFunction,
-            args: [secret, descriptors, nonce],
+            args: [secret, descriptors, nonce, url],
         }).catch((e) => {
             logger.error('[tsweb.RemoveParamInjectionService.executeUpdate]: failed to send descriptor update:', e);
         });

@@ -76,6 +76,125 @@ describe('NetworkRule constructor', () => {
         expect(rule.isGeneric()).toEqual(true);
     });
 
+    it('detects regexp rules with an escaped closing slash properly', () => {
+        expect(createNetworkRule(String.raw`/a\/`, 0).isRegexRule()).toEqual(false);
+        expect(createNetworkRule(String.raw`/a\\/`, 0).isRegexRule()).toEqual(true);
+    });
+
+    it('returns reason for $reason rules', () => {
+        expect(createNetworkRule('||example.org^$document', 0).getReason()).toBeNull();
+
+        expect(
+            createNetworkRule('||example.org^$document,reason=Tracker', 0).getReason(),
+        ).toBe('Tracker');
+        expect(
+            createNetworkRule('||example.org^$document,reason="Tracker, ads"', 0).getReason(),
+        ).toBe('Tracker, ads');
+        expect(
+            createNetworkRule(String.raw`||example.org^$document,reason="Line 1\nLine 2\t\u0041"`, 0).getReason(),
+        ).toBe('Line 1\nLine 2\tA');
+        expect(
+            createNetworkRule(String.raw`||example.org^$document,reason="Contains \"quoted\" text"`, 0).getReason(),
+        ).toBe('Contains "quoted" text');
+        expect(
+            createNetworkRule(String.raw`||example.org^$document,reason="C:\\"`, 0).getReason(),
+        ).toBe('C:\\');
+        expect(
+            createNetworkRule(String.raw`||example.org^$document,reason='Don\'t track'`, 0).getReason(),
+        ).toBe("Don't track");
+        expect(
+            createNetworkRule(String.raw`||example.org^$document,reason=Path\\,domain=example.org`, 0).getReason(),
+        ).toBe('Path\\');
+        expect(
+            createNetworkRule(String.raw`||example.org^$document,reason=Tracker\, ads`, 0).getReason(),
+        ).toBe('Tracker, ads');
+    });
+
+    it('keeps modifiers after an unquoted $reason that ends with a backslash', () => {
+        const rule = createNetworkRule(
+            String.raw`||example.org^$document,reason=Path\\,domain=example.org`,
+            0,
+        );
+
+        expect(rule.getPermittedDomains()).toEqual(['example.org']);
+        expect(rule.getReason()).toBe('Path\\');
+    });
+
+    it('keeps modifiers after a $reason that starts with a slash and ends with a backslash', () => {
+        const rule = createNetworkRule(
+            String.raw`||example.org^$document,reason=/foo/\\,domain=example.org`,
+            0,
+        );
+
+        expect(rule.getPermittedDomains()).toEqual(['example.org']);
+        expect(rule.getReason()).toBe('/foo/\\');
+    });
+
+    it('keeps $reason passive', () => {
+        const withoutReason = createNetworkRule('||example.org^$document', 0);
+        const withReason = createNetworkRule('||example.org^$document,reason=Tracker', 0);
+
+        expect(withReason.getPriorityWeight()).toBe(withoutReason.getPriorityWeight());
+
+        const request = new Request('https://example.org/', 'https://example.org/', RequestType.Document);
+        expect(withReason.match(request)).toBe(withoutReason.match(request));
+    });
+
+    it('requires $document for $reason', () => {
+        expect(() => createNetworkRule('||example.org^$reason=Tracker', 0)).toThrow(
+            new SyntaxError('$reason modifier is only allowed with $document modifier'),
+        );
+        expect(() => createNetworkRule('@@||example.org^$reason=Tracker', 0)).toThrow(
+            new SyntaxError('$reason modifier is only allowed with $document modifier'),
+        );
+        expect(() => createNetworkRule('||example.org^$script,reason=Tracker', 0)).toThrow(
+            new SyntaxError('$reason modifier is only allowed with $document modifier'),
+        );
+
+        expect(() => createNetworkRule('||example.org^$document,reason=Tracker', 0)).not.toThrow();
+        expect(() => createNetworkRule('||example.org^$doc,reason=Tracker', 0)).not.toThrow();
+        expect(() => createNetworkRule('@@||example.org^$document,reason=Tracker', 0)).not.toThrow();
+        expect(() => createNetworkRule('||example.org^$all,reason=Tracker', 0)).not.toThrow();
+    });
+
+    it.each([
+        'elemhide',
+        'generichide',
+        'specifichide',
+        'genericblock',
+        'jsinject',
+        'urlblock',
+        'content',
+    ])('does not treat %s as $document for $reason', (modifier) => {
+        expect(() => createNetworkRule(`@@||example.org^$${modifier},reason=Tracker`, 0)).toThrow(
+            new SyntaxError('$reason modifier is only allowed with $document modifier'),
+        );
+    });
+
+    it('keeps a pipe-separated quoted $extension value together', () => {
+        const rule = createNetworkRule(
+            "@@||example.com^$extension='AdGuard Assistant'|'AdGuard Popup Blocker'",
+            0,
+        );
+
+        expect(rule.isOptionEnabled(NetworkRuleOption.Extension)).toBe(true);
+    });
+
+    it('rejects an empty $reason value', () => {
+        expect(() => createNetworkRule('||example.org^$document,reason=', 0)).toThrow(
+            new AdblockSyntaxError('Modifier value cannot be empty', 24, 31),
+        );
+        expect(() => createNetworkRule('||example.org^$document,reason', 0)).toThrow(
+            new SyntaxError('$reason modifier value cannot be empty'),
+        );
+        expect(() => createNetworkRule('||example.org^$document,reason=""', 0)).toThrow(
+            new SyntaxError('$reason modifier value cannot be empty'),
+        );
+        expect(() => createNetworkRule("||example.org^$document,reason=''", 0)).toThrow(
+            new SyntaxError('$reason modifier value cannot be empty'),
+        );
+    });
+
     it('works when it creates rule with $all', () => {
         const rule = createNetworkRule('||example.org^$all', 0);
         expect(rule.getFilterListId()).toEqual(0);
@@ -169,6 +288,28 @@ describe('NetworkRule constructor', () => {
     it('throws when $denyallow modifier has a valid regexp value with escaped brackets', () => {
         expect(() => createNetworkRule(String.raw`@@||example.org^$denyallow=/exa\[m\]ple/`, 0))
             .toThrow('$denyallow does not support wildcards and regex domains');
+    });
+
+    it('rejects slash-delimited $domain and $denyallow values that are not regexp literals', () => {
+        expect(() => createNetworkRule(String.raw`||example.org^$domain=~/a\/`, 0))
+            .toThrow('Invalid regular expression as domain pattern');
+        expect(() => createNetworkRule('||example.org^$domain=~//', 0))
+            .toThrow('Invalid regular expression as domain pattern');
+        expect(() => createNetworkRule(String.raw`@@||example.org^$denyallow=/`, 0))
+            .toThrow('Invalid regular expression as domain pattern');
+        expect(() => createNetworkRule(String.raw`@@||example.org^$denyallow=/a\/`, 0))
+            .toThrow('Invalid regular expression as domain pattern');
+    });
+
+    it('rejects slash-leading $domain and $denyallow values without a closing slash', () => {
+        expect(() => createNetworkRule(String.raw`||example.org^$domain=~/a\/|example.com`, 0))
+            .toThrow('Unclosed regexp literal, no closing delimiter found');
+        expect(() => createNetworkRule('||example.org^$domain=~/|example.com', 0))
+            .toThrow('Unclosed regexp literal, no closing delimiter found');
+        expect(() => createNetworkRule(String.raw`||example.org^$domain=/a\/|example.com`, 0))
+            .toThrow('Unclosed regexp literal, no closing delimiter found');
+        expect(() => createNetworkRule(String.raw`@@||example.org^$denyallow=/a\/|example.com`, 0))
+            .toThrow('Unclosed regexp literal, no closing delimiter found');
     });
 
     it('works when it handles empty $domain modifier', () => {
@@ -295,7 +436,17 @@ describe('NetworkRule constructor', () => {
 
         expect(() => {
             createNetworkRule('||baddomain.com^$to=example.org|', 0);
-        }).toThrow(new SyntaxError('Empty domain specified in "example.org|"'));
+        }).toThrow('Value list cannot end with a separator');
+    });
+
+    it('throws error if $to modifier contains an invalid regexp', () => {
+        expect(() => {
+            createNetworkRule('||example.org^$to=/(/', 0);
+        }).toThrow('Invalid regular expression as domain pattern');
+
+        expect(() => {
+            createNetworkRule(String.raw`||example.org^$to=/a\/`, 0);
+        }).toThrow('Invalid regular expression as domain pattern');
     });
 
     it('throws error if $permissions modifier value is invalid', () => {
@@ -342,7 +493,7 @@ describe('NetworkRule constructor', () => {
 
         expect(() => {
             createNetworkRule('|*/ads^$to=evil.com|', 0);
-        }).toThrow(new SyntaxError('Empty domain specified in "evil.com|"'));
+        }).toThrow('Value list cannot end with a separator');
     });
 
     it('checks removeparam modifier compatibility', () => {
@@ -1161,6 +1312,19 @@ describe('NetworkRule.match', () => {
             request = new Request('https://example.org/com', null, RequestType.Document);
             expect(rule.match(request)).toBeFalsy();
         });
+
+        it('matches target domain for a pattern with an escaped closing slash', () => {
+            // `/a\/` is a plain pattern, so the target hostname can satisfy
+            // `$domain` when the source hostname does not.
+            const rule = createNetworkRule(String.raw`/a\/$document,domain=example.org`, 0);
+            const request = new Request(
+                String.raw`https://example.org/x?q=/a\/`,
+                'https://source.org/',
+                RequestType.Document,
+            );
+
+            expect(rule.match(request)).toBeTruthy();
+        });
     });
 
     it('works $removeparam modifier with content types logic', () => {
@@ -1691,6 +1855,95 @@ describe('NetworkRule.match', () => {
         expect(rule.match(request)).toBeTruthy();
     });
 
+    it('applies regexp $to values with their case and escaped alternation intact', () => {
+        let rule = createNetworkRule(String.raw`/ads^$to=/foo\D\.bar/`, 0);
+
+        expect(rule.getPermittedToDomains()).toEqual([String.raw`/foo\D\.bar/`]);
+
+        let request = new Request('https://foox.bar/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://foo1.bar/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+
+        rule = createNetworkRule(String.raw`/ads^$to=/a\.(com\|org)/`, 0);
+
+        expect(rule.getPermittedToDomains()).toEqual([String.raw`/a\.(com|org)/`]);
+
+        request = new Request('https://a.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://a.org/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://b.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+    });
+
+    it('accepts any wildcard position in $to', () => {
+        expect(createNetworkRule('/ads^$to=*.example.com', 0).getPermittedToDomains())
+            .toEqual(['*.example.com']);
+        expect(createNetworkRule('/ads^$to=foo*', 0).getPermittedToDomains()).toEqual(['foo*']);
+        expect(createNetworkRule('/ads^$to=*', 0).getPermittedToDomains()).toEqual(['*']);
+        expect(createNetworkRule('/ads^$to=~*', 0).getRestrictedToDomains()).toEqual(['*']);
+    });
+
+    it('applies both the permitted and the restricted $to lists', () => {
+        const rule = createNetworkRule('/ads^$to=example.com|~evil.com', 0);
+
+        let request = new Request('https://example.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://sub.example.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://evil.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+
+        request = new Request('https://good.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+    });
+
+    it('does not apply a $to rule whose permitted wildcard matches no host', () => {
+        const rule = createNetworkRule('/ads^$to=foo*|~evil.com', 0);
+
+        const request = new Request('https://good.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+    });
+
+    it('converts internationalized $to values to punycode', () => {
+        const rule = createNetworkRule('/ads^$to=example.рф|~www.example.рф', 0);
+
+        expect(rule.getPermittedToDomains()).toEqual(['example.xn--p1ai']);
+        expect(rule.getRestrictedToDomains()).toEqual(['www.example.xn--p1ai']);
+
+        // A browser sends the host in ASCII, as in the converter's `$to` handling.
+        let request = new Request('https://example.xn--p1ai/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://sub.example.xn--p1ai/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://www.example.xn--p1ai/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+
+        request = new Request('https://example.org/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+    });
+
+    it('applies a permitted bare $to wildcard to an IP address', () => {
+        const rule = createNetworkRule('/ads^$to=*|~evil.com', 0);
+
+        let request = new Request('https://good.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('http://192.168.0.1/ads', 'http://192.168.0.1/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://evil.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+    });
+
     it('work with regexp patterns that contain special character classes', () => {
         let rule = createNetworkRule(String.raw`/api\.github\.com\/\w{5}\/AdguardTeam/`, 0);
 
@@ -1889,6 +2142,30 @@ describe('NetworkRule.isUnsafe', () => {
 
     it.each(cases)('should return $expected for rule $rule', ({ rule, expected }) => {
         expect((createNetworkRule(rule, 0)).isUnsafe()).toBe(expected);
+    });
+});
+
+describe('NetworkRule.isPatternPathIndependent', () => {
+    it.each([
+        '*$removeparam=utm_source',
+        '$removeparam=utm_source',
+        '|$removeparam=utm_source',
+        '||$removeparam=utm_source',
+        '||example.com^$removeparam=utm_source',
+        '||example.com$removeparam=utm_source',
+        '||EXAMPLE.COM$removeparam=utm_source',
+    ])('returns true for the host-wide rule %s', (ruleText) => {
+        expect(createNetworkRule(ruleText, 0).isPatternPathIndependent()).toBe(true);
+    });
+
+    it.each([
+        '||example.com/path$removeparam=utm_source',
+        '||example.com/suche/?q$removeparam=source',
+        '||example.com:8080^$removeparam=utm_source',
+        'example.com$removeparam=utm_source',
+        String.raw`/^https:\/\/example\.com\//$removeparam=utm_source`,
+    ])('returns false for the path-scoped or unproven rule %s', (ruleText) => {
+        expect(createNetworkRule(ruleText, 0).isPatternPathIndependent()).toBe(false);
     });
 });
 

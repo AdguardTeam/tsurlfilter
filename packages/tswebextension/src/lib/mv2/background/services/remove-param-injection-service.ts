@@ -22,10 +22,14 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
     private readonly onTabRemovedHandler: (tabId: number) => void;
 
     /**
-     * Bound reference to {@link onHistoryStateUpdated} for listener registration.
+     * Bound reference to {@link onUrlUpdated} for listener registration. It
+     * serves both same-document navigation events, so the listener types are
+     * united.
      */
-    private readonly onHistoryStateUpdatedHandler: (
-        details: WebNavigation.OnCommittedDetailsType,
+    private readonly onUrlUpdatedHandler: (
+        details:
+        | WebNavigation.OnHistoryStateUpdatedDetailsType
+        | WebNavigation.OnReferenceFragmentUpdatedDetailsType,
     ) => void;
 
     /**
@@ -57,8 +61,12 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
     constructor(tabsApi: TabsApi, engineApi: EngineApi, filteringLog: FilteringLogInterface) {
         super(tabsApi, engineApi, filteringLog);
         this.onTabRemovedHandler = this.onTabRemoved.bind(this);
-        this.onHistoryStateUpdatedHandler = (details: WebNavigation.OnCommittedDetailsType): void => {
-            this.onHistoryStateUpdated(details.tabId, details.frameId, details.url);
+        this.onUrlUpdatedHandler = (
+            details:
+            | WebNavigation.OnHistoryStateUpdatedDetailsType
+            | WebNavigation.OnReferenceFragmentUpdatedDetailsType,
+        ): void => {
+            this.onUrlUpdated(details.tabId, details.frameId, details.url);
         };
     }
 
@@ -66,7 +74,8 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
      * {@inheritDoc AbstractRemoveParamInjectionService.registerListeners}.
      */
     protected registerListeners(): void {
-        browser.webNavigation.onHistoryStateUpdated.addListener(this.onHistoryStateUpdatedHandler);
+        browser.webNavigation.onHistoryStateUpdated.addListener(this.onUrlUpdatedHandler);
+        browser.webNavigation.onReferenceFragmentUpdated.addListener(this.onUrlUpdatedHandler);
         browser.tabs.onRemoved.addListener(this.onTabRemovedHandler);
         browser.runtime.onMessage.addListener(this.onRuntimeMessageHandler);
     }
@@ -75,7 +84,8 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
      * {@inheritDoc AbstractRemoveParamInjectionService.unregisterListeners}.
      */
     protected unregisterListeners(): void {
-        browser.webNavigation.onHistoryStateUpdated.removeListener(this.onHistoryStateUpdatedHandler);
+        browser.webNavigation.onHistoryStateUpdated.removeListener(this.onUrlUpdatedHandler);
+        browser.webNavigation.onReferenceFragmentUpdated.removeListener(this.onUrlUpdatedHandler);
         browser.tabs.onRemoved.removeListener(this.onTabRemovedHandler);
         browser.runtime.onMessage.removeListener(this.onRuntimeMessageHandler);
     }
@@ -95,13 +105,15 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
         descriptors: RemoveParamDescriptor[],
         nonce: string,
         secret: string,
+        url: string,
     ): Promise<boolean> {
         const descriptorsJson = JSON.stringify(descriptors);
         const nonceJson = JSON.stringify(nonce);
         const secretJson = JSON.stringify(secret);
+        const urlJson = JSON.stringify(url);
         const readyTypeJson = JSON.stringify(REMOVE_PARAM_READY_MESSAGE_TYPE);
         const mainWorldScript = `;(${patchHistoryForRemoveParam.toString()})(
-                ${descriptorsJson}, ${nonceJson}, ${secretJson}, ${readyTypeJson});`;
+                ${descriptorsJson}, ${nonceJson}, ${secretJson}, ${urlJson}, ${readyTypeJson});`;
 
         const confirmation = this.createInjectionConfirmation(tabId, nonce);
 
@@ -169,11 +181,13 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
         secret: string,
         descriptors: RemoveParamDescriptor[],
         nonce: string,
+        url: string,
     ): void {
         const descsJson = JSON.stringify(descriptors);
         const secretJson = JSON.stringify(secret);
+        const urlJson = JSON.stringify(url);
         // eslint-disable-next-line max-len
-        const mainWorldCode = `if(typeof window[${JSON.stringify(nonce)}]=="function"){window[${JSON.stringify(nonce)}](${secretJson},${descsJson})}`;
+        const mainWorldCode = `if(typeof window[${JSON.stringify(nonce)}]=="function"){window[${JSON.stringify(nonce)}](${secretJson},${descsJson},${urlJson})}`;
 
         // Inject a <script> element from the isolated world to execute
         // code in the main world, then remove it immediately.

@@ -8,6 +8,7 @@ import { RuleStorage } from '../filterlist/rule-storage';
 import { ScannerType } from '../filterlist/scanner/scanner-type';
 import { Request } from '../request';
 import { RequestType } from '../request-type';
+import { type CosmeticRule } from '../rules/cosmetic-rule';
 import { type NetworkRule, NetworkRuleOption, type WrittenRuleTextResolver } from '../rules/network-rule';
 import { NETWORK_RULE_OPTIONS } from '../rules/network-rule-options';
 import {
@@ -15,6 +16,7 @@ import {
     type IndexedStorageNetworkRuleParts,
     type IndexedStorageRuleParts,
 } from '../rules/rule';
+import { yieldToEventLoop } from '../utils/yield-to-event-loop';
 
 import { CHUNK_SIZE } from './constants';
 import { CosmeticEngine } from './cosmetic-engine/cosmetic-engine';
@@ -226,13 +228,9 @@ export class Engine {
             if (counter >= CHUNK_SIZE) {
                 counter = 0;
 
-                // Pause rule scanning and let the browser handle pending UI
-                // updates (repaints, user input, etc.) before continuing.
-                // We use setTimeout (macrotask) instead of Promise.resolve()
-                // (microtask) because microtasks don't give the browser a
-                // chance to refresh the screen or respond to user actions.
+                // Pause rule scanning and let the browser handle pending tasks before continuing.
                 // eslint-disable-next-line no-await-in-loop
-                await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+                await yieldToEventLoop();
             }
 
             const ruleParts = scanner.getRuleParts();
@@ -422,11 +420,38 @@ export class Engine {
      *
      * @param request Host to check.
      * @param option Mask of enabled cosmetic types.
+     * @param options Optional match modifiers.
+     * @param options.ignorePath If true, skips the `$path` modifier check for
+     * JS/scriptlet rules only. Defaults to false.
      *
      * @returns Cosmetic result.
      */
-    public getCosmeticResult(request: Request, option: CosmeticOption): CosmeticResult {
-        return this.cosmeticEngine.match(request, option);
+    public getCosmeticResult(
+        request: Request,
+        option: CosmeticOption,
+        { ignorePath = false }: { ignorePath?: boolean } = {},
+    ): CosmeticResult {
+        return this.cosmeticEngine.match(request, option, ignorePath);
+    }
+
+    /**
+     * Checks if a JS/scriptlet rule is cancelled by an allowlist exception.
+     *
+     * @param request Request to check.
+     * @param rule Cosmetic rule to check.
+     * @param options Optional match modifiers.
+     * @param options.ignoreExceptionUrlConditions If true, URL conditions of
+     * exceptions (`$path`, `$url`) are ignored, i.e. an exception applying to
+     * any URL of the hostname cancels the rule. Defaults to false.
+     *
+     * @returns True if the rule is cancelled by an exception.
+     */
+    public isCosmeticRuleAllowlisted(
+        request: Request,
+        rule: CosmeticRule,
+        { ignoreExceptionUrlConditions = false }: { ignoreExceptionUrlConditions?: boolean } = {},
+    ): boolean {
+        return this.cosmeticEngine.isAllowlisted(request, rule, ignoreExceptionUrlConditions);
     }
 
     /**

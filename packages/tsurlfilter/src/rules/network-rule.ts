@@ -1,8 +1,8 @@
-import { type NetworkRule as NetworkRuleNode } from '@adguard/agtree';
+import { type NetworkRule as NetworkRuleNode, ReasonUtils } from '@adguard/agtree';
 import { RuleGenerator } from '@adguard/agtree/generator';
 import { defaultParserOptions, NetworkRuleParser, type ParserOptions } from '@adguard/agtree/parser';
 
-import { EMPTY_STRING } from '../common/constants';
+import { EMPTY_STRING, WILDCARD } from '../common/constants';
 import { CompatibilityTypes, isCompatibleWith } from '../configuration';
 import { type IAdvancedModifier } from '../modifiers/advanced-modifier';
 import { AppModifier, type IAppModifier } from '../modifiers/app-modifier';
@@ -595,6 +595,11 @@ export class NetworkRule implements IRule {
     private stealthModifier: StealthModifier | null = null;
 
     /**
+     * Unescaped text of the `$reason` modifier.
+     */
+    private reason: string | null = null;
+
+    /**
      * Rule text as written in the filter list, kept only when the rule was
      * converted to another syntax.
      *
@@ -842,6 +847,16 @@ export class NetworkRule implements IRule {
     }
 
     /**
+     * Checks if the rule pattern matches the whole host regardless of the path
+     * and the query.
+     *
+     * @returns True if the rule pattern is path-independent.
+     */
+    public isPatternPathIndependent(): boolean {
+        return this.pattern.isPathIndependent();
+    }
+
+    /**
      * Returns `true` if the rule is "allowlist", e.g. if it disables other
      * rules when the pattern matches the request.
      *
@@ -1067,6 +1082,17 @@ export class NetworkRule implements IRule {
     }
 
     /**
+     * Returns the unescaped text of the `$reason` modifier.
+     *
+     * @see {@link https://adguard.app/kb/general/ad-filtering/create-own-filters/#reason-modifier}
+     *
+     * @returns The reason text or `null` if the rule has no `$reason` modifier.
+     */
+    public getReason(): string | null {
+        return this.reason;
+    }
+
+    /**
      * Retrieves the header modifier matcher.
      *
      * @returns The header modifier matcher or null if none.
@@ -1081,15 +1107,17 @@ export class NetworkRule implements IRule {
     /**
      * Returns true if rule's pattern is a regular expression.
      *
+     * Uses {@link SimpleRegex.isRegexPattern}, the same regexp literal check as
+     * {@link SimpleRegex.extractShortcut} and
+     * {@link SimpleRegex.patternToRegexp}, so a pattern with an escaped closing
+     * slash, e.g. `/a\/`, is not a regex rule.
+     *
      * @see {@link https://kb.adguard.com/en/general/how-to-create-your-own-ad-filters#regexp-support}
      *
      * @returns True if the rule pattern is a regular expression.
      */
     public isRegexRule(): boolean {
-        return (
-            this.getPattern().startsWith(SimpleRegex.MASK_REGEX_RULE)
-            && this.getPattern().endsWith(SimpleRegex.MASK_REGEX_RULE)
-        );
+        return SimpleRegex.isRegexPattern(this.getPattern());
     }
 
     /**
@@ -1263,20 +1291,29 @@ export class NetworkRule implements IRule {
             return true;
         }
         /**
-         * The request's domain must be either explicitly permitted or not be included
-         * in the list of restricted domains for the rule to apply.
+         * The request's domain must match the permitted list, if there is
+         * one, and must not match the restricted list, if there is one:
+         * `$to=a.com|~b.a.com` applies to `a.com` and its subdomains, except
+         * `b.a.com`. A list that is absent does not restrict the rule.
+         *
+         * A permitted bare `*` means "no restriction", so it applies to every
+         * host, an IP address included. `isDomainOrSubdomainOfAny()` needs a
+         * public suffix to match `*`, so the permitted check is skipped for
+         * such a list, as the converter does.
          */
         const permittedDomains = this.getPermittedToDomains();
         const restrictedDomains = this.getRestrictedToDomains();
 
-        let matches = false;
-        if (permittedDomains) {
-            matches = DomainModifier.isDomainOrSubdomainOfAny(domain, permittedDomains);
+        if (
+            permittedDomains
+            && !permittedDomains.includes(WILDCARD)
+            && !DomainModifier.isDomainOrSubdomainOfAny(domain, permittedDomains)
+        ) {
+            return false;
         }
-        if (restrictedDomains) {
-            matches = !DomainModifier.isDomainOrSubdomainOfAny(domain, restrictedDomains);
-        }
-        return matches;
+
+        return !restrictedDomains
+            || !DomainModifier.isDomainOrSubdomainOfAny(domain, restrictedDomains);
     }
 
     /**
@@ -1543,6 +1580,8 @@ export class NetworkRule implements IRule {
      * @throws An error if there is an unsupported modifier.
      */
     private loadOptions(node: NetworkRuleNode): void {
+        let hasDocumentModifier = false;
+
         for (const option of node.modifiers?.children ?? []) {
             let value = EMPTY_STRING;
 
@@ -1550,10 +1589,12 @@ export class NetworkRule implements IRule {
                 value = option.value.value;
             }
 
-            this.loadOption(option.name.value, value, option.exception);
+            if (this.loadOption(option.name.value, value, option.exception)) {
+                hasDocumentModifier = true;
+            }
         }
 
-        this.validateOptions();
+        this.validateOptions(hasDocumentModifier);
     }
 
     /**
@@ -1808,9 +1849,12 @@ export class NetworkRule implements IRule {
      * @param optionValue Modifier value.
      * @param exception True if the modifier is negated.
      *
+     * @returns True if the modifier explicitly permits document requests:
+     * `$document`, `$doc`, or `$all`.
+     *
      * @throws An error if there is an unsupported modifier.
      */
-    private loadOption(optionName: string, optionValue: string, exception = false): void {
+    private loadOption(optionName: string, optionValue: string, exception = false): boolean {
         const { OPTIONS, NEGATABLE_OPTIONS } = NetworkRule;
 
         if (optionName.startsWith(OPTIONS.NOOP)) {
@@ -1820,7 +1864,7 @@ export class NetworkRule implements IRule {
              * and can appear in a rule as many times as it's needed.
              */
             if (!optionName.split(OPTIONS.NOOP).some((s) => !!s)) {
-                return;
+                return false;
             }
         }
 
@@ -1847,6 +1891,17 @@ export class NetworkRule implements IRule {
             case OPTIONS.IMPORTANT:
                 this.setOptionEnabled(NetworkRuleOption.Important, true);
                 break;
+            // $reason
+            case OPTIONS.REASON: {
+                const reason = ReasonUtils.parseValue(optionValue);
+
+                if (reason.length === 0) {
+                    throw new SyntaxError('$reason modifier value cannot be empty');
+                }
+
+                this.reason = reason;
+                break;
+            }
             // $domain
             case OPTIONS.DOMAIN:
                 this.domainModifier = new DomainModifier(optionValue, PIPE_SEPARATOR);
@@ -1933,7 +1988,7 @@ export class NetworkRule implements IRule {
                     this.setOptionEnabled(NetworkRuleOption.Urlblock, true, true);
                     this.setOptionEnabled(NetworkRuleOption.Content, true, true);
                 }
-                break;
+                return true;
             // $stealth
             case OPTIONS.STEALTH:
                 this.setOptionEnabled(NetworkRuleOption.Stealth, true);
@@ -2135,7 +2190,7 @@ export class NetworkRule implements IRule {
                     this.setRequestType(type, true);
                 });
                 this.setOptionEnabled(NetworkRuleOption.Popup, true);
-                break;
+                return true;
             // $empty and $mp4
             // Deprecated in favor of $redirect
             case OPTIONS.EMPTY:
@@ -2150,6 +2205,8 @@ export class NetworkRule implements IRule {
                 throw new SyntaxError(`Unknown modifier: ${modifierView}`);
             }
         }
+
+        return false;
     }
 
     /**
@@ -2285,8 +2342,15 @@ export class NetworkRule implements IRule {
 
     /**
      * Validates rule options.
+     *
+     * @param hasDocumentModifier True if the rule explicitly permits document
+     * requests with `$document`, `$doc`, or `$all`.
      */
-    private validateOptions(): void {
+    private validateOptions(hasDocumentModifier: boolean): void {
+        if (this.reason !== null && !hasDocumentModifier) {
+            throw new SyntaxError('$reason modifier is only allowed with $document modifier');
+        }
+
         if (this.advancedModifier instanceof RemoveParamModifier) {
             this.validateRemoveParamRule();
         } else if (this.advancedModifier instanceof UrlTransformModifier) {

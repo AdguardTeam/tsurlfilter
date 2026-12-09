@@ -7,7 +7,33 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 [Keep a Changelog]: https://keepachangelog.com/en/1.0.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
 
-## [Unreleased]
+## Unreleased wip v5.7
+
+### Added
+
+- Support for the `$reason` modifier [tsurlfilter#163]. The parser keeps its
+  value as written, `ReasonUtils` unescapes JSON-style escapes, and the
+  validator accepts the modifier only with a non-empty value.
+
+### Changed
+
+- The modifier list parser now treats a value that starts with a quote (`"`
+  or `'`) as quoted, so a comma inside it no longer splits the modifier list,
+  e.g. `$reason="Tracker, ads"`. A quoted value must have a closing quote;
+  for `$reason`, only a separator or the end of the list may follow it.
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+- A modifier value that ends with a backslash, e.g. `$reason=Path\\` or
+  `$reason=/foo/\\`, no longer takes the following modifiers into the value.
+
+### Security
+
+## Unreleased
 
 ### Added
 
@@ -16,10 +42,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 - uBO→ADG conversion now accepts `:contains()` in uBlock HTML filtering
-  rules and keeps it as-is, e.g. `##^div:contains(foo)` becomes
-  `$$div:contains(foo)`. uBlock Origin accepts this pseudo-class in `##^`
-  rules and normalizes it to `:has-text()`. Previously the converter threw
-  a mixed-syntax error.
+  rules and converts it like `:has-text()`, e.g. `##^div:contains(foo)`
+  becomes `$$div:contains(/foo/i)`. uBlock Origin accepts this pseudo-class
+  in `##^` rules and normalizes it to `:has-text()`. Previously the
+  converter threw a mixed-syntax error.
 
 ### Deprecated
 
@@ -27,13 +53,69 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- HTML filtering rules can now contain a right parenthesis or the other
+  quote character inside a single-quoted `:xpath()` literal, e.g.
+  `##^div:xpath(//div[contains(text(),')')])` and
+  `##^div:xpath(//div[@a='x"y'])`. A double-quoted literal that ends with a
+  reverse solidus parses as well, e.g.
+  `##^div:xpath(//div[@a="C:\"])`. A reverse solidus inside a literal does
+  not escape the closing quote, because XPath literals have no escape
+  sequences. Previously such rules failed to parse or convert with a syntax
+  error.
+- The list item parser now throws an `AdblockSyntaxError` with
+  `Unclosed regexp literal, no closing delimiter found` when a list item
+  starts with `/` and a real separator follows it, but no closing
+  delimiter is followed by that separator or ends the value, e.g.
+  `$domain=~/a\/|example.org`, `$domain=~/|example.org` or
+  `$domain=/a/x|example.org`. Previously every separator inside such a
+  value was lost. An escaped separator and a separator inside a character
+  class or a regexp group do not count, so `$domain=/a\|b`,
+  `$domain=/a[|]b` and `$domain=/a(b|c)` stay one item. A trailing item
+  with no separator after it stays opaque too, e.g. `example.org|/a\/`.
+- uBO→ADG conversion of HTML filtering `:has-text()` and `:contains()` now
+  mirrors uBlock for plain text: one pair of outer quotes is removed and
+  the text is matched case-insensitively through an escaped `:contains()`
+  regexp with the `i` flag, e.g. `##^script:has-text("admc")` becomes
+  `$$script:contains(/admc/i)`. The `i` flag folds ASCII case only, because
+  CoreLibs compiles `:contains()` regexps with `PCRE2_NEVER_UTF`. The
+  argument is not trimmed, so `##^div:has-text( "foo" )` keeps its spaces
+  and quotes. A rule with characters after the closing quote, e.g.
+  `##^div:has-text("foo"bar)`, is rejected, as in uBlock.
+- Chained text constraints of one compound selector are merged into a single
+  `:contains()` regexp, because CoreLibs allows at most one regexp
+  `:contains()` per element selector: `##^div:has-text(a):has-text(/b/)`
+  becomes `$$div:contains(/^(?=[\s\S]*?[aA])(?=[\s\S]*?(?:b))/)`, and several
+  `:min-text-length()` collapse to the largest one. The lookaheads use a lazy
+  scan, so a long script is not rescanned from every position. A plain text
+  in a case-sensitive chain is emitted as ASCII case-fold classes, so it keeps
+  matching like uBlock's plain text; a regexp argument with the `i` flag
+  becomes case-sensitive in such a mixed chain, because a merged regexp has a
+  single flag set.
 - HTML filtering rules with a right parenthesis inside a regexp character
   class now parse and convert, e.g. `##^div:has-text(/a[)]b/)` and
   `##^div:contains(/a[)]b/)` become `$$div:contains(/a[)]b/)`. Previously
   the `)` closed the pseudo-class argument early, and tokenization threw
   `Expected '<unknown-token>', but got '<]-token>'`.
+- A value whose closing slash is escaped, e.g. `/a\/`, is no longer
+  treated as a RegExp literal. `RegExpUtils.isRegexPattern()` now checks
+  the consecutive backslashes before the closing slash: an odd count
+  escapes the slash, an even count does not. Previously the check always
+  passed. As a result, the uBO→ADG conversion of `:matches-path(/a\/)`
+  keeps the backslash, and its negated form produces a valid regexp
+  instead of `/^((?!a\).)*$/`. A value that ends with an escaped
+  backslash, e.g. `/a\\/`, stays a RegExp literal.
+- Adjacent extended CSS pseudo-classes now parse with separate arguments, e.g.
+  `div:contains(foo):matches-css(color: /red/)` and
+  `div:has(> a:contains(ad)):matches-css(display: /block/)`.
+- Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
+  value now parse in these shapes: `div:matches-css(a: "x)y", b: /c/)`,
+  `div:matches-css(a: "x)y" !important)` and
+  `div:contains(Ready: "a)b"):contains(/two/)`. The last one parses as two
+  pseudo-classes.
 
 ### Security
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [4.4.0] - 2026-11-12
 

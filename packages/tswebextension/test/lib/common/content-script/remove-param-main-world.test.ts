@@ -1,3 +1,5 @@
+// @vitest-environment-options { "url": "https://example.com/dir/start" }
+
 import {
     afterEach,
     beforeEach,
@@ -36,28 +38,64 @@ describe('patchHistoryForRemoveParam', () => {
     });
 
     /**
+     * Descriptor fields that differ from the defaults.
+     */
+    interface DescriptorOptions {
+        /**
+         * Whether the rule is an allowlist rule.
+         */
+        isAllowlist?: boolean;
+
+        /**
+         * Filter ID.
+         */
+        filterId?: number;
+
+        /**
+         * Rule index inside the filter.
+         */
+        ruleIndex?: number;
+
+        /**
+         * Whether the rule pattern matches the whole host regardless of the
+         * path and the query.
+         */
+        isPathIndependent?: boolean;
+    }
+
+    /**
      * Creates a `$removeparam` descriptor for tests.
      *
+     * The rule text is generated from the same flags as the descriptor, so a
+     * path-scoped descriptor cannot carry a host-wide rule text.
+     *
      * @param value Modifier value.
-     * @param isAllowlist Whether the rule is an allowlist rule.
-     * @param filterId Filter ID.
-     * @param ruleIndex Rule index inside the filter.
+     * @param options Descriptor fields that differ from the defaults.
      *
      * @returns A descriptor for `patchHistoryForRemoveParam`.
      */
     const descriptor = (
         value: string,
-        isAllowlist = false,
-        filterId = 1,
-        ruleIndex = 0,
-    ): RemoveParamDescriptor => ({
-        value,
-        isAllowlist,
-        isImportant: false,
-        filterId,
-        ruleIndex,
-        ruleText: `${isAllowlist ? '@@' : ''}||example.com^$removeparam${value ? `=${value}` : ''}`,
-    });
+        options: DescriptorOptions = {},
+    ): RemoveParamDescriptor => {
+        const {
+            isAllowlist = false,
+            filterId = 1,
+            ruleIndex = 0,
+            isPathIndependent = true,
+        } = options;
+        const pattern = isPathIndependent ? '||example.com^' : '||example.com/path^';
+
+        return {
+            value,
+            isAllowlist,
+            isImportant: false,
+            isPathIndependent,
+            filterId,
+            ruleIndex,
+            ruleText: `${isAllowlist ? '@@' : ''}${pattern}$removeparam${value ? `=${value}` : ''}`,
+        };
+    };
 
     it('is self-contained (no external references in serialized body)', () => {
         const body = patchHistoryForRemoveParam.toString();
@@ -80,6 +118,7 @@ describe('patchHistoryForRemoveParam', () => {
             [descriptor('/^utm_/')],
             TEST_NONCE,
             TEST_SECRET,
+            window.location.href,
             TEST_READY_TYPE,
         )).not.toThrow();
         mockReplaceState.mockClear();
@@ -93,7 +132,7 @@ describe('patchHistoryForRemoveParam', () => {
 
     it('patches History API even when descriptors are empty', () => {
         const prePatch = History.prototype.pushState;
-        patchHistoryForRemoveParam([], TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam([], TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         // History API should be patched even with no descriptors,
         // so that the updater property is available for later SPA navigations.
@@ -106,7 +145,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('utm_source'),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         expect(History.prototype.pushState).not.toBe(prePatch);
     });
@@ -118,6 +157,7 @@ describe('patchHistoryForRemoveParam', () => {
             [],
             TEST_NONCE,
             TEST_SECRET,
+            window.location.href,
             'custom:ready-type',
         );
 
@@ -133,7 +173,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('utm_source'),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?utm_source=google&safe=1');
 
@@ -145,7 +185,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor(''),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?a=1&b=2');
 
@@ -157,10 +197,10 @@ describe('patchHistoryForRemoveParam', () => {
 
     it('skips allowlisted parameters', () => {
         const descriptors: RemoveParamDescriptor[] = [
-            descriptor('utm_source', true, 2, 1),
+            descriptor('utm_source', { isAllowlist: true, filterId: 2, ruleIndex: 1 }),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?utm_source=google');
 
@@ -175,7 +215,7 @@ describe('patchHistoryForRemoveParam', () => {
 
         window.history.pushState({}, '', '/page');
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         expect(mockReplaceState).not.toHaveBeenCalled();
     });
@@ -185,7 +225,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('~safe'),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?utm=1&safe=keep&fbclid=abc');
 
@@ -202,7 +242,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('/^utm_/'),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?utm_source=g&utm_medium=c&safe=1');
 
@@ -216,10 +256,10 @@ describe('patchHistoryForRemoveParam', () => {
     it('parses a regexp literal with an escaped slash and names other params', () => {
         const descriptors: RemoveParamDescriptor[] = [
             descriptor('/utm_\\/(a|b)'),
-            descriptor('utm_source', false, 1, 1),
+            descriptor('utm_source', { ruleIndex: 1 }),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
         mockReplaceState.mockClear();
 
         window.history.pushState({}, '', '/page?utm_/(a)=x&utm_/a=y&utm_source=z&safe=1');
@@ -252,7 +292,7 @@ describe('patchHistoryForRemoveParam', () => {
         const absoluteUrl = new URL(url, document.baseURI).href;
         const expected = new RemoveParamModifier(value).removeParameters(absoluteUrl);
 
-        patchHistoryForRemoveParam([descriptor(value)], TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam([descriptor(value)], TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
         mockReplaceState.mockClear();
 
         window.history.pushState({}, '', url);
@@ -270,10 +310,18 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('/utm_('),
             // Invalid flags.
             descriptor('/utm_/zz'),
-            descriptor('utm_source', false, 1, 2),
+            descriptor('utm_source', { ruleIndex: 2 }),
         ];
 
-        expect(() => patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE)).not.toThrow();
+        expect(
+            () => patchHistoryForRemoveParam(
+                descriptors,
+                TEST_NONCE,
+                TEST_SECRET,
+                window.location.href,
+                TEST_READY_TYPE,
+            ),
+        ).not.toThrow();
         mockReplaceState.mockClear();
 
         window.history.pushState({}, '', '/page?utm_source=g&safe=1');
@@ -291,7 +339,7 @@ describe('patchHistoryForRemoveParam', () => {
                 descriptor(`/^utm_.*%2F/${flag}`),
             ];
 
-            patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+            patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
             // Ignore any cleanup of the previous URL performed during patching.
             mockReplaceState.mockClear();
 
@@ -325,7 +373,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('/utm_/y'),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
         // Ignore any cleanup of the previous URL performed during patching.
         mockReplaceState.mockClear();
 
@@ -345,7 +393,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor(`~/^keep_.*%2F/${flag}`),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
         // Ignore any cleanup of the previous URL performed during patching.
         mockReplaceState.mockClear();
 
@@ -365,12 +413,38 @@ describe('patchHistoryForRemoveParam', () => {
 
         window.history.pushState({}, '', '/page?a=1&b=2#section');
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         expect(mockReplaceState).toHaveBeenCalled();
         const calledUrl = mockReplaceState.mock.calls[0][2] as string;
         expect(calledUrl).toContain('#section');
         expect(calledUrl).not.toContain('?');
+    });
+
+    it.each([
+        ['/page#route?x=1', null],
+        ['/page?a=1&b=2#section', '/page#section'],
+        ['/page#route', null],
+        ['/page?a=1#route?b=2', '/page#route?b=2'],
+    ])('applies bare removeparam to %s without corrupting the fragment', (url, expected) => {
+        const descriptors: RemoveParamDescriptor[] = [
+            descriptor(''),
+        ];
+
+        window.history.pushState({}, '', url);
+
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
+
+        if (expected === null) {
+            expect(mockReplaceState).not.toHaveBeenCalled();
+            return;
+        }
+
+        expect(mockReplaceState).toHaveBeenCalledWith(
+            {},
+            '',
+            new URL(expected, document.baseURI).href,
+        );
     });
 
     it('removes value-less parameter not matching negated descriptor', () => {
@@ -380,7 +454,7 @@ describe('patchHistoryForRemoveParam', () => {
 
         window.history.pushState({}, '', '/page?noval&safe=1');
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         expect(mockReplaceState).toHaveBeenCalled();
         const calledUrl = mockReplaceState.mock.calls[0][2] as string;
@@ -393,7 +467,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('utm_source'),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?utm_source=g&safe=1#anchor');
 
@@ -407,10 +481,10 @@ describe('patchHistoryForRemoveParam', () => {
     it('applies multiple descriptors cumulatively', () => {
         const descriptors: RemoveParamDescriptor[] = [
             descriptor('utm_source'),
-            descriptor('utm_medium', false, 1, 1),
+            descriptor('utm_medium', { ruleIndex: 1 }),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?utm_source=g&utm_medium=c&safe=1');
 
@@ -422,7 +496,7 @@ describe('patchHistoryForRemoveParam', () => {
     });
 
     it('cleans URL immediately when descriptors are first provided via updater', () => {
-        patchHistoryForRemoveParam([], TEST_NONCE, TEST_SECRET, TEST_READY_TYPE);
+        patchHistoryForRemoveParam([], TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         // Set up a URL with a tracking param
         window.history.pushState({}, '', '/page?track=1&keep=ok');
@@ -434,7 +508,7 @@ describe('patchHistoryForRemoveParam', () => {
 
         updater(TEST_SECRET, [
             descriptor('track'),
-        ]);
+        ], window.location.href);
 
         // The updater should have immediately cleaned the current URL
         expect(mockReplaceState).toHaveBeenCalled();
@@ -454,7 +528,7 @@ describe('patchHistoryForRemoveParam', () => {
             const descriptors: RemoveParamDescriptor[] = [
                 descriptor('initial_param'),
             ];
-            patchHistoryForRemoveParam(descriptors, NONCE, SECRET, TEST_READY_TYPE);
+            patchHistoryForRemoveParam(descriptors, NONCE, SECRET, window.location.href, TEST_READY_TYPE);
         });
 
         it('updates descriptors when updater is called', () => {
@@ -464,8 +538,8 @@ describe('patchHistoryForRemoveParam', () => {
             expect(typeof updater).toBe('function');
 
             updater(SECRET, [
-                descriptor('new_param', false, 2),
-            ]);
+                descriptor('new_param', { filterId: 2 }),
+            ], window.location.href);
 
             // Clear any replaceState calls from the updater applying to current URL
             mockReplaceState.mockClear();
@@ -483,7 +557,7 @@ describe('patchHistoryForRemoveParam', () => {
             // Set up: patch with empty descriptors (simulating initial
             // injection with no matching rules).
             const NONCE2 = 'update-current-url-nonce';
-            patchHistoryForRemoveParam([], NONCE2, SECRET, TEST_READY_TYPE);
+            patchHistoryForRemoveParam([], NONCE2, SECRET, window.location.href, TEST_READY_TYPE);
 
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const updater = (window as any)[NONCE2];
@@ -499,7 +573,7 @@ describe('patchHistoryForRemoveParam', () => {
             // Now the background sends updated descriptors.
             updater(SECRET, [
                 descriptor('utm_source'),
-            ]);
+            ], window.location.href);
 
             // The updater should have applied the new descriptors to the
             // current URL and called replaceState with the cleaned URL.
@@ -526,8 +600,8 @@ describe('patchHistoryForRemoveParam', () => {
             // Broken descriptors must not abort the update.
             expect(() => updater(SECRET, [
                 ...invalidDescriptors,
-                descriptor('utm_source', false, 2, 2),
-            ])).not.toThrow();
+                descriptor('utm_source', { filterId: 2, ruleIndex: 2 }),
+            ], window.location.href)).not.toThrow();
 
             // The valid descriptor is applied to the current URL.
             expect(mockReplaceState).toHaveBeenCalled();
@@ -547,7 +621,7 @@ describe('patchHistoryForRemoveParam', () => {
 
         it('clears descriptors when empty array is received', () => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (window as any)[NONCE](SECRET, []);
+            (window as any)[NONCE](SECRET, [], window.location.href);
 
             // pushState with initial_param — should NOT be removed (descriptors cleared)
             window.history.pushState({}, '', '/page?initial_param=val');
@@ -563,8 +637,8 @@ describe('patchHistoryForRemoveParam', () => {
 
             // Call with wrong token — should be silently ignored
             updater('wrong-secret', [
-                descriptor('injected_param', false, 99),
-            ]);
+                descriptor('injected_param', { filterId: 99 }),
+            ], window.location.href);
 
             mockReplaceState.mockClear();
 
@@ -577,6 +651,279 @@ describe('patchHistoryForRemoveParam', () => {
             expect(calledUrl).not.toContain('initial_param');
             // injected_param should be kept (attacker's descriptor was rejected)
             expect(calledUrl).toContain('injected_param');
+        });
+    });
+
+    describe('path-relative History API URLs', () => {
+        beforeEach(() => {
+            // Keep the real `replaceState` so that the patched method updates
+            // `window.location.href`, which the assertions use.
+            History.prototype.replaceState = saveReplaceState;
+            window.history.pushState({}, '', '/dir/start');
+
+            patchHistoryForRemoveParam(
+                [descriptor('utm_source')],
+                TEST_NONCE,
+                TEST_SECRET,
+                window.location.href,
+                TEST_READY_TYPE,
+            );
+        });
+
+        it('removes a parameter from a path-relative pushState URL', () => {
+            window.history.pushState({}, '', 'sub/page?utm_source=g&safe=1');
+
+            expect(window.location.href).toBe('https://example.com/dir/sub/page?safe=1');
+        });
+
+        it('removes a parameter from a path-relative replaceState URL', () => {
+            window.history.replaceState({}, '', 'sub/page?utm_source=g&safe=1');
+
+            expect(window.location.href).toBe('https://example.com/dir/sub/page?safe=1');
+        });
+
+        it.each([
+            '/page?utm_source=g&safe=1',
+            'https://example.com/page?utm_source=g&safe=1',
+        ])('keeps removing parameters from the %s URL', (url) => {
+            window.history.pushState({}, '', url);
+
+            expect(window.location.href).toBe('https://example.com/page?safe=1');
+        });
+    });
+
+    describe('path independence of descriptors', () => {
+        // Keep the real `replaceState` so that the assertions read the actual
+        // address bar, as a page would see it.
+        beforeEach(() => {
+            History.prototype.replaceState = saveReplaceState;
+            window.history.replaceState({}, '', '/dir/start');
+        });
+
+        /**
+         * Patches the History API with one `source` descriptor.
+         *
+         * @param isPathIndependent Whether the descriptor is path-independent.
+         */
+        function patchWithDescriptor(isPathIndependent: boolean): void {
+            patchHistoryForRemoveParam(
+                [descriptor('source', { isPathIndependent })],
+                TEST_NONCE,
+                TEST_SECRET,
+                window.location.href,
+                TEST_READY_TYPE,
+            );
+        }
+
+        it.each([
+            ['path-relative', 'checkout/?source=partner&x=1', 'https://example.com/dir/checkout/?source=partner&x=1'],
+            ['root-relative', '/checkout/?source=partner&x=1', 'https://example.com/checkout/?source=partner&x=1'],
+            [
+                'absolute',
+                'https://example.com/checkout/?source=partner&x=1',
+                'https://example.com/checkout/?source=partner&x=1',
+            ],
+        ])('keeps a parameter for the %s path-scoped pushState URL', (_, url, expected) => {
+            patchWithDescriptor(false);
+
+            window.history.pushState({}, '', url);
+
+            expect(window.location.href).toBe(expected);
+        });
+
+        it.each([
+            ['path-relative', 'checkout/?source=partner&x=1', 'https://example.com/dir/checkout/?source=partner&x=1'],
+            ['root-relative', '/checkout/?source=partner&x=1', 'https://example.com/checkout/?source=partner&x=1'],
+            [
+                'absolute',
+                'https://example.com/checkout/?source=partner&x=1',
+                'https://example.com/checkout/?source=partner&x=1',
+            ],
+        ])('keeps a parameter for the %s path-scoped replaceState URL', (_, url, expected) => {
+            patchWithDescriptor(false);
+
+            window.history.replaceState({}, '', url);
+
+            expect(window.location.href).toBe(expected);
+        });
+
+        it('removes the parameter after the background sends the re-matched list', () => {
+            patchWithDescriptor(false);
+
+            window.history.pushState({}, '', '/checkout/?source=partner&x=1');
+            expect(window.location.href).toBe('https://example.com/checkout/?source=partner&x=1');
+
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const updater = (window as any)[TEST_NONCE];
+            expect(typeof updater).toBe('function');
+
+            updater(TEST_SECRET, [descriptor('source', { isPathIndependent: false })], window.location.href);
+
+            expect(window.location.href).toBe('https://example.com/checkout/?x=1');
+        });
+
+        it.each([
+            ['path-relative', 'checkout/?source=partner&x=1', 'https://example.com/dir/checkout/?x=1'],
+            ['root-relative', '/checkout/?source=partner&x=1', 'https://example.com/checkout/?x=1'],
+            [
+                'absolute',
+                'https://example.com/checkout/?source=partner&x=1',
+                'https://example.com/checkout/?x=1',
+            ],
+        ])('removes a parameter for the %s path-independent pushState URL', (_, url, expected) => {
+            patchWithDescriptor(true);
+
+            window.history.pushState({}, '', url);
+
+            expect(window.location.href).toBe(expected);
+        });
+
+        it.each([
+            ['path-relative', 'checkout/?source=partner&x=1', 'https://example.com/dir/checkout/?x=1'],
+            ['root-relative', '/checkout/?source=partner&x=1', 'https://example.com/checkout/?x=1'],
+            [
+                'absolute',
+                'https://example.com/checkout/?source=partner&x=1',
+                'https://example.com/checkout/?x=1',
+            ],
+        ])('removes a parameter for the %s path-independent replaceState URL', (_, url, expected) => {
+            patchWithDescriptor(true);
+
+            window.history.replaceState({}, '', url);
+
+            expect(window.location.href).toBe(expected);
+        });
+
+        it('applies only the path-independent descriptor synchronously', () => {
+            patchHistoryForRemoveParam([
+                descriptor('utm_source'),
+                descriptor('source', { ruleIndex: 1, isPathIndependent: false }),
+            ], TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
+
+            window.history.pushState({}, '', '/checkout/?utm_source=a&source=partner&x=1');
+
+            expect(window.location.href).toBe('https://example.com/checkout/?source=partner&x=1');
+        });
+
+        it('applies a path-scoped descriptor during the initial pass', () => {
+            window.history.replaceState({}, '', '/start?source=partner&x=1');
+
+            patchWithDescriptor(false);
+
+            expect(window.location.href).toBe('https://example.com/start?x=1');
+        });
+
+        it('skips the initial pass when the page left the matched URL', () => {
+            window.history.replaceState({}, '', '/checkout/?source=partner&x=1');
+
+            // The background matched the list for `/suche/`, but the page had
+            // already navigated to `/checkout/` when the injection ran.
+            patchHistoryForRemoveParam(
+                [descriptor('source', { isPathIndependent: false })],
+                TEST_NONCE,
+                TEST_SECRET,
+                'https://example.com/suche/?q=1',
+                TEST_READY_TYPE,
+            );
+
+            expect(window.location.href).toBe('https://example.com/checkout/?source=partner&x=1');
+        });
+
+        it('skips the initial pass when the fragment differs from the matched URL', () => {
+            window.history.replaceState({}, '', '/start?source=partner&x=1#checkout');
+
+            // The rule pattern includes `#search`, so its list must not clean
+            // the URL after the fragment changed to `#checkout`.
+            patchHistoryForRemoveParam(
+                [descriptor('source', { isPathIndependent: false })],
+                TEST_NONCE,
+                TEST_SECRET,
+                'https://example.com/start?source=partner&x=1#search',
+                TEST_READY_TYPE,
+            );
+
+            expect(window.location.href).toBe('https://example.com/start?source=partner&x=1#checkout');
+        });
+
+        it('drops a pending update when the fragment changed since the match', () => {
+            patchWithDescriptor(false);
+
+            window.history.pushState({}, '', '/start?source=partner&x=1#checkout');
+            expect(window.location.href).toBe('https://example.com/start?source=partner&x=1#checkout');
+
+            // The background matched this list for `#search`. The fragment
+            // changed before the update arrived, so the list is stale. The
+            // background re-matches `#checkout` on
+            // `onReferenceFragmentUpdated` and sends the list for it.
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const updater = (window as any)[TEST_NONCE];
+            updater(
+                TEST_SECRET,
+                [descriptor('source', { isPathIndependent: false })],
+                'https://example.com/start?source=partner&x=1#search',
+            );
+
+            expect(window.location.href).toBe('https://example.com/start?source=partner&x=1#checkout');
+        });
+
+        it('applies an update re-matched for the current fragment', () => {
+            patchWithDescriptor(false);
+
+            window.history.pushState({}, '', '/start?source=partner&x=1#checkout');
+            expect(window.location.href).toBe('https://example.com/start?source=partner&x=1#checkout');
+
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const updater = (window as any)[TEST_NONCE];
+            updater(
+                TEST_SECRET,
+                [descriptor('source', { isPathIndependent: false })],
+                window.location.href,
+            );
+
+            expect(window.location.href).toBe('https://example.com/start?x=1#checkout');
+        });
+
+        it('ignores an update whose matched URL is no longer current', () => {
+            patchWithDescriptor(false);
+
+            window.history.pushState({}, '', '/checkout/?source=partner&x=1');
+            expect(window.location.href).toBe('https://example.com/checkout/?source=partner&x=1');
+
+            // The background matched this list for `/suche/`, but the page
+            // already redirected to `/checkout/` before the update arrived.
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const updater = (window as any)[TEST_NONCE];
+            updater(
+                TEST_SECRET,
+                [descriptor('source', { isPathIndependent: false })],
+                'https://example.com/suche/?source=partner&x=1',
+            );
+
+            expect(window.location.href).toBe('https://example.com/checkout/?source=partner&x=1');
+        });
+
+        it('keeps the active descriptors when a stale update arrives', () => {
+            patchHistoryForRemoveParam(
+                [descriptor('utm_source')],
+                TEST_NONCE,
+                TEST_SECRET,
+                window.location.href,
+                TEST_READY_TYPE,
+            );
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const updater = (window as any)[TEST_NONCE];
+
+            window.history.pushState({}, '', '/checkout/?utm_source=a&source=partner&x=1');
+            expect(window.location.href).toBe('https://example.com/checkout/?source=partner&x=1');
+
+            updater(
+                TEST_SECRET,
+                [descriptor('source', { isPathIndependent: false })],
+                'https://example.com/suche/?source=partner',
+            );
+
+            window.history.pushState({}, '', '/other?utm_source=b&source=partner');
+            expect(window.location.href).toBe('https://example.com/other?source=partner');
         });
     });
 });

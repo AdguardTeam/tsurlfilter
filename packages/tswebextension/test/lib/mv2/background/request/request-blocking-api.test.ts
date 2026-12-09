@@ -87,12 +87,13 @@ const getGetBlockingResponseParamsData = (
 };
 
 describe('Request Blocking Api - shouldCollapseElement', () => {
-    const mockMatchingResult = (ruleText?: string): void => {
+    const mockMatchingResult = (ruleText?: string | string[]): void => {
         let matchingResult: MatchingResult | null = null;
 
         if (ruleText) {
-            const rule = createNetworkRule(ruleText, 0);
-            matchingResult = new MatchingResult([rule], null);
+            const ruleTexts = Array.isArray(ruleText) ? ruleText : [ruleText];
+            const rules = ruleTexts.map((text) => createNetworkRule(text, 0));
+            matchingResult = new MatchingResult(rules, null);
         }
 
         vi.spyOn(engineApi, 'matchRequest').mockReturnValue(matchingResult);
@@ -103,6 +104,21 @@ describe('Request Blocking Api - shouldCollapseElement', () => {
 
         expect(
             RequestBlockingApi.shouldCollapseElement(1, 'example.org', 'example.org', RequestType.Document),
+        ).toBe(true);
+    });
+
+    it('collapses a frame blocked by a rule despite a $generichide exception', () => {
+        // Before the fix the cosmetic exception was the basic result, so a
+        // blocked frame was never collapsed and stayed visible on the page.
+        mockMatchingResult(['||ads.example.com^', '@@||example.com^$generichide']);
+
+        expect(
+            RequestBlockingApi.shouldCollapseElement(
+                1,
+                'https://ads.example.com/hit',
+                'https://example.com/',
+                RequestType.SubDocument,
+            ),
         ).toBe(true);
     });
 
@@ -163,6 +179,17 @@ describe('Request Blocking Api - getBlockingResponse', () => {
         vi.resetAllMocks();
     });
 
+    it('blocking rule cancels a subdocument request despite a $generichide exception', () => {
+        const data = getGetBlockingResponseParamsData(
+            ['||ads.example.com^', '@@||example.com^$generichide'],
+            'https://ads.example.com/hit',
+            RequestType.SubDocument,
+            ContentType.Subdocument,
+        );
+
+        expect(RequestBlockingApi.getBlockingResponse(data)).toEqual({ cancel: true });
+    });
+
     describe('tab is new', () => {
         beforeEach(() => {
             vi.spyOn(tabsApi, 'isNewPopupTab').mockReturnValue(true);
@@ -187,6 +214,24 @@ describe('Request Blocking Api - getBlockingResponse', () => {
             );
             const response = RequestBlockingApi.getBlockingResponse(data);
             expect(response).toEqual({ cancel: true });
+        });
+
+        it('does not close the tab when a $popup exception matches', () => {
+            const rules = [
+                '||example.com^',
+                '@@||example.com^$popup',
+            ];
+            const data = getGetBlockingResponseParamsData(
+                rules,
+                'http://example.com',
+                RequestType.Document,
+                ContentType.Document,
+            );
+
+            // The popup slot holds an allowlist rule: it disables closing, so the
+            // main page is not blocked either (a plain rule does not permit
+            // document requests).
+            expect(RequestBlockingApi.getBlockingResponse(data)).toBeUndefined();
         });
 
         it('explicit modifiers popup and document, document request - close tab', () => {
@@ -500,6 +545,81 @@ describe('Request Blocking Api - getBlockingResponse', () => {
             const response = RequestBlockingApi.getBlockingResponse(data);
             expect(response).toEqual({ cancel: true });
         });
+    });
+});
+
+describe('Request Blocking Api - allowlist $popup rule prevents closing the tab', () => {
+    let tabsRemoveSpy: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+        vi.spyOn(tabsApi, 'isNewPopupTab').mockReturnValue(true);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        tabsRemoveSpy = vi.spyOn(browser.tabs, 'remove' as any).mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+        vi.resetAllMocks();
+    });
+
+    it('blocking popup rule and allowlist popup rule, document request - do not close tab', () => {
+        // The allowlist $popup rule has a higher priority than the blocking
+        // one, so the engine picks it as the popup rule and the basic result
+        // allowlists the request: the popup should not be closed. The rules
+        // are listed allowlist-first on purpose: with the last-match-wins
+        // selection this test would close the tab and fail.
+        const rules = [
+            '@@example.com$popup',
+            '||example.com^$popup',
+        ];
+        const data = getGetBlockingResponseParamsData(
+            rules,
+            'http://example.com',
+            RequestType.Document,
+            ContentType.Document,
+        );
+        const response = RequestBlockingApi.getBlockingResponse(data);
+        expect(response).toEqual(undefined);
+        expect(tabsRemoveSpy).not.toHaveBeenCalled();
+    });
+
+    it('important blocking popup rule and allowlist popup rule, document request - close tab', () => {
+        // The $important blocking $popup rule has a higher priority than the
+        // allowlist $popup rule, so the popup should still be closed.
+        const rules = [
+            '||example.com^$popup,important',
+            '@@example.com$popup',
+        ];
+        const data = getGetBlockingResponseParamsData(
+            rules,
+            'http://example.com',
+            RequestType.Document,
+            ContentType.Document,
+        );
+        const response = RequestBlockingApi.getBlockingResponse(data);
+        expect(response).toEqual({ cancel: true });
+        expect(tabsRemoveSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('blocking $all rule and allowlist popup rule, document request - close tab', () => {
+        // Deliberate edge, deferred by the ticket: a document-level rule with
+        // the $popup option enabled ($all, $popup,document) is stored as the
+        // basic rule, and the close-tab branch for such rules does not check
+        // the popup rule for allowlist, so the popup is closed even though an
+        // allowlist $popup rule matched. The document-level allowlist (e.g.
+        // @@||example.com^$document) is the correct exception for these rules.
+        const rules = [
+            '||example.com^$all',
+            '@@||example.com^$popup',
+        ];
+        const data = getGetBlockingResponseParamsData(
+            rules,
+            'http://example.com',
+            RequestType.Document,
+            ContentType.Document,
+        );
+        const response = RequestBlockingApi.getBlockingResponse(data);
+        expect(response).toEqual({ cancel: true });
+        expect(tabsRemoveSpy).toHaveBeenCalledTimes(1);
     });
 });
 

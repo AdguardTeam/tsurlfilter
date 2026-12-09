@@ -27,6 +27,10 @@ vi.mock('webextension-polyfill', () => {
         default: {
             webNavigation: {
                 onHistoryStateUpdated: { addListener, removeListener },
+                onReferenceFragmentUpdated: {
+                    addListener: vi.fn(),
+                    removeListener: vi.fn(),
+                },
             },
             tabs: {
                 onRemoved: {
@@ -96,6 +100,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
                 value: 'utm_source',
                 isAllowlist: false,
                 isImportant: false,
+                isPathIndependent: true,
                 filterId: 1,
                 ruleIndex: 0,
                 ruleText: '||example.com^$removeparam=utm_source',
@@ -166,6 +171,8 @@ describe('RemoveParamInjectionService (MV2)', () => {
             service.start();
             expect(browser.webNavigation.onHistoryStateUpdated.addListener)
                 .toHaveBeenCalledOnce();
+            expect(browser.webNavigation.onReferenceFragmentUpdated.addListener)
+                .toHaveBeenCalledOnce();
             expect(browser.tabs.onRemoved.addListener)
                 .toHaveBeenCalledOnce();
             expect(browser.runtime.onMessage.addListener)
@@ -176,6 +183,8 @@ describe('RemoveParamInjectionService (MV2)', () => {
             service.start();
             service.stop();
             expect(browser.webNavigation.onHistoryStateUpdated.removeListener)
+                .toHaveBeenCalledOnce();
+            expect(browser.webNavigation.onReferenceFragmentUpdated.removeListener)
                 .toHaveBeenCalledOnce();
             expect(browser.tabs.onRemoved.removeListener)
                 .toHaveBeenCalledOnce();
@@ -305,7 +314,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
             expect(errorSpy).toHaveBeenCalledOnce();
         });
 
-        it('passes the shared readiness message type to the main-world patch', () => {
+        it('passes the matched URL and the shared readiness message type to the main-world patch', () => {
             mockMatchingDescriptors();
 
             service.injectRemoveParam(
@@ -324,10 +333,14 @@ describe('RemoveParamInjectionService (MV2)', () => {
                 JSON.stringify(REMOVE_PARAM_READY_MESSAGE_TYPE),
             ).slice(1, -1);
 
-            // The type is the fourth argument of the serialized patch call.
-            // A hardcoded literal with an old value fails after the constant
-            // changes, unlike a plain substring check over the whole bridge.
-            expect(code).toContain(`, ${escapedReadyType});`);
+            // The matched URL and the type are the last two arguments of the
+            // serialized patch call. A hardcoded literal with an old value
+            // fails after the constant changes, unlike a plain substring check
+            // over the whole bridge.
+            const escapedUrl = JSON.stringify(
+                JSON.stringify('https://example.com/?utm_source=test'),
+            ).slice(1, -1);
+            expect(code).toContain(`, ${escapedUrl}, ${escapedReadyType});`);
 
             // The bridge forwards only the same type for the same nonce, so a
             // readiness signal from another source cannot confirm the patch.
@@ -390,11 +403,11 @@ describe('RemoveParamInjectionService (MV2)', () => {
         });
     });
 
-    describe('onHistoryStateUpdated', () => {
+    describe('onUrlUpdated', () => {
         it('calls injectRemoveParam for tabs without existing injection', () => {
             mockTabsApi.getTabContext.mockReturnValue(null);
 
-            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/new-page');
+            (service as any).onUrlUpdated(1, MAIN_FRAME_ID, 'https://example.com/new-page');
 
             // Should attempt injection (will fail at getTabContext, but proves the path)
             expect(mockTabsApi.getTabContext).toHaveBeenCalledWith(1);
@@ -405,13 +418,13 @@ describe('RemoveParamInjectionService (MV2)', () => {
             const injectionSpy = vi.spyOn(service, 'injectRemoveParam')
                 .mockRejectedValueOnce(new Error('unexpected failure'));
 
-            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/new-page');
+            (service as any).onUrlUpdated(1, MAIN_FRAME_ID, 'https://example.com/new-page');
 
             await vi.waitFor(() => {
                 expect(errorSpy).toHaveBeenCalledOnce();
             });
             expect(errorSpy.mock.calls[0][0]).toContain(
-                '[tsweb.AbstractRemoveParamInjectionService.onHistoryStateUpdated]',
+                '[tsweb.AbstractRemoveParamInjectionService.onUrlUpdated]',
             );
             expect(errorSpy.mock.calls[0][1]).toBeInstanceOf(Error);
 
@@ -430,15 +443,25 @@ describe('RemoveParamInjectionService (MV2)', () => {
                 rules: [],
             });
 
-            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/spa-page');
+            (service as any).onUrlUpdated(1, MAIN_FRAME_ID, 'https://example.com/spa-page');
 
             // Should use browser.tabs.executeScript for descriptor update
             // instead of TabsApi.injectScript (full re-injection)
             expect(TabsApi.injectScript).not.toHaveBeenCalled();
+
+            // The URL must be the last argument. With any other order the
+            // page drops every update as stale, so the assertion pins the
+            // whole main-world call.
+            const expectedMainWorldCode = [
+                'if(typeof window["existing-nonce"]=="function"){',
+                'window["existing-nonce"]("existing-secret",[],"https://example.com/spa-page")}',
+            ].join('');
+
             expect(browser.tabs.executeScript).toHaveBeenCalledWith(
                 1,
                 expect.objectContaining({
                     frameId: MAIN_FRAME_ID,
+                    code: expect.stringContaining(JSON.stringify(expectedMainWorldCode)),
                 }),
             );
         });
@@ -460,7 +483,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
                 rules: [],
             });
 
-            (service as any).onHistoryStateUpdated(
+            (service as any).onUrlUpdated(
                 1,
                 MAIN_FRAME_ID,
                 'https://example.com/spa-page',
@@ -481,7 +504,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
             expect(browser.tabs.executeScript).toHaveBeenCalledOnce();
             vi.mocked(browser.tabs.executeScript).mockClear();
 
-            (service as any).onHistoryStateUpdated(
+            (service as any).onUrlUpdated(
                 1,
                 MAIN_FRAME_ID,
                 'https://example.com/page?utm_source=spa',
@@ -503,8 +526,46 @@ describe('RemoveParamInjectionService (MV2)', () => {
             expect(mockFilteringLog.publishEvent).toHaveBeenCalledOnce();
         });
 
+        it('re-matches the URL when the fragment changes', () => {
+            (service as any).removeParamInjections.set(1, { nonce: 'existing-nonce', secret: 'existing-secret' });
+
+            mockTabsApi.getTabContext.mockReturnValue({
+                info: { url: 'https://example.com/' },
+                mainFrameRule: null,
+            });
+            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
+                descriptors: [],
+                rules: [],
+            });
+
+            service.start();
+
+            // The registered fragment listener must go through the same
+            // re-match path, because a rule pattern can match the fragment.
+            const listener = vi.mocked(browser.webNavigation.onReferenceFragmentUpdated.addListener)
+                .mock.calls[0]?.[0] as (details: unknown) => void;
+            listener({
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                url: 'https://example.com/page#section',
+            });
+
+            const expectedMainWorldCode = [
+                'if(typeof window["existing-nonce"]=="function"){',
+                'window["existing-nonce"]("existing-secret",[],"https://example.com/page#section")}',
+            ].join('');
+
+            expect(browser.tabs.executeScript).toHaveBeenCalledWith(
+                1,
+                expect.objectContaining({
+                    frameId: MAIN_FRAME_ID,
+                    code: expect.stringContaining(JSON.stringify(expectedMainWorldCode)),
+                }),
+            );
+        });
+
         it('skips non-main-frame history updates', () => {
-            (service as any).onHistoryStateUpdated(1, 1, 'https://example.com/iframe');
+            (service as any).onUrlUpdated(1, 1, 'https://example.com/iframe');
 
             expect(mockTabsApi.getTabContext).not.toHaveBeenCalled();
             expect(TabsApi.injectScript).not.toHaveBeenCalled();

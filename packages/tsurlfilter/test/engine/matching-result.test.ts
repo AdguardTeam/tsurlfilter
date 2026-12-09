@@ -1221,6 +1221,156 @@ describe('MatchingResult constructor handling removeparam rules', () => {
         const found = result.getRemoveParamRules();
         expect(found.length).toBe(2);
     });
+
+    it('returns no rules if a document allowlist rule disables filtering', () => {
+        const ruleTexts = [
+            '||example.org^$removeparam=p1',
+            '@@||example.org^$document',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
+
+    it('returns no rules if a urlblock allowlist rule disables filtering', () => {
+        const ruleTexts = [
+            '||example.org^$removeparam=p1',
+            '@@||example.org^$urlblock',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
+
+    it('returns no rules for a blocking $all rule under a document allowlist', () => {
+        const ruleTexts = [
+            '||example.org^$all',
+            '||example.org^$removeparam=p1',
+            '@@||example.org^$document',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
+
+    it('returns no rules if a document allowlist rule is the source rule', () => {
+        const result = new MatchingResult(
+            [createNetworkRule('||example.org^$removeparam=p1', 0)],
+            createNetworkRule('@@||example.org^$document', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
+
+    it('returns no rules if a urlblock allowlist rule is the source rule', () => {
+        const result = new MatchingResult(
+            [createNetworkRule('||example.org^$removeparam=p1', 0)],
+            createNetworkRule('@@||example.org^$urlblock', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
+
+    it('keeps an important removeparam rule that outranks a document allowlist', () => {
+        const ruleTexts = [
+            '||example.org^$important,removeparam=p1',
+            '@@||example.org^$document',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveParamRules()).toHaveLength(1);
+        expect(result.getRemoveParamRules()[0]).toMatchNetworkRule(createNetworkRule(ruleTexts[0], 0));
+    });
+
+    it('keeps an important removeparam rule that outranks a document allowlist passed as the source rule', () => {
+        const importantRule = '||example.org^$important,removeparam=p1';
+
+        const result = new MatchingResult(
+            [createNetworkRule(importantRule, 0)],
+            createNetworkRule('@@||example.org^$document', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getRemoveParamRules()).toHaveLength(1);
+        expect(result.getRemoveParamRules()[0]).toMatchNetworkRule(createNetworkRule(importantRule, 0));
+    });
+
+    it('returns no rules if an important document allowlist rule outranks an important removeparam rule', () => {
+        const ruleTexts = [
+            '||example.org^$important,removeparam=p1',
+            '@@||example.org^$document,important',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
+
+    it('returns no rules if an important document allowlist rule is the source rule', () => {
+        const result = new MatchingResult(
+            [createNetworkRule('||example.org^$important,removeparam=p1', 0)],
+            createNetworkRule('@@||example.org^$document,important', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
+
+    it('keeps removeparam rules under an allowlist rule without $urlblock', () => {
+        const ruleTexts = [
+            '||example.org^$removeparam=p1',
+            '@@||example.org^$content',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveParamRules()).toHaveLength(1);
+    });
+
+    it('keeps only an important removeparam rule when an ordinary and an important rule match', () => {
+        const importantRule = '||example.org^$important,removeparam=p2';
+        const ruleTexts = [
+            '||example.org^$removeparam=p1',
+            importantRule,
+            '@@||example.org^$document',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        const found = result.getRemoveParamRules();
+        expect(found).toHaveLength(1);
+        expect(found[0]).toMatchNetworkRule(createNetworkRule(importantRule, 0));
+    });
+
+    it('checks both the direct and the frame exception rules', () => {
+        const directAllowlistRule = '@@||example.org^$content';
+        const frameAllowlistRule = '@@||example.org^$document';
+
+        const result = new MatchingResult(
+            [
+                createNetworkRule('||example.org^$removeparam=p1', 0),
+                createNetworkRule(directAllowlistRule, 0),
+            ],
+            createNetworkRule(frameAllowlistRule, 0),
+        );
+
+        expect(result.basicRule).toMatchNetworkRule(createNetworkRule(directAllowlistRule, 0));
+        expect(result.documentRule).toMatchNetworkRule(createNetworkRule(frameAllowlistRule, 0));
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
 });
 
 describe('MatchingResult constructor handling removeheader rules', () => {
@@ -1274,6 +1424,63 @@ describe('MatchingResult constructor handling removeheader rules', () => {
 
         const found = result.getRemoveHeaderRules();
         expect(found.length).toBe(0);
+    });
+
+    it('returns no rules if a document allowlist rule is the source rule', () => {
+        const result = new MatchingResult(
+            [createNetworkRule('||example.org^$removeheader=h2', 0)],
+            createNetworkRule('@@||example.org^$document', 0),
+        );
+
+        expect(result.getRemoveHeaderRules()).toEqual([]);
+    });
+
+    it('keeps an important removeheader rule that outranks a document allowlist', () => {
+        const ruleTexts = [
+            '||example.org^$important,removeheader=h2',
+            '@@||example.org^$document',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveHeaderRules()).toHaveLength(1);
+        expect(result.getRemoveHeaderRules()[0]).toMatchNetworkRule(createNetworkRule(ruleTexts[0], 0));
+    });
+
+    it('keeps an important removeheader rule that outranks a document allowlist passed as the source rule', () => {
+        const importantRule = '||example.org^$important,removeheader=h2';
+
+        const result = new MatchingResult(
+            [createNetworkRule(importantRule, 0)],
+            createNetworkRule('@@||example.org^$document', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getRemoveHeaderRules()).toHaveLength(1);
+        expect(result.getRemoveHeaderRules()[0]).toMatchNetworkRule(createNetworkRule(importantRule, 0));
+    });
+
+    it('returns no rules if an important document allowlist rule outranks an important removeheader rule', () => {
+        const ruleTexts = [
+            '||example.org^$important,removeheader=h2',
+            '@@||example.org^$document,important',
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getRemoveHeaderRules()).toEqual([]);
+    });
+
+    it('returns no rules if an important document allowlist rule is the source rule', () => {
+        const result = new MatchingResult(
+            [createNetworkRule('||example.org^$important,removeheader=h2', 0)],
+            createNetworkRule('@@||example.org^$document,important', 0),
+        );
+
+        expect(result.basicRule).toBeNull();
+        expect(result.getRemoveHeaderRules()).toEqual([]);
     });
 
     it('work if urlblock allowlist rule will disable all $removeheader rules ', () => {
@@ -1372,6 +1579,40 @@ describe('MatchingResult constructor handling cosmetic exception rules', () => {
 
         expect(result.cosmeticExceptionRule).toMatchNetworkRule(createNetworkRule(rule, 0));
         expect(result.getCosmeticOption()).toEqual(CosmeticOption.CosmeticOptionNone);
+    });
+
+    it('keeps the blocking rule as a basic result when a cosmetic exception matches', () => {
+        const blockingRuleText = '||ads.example.com^';
+        const cosmeticExceptionRuleText = '@@||example.com^$generichide';
+
+        const rules = [
+            createNetworkRule(blockingRuleText, 0),
+            createNetworkRule(cosmeticExceptionRuleText, 0),
+        ];
+        const result = new MatchingResult(rules, null);
+
+        expect(result.cosmeticExceptionRule).toMatchNetworkRule(createNetworkRule(cosmeticExceptionRuleText, 0));
+
+        const basicResult = result.getBasicResult();
+        expect(basicResult).not.toBeNull();
+        expect(basicResult).toMatchNetworkRule(createNetworkRule(blockingRuleText, 0));
+
+        // The cosmetic exception is still applied to cosmetics.
+        expect(result.getCosmeticOption()).toEqual(
+            CosmeticOption.CosmeticOptionSpecificCSS
+            | CosmeticOption.CosmeticOptionJS
+            | CosmeticOption.CosmeticOptionHtml,
+        );
+    });
+
+    it('returns the cosmetic exception as a basic result when nothing blocks the request', () => {
+        const cosmeticExceptionRuleText = '@@||example.com^$generichide';
+
+        const result = new MatchingResult([createNetworkRule(cosmeticExceptionRuleText, 0)], null);
+
+        const basicResult = result.getBasicResult();
+        expect(basicResult).not.toBeNull();
+        expect(basicResult).toMatchNetworkRule(createNetworkRule(cosmeticExceptionRuleText, 0));
     });
 });
 
