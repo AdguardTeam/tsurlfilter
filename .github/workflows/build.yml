@@ -123,12 +123,13 @@ jobs:
     # (e.g. a tswebextension-only PR).
     # Every event except pushes to master: a master push re-runs the same
     # content that a green PR already validated, so it only duplicates work.
-    # Expressed negatively on purpose — the scheduled full suite (AG-63599)
-    # must keep this docs-drift backstop, since this job is the only place that
-    # runs the dnr-converter-update-docs target. Release-branch pushes stay
-    # covered too: the branch receives direct cherry-picks that never see a PR.
+    # Expressed via ref_name so the branch list stays only in on.push.branches —
+    # any future push branch keeps the docs check. The scheduled full suite
+    # (AG-63599, landing separately) runs this job as its docs-drift backstop,
+    # since this job is the only place that runs the
+    # dnr-converter-update-docs target.
     if: >-
-      (github.event_name != 'push' || startsWith(github.ref, 'refs/heads/release/')) &&
+      (github.event_name != 'push' || github.ref_name != 'master') &&
       (
         needs.changes.outputs.root-affected == 'true' ||
         contains(fromJSON(needs.changes.outputs.matrix).include[*].target, 'dnr-converter')
