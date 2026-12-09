@@ -287,13 +287,24 @@ jobs:
           file_count="$(printf '%s\n' "$release_files" | awk 'NF' | wc -l | tr -d ' ')"
           files_inline="$(printf '%s\n' "$release_files" | awk 'NF' | tr '\n' ',' | sed 's/,$//; s/,/, /g')"
 
-          # Only the npm publish leg carries the environment gate; the Artifact
-          # Keeper leg is intentionally ungated.
-          if [ "$PUBLISH_TARGET" = 'ak' ]; then
-            approval="none (Artifact Keeper publish is ungated)"
-          else
-            approval="${ENVIRONMENT} environment"
-          fi
+          # Only the npm publish leg carries the environment gate, and only when
+          # a non-empty environment is passed; the Artifact Keeper leg is
+          # intentionally ungated.
+          case "$PUBLISH_TARGET" in
+            ak)
+              approval="none (Artifact Keeper publish is ungated)"
+              ;;
+            npm)
+              if [ -n "$ENVIRONMENT" ]; then
+                approval="${ENVIRONMENT} environment"
+              else
+                approval="none (no environment gate)"
+              fi
+              ;;
+            *)
+              approval="none (unknown publish target: ${PUBLISH_TARGET})"
+              ;;
+          esac
 
           # A dry run is still gated by the environment, so say it here: the
           # approval would otherwise look like a real publish.
@@ -359,6 +370,9 @@ jobs:
               echo '`````text'
               printf '%s\n' "$excerpt"
               echo '`````'
+              echo ""
+            else
+              echo "_No changelog entries for this version._"
               echo ""
             fi
             echo "[Full CHANGELOG.md at ${commit:0:12}](${changelog_url})"
