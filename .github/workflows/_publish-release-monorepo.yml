@@ -303,16 +303,19 @@ jobs:
             dry_run_marker=" | dry run: nothing is published"
           fi
 
+          # The compare-link definition that `prepare-release` adds is a
+          # reference, not a note; drop it before the excerpt.
+          notes="$(sed '/^\[[^]]*\]: https:\/\//d' <<< "${CHANGELOG_SECTION:-}")"
           # Count the content lines; read the input whole so the writer is
           # never killed by SIGPIPE under `set -o pipefail`.
-          section_lines="$(awk 'NF { n++ } END { print n + 0 }' <<< "${CHANGELOG_SECTION:-}")"
+          section_lines="$(awk 'NF { n++ } END { print n + 0 }' <<< "$notes")"
           # Keep the first 12 content lines with their blank lines. Trailing
           # blanks are held back so the `…` marker does not follow an empty
           # line.
           excerpt="$(awk '
             NF { n++; if (n > 12) exit }
             { if (NF) { printf "%s", hold; print; hold = "" } else { hold = hold $0 "\n" } }
-          ' <<< "${CHANGELOG_SECTION:-}")"
+          ' <<< "$notes")"
           if [ "$section_lines" -gt 12 ]; then
             excerpt="${excerpt}"$'\n'"…"
           fi
