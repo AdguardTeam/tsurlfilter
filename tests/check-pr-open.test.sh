@@ -65,7 +65,7 @@ MJS
 
 env REPLY_FILE="${REPLY_FILE}" PORT_FILE="${PORT_FILE}" node "${TEMP_DIR}/api-server.mjs" &
 SERVER_PID=$!
-trap 'rm -rf "${TEMP_DIR}"; kill "${SERVER_PID}" 2>/dev/null || true' EXIT
+trap 'rm -rf "${TEMP_DIR}"; kill "${SERVER_PID}" "${DROP_SERVER_PID}" 2>/dev/null || true' EXIT
 
 # Wait for the server to report its port.
 i=0
@@ -168,21 +168,46 @@ set_reply 'status 403'
 run_case 'http 403 bare' 1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
 expect_output_missing 'retrying' 'http 403 bare fail-fast'
 
-# A closed port rejects the connection: the network-error branch must retry,
-# with the delays shrunk via the env override so the case stays fast.
-FREE_PORT="$(node -e "const s=require('node:net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")"
+# A socket that is accepted and immediately destroyed is the undici
+# UND_ERR_SOCKET class: the network-error branch must retry, with the delays
+# shrunk via the env override so the case stays fast. A live listener that
+# destroys sockets is used instead of a closed port — a just-released port can
+# be rebound by another process on a shared runner and turn this case flaky.
+cat > "${TEMP_DIR}/drop-server.mjs" <<'MJS'
+import http from 'node:http';
+import fs from 'node:fs';
+
+const { PORT_FILE } = process.env;
+const server = http.createServer((req, res) => { req.socket.destroy(); });
+server.listen(0, '127.0.0.1', () => {
+    fs.writeFileSync(PORT_FILE, String(server.address().port));
+});
+process.on('SIGTERM', () => server.close(() => process.exit(0)));
+MJS
+
+env PORT_FILE="${PORT_FILE}" node "${TEMP_DIR}/drop-server.mjs" &
+DROP_SERVER_PID=$!
+# The API server wrote its port into the same file at startup; clear it so the
+# wait below sees only the drop server's fresh port.
+: > "${PORT_FILE}"
+i=0
+while [[ ! -s "${PORT_FILE}" && "${i}" -lt 50 ]]; do
+    sleep 0.1
+    i=$((i + 1))
+done
+DROP_PORT="$(cat "${PORT_FILE}")"
 set +e
 OUTPUT="$(env GITHUB_OUTPUT="${GITHUB_OUTPUT_FILE}" CHECK_PR_OPEN_RETRY_BASE_DELAY_MS=1 CHECK_PR_OPEN_REQUEST_TIMEOUT_MS=500 \
-    node "${SCRIPT}" "http://127.0.0.1:${FREE_PORT}/repos/owner/repo/pulls/42" "${TOKEN}" "${OUTPUT_FILE}" 2>&1)"
+    node "${SCRIPT}" "http://127.0.0.1:${DROP_PORT}/repos/owner/repo/pulls/42" "${TOKEN}" "${OUTPUT_FILE}" 2>&1)"
 network_code=$?
 set -e
 if [[ "${network_code}" -ne 1 ]]; then
-    echo "FAIL closed port: expected exit 1, got ${network_code}" >&2
+    echo "FAIL dropped socket: expected exit 1, got ${network_code}" >&2
     printf '%s\n' "${OUTPUT}" >&2
     exit 1
 fi
-expect_output_contains 'attempt 3/3' 'closed port exhausts retries'
-expect_output_contains 'retrying in 1ms' 'closed port retry visibility'
+expect_output_contains 'attempt 3/3' 'dropped socket exhausts retries'
+expect_output_contains 'retrying in 1ms' 'dropped socket retry visibility'
 
 set_reply 'status 200'
 run_case 'non-json 200'  1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"

@@ -112,6 +112,9 @@ const isRetryableStatus = (status, headers) => status >= 500
 /**
  * Network-level error codes that describe a transient connectivity failure.
  *
+ * Covers both system errors and the undici-internal codes a dropped or
+ * timed-out connection surfaces as (`TypeError: fetch failed` with a `cause`).
+ *
  * @type {Set<string>}
  */
 const RETRYABLE_ERROR_CODES = new Set([
@@ -124,6 +127,11 @@ const RETRYABLE_ERROR_CODES = new Set([
     'EPIPE',
     'EHOSTUNREACH',
     'ENETUNREACH',
+    'UND_ERR_SOCKET',
+    'UND_ERR_CLOSED',
+    'UND_ERR_HEADERS_TIMEOUT',
+    'UND_ERR_BODY_TIMEOUT',
+    'UND_ERR_CONNECT_TIMEOUT',
 ]);
 
 /**
