@@ -301,10 +301,10 @@ jobs:
           fi
 
           # Keep the first 12 content lines of the released version's section,
-          # which is enough to tell the reviewer what the release is.
-          section="$(printf '%s\n' "${CHANGELOG_SECTION:-}" | awk 'NF')"
-          section_lines="$(printf '%s\n' "$section" | awk 'NF' | wc -l | tr -d ' ')"
-          excerpt="$(printf '%s\n' "$section" | sed -n '1,12p')"
+          # which is enough to tell the reviewer what the release is. Blank
+          # lines stay in the excerpt so the Markdown renders in the summary.
+          section_lines="$(printf '%s\n' "${CHANGELOG_SECTION:-}" | awk 'NF' | wc -l | tr -d ' ')"
+          excerpt="$(printf '%s\n' "${CHANGELOG_SECTION:-}" | awk 'NF { n++ } n > 12 { exit } { print }')"
           if [ "$section_lines" -gt 12 ]; then
             excerpt="${excerpt}"$'\n'"…"
           fi
