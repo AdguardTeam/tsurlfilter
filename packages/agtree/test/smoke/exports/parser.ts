@@ -8,10 +8,11 @@ import { ok } from 'assert';
 ok(StructuralRuleParser.parse);
 ok(DomainListParser.parse);
 
-// The v4 compat shim moved to `@adguard/agtree/compat`: importing it from
-// `./parser` pulled the AST builders, the node barrel and the walker into the
-// module graph (F-015).
-ok(!('RuleParser' in parser));
-ok(!('defaultParserOptions' in parser));
+// The v4 compat shim is still exported here: `@adguard/scriptlets` v2 imports
+// it from this subpath. New code should import it from
+// `@adguard/agtree/compat` instead.
+ok('RuleParser' in parser);
+ok('defaultParserOptions' in parser);
+ok(parser.RuleParser.parse);
 
 console.log('Smoke test passed in parser.ts');

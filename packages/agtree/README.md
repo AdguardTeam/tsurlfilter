@@ -170,11 +170,10 @@ short version:
 
 - `RuleParser` / `FilterListParser` → `RuleParserPipeline` /
   `FilterListPipeline`. `RuleParser` and `defaultParserOptions` are still
-  exported from the package root (deprecated) and from the
-  `@adguard/agtree/compat` subpath as a thin compatibility shim, but they
-  return v5 nodes. They are no longer part of `@adguard/agtree/parser`, which
-  is the light structural layer; if you import them from `./parser`, switch to
-  `@adguard/agtree/compat`.
+  exported from the package root, the `@adguard/agtree/parser` subpath (for
+  `@adguard/scriptlets` v2) and the `@adguard/agtree/compat` subpath as a thin
+  deprecated compatibility shim, but they return v5 nodes. Prefer
+  `@adguard/agtree/compat` for new code.
 - `ParserOptions` → `ParseOptions`. `isLocIncluded` now defaults to `false`
   in the pipeline; pass it explicitly if you need `start`/`end`.
 - `RawFilterListConverter.convertToAdg(list, tolerant)` →

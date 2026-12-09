@@ -31,12 +31,13 @@ describe('RuleParserPipeline.parseStructural', () => {
         expect(parserApi.isHostRuleCandidate).toBeTypeOf('function');
     });
 
-    test('barrel does not carry the v4 compat shim', () => {
-        // The shim lives on `@adguard/agtree/compat` (F-015); exporting it here
-        // pulled the AST builders, the node barrel and the walker into the
-        // light structural subpath.
-        expect(parserApi).not.toHaveProperty('RuleParser');
-        expect(parserApi).not.toHaveProperty('defaultParserOptions');
+    test('barrel re-exports the deprecated v4 compat shim', () => {
+        // `@adguard/scriptlets` v2 imports `RuleParser` and
+        // `defaultParserOptions` from this subpath, so the shim has to stay
+        // here as well as on `@adguard/agtree/compat`, which is the preferred
+        // import for new code.
+        expect(parserApi.RuleParser).toBeTypeOf('function');
+        expect(parserApi.defaultParserOptions).toBeTypeOf('object');
     });
 
     test('parseFromCurrentCtx builds the same AST as parse without re-parsing', () => {

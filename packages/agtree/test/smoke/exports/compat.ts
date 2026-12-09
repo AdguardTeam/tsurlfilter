@@ -1,7 +1,8 @@
 import * as compat from '@adguard/agtree/compat';
 import { ok } from 'assert';
 
-// The v4 shim lives on its own subpath so `./parser` stays light (F-015).
+// The v4 shim has its own subpath; `./parser` re-exports it only for
+// `@adguard/scriptlets` v2, which imports it from there.
 ok(compat.RuleParser.parse);
 ok(compat.defaultParserOptions);
 

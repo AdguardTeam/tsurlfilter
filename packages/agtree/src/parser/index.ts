@@ -30,6 +30,13 @@ export {
 } from './cosmetic/cosmetic-rule-data-reader';
 export { isHostRuleCandidate } from './host-candidate';
 
+// Backwards-compatible parser API (consumed by @adguard/scriptlets v2.x).
+// `@adguard/scriptlets` imports these from this subpath, so the shim has to
+// stay here as well as on `./compat` and the package root; removing it breaks
+// scriptlet instantiation. New code should import it from `./compat`.
+export { RuleParser, defaultParserOptions } from '../compat/rule-parser';
+export type { LegacyParserOptions, OnParseError } from '../compat/rule-parser';
+
 // Structural parser classes (compose over token sub-ranges)
 export { StructuralRuleParser } from './rule';
 export type { RuleParserOptions } from './rule';

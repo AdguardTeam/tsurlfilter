@@ -14,9 +14,9 @@ export type { ParserCapacity } from './ast-builder/capacity';
 
 // Backwards-compatible parser API (consumed by @adguard/scriptlets v2.x).
 // AGTree v4 exported these from the package root; re-export them here for
-// drop-in import compatibility. The `./parser` subpath no longer carries the
-// shim: use `@adguard/agtree/compat` for a subpath import that does not pull
-// the whole root surface (D-14).
+// drop-in import compatibility. They are also available from the
+// `./parser` subpath (which `@adguard/scriptlets` imports them from) and from
+// `./compat`, which is the preferred import for new code (D-14).
 /**
  * @deprecated Use {@link RuleParserPipeline} from `@adguard/agtree`, or the
  * `@adguard/agtree/compat` subpath. Kept for the v4 import shape until
