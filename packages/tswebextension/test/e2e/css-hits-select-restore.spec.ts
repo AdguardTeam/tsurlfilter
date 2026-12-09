@@ -70,6 +70,13 @@ describe('CssHitsCounter: <select> state (AdguardBrowserExtension#3684)', () => 
             resolveHit?.();
         });
 
+        // The counter must not fire a change event on the select either: the
+        // page changes the selection programmatically, which never fires one.
+        let changeCount = 0;
+        select.addEventListener('change', () => {
+            changeCount += 1;
+        });
+
         // One task, like a SPA restoring its saved selection on load: the page
         // adds a placeholder option, selects it, removes it and selects the
         // saved preset. The removed placeholder is a detached probe that still
@@ -77,6 +84,21 @@ describe('CssHitsCounter: <select> state (AdguardBrowserExtension#3684)', () => 
         const placeholder = document.createElement('option');
         placeholder.value = 'placeholder';
         placeholder.text = 'Loading...';
+
+        // Count insertions of the placeholder into the select. One is the
+        // page's own append below; a second one would be a counter restore.
+        const placeholderAdditions: Node[] = [];
+        const selectObserver = new MutationObserver((records) => {
+            records.forEach((record) => {
+                record.addedNodes.forEach((node) => {
+                    if (node === placeholder) {
+                        placeholderAdditions.push(node);
+                    }
+                });
+            });
+        });
+        selectObserver.observe(select, { childList: true });
+
         select.appendChild(placeholder);
         placeholder.selected = true;
         placeholder.remove();
@@ -105,10 +127,18 @@ describe('CssHitsCounter: <select> state (AdguardBrowserExtension#3684)', () => 
             setTimeout(resolve, 150);
         });
 
+        selectObserver.disconnect();
+
+        // The bait was restored and counted in the same batch, so the counter
+        // definitely ran: the assertions below cannot pass on a silent counter.
         expect(hits).toContainEqual(expect.objectContaining({ filterId: 3, ruleIndex: 7 }));
+        // Only the page's own append. A second addition would mean the counter
+        // put the removed option back into the live select.
+        expect(placeholderAdditions).toHaveLength(1);
         // Re-inserting the selected placeholder would drop the selection to
-        // the first option here.
+        // the first option here, without a change event.
         expect(select.selectedIndex).toBe(3);
         expect(select.value).toBe('3');
+        expect(changeCount).toBe(0);
     }, 5000);
 });
