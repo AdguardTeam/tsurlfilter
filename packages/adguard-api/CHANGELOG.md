@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## Unreleased <!-- release-wip/browser-extension-v5.7 -->
 
 ### Added
 
@@ -23,8 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and ship the result as `adguard-extcss.js` at the extension root, which the
   library passes as `/adguard-extcss.js`. Without that file ExtendedCSS rules
   do not apply.
-- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
-  Older Node.js versions are no longer supported.
 - Updated [@adguard/assistant] to `v4.4.17`.
 
 ### Deprecated
@@ -35,6 +33,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - MV2: the assistant is now injected from the extension root, so it opens in
   Firefox, which resolves a relative path against the background page.
+
+### Security
+
+## Unreleased <!-- master -->
+
+### Added
+
+### Changed
+
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+
+### Deprecated
+
+### Removed
+
+### Fixed
 
 ### Security
 

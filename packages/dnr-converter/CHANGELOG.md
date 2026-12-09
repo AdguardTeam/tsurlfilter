@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## Unreleased <!-- release-wip/browser-extension-v5.7 -->
 
 ### Added
 
@@ -21,17 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with a different `$domain` list, and `Rule.originalPermittedDomains` and
   `Rule.originalRestrictedDomains` keep the `$domain` entries as written in the
   rule text.
-- `UnrepresentableDomainsError`: reported when DNR would drop a `$to` regexp
-  that restricts the rule, e.g. `$to=example.com|/foo/` or `$to=~/foo/`. A
-  permitted `$to` list that loses every entry still reports
-  `EmptyDomainsError`.
 
 ### Changed
-
-- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
-  Older Node.js versions are no longer supported.
-- `@adguard/re2-wasm` peer dependency is now `1.3.0`. `regexValidatorNode` does
-  not work with older versions.
 
 ### Deprecated
 
@@ -73,6 +64,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ruleset, because such a rule can only be disabled as a whole. Wildcard-TLD
   entries are expanded with a popular TLD list, so an entry outside that list is
   not covered.
+
+### Security
+
+## Unreleased <!-- master -->
+
+### Added
+
+- `UnrepresentableDomainsError`: reported when DNR would drop a `$to` regexp
+  that restricts the rule, e.g. `$to=example.com|/foo/` or `$to=~/foo/`. A
+  permitted `$to` list that loses every entry still reports
+  `EmptyDomainsError`.
+
+### Changed
+
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+- `@adguard/re2-wasm` peer dependency is now `1.3.0`. `regexValidatorNode` does
+  not work with older versions.
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
 - `regexValidatorNode` and the `convert` CLI command free every regexp they
   validate, so a Node.js process that converts many filters no longer runs out
   of memory.
