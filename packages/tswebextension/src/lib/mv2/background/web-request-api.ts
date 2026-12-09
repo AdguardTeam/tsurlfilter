@@ -969,7 +969,10 @@ export class WebRequestApi {
         // TODO: remove when Chromium MV2 is no longer supported.
         canvasInjection.inject(tabId, frameId, details.url);
         WebRequestApi.injectCosmetic(details);
-        removeParamInjectionService.injectRemoveParam(details.tabId, details.frameId, details.url);
+        removeParamInjectionService.injectRemoveParam(details.tabId, details.frameId, details.url)
+            .catch((e: unknown) => {
+                logger.error('[tsweb.WebRequestApi.onCommitted]: failed to inject removeparam script:', e);
+            });
     }
 
     /**

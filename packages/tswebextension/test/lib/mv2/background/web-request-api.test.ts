@@ -16,6 +16,7 @@ import {
     canvasInjection,
     engineApi,
     removeHeadersService,
+    removeParamInjectionService,
     tabsApi,
 } from '../../../../src/lib/mv2/background/api';
 import { CosmeticApi } from '../../../../src/lib/mv2/background/cosmetic-api';
@@ -29,6 +30,12 @@ import { createNetworkRule } from '../../../helpers/rule-creator';
 vi.mock('../../../../src/lib/mv2/background/api');
 
 describe('web request api', () => {
+    beforeEach(() => {
+        // The automock returns `undefined`, while the real injection service
+        // always returns a promise that `onCommitted` attaches a catch to.
+        vi.mocked(removeParamInjectionService.injectRemoveParam).mockResolvedValue(undefined);
+    });
+
     it('start', () => {
         WebRequestApi.start();
         expect(true).toBe(true);

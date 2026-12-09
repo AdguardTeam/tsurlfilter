@@ -303,7 +303,12 @@ export abstract class AbstractRemoveParamInjectionService {
         if (existing) {
             this.sendDescriptorUpdate(tabId, frameId, url, existing);
         } else {
-            this.injectRemoveParam(tabId, frameId, url);
+            // The navigation event cannot await the injection, so an
+            // unforeseen rejection is logged here instead of becoming an
+            // unhandled promise rejection.
+            this.injectRemoveParam(tabId, frameId, url).catch((reason: unknown) => {
+                logger.error('[tsweb.AbstractRemoveParamInjectionService.onHistoryStateUpdated]: failed to inject removeparam script:', reason);
+            });
         }
     }
 

@@ -877,7 +877,10 @@ export class WebRequestApi {
             logger.error('[tsweb.WebRequestApi.onCommitted]: error on cosmetics injection: ', e);
         });
 
-        removeParamInjectionService.injectRemoveParam(tabId, frameId, details.url);
+        removeParamInjectionService.injectRemoveParam(tabId, frameId, details.url)
+            .catch((e: unknown) => {
+                logger.error('[tsweb.WebRequestApi.onCommitted]: failed to inject removeparam script:', e);
+            });
     }
 
     /**

@@ -368,6 +368,24 @@ describe('RemoveParamInjectionService (MV2)', () => {
             expect(mockTabsApi.getTabContext).toHaveBeenCalledWith(1);
         });
 
+        it('logs an unexpected rejection from injectRemoveParam', async () => {
+            mockTabsApi.getTabContext.mockReturnValue(null);
+            const injectionSpy = vi.spyOn(service, 'injectRemoveParam')
+                .mockRejectedValueOnce(new Error('unexpected failure'));
+
+            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/new-page');
+
+            await vi.waitFor(() => {
+                expect(errorSpy).toHaveBeenCalledOnce();
+            });
+            expect(errorSpy.mock.calls[0][0]).toContain(
+                '[tsweb.AbstractRemoveParamInjectionService.onHistoryStateUpdated]',
+            );
+            expect(errorSpy.mock.calls[0][1]).toBeInstanceOf(Error);
+
+            injectionSpy.mockRestore();
+        });
+
         it('sends descriptor update for tabs with existing injection', () => {
             (service as any).removeParamInjections.set(1, { nonce: 'existing-nonce', secret: 'existing-secret' });
 
