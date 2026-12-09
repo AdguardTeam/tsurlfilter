@@ -484,6 +484,42 @@ describe('RemoveParamInjectionService (MV2)', () => {
             (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/page');
             expect(browser.tabs.executeScript).not.toHaveBeenCalled();
         });
+
+        it('clears the in-page descriptor list when no rule matches anymore', () => {
+            const descriptors = [{
+                value: 'utm_source',
+                isAllowlist: false,
+                isImportant: false,
+                filterId: 1,
+                ruleIndex: 0,
+                ruleText: '||example.com^$removeparam=utm_source',
+            }];
+
+            mockTabsApi.getTabContext.mockReturnValue({
+                info: { url: 'https://example.com/' },
+                mainFrameRule: null,
+            });
+            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
+                descriptors,
+                rules: [createRemoveParamRule('utm_source')] as any,
+            });
+
+            service.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+            expect(browser.tabs.executeScript).toHaveBeenCalledTimes(1);
+
+            vi.mocked(browser.tabs.executeScript).mockClear();
+
+            // No rule matches anymore, so the update must clear the list.
+            vi.mocked(getRemoveParamDescriptors).mockReturnValue(null);
+            (service as any).onHistoryStateUpdated(1, MAIN_FRAME_ID, 'https://example.com/page');
+
+            expect(browser.tabs.executeScript).toHaveBeenCalledTimes(1);
+            expect(getLastInjectedCode()).toContain(')([]);');
+        });
     });
 
     describe('no-duplicate logging', () => {
