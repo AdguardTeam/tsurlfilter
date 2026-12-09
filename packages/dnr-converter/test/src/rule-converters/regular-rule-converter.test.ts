@@ -1468,14 +1468,16 @@ describe('RuleConverter', () => {
             expect(condition.excludedRequestDomains).toBeUndefined();
         });
 
-        it('does not set requestDomains for an unrepresentable permitted list beside a restricted one', () => {
+        it('does not set requestDomains when the restricted list is not representable', () => {
+            // The permitted entry is representable, so a reverted
+            // `restrictedToDomains` guard would set `requestDomains` here.
             const rule = createRuleMock({
-                permittedToDomains: ['foo*'],
-                restrictedToDomains: ['example.com'],
+                permittedToDomains: ['evil.com'],
+                restrictedToDomains: ['foo*'],
             });
             const condition = RegularRuleConverter.getCondition(rule);
             expect(condition.requestDomains).toBeUndefined();
-            expect(condition.excludedRequestDomains).toEqual(['example.com']);
+            expect(condition.excludedRequestDomains).toBeUndefined();
         });
 
         it('correctly specifies excludedRequestDomains if both (deny allow and restricted to) or only provided', () => {
