@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
 [keepachangelog]: https://keepachangelog.com/en/1.0.0/
 [semver]: https://semver.org/spec/v2.0.0.html
 
-## Unreleased <!-- release-wip/browser-extension-v5.7 -->
+## Unreleased wip v5.7
 
 ### Added
 
@@ -21,7 +21,7 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
 
 ### Security
 
-## Unreleased <!-- master -->
+## Unreleased
 
 ### Added
 
