@@ -67,6 +67,24 @@ test('tswebextension change selects the package and its dependents', () => {
     assert.equal(rootAffected, false);
 });
 
+test('a file renamed out of a package attributes the package, not the benign destination', () => {
+    // With --no-renames git reports both paths of a rename; the deleted
+    // packages/... path keeps the source package covered even though the
+    // destination is a benign root path.
+    const { affectedTargets, rootAffected } = classify([
+        'docs/moved.md',
+        'packages/tswebextension/src/moved.md',
+    ]);
+
+    assert.deepEqual(affectedTargets, [
+        'tswebextension',
+        'adguard-api',
+        'adguard-api-mv3',
+        'examples',
+    ]);
+    assert.equal(rootAffected, false);
+});
+
 test('unknown root path forces the full matrix', () => {
     const { affectedTargets, rootAffected } = classify(['foo.txt']);
 

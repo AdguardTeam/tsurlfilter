@@ -41,12 +41,17 @@ const dockerfilePackages = [...dockerfile.matchAll(/^COPY packages\/([^/]+)\/pac
     .map((m) => m[1]);
 assertSameSet('Dockerfile package.json COPY', dockerfilePackages);
 
-// 2. compute-affected-packages.mjs targets must cover every publishable
-//    package. Compare the `target` field (the package directory name); the
-//    `examples` target has npm: null and is skipped here.
-const affectedScript = fs.readFileSync(path.join(repoRoot, 'scripts/ci/compute-affected-packages.mjs'), 'utf8');
-const affectedTargets = [...affectedScript.matchAll(/\{\s*target:\s*'([a-z0-9-]+)',\s*npm:\s*'@adguard\/[a-z0-9-]+'\s*\}/g)]
+// 2. The affected-packages classifier targets must cover every publishable
+//    package. The targets list lives in scripts/ci/affected-classifier.mjs
+//    (the pure module the CLI entry imports). Compare the `target` field (the
+//    package directory name); the `examples` target has npm: null and is
+//    skipped here.
+const affectedClassifier = fs.readFileSync(path.join(repoRoot, 'scripts/ci/affected-classifier.mjs'), 'utf8');
+const affectedTargets = [...affectedClassifier.matchAll(/\{\s*target:\s*'([a-z0-9-]+)',\s*npm:\s*'@adguard\/[a-z0-9-]+'\s*\}/g)]
     .map((m) => m[1]);
+if (affectedTargets.length === 0) {
+    fail('No { target, npm } entries matched in scripts/ci/affected-classifier.mjs — the drift-guard regex is stale.');
+}
 assertSameSet('compute-affected-packages targets', affectedTargets);
 
 // 3. prepare-release.yml / publish-release.yml workflow_dispatch `choice`

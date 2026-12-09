@@ -45,7 +45,9 @@ if (process.env.EVENT_NAME === 'pull_request') {
     }
     // execFileSync avoids a shell, so the base ref can never be interpreted as
     // shell metacharacters / options (command-injection hardening).
-    changed = execFileSync('git', ['diff', '--name-only', `origin/${process.env.BASE_REF}...HEAD`, '--'], { encoding: 'utf8' })
+    // --no-renames: rename detection reports only the destination path, which
+    // would hide the package a file was moved out of.
+    changed = execFileSync('git', ['diff', '--name-only', '--no-renames', `origin/${process.env.BASE_REF}...HEAD`, '--'], { encoding: 'utf8' })
         .split('\n')
         .filter(Boolean);
 }
