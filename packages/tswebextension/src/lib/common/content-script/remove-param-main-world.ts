@@ -41,6 +41,10 @@ import { type RemoveParamDescriptor } from '../utils/remove-param-rules';
  * `executeInjection()` and `executeUpdate()` add to the page contains both
  * tokens, so a page script can read them and call the updater, for example
  * with an empty descriptor list.
+ * @param readyMessageType Message type of the readiness signal posted to the
+ * isolated-world bridge. Passed in because the serialized function cannot
+ * reference module-level constants; it must match the type the MV2 bridge and
+ * the background listener use.
  *
  * @returns `true` when the patch is installed, otherwise `false`.
  */
@@ -48,6 +52,7 @@ export function patchHistoryForRemoveParam(
     rawDescriptors: RemoveParamDescriptor[],
     nonce: string,
     secret: string,
+    readyMessageType: string,
 ): boolean {
     /**
      * Parsed descriptor used internally.
@@ -414,10 +419,12 @@ export function patchHistoryForRemoveParam(
     processUrl(window.history.state, document.title, window.location.href);
 
     // Expose a non-enumerable updater function on `window` keyed by the
-    // injection nonce.  The background calls this directly via
-    // `chrome.scripting.executeScript({ world: 'MAIN' })` (MV3) or
-    // `<script>` element injection (MV2), so no broadcasting through
-    // `window.postMessage` or extension messaging is needed.
+    // injection nonce. The background calls this directly via
+    // `chrome.scripting.executeScript({ world: 'MAIN' })` (MV3) or a
+    // `<script>` element from the isolated world (MV2), so descriptor updates
+    // need no extension messaging. Only the readiness handshake below uses
+    // `window.postMessage`, to confirm that the page CSP did not block the
+    // MV2 inline script.
     Object.defineProperty(window, nonce, {
         value: (token: string, rawDescs: RemoveParamDescriptor[]) => {
             if (token !== secret) {
@@ -448,10 +455,10 @@ export function patchHistoryForRemoveParam(
 
     // Signal readiness to the isolated-world bridge. MV2 uses this handshake
     // to confirm that the page Content-Security-Policy did not block the
-    // inline script. Keep the message type in sync with the MV2 injection
-    // service, and use only local code so the function stays serializable.
+    // inline script. The type comes in as an argument because the serialized
+    // function cannot reference module-level constants.
     try {
-        window.postMessage({ type: 'adguard:removeparam:ready', nonce }, '*');
+        window.postMessage({ type: readyMessageType, nonce }, '*');
     } catch {
         // Ignore: MV3 confirms with the function result, MV2 fails on timeout.
     }

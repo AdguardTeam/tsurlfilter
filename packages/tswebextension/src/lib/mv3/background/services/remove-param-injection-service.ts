@@ -1,6 +1,7 @@
 import { AbstractRemoveParamInjectionService } from '../../../common/abstract-remove-param-injection-service';
 import { patchHistoryForRemoveParam } from '../../../common/content-script/remove-param-main-world';
 import { defaultFilteringLog } from '../../../common/filtering-log';
+import { REMOVE_PARAM_READY_MESSAGE_TYPE } from '../../../common/message-constants';
 import { logger } from '../../../common/utils/logger';
 import { type RemoveParamDescriptor } from '../../../common/utils/remove-param-rules';
 import { tabsApi } from '../../tabs/tabs-api';
@@ -71,7 +72,7 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
             tabId,
             frameId,
             scriptFunction: patchHistoryForRemoveParam as LocalScriptFunction,
-            args: [descriptors, nonce, secret],
+            args: [descriptors, nonce, secret, REMOVE_PARAM_READY_MESSAGE_TYPE],
         }).then((results) => {
             if (results.some((result) => result.result === true)) {
                 this.confirmInjection(nonce);

@@ -11,6 +11,7 @@ import browser from 'webextension-polyfill';
 import { RemoveParamModifier } from '@adguard/tsurlfilter';
 
 import { MAIN_FRAME_ID } from '../../../../../src/lib/common/constants';
+import { REMOVE_PARAM_READY_MESSAGE_TYPE } from '../../../../../src/lib/common/message-constants';
 import { logger } from '../../../../../src/lib/common/utils/logger';
 import { getRemoveParamDescriptors } from '../../../../../src/lib/common/utils/remove-param-rules';
 import {
@@ -132,7 +133,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
         const nonce = nonces[nonces.length - 1];
 
         (service as any).onRuntimeMessageHandler({
-            type: 'adguard:removeparam:ready',
+            type: REMOVE_PARAM_READY_MESSAGE_TYPE,
             nonce,
         });
     };
@@ -302,6 +303,25 @@ describe('RemoveParamInjectionService (MV2)', () => {
             ).toBe(false);
             expect(mockFilteringLog.publishEvent).not.toHaveBeenCalled();
             expect(errorSpy).toHaveBeenCalledOnce();
+        });
+
+        it('passes the shared readiness message type to the main-world patch', () => {
+            mockMatchingDescriptors();
+
+            service.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+
+            expect(browser.tabs.executeScript).toHaveBeenCalledWith(
+                1,
+                expect.objectContaining({
+                    code: expect.stringContaining(
+                        JSON.stringify(REMOVE_PARAM_READY_MESSAGE_TYPE),
+                    ),
+                }),
+            );
         });
 
         it('does not inject scripts when descriptors are null', () => {

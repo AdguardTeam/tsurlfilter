@@ -3,6 +3,7 @@ import browser, { type WebNavigation } from 'webextension-polyfill';
 import { AbstractRemoveParamInjectionService } from '../../../common/abstract-remove-param-injection-service';
 import { patchHistoryForRemoveParam } from '../../../common/content-script/remove-param-main-world';
 import { type FilteringLogInterface } from '../../../common/filtering-log';
+import { REMOVE_PARAM_READY_MESSAGE_TYPE } from '../../../common/message-constants';
 import { logger } from '../../../common/utils/logger';
 import { type RemoveParamDescriptor } from '../../../common/utils/remove-param-rules';
 import { type EngineApi } from '../engine-api';
@@ -15,11 +16,6 @@ import { type TabsApi } from '../tabs';
  * execute code in the main world (since MV2 has no `world: 'MAIN'` option).
  */
 export class RemoveParamInjectionService extends AbstractRemoveParamInjectionService {
-    /**
-     * Handshake message types used for the main-world injection confirmation.
-     */
-    private static readonly READY_MESSAGE_TYPE = 'adguard:removeparam:ready';
-
     /**
      * Bound reference to {@link onTabRemoved} for listener registration.
      */
@@ -44,7 +40,7 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
 
         const { type, nonce } = message as { type?: unknown; nonce?: unknown };
 
-        if (type !== RemoveParamInjectionService.READY_MESSAGE_TYPE || typeof nonce !== 'string') {
+        if (type !== REMOVE_PARAM_READY_MESSAGE_TYPE || typeof nonce !== 'string') {
             return;
         }
 
@@ -103,9 +99,9 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
         const descriptorsJson = JSON.stringify(descriptors);
         const nonceJson = JSON.stringify(nonce);
         const secretJson = JSON.stringify(secret);
-        const readyTypeJson = JSON.stringify(RemoveParamInjectionService.READY_MESSAGE_TYPE);
+        const readyTypeJson = JSON.stringify(REMOVE_PARAM_READY_MESSAGE_TYPE);
         const mainWorldScript = `;(${patchHistoryForRemoveParam.toString()})(
-                ${descriptorsJson}, ${nonceJson}, ${secretJson});`;
+                ${descriptorsJson}, ${nonceJson}, ${secretJson}, ${readyTypeJson});`;
 
         const confirmation = this.createInjectionConfirmation(tabId, nonce);
 
