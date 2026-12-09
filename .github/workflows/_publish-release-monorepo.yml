@@ -236,7 +236,9 @@ jobs:
       # summary are visible before anyone approves. Values arrive via `env:` so
       # package-, tag- and changelog-derived strings are never interpolated
       # into the shell. An empty changelog section only drops the excerpt; the
-      # step still succeeds. The `ak` publish leg is ungated and says so.
+      # step still succeeds. The `ak` publish leg is ungated and says so. A
+      # real failure stops the release on purpose: an approval must not proceed
+      # without the annotations.
       - name: Show release contents
         shell: bash
         env:
@@ -273,7 +275,7 @@ jobs:
           # broken git lookup from failing this reporting step.
           commit="$(git rev-parse HEAD 2>/dev/null || true)"
           commit="${commit:-${GITHUB_SHA}}"
-          changelog_url="https://github.com/${SOURCE_REPO}/blob/${commit}/${CHANGELOG_PATH}"
+          changelog_url="${GITHUB_SERVER_URL:-https://github.com}/${SOURCE_REPO}/blob/${commit}/${CHANGELOG_PATH}"
 
           # Only the packed tarball is uploaded and published; other build
           # outputs in this directory (e.g. `extension.zip` for the
@@ -321,7 +323,7 @@ jobs:
           fi
           excerpt_inline="$(printf '%s' "$excerpt" | tr '\n' ' ')"
 
-          echo "::notice title=Release contents::$(escape_wf "${version} (${tag:-no tag}) | ${PACKAGE_NAME} | ${PACKAGE_FILE} | ${TARGET_REPO} | ${PUBLISH_TARGET} | dist tag: ${DIST_TAG:-latest} | uploaded files: ${files_inline:-none}${dry_run_marker}")"
+          echo "::notice title=Release contents::$(escape_wf "${version} (${tag:-no tag}) | ${PACKAGE_NAME} | ${PACKAGE_FILE} | ${TARGET_REPO} | ${PUBLISH_TARGET} | dist tag: ${DIST_TAG:-latest} | release files: ${files_inline:-none}${dry_run_marker}")"
           if [ -n "$excerpt_inline" ]; then
             echo "::notice title=Release notes::$(escape_wf "$excerpt_inline")"
           fi
