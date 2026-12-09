@@ -1231,11 +1231,11 @@ export class RegularRuleConverter {
         /**
          * A permitted `$to` list sets `requestDomains`, and the additional
          * rule would replace them with the `$domain` domains, so the skip
-         * keeps the `$to` restriction. The check reads the source `$to` list,
-         * so it also skips when a permitted bare `*` leaves `requestDomains`
-         * unset; the additional rule is not built in that case, see AG-63560.
-         * `$denyallow` and a negated `$to` only add `excludedRequestDomains`,
-         * which the additional rule merges.
+         * keeps the `$to` restriction. A permitted bare `*` is skipped by the
+         * check above and stays with AG-63560. Every other `$to` list that
+         * reaches this point is fully representable, so a permitted list
+         * always produces `requestDomains`. `$denyallow` and a negated `$to`
+         * only add `excludedRequestDomains`, which the additional rule merges.
          */
         if ((rule.permittedToDomains?.length ?? 0) > 0 && permittedDomains.length > 0) {
             return null;
@@ -1289,9 +1289,9 @@ export class RegularRuleConverter {
      * Verifies whether the converted {@link DeclarativeRule}:
      * - has non-empty resource types,
      * - has non-empty initiator domains if the original rule has permitted domains,
-     * - does not drop a `$to` value that DNR cannot represent,
+     * - does not drop a `$to` regexp value that DNR cannot represent,
      * - has non-empty request domains if the original rule has permitted `$to`
-     *   domains that DNR cannot represent,
+     *   values that DNR cannot represent,
      * - has supported regexp syntax in the `regexFilter` key.
      *
      * Note: some complex regexps are not allowed, e.g. back references,
@@ -1351,9 +1351,11 @@ export class RegularRuleConverter {
             return new EmptyDomainsError(msg, rule, declarativeRule);
         }
 
-        // A `$to` value that DNR cannot represent must not disappear from the
-        // converted rule: a lost permitted value narrows the rule, and a lost
-        // restricted value widens it.
+        // A `$to` regexp value has no DNR form, so it must not disappear from
+        // the converted rule: a lost permitted regexp narrows the rule, and a
+        // lost restricted regexp widens it. A non-TLD wildcard such as `foo*`
+        // matches no host in MV2, so dropping it changes nothing; a bare `*`
+        // is handled above and stays with AG-62981.
         const permittedHasBareWildcard = permittedToDomains?.includes(MASK_ANY_CHARACTER) ?? false;
         const hasLostPermittedToDomains = !permittedHasBareWildcard
             && RegularRuleConverter.hasUnrepresentableToRegexp(permittedToDomains);
