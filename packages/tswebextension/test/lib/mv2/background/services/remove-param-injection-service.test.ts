@@ -271,6 +271,31 @@ describe('RemoveParamInjectionService (MV2)', () => {
             expect(mockFilteringLog.publishEvent).toHaveBeenCalledOnce();
         });
 
+        it('logs the injection URL when the page replaces it before the confirmation', async () => {
+            mockMatchingDescriptors();
+
+            const injection = service.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+
+            // The patch's initial pass cleaned the URL through `replaceState`
+            // before the readiness message arrived, so the newest URL already
+            // differs from the injection URL.
+            (service as any).onUrlUpdated(1, MAIN_FRAME_ID, 'https://example.com/');
+
+            confirmPendingInjection();
+            await injection;
+
+            // The removal that happened on install is logged for the URL the
+            // descriptors were matched for, not for the cleaned URL.
+            expect(mockFilteringLog.publishEvent).toHaveBeenCalledOnce();
+            expect(mockFilteringLog.publishEvent.mock.calls[0][0].data.requestUrl).toBe(
+                'https://example.com/?utm_source=test',
+            );
+        });
+
         it('does nothing when the page CSP blocks the patch', async () => {
             vi.useFakeTimers();
             mockMatchingDescriptors();
@@ -572,7 +597,18 @@ describe('RemoveParamInjectionService (MV2)', () => {
             // After the confirmation the deferred URL gets one descriptor
             // update, so the installed patch sees the SPA URL rules.
             expect(browser.tabs.executeScript).toHaveBeenCalledOnce();
-            expect(mockFilteringLog.publishEvent).toHaveBeenCalledOnce();
+
+            // Both removals reach the filtering log: the initial pass on the
+            // injection URL and the deferred update on the SPA URL.
+            expect(mockFilteringLog.publishEvent).toHaveBeenCalledTimes(2);
+            expect(
+                mockFilteringLog.publishEvent.mock.calls.map(
+                    (call: any[]) => call[0].data.requestUrl,
+                ),
+            ).toEqual([
+                'https://example.com/?utm_source=initial',
+                'https://example.com/page?utm_source=spa',
+            ]);
         });
 
         it('re-matches the URL when the fragment changes', () => {

@@ -473,7 +473,18 @@ describe('RemoveParamInjectionService (MV3)', () => {
             // After the confirmation the deferred URL gets one descriptor
             // update, so the installed patch sees the SPA URL rules.
             expect(ScriptingApi.executeScriptFunc).toHaveBeenCalledOnce();
-            expect(defaultFilteringLog.publishEvent).toHaveBeenCalledOnce();
+
+            // Both removals reach the filtering log: the initial pass on the
+            // injection URL and the deferred update on the SPA URL.
+            expect(defaultFilteringLog.publishEvent).toHaveBeenCalledTimes(2);
+            expect(
+                vi.mocked(defaultFilteringLog.publishEvent).mock.calls.map(
+                    (call) => (call[0].data as { requestUrl?: string }).requestUrl,
+                ),
+            ).toEqual([
+                'https://example.com/?utm_source=initial',
+                'https://example.com/page?utm_source=spa',
+            ]);
         });
 
         it('re-matches the URL when the fragment changes', () => {

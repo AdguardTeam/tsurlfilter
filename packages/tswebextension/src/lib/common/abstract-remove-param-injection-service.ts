@@ -333,12 +333,15 @@ export abstract class AbstractRemoveParamInjectionService {
         this.failedInjections.delete(tabId);
         this.removeParamInjections.set(tabId, { nonce, secret });
 
-        if (latestUrl === url) {
-            this.logEffectiveRules(tabId, url, result.data.rules);
-        } else {
-            // The page navigated through the History API before the patch
-            // confirmed. The patch installed while the injection URL was
-            // already outdated, so apply the latest descriptors now.
+        // The initial pass cleaned the injection URL, so its removals are
+        // logged even when `latestUrl` already differs because the page
+        // replaced the URL during the installation.
+        this.logEffectiveRules(tabId, url, result.data.rules);
+
+        if (latestUrl !== url) {
+            // The page reached another URL before the patch confirmed. The
+            // patch installed while the injection URL was already outdated,
+            // so apply the latest descriptors now.
             this.sendDescriptorUpdate(tabId, frameId, latestUrl, { nonce, secret });
         }
     }
