@@ -81,8 +81,12 @@ export const createPackageIndex = (rootDir) => {
  * Checks whether a changed root-level path is benign: it cannot influence any
  * package build or test, so it must not force the full test matrix.
  *
- * Benign: root-level `*.md`, `LICENSE`, `docs/**`, `.github/*.md` (direct
- * children only) and `.github/workflows/**`. Everything else at the root keeps
+ * Benign: root-level `*.md`, `LICENSE`, `docs/**` and `.github/*.md` (direct
+ * children only). `.github/workflows/**` is benign by the explicit AG-63603
+ * decision even though workflows shape the builds: a workflow-only PR is
+ * validated by the always-running `workflows` job (syntax checks, the drift
+ * guard and the regression suites) plus the post-merge push run, and skipping
+ * the package matrix for it is deliberate. Everything else at the root keeps
  * forcing the full matrix (fail-closed): `.github/actions/**` runs inside every
  * package's build/test stages, and `Dockerfile`, `scripts/**`, `pnpm-workspace.yaml`
  * etc. also shape all builds. `.github/docs/**` intentionally stays forcing

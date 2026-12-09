@@ -179,7 +179,12 @@ test('a real git rename out of a package keeps the package affected', () => {
     // and the source package would silently drop out of the matrix. This test
     // drives the real CLI over a real rename so the flag stays pinned.
     const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-classifier-e2e-'));
-    const git = (...args) => execFileSync('git', args, { cwd: fixture, encoding: 'utf8' });
+    // Every git call in this test pins the identity and disables signing: the
+    // result must not depend on the machine's global git identity or gpg/ssh
+    // signing config (GIT_CONFIG_* isolate it; the -c flags supply a fixed one).
+    const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+    const gitArgs = ['-c', 'user.name=CI', '-c', 'user.email=ci@example.com', '-c', 'commit.gpgsign=false'];
+    const git = (...args) => execFileSync('git', [...gitArgs, ...args], { cwd: fixture, encoding: 'utf8', env: gitEnv });
 
     try {
         // Fixture workspace: one package.json per target (the CLI's drift
@@ -201,24 +206,22 @@ test('a real git rename out of a package keeps the package affected', () => {
         }
         fs.writeFileSync(path.join(fixture, 'packages', 'agtree', 'notes.md'), 'moved later\n');
         git('init', '--initial-branch=master');
-        git('config', 'user.email', 'ci@example.com');
-        git('config', 'user.name', 'CI');
         git('add', '.');
         git('commit', '-m', 'fixture');
 
         // A clone gives the CLI the origin/<BASE_REF> the pull_request diff
         // reads against.
         const clone = path.join(fixture, 'clone');
-        execFileSync('git', ['clone', '--quiet', fixture, clone]);
+        execFileSync('git', [...gitArgs, 'clone', '--quiet', fixture, clone], { env: gitEnv });
         fs.mkdirSync(path.join(clone, 'docs'));
-        execFileSync('git', ['mv', 'packages/agtree/notes.md', 'docs/moved.md'], { cwd: clone });
-        execFileSync('git', ['commit', '-am', 'rename out of a package'], { cwd: clone });
+        execFileSync('git', [...gitArgs, 'mv', 'packages/agtree/notes.md', 'docs/moved.md'], { cwd: clone, env: gitEnv });
+        execFileSync('git', [...gitArgs, 'commit', '-am', 'rename out of a package'], { cwd: clone, env: gitEnv });
 
         const outputFile = path.join(fixture, 'github-output.txt');
         const run = spawnSync(process.execPath, [path.join(repoRoot, 'scripts', 'ci', 'compute-affected-packages.mjs')], {
             cwd: clone,
             encoding: 'utf8',
-            env: { ...process.env, EVENT_NAME: 'pull_request', BASE_REF: 'master', GITHUB_OUTPUT: outputFile },
+            env: { ...gitEnv, EVENT_NAME: 'pull_request', BASE_REF: 'master', GITHUB_OUTPUT: outputFile },
         });
 
         assert.equal(run.status, 0, `CLI failed: ${run.stderr}`);

@@ -47,8 +47,11 @@ if (process.env.EVENT_NAME === 'pull_request') {
     // shell metacharacters / options (command-injection hardening).
     // --no-renames: rename detection reports only the destination path, which
     // would hide the package a file was moved out of.
-    changed = execFileSync('git', ['diff', '--name-only', '--no-renames', `origin/${process.env.BASE_REF}...HEAD`, '--'], { encoding: 'utf8' })
-        .split('\n')
+    // -z: without it git quotes non-ASCII paths ("caf\303\251.ts"), which then
+    // matches neither packages/ nor any benign rule and silently over-tests;
+    // NUL is also the only separator that survives newlines in file names.
+    changed = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', `origin/${process.env.BASE_REF}...HEAD`, '--'], { encoding: 'utf8' })
+        .split('\0')
         .filter(Boolean);
 }
 

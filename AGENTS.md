@@ -103,13 +103,16 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
 ### GitHub Actions
 
 - `build.yml` — PR/push CI: finds affected packages (workspace dependency
-  closure), stamps workspace dev versions via the shared `set-dev-version`
-  action, and runs the Docker `test-<package>-output` targets in a matrix.
+  closure; benign root paths such as root `*.md`, `LICENSE` and
+  `.github/workflows/**` produce an empty matrix on purpose — the rules live
+  in `scripts/ci/affected-classifier.mjs`), stamps workspace dev versions via
+  the shared `set-dev-version` action, and runs the Docker
+  `test-<package>-output` targets in a matrix.
   Also runs the `docs` job (verifies the regenerated DNR converter docs,
   gated on the dnr-converter closure) and a `workflows` validation job
   (script/Node syntax checks, package-list drift guard, finalize-changelog
-  regression tests); a push-scoped failure-notify job alerts Slack on broken
-  master builds.
+  and affected-packages classifier regression tests); a push-scoped
+  failure-notify job alerts Slack on broken master builds.
 - `devex-bridge.yml` — on same-repository PRs touching any of the six packages
   consumed by the browser extension, publishes them to the dedicated internal
   Artifact Keeper dev registry (`npm-internal-dev`) as run-scoped

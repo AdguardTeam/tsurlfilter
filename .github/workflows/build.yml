@@ -117,7 +117,8 @@ jobs:
     # already marks dnr-converter affected (via the workspace-dependency closure)
     # whenever any of its dependencies — tsurlfilter, agtree, logger,
     # eslint-plugin-logger-context — changed. So gating on the computed matrix's
-    # dnr-converter target (plus any root-level change) is exact and needs no
+    # dnr-converter target (plus any non-benign root-level change) is exact and
+    # needs no
     # hand-maintained YAML copy of the dependency graph. This skips the ~2.5 min
     # Docker docs build for changes that cannot affect the generated output
     # (e.g. a tswebextension-only PR).
