@@ -238,6 +238,23 @@ jobs:
         shell: bash
         run: node scripts/ci/verify-bridge-pack-output.mjs build-output "${VERSION_SUFFIX}"
 
+      # Same per-tarball sanity checks the release path runs
+      # (scripts/ci/verify-tarball.sh): expected name and version, more than
+      # five entries, LICENSE present. The node check above owns the set/suffix
+      # invariant; this loop keeps the structural checks the six-way matrix
+      # used to run, so the pack job loses no validation.
+      - name: Verify tarball contents
+        shell: bash
+        run: |
+          for package_dir in $(node -p "require('./scripts/ci/bridged-packages.json').join(' ')"); do
+              record="build-output/versions/${package_dir}.json"
+              expected_version="$(node -p "require('./${record}').version")"
+              scripts/ci/verify-tarball.sh \
+                  "build-output/artifacts/${package_dir}.tgz" \
+                  "${expected_version}" \
+                  "@adguard/${package_dir}"
+          done
+
       - name: Upload packed dev set
         uses: actions/upload-artifact@v7
         with:
