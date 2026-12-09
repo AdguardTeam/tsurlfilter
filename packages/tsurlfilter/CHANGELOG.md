@@ -64,6 +64,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MatchingResult` and `CosmeticResult`, and the originals and conversion
   errors of a `FilterList` no longer keep the whole filter list text in
   memory.
+- `$to` rules that list both permitted and excluded domains, e.g.
+  `$to=example.com|~sub.example.com`, now apply only to the permitted
+  domains except the excluded ones, as implemented in CoreLibs.
+- `$to` values with internationalized domains, e.g.
+  `$to=example.рф|~www.example.рф`, now apply to requests whose URL host is
+  written in punycode, as in Manifest V3.
+- A permitted bare `*` in `$to`, e.g. `$to=*`, now applies to every request,
+  including a request to an IP address.
 
 ### Security
 

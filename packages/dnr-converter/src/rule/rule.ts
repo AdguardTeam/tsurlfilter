@@ -1380,9 +1380,8 @@ export class Rule {
      * - `$to` accepts every wildcard: `ToModifier` does not validate
      *   wildcard placement. A non-TLD wildcard such as `foo*` matches no host
      *   in MV2, so the converter drops the entry. A regexp value can match a
-     *   host and has no DNR form, so it is a conversion error unless a
-     *   negated list overrides the permitted one, or the permitted list
-     *   contains a bare `*`.
+     *   host and has no DNR form, so it is a conversion error, unless the
+     *   value is permitted and the permitted list also contains a bare `*`.
      * - `$denyallow` rejects every wildcard, like MV2 and the
      *   `@adguard/agtree` modifier validator.
      *

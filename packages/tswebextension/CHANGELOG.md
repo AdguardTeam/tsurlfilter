@@ -58,6 +58,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In MV2, a `$to` rule that lists both permitted and excluded domains, e.g.
+  `$to=example.com|~sub.example.com`, now applies only to the permitted
+  domains except the excluded ones, as in AdGuard for Windows, Mac, Android
+  and Linux (via [@adguard/tsurlfilter]).
+- In MV2, `$to` values with internationalized domains, e.g.
+  `$to=example.рф|~www.example.рф`, now apply to requests whose URL host is
+  written in punycode (via [@adguard/tsurlfilter]).
+- In MV2, a permitted bare `*` in `$to`, e.g. `$to=*`, now applies to every
+  request, including a request to an IP address (via [@adguard/tsurlfilter]).
 - ExtendedCss CSS hits are no longer reported twice after a failed apply
   dropped the retained instance: the per-node dedupe state is kept per
   document and cleared only when the document's filtering session ends.
@@ -260,13 +269,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `$denyallow=example.*`, is now a conversion error instead of a wildcard
   expansion (via [@adguard/dnr-converter]).
 - In MV3, a `$to` value that DNR cannot represent no longer changes which
-  requests the rule matches: `$to=/foo/`, `$to=foo*`, `$to=~/foo/` and
-  `$to=example.com|/foo/` are now conversion errors. A permitted bare `*`
-  still means "no restriction". A negated bare `*` is still dropped, so
-  such a rule can apply where MV2 does not (via [@adguard/dnr-converter]).
-- In MV3, a negated `$to` list now overrides the permitted one, as in MV2:
-  `$to=example.com|~evil.com` applies to every domain except `evil.com`
-  instead of only `example.com` (via [@adguard/dnr-converter]).
+  requests the rule matches: `$to=/foo/`, `$to=foo*`, `$to=~/foo/`,
+  `$to=example.com|/foo/` and `$to=/foo/|~evil.com` are now conversion
+  errors. A permitted bare `*` still means "no restriction". A negated bare
+  `*` is still dropped, so such a rule can apply where MV2 does not (via
+  [@adguard/dnr-converter]).
 - In MV3, a `$domain`, `$to` or `$denyallow` value with an invalid regexp,
   e.g. `$domain=~/a\/` or `$domain=~/a[/`, is now a conversion error instead
   of producing a rule with a wrong domain condition, e.g. one that applies on

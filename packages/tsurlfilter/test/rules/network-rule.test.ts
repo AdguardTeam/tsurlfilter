@@ -1888,10 +1888,56 @@ describe('NetworkRule.match', () => {
         expect(createNetworkRule('/ads^$to=~*', 0).getRestrictedToDomains()).toEqual(['*']);
     });
 
-    it('lets a restricted $to list override a permitted list', () => {
+    it('applies both the permitted and the restricted $to lists', () => {
         const rule = createNetworkRule('/ads^$to=example.com|~evil.com', 0);
 
+        let request = new Request('https://example.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://sub.example.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://evil.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+
+        request = new Request('https://good.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+    });
+
+    it('does not apply a $to rule whose permitted wildcard matches no host', () => {
+        const rule = createNetworkRule('/ads^$to=foo*|~evil.com', 0);
+
+        const request = new Request('https://good.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+    });
+
+    it('converts internationalized $to values to punycode', () => {
+        const rule = createNetworkRule('/ads^$to=example.рф|~www.example.рф', 0);
+
+        expect(rule.getPermittedToDomains()).toEqual(['example.xn--p1ai']);
+        expect(rule.getRestrictedToDomains()).toEqual(['www.example.xn--p1ai']);
+
+        // A browser sends the host in ASCII, as in the converter's `$to` handling.
+        let request = new Request('https://example.xn--p1ai/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://sub.example.xn--p1ai/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://www.example.xn--p1ai/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+
+        request = new Request('https://example.org/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+    });
+
+    it('applies a permitted bare $to wildcard to an IP address', () => {
+        const rule = createNetworkRule('/ads^$to=*|~evil.com', 0);
+
         let request = new Request('https://good.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('http://192.168.0.1/ads', 'http://192.168.0.1/', RequestType.Script);
         expect(rule.match(request)).toBeTruthy();
 
         request = new Request('https://evil.com/ads', 'https://example.org/', RequestType.Script);

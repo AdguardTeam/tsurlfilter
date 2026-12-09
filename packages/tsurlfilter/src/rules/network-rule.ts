@@ -2,7 +2,7 @@ import { type NetworkRule as NetworkRuleNode, ReasonUtils } from '@adguard/agtre
 import { RuleGenerator } from '@adguard/agtree/generator';
 import { defaultParserOptions, NetworkRuleParser, type ParserOptions } from '@adguard/agtree/parser';
 
-import { EMPTY_STRING } from '../common/constants';
+import { EMPTY_STRING, WILDCARD } from '../common/constants';
 import { CompatibilityTypes, isCompatibleWith } from '../configuration';
 import { type IAdvancedModifier } from '../modifiers/advanced-modifier';
 import { AppModifier, type IAppModifier } from '../modifiers/app-modifier';
@@ -1291,20 +1291,29 @@ export class NetworkRule implements IRule {
             return true;
         }
         /**
-         * The request's domain must be either explicitly permitted or not be included
-         * in the list of restricted domains for the rule to apply.
+         * The request's domain must match the permitted list, if there is
+         * one, and must not match the restricted list, if there is one:
+         * `$to=a.com|~b.a.com` applies to `a.com` and its subdomains, except
+         * `b.a.com`. A list that is absent does not restrict the rule.
+         *
+         * A permitted bare `*` means "no restriction", so it applies to every
+         * host, an IP address included. `isDomainOrSubdomainOfAny()` needs a
+         * public suffix to match `*`, so the permitted check is skipped for
+         * such a list, as the converter does.
          */
         const permittedDomains = this.getPermittedToDomains();
         const restrictedDomains = this.getRestrictedToDomains();
 
-        let matches = false;
-        if (permittedDomains) {
-            matches = DomainModifier.isDomainOrSubdomainOfAny(domain, permittedDomains);
+        if (
+            permittedDomains
+            && !permittedDomains.includes(WILDCARD)
+            && !DomainModifier.isDomainOrSubdomainOfAny(domain, permittedDomains)
+        ) {
+            return false;
         }
-        if (restrictedDomains) {
-            matches = !DomainModifier.isDomainOrSubdomainOfAny(domain, restrictedDomains);
-        }
-        return matches;
+
+        return !restrictedDomains
+            || !DomainModifier.isDomainOrSubdomainOfAny(domain, restrictedDomains);
     }
 
     /**
