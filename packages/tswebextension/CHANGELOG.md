@@ -11,6 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [7.0.2] - 2026-12-09
+
+### Changed
+
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 - The filtering log no longer records CSS hits for elements that a page adds
@@ -19,10 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The filtering log no longer records CSS hits for form controls that a page
   adds and removes, at any moment, because putting one back into the page
   changes the page state.
-
-### Deprecated
-
-### Removed
 
 ### Fixed
 
@@ -104,9 +112,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CSS hit statistics no longer change the selected value of a `<select>` when a
   page rebuilds its options [AdguardBrowserExtension#3684].
 
-### Security
-
 [AdguardBrowserExtension#3684]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684
+[7.0.2]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tswebextension-v7.0.2
 
 ## [7.0.1] - 2026-11-17
 
