@@ -320,17 +320,19 @@ jobs:
           # reference, not a note; drop it before the excerpt. Keep the
           # pattern in sync with the release tooling that writes it.
           notes="$(sed '/^\[[^]]*\]: https:\/\//d' <<< "${CHANGELOG_SECTION:-}")"
+          # Content lines shown in the excerpt.
+          excerpt_lines=12
           # Count the content lines; read the input whole so the writer is
           # never killed by SIGPIPE under `set -o pipefail`.
           section_lines="$(awk 'NF { n++ } END { print n + 0 }' <<< "$notes")"
-          # Keep the first 12 content lines with their blank lines. Trailing
-          # blanks are held back so the `…` marker does not follow an empty
-          # line.
-          excerpt="$(awk '
-            NF { n++; if (n > 12) exit }
+          # Keep the first `excerpt_lines` content lines with their blank
+          # lines. Trailing blanks are held back so the `…` marker does not
+          # follow an empty line.
+          excerpt="$(awk -v limit="$excerpt_lines" '
+            NF { n++; if (n > limit) exit }
             { if (NF) { printf "%s", hold; print; hold = "" } else { hold = hold $0 "\n" } }
           ' <<< "$notes")"
-          if [ "$section_lines" -gt 12 ]; then
+          if [ "$section_lines" -gt "$excerpt_lines" ]; then
             excerpt="${excerpt}"$'\n'"…"
           fi
           excerpt_inline="$(printf '%s' "$excerpt" | tr '\n' ' ')"
