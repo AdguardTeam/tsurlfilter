@@ -60,6 +60,7 @@ if [ "$filesize" -gt $max_size ]; then
     exit 1
 else
    echo "Shipped css-hits-counter payload is less than or equal to $max_size bytes with size $filesize"
+   echo "Headroom: $((max_size - filesize)) bytes of $max_size"
 fi
 
 rm $tswebextension

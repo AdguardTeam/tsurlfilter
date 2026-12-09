@@ -101,6 +101,12 @@ jobs:
             echo "::error::Tests failed with exit code ${CODE}"
             exit "$CODE"
           fi
+          # The test-tswebextension stage writes the vitest github-actions
+          # reporter summary inside the container (retried-and-passed specs,
+          # AG-63600); surface it in this job's step summary when present.
+          if [ -f output/.github-step-summary ]; then
+            cat output/.github-step-summary >> "${GITHUB_STEP_SUMMARY}"
+          fi
 
       - name: Upload test reports
         if: always()

@@ -63,8 +63,18 @@ import { fail, usageError } from './std-errors.mjs';
 const USAGE = 'Usage: check-pr-open.mjs <pr-url> [<gh-token>] [<output-file>]';
 
 const MAX_ATTEMPTS = 3;
-const RETRY_BASE_DELAY_MS = 2_000;
-const REQUEST_TIMEOUT_MS = 8_000;
+// Overridable for tests: the regression suite shrinks the backoff to keep the
+// retry cases fast; production keeps the defaults.
+const RETRY_BASE_DELAY_MS = Number(process.env.CHECK_PR_OPEN_RETRY_BASE_DELAY_MS) || 2_000;
+const REQUEST_TIMEOUT_MS = Number(process.env.CHECK_PR_OPEN_REQUEST_TIMEOUT_MS) || 8_000;
+
+/**
+ * Computes the exponential backoff delay for an attempt.
+ *
+ * @param {number} attempt 1-based attempt number that just failed.
+ * @returns {number} Delay in milliseconds before the next attempt.
+ */
+const backoffDelay = (attempt) => RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
 
 const [prUrl, ghTokenArg, outputFile = process.env.GITHUB_OUTPUT || ''] = process.argv.slice(2);
 const ghToken = ghTokenArg || process.env.GH_TOKEN;
@@ -99,6 +109,39 @@ const isRetryableStatus = (status, headers) => status >= 500
     || status === 429
     || (status === 403 && (headers?.get('x-ratelimit-remaining') === '0' || headers?.has('retry-after')));
 
+/**
+ * Network-level error codes that describe a transient connectivity failure.
+ *
+ * @type {Set<string>}
+ */
+const RETRYABLE_ERROR_CODES = new Set([
+    'ECONNRESET',
+    'ECONNREFUSED',
+    'ECONNABORTED',
+    'ENOTFOUND',
+    'EAI_AGAIN',
+    'ETIMEDOUT',
+    'EPIPE',
+    'EHOSTUNREACH',
+    'ENETUNREACH',
+]);
+
+/**
+ * Tells whether a thrown error is a transient network failure.
+ *
+ * A rejected `fetch` carries either the timeout name (`AbortSignal.timeout`
+ * rejects with `TimeoutError`) or an undici cause with a system error code;
+ * anything else (a malformed URL, a usage bug) can never succeed on retry.
+ *
+ * @param {unknown} error The thrown error.
+ * @returns {boolean} `true` when the request is safe to retry.
+ */
+const isTransientError = (error) => {
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return true;
+    const code = error?.cause?.code ?? error?.code;
+    return typeof code === 'string' && RETRYABLE_ERROR_CODES.has(code);
+};
+
 let state;
 for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     let response;
@@ -112,19 +155,22 @@ for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
         });
     } catch (error) {
         const message = `Could not query PR state at ${prUrl}: ${error?.message || error}`;
-        if (attempt === MAX_ATTEMPTS) {
+        if (!isTransientError(error) || attempt === MAX_ATTEMPTS) {
             fail(`${message}, attempt ${attempt}/${MAX_ATTEMPTS}`);
         }
-        console.log(`::warning::${message}, attempt ${attempt}/${MAX_ATTEMPTS}; retrying`);
-        await sleep(RETRY_BASE_DELAY_MS * 2 ** (attempt - 1));
+        console.log(`::warning::${message}, attempt ${attempt}/${MAX_ATTEMPTS}; retrying in ${backoffDelay(attempt)}ms`);
+        await sleep(backoffDelay(attempt));
         continue;
     }
 
     if (!response.ok) {
         const { status } = response;
         if (isRetryableStatus(status, response.headers) && attempt < MAX_ATTEMPTS) {
-            const delayMs = RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
+            const delayMs = backoffDelay(attempt);
             console.log(`::warning::Could not query PR state at ${prUrl} (HTTP ${status}), attempt ${attempt}/${MAX_ATTEMPTS}; retrying in ${delayMs}ms`);
+            // Consume the body, or undici keeps the connection out of the
+            // pool until GC and every retry opens a fresh socket.
+            await response.body?.cancel();
             await sleep(delayMs);
             continue;
         }

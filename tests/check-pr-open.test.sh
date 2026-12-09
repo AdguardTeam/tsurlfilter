@@ -102,6 +102,28 @@ run_case() {
     echo "PASS ${name}"
 }
 
+# expect_output_contains PATTERN NAME
+#   The captured OUTPUT of the last run_case must match the pattern.
+expect_output_contains() {
+    if ! grep -q "$1" <<<"${OUTPUT}"; then
+        echo "FAIL $2: output must match '$1'" >&2
+        printf '%s\n' "${OUTPUT}" >&2
+        exit 1
+    fi
+    echo "PASS $2"
+}
+
+# expect_output_missing PATTERN NAME
+#   The captured OUTPUT of the last run_case must NOT match the pattern.
+expect_output_missing() {
+    if grep -q "$1" <<<"${OUTPUT}"; then
+        echo "FAIL $2: output must not match '$1'" >&2
+        printf '%s\n' "${OUTPUT}" >&2
+        exit 1
+    fi
+    echo "PASS $2"
+}
+
 set_reply 'ok open'
 run_case 'open'          0 'open=true'  "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
 
@@ -119,65 +141,52 @@ run_case 'unknown state' 1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
 # each attempt, and fails with the exhausted attempt count.
 set_reply 'status 500'
 run_case 'http 500'      1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
-if ! grep -q 'attempt 3/3' <<<"${OUTPUT}"; then
-    echo 'FAIL http 500 case: expected exhausted attempt count in the error' >&2
-    printf '%s\n' "${OUTPUT}" >&2
-    exit 1
-fi
-if ! grep -q 'retrying in 2000ms' <<<"${OUTPUT}"; then
-    echo 'FAIL http 500 case: expected the first backoff warning' >&2
-    printf '%s\n' "${OUTPUT}" >&2
-    exit 1
-fi
-echo 'PASS http 500 retry visibility'
+expect_output_contains 'attempt 3/3' 'http 500 exhausted attempt count'
+expect_output_contains 'retrying in 2000ms' 'http 500 backoff visibility'
 
 # A retryable failure followed by success must return the gate result: the
 # first response is 503, the retry after the 2s backoff gets `ok open`.
 set_reply $'status 503\nok open'
 run_case 'retry then open' 0 'open=true' "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
-if ! grep -q 'attempt 1/3' <<<"${OUTPUT}"; then
-    echo 'FAIL retry then open case: expected the first attempt to be reported' >&2
-    printf '%s\n' "${OUTPUT}" >&2
-    exit 1
-fi
-echo 'PASS retry then open visibility'
+expect_output_contains 'attempt 1/3' 'retry then open visibility'
 
 # A 4xx is not transient: no retry, fail immediately.
 set_reply 'status 404'
 run_case 'http 404'      1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
-if grep -q 'retrying' <<<"${OUTPUT}"; then
-    echo 'FAIL http 404 case: 4xx must not be retried' >&2
-    printf '%s\n' "${OUTPUT}" >&2
-    exit 1
-fi
-echo 'PASS http 404 fail-fast'
+expect_output_missing 'retrying' 'http 404 fail-fast'
 
 # A rate-limited 403 carries rate-limit headers and is transient: retry once,
 # then recover (AG-63600: the gate died on GitHub API hiccups twice).
 set_reply 'ratelimited
 ok open'
 run_case 'rate-limited 403 then open' 0 'open=true' "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
-echo 'PASS rate-limited 403 retry'
+expect_output_contains 'retrying' 'rate-limited 403 retry visibility'
 
 # A bare 403 without rate-limit headers is a real authorization failure:
 # fail fast, no retry.
 set_reply 'status 403'
 run_case 'http 403 bare' 1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
-if grep -q 'retrying' <<<"${OUTPUT}"; then
-    echo 'FAIL http 403 bare case: non-rate-limit 403 must not be retried' >&2
+expect_output_missing 'retrying' 'http 403 bare fail-fast'
+
+# A closed port rejects the connection: the network-error branch must retry,
+# with the delays shrunk via the env override so the case stays fast.
+FREE_PORT="$(node -e "const s=require('node:net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")"
+set +e
+OUTPUT="$(env GITHUB_OUTPUT="${GITHUB_OUTPUT_FILE}" CHECK_PR_OPEN_RETRY_BASE_DELAY_MS=1 CHECK_PR_OPEN_REQUEST_TIMEOUT_MS=500 \
+    node "${SCRIPT}" "http://127.0.0.1:${FREE_PORT}/repos/owner/repo/pulls/42" "${TOKEN}" "${OUTPUT_FILE}" 2>&1)"
+network_code=$?
+set -e
+if [[ "${network_code}" -ne 1 ]]; then
+    echo "FAIL closed port: expected exit 1, got ${network_code}" >&2
     printf '%s\n' "${OUTPUT}" >&2
     exit 1
 fi
-echo 'PASS http 403 bare fail-fast'
+expect_output_contains 'attempt 3/3' 'closed port exhausts retries'
+expect_output_contains 'retrying in 1ms' 'closed port retry visibility'
 
 set_reply 'status 200'
 run_case 'non-json 200'  1 ''            "${PR_URL}" "${TOKEN}" "${OUTPUT_FILE}"
-if grep -q 'retrying' <<<"${OUTPUT}"; then
-    echo 'FAIL non-json 200 case: a parse error must not be retried' >&2
-    printf '%s\n' "${OUTPUT}" >&2
-    exit 1
-fi
-echo 'PASS non-json 200 fail-fast'
+expect_output_missing 'retrying' 'non-json 200 fail-fast'
 
 # A closed/merged PR emits a warning annotation on stdout (workflow commands
 # are parsed from stdout only).

@@ -293,13 +293,17 @@ FROM built-tswebextension AS test-tswebextension
 # Install both browsers and system dependencies used by the package test projects.
 # Playwright downloads can hit a transient DNS failure and already retry
 # internally across mirrors; the outer bounded loop covers the install step as
-# a whole (AG-63600).
-RUN cd packages/tswebextension && \
+# a whole (AG-63600). set -e keeps a failed cd fatal, and the attempt counter
+# is logged on every attempt so the retry count is visible on success too.
+RUN set -e; cd packages/tswebextension && \
     installed=0; \
     for i in 1 2 3; do \
+      echo "playwright install attempt ${i}/3"; \
       if npx playwright install --with-deps chromium firefox; then installed=1; break; fi; \
-      echo "playwright install attempt $i failed, retrying"; \
-      sleep $((i * 10)); \
+      if [ "${i}" -lt 3 ]; then \
+        echo "playwright install attempt ${i}/3 failed, retrying in $((i * 10))s"; \
+        sleep $((i * 10)); \
+      fi; \
     done; \
     if [ "$installed" -ne 1 ]; then \
       echo "playwright install failed after 3 attempts"; \
@@ -318,7 +322,7 @@ RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
     echo "${TEST_RUN_ID}" > /out/.test-run-id && \
     set +e; \
     bash ./scripts/ci/timeout-wrapper.sh 600s sh -c \
-      'cd packages/tswebextension && pnpm test:prod'; \
+      'cd packages/tswebextension && GITHUB_ACTIONS=true GITHUB_STEP_SUMMARY=/out/.github-step-summary pnpm test:prod'; \
     EXIT_CODE=$?; \
     bash ./scripts/ci/copy-test-reports.sh packages/tswebextension; \
     echo ${EXIT_CODE} > /out/exit-code.txt; \
@@ -618,10 +622,13 @@ COPY --from=build-dnr-rulesets /out/ /
 # FiltersRegistry catalog, so every upstream ruleset addition or removal made
 # this bridge pack job fail on validator-data.json drift — 21 of the 23 pack
 # failures in the audit window (AG-63600). DNR_RULESETS_CI_TEST=true downgrades
-# the remaining drift check to a visible "[WARNING] ..." log line: the dev
+# the ruleset-ID drift check to a visible "[WARNING] ..." log line: the dev
 # tarball is only a CI input for the browser-extension dev builds, and a
-# current validator-data.json lands separately on master. The release stage
-# above keeps the strict unpinned validate.
+# current validator-data.json lands separately on master. The metadata-key
+# drift check is NOT downgraded (validate.ts throws unconditionally there), so
+# an upstream metadata-key change still fails this stage — a rare event, and
+# the honest trade-off. The release stage above keeps the strict unpinned
+# validate.
 FROM built-tsurlfilter AS build-dev-dnr-rulesets
 
 COPY packages/dnr-rulesets/ ./packages/dnr-rulesets/
