@@ -420,6 +420,45 @@ describe('RemoveParamInjectionService (MV3)', () => {
             expect(ScriptingApi.executeScriptFunc).toHaveBeenCalledOnce();
         });
 
+        it('defers the update to a pending injection instead of injecting twice', async () => {
+            mockMatchingDescriptors();
+            let resolveExecution: ((value: chrome.scripting.InjectionResult[]) => void) | undefined;
+            vi.mocked(ScriptingApi.executeScriptFunc).mockReturnValueOnce(
+                new Promise((resolve) => {
+                    resolveExecution = resolve;
+                }),
+            );
+
+            const injection = removeParamInjectionService.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=initial',
+            );
+            expect(ScriptingApi.executeScriptFunc).toHaveBeenCalledOnce();
+            vi.mocked(ScriptingApi.executeScriptFunc).mockClear();
+
+            (removeParamInjectionService as any).onHistoryStateUpdated(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/page?utm_source=spa',
+            );
+
+            // The dispatched patch cannot be cancelled, so no second
+            // injection may start while the first one is unconfirmed.
+            expect(ScriptingApi.executeScriptFunc).not.toHaveBeenCalled();
+            expect(
+                (removeParamInjectionService as any).pendingInjections.get(1).latestUrl,
+            ).toBe('https://example.com/page?utm_source=spa');
+
+            resolveExecution?.([{ frameId: MAIN_FRAME_ID, documentId: 'test-document', result: true }]);
+            await injection;
+
+            // After the confirmation the deferred URL gets one descriptor
+            // update, so the installed patch sees the SPA URL rules.
+            expect(ScriptingApi.executeScriptFunc).toHaveBeenCalledOnce();
+            expect(defaultFilteringLog.publishEvent).toHaveBeenCalledOnce();
+        });
+
         it('skips non-main-frame history updates', () => {
             (removeParamInjectionService as any).onHistoryStateUpdated(
                 1,

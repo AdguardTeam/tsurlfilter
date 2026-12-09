@@ -95,9 +95,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   keeps the `$removeheader` rules it outranks from removing headers for
   requests on the allowlisted page (via [@adguard/tsurlfilter]). A
   `$removeheader` rule with `$important` still applies.
-- In MV2, a page CSP that blocks the inline History API patch for
-  `$removeparam` rules is now detected: the filtering log no longer shows the
-  rule as applied, and the extension log records the failure.
+- A failed `$removeparam` main-world injection is now detected instead of
+  being shown as applied. This includes a page CSP that blocks the inline
+  History API patch in MV2 and a rejected `executeScript` call or a patch
+  that does not confirm installation in MV3: the filtering log no longer
+  shows the rule as applied, and the extension log records the failure.
 
 ### Security
 

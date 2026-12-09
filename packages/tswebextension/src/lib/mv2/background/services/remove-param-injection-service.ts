@@ -148,6 +148,10 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
             frameId,
             runAt: 'document_start',
             matchAboutBlank: true,
+        }).then(() => {
+            // The bridge now listens for the readiness signal and has started
+            // its own grace timer, so start the background deadline here.
+            this.armInjectionConfirmationTimeout(nonce);
         }).catch((e: unknown) => {
             this.failInjection(nonce, e);
         });

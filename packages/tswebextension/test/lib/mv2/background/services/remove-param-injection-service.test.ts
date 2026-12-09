@@ -314,14 +314,26 @@ describe('RemoveParamInjectionService (MV2)', () => {
                 'https://example.com/?utm_source=test',
             );
 
-            expect(browser.tabs.executeScript).toHaveBeenCalledWith(
-                1,
-                expect.objectContaining({
-                    code: expect.stringContaining(
-                        JSON.stringify(REMOVE_PARAM_READY_MESSAGE_TYPE),
-                    ),
-                }),
-            );
+            // Pin the wire value once. A change to the constant without a
+            // change to the handshake then fails the assertions below.
+            expect(REMOVE_PARAM_READY_MESSAGE_TYPE).toBe('adguard:removeparam:ready');
+
+            const call: any = vi.mocked(browser.tabs.executeScript).mock.calls[0];
+            const { code } = call[1] as { code: string };
+            const escapedReadyType = JSON.stringify(
+                JSON.stringify(REMOVE_PARAM_READY_MESSAGE_TYPE),
+            ).slice(1, -1);
+
+            // The type is the fourth argument of the serialized patch call.
+            // A hardcoded literal with an old value fails after the constant
+            // changes, unlike a plain substring check over the whole bridge.
+            expect(code).toContain(`, ${escapedReadyType});`);
+
+            // The bridge forwards only the same type for the same nonce, so a
+            // readiness signal from another source cannot confirm the patch.
+            expect(code).toContain('event.data.type !== readyType');
+            expect(code).toContain('event.data.nonce !== nonce');
+            expect(code).toContain('{ type: readyType, nonce: nonce }');
         });
 
         it('does not inject scripts when descriptors are null', () => {
@@ -456,6 +468,39 @@ describe('RemoveParamInjectionService (MV2)', () => {
 
             expect(browser.tabs.executeScript).toHaveBeenCalledOnce();
             expect(TabsApi.injectScript).not.toHaveBeenCalled();
+        });
+
+        it('defers the update to a pending injection instead of injecting twice', async () => {
+            mockMatchingDescriptors();
+
+            const injection = service.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=initial',
+            );
+            expect(browser.tabs.executeScript).toHaveBeenCalledOnce();
+            vi.mocked(browser.tabs.executeScript).mockClear();
+
+            (service as any).onHistoryStateUpdated(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/page?utm_source=spa',
+            );
+
+            // The dispatched patch cannot be cancelled, so no second
+            // injection may start while the first one is unconfirmed.
+            expect(browser.tabs.executeScript).not.toHaveBeenCalled();
+            expect(
+                (service as any).pendingInjections.get(1).latestUrl,
+            ).toBe('https://example.com/page?utm_source=spa');
+
+            confirmPendingInjection();
+            await injection;
+
+            // After the confirmation the deferred URL gets one descriptor
+            // update, so the installed patch sees the SPA URL rules.
+            expect(browser.tabs.executeScript).toHaveBeenCalledOnce();
+            expect(mockFilteringLog.publishEvent).toHaveBeenCalledOnce();
         });
 
         it('skips non-main-frame history updates', () => {

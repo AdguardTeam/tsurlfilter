@@ -81,8 +81,10 @@ interface PendingInjectionConfirmation {
 
     /**
      * Timer that resolves the confirmation as failed after the timeout.
+     * Undefined until the platform service dispatches the injection call, so
+     * the deadline covers only the main-world handshake.
      */
-    timeoutId: ReturnType<typeof setTimeout>;
+    timeoutId?: ReturnType<typeof setTimeout>;
 
     /**
      * Resolves the confirmation promise with the injection result.
@@ -93,6 +95,26 @@ interface PendingInjectionConfirmation {
      * Rejects the confirmation promise with the failure reason.
      */
     reject: (reason: unknown) => void;
+}
+
+/**
+ * Injection dispatched to the main world whose confirmation is still pending.
+ */
+interface PendingInjection {
+    /**
+     * Nonce of the dispatched injection.
+     */
+    nonce: string;
+
+    /**
+     * Secret token used to authenticate descriptor updates.
+     */
+    secret: string;
+
+    /**
+     * Latest URL whose descriptors must be applied once the patch confirms.
+     */
+    latestUrl: string;
 }
 
 /**
@@ -116,10 +138,10 @@ export abstract class AbstractRemoveParamInjectionService {
     protected static readonly INJECTION_CONFIRMATION_TIMEOUT_MS = 1000;
 
     /**
-     * Tracks in-flight injections by tab, mapping tabId to the injection nonce.
-     * A confirmation for a nonce that is no longer current is ignored.
+     * Tracks in-flight injections by tab. A confirmation for a nonce that is
+     * no longer current is ignored.
      */
-    private readonly pendingInjectionNonces = new Map<number, string>();
+    private readonly pendingInjections = new Map<number, PendingInjection>();
 
     /**
      * Tracks pending injection confirmations by nonce.
@@ -149,8 +171,10 @@ export abstract class AbstractRemoveParamInjectionService {
      * @param nonce Random nonce used as the window property name.
      * @param secret Secret token for updater authentication.
      *
-     * @returns Promise resolved with `true` when the main-world patch confirms
-     * installation, or `false` when the confirmation times out.
+     * @returns Promise that resolves with `true` when the main-world patch
+     * confirms installation, resolves with `false` when the confirmation times
+     * out, and rejects with the failure reason when the injection call fails.
+     * `injectRemoveParam()` catches the rejection and writes it to the log.
      */
     protected abstract executeInjection(
         tabId: number,
@@ -201,7 +225,7 @@ export abstract class AbstractRemoveParamInjectionService {
         this.cancelAllPendingConfirmations();
         this.unregisterListeners();
         this.removeParamInjections.clear();
-        this.pendingInjectionNonces.clear();
+        this.pendingInjections.clear();
     }
 
     /**
@@ -212,7 +236,7 @@ export abstract class AbstractRemoveParamInjectionService {
      */
     public invalidateTab(tabId: number): void {
         this.removeParamInjections.delete(tabId);
-        this.pendingInjectionNonces.delete(tabId);
+        this.pendingInjections.delete(tabId);
         this.cancelPendingConfirmationsForTab(tabId);
     }
 
@@ -225,6 +249,8 @@ export abstract class AbstractRemoveParamInjectionService {
      * @param url Document URL of the committed frame.
      *
      * @returns Promise resolved after the injection is confirmed or fails.
+     * Rejects only on an unexpected error, e.g. a filtering-log publication
+     * failure; the call sites attach a rejection handler.
      */
     public async injectRemoveParam(tabId: number, frameId: number, url: string): Promise<void> {
         if (frameId !== MAIN_FRAME_ID) {
@@ -239,13 +265,15 @@ export abstract class AbstractRemoveParamInjectionService {
         const nonce = crypto.randomUUID();
         const secret = crypto.randomUUID();
 
-        // A newer injection replaces any injection still waiting for
+        // A newer document replaces any injection still waiting for
         // confirmation, so the old confirmation must not change the state.
-        const previousNonce = this.pendingInjectionNonces.get(tabId);
-        if (previousNonce) {
-            this.settleConfirmation(previousNonce, false);
+        // A pending injection for the same document is handled in
+        // `onHistoryStateUpdated()` and never reaches this branch.
+        const previous = this.pendingInjections.get(tabId);
+        if (previous) {
+            this.settleConfirmation(previous.nonce, false);
         }
-        this.pendingInjectionNonces.set(tabId, nonce);
+        this.pendingInjections.set(tabId, { nonce, secret, latestUrl: url });
 
         let confirmed: boolean;
         try {
@@ -267,6 +295,7 @@ export abstract class AbstractRemoveParamInjectionService {
         if (!this.isCurrentInjection(tabId, nonce)) {
             return;
         }
+        const latestUrl = this.pendingInjections.get(tabId)?.latestUrl ?? url;
         this.finishPendingInjection(tabId, nonce);
 
         if (!confirmed) {
@@ -281,13 +310,21 @@ export abstract class AbstractRemoveParamInjectionService {
 
         this.removeParamInjections.set(tabId, { nonce, secret });
 
-        this.logEffectiveRules(tabId, url, result.data.rules);
+        if (latestUrl === url) {
+            this.logEffectiveRules(tabId, url, result.data.rules);
+        } else {
+            // The page navigated through the History API before the patch
+            // confirmed. The patch installed while the injection URL was
+            // already outdated, so apply the latest descriptors now.
+            this.sendDescriptorUpdate(tabId, frameId, latestUrl, { nonce, secret });
+        }
     }
 
     /**
      * Handles SPA navigation via History API. If the tab already has an
-     * active injection, sends a lightweight descriptor update; otherwise
-     * performs a full injection.
+     * active injection, sends a lightweight descriptor update. If an injection
+     * is still waiting for confirmation, defers the descriptors until it
+     * confirms. Otherwise performs a full injection.
      *
      * @param tabId Tab identifier.
      * @param frameId Frame identifier.
@@ -302,14 +339,25 @@ export abstract class AbstractRemoveParamInjectionService {
 
         if (existing) {
             this.sendDescriptorUpdate(tabId, frameId, url, existing);
-        } else {
-            // The navigation event cannot await the injection, so an
-            // unforeseen rejection is logged here instead of becoming an
-            // unhandled promise rejection.
-            this.injectRemoveParam(tabId, frameId, url).catch((reason: unknown) => {
-                logger.error('[tsweb.AbstractRemoveParamInjectionService.onHistoryStateUpdated]: failed to inject removeparam script:', reason);
-            });
+            return;
         }
+
+        const pending = this.pendingInjections.get(tabId);
+        if (pending) {
+            // A patch is already dispatched for this document but not yet
+            // confirmed. A second injection would stack two History API
+            // patches, and the first one cannot be cancelled. Defer the
+            // descriptors until the confirmation arrives.
+            pending.latestUrl = url;
+            return;
+        }
+
+        // The navigation event cannot await the injection, so an unforeseen
+        // rejection is logged here instead of becoming an unhandled promise
+        // rejection.
+        this.injectRemoveParam(tabId, frameId, url).catch((reason: unknown) => {
+            logger.error('[tsweb.AbstractRemoveParamInjectionService.onHistoryStateUpdated]: failed to inject removeparam script:', reason);
+        });
     }
 
     /**
@@ -319,7 +367,7 @@ export abstract class AbstractRemoveParamInjectionService {
      */
     protected onTabRemoved(tabId: number): void {
         this.removeParamInjections.delete(tabId);
-        this.pendingInjectionNonces.delete(tabId);
+        this.pendingInjections.delete(tabId);
         this.cancelPendingConfirmationsForTab(tabId);
     }
 
@@ -330,22 +378,36 @@ export abstract class AbstractRemoveParamInjectionService {
      * @param tabId Tab identifier the injection targets.
      * @param nonce Injection nonce used as the confirmation key.
      *
-     * @returns Promise resolved with `true` when the patch confirms
-     * installation, or `false` when the timeout expires.
+     * @returns Promise that resolves with `true` when the patch confirms
+     * installation, resolves with `false` when the timeout expires, and rejects
+     * with the failure reason when the injection call fails.
      */
     protected createInjectionConfirmation(tabId: number, nonce: string): Promise<boolean> {
         return new Promise<boolean>((resolve, reject) => {
-            const timeoutId = setTimeout(() => {
-                this.settleConfirmation(nonce, false);
-            }, AbstractRemoveParamInjectionService.INJECTION_CONFIRMATION_TIMEOUT_MS);
-
             this.pendingConfirmations.set(nonce, {
                 tabId,
-                timeoutId,
                 resolve,
                 reject,
             });
         });
+    }
+
+    /**
+     * Starts the confirmation deadline. Platform services call it after the
+     * injection call is dispatched, so the timeout covers only the main-world
+     * handshake and not the `executeScript` round trip.
+     *
+     * @param nonce Injection nonce of the dispatched injection.
+     */
+    protected armInjectionConfirmationTimeout(nonce: string): void {
+        const pending = this.pendingConfirmations.get(nonce);
+        if (!pending || pending.timeoutId !== undefined) {
+            return;
+        }
+
+        pending.timeoutId = setTimeout(() => {
+            this.settleConfirmation(nonce, false);
+        }, AbstractRemoveParamInjectionService.INJECTION_CONFIRMATION_TIMEOUT_MS);
     }
 
     /**
@@ -385,7 +447,9 @@ export abstract class AbstractRemoveParamInjectionService {
         }
 
         this.pendingConfirmations.delete(nonce);
-        clearTimeout(pending.timeoutId);
+        if (pending.timeoutId !== undefined) {
+            clearTimeout(pending.timeoutId);
+        }
 
         if (reason === undefined) {
             pending.resolve(confirmed);
@@ -425,7 +489,7 @@ export abstract class AbstractRemoveParamInjectionService {
      * @returns True if the nonce is current.
      */
     private isCurrentInjection(tabId: number, nonce: string): boolean {
-        return this.pendingInjectionNonces.get(tabId) === nonce;
+        return this.pendingInjections.get(tabId)?.nonce === nonce;
     }
 
     /**
@@ -436,7 +500,7 @@ export abstract class AbstractRemoveParamInjectionService {
      */
     private finishPendingInjection(tabId: number, nonce: string): void {
         if (this.isCurrentInjection(tabId, nonce)) {
-            this.pendingInjectionNonces.delete(tabId);
+            this.pendingInjections.delete(tabId);
         }
     }
 

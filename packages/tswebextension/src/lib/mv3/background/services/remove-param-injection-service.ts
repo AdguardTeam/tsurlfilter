@@ -74,6 +74,9 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
             scriptFunction: patchHistoryForRemoveParam as LocalScriptFunction,
             args: [descriptors, nonce, secret, REMOVE_PARAM_READY_MESSAGE_TYPE],
         }).then((results) => {
+            // The main-world function has run, so start the deadline only now
+            // and keep it for the result check below.
+            this.armInjectionConfirmationTimeout(nonce);
             if (results.some((result) => result.result === true)) {
                 this.confirmInjection(nonce);
             } else {
