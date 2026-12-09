@@ -20,6 +20,9 @@ import { CssHitsCounter } from '../../src/lib/common/content-script/css-hits-cou
  * desyncs. Only a real browser has this behavior: the jsdom unit tests can
  * assert that the node is not re-inserted, but not that the user's selection
  * survives.
+ *
+ * The guarantee pinned here is for a single-select and its `<option>`; the
+ * other form controls from the same guard are covered by the jsdom unit tests.
  */
 const BAIT_STYLE = [
     "@property --adguard-hit { syntax: '*'; inherits: false; initial-value: ''; }",
@@ -38,7 +41,7 @@ describe('CssHitsCounter: <select> state (AdguardBrowserExtension#3684)', () => 
         document.body.innerHTML = '';
     });
 
-    test('keeps the selection when a page rebuilds its options in one task', async () => {
+    test('keeps the selection when a page swaps a placeholder option for the saved one in one task', async () => {
         style = document.createElement('style');
         style.textContent = BAIT_STYLE;
         document.head.appendChild(style);
@@ -93,6 +96,14 @@ describe('CssHitsCounter: <select> state (AdguardBrowserExtension#3684)', () => 
         bait.remove();
 
         await hitSeen;
+
+        // Deferred restorations, e.g. a retrying collector that inserts the
+        // node from `setTimeout`, run after the hit callback. One macrotask
+        // lets them fire before the assertions: the selection must survive
+        // those paths too, not only the synchronous same-task restore.
+        await new Promise<void>((resolve) => {
+            setTimeout(resolve, 0);
+        });
 
         expect(hits).toContainEqual(expect.objectContaining({ filterId: 3, ruleIndex: 7 }));
         // Re-inserting the selected placeholder would drop the selection to
