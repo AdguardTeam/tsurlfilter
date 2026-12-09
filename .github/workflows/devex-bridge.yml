@@ -35,12 +35,14 @@ name: DevEx bridge
 # Trust boundary (read before enabling): `pull_request` executes this workflow
 # from the PR's merge commit, and GitHub provisions org secrets to same-repo PR
 # runs. `pack` runs PR code (Docker build) but carries NO secret. Only `publish`
-# receives ARTIFACT_KEEPER_API_KEY, and it never checks out or executes PR
-# package code: it downloads the artifact produced by `pack`, validates the
-# filenames and the embedded manifests (name + the `-dev.pr<N>.<run>` suffix) with
-# reviewed helpers (scripts/ci/check-pr-open.mjs and the npm CLI), and publishes.
-# A tampered manifest therefore cannot publish under a different AK package
-# identity, and a secret cannot be exfiltrated by the build. Fork PRs get no
+# receives ARTIFACT_KEEPER_API_KEY, and it never executes PR package code: it
+# downloads the artifact produced by `pack` and only reads it — the inline
+# node/bash in this file, `actions/checkout` (which materialises the PR tree),
+# the PR-owned `./.github/actions/check-pr-open` composite, the npm CLI and
+# `tar -xOf` manifest re-validation are the only code that runs next to the
+# secret, and none of it executes anything from `packages/`. A tampered
+# manifest therefore cannot publish under a different AK package identity, and
+# a secret cannot be exfiltrated by the build. Fork PRs get no
 # secrets and the secret-touching jobs are additionally gated to same-repo PRs,
 # but that does not protect against a same-repo insider. This matches the org
 # model used by build.yml: the repo MUST require approval for fork /
@@ -242,14 +244,16 @@ jobs:
       # (scripts/ci/verify-tarball.sh): expected name and version, more than
       # five entries, LICENSE present. The node check above owns the set/suffix
       # invariant; this loop keeps the structural checks the six-way matrix
-      # used to run, so the pack job loses no validation.
+      # used to run, so the pack job loses no validation. The expected version
+      # is read from the host-stamped packages/<pkg>/package.json — the input
+      # the Docker build consumed — so a stale or mismatched pack output fails
+      # here instead of comparing the tarball with itself.
       - name: Verify tarball contents
         shell: bash
         run: |
           for package_dir in $(node -p "require('./scripts/ci/bridged-packages.json').join(' ')"); do
-              record="build-output/versions/${package_dir}.json"
-              expected_version="$(node -p "require('./${record}').version")"
-              scripts/ci/verify-tarball.sh \
+              expected_version="$(node -p "require('./packages/${package_dir}/package.json').version")"
+              bash scripts/ci/verify-tarball.sh \
                   "build-output/artifacts/${package_dir}.tgz" \
                   "${expected_version}" \
                   "@adguard/${package_dir}"
