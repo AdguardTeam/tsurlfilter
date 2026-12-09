@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## Unreleased <!-- release-wip/browser-extension-v5.7 -->
 
 ### Added
 
@@ -50,15 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `textContent` getter, matching MV3.
 - A cosmetic injection whose frame context is gone is no longer retried, so a
   closed tab or a replaced document does not repeat it up to a hundred times.
-- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
-  Older Node.js versions are no longer supported.
 - Updated [@adguard/assistant] to `v4.4.17`.
-- The filtering log no longer records CSS hits for elements that a page adds
-  and removes while loading, e.g. anti-adblock baits created by a script in
-  `<head>`.
-- The filtering log no longer records CSS hits for form controls that a page
-  adds and removes, at any moment, because putting one back into the page
-  changes the page state.
 
 ### Deprecated
 
@@ -173,6 +165,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a rule without `$to` instead, which allows every document like frame matching.
   A disabled allowlist now adds no rule
   at all: in the inverted mode it used to add one that allowed every document.
+- CSS injection rules with mixed-case forbidden functions such as `URL(...)` or
+  `Image-Set(...)` are now rejected and can no longer load external resources
+  (via [@adguard/tsurlfilter]).
+- In MV3, cosmetic rules prepared for the previous document could be applied
+  to a new document committed into the same frame (e.g. after a speculative
+  request or a prerender activation); cosmetics are now recalculated on
+  `onCommitted` when the document id changes.
+- In MV3, cosmetic rules and scriptlets now apply to `about:blank` and `srcdoc`
+  subframes created after the embedding frame has finished loading.
+- In MV3, native CSS selector repair and native CSS hit counting being
+  skipped for documents that loaded before the background engine started:
+  the content script now retries `GetCosmeticData` while the background
+  answers `undefined`, instead of giving up on the first response.
+- ExtendedCss hits are now counted for every element matched by a rule, in MV2
+  and MV3. Previously only the first element matched by a rule was counted and
+  elements matched later were not.
+- Malformed CSS hit markers no longer break cosmetic application in MV2: a
+  `URIError` from `decodeURIComponent` is treated as a non-matching marker
+  instead of propagating.
+- Popup exceptions such as `@@||example.com^$popup` no longer close a popup tab
+  blocked by a plain `$popup` rule; an `$all` rule keeps closing it.
+- Cosmetic exceptions such as `@@||example.com^$generichide` no longer cancel
+  blocking, `$redirect` and `$popup` rules for the same request (via
+  [@adguard/tsurlfilter]).
+- Fixed cosmetic rules not being applied in MV3 when the browser does not send
+  navigation events, e.g. in the Edge for Game Bar widget
+  [AdguardBrowserExtension#3623].
+
+### Security
+
+## Unreleased <!-- master -->
+
+### Added
+
+### Changed
+
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+- The filtering log no longer records CSS hits for elements that a page adds
+  and removes while loading, e.g. anti-adblock baits created by a script in
+  `<head>`.
+- The filtering log no longer records CSS hits for form controls that a page
+  adds and removes, at any moment, because putting one back into the page
+  changes the page state.
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
 - `$path` and `$url` values with an escaped closing slash, e.g.
   `[$path=/a\/]example.com##.foo`, are no longer regexps and now match their
   literal text instead of compiling to an invalid regexp and never matching
@@ -203,7 +246,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   case-insensitive regexp becomes case-sensitive, because the merged regexp has
   a single flag set.
 - A single trailing `$domain` or `$denyallow` value that starts with a
-  slash but is not a regexp literal is now rejected by the rule engine with
+  slash but is not a regexp literal is now rejected with
   `Invalid regular expression as domain pattern`, e.g. `$domain=//` or
   `$domain=/a/x` (via [@adguard/tsurlfilter]). Before, the bare delimiters
   `/` and `//` compiled to an empty regexp that matched every domain, and
@@ -235,30 +278,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `history.replaceState()` are now resolved against the base URI from
   before the navigation, so `$removeparam` rules remove tracking
   parameters synchronously instead of leaving them in the address bar.
-- CSS injection rules with mixed-case forbidden functions such as `URL(...)` or
-  `Image-Set(...)` are now rejected and can no longer load external resources
-  (via [@adguard/tsurlfilter]).
-- In MV3, cosmetic rules prepared for the previous document could be applied
-  to a new document committed into the same frame (e.g. after a speculative
-  request or a prerender activation); cosmetics are now recalculated on
-  `onCommitted` when the document id changes.
-- In MV3, cosmetic rules and scriptlets now apply to `about:blank` and `srcdoc`
-  subframes created after the embedding frame has finished loading.
-- In MV3, native CSS selector repair and native CSS hit counting being
-  skipped for documents that loaded before the background engine started:
-  the content script now retries `GetCosmeticData` while the background
-  answers `undefined`, instead of giving up on the first response.
-- ExtendedCss hits are now counted for every element matched by a rule, in MV2
-  and MV3. Previously only the first element matched by a rule was counted and
-  elements matched later were not.
-- Malformed CSS hit markers no longer break cosmetic application in MV2: a
-  `URIError` from `decodeURIComponent` is treated as a non-matching marker
-  instead of propagating.
-- Popup exceptions such as `@@||example.com^$popup` no longer close a popup tab
-  blocked by a plain `$popup` rule; an `$all` rule keeps closing it.
-- Cosmetic exceptions such as `@@||example.com^$generichide` no longer cancel
-  blocking, `$redirect` and `$popup` rules for the same request (via
-  [@adguard/tsurlfilter]).
 - A document-wide allowlist, e.g. `@@||example.org^$document`, now also stops
   the `$removeparam` rules it outranks, so tracking parameters stay in the URL
   of an allowlisted page instead of being removed (via
@@ -268,9 +287,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
   (via [@adguard/tsurlfilter]).
-- Fixed cosmetic rules not being applied in MV3 when the browser does not send
-  navigation events, e.g. in the Edge for Game Bar widget
-  [AdguardBrowserExtension#3623].
 - In MV2, a document-wide allowlist, e.g. `@@||example.org^$document`, now also
   keeps the `$removeheader` rules it outranks from removing headers for
   requests on the allowlisted page (via [@adguard/tsurlfilter]). A

@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## Unreleased <!-- release-wip/browser-extension-v5.7 -->
 
 ### Added
 
@@ -21,8 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
-  Older Node.js versions are no longer supported.
 - Improved asynchronous engine creation performance.
 
 ### Deprecated
@@ -52,6 +50,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   matches `https://evil.org//example.com/`. The `*.` form is anchored the same way,
   so `*.example.*` and the MV3 `*.` twin of `*example.com` keep their host boundary
   too.
+- CSS injection rules: forbidden CSS functions (`url()`, `image-set()`,
+  `image()`, `cross-fade()` and their `-webkit-*` variants) now match
+  case-insensitively, so mixed-case function names such as `URL("...")` or
+  `Image-Set("..." 1x)` can no longer be used to load external resources.
+- `$popup` rules now follow rule priority instead of the filter list order,
+  so `@@||example.com^$popup,important` overrides `||example.com^$popup`.
+- Cosmetic exceptions (`$elemhide`, `$generichide`, `$specifichide`,
+  `$jsinject`) no longer allow requests blocked by network rules or cancel
+  `$redirect` and `$popup` rules, e.g. `||ads.example.com^` now applies next
+  to `@@||example.com^$generichide` [AdguardBrowserExtension#3006].
+- Rule texts returned by `Engine.retrieveRuleText()`, rules held in
+  `MatchingResult` and `CosmeticResult`, and the originals and conversion
+  errors of a `FilterList` no longer keep the whole filter list text in
+  memory.
+
+### Security
+
+## Unreleased <!-- master -->
+
+### Added
+
+### Changed
+
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
 - `$to` regexp values now match as written: an escaped `|` stays inside the
   regexp and its case is kept, e.g. `$to=/foo\D\.bar/` or
   `$to=/a\.(com\|org)/`. Invalid ones, e.g. `$to=/(/` or
@@ -113,20 +143,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   chain needs a case-sensitive match. In such a mixed chain, a
   case-insensitive regexp becomes case-sensitive, because the merged regexp has
   a single flag set.
-- CSS injection rules: forbidden CSS functions (`url()`, `image-set()`,
-  `image()`, `cross-fade()` and their `-webkit-*` variants) now match
-  case-insensitively, so mixed-case function names such as `URL("...")` or
-  `Image-Set("..." 1x)` can no longer be used to load external resources.
-- `$popup` rules now follow rule priority instead of the filter list order,
-  so `@@||example.com^$popup,important` overrides `||example.com^$popup`.
-- Cosmetic exceptions (`$elemhide`, `$generichide`, `$specifichide`,
-  `$jsinject`) no longer allow requests blocked by network rules or cancel
-  `$redirect` and `$popup` rules, e.g. `||ads.example.com^` now applies next
-  to `@@||example.com^$generichide` [AdguardBrowserExtension#3006].
-- Rule texts returned by `Engine.retrieveRuleText()`, rules held in
-  `MatchingResult` and `CosmeticResult`, and the originals and conversion
-  errors of a `FilterList` no longer keep the whole filter list text in
-  memory.
 - A document-wide allowlist rule, e.g. `@@||example.org^$document`, now
   disables the `$removeparam` rules it outranks, so the page URL is no longer
   cleaned when the user allowlists the site. A `$removeparam` rule with
@@ -142,7 +158,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-[Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v6.1.0...HEAD
 [#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 [AdguardBrowserExtension#3006]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3006
 

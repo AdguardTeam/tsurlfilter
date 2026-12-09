@@ -5,12 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## Unreleased <!-- release-wip/browser-extension-v5.7 -->
 
 ### Added
 
 - Rules with the `$reason` modifier are converted; the modifier is ignored in
   the generated DNR rules [tsurlfilter#163].
+
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+- `$badfilter` rules with `$domain` now cancel a target rule only for the
+  domains that the badfilter covers, so the built MV3 rulesets keep rules that
+  were previously removed for every domain. A target rule without `$domain` is
+  still cancelled completely.
+
+### Security
+
+## Unreleased <!-- master -->
+
+### Added
 
 ### Changed
 
@@ -23,10 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `$badfilter` rules with `$domain` now cancel a target rule only for the
-  domains that the badfilter covers, so the built MV3 rulesets keep rules that
-  were previously removed for every domain. A target rule without `$domain` is
-  still cancelled completely.
 - A `$domain` value with a wildcard that does not end it, e.g.
   `$domain=~*.example.com`, is now a conversion error instead of a dropped
   domain condition, and a `$denyallow` value with a wildcard, e.g.
@@ -377,7 +392,6 @@ For example, while bundling the manifest with the extension.
 
 - Improve filters compatibility with Declarative Net Request API.
 
-[Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/dnr-rulesets-v5.0.1...HEAD
 [5.0.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-rulesets-v5.0.1
 [4.2.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-rulesets-v4.2.1
 [4.2.0-beta.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-rulesets-v4.2.0-beta.1
