@@ -246,6 +246,7 @@ jobs:
           PUBLISH_TARGET: ${{ inputs.publish_target }}
           ENVIRONMENT: ${{ inputs.environment }}
           DRY_RUN: ${{ inputs.dry_run }}
+          DIST_TAG: ${{ needs.parse.outputs.dist-tag }}
           SOURCE_REPO: ${{ github.repository }}
           VERSION: ${{ needs.parse.outputs.version }}
           TAG: ${{ needs.parse.outputs.tag }}
@@ -268,8 +269,10 @@ jobs:
           tag="${TAG:-}"
           # The tag is created only after the publish succeeds, so link the
           # changelog by release commit instead: it always exists, and it is
-          # exactly the tree that is being published.
-          commit="$(git rev-parse HEAD)"
+          # exactly the tree that is being published. The fallback only keeps a
+          # broken git lookup from failing this reporting step.
+          commit="$(git rev-parse HEAD 2>/dev/null || true)"
+          commit="${commit:-${GITHUB_SHA}}"
           changelog_url="https://github.com/${SOURCE_REPO}/blob/${commit}/${CHANGELOG_PATH}"
 
           # Only the packed tarball is uploaded and published; other build
@@ -300,17 +303,22 @@ jobs:
             dry_run_marker=" | dry run: nothing is published"
           fi
 
-          # Keep the first 12 content lines of the released version's section,
-          # which is enough to tell the reviewer what the release is. Blank
-          # lines stay in the excerpt so the Markdown renders in the summary.
-          section_lines="$(printf '%s\n' "${CHANGELOG_SECTION:-}" | awk 'NF' | wc -l | tr -d ' ')"
-          excerpt="$(printf '%s\n' "${CHANGELOG_SECTION:-}" | awk 'NF { n++ } n > 12 { exit } { print }')"
+          # Count the content lines; read the input whole so the writer is
+          # never killed by SIGPIPE under `set -o pipefail`.
+          section_lines="$(awk 'NF { n++ } END { print n + 0 }' <<< "${CHANGELOG_SECTION:-}")"
+          # Keep the first 12 content lines with their blank lines. Trailing
+          # blanks are held back so the `…` marker does not follow an empty
+          # line.
+          excerpt="$(awk '
+            NF { n++; if (n > 12) exit }
+            { if (NF) { printf "%s", hold; print; hold = "" } else { hold = hold $0 "\n" } }
+          ' <<< "${CHANGELOG_SECTION:-}")"
           if [ "$section_lines" -gt 12 ]; then
             excerpt="${excerpt}"$'\n'"…"
           fi
           excerpt_inline="$(printf '%s' "$excerpt" | tr '\n' ' ')"
 
-          echo "::notice title=Release contents::$(escape_wf "${version} (${tag:-no tag}) | ${PACKAGE_NAME} | ${PACKAGE_FILE} | ${TARGET_REPO} | ${PUBLISH_TARGET} | files: ${files_inline:-none}${dry_run_marker}")"
+          echo "::notice title=Release contents::$(escape_wf "${version} (${tag:-no tag}) | ${PACKAGE_NAME} | ${PACKAGE_FILE} | ${TARGET_REPO} | ${PUBLISH_TARGET} | dist tag: ${DIST_TAG:-latest} | uploaded files: ${files_inline:-none}${dry_run_marker}")"
           if [ -n "$excerpt_inline" ]; then
             echo "::notice title=Release notes::$(escape_wf "$excerpt_inline")"
           fi
@@ -327,6 +335,7 @@ jobs:
             echo "| Package file | \`${PACKAGE_FILE}\` |"
             echo "| Target repo | \`${TARGET_REPO}\` |"
             echo "| Publish target | \`${PUBLISH_TARGET}\` |"
+            echo "| Dist tag | \`${DIST_TAG:-latest}\` |"
             echo "| Approval | \`${approval}\` |"
             echo "| Dry run | \`${dry_run_label}\` |"
             echo "| Release commit | \`${commit}\` |"
@@ -340,7 +349,11 @@ jobs:
             if [ -n "$excerpt" ]; then
               echo "#### What is in this release"
               echo ""
+              # Render the changelog literally: a heading, table, link or HTML
+              # line from it must not restructure this summary.
+              echo '`````text'
               printf '%s\n' "$excerpt"
+              echo '`````'
               echo ""
             fi
             echo "[Full CHANGELOG.md at ${commit:0:12}](${changelog_url})"
