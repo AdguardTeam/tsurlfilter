@@ -1,13 +1,19 @@
 /**
- * @file Unit tests for `scripts/ci/affected-classifier.mjs`.
+ * @file Tests for `scripts/ci/affected-classifier.mjs` and the CLI entry that
+ * drives it.
  *
- * The classifier is pure: these tests feed synthetic changed-file lists and
- * never call git, the network or GitHub Actions. The package index is built
- * from the real workspace, so the tests also guard the workspace graph used by
- * CI.
+ * The unit tests feed the pure classifier synthetic changed-file lists and
+ * never call git, the network or GitHub Actions; the package index is built
+ * from the real workspace, so they also guard the workspace graph used by CI.
+ * The end-to-end test at the bottom spawns the real CLI in a throwaway git
+ * repository to pin the `git diff` invocation itself (rename handling).
  */
 
+import { execFileSync, spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -30,7 +36,7 @@ const allTargets = targets.map(({ target }) => target);
  * @returns {{ include: Array<{ target: string }>, rootAffected: boolean, affectedTargets: string[] }}
  * Classifier output.
  */
-const classify = (changed) => classifyChangedFiles({ changed, dirByName });
+const classify = (changed) => classifyChangedFiles({ changed, dirByName, rootDir: repoRoot });
 
 test('benign root CHANGELOG.md does not force the matrix', () => {
     const { include, rootAffected } = classify(['CHANGELOG.md']);
@@ -164,4 +170,69 @@ test('examples are watched through their API dependencies', () => {
     assert.ok(affectedTargets.includes('logger'));
     assert.ok(affectedTargets.includes('examples'));
     assert.equal(affectedTargets.includes('css-tokenizer'), false);
+});
+
+test('a real git rename out of a package keeps the package affected', () => {
+    // The pure-classifier test above feeds both rename paths by hand, so it
+    // cannot catch a deleted `--no-renames` flag: plain `git diff --name-only`
+    // reports only the destination of a rename, which is a benign root path,
+    // and the source package would silently drop out of the matrix. This test
+    // drives the real CLI over a real rename so the flag stays pinned.
+    const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'affected-classifier-e2e-'));
+    const git = (...args) => execFileSync('git', args, { cwd: fixture, encoding: 'utf8' });
+
+    try {
+        // Fixture workspace: one package.json per target (the CLI's drift
+        // assertions require every target's npm name to resolve) and one per
+        // watched example. Names derive from the classifier module itself, so
+        // the fixture cannot drift from the target list.
+        for (const { target, npm } of targets) {
+            if (!npm) continue;
+            fs.mkdirSync(path.join(fixture, 'packages', target), { recursive: true });
+            fs.writeFileSync(path.join(fixture, 'packages', target, 'package.json'), JSON.stringify({ name: npm }));
+        }
+        for (const watched of examplesWatched) {
+            // Watched names usually resolve to the top-level packages already
+            // created from the targets list; create a standalone example only
+            // when a watched name is not covered there.
+            if (targets.some(({ npm }) => npm === watched)) continue;
+            fs.mkdirSync(path.join(fixture, 'packages', 'examples', watched.replace(/^@adguard\//, '')), { recursive: true });
+            fs.writeFileSync(path.join(fixture, 'packages', 'examples', watched.replace(/^@adguard\//, ''), 'package.json'), JSON.stringify({ name: watched }));
+        }
+        fs.writeFileSync(path.join(fixture, 'packages', 'agtree', 'notes.md'), 'moved later\n');
+        git('init', '--initial-branch=master');
+        git('config', 'user.email', 'ci@example.com');
+        git('config', 'user.name', 'CI');
+        git('add', '.');
+        git('commit', '-m', 'fixture');
+
+        // A clone gives the CLI the origin/<BASE_REF> the pull_request diff
+        // reads against.
+        const clone = path.join(fixture, 'clone');
+        execFileSync('git', ['clone', '--quiet', fixture, clone]);
+        fs.mkdirSync(path.join(clone, 'docs'));
+        execFileSync('git', ['mv', 'packages/agtree/notes.md', 'docs/moved.md'], { cwd: clone });
+        execFileSync('git', ['commit', '-am', 'rename out of a package'], { cwd: clone });
+
+        const outputFile = path.join(fixture, 'github-output.txt');
+        const run = spawnSync(process.execPath, [path.join(repoRoot, 'scripts', 'ci', 'compute-affected-packages.mjs')], {
+            cwd: clone,
+            encoding: 'utf8',
+            env: { ...process.env, EVENT_NAME: 'pull_request', BASE_REF: 'master', GITHUB_OUTPUT: outputFile },
+        });
+
+        assert.equal(run.status, 0, `CLI failed: ${run.stderr}`);
+        const outputs = Object.fromEntries(fs.readFileSync(outputFile, 'utf8')
+            .split('\n')
+            .filter(Boolean)
+            .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]));
+        const { include } = JSON.parse(outputs.matrix.replace(/^matrix=/, ''));
+
+        // Without --no-renames git reports only docs/moved.md, the matrix
+        // comes back empty and this assertion fails.
+        assert.deepEqual(include, [{ target: 'agtree' }]);
+        assert.equal(outputs['root-affected'], 'false');
+    } finally {
+        fs.rmSync(fixture, { recursive: true, force: true });
+    }
 });

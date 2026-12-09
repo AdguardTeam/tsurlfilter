@@ -69,7 +69,11 @@ for (const watched of examplesWatched) {
     }
 }
 
-const { include, rootAffected, affectedTargets } = classifyChangedFiles({ changed, dirByName });
+const { include, rootAffected, affectedTargets } = classifyChangedFiles({
+    changed,
+    dirByName,
+    rootDir: process.cwd(),
+});
 
 console.log(`Changed files: ${changed === null ? '(push to master — all)' : changed.length}`);
 console.log(`Affected targets: ${affectedTargets.join(', ') || '(none)'}`);

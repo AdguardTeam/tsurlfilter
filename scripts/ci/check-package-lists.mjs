@@ -52,7 +52,7 @@ const affectedTargets = [...affectedClassifier.matchAll(/\{\s*target:\s*'([a-z0-
 if (affectedTargets.length === 0) {
     fail('No { target, npm } entries matched in scripts/ci/affected-classifier.mjs — the drift-guard regex is stale.');
 }
-assertSameSet('compute-affected-packages targets', affectedTargets);
+assertSameSet('affected-classifier targets', affectedTargets);
 
 // 3. prepare-release.yml / publish-release.yml workflow_dispatch `choice`
 //    options must match. Both files are formatted identically with 10-space
