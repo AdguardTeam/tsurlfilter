@@ -87,7 +87,14 @@ if [[ "$(wc -l < "${TEMP_DIR}/publish.log")" -ne 2 ]]; then
     echo "FAIL happy path: expected 2 npm publish calls, got $(wc -l < "${TEMP_DIR}/publish.log")" >&2
     exit 1
 fi
-echo 'PASS happy path call count'
+# The argument form is pinned: a bare relative path (artifacts/x.tgz) is parsed
+# by npm as a GitHub user/repo spec and `publishes` nothing (run 48299351275),
+# so every call must receive a ./ path argument.
+if ! grep -q '^publish \./' "${TEMP_DIR}/publish.log"; then
+    echo "FAIL happy path: npm publish must receive a ./ path argument, got: $(head -1 "${TEMP_DIR}/publish.log")" >&2
+    exit 1
+fi
+echo 'PASS happy path call count and ./ argument form'
 
 # 2. Wrong tarball count: an extra file must fail before any publish.
 ARTIFACTS="${TEMP_DIR}/extra"
@@ -120,11 +127,17 @@ printf '{"name":"@adguard/agtree","version":"1.2.3-dev.pr7.41"}\n' > "${STAGE}/p
 tar -czf "${ARTIFACTS}/agtree.tgz" -C "${STAGE}" package
 run_case 'wrong suffix' 1 'does not end with' "${ARTIFACTS}"
 
-# 6. A 409 is a skip, not a failure: the run publishes nothing else after it
-# (fail fast), but exits 0.
+# 6. A 409 is a skip, not a failure: the loop continues with the next tarball
+# and the script exits 0 — an entry AK already has must not block the rest.
+: > "${TEMP_DIR}/publish.log"
 ARTIFACTS="${TEMP_DIR}/conflict"
 make_artifacts "${ARTIFACTS}" agtree tswebextension
 run_case '409 skips' 0 'already published on AK' "${ARTIFACTS}" e409
+if [[ "$(wc -l < "${TEMP_DIR}/publish.log")" -ne 2 ]]; then
+    echo "FAIL 409 skips: expected the loop to attempt both tarballs, got $(wc -l < "${TEMP_DIR}/publish.log") publish calls" >&2
+    exit 1
+fi
+echo 'PASS 409 attempts both tarballs'
 
 # 7. Any other publish error fails loudly.
 ARTIFACTS="${TEMP_DIR}/error"

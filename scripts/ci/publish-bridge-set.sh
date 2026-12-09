@@ -71,8 +71,12 @@ for tarball in "${tarballs[@]}"; do
         *) echo "::error::${tarball} version ${PUBLISHED_VERSION} does not end with -dev.${EXPECTED_SUFFIX}"; exit 1 ;;
     esac
     # Auth comes from NODE_AUTH_TOKEN + the .npmrc written by setup-node,
-    # so no explicit --registry here (matches deploy-to-ak-npm.yml).
-    if out="$(npm publish "${tarball}" --access public --tag "${TAG}" 2>&1)"; then
+    # so no explicit --registry here (matches deploy-to-ak-npm.yml). The
+    # "./" prefix is load-bearing: a bare `artifacts/<name>.tgz` is parsed by
+    # npm as a GitHub user/repo spec (run 48299351275 published nothing and
+    # died on `git ls-remote ssh://git@github.com/artifacts/...`), while a
+    # path argument is packed and uploaded.
+    if out="$(npm publish "./${tarball}" --access public --tag "${TAG}" 2>&1)"; then
         echo "Published ${tarball} (${PUBLISHED_NAME}@${PUBLISHED_VERSION}, tag ${TAG})"
     elif grep -qE '\bE409\b|409 Conflict|already exists' <<<"${out}"; then
         echo "::warning::${tarball}: already published on AK — same run already built, skipping"
