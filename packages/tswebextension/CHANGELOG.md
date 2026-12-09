@@ -67,10 +67,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   domain condition, and a `$denyallow` value with a wildcard, e.g.
   `$denyallow=example.*`, is now a conversion error instead of a wildcard
   expansion (via [@adguard/dnr-converter]).
-- In MV3, a permitted `$to` list that keeps no domain DNR can represent, e.g.
-  `$to=foo*` or `$to=/foo/`, is now a conversion error instead of a rule that
-  applies to every request. A negated `$to` entry and a bare `*` keep their
-  meaning (via [@adguard/dnr-converter]).
+- In MV3, a `$to` value that DNR cannot represent no longer changes which
+  requests the rule matches: `$to=/foo/`, `$to=foo*`, `$to=~/foo/` and
+  `$to=example.com|/foo/` are now conversion errors. A permitted bare `*`
+  still means "no restriction". A negated bare `*` is still dropped, so
+  such a rule can apply where MV2 does not (via [@adguard/dnr-converter]).
+- In MV3, a negated `$to` list now overrides the permitted one, as in MV2:
+  `$to=example.com|~evil.com` applies to every domain except `evil.com`
+  instead of only `example.com` (via [@adguard/dnr-converter]).
 - In MV3, a `$domain`, `$to` or `$denyallow` value with an invalid regexp,
   e.g. `$domain=~/a\/` or `$domain=~/a[/`, is now a conversion error instead
   of producing a rule with a wrong domain condition, e.g. one that applies on
@@ -82,10 +86,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `history.replaceState()` are now resolved against the base URI from
   before the navigation, so `$removeparam` rules remove tracking
   parameters synchronously instead of leaving them in the address bar.
+- A document-wide allowlist, e.g. `@@||example.org^$document`, now also stops
+  the `$removeparam` rules it outranks, so tracking parameters stay in the URL
+  of an allowlisted page instead of being removed (via
+  [@adguard/tsurlfilter]). A `$removeparam` rule with `$important` still
+  applies.
 - Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
   value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
   (via [@adguard/tsurlfilter]).
+- In MV2, a document-wide allowlist, e.g. `@@||example.org^$document`, now also
+  keeps the `$removeheader` rules it outranks from removing headers for
+  requests on the allowlisted page (via [@adguard/tsurlfilter]). A
+  `$removeheader` rule with `$important` still applies.
 - CSS hit statistics no longer change the selected value of a `<select>` when a
   page rebuilds its options [AdguardBrowserExtension#3684].
 
