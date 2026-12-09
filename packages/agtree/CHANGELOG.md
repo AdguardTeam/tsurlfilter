@@ -117,19 +117,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Removed
 
-- `RuleParser` and `defaultParserOptions` are no longer exported from the
-  `@adguard/agtree/parser` subpath. Import them from the new
-  `@adguard/agtree/compat` subpath instead; the package root still re-exports
-  them, marked `@deprecated`, until `@adguard/scriptlets` ships a v5 build.
-  `./parser` is the light structural layer again: it no longer pulls the AST
-  builders, the node barrel and the walker into the module graph.
-
 ### Fixed
 
-- ABP snippet fallback and selector-list capacity handling now use dedicated
-  `AdblockSyntaxError` subclasses instead of comparing error messages. Their
-  messages and ranges are unchanged, and unrelated syntax errors still
-  propagate.
 - `findLast()` accepts an ordinary boolean predicate again, like `find()` and
   `findAll()`, while retaining type-guard narrowing.
 - A pathologically nested preprocessor expression, e.g. `!#if` with 5,000
@@ -534,6 +523,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Parsing a `!+ PLATFORM(...)` hint no longer keeps the filter list alive: a
   module-level tokenizer held the list it was last given for the lifetime of
   the process, even after the pipeline was reset or dropped.
+- HTML filtering conversion no longer keeps the last raw body it parsed alive:
+  the shared converters reset their parser once the body is extracted, so a
+  process that converts many lists does not retain the largest body and the
+  token buffers grown for it.
 
 ### Security
 

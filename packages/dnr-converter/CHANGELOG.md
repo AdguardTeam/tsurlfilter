@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Rule.createFromText()` accepts `RuleParseOptions`, also exported from the
+  package root. Its `skipDomainValueValidation` option skips the domain-value
+  checks for a rule that is read back from a serialized ruleset and only
+  matched against `$badfilter` rules, not converted again.
+
 ### Changed
 
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
@@ -21,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A ruleset built by an older converter still loads: a serialized `$badfilter`
+  rule whose `$domain` or `$denyallow` value the current parser rejects is
+  skipped with a warning instead of failing the whole ruleset.
 - `RulesScanner` resets its shared filter list pipeline after each scanned
   filter. Before, it kept the text of the last filter and the buffers grown
   for its largest rule alive, which defeated `IFilter.unloadContent()`.

@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In MV3, a ruleset built by an older converter keeps loading: a serialized
+  `$badfilter` rule whose domain value the current parser rejects is skipped
+  with a warning instead of disabling the whole ruleset (via
+  [@adguard/dnr-converter]).
 - `$domain` and `$denyallow` values whose unclosed regexp literal is
   followed by another list item are now rejected by the domain list parser
   with `Unclosed regexp literal, no closing delimiter found`, e.g.
