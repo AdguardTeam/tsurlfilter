@@ -57,9 +57,11 @@ const server = http.createServer((req, res) => {
     if (line === 'bodydrop') {
         // 200 + headers, then the socket dies mid-body: the fetch itself
         // succeeds but response.json() rejects — the body-read retry path.
+        // Destroy inside the write callback: destroying in the same tick
+        // drops the queued headers, fetch itself rejects, and the case would
+        // silently exercise the fetch retry instead of the body read.
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.write('{"state":"op');
-        res.socket.destroy();
+        res.write('{"state":"op', () => res.socket.destroy());
         return;
     }
     const code = Number(line.replace('status ', ''));
