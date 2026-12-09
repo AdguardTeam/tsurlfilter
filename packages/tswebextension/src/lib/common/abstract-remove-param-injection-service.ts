@@ -83,7 +83,8 @@ interface RemoveParamInjection {
     secret: string;
     /**
      * Serialized descriptors applied by the latest injection or update.
-     * Used to skip an update when the resolved list did not change.
+     * Used to skip an update when the resolved list did not change and the URL
+     * has no effective cleanup rule.
      */
     descriptorsSignature?: string;
 }
@@ -238,7 +239,7 @@ export abstract class AbstractRemoveParamInjectionService {
             url,
         );
 
-        this.logEffectiveRules(tabId, url, result.data.rules);
+        this.logEffectiveRules(tabId, url, this.getEffectiveRules(url, result.data.rules));
     }
 
     /**
@@ -317,8 +318,15 @@ export abstract class AbstractRemoveParamInjectionService {
         // synchronous pass in the page, a path-scoped rule needs the full list
         // to be re-applied after the background re-match, and its parameter is
         // still present in the URL, so `pendingCleanup` covers that case.
-        const pendingCleanup = result.status === ResolveDescriptorsStatus.Match
-            && filterEffectiveRemoveParamRules(url, result.data.rules).length > 0;
+        //
+        // The effective rules are computed once and reused for logging. A URL
+        // the engine cannot parse is treated as pending cleanup, so an
+        // unparseable URL never drops the update.
+        const effectiveRules = result.status === ResolveDescriptorsStatus.Match
+            ? this.getEffectiveRules(url, result.data.rules)
+            : [];
+
+        const pendingCleanup = effectiveRules === null || effectiveRules.length > 0;
 
         if (descriptorsSignature !== injection.descriptorsSignature || pendingCleanup) {
             this.executeUpdate(
@@ -332,8 +340,26 @@ export abstract class AbstractRemoveParamInjectionService {
             injection.descriptorsSignature = descriptorsSignature;
         }
 
-        if (result.status === ResolveDescriptorsStatus.Match) {
-            this.logEffectiveRules(tabId, url, result.data.rules);
+        this.logEffectiveRules(tabId, url, effectiveRules);
+    }
+
+    /**
+     * Filters rules to those that actually modify the URL.
+     *
+     * @param url Request URL.
+     * @param rules Rules returned by descriptor resolution.
+     *
+     * @returns Effective rules, or null when the engine cannot parse the URL.
+     */
+    // eslint-disable-next-line class-methods-use-this
+    private getEffectiveRules(url: string, rules: NetworkRule[]): NetworkRule[] | null {
+        try {
+            return filterEffectiveRemoveParamRules(url, rules);
+        } catch {
+            // A raw `%` in a query value makes the engine's
+            // `decodeURIComponent` throw. The caller treats null as pending
+            // cleanup instead of dropping the update.
+            return null;
         }
     }
 
@@ -374,21 +400,23 @@ export abstract class AbstractRemoveParamInjectionService {
     }
 
     /**
-     * Filters rules to those that actually modify the URL and logs them.
+     * Logs rules that actually modify the URL.
      *
      * @param tabId Tab identifier.
      * @param url Request URL.
-     * @param rules Rules returned by descriptor resolution.
+     * @param effectiveRules Effective rules, or null when they cannot be
+     * computed.
      */
     private logEffectiveRules(
         tabId: number,
         url: string,
-        rules: NetworkRule[],
+        effectiveRules: NetworkRule[] | null,
     ): void {
-        const effectiveRules = filterEffectiveRemoveParamRules(url, rules);
-        if (effectiveRules.length > 0) {
-            this.logAppliedRules(tabId, url, effectiveRules);
+        if (!effectiveRules || effectiveRules.length === 0) {
+            return;
         }
+
+        this.logAppliedRules(tabId, url, effectiveRules);
     }
 
     /**

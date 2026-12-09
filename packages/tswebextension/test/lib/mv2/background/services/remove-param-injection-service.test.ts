@@ -292,10 +292,10 @@ describe('RemoveParamInjectionService (MV2)', () => {
 
             // The complete descriptor list is embedded in the serialized patch.
             expect(code).toContain('utm_source');
-            // No nonce, no secret and no `window[...]` updater call reach the page.
-            expect(code).not.toContain(tracked.nonce);
-            expect(code).not.toContain(tracked.secret);
-            expect(code).not.toContain('window[');
+            // The inherited token slots stay `undefined`, so no token reaches
+            // the page. The serialized patch source itself is asserted in the
+            // main-world suite, where the real function is loaded.
+            expect(code).toContain('undefined, undefined');
         });
     });
 
@@ -361,7 +361,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
             // the unused nonce and secret placeholders.
             const code = getLastInjectedCode();
             expect(code).toContain(String.raw`\"https://example.com/spa-page\");`);
-            expect(code).not.toContain('window[');
+            expect(code).toContain('undefined, undefined');
         });
 
         it('skips non-main-frame history updates', () => {
@@ -404,10 +404,7 @@ describe('RemoveParamInjectionService (MV2)', () => {
 
             // The update path carries the new descriptors in a full patch.
             expect(code).toContain('new_param');
-            // No nonce, no secret and no `window[...]` updater call reach the page.
-            expect(code).not.toContain('existing-nonce');
-            expect(code).not.toContain('existing-secret');
-            expect(code).not.toContain('window[');
+            expect(code).toContain('undefined, undefined');
         });
 
         it('skips a re-injection when the descriptor list did not change', () => {
@@ -508,6 +505,53 @@ describe('RemoveParamInjectionService (MV2)', () => {
             vi.mocked(browser.tabs.executeScript).mockClear();
             (service as any).onUrlUpdated(1, MAIN_FRAME_ID, 'https://example.com/page');
             expect(browser.tabs.executeScript).not.toHaveBeenCalled();
+        });
+
+        it('re-injects when the engine cannot parse a raw percent in the URL', () => {
+            const descriptors = [{
+                value: 'utm_source',
+                isAllowlist: false,
+                isImportant: false,
+                isPathIndependent: true,
+                filterId: 1,
+                ruleIndex: 0,
+                ruleText: '||example.com^$removeparam=utm_source',
+            }];
+            const rules = [createRemoveParamRule('utm_source')];
+
+            mockTabsApi.getTabContext.mockReturnValue({
+                info: { url: 'https://example.com/' },
+                mainFrameRule: null,
+            });
+            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
+                descriptors,
+                rules: rules as any,
+            });
+
+            service.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+            expect(browser.tabs.executeScript).toHaveBeenCalledTimes(1);
+            vi.mocked(browser.tabs.executeScript).mockClear();
+
+            // Precondition: the engine throws on this URL, so the update can
+            // only survive through the caught-error path.
+            expect(() => new RemoveParamModifier('utm_source').removeParameters(
+                'https://example.com/page?q=100%&utm_source=track',
+            )).toThrow();
+
+            // A raw `%` makes the engine's `decodeURIComponent` throw. The
+            // background cannot prove the URL is clean, so it must still send
+            // the update instead of dropping it.
+            expect(() => (service as any).onUrlUpdated(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/page?q=100%&utm_source=track',
+            )).not.toThrow();
+
+            expect(browser.tabs.executeScript).toHaveBeenCalledTimes(1);
         });
 
         it('clears the in-page descriptor list when no rule matches anymore', () => {
