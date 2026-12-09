@@ -321,6 +321,7 @@ jobs:
       artifact_name: npm-package-${{ inputs.package }}
       prerelease: ${{ needs.parse.outputs.prerelease == 'true' }}
     # `contents: write` — create the release
+    # `id-token: write` — create-gh-release.yml declares it for the Octopass OIDC token
     permissions:
       contents: write
       id-token: write

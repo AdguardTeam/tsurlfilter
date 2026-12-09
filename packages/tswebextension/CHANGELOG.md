@@ -53,6 +53,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 - Updated [@adguard/assistant] to `v4.4.17`.
+- The filtering log no longer records CSS hits for elements that a page adds
+  and removes while loading, e.g. anti-adblock baits created by a script in
+  `<head>`.
+- The filtering log no longer records CSS hits for form controls that a page
+  adds and removes, at any moment, because putting one back into the page
+  changes the page state.
 
 ### Deprecated
 
@@ -210,10 +216,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   domain condition, and a `$denyallow` value with a wildcard, e.g.
   `$denyallow=example.*`, is now a conversion error instead of a wildcard
   expansion (via [@adguard/dnr-converter]).
-- In MV3, a permitted `$to` list that keeps no domain DNR can represent, e.g.
-  `$to=foo*` or `$to=/foo/`, is now a conversion error instead of a rule that
-  applies to every request. A negated `$to` entry and a bare `*` keep their
-  meaning (via [@adguard/dnr-converter]).
+- In MV3, a `$to` value that DNR cannot represent no longer changes which
+  requests the rule matches: `$to=/foo/`, `$to=foo*`, `$to=~/foo/` and
+  `$to=example.com|/foo/` are now conversion errors. A permitted bare `*`
+  still means "no restriction". A negated bare `*` is still dropped, so
+  such a rule can apply where MV2 does not (via [@adguard/dnr-converter]).
+- In MV3, a negated `$to` list now overrides the permitted one, as in MV2:
+  `$to=example.com|~evil.com` applies to every domain except `evil.com`
+  instead of only `example.com` (via [@adguard/dnr-converter]).
 - In MV3, a `$domain`, `$to` or `$denyallow` value with an invalid regexp,
   e.g. `$domain=~/a\/` or `$domain=~/a[/`, is now a conversion error instead
   of producing a rule with a wrong domain condition, e.g. one that applies on
@@ -249,6 +259,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cosmetic exceptions such as `@@||example.com^$generichide` no longer cancel
   blocking, `$redirect` and `$popup` rules for the same request (via
   [@adguard/tsurlfilter]).
+- A document-wide allowlist, e.g. `@@||example.org^$document`, now also stops
+  the `$removeparam` rules it outranks, so tracking parameters stay in the URL
+  of an allowlisted page instead of being removed (via
+  [@adguard/tsurlfilter]). A `$removeparam` rule with `$important` still
+  applies.
 - Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
   value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
@@ -256,8 +271,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed cosmetic rules not being applied in MV3 when the browser does not send
   navigation events, e.g. in the Edge for Game Bar widget
   [AdguardBrowserExtension#3623].
+- In MV2, a document-wide allowlist, e.g. `@@||example.org^$document`, now also
+  keeps the `$removeheader` rules it outranks from removing headers for
+  requests on the allowlisted page (via [@adguard/tsurlfilter]). A
+  `$removeheader` rule with `$important` still applies.
+- CSS hit statistics no longer change the selected value of a `<select>` when a
+  page rebuilds its options [AdguardBrowserExtension#3684].
 
 ### Security
+
+[AdguardBrowserExtension#3684]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684
 
 [tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 [AdguardBrowserExtension#3623]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3623

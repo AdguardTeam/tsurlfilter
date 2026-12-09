@@ -436,7 +436,17 @@ describe('NetworkRule constructor', () => {
 
         expect(() => {
             createNetworkRule('||baddomain.com^$to=example.org|', 0);
-        }).toThrow(new SyntaxError('Empty domain specified in "example.org|"'));
+        }).toThrow('Value list cannot end with a separator');
+    });
+
+    it('throws error if $to modifier contains an invalid regexp', () => {
+        expect(() => {
+            createNetworkRule('||example.org^$to=/(/', 0);
+        }).toThrow('Invalid regular expression as domain pattern');
+
+        expect(() => {
+            createNetworkRule(String.raw`||example.org^$to=/a\/`, 0);
+        }).toThrow('Invalid regular expression as domain pattern');
     });
 
     it('throws error if $permissions modifier value is invalid', () => {
@@ -483,7 +493,7 @@ describe('NetworkRule constructor', () => {
 
         expect(() => {
             createNetworkRule('|*/ads^$to=evil.com|', 0);
-        }).toThrow(new SyntaxError('Empty domain specified in "evil.com|"'));
+        }).toThrow('Value list cannot end with a separator');
     });
 
     it('checks removeparam modifier compatibility', () => {
@@ -1843,6 +1853,49 @@ describe('NetworkRule.match', () => {
 
         request = new Request('https://sub.two.evil.com/ads', 'https://example.org/', RequestType.Script);
         expect(rule.match(request)).toBeTruthy();
+    });
+
+    it('applies regexp $to values with their case and escaped alternation intact', () => {
+        let rule = createNetworkRule(String.raw`/ads^$to=/foo\D\.bar/`, 0);
+
+        expect(rule.getPermittedToDomains()).toEqual([String.raw`/foo\D\.bar/`]);
+
+        let request = new Request('https://foox.bar/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://foo1.bar/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+
+        rule = createNetworkRule(String.raw`/ads^$to=/a\.(com\|org)/`, 0);
+
+        expect(rule.getPermittedToDomains()).toEqual([String.raw`/a\.(com|org)/`]);
+
+        request = new Request('https://a.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://a.org/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://b.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
+    });
+
+    it('accepts any wildcard position in $to', () => {
+        expect(createNetworkRule('/ads^$to=*.example.com', 0).getPermittedToDomains())
+            .toEqual(['*.example.com']);
+        expect(createNetworkRule('/ads^$to=foo*', 0).getPermittedToDomains()).toEqual(['foo*']);
+        expect(createNetworkRule('/ads^$to=*', 0).getPermittedToDomains()).toEqual(['*']);
+        expect(createNetworkRule('/ads^$to=~*', 0).getRestrictedToDomains()).toEqual(['*']);
+    });
+
+    it('lets a restricted $to list override a permitted list', () => {
+        const rule = createNetworkRule('/ads^$to=example.com|~evil.com', 0);
+
+        let request = new Request('https://good.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeTruthy();
+
+        request = new Request('https://evil.com/ads', 'https://example.org/', RequestType.Script);
+        expect(rule.match(request)).toBeFalsy();
     });
 
     it('work with regexp patterns that contain special character classes', () => {

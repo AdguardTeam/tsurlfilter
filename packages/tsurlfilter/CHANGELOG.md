@@ -52,6 +52,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   matches `https://evil.org//example.com/`. The `*.` form is anchored the same way,
   so `*.example.*` and the MV3 `*.` twin of `*example.com` keep their host boundary
   too.
+- `$to` regexp values now match as written: an escaped `|` stays inside the
+  regexp and its case is kept, e.g. `$to=/foo\D\.bar/` or
+  `$to=/a\.(com\|org)/`. Invalid ones, e.g. `$to=/(/` or
+  `$to=~/a\/|example.org`, are now rejected.
 - HTML filtering and CSS injection rules that contain a right parenthesis
   or the other quote character inside a single-quoted `:xpath()` literal now
   load and convert, e.g. `##^div:xpath(//div[contains(text(),')')])` and
@@ -123,10 +127,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MatchingResult` and `CosmeticResult`, and the originals and conversion
   errors of a `FilterList` no longer keep the whole filter list text in
   memory.
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now
+  disables the `$removeparam` rules it outranks, so the page URL is no longer
+  cleaned when the user allowlists the site. A `$removeparam` rule with
+  `$important` still applies.
 - Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
   value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
   (via [@adguard/agtree]).
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
+  disables the `$removeheader` rules it outranks, so headers stay in place on
+  the allowlisted page. A `$removeheader` rule with `$important` still
+  applies.
 
 ### Security
 
