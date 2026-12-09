@@ -25,15 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   domain condition, and a `$denyallow` value with a wildcard, e.g.
   `$denyallow=example.*`, is now a conversion error instead of a wildcard
   expansion (via `@adguard/dnr-converter`).
-- A `$to` value that DNR cannot represent no longer disappears silently:
-  `$to=/foo/`, `$to=foo*`, `$to=~/foo/` and `$to=example.com|/foo/` are now
-  conversion errors instead of a rule with a wrong domain condition. A
-  permitted bare `*` keeps its meaning. A negated bare `*` is still dropped,
-  so such a rule can apply where MV2 does not (via
-  `@adguard/dnr-converter`).
-- A negated `$to` list now overrides the permitted one in the converted rule,
-  as in MV2: `$to=example.com|~evil.com` applies to every domain except
-  `evil.com` instead of only `example.com` (via `@adguard/dnr-converter`).
+- A `$to` value that DNR cannot represent no longer changes which requests
+  the rule matches: `$to=/foo/`, `$to=foo*`, `$to=~/foo/` and
+  `$to=example.com|/foo/` are now conversion errors. A permitted bare `*`
+  still means "no restriction". A negated bare `*` is still dropped, so
+  such a rule can apply where MV2 does not (via `@adguard/dnr-converter`).
+- A negated `$to` list now overrides the permitted one, as in MV2:
+  `$to=example.com|~evil.com` applies to every domain except `evil.com`
+  instead of only `example.com` (via `@adguard/dnr-converter`).
 - Rules with an unclosed regexp literal that is followed by another list
   item in a `$domain`, `$denyallow` or `$to` value are now rejected during
   conversion instead of producing an invalid DNR domain (via

@@ -1230,9 +1230,13 @@ export class RegularRuleConverter {
         }
 
         /**
-         * A permitted `$to` also sets `requestDomains`, and the additional
-         * rule would replace them with the `$domain` domains. `$denyallow`
-         * and a negated `$to` only add `excludedRequestDomains`, which the
+         * A permitted `$to` list normally sets `requestDomains`, and the
+         * additional rule would replace them with the `$domain` domains, so
+         * the skip keeps the `$to` restriction. The check reads the source
+         * `$to` list, so it also skips when a negated `$to` list or a
+         * permitted bare `*` leaves `requestDomains` unset. The additional
+         * rule is not built in that case; see AG-63560. `$denyallow` and a
+         * negated `$to` only add `excludedRequestDomains`, which the
          * additional rule merges.
          */
         if ((rule.permittedToDomains?.length ?? 0) > 0 && permittedDomains.length > 0) {
@@ -1287,7 +1291,7 @@ export class RegularRuleConverter {
      * Verifies whether the converted {@link DeclarativeRule}:
      * - has non-empty resource types,
      * - has non-empty initiator domains if the original rule has permitted domains,
-     * - does not drop a `$to` regexp that DNR cannot represent and that
+     * - does not drop a `$to` domain that DNR cannot represent and that
      *   restricts the rule,
      * - has non-empty request domains if the original rule has permitted `$to`
      *   domains that DNR cannot represent and the condition has no excluded
@@ -1357,10 +1361,10 @@ export class RegularRuleConverter {
             }
         }
 
-        // A `$to` regexp that DNR cannot represent must not disappear from the
-        // converted rule: a lost permitted regexp narrows the rule, and a lost
-        // restricted regexp widens it. A negated `$to` list overrides the
-        // permitted one in MV2, so a lost permitted regexp is harmless while a
+        // A `$to` value that DNR cannot represent must not disappear from the
+        // converted rule: a lost permitted value narrows the rule, and a lost
+        // restricted value widens it. A negated `$to` list overrides the
+        // permitted one in MV2, so a lost permitted value is harmless while a
         // negated list is present.
         const permittedHasBareWildcard = permittedToDomains?.includes(MASK_ANY_CHARACTER) ?? false;
         const hasLostPermittedToDomains = !permittedHasBareWildcard

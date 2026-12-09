@@ -20,13 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `$to` values that contain a regular expression now match as written:
-  escaped pipes stay inside the expression, and the expression keeps its
-  case, e.g. `$to=/foo\D\.bar/` and `$to=/a\.(com\|org)/`. A value that is
-  not a valid regular expression, e.g. `$to=/(/` or `$to=/a\/`, is now
-  rejected with an error instead of producing a rule that never matches or
-  applies everywhere. A `$to` list that ends with a separator now reports
-  `Value list cannot end with a separator`.
+- `$to` regexp values now match as written: an escaped `|` stays inside the
+  regexp and its case is kept, e.g. `$to=/foo\D\.bar/` or
+  `$to=/a\.(com\|org)/`. Invalid ones, e.g. `$to=/(/` or
+  `$to=~/a\/|example.org`, are now rejected.
 - HTML filtering and CSS injection rules that contain a right parenthesis
   or the other quote character inside a single-quoted `:xpath()` literal now
   load and convert, e.g. `##^div:xpath(//div[contains(text(),')')])` and
@@ -47,15 +44,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `https://example.com/?q=/a\/`, not a page path. `/` still matches every
   path as a plain pattern, while `[$path=//]` used to match every path and
   now matches only relative URLs that contain `//`.
-- `$domain`, `$denyallow` and `$to` values whose unclosed regexp literal is
-  followed by another list item, e.g. `$domain=~/a\/|example.org`,
-  `$domain=~/|example.org` or `$to=~/a\/|example.org`, are now rejected by
-  the list parser with `Unclosed regexp literal, no closing delimiter found`
-  (via [@adguard/agtree]). For `$domain` and `$denyallow`, the parser
-  previously kept the rest of the list in one value that could not match a
-  host, so a negated value left an empty restriction and the rule applied on
-  every site. For `$to`, the old parser split the value at every `|` instead
-  of rejecting it.
+- `$domain` and `$denyallow` values whose unclosed regexp literal is
+  followed by another list item, e.g. `$domain=~/a\/|example.org` and
+  `$domain=~/|example.org`, are now rejected by the list parser with
+  `Unclosed regexp literal, no closing delimiter found` (via
+  [@adguard/agtree]). Previously the parser kept the rest of the list in
+  one value that could not match a host, so a negated value left an empty
+  restriction and the rule applied on every site.
   `DomainModifier` now rejects a single trailing `$domain` or `$denyallow`
   value that starts with a slash and is not a regexp literal with
   `Invalid regular expression as domain pattern`. Before, the bare
@@ -86,10 +81,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   chain needs a case-sensitive match. In such a mixed chain, a
   case-insensitive regexp becomes case-sensitive, because the merged regexp has
   a single flag set.
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now
+  disables the `$removeparam` rules it outranks, so the page URL is no longer
+  cleaned when the user allowlists the site. A `$removeparam` rule with
+  `$important` still applies.
 - Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
   value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
   (via [@adguard/agtree]).
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
+  disables the `$removeheader` rules it outranks, so headers stay in place on
+  the allowlisted page. A `$removeheader` rule with `$important` still
+  applies.
 
 ### Security
 
