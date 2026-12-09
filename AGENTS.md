@@ -108,7 +108,8 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   Also runs the `docs` job (verifies the regenerated DNR converter docs,
   gated on the dnr-converter closure) and a `workflows` validation job
   (script/Node syntax checks, package-list drift guard, finalize-changelog
-  regression tests); a push-scoped failure-notify job alerts Slack on broken
+  regression tests, and the shell/Node regression suites under `tests/`);
+  a push-scoped failure-notify job alerts Slack on broken
   master builds.
 - `devex-bridge.yml` — on same-repository PRs touching any of the six packages
   consumed by the browser extension, publishes them to the dedicated internal

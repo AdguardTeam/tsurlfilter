@@ -157,9 +157,11 @@ jobs:
           bash -n scripts/ci/resolve-release-inputs.sh
           bash -n scripts/ci/verify-tarball.sh
           bash -n scripts/ci/check-npm-version.sh
+          bash -n scripts/ci/publish-bridge-set.sh
           bash -n tests/verify-tarball.test.sh
           bash -n tests/check-pr-open.test.sh
           bash -n tests/check-npm-version.test.sh
+          bash -n tests/publish-bridge-set.test.sh
           node --check scripts/ci/check-pr-open.mjs
           node --check .github/actions/finalize-changelog/finalize-changelog.mjs
           node --check scripts/inject-package-versions.mjs
@@ -182,6 +184,9 @@ jobs:
 
       - name: Run check-npm-version regression tests
         run: bash tests/check-npm-version.test.sh
+
+      - name: Run publish-bridge-set regression tests
+        run: bash tests/publish-bridge-set.test.sh
 
       - name: Run verify-bridge-pack-output regression tests
         run: node --test tests/verify-bridge-pack-output.test.mjs

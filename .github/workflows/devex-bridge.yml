@@ -251,6 +251,7 @@ jobs:
       - name: Verify tarball contents
         shell: bash
         run: |
+          set -euo pipefail
           for package_dir in $(node -p "require('./scripts/ci/bridged-packages.json').join(' ')"); do
               expected_version="$(node -p "require('./packages/${package_dir}/package.json').version")"
               bash scripts/ci/verify-tarball.sh \
@@ -268,6 +269,17 @@ jobs:
           # root and the publish/comment jobs can read `artifacts/*.tgz` and
           # `versions/*.json` after downloading into `.`.
           path: build-output/
+          if-no-files-found: error
+          retention-days: 1
+
+      # The comment job only needs the six version records, not the tarballs
+      # (dnr-rulesets alone is ~75 MB): a separate artifact keeps that download
+      # small while `devex-bridge` stays the publish input.
+      - name: Upload packed version records
+        uses: actions/upload-artifact@v7
+        with:
+          name: devex-bridge-versions
+          path: build-output/versions/
           if-no-files-found: error
           retention-days: 1
 
@@ -325,55 +337,19 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.ARTIFACT_KEEPER_API_KEY }}
           TAG: devex
+        # The whole loop is a tested script (tests/publish-bridge-set.test.sh):
+        # it re-verifies the tarball count, the filename→identity mapping and
+        # the embedded manifests before the credential is used, then runs one
+        # npm publish per tarball; a 409 only means this exact version (this
+        # exact run) was already published by a re-run of the same workflow
+        # run — treat that as the build being current rather than a failure.
+        # Real publish errors still fail the job loudly. Fail fast on the
+        # first bad entry: clear attribution beats a partial publish, and the
+        # next push republishes all six under a new run number.
         run: |
           set -euo pipefail
           echo "::add-mask::${NODE_AUTH_TOKEN}"
-          shopt -s nullglob
-          tarballs=(artifacts/*.tgz)
-          expected_count=$(wc -w <<<"${BRIDGED_PACKAGES}" | tr -d ' ')
-          if [ "${#tarballs[@]}" -ne "${expected_count}" ]; then
-            echo "::error::expected ${expected_count} tarballs in the devex-bridge artifact, found ${#tarballs[@]}"
-            exit 1
-          fi
-          for tarball in "${tarballs[@]}"; do
-            # Derive the destination package from the FILENAME (not from the
-            # manifest) and reject anything outside BRIDGED_PACKAGES.
-            dir_name="$(basename "${tarball}" .tgz)"
-            case " ${BRIDGED_PACKAGES} " in
-              *" ${dir_name} "*) ;;
-              *) echo "::error::${tarball}: '${dir_name}' is not a bridged package"; exit 1 ;;
-            esac
-            # Immediate pre-publish trust check: the destination package name is
-            # derived from the PR-built tarball, so the embedded name must match
-            # the expected AK identity and the version must carry this run's
-            # suffix before the credential is used. (The pack job already
-            # verified the set; this is defense-in-depth right before push.)
-            MANIFEST="$(tar -xOf "${tarball}" package/package.json)" || {
-              echo "::error::${tarball}: package/package.json is missing"
-              exit 1
-            }
-            PUBLISHED_NAME="$(node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).name" <<<"${MANIFEST}")"
-            PUBLISHED_VERSION="$(node -p "JSON.parse(require('node:fs').readFileSync(0, 'utf8')).version" <<<"${MANIFEST}")"
-            if [[ "${PUBLISHED_NAME}" != "@adguard/${dir_name}" ]]; then
-              echo "::error::${tarball} package name '${PUBLISHED_NAME}' != '@adguard/${dir_name}' — refusing to publish"
-              exit 1
-            fi
-            case "${PUBLISHED_VERSION}" in
-              *-dev."${VERSION_SUFFIX}") ;;
-              *) echo "::error::${tarball} version ${PUBLISHED_VERSION} does not end with -dev.${VERSION_SUFFIX}"; exit 1 ;;
-            esac
-            # Auth comes from NODE_AUTH_TOKEN + the .npmrc written by setup-node,
-            # so no explicit --registry here (matches deploy-to-ak-npm.yml).
-            if out="$(npm publish "${tarball}" --access public --tag "${TAG}" 2>&1)"; then
-                echo "Published ${tarball} (${PUBLISHED_NAME}@${PUBLISHED_VERSION}, tag ${TAG})"
-            elif grep -qE '\bE409\b|409 Conflict|already exists' <<<"${out}"; then
-                echo "::warning::${tarball}: already published on AK — same run already built, skipping"
-            else
-                echo "::error::npm publish failed for ${tarball} (${PUBLISHED_NAME}@${PUBLISHED_VERSION}):"
-                printf '%s\n' "${out}"
-                exit 1
-            fi
-          done
+          bash scripts/ci/publish-bridge-set.sh artifacts "${VERSION_SUFFIX}" "${TAG}"
 
   comment:
     name: Post usage comment on the source PR
@@ -398,12 +374,12 @@ jobs:
           github-token: ${{ github.token }}
         # A closed PR must not trigger the "Dev builds published" upsert.
 
-      - name: Download packed dev set
+      - name: Download packed version records
         if: steps.pr-open.outputs.open == 'true'
         uses: actions/download-artifact@v8
         with:
-          name: devex-bridge
-          path: .
+          name: devex-bridge-versions
+          path: versions
 
       - name: Emit packed versions map
         id: versions
