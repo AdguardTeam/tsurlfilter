@@ -99,6 +99,10 @@ export class HeaderRemovalRuleConverter extends RuleConverterBase {
                 }
 
                 throw error;
+            } finally {
+                // Release the re-parsed rule text and the token buffers grown
+                // for it; the extracted body is copied into AST values.
+                sharedRuleParser.reset();
             }
         } else {
             body = rule.body as HtmlFilteringRuleBody;

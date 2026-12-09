@@ -525,9 +525,17 @@ export const parseHtmlFilteringBody = (
     // AdGuard HTML filtering rule separator (`example.com$$<body>`), and the
     // `${body.value}` template expression injects the body content.
     const dummyRule = `$$${body.value}`;
-    const rule = htmlBodyParser.parse(dummyRule, {
-        isLocIncluded: options?.isLocIncluded ?? false,
-        parseHtmlFilteringRuleBodies: options?.parseHtmlFilteringRuleBodies ?? true,
-    }) as HtmlFilteringRule;
-    return rule.body as HtmlFilteringRuleBody;
+    try {
+        const rule = htmlBodyParser.parse(dummyRule, {
+            isLocIncluded: options?.isLocIncluded ?? false,
+            parseHtmlFilteringRuleBodies: options?.parseHtmlFilteringRuleBodies ?? true,
+        }) as HtmlFilteringRule;
+        return rule.body as HtmlFilteringRuleBody;
+    } finally {
+        // The shared pipeline would otherwise keep the wrapped rule text and
+        // the token buffers grown for it alive for the lifetime of the process.
+        // The returned AST copies its string values, so it does not reference
+        // the released source.
+        htmlBodyParser.reset();
+    }
 };

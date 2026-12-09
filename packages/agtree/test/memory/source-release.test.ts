@@ -12,8 +12,11 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
+import { parseHtmlFilteringBody } from '../../src/ast-utils/parsing';
+import { HeaderRemovalRuleConverter } from '../../src/converter/cosmetic/header-removal';
 import { RawFilterListConverter } from '../../src/converter/raw-filter-list';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
+import { type AnyRule, NodeType, type Raw } from '../../src/nodes';
 import { createParserContext, initParserContext, resetCtxData } from '../../src/parser/context';
 import { Tokenizer } from '../../src/tokenizer/tokenizer';
 
@@ -117,6 +120,45 @@ describe('Released sources', () => {
         const after = heapUsed();
         // Before the cursor was cleared, its tokenizer retained the selector's
         // backing filter list even though the conversion result was discarded.
+        expect(after - before).toBeLessThan(MAX_RETAINED);
+    });
+
+    test('parseHtmlFilteringBody releases the body source', () => {
+        const makeBody = (): Raw => ({
+            type: NodeType.Raw,
+            // A body-sized string: the body of a rule in a converted list is a
+            // slice that can pin the whole list, and the shared pipeline used
+            // to keep it alive for the lifetime of the process.
+            value: `div[tag-content="${'a'.repeat(LIST_SIZE)}"]`,
+        });
+
+        // Warm up the shared pipeline before taking the baseline.
+        parseHtmlFilteringBody({ type: NodeType.Raw, value: 'div' });
+
+        const before = heapUsed();
+        (() => {
+            parseHtmlFilteringBody(makeBody());
+        })();
+        const after = heapUsed();
+
+        expect(after - before).toBeLessThan(MAX_RETAINED);
+    });
+
+    test('HeaderRemovalRuleConverter releases the raw body it re-parsed', () => {
+        const makeRule = (): AnyRule => new RuleParserPipeline().parse(
+            `example.com##^div[tag-content="${'a'.repeat(LIST_SIZE)}"]`,
+            { parseHtmlFilteringRuleBodies: false },
+        );
+
+        // Warm up the shared converter state before taking the baseline.
+        HeaderRemovalRuleConverter.convertToAdg(new RuleParserPipeline().parse('example.com##^div'));
+
+        const before = heapUsed();
+        (() => {
+            HeaderRemovalRuleConverter.convertToAdg(makeRule());
+        })();
+        const after = heapUsed();
+
         expect(after - before).toBeLessThan(MAX_RETAINED);
     });
 
