@@ -38,10 +38,10 @@ on:
 
 # Cancel superseded runs on the same ref and event (ext-compiler pattern).
 # Grouping by event keeps the nightly separate: pushes still cancel each other,
-# but a push cannot kill the nightly and the nightly cannot kill a push. Known
-# consequence: a manual workflow_dispatch shares the nightly's group and cancels
-# an in-flight nightly run. Publish jobs must never be cancellable — this group
-# applies to CI only.
+# but a push cannot kill the nightly and the nightly cannot kill a push. A
+# manual workflow_dispatch gets its own group too (event_name differs), so it
+# never cancels an in-flight nightly. Publish jobs must never be cancellable —
+# this group applies to CI only.
 concurrency:
   group: ci-ext-tsurlfilter-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true

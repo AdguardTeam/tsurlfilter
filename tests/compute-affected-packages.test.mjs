@@ -195,6 +195,10 @@ test('planner requires a base branch for pull requests', () => {
 });
 
 test('planner diffs master pushes against the previous commit', () => {
+    // Pins the constant: GITHUB_REF carries the literal ref, so a renamed
+    // masterRef must fail here instead of silently degrading to full runs.
+    assert.equal(masterRef, 'refs/heads/master');
+
     const plan = resolveChangedFilesPlan({
         eventName: 'push',
         ref: masterRef,
