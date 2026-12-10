@@ -994,6 +994,17 @@ export class WebRequestApi {
         // TODO: remove when Chromium MV2 is no longer supported.
         canvasInjection.inject(tabId, frameId, details.url);
         WebRequestApi.injectCosmetic(details);
+
+        // A commit starts a new document even when `onBeforeNavigate` was
+        // skipped: `shouldSkipRecalculation()` ignores a same-URL reload
+        // within its threshold, and some browsers do not fire the event at
+        // all (see the Edge Split Screen issue above). Clear the previous
+        // document's injection state, including the failed-injection mark,
+        // before the injection for the committed document.
+        if (frameId === MAIN_FRAME_ID) {
+            removeParamInjectionService.invalidateTab(tabId);
+        }
+
         removeParamInjectionService.injectRemoveParam(details.tabId, details.frameId, details.url)
             .catch((e: unknown) => {
                 logger.error('[tsweb.WebRequestApi.onCommitted]: error after removeparam injection:', e);

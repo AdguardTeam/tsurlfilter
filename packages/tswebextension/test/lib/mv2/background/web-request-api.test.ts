@@ -126,6 +126,7 @@ describe('web request api', () => {
             // @ts-ignore - accessing private method for testing
             WebRequestApi.onCommitted(mockDetails);
 
+            expect(removeParamInjectionService.invalidateTab).toHaveBeenCalledWith(1);
             expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(1, MAIN_FRAME_ID, {
                 documentId: 'new-document-id',
                 extCssAppliedData: undefined,

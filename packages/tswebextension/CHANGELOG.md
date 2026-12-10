@@ -305,6 +305,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   History API patch in MV2 and a rejected `executeScript` call or a patch
   that does not confirm installation in MV3: the filtering log no longer
   shows the rule as applied, and the extension log records the failure.
+- A failed `$removeparam` main-world injection no longer blocks the next
+  document in the same tab when the browser does not report its navigation,
+  for example after a same-URL reload.
 
 ### Security
 
