@@ -21,8 +21,10 @@ topological publish order.
 2. **Test and build** — injects temporary versions into all publishable
    manifests, runs the package's Docker `test-<package>-output` and
    `build-<package>-output` targets, verifies the produced `.tgz`, posts the
-   release-contents annotations and job summary that the environment approval
-   shows, and uploads the `.tgz` as an Actions artifact.
+   release-contents annotations and job summary, and uploads the `.tgz` as an
+   Actions artifact. The reviewer reads them in this job on the run page
+   before approving the environment gate; the approval dialog does not show
+   them.
 3. **Publish** — publishes the `.tgz` to npm with OIDC trusted publishing,
    under the computed dist-tag. With the `publish_target: ak` input the npm
    leg is skipped and the `.tgz` goes to the internal Artifact Keeper npm
