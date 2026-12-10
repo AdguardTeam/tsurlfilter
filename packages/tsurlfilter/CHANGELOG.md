@@ -11,12 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
-  Older Node.js versions are no longer supported.
-
 ### Deprecated
 
 ### Removed
+
+### Fixed
+
+### Security
+
+[Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v7.0.0...HEAD
+
+## [7.0.0] - 2026-12-10
+
+### Changed
+
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
 
 ### Fixed
 
@@ -25,9 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `##^div:has-text(/a[)]b/)` (via [@adguard/agtree]). uBO `:contains()` rules
   such as `##^div:contains(foo)` are no longer reported as a conversion error.
 
-### Security
-
-[Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v6.1.0...HEAD
+[7.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tsurlfilter-v7.0.0
 
 ## [6.1.0] - 2026-11-12
 
