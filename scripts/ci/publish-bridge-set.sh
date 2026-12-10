@@ -72,11 +72,17 @@ for tarball in "${tarballs[@]}"; do
     esac
     # Auth comes from NODE_AUTH_TOKEN + the .npmrc written by setup-node,
     # so no explicit --registry here (matches deploy-to-ak-npm.yml). The
-    # "./" prefix is load-bearing: a bare `artifacts/<name>.tgz` is parsed by
-    # npm as a GitHub user/repo spec (run 48299351275 published nothing and
-    # died on `git ls-remote ssh://git@github.com/artifacts/...`), while a
-    # path argument is packed and uploaded.
-    if out="$(npm publish "./${tarball}" --access public --tag "${TAG}" 2>&1)"; then
+    # "./" prefix is load-bearing for relative paths: a bare
+    # `artifacts/<name>.tgz` is parsed by npm as a GitHub user/repo spec
+    # (run 48299351275 published nothing and died on
+    # `git ls-remote ssh://git@github.com/artifacts/...`), while a path
+    # argument is packed and uploaded. An absolute directory must not get the
+    # prefix — ".//tmp/..." would resolve against the CWD.
+    case "${tarball}" in
+        /*) publish_path="${tarball}" ;;
+        *) publish_path="./${tarball}" ;;
+    esac
+    if out="$(npm publish "${publish_path}" --access public --tag "${TAG}" 2>&1)"; then
         echo "Published ${tarball} (${PUBLISHED_NAME}@${PUBLISHED_VERSION}, tag ${TAG})"
     elif grep -qE '\bE409\b|409 Conflict|already exists' <<<"${out}"; then
         echo "::warning::${tarball}: already published on AK — same run already built, skipping"

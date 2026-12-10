@@ -78,23 +78,49 @@ run_case() {
     echo "PASS ${name}"
 }
 
-# 1. Happy path: one publish per tarball, in the artifact order.
-ARTIFACTS="${TEMP_DIR}/happy"
-make_artifacts "${ARTIFACTS}" agtree tswebextension
+# 1. Happy path with a RELATIVE artifacts dir, exactly how the workflow passes
+# it: one publish per tarball, every call carrying the "./" prefix. A bare
+# relative path (artifacts/x.tgz) is parsed by npm as a GitHub user/repo spec
+# and `publishes` nothing (run 48299351275). Every call is checked, not just
+# the first.
+REL_DIR="${TEMP_DIR}/rel"
+mkdir -p "${REL_DIR}/artifacts"
+make_artifacts "${REL_DIR}/artifacts" agtree tswebextension
 : > "${TEMP_DIR}/publish.log"
-run_case 'happy path' 0 "Published.*agtree" "${ARTIFACTS}"
+set +e
+OUTPUT="$(cd "${REL_DIR}" && env PATH="${TEMP_DIR}/bin:${PATH}" FAKE_MODE=ok PUBLISH_LOG="${TEMP_DIR}/publish.log" \
+    BRIDGED_PACKAGES="${BRIDGED_PACKAGES}" \
+    bash "${SCRIPT}" artifacts "${SUFFIX}" "${TAG}" 2>&1)"
+code=$?
+set -e
+if [[ "${code}" -ne 0 ]]; then
+    echo "FAIL happy path: expected exit 0, got ${code}" >&2
+    printf '%s\n' "${OUTPUT}" >&2
+    exit 1
+fi
 if [[ "$(wc -l < "${TEMP_DIR}/publish.log")" -ne 2 ]]; then
     echo "FAIL happy path: expected 2 npm publish calls, got $(wc -l < "${TEMP_DIR}/publish.log")" >&2
     exit 1
 fi
-# The argument form is pinned: a bare relative path (artifacts/x.tgz) is parsed
-# by npm as a GitHub user/repo spec and `publishes` nothing (run 48299351275),
-# so every call must receive a ./ path argument.
-if ! grep -q '^publish \./' "${TEMP_DIR}/publish.log"; then
-    echo "FAIL happy path: npm publish must receive a ./ path argument, got: $(head -1 "${TEMP_DIR}/publish.log")" >&2
+if grep -qv '^publish \./artifacts/' "${TEMP_DIR}/publish.log"; then
+    echo "FAIL happy path: every npm call must receive a ./artifacts/... path argument, got:" >&2
+    cat "${TEMP_DIR}/publish.log" >&2
     exit 1
 fi
 echo 'PASS happy path call count and ./ argument form'
+
+# 1b. An absolute artifacts dir passes through without the "./" prefix:
+# ".//tmp/..." would resolve against the CWD and publish nothing.
+ARTIFACTS="${TEMP_DIR}/absolute"
+make_artifacts "${ARTIFACTS}" agtree tswebextension
+: > "${TEMP_DIR}/publish.log"
+run_case 'absolute artifacts dir' 0 "Published.*agtree" "${ARTIFACTS}"
+if [[ "$(wc -l < "${TEMP_DIR}/publish.log")" -ne 2 ]] || ! grep -q "^publish ${ARTIFACTS}/agtree.tgz" "${TEMP_DIR}/publish.log"; then
+    echo "FAIL absolute artifacts dir: expected one publish of the absolute path, got:" >&2
+    cat "${TEMP_DIR}/publish.log" >&2
+    exit 1
+fi
+echo 'PASS absolute artifacts dir passthrough'
 
 # 2. Wrong tarball count: an extra file must fail before any publish.
 ARTIFACTS="${TEMP_DIR}/extra"
