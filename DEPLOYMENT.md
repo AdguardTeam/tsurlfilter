@@ -195,6 +195,26 @@ logger, css-tokenizer, eslint-plugin-logger-context
 `@adguard/re2-wasm` (published from `ext-re2-wasm`, Wave 4A/4B) — consumed from
 the npm registry at install time, not built in this repo.
 
+`@adguard/agtree` is the rule parser of `@adguard/scriptlets`, which is
+published from the separate `ext-scriptlets` repository and consumed here
+through the pnpm catalog. Scriptlets is therefore an external step of the same
+order:
+
+```text
+agtree (this repository)
+  -> scriptlets (ext-scriptlets)
+    -> tsurlfilter, dnr-converter, tswebextension
+```
+
+Release `@adguard/scriptlets` right after `@adguard/agtree`, bump its catalog
+pin here, and only then release the packages that depend on it — as patch
+versions, since only a dependency pin changes. The published tarballs of
+`tsurlfilter`, `dnr-converter` and `tswebextension` pin the scriptlets version
+exactly, while the browser extension depends on scriptlets directly, so
+differing pins leave it with two copies of every shared dependency. That is how
+the `@adguard/agtree` 5.0.0 release left a duplicate `@adguard/agtree` in the
+extension's tree, and its bundle-size gate rejects duplicate package versions.
+
 ## GitHub Environment
 
 The `npm` environment (protects npm publishing with the `extensions` team as
