@@ -133,12 +133,21 @@ commit_all 'changelog and code'
 run_script pull_request
 assert_case 'changelog-and-code' 'false' 'adguard-api,adguard-api-mv3,dnr-converter,dnr-rulesets,examples,logger,tsurlfilter,tswebextension'
 
-# Anything outside packages/ still forces the full matrix.
+# A non-benign file outside packages/ still forces the full matrix.
 reset_to_base
-printf '\nmore\n' >> README.md
+printf '\nmore\n' >> .dockerignore
 commit_all 'root file'
 run_script pull_request
 assert_case 'root-change' 'true' "${ALL_TARGETS}"
+
+# A benign root Markdown file does not force the matrix (AG-63603): root *.md
+# cannot influence any package build or test, so the release-PR fast path and
+# the benign-root rule agree on the empty matrix.
+reset_to_base
+printf '\nmore\n' >> README.md
+commit_all 'benign root file'
+run_script pull_request
+assert_case 'benign-root-change' 'false' ''
 
 # A changelog in a directory that is not a known package stays unattributed and
 # keeps the full matrix — a new package must never slip through untested.
