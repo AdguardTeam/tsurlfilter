@@ -8,11 +8,16 @@
  * (MV3 via `chrome.scripting.executeScript({ args })`, MV2 via JSON embed
  * in the serialized function body).
  *
- * The function is re-appliable: every call updates the descriptor state shared
- * by all applications on the page and re-applies it to the current URL. It
- * unwraps its own previous History API wrappers before patching, so repeated
- * MV2 injections never nest wrappers. A wrapper the page captured before a
- * re-application reads the shared state and sees the new descriptor list.
+ * The function is re-applicable: every call replaces the descriptor list in the
+ * state object shared by all applications on the page when the new list
+ * differs, so a wrapper the page captured before the re-application reads the
+ * new list. The update does not depend on the page URL: the background records
+ * the list it sent, and keeping an older list here would make a later update
+ * with the same list look applied when the page never received it. Only the
+ * full initial pass below checks the matched URL, so a list matched for
+ * another route cannot clean the current URL. Re-application unwraps the
+ * previous History API wrappers before patching, so repeated MV2 injections
+ * never nest wrappers.
  *
  * This function has **no module imports** so that it can be serialized via
  * `.toString()` for inline `<script>` injection in MV2.
@@ -36,13 +41,15 @@ import { type RemoveParamDescriptor } from '../utils/remove-param-rules';
  * 4. If the URL changed, call `replaceState` to update the address bar.
  *
  * The background passes the URL it matched the descriptors for. The page
- * applies a descriptor list only while it is still at that URL. The initial
- * pass, the MV3 updater, and an MV2 re-application all skip a stale list; the
- * MV2 re-application also keeps the previous list for the installed wrappers.
- * A navigation that happens before the injection or the update arrives makes
- * the list stale, so the list cannot clean a URL that its rules were not
- * matched for. The comparison includes the fragment, because a rule pattern
- * can match it. The background re-matches a fragment-only change on
+ * applies a descriptor list to a URL only while it is still at that URL: the
+ * initial pass and the MV3 updater skip a stale list, so it cannot clean a URL
+ * that its rules were not matched for. An MV2 re-application writes the new
+ * list into the shared state even when the page left the matched URL, because
+ * the background records the list it sent; a later update with the same list
+ * is then a no-op. The wrapper applies only path-independent descriptors
+ * synchronously, and those match the whole host, so the updated list is safe
+ * for the next route. The comparison includes the fragment, because a rule
+ * pattern can match it. The background re-matches a fragment-only change on
  * `onReferenceFragmentUpdated` and sends a new list for that URL.
  *
  * **Important**: every constant and helper referenced inside the function
@@ -92,11 +99,12 @@ export function patchHistoryForRemoveParam(
     const originalMethodKey = '__tswebextensionOriginalHistoryMethod__';
     /**
      * Property key of the descriptor state shared by every MV2 application of
-     * this patch on the page. A re-application updates the existing object
-     * instead of replacing it, so a wrapper the page captured earlier stops
-     * reading the previous descriptor list. MV3 keeps the state in this
-     * closure, because it updates through the authenticated updater and never
-     * re-applies the whole function.
+     * this patch on the page. A re-application writes the new list into the
+     * existing object instead of replacing it, so a wrapper the page captured
+     * earlier reads the new descriptor list. The write does not depend on the
+     * page URL; only the full initial pass skips a stale list. MV3 keeps the
+     * state in this closure, because it updates through the authenticated
+     * updater and never re-applies the whole function.
      *
      * The state object is readable and writable by page scripts. Tampering
      * only bypasses removal until the background re-injects the patch, the
@@ -222,6 +230,34 @@ export function patchHistoryForRemoveParam(
     }
 
     /**
+     * Compares two parsed descriptor lists.
+     *
+     * Only the fields that affect URL cleaning are compared. The regexp
+     * `lastIndex` is ignored, because `cleanUrlParams()` resets it before
+     * every use.
+     *
+     * @param current Current list, or null when the list was cleared.
+     * @param next New parsed list.
+     *
+     * @returns True when both lists hold the same descriptors in the same
+     * order.
+     */
+    function areDescriptorsEqual(current: Descriptor[] | null, next: Descriptor[]): boolean {
+        if (!current || current.length !== next.length) {
+            return false;
+        }
+
+        return next.every((descriptor, index) => {
+            const existing = current[index];
+            return existing.isAllowlist === descriptor.isAllowlist
+                && existing.isNegated === descriptor.isNegated
+                && existing.isPathIndependent === descriptor.isPathIndependent
+                && existing.valueRegExp?.source === descriptor.valueRegExp?.source
+                && existing.valueRegExp?.flags === descriptor.valueRegExp?.flags;
+        });
+    }
+
+    /**
      * Checks that the page is still at the URL the background matched a
      * descriptor list for.
      *
@@ -252,7 +288,7 @@ export function patchHistoryForRemoveParam(
     let sharedState: PatchState = { descriptors: parsedDescriptors };
 
     // MV3 keeps the state in this closure and updates it through the
-    // authenticated updater. Only the re-appliable MV2 patch needs the state
+    // authenticated updater. Only the re-applicable MV2 patch needs the state
     // to survive in the page window.
     if (!usesTokenUpdater) {
         try {
@@ -261,12 +297,14 @@ export function patchHistoryForRemoveParam(
             if (existingState && typeof existingState === 'object' && 'descriptors' in existingState) {
                 sharedState = existingState as PatchState;
                 // The page can navigate before a re-application arrives. The
-                // new list was matched for another URL, so it must not replace
-                // the list the installed wrappers read: the next navigation
-                // would apply rules that were never matched for it. The
-                // background re-matches every navigation and sends the list
-                // for the current URL.
-                if (isMatchedUrlCurrent(matchedUrl)) {
+                // list must still replace the shared one when it differs: the
+                // background records the list it sent, and a later route that
+                // resolves to the same list would otherwise keep the older
+                // list here. The full initial pass below checks `matchedUrl`,
+                // and the wrappers apply only path-independent descriptors,
+                // which match the whole host, so the list matched for another
+                // route is safe for the synchronous pass.
+                if (!areDescriptorsEqual(sharedState.descriptors, parsedDescriptors)) {
                     sharedState.descriptors = parsedDescriptors;
                 }
             } else {

@@ -730,7 +730,7 @@ describe('patchHistoryForRemoveParam', () => {
             expect(mockReplaceState.mock.calls[0][2]).not.toContain('utm_source');
         });
 
-        it('keeps the previous list when a re-application arrives for an earlier route', () => {
+        it('applies a changed list when a re-application arrives for an earlier route', () => {
             // Keep the real `replaceState` so that the assertions read the
             // actual address bar.
             History.prototype.replaceState = saveReplaceState;
@@ -749,8 +749,11 @@ describe('patchHistoryForRemoveParam', () => {
 
             // The background matched this list for `/start?second_param=1`,
             // but the page had already navigated to `/page` when the
-            // re-application ran. Replacing the shared list would make the
-            // next navigation apply rules matched for another route.
+            // re-application ran. The list must still replace the shared one:
+            // the background records the list it sent, and a later route that
+            // resolves to the same list would otherwise keep the older list.
+            // The wrapper applies only path-independent descriptors, so the
+            // list matched for another route of the same host is safe here.
             patchHistoryForRemoveParam(
                 [descriptor('second_param')],
                 undefined,
@@ -764,7 +767,7 @@ describe('patchHistoryForRemoveParam', () => {
                 '',
                 '/other?first_param=1&second_param=2&keep=2',
             );
-            expect(window.location.href).toBe('https://example.com/other?second_param=2&keep=2');
+            expect(window.location.href).toBe('https://example.com/other?first_param=1&keep=2');
         });
 
         it('replaces the descriptor list instead of accumulating it', () => {
