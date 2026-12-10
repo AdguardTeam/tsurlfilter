@@ -9,10 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `UnrepresentableDomainsError`: reported when DNR would drop a `$to` regexp
-  that restricts the rule, e.g. `$to=example.com|/foo/` or `$to=~/foo/`. A
-  permitted `$to` list that loses every entry still reports
-  `EmptyDomainsError`.
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [3.0.0] - 2026-12-10
 
 ### Changed
 
@@ -21,41 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `@adguard/re2-wasm` peer dependency is now `1.3.0`. `regexValidatorNode` does
   not work with older versions.
 
-### Deprecated
-
-### Removed
-
 ### Fixed
 
 - `regexValidatorNode` and the `convert` CLI command free every regexp they
   validate, so a Node.js process that converts many filters no longer runs out
   of memory.
-- A `$domain` value with a wildcard that does not end it, e.g.
-  `$domain=~*.example.com`, is now a conversion error instead of a dropped
-  domain condition, as in MV2. A `$denyallow` value with a wildcard, e.g.
-  `$denyallow=example.*`, is now a conversion error instead of a wildcard
-  expansion, as in MV2 and the `@adguard/agtree` modifier validator.
-- A `$to` value that DNR cannot represent no longer changes which requests
-  the rule matches: `$to=/foo/`, `$to=foo*`, `$to=~/foo/` and
-  `$to=example.com|/foo/` are now conversion errors. A permitted bare `*`
-  still means "no restriction". A negated bare `*` is still dropped, so
-  such a rule can apply where MV2 does not.
-- A negated `$to` list now overrides the permitted one, as in MV2:
-  `$to=example.com|~evil.com` applies to every domain except `evil.com`
-  instead of only `example.com`.
-- Rules with an unclosed regexp literal that is followed by another list
-  item in a `$domain`, `$denyallow` or `$to` value are now rejected during
-  parsing instead of producing an invalid DNR domain, e.g.
-  `$domain=~/a\/|example.org` (via `@adguard/agtree`).
-- A `$domain`, `$to` or `$denyallow` value with an invalid regexp, e.g.
-  `$domain=~/a\/` or `$domain=~/a[/`, is now a conversion error instead of
-  producing a rule with a wrong domain condition, e.g. one that applies on
-  every site.
-- The regexp-literal check is now escape-aware, so a rule pattern with an
-  escaped closing slash, e.g. `/a\/$script`, is a basic pattern and does not
-  produce an unsupported `regexFilter`.
 
-### Security
+[3.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-converter-v3.0.0
 
 ## [2.1.1] - 2026-11-17
 

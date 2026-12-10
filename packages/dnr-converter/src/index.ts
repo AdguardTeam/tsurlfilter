@@ -38,7 +38,7 @@ export { InvalidMetadataChunksError } from './errors/metadata-errors';
 export { RuleScanError, isRuleScanError } from './errors/scan-errors';
 export { type CompactRulesetContent, parseCompactRuleset } from './ruleset/compact-ruleset';
 export { MetadataRuleset, METADATA_RULESET_ID } from './ruleset/metadata-ruleset';
-export { type HttpHeaderMatcher, Rule, type RuleParseOptions } from './rule/rule';
+export { type HttpHeaderMatcher, Rule } from './rule/rule';
 export { RuleDeclarativeValidator } from './rule/rule-validator';
 export { type DeclarativeRule, ResourceType, RuleActionType } from './declarative-rule';
 export {
@@ -49,7 +49,6 @@ export {
     UnsupportedRegexpError,
     InvalidDeclarativeRuleError,
     UnexpectedConversionError,
-    UnrepresentableDomainsError,
     isConversionError,
 } from './errors/conversion-errors';
 export {

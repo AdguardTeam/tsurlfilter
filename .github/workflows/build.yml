@@ -117,7 +117,8 @@ jobs:
     # already marks dnr-converter affected (via the workspace-dependency closure)
     # whenever any of its dependencies — tsurlfilter, agtree, logger,
     # eslint-plugin-logger-context — changed. So gating on the computed matrix's
-    # dnr-converter target (plus any root-level change) is exact and needs no
+    # dnr-converter target (plus any non-benign root-level change) is exact and
+    # needs no
     # hand-maintained YAML copy of the dependency graph. This skips the ~2.5 min
     # Docker docs build for changes that cannot affect the generated output
     # (e.g. a tswebextension-only PR).
@@ -170,10 +171,12 @@ jobs:
           bash -n tests/verify-tarball.test.sh
           bash -n tests/check-pr-open.test.sh
           bash -n tests/check-npm-version.test.sh
+          bash -n tests/compute-affected-packages.test.sh
           node --check scripts/ci/check-pr-open.mjs
           node --check .github/actions/finalize-changelog/finalize-changelog.mjs
           node --check scripts/inject-package-versions.mjs
           node --check scripts/ci/compute-affected-packages.mjs
+          node --check scripts/ci/affected-classifier.mjs
           node --check scripts/ci/check-package-lists.mjs
           node --check scripts/ci/std-errors.mjs
 
@@ -191,6 +194,12 @@ jobs:
 
       - name: Run check-npm-version regression tests
         run: bash tests/check-npm-version.test.sh
+
+      - name: Run affected-packages classifier tests
+        run: node --test tests/compute-affected-packages.test.mjs
+
+      - name: Run compute-affected-packages regression tests
+        run: bash tests/compute-affected-packages.test.sh
 
   notify-failure:
     name: Notify master CI failure
@@ -213,3 +222,56 @@ jobs:
           channel: '#adguard-extension-vcs'
           message: ':x: *build.yml* master CI failed — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
           color: danger
+
+  # Aggregate gate required by the organization ruleset on the default branch
+  # and on the release branches. This job has no `name:`, so the required
+  # context is the job id `all-tests-passed`; adding a `name:` would change
+  # it and break the pin.
+  #
+  # This repository uses affected-package detection, so `test` and `docs` are
+  # skipped when there is nothing to run. A skip is accepted only when
+  # `changes` proves it: the test matrix is empty, or docs has no
+  # dnr-converter target and no root-level change. Every other job, and any
+  # job added to `needs` later, must succeed; a `failure`, `cancelled`, or
+  # missing result fails the gate.
+  #
+  # Decision: 2026-12-09, AG-63619 (folded into AG-63286).
+  all-tests-passed:
+    needs: [changes, test, docs, workflows]
+    if: always()
+    runs-on: team-extensions
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Verify the required jobs passed
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const needs = ${{ toJSON(needs) }};
+            const outputs = needs.changes.outputs ?? {};
+            let matrix = null;
+            try {
+              matrix = JSON.parse(outputs.matrix ?? '{}').include ?? [];
+            } catch (error) {
+              matrix = null;
+            }
+            const rootAffected = (outputs['root-affected'] ?? 'false') === 'true';
+            const nothingToTest = matrix !== null && matrix.length === 0;
+            const nothingToDoc = matrix !== null && !rootAffected &&
+              !matrix.some((entry) => entry.target === 'dnr-converter');
+
+            const bad = [];
+            for (const [name, job] of Object.entries(needs)) {
+              const result = job.result ?? '(no result)';
+              if (result === 'success') continue;
+              if (result === 'skipped' && name === 'test' && nothingToTest) continue;
+              if (result === 'skipped' && name === 'docs' && nothingToDoc) continue;
+              bad.push(`  - ${name}: ${result}`);
+            }
+            if (bad.length > 0) {
+              core.setFailed(`Jobs that did not pass:\n${bad.join('\n')}`);
+            } else {
+              core.info('All required CI jobs passed or were legitimately skipped.');
+            }
+
