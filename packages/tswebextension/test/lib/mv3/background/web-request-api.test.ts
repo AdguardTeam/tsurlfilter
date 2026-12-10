@@ -106,7 +106,9 @@ vi.mock('../../../../src/lib/mv3/background/services/document-blocking-service',
 vi.mock('../../../../src/lib/mv3/background/services/remove-param-injection-service', () => ({
     removeParamInjectionService: {
         invalidateTab: vi.fn(),
-        injectRemoveParam: vi.fn(),
+        // `onCommitted` attaches a catch to the promise returned by the real
+        // service, so the mock must resolve instead of returning `undefined`.
+        injectRemoveParam: vi.fn().mockResolvedValue(undefined),
     },
 }));
 

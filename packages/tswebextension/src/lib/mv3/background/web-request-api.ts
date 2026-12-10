@@ -1125,7 +1125,20 @@ export class WebRequestApi {
             logger.error('[tsweb.WebRequestApi.onCommitted]: error on cosmetics injection: ', e);
         });
 
-        removeParamInjectionService.injectRemoveParam(tabId, frameId, details.url);
+        // A commit starts a new document even when `onBeforeNavigate` was
+        // skipped: `shouldSkipRecalculation()` ignores a same-URL reload
+        // within its threshold, and some browsers do not fire the event at
+        // all (see the Edge Split Screen issue in `onBeforeNavigate`). Clear
+        // the previous document's injection state, including the
+        // failed-injection mark, before the injection for this document.
+        if (frameId === MAIN_FRAME_ID) {
+            removeParamInjectionService.invalidateTab(tabId);
+        }
+
+        removeParamInjectionService.injectRemoveParam(tabId, frameId, details.url)
+            .catch((e: unknown) => {
+                logger.error('[tsweb.WebRequestApi.onCommitted]: error after removeparam injection:', e);
+            });
     }
 
     /**

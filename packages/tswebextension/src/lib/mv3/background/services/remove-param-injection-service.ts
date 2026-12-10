@@ -1,5 +1,11 @@
-import { AbstractRemoveParamInjectionService } from '../../../common/abstract-remove-param-injection-service';
-import { patchHistoryForRemoveParam } from '../../../common/content-script/remove-param-main-world';
+import {
+    AbstractRemoveParamInjectionService,
+    type RemoveParamInjectionOutcome,
+} from '../../../common/abstract-remove-param-injection-service';
+import {
+    patchHistoryForRemoveParam,
+    type RemoveParamPatchResult,
+} from '../../../common/content-script/remove-param-main-world';
 import { defaultFilteringLog } from '../../../common/filtering-log';
 import { logger } from '../../../common/utils/logger';
 import { type RemoveParamDescriptor } from '../../../common/utils/remove-param-rules';
@@ -59,8 +65,10 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
 
     /**
      * @inheritdoc
+     * @note `chrome.scripting.executeScript` with `world: 'MAIN'` returns the
+     * result of the injected function, so the patch confirms installation
+     * with its returned result object.
      */
-    // eslint-disable-next-line class-methods-use-this
     protected executeInjection(
         tabId: number,
         frameId: number,
@@ -68,15 +76,38 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
         nonce: string,
         secret: string,
         url: string,
-    ): void {
+    ): Promise<RemoveParamInjectionOutcome> {
+        const confirmation = this.createInjectionConfirmation(tabId, nonce);
+
         ScriptingApi.executeScriptFunc({
             tabId,
             frameId,
             scriptFunction: patchHistoryForRemoveParam as LocalScriptFunction,
+            // MV3 confirms with the result below, so it passes no readiness
+            // type and the patch posts no signal into the page main world.
             args: [descriptors, nonce, secret, url],
-        }).catch((e) => {
-            logger.error('[tsweb.RemoveParamInjectionService.executeInjection]: failed to inject removeparam script:', e);
+        }).then((results) => {
+            const result = results.find(
+                (injectionResult) => injectionResult.result !== undefined,
+            )?.result;
+
+            if (typeof result === 'object' && result !== null) {
+                const patchResult = result as RemoveParamPatchResult;
+                if (patchResult.installed) {
+                    this.confirmInjection(nonce, patchResult.appliedInitial);
+                    return;
+                }
+            }
+
+            this.failInjection(
+                nonce,
+                new Error('main-world patch did not confirm installation'),
+            );
+        }).catch((e: unknown) => {
+            this.failInjection(nonce, e);
         });
+
+        return confirmation;
     }
 
     /**
