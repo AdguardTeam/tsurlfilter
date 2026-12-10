@@ -58,7 +58,9 @@ export class DomainsLookupTable implements ILookupTable {
             }
 
             if (!domain.startsWith('~')) {
-                filteredDomains.push(domain);
+                // Domain names are case-insensitive, and request subdomains are
+                // already lower-case, so index the value in lower case.
+                filteredDomains.push(domain.toLowerCase());
             }
         }
 

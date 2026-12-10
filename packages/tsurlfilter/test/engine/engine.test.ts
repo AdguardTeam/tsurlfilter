@@ -1661,6 +1661,19 @@ describe('Case-insensitive host matching', () => {
 
         expect(result.getBasicResult()).not.toBeNull();
     });
+
+    it('matches an upper-case $domain value', () => {
+        const rule = '*$domain=EXAMPLE.COM';
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: rule }],
+        });
+
+        const result = engine.matchRequest(
+            new Request('https://example.org/', 'https://example.com/', RequestType.Document),
+        );
+
+        expect(result.getBasicResult()).not.toBeNull();
+    });
 });
 
 describe('Unsafe rules can be ignored', () => {
