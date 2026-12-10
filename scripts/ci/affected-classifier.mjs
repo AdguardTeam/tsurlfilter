@@ -94,8 +94,9 @@ export const createPackageIndex = (rootDir) => {
  * jobs. A change to either forces the full matrix, so a semantic edit (a wrong
  * Docker target, a broken job) fails on the PR run instead of surfacing only
  * after the merge. The remaining workflows (mirror, companiesdb, release
- * plumbing) are self-contained automations that do not run package jobs: the
- * always-on `workflows` job validates the repo scripts and the package-list
+ * plumbing) do not run package jobs on pull requests — the release plumbing
+ * builds the same test targets, but only on release branches after the merge.
+ * The always-on `workflows` job validates the repo scripts and the package-list
  * drift guard on every PR — not the changed workflow file itself — and each
  * of these workflows exercises its own behavior when it triggers. Everything
  * else at the root keeps forcing the full matrix (fail-closed):
