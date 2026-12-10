@@ -11,14 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [3.0.0] - 2026-12-10
+
+### Changed
+
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 - `@adguard/re2-wasm` peer dependency is now `1.3.0`. `regexValidatorNode` does
   not work with older versions.
-
-### Deprecated
-
-### Removed
 
 ### Fixed
 
@@ -26,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   validate, so a Node.js process that converts many filters no longer runs out
   of memory.
 
-### Security
+[3.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-converter-v3.0.0
 
 ## [2.1.1] - 2026-11-17
 
