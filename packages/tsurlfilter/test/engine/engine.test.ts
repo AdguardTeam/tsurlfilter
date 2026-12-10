@@ -1631,6 +1631,38 @@ describe('Stealth cookie rules', () => {
     });
 });
 
+describe('Case-insensitive host matching', () => {
+    it('matches a ^-anchored rule with an upper-case host', () => {
+        const rule = '||EXAMPLE.COM^$removeparam=x';
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: rule, ignoreUnsafe: false }],
+        });
+
+        const result = engine.matchRequest(new Request('https://example.com/a?x=1', null, RequestType.Document));
+
+        expect(result.getRemoveParamRules()).toHaveLength(1);
+        expect(
+            engine.retrieveRuleText(
+                result.getRemoveParamRules()[0].getFilterListId(),
+                result.getRemoveParamRules()[0].getIndex(),
+            ),
+        ).toBe(rule);
+    });
+
+    it('matches a path rule with an upper-case host', () => {
+        const rule = '||EXAMPLE.COM/path';
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: rule }],
+        });
+
+        const result = engine.matchRequest(
+            new Request('https://sub.example.com/path', null, RequestType.Document),
+        );
+
+        expect(result.getBasicResult()).not.toBeNull();
+    });
+});
+
 describe('Unsafe rules can be ignored', () => {
     it('allowlists stealth cookie rules', () => {
         const rule = '||example.org^$removeparam=foo';

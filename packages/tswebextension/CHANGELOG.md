@@ -58,6 +58,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `$removeparam` rules with an upper-case hostname, such as
+  `||EXAMPLE.COM^$removeparam=x`, now match (via [@adguard/tsurlfilter]).
 - In MV2, a `$to` rule that lists both permitted and excluded domains, e.g.
   `$to=example.com|~sub.example.com`, now applies only to the permitted
   domains except the excluded ones, as in AdGuard for Windows, Mac, Android
