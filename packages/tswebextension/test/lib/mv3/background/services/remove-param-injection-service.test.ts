@@ -33,7 +33,11 @@ vi.mock('../../../../../src/lib/mv3/background/engine-api', () => ({
 vi.mock('../../../../../src/lib/mv3/background/scripting-api', () => ({
     ScriptingApi: {
         executeScriptFunc: vi.fn().mockResolvedValue([
-            { frameId: MAIN_FRAME_ID, documentId: 'test-document', result: true },
+            {
+                frameId: MAIN_FRAME_ID,
+                documentId: 'test-document',
+                result: { installed: true, appliedInitial: true },
+            },
         ]),
     },
 }));
@@ -119,7 +123,11 @@ describe('RemoveParamInjectionService (MV3)', () => {
         // Reset instance state
         (removeParamInjectionService as any).removeParamInjections = new Map();
         vi.mocked(ScriptingApi.executeScriptFunc).mockResolvedValue([
-            { frameId: MAIN_FRAME_ID, documentId: 'test-document', result: true },
+            {
+                frameId: MAIN_FRAME_ID,
+                documentId: 'test-document',
+                result: { installed: true, appliedInitial: true },
+            },
         ]);
         errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
     });
@@ -350,7 +358,11 @@ describe('RemoveParamInjectionService (MV3)', () => {
             ).toBe(1);
 
             (removeParamInjectionService as any).onTabRemoved(1);
-            resolveExecution?.([{ frameId: MAIN_FRAME_ID, documentId: 'test-document', result: true }]);
+            resolveExecution?.([{
+                frameId: MAIN_FRAME_ID,
+                documentId: 'test-document',
+                result: { installed: true, appliedInitial: true },
+            }]);
             await injection;
 
             expect(
@@ -467,7 +479,11 @@ describe('RemoveParamInjectionService (MV3)', () => {
                 (removeParamInjectionService as any).pendingInjections.get(1).latestUrl,
             ).toBe('https://example.com/page?utm_source=spa');
 
-            resolveExecution?.([{ frameId: MAIN_FRAME_ID, documentId: 'test-document', result: true }]);
+            resolveExecution?.([{
+                frameId: MAIN_FRAME_ID,
+                documentId: 'test-document',
+                result: { installed: true, appliedInitial: true },
+            }]);
             await injection;
 
             // After the confirmation the deferred URL gets one descriptor
@@ -485,6 +501,42 @@ describe('RemoveParamInjectionService (MV3)', () => {
                 'https://example.com/?utm_source=initial',
                 'https://example.com/page?utm_source=spa',
             ]);
+        });
+
+        it('does not log the injection URL when the page left it before the patch installed', async () => {
+            mockMatchingDescriptors();
+            let resolveExecution: ((value: chrome.scripting.InjectionResult[]) => void) | undefined;
+            vi.mocked(ScriptingApi.executeScriptFunc).mockReturnValueOnce(
+                new Promise((resolve) => {
+                    resolveExecution = resolve;
+                }),
+            );
+
+            const injection = removeParamInjectionService.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+
+            // The page navigated to another route before the patch installed,
+            // so the patch skipped its initial pass on the injection URL.
+            (removeParamInjectionService as any).onUrlUpdated(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/next',
+            );
+
+            resolveExecution?.([{
+                frameId: MAIN_FRAME_ID,
+                documentId: 'test-document',
+                result: { installed: true, appliedInitial: false },
+            }]);
+            await injection;
+
+            // The update for the new URL logs no removal, because the
+            // parameter is absent there. The skipped initial pass must not be
+            // reported either.
+            expect(defaultFilteringLog.publishEvent).not.toHaveBeenCalled();
         });
 
         it('re-matches the URL when the fragment changes', () => {

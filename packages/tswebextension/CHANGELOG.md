@@ -308,6 +308,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A failed `$removeparam` main-world injection no longer blocks the next
   document in the same tab when the browser does not report its navigation,
   for example after a same-URL reload.
+- The filtering log no longer reports a `$removeparam` removal when the page
+  navigated to another URL before the main-world patch installed.
 
 ### Security
 

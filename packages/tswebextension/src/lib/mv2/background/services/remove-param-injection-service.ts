@@ -1,6 +1,9 @@
 import browser, { type WebNavigation } from 'webextension-polyfill';
 
-import { AbstractRemoveParamInjectionService } from '../../../common/abstract-remove-param-injection-service';
+import {
+    AbstractRemoveParamInjectionService,
+    type RemoveParamInjectionOutcome,
+} from '../../../common/abstract-remove-param-injection-service';
 import { patchHistoryForRemoveParam } from '../../../common/content-script/remove-param-main-world';
 import { type FilteringLogInterface } from '../../../common/filtering-log';
 import { REMOVE_PARAM_READY_MESSAGE_TYPE } from '../../../common/message-constants';
@@ -42,13 +45,17 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
             return;
         }
 
-        const { type, nonce } = message as { type?: unknown; nonce?: unknown };
+        const { type, nonce, appliedInitial } = message as {
+            type?: unknown;
+            nonce?: unknown;
+            appliedInitial?: unknown;
+        };
 
         if (type !== REMOVE_PARAM_READY_MESSAGE_TYPE || typeof nonce !== 'string') {
             return;
         }
 
-        this.confirmInjection(nonce);
+        this.confirmInjection(nonce, appliedInitial === true);
     };
 
     /**
@@ -106,7 +113,7 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
         nonce: string,
         secret: string,
         url: string,
-    ): Promise<boolean> {
+    ): Promise<RemoveParamInjectionOutcome> {
         const descriptorsJson = JSON.stringify(descriptors);
         const nonceJson = JSON.stringify(nonce);
         const secretJson = JSON.stringify(secret);
@@ -138,7 +145,11 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
                 }
                 cleanup();
                 try {
-                    chrome.runtime.sendMessage({ type: readyType, nonce: nonce });
+                    chrome.runtime.sendMessage({
+                        type: readyType,
+                        nonce: nonce,
+                        appliedInitial: event.data.appliedInitial === true
+                    });
                 } catch (error) {
                     // The extension context may be invalidated; ignore it here.
                 }

@@ -161,9 +161,13 @@ describe('patchHistoryForRemoveParam', () => {
             'custom:ready-type',
         );
 
-        expect(result).toBe(true);
+        expect(result).toEqual({ installed: true, appliedInitial: true });
         expect(postMessageSpy).toHaveBeenCalledWith(
-            { type: 'custom:ready-type', nonce: TEST_NONCE },
+            {
+                type: 'custom:ready-type',
+                nonce: TEST_NONCE,
+                appliedInitial: true,
+            },
             '*',
         );
     });
@@ -180,8 +184,30 @@ describe('patchHistoryForRemoveParam', () => {
             window.location.href,
         );
 
-        expect(result).toBe(true);
+        expect(result).toEqual({ installed: true, appliedInitial: true });
         expect(postMessageSpy).not.toHaveBeenCalled();
+    });
+
+    it('reports a skipped initial pass when the page left the matched URL', () => {
+        const postMessageSpy = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+
+        const result = patchHistoryForRemoveParam(
+            [descriptor('utm_source')],
+            TEST_NONCE,
+            TEST_SECRET,
+            'https://example.com/another-page',
+            TEST_READY_TYPE,
+        );
+
+        expect(result).toEqual({ installed: true, appliedInitial: false });
+        expect(postMessageSpy).toHaveBeenCalledWith(
+            {
+                type: TEST_READY_TYPE,
+                nonce: TEST_NONCE,
+                appliedInitial: false,
+            },
+            '*',
+        );
     });
 
     it('removes named parameter', () => {

@@ -1,5 +1,11 @@
-import { AbstractRemoveParamInjectionService } from '../../../common/abstract-remove-param-injection-service';
-import { patchHistoryForRemoveParam } from '../../../common/content-script/remove-param-main-world';
+import {
+    AbstractRemoveParamInjectionService,
+    type RemoveParamInjectionOutcome,
+} from '../../../common/abstract-remove-param-injection-service';
+import {
+    patchHistoryForRemoveParam,
+    type RemoveParamPatchResult,
+} from '../../../common/content-script/remove-param-main-world';
 import { defaultFilteringLog } from '../../../common/filtering-log';
 import { logger } from '../../../common/utils/logger';
 import { type RemoveParamDescriptor } from '../../../common/utils/remove-param-rules';
@@ -60,8 +66,8 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
     /**
      * @inheritdoc
      * @note `chrome.scripting.executeScript` with `world: 'MAIN'` returns the
-     * result of the injected function, so the patch confirms installation by
-     * returning `true` from the main world.
+     * result of the injected function, so the patch confirms installation
+     * with its returned result object.
      */
     protected executeInjection(
         tabId: number,
@@ -70,7 +76,7 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
         nonce: string,
         secret: string,
         url: string,
-    ): Promise<boolean> {
+    ): Promise<RemoveParamInjectionOutcome> {
         const confirmation = this.createInjectionConfirmation(tabId, nonce);
 
         ScriptingApi.executeScriptFunc({
@@ -81,14 +87,22 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
             // type and the patch posts no signal into the page main world.
             args: [descriptors, nonce, secret, url],
         }).then((results) => {
-            if (results.some((result) => result.result === true)) {
-                this.confirmInjection(nonce);
-            } else {
-                this.failInjection(
-                    nonce,
-                    new Error('main-world patch did not confirm installation'),
-                );
+            const result = results.find(
+                (injectionResult) => injectionResult.result !== undefined,
+            )?.result;
+
+            if (typeof result === 'object' && result !== null) {
+                const patchResult = result as RemoveParamPatchResult;
+                if (patchResult.installed) {
+                    this.confirmInjection(nonce, patchResult.appliedInitial);
+                    return;
+                }
             }
+
+            this.failInjection(
+                nonce,
+                new Error('main-world patch did not confirm installation'),
+            );
         }).catch((e: unknown) => {
             this.failInjection(nonce, e);
         });

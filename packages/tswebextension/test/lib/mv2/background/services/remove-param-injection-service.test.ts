@@ -132,14 +132,17 @@ describe('RemoveParamInjectionService (MV2)', () => {
 
     /**
      * Sends the readiness handshake for the pending injection.
+     *
+     * @param appliedInitial Whether the patch reported the initial pass.
      */
-    const confirmPendingInjection = (): void => {
+    const confirmPendingInjection = (appliedInitial = true): void => {
         const nonces = Array.from((service as any).pendingConfirmations.keys()) as string[];
         const nonce = nonces[nonces.length - 1];
 
         (service as any).onRuntimeMessageHandler({
             type: REMOVE_PARAM_READY_MESSAGE_TYPE,
             nonce,
+            appliedInitial,
         });
     };
 
@@ -296,6 +299,28 @@ describe('RemoveParamInjectionService (MV2)', () => {
             );
         });
 
+        it('does not log the injection URL when the page left it before the patch installed', async () => {
+            mockMatchingDescriptors();
+
+            const injection = service.injectRemoveParam(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/?utm_source=test',
+            );
+
+            // The page navigated to another route before the patch installed,
+            // so the patch skipped its initial pass on the injection URL.
+            (service as any).onUrlUpdated(1, MAIN_FRAME_ID, 'https://example.com/next');
+
+            confirmPendingInjection(false);
+            await injection;
+
+            // The update for the new URL logs no removal, because the
+            // parameter is absent there. The skipped initial pass must not be
+            // reported either.
+            expect(mockFilteringLog.publishEvent).not.toHaveBeenCalled();
+        });
+
         it('does nothing when the page CSP blocks the patch', async () => {
             vi.useFakeTimers();
             mockMatchingDescriptors();
@@ -417,10 +442,11 @@ describe('RemoveParamInjectionService (MV2)', () => {
             expect(code).toContain(`, ${escapedUrl}, ${escapedReadyType});`);
 
             // The bridge forwards only the same type for the same nonce, so a
-            // readiness signal from another source cannot confirm the patch.
+            // readiness signal from another source cannot confirm the patch,
+            // and it passes the initial-pass flag to the background.
             expect(code).toContain('event.data.type !== readyType');
             expect(code).toContain('event.data.nonce !== nonce');
-            expect(code).toContain('{ type: readyType, nonce: nonce }');
+            expect(code).toContain('appliedInitial: event.data.appliedInitial === true');
         });
 
         it('does not inject scripts when descriptors are null', () => {

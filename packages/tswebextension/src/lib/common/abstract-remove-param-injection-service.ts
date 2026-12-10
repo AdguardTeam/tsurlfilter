@@ -71,6 +71,23 @@ export interface RemoveParamTabContext {
 }
 
 /**
+ * Outcome of a main-world patch injection.
+ */
+export interface RemoveParamInjectionOutcome {
+    /**
+     * Whether the patch confirmed installation.
+     */
+    confirmed: boolean;
+
+    /**
+     * Whether the patch applied the initial descriptor pass to the injection
+     * URL. False when the page had already left that URL before the patch
+     * installed.
+     */
+    appliedInitial: boolean;
+}
+
+/**
  * Pending confirmation that the main-world $removeparam patch is installed.
  */
 interface PendingInjectionConfirmation {
@@ -87,9 +104,9 @@ interface PendingInjectionConfirmation {
     timeoutId?: ReturnType<typeof setTimeout>;
 
     /**
-     * Resolves the confirmation promise with the injection result.
+     * Resolves the confirmation promise with the injection outcome.
      */
-    resolve: (confirmed: boolean) => void;
+    resolve: (outcome: RemoveParamInjectionOutcome) => void;
 
     /**
      * Rejects the confirmation promise with the failure reason.
@@ -176,10 +193,9 @@ export abstract class AbstractRemoveParamInjectionService {
      * @param url URL the descriptors were matched for. The page applies the
      * initial pass only when its current URL still equals this URL.
      *
-     * @returns Promise that resolves with `true` when the main-world patch
-     * confirms installation, resolves with `false` when the confirmation times
-     * out, and rejects with the failure reason when the injection call fails.
-     * `injectRemoveParam()` catches the rejection and writes it to the log.
+     * @returns Promise that resolves with the injection outcome, rejects with
+     * the failure reason when the injection call fails. `injectRemoveParam()`
+     * catches the rejection and writes it to the log.
      */
     protected abstract executeInjection(
         tabId: number,
@@ -188,7 +204,7 @@ export abstract class AbstractRemoveParamInjectionService {
         nonce: string,
         secret: string,
         url: string,
-    ): Promise<boolean>;
+    ): Promise<RemoveParamInjectionOutcome>;
 
     /**
      * Sends a lightweight descriptor update to an already-injected tab.
@@ -285,13 +301,13 @@ export abstract class AbstractRemoveParamInjectionService {
         // `onHistoryStateUpdated()` and never reaches this branch.
         const previous = this.pendingInjections.get(tabId);
         if (previous) {
-            this.settleConfirmation(previous.nonce, false);
+            this.settleConfirmation(previous.nonce, { confirmed: false, appliedInitial: false });
         }
         this.pendingInjections.set(tabId, { nonce, latestUrl: url });
 
-        let confirmed: boolean;
+        let outcome: RemoveParamInjectionOutcome;
         try {
-            confirmed = await this.executeInjection(
+            outcome = await this.executeInjection(
                 tabId,
                 frameId,
                 result.data.descriptors,
@@ -314,7 +330,7 @@ export abstract class AbstractRemoveParamInjectionService {
         const latestUrl = this.pendingInjections.get(tabId)?.latestUrl ?? url;
         this.finishPendingInjection(tabId, nonce);
 
-        if (!confirmed) {
+        if (!outcome.confirmed) {
             this.failedInjections.add(tabId);
             const timeoutMs = AbstractRemoveParamInjectionService.INJECTION_CONFIRMATION_TIMEOUT_MS;
             AbstractRemoveParamInjectionService.logInjectionFailure(
@@ -330,8 +346,12 @@ export abstract class AbstractRemoveParamInjectionService {
 
         // The initial pass cleaned the injection URL, so its removals are
         // logged even when `latestUrl` already differs because the page
-        // replaced the URL during the installation.
-        this.logEffectiveRules(tabId, url, result.data.rules);
+        // replaced the URL during the installation. When the page left the
+        // URL before the patch installed, the pass was skipped and there is
+        // nothing to log for it.
+        if (outcome.appliedInitial) {
+            this.logEffectiveRules(tabId, url, result.data.rules);
+        }
 
         if (latestUrl !== url) {
             // The page reached another URL before the patch confirmed. The
@@ -407,14 +427,18 @@ export abstract class AbstractRemoveParamInjectionService {
      * @param tabId Tab identifier the injection targets.
      * @param nonce Injection nonce used as the confirmation key.
      *
-     * @returns Promise that resolves with `true` when the patch confirms
-     * installation, resolves with `false` when the deadline expires or the
-     * confirmation is cancelled by `invalidateTab()`, `onTabRemoved()` or
-     * `stop()`, and rejects with the failure reason when the injection call
-     * fails.
+     * @returns Promise that resolves with the injection outcome: `confirmed`
+     * is true when the patch confirms installation, and `appliedInitial`
+     * reports whether the initial pass ran. `confirmed` is false when the
+     * deadline expires or when `invalidateTab()`, `onTabRemoved()` or
+     * `stop()` cancels it. The promise rejects with the failure reason when
+     * the injection call fails.
      */
-    protected createInjectionConfirmation(tabId: number, nonce: string): Promise<boolean> {
-        return new Promise<boolean>((resolve, reject) => {
+    protected createInjectionConfirmation(
+        tabId: number,
+        nonce: string,
+    ): Promise<RemoveParamInjectionOutcome> {
+        return new Promise<RemoveParamInjectionOutcome>((resolve, reject) => {
             this.pendingConfirmations.set(nonce, {
                 tabId,
                 resolve,
@@ -437,7 +461,7 @@ export abstract class AbstractRemoveParamInjectionService {
         }
 
         pending.timeoutId = setTimeout(() => {
-            this.settleConfirmation(nonce, false);
+            this.settleConfirmation(nonce, { confirmed: false, appliedInitial: false });
         }, AbstractRemoveParamInjectionService.INJECTION_CONFIRMATION_TIMEOUT_MS);
     }
 
@@ -445,9 +469,11 @@ export abstract class AbstractRemoveParamInjectionService {
      * Marks a pending injection as confirmed.
      *
      * @param nonce Injection nonce from the main-world readiness signal.
+     * @param appliedInitial Whether the patch applied the initial descriptor
+     * pass to the injection URL.
      */
-    protected confirmInjection(nonce: string): void {
-        this.settleConfirmation(nonce, true);
+    protected confirmInjection(nonce: string, appliedInitial: boolean): void {
+        this.settleConfirmation(nonce, { confirmed: true, appliedInitial });
     }
 
     /**
@@ -457,19 +483,19 @@ export abstract class AbstractRemoveParamInjectionService {
      * @param reason Failure reason passed to the logger.
      */
     protected failInjection(nonce: string, reason: unknown): void {
-        this.settleConfirmation(nonce, false, reason);
+        this.settleConfirmation(nonce, { confirmed: false, appliedInitial: false }, reason);
     }
 
     /**
      * Settles a pending injection confirmation once.
      *
      * @param nonce Injection nonce of the confirmation.
-     * @param confirmed Whether the injection is confirmed.
+     * @param outcome Injection outcome resolved by the confirmation.
      * @param reason Failure reason passed to the logger.
      */
     private settleConfirmation(
         nonce: string,
-        confirmed: boolean,
+        outcome: RemoveParamInjectionOutcome,
         reason?: unknown,
     ): void {
         const pending = this.pendingConfirmations.get(nonce);
@@ -483,7 +509,7 @@ export abstract class AbstractRemoveParamInjectionService {
         }
 
         if (reason === undefined) {
-            pending.resolve(confirmed);
+            pending.resolve(outcome);
         } else {
             pending.reject(reason);
         }
@@ -497,7 +523,7 @@ export abstract class AbstractRemoveParamInjectionService {
     private cancelPendingConfirmationsForTab(tabId: number): void {
         for (const [nonce, pending] of this.pendingConfirmations) {
             if (pending.tabId === tabId) {
-                this.settleConfirmation(nonce, false);
+                this.settleConfirmation(nonce, { confirmed: false, appliedInitial: false });
             }
         }
     }
@@ -507,7 +533,7 @@ export abstract class AbstractRemoveParamInjectionService {
      */
     private cancelAllPendingConfirmations(): void {
         for (const nonce of [...this.pendingConfirmations.keys()]) {
-            this.settleConfirmation(nonce, false);
+            this.settleConfirmation(nonce, { confirmed: false, appliedInitial: false });
         }
     }
 

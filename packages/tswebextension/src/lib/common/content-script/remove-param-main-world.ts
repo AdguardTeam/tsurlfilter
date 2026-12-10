@@ -15,6 +15,24 @@
 import { type RemoveParamDescriptor } from '../utils/remove-param-rules';
 
 /**
+ * Result of installing the main-world `$removeparam` History API patch.
+ */
+export interface RemoveParamPatchResult {
+    /**
+     * Whether the patch installed. A failed install returns `false` instead
+     * of this object.
+     */
+    installed: true;
+
+    /**
+     * Whether the patch applied the initial descriptor pass to the matched
+     * URL. False when the page had already left that URL, because the patch
+     * skips the pass then.
+     */
+    appliedInitial: boolean;
+}
+
+/**
  * Patches `history.pushState` and `history.replaceState` so that every
  * History API navigation has `$removeparam` rules applied locally using
  * pre-loaded rule descriptors.
@@ -60,7 +78,8 @@ import { type RemoveParamDescriptor } from '../utils/remove-param-rules';
  * the return value, so the signal never appears in a page main world. Passed
  * in because the serialized function cannot reference module-level constants.
  *
- * @returns `true` when the patch is installed, otherwise `false`.
+ * @returns A {@link RemoveParamPatchResult} when the patch is installed,
+ * otherwise `false`. The result reports whether the initial pass ran.
  */
 export function patchHistoryForRemoveParam(
     rawDescriptors: RemoveParamDescriptor[],
@@ -68,7 +87,7 @@ export function patchHistoryForRemoveParam(
     secret: string,
     matchedUrl: string,
     readyMessageType?: string,
-): boolean {
+): RemoveParamPatchResult | false {
     /**
      * Parsed descriptor used internally.
      */
@@ -482,8 +501,10 @@ export function patchHistoryForRemoveParam(
     // Apply the descriptors only when the page is still at the URL the
     // background matched them for. The injection is asynchronous: the page
     // may have navigated to another route in the meantime, and the descriptor
-    // list for the current route arrives on its own.
-    if (isMatchedUrlCurrent(matchedUrl)) {
+    // list for the current route arrives on its own. Report whether this pass
+    // ran, because the background logs the removal only when it did.
+    const appliedInitial = isMatchedUrlCurrent(matchedUrl);
+    if (appliedInitial) {
         processUrl(window.history.state, document.title, window.location.href, false);
     }
 
@@ -543,11 +564,11 @@ export function patchHistoryForRemoveParam(
     // Keeping the signal out of MV3 pages hides the nonce from page scripts.
     if (readyMessageType !== undefined) {
         try {
-            window.postMessage({ type: readyMessageType, nonce }, '*');
+            window.postMessage({ type: readyMessageType, nonce, appliedInitial }, '*');
         } catch {
             // Ignore: MV2 fails on the background timeout.
         }
     }
 
-    return true;
+    return { installed: true, appliedInitial };
 }
