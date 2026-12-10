@@ -337,6 +337,32 @@ describe('WebRequestApi MV3 prefetch handling', () => {
     });
 });
 
+describe('WebRequestApi MV3 onCompleted', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('deletes the request context of a document without a prepared cosmetic result', () => {
+        const logScriptRules = vi.spyOn(CosmeticApi, 'logScriptRules').mockImplementation(() => {});
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue(undefined);
+
+        (WebRequestApi as any).onCompleted({
+            context: {
+                requestType: RequestType.Document,
+                requestUrl: 'https://example.com/',
+                requestId: 'request-id',
+                tabId: 1,
+                frameId: 0,
+                contentType: ContentType.Document,
+                timestamp: 123,
+            },
+        });
+
+        expect(logScriptRules).not.toHaveBeenCalled();
+        expect(vi.mocked(requestContextStorage.delete)).toHaveBeenCalledWith('request-id');
+    });
+});
+
 describe('WebRequestApi MV3 onCommitted', () => {
     beforeEach(() => {
         vi.clearAllMocks();

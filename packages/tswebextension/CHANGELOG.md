@@ -298,6 +298,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   requests on the allowlisted page (via [@adguard/tsurlfilter]). A
   `$removeheader` rule with `$important` still applies.
 
+- The context of a completed document or subframe request is now removed even
+  when the frame has no cosmetic result, instead of staying in memory until
+  the background page or service worker restarts.
+
 ### Security
 
 ## [8.0.0] - 2026-12-10

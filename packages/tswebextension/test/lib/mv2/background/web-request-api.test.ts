@@ -25,6 +25,7 @@ import { type OnBeforeRequestDetailsType } from '../../../../src/lib/mv2/backgro
 import {
     type RequestContext,
     RequestContextState,
+    requestContextStorage,
 } from '../../../../src/lib/mv2/background/request/request-context-storage';
 import { WebRequestApi } from '../../../../src/lib/mv2/background/web-request-api';
 import { createNetworkRule } from '../../../helpers/rule-creator';
@@ -297,6 +298,40 @@ describe('web request api', () => {
 
             expect(removeHeadersService.onHeadersReceived).not.toHaveBeenCalled();
             expect(response).toBeUndefined();
+        });
+    });
+
+    describe('onCompleted', () => {
+        it('deletes the request context of a subdocument without a cosmetic result', () => {
+            vi.spyOn(CosmeticApi, 'injectCosmetic').mockImplementation(() => {});
+            const logScriptRules = vi.spyOn(CosmeticApi, 'logScriptRules').mockImplementation(() => {});
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(undefined);
+
+            const context = {
+                requestType: RequestType.SubDocument,
+                tabId: 1,
+                frameId: 2,
+                requestUrl: 'https://example.com/frame.html',
+                referrerUrl: 'https://example.com/',
+                eventId: 'event-id',
+                requestId: 'request-id',
+                state: RequestContextState.Completed,
+                contentType: ContentType.Subdocument,
+                timestamp: Date.now(),
+                thirdParty: false,
+                method: HTTPMethod.GET,
+                requestFrameId: 2,
+            } as RequestContext;
+            requestContextStorage.set(context.requestId, context);
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onCompleted({
+                context,
+                details: { tabId: 1, frameId: 2 } as WebRequest.OnCompletedDetailsType,
+            });
+
+            expect(logScriptRules).not.toHaveBeenCalled();
+            expect(requestContextStorage.has(context.requestId)).toBe(false);
         });
     });
 });
