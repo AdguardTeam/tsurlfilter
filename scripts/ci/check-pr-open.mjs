@@ -58,6 +58,8 @@
 
 import fs from 'node:fs';
 import process from 'node:process';
+import { setTimeout as sleep } from 'node:timers/promises';
+
 import { fail, usageError } from './std-errors.mjs';
 
 const USAGE = 'Usage: check-pr-open.mjs <pr-url> [<gh-token>] [<output-file>]';
@@ -67,6 +69,13 @@ const MAX_ATTEMPTS = 3;
 // retry cases fast; production keeps the defaults.
 const RETRY_BASE_DELAY_MS = Number(process.env.CHECK_PR_OPEN_RETRY_BASE_DELAY_MS) || 2_000;
 const REQUEST_TIMEOUT_MS = Number(process.env.CHECK_PR_OPEN_REQUEST_TIMEOUT_MS) || 8_000;
+
+/** HTTP status that starts the transient server-error range. */
+const HTTP_SERVER_ERROR_MIN = 500;
+/** HTTP status GitHub uses for rate limiting alongside a 403. */
+const HTTP_TOO_MANY_REQUESTS = 429;
+/** HTTP status GitHub also uses for primary and secondary rate limits. */
+const HTTP_FORBIDDEN = 403;
 
 /**
  * Computes the exponential backoff delay for an attempt.
@@ -83,16 +92,6 @@ if (!prUrl || !ghToken) {
 }
 
 /**
- * Wait before the next attempt.
- *
- * @param {number} delayMs Delay in milliseconds.
- * @returns {Promise<void>} Resolves after the delay.
- */
-const sleep = (delayMs) => new Promise((resolve) => {
-    setTimeout(resolve, delayMs);
-});
-
-/**
  * Tells whether an HTTP status describes a transient failure worth retrying.
  *
  * 5xx and 429 are transient by definition. GitHub also signals primary and
@@ -105,9 +104,9 @@ const sleep = (delayMs) => new Promise((resolve) => {
  * @param {Headers} headers Response headers, read for rate-limit markers.
  * @returns {boolean} `true` when the request is safe to retry.
  */
-const isRetryableStatus = (status, headers) => status >= 500
-    || status === 429
-    || (status === 403 && (headers?.get('x-ratelimit-remaining') === '0' || headers?.has('retry-after')));
+const isRetryableStatus = (status, headers) => status >= HTTP_SERVER_ERROR_MIN
+    || status === HTTP_TOO_MANY_REQUESTS
+    || (status === HTTP_FORBIDDEN && (headers?.get('x-ratelimit-remaining') === '0' || headers?.has('retry-after')));
 
 /**
  * Network-level error codes that describe a transient connectivity failure.
