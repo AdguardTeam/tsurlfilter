@@ -121,7 +121,9 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   and affected-packages classifier regression tests); an `all-tests-passed`
   aggregate job (`needs` all four) is the single required check — `changes` and
   `workflows` must succeed, while `test` and `docs` may be skipped when
-  `changes` proves nothing was affected. A push-scoped
+  `changes` proves nothing was affected, and `docs` additionally skips on
+  master pushes (its gate condition above; the aggregate job treats that skip
+  as legitimate there). A push-scoped
   failure-notify job alerts Slack on broken master builds.
 - `devex-bridge.yml` — on same-repository PRs touching any of the six packages
   consumed by the browser extension, publishes them to the dedicated internal

@@ -128,7 +128,7 @@ jobs:
     # any future push branch keeps the docs check. The scheduled full suite
     # (AG-63599, landing separately) runs this job as its docs-drift backstop,
     # since this job is the only place that runs the
-    # dnr-converter-update-docs target.
+    # dnr-converter-update-docs-mv3-output target.
     if: >-
       (github.event_name != 'push' || github.ref_name != 'master') &&
       (
@@ -260,13 +260,20 @@ jobs:
             const nothingToTest = matrix !== null && matrix.length === 0;
             const nothingToDoc = matrix !== null && !rootAffected &&
               !matrix.some((entry) => entry.target === 'dnr-converter');
+            // The docs job skips master pushes by policy (a master push only
+            // duplicates the green PR run of the same commit, and the nightly
+            // full suite keeps the docs-drift backstop — AG-63602), even when
+            // the push's full matrix includes dnr-converter: treat it as
+            // legitimately skipped there.
+            const masterPushDocsSkip = process.env.GITHUB_EVENT_NAME === 'push' &&
+              process.env.GITHUB_REF_NAME === 'master';
 
             const bad = [];
             for (const [name, job] of Object.entries(needs)) {
               const result = job.result ?? '(no result)';
               if (result === 'success') continue;
               if (result === 'skipped' && name === 'test' && nothingToTest) continue;
-              if (result === 'skipped' && name === 'docs' && nothingToDoc) continue;
+              if (result === 'skipped' && name === 'docs' && (nothingToDoc || masterPushDocsSkip)) continue;
               bad.push(`  - ${name}: ${result}`);
             }
             if (bad.length > 0) {
