@@ -1,18 +1,17 @@
-import { DomainModifier, PIPE_SEPARATOR } from './domain-modifier';
 import { type IValueListModifier } from './value-list-modifier';
 
 /**
  * `$to` modifier class.
  * Rules with $to modifier are limited to requests made to the specified domains and their subdomains.
  *
- * The value uses the `$domain` syntax: the pipe separator escape is resolved,
- * plain domains are lower-cased, and a regexp literal keeps its case and is
- * validated at parse time. Wildcards are not validated, because `$to` accepts
- * any wildcard position.
- *
  * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#to-modifier}
  */
 export class ToModifier implements IValueListModifier<string> {
+    /**
+     * Domains separator.
+     */
+    private static PIPE_SEPARATOR = '|';
+
     /**
      * List of permitted domains or null.
      */
@@ -27,18 +26,36 @@ export class ToModifier implements IValueListModifier<string> {
      * Constructor.
      *
      * @param domainsStr String with domains separated by `|`.
-     *
-     * @throws An error if the value is empty or contains an invalid domain
-     * or regular expression.
      */
     constructor(domainsStr: string) {
         if (!domainsStr) {
             throw new SyntaxError('$to modifier value cannot be empty');
         }
 
-        const domainModifier = new DomainModifier(domainsStr, PIPE_SEPARATOR, false, false);
+        const permittedDomains: string[] = [];
+        const restrictedDomains: string[] = [];
 
-        this.permittedValues = domainModifier.getPermittedDomains();
-        this.restrictedValues = domainModifier.getRestrictedDomains();
+        const parts = domainsStr.toLowerCase().split(ToModifier.PIPE_SEPARATOR);
+        for (let i = 0; i < parts.length; i += 1) {
+            let domain = parts[i].trim();
+            let restricted = false;
+            if (domain.startsWith('~')) {
+                restricted = true;
+                domain = domain.substring(1);
+            }
+
+            if (domain === '') {
+                throw new SyntaxError(`Empty domain specified in "${domainsStr}"`);
+            }
+
+            if (restricted) {
+                restrictedDomains.push(domain);
+            } else {
+                permittedDomains.push(domain);
+            }
+        }
+
+        this.restrictedValues = restrictedDomains.length > 0 ? restrictedDomains : null;
+        this.permittedValues = permittedDomains.length > 0 ? permittedDomains : null;
     }
 }
