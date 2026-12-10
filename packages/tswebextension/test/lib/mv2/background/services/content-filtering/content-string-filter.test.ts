@@ -6,14 +6,17 @@ import {
     vi,
 } from 'vitest';
 
+import { TextEncoder as LegacyTextEncoder } from '@adguard/text-encoding';
 import { HTTPMethod, RequestType } from '@adguard/tsurlfilter';
 
-import { defaultFilteringLog } from '../../../../../../src/lib/common/filtering-log';
+import { defaultFilteringLog, FilteringEventType } from '../../../../../../src/lib/common/filtering-log';
 import { ContentType } from '../../../../../../src/lib/common/request-type';
+import { logger } from '../../../../../../src/lib/common/utils/logger';
 import { RequestContextState } from '../../../../../../src/lib/mv2/background/request/request-context-storage';
 import {
     ContentStringFilter,
 } from '../../../../../../src/lib/mv2/background/services/content-filtering/content-string-filter';
+import { documentParser } from '../../../../../../src/lib/mv2/background/services/content-filtering/doc-parser';
 import { mockEngineApi } from '../../../../../helpers/mocks';
 import { createCosmeticRule, createNetworkRule } from '../../../../../helpers/rule-creator';
 
@@ -38,6 +41,15 @@ describe('Content string filter', () => {
     };
 
     const content = '<html><head></head><body><h1>test</h1><span>test</span></body></html>';
+    const encoder = new LegacyTextEncoder('windows-1251', { NONSTANDARD_allowLegacyEncoding: true });
+    const canEncode = (value: string): boolean => {
+        try {
+            encoder.encode(value);
+            return true;
+        } catch {
+            return false;
+        }
+    };
 
     beforeEach(() => {
         vi.restoreAllMocks();
@@ -78,7 +90,18 @@ describe('Content string filter', () => {
         expect(modified).toBe('');
     });
 
-    it('preserves character references for legacy-charset responses', () => {
+    it('does not throw when a rule removes the document before subsequent rules', () => {
+        const filter = new ContentStringFilter(
+            context,
+            [createCosmeticRule('$$html', 1), createCosmeticRule('$$body > div', 1)],
+            null,
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        expect(filter.applyRules('<html><body><div>test</div></body></html>', canEncode)).toBe('');
+    });
+
+    it('preserves decoded character values for legacy-charset responses', () => {
         const legacyContent = '<!doctype html><html><head><meta charset="windows-1251"></head>'
             + '<body>&#8288; &#128293; &#128522; &larr; &rarr; &#128293 &copy'
             + '<script>window.getPropertyPriority=requestAnimationFrame;</script></body></html>';
@@ -94,13 +117,15 @@ describe('Content string filter', () => {
             mockEngineApi,
         );
 
-        const modified = contentStringFilter.applyRules(legacyContent, true);
+        const modified = contentStringFilter.applyRules(legacyContent, canEncode);
 
-        expect(modified).toBe('<!DOCTYPE html>\r\n<html><head><meta charset="windows-1251"></head>'
-            + '<body>&#8288; &#128293; &#128522; &larr; &rarr; &#128293 &copy</body></html>');
+        const parse = (value: string): Document => new DOMParser().parseFromString(value, 'text/html');
+        expect(parse(modified).body.textContent).toBe(parse(legacyContent).body.textContent
+            ?.replace('window.getPropertyPriority=requestAnimationFrame;', ''));
+        expect(canEncode(modified)).toBe(true);
     });
 
-    it('matches decoded references while preserving their source form for legacy responses', () => {
+    it('matches decoded references and raw text for legacy responses', () => {
         const legacyContent = '<html><body><p class="one&#32;two">class match</p>'
             + '<p>&copy;</p><p>&amp;copy;</p><script>const source = "&lt;";</script></body></html>';
         const htmlRules = [
@@ -116,9 +141,132 @@ describe('Content string filter', () => {
             mockEngineApi,
         );
 
-        const modified = contentStringFilter.applyRules(legacyContent, true);
+        const modified = contentStringFilter.applyRules(legacyContent, canEncode);
 
         expect(modified).toBe('<html><head></head><body><p>&amp;copy;</p></body></html>');
+    });
+
+    it('removes nested and same-tag matches from one parsed document', () => {
+        const publish = vi.spyOn(defaultFilteringLog, 'publishEvent');
+        const input = '<html><head>&#32;<title>t</title></head><body>'
+            + '<div class="ad"><div class="ad">nested</div></div><div class="ad">two</div><p>after</p></body></html>';
+        const rules = [createCosmeticRule('$$div.ad', 1)];
+        const filter = new ContentStringFilter(context, rules, null, defaultFilteringLog, mockEngineApi);
+        const parseSpy = vi.spyOn(documentParser, 'parse');
+        const output = filter.applyRules(input, canEncode);
+        const doc = new DOMParser().parseFromString(output, 'text/html');
+        expect(parseSpy).toHaveBeenCalledTimes(1);
+        expect(doc.head.querySelector('title')?.textContent).toBe('t');
+        expect(doc.querySelectorAll('.ad')).toHaveLength(0);
+        expect(doc.body.querySelector('p')?.textContent).toBe('after');
+        expect(publish.mock.calls.filter(([event]) => event.type === FilteringEventType.ApplyCosmeticRule))
+            .toHaveLength(2);
+    });
+
+    it('preserves carriage returns decoded from character references', () => {
+        const input = '<div class="ad"></div><p title="a&#13;b">a&#13;b</p>';
+        const filter = new ContentStringFilter(
+            context,
+            [createCosmeticRule('$$.ad', 1)],
+            null,
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const result = filter.applyRules(input, canEncode);
+        const parsed = new DOMParser().parseFromString(result, 'text/html');
+        expect(parsed.querySelector('p')?.textContent).toBe('a\rb');
+        expect(parsed.querySelector('p')?.title).toBe('a\rb');
+    });
+
+    it('preserves legacy references inside nested template contents', () => {
+        const input = '<div class="ad"></div><template><p>é &#128293; &#13;</p>'
+            + '<template><span title="é">é</span></template></template>';
+        const filter = new ContentStringFilter(
+            context,
+            [createCosmeticRule('$$.ad', 1)],
+            null,
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const result = filter.applyRules(input, canEncode);
+        const doc = new DOMParser().parseFromString(result, 'text/html');
+        const template = doc.querySelector('template')!;
+        expect(doc.querySelector('.ad')).toBeNull();
+        expect(template.content.querySelector('p')?.textContent).toBe('é 🔥 \r');
+        const nested = template.content.querySelector('template')!;
+        expect(nested.content.querySelector('span')?.title).toBe('é');
+        expect(nested.content.querySelector('span')?.textContent).toBe('é');
+        expect(canEncode(result)).toBe(true);
+    });
+
+    it('round-trips legacy references in text and attributes', () => {
+        const input = '<html><body><div class="ad"></div>'
+            + '<p title="&eacutex &ampcopy &#128293;">&eacutex &szligx &ampcopy &copyx &notin &#128293 &amp;copy;</p>'
+            + '<textarea>&eacute; &#128293;</textarea></body></html>';
+        const rules = [createCosmeticRule('$$.ad', 1)];
+        const filter = new ContentStringFilter(context, rules, null, defaultFilteringLog, mockEngineApi);
+        const original = new DOMParser().parseFromString(input, 'text/html');
+        const result = filter.applyRules(input, canEncode);
+        const parsed = new DOMParser().parseFromString(result, 'text/html');
+        expect(canEncode(result)).toBe(true);
+        expect(parsed.querySelector('p')?.textContent).toBe(original.querySelector('p')?.textContent);
+        expect(parsed.querySelector('p')?.title).toBe(original.querySelector('p')?.title);
+        expect(parsed.querySelector('textarea')?.value).toBe(original.querySelector('textarea')?.value);
+    });
+
+    it('does not alter representable raw text or comments while escaping normal text', () => {
+        const input = '<div class="ad">ad</div><p>&#128293;</p>'
+            + '<script>const s = "&amp; Привет";</script><style>/* &amp; Привет */</style><!-- &amp; Привет -->';
+        const rules = [createCosmeticRule('$$.ad', 1)];
+        const filter = new ContentStringFilter(context, rules, null, defaultFilteringLog, mockEngineApi);
+        const original = new DOMParser().parseFromString(input, 'text/html');
+        const result = filter.applyRules(input, canEncode);
+        const parsed = new DOMParser().parseFromString(result, 'text/html');
+        expect(canEncode(result)).toBe(true);
+        expect(parsed.querySelector('p')?.textContent).toBe('🔥');
+        expect(parsed.querySelector('script')?.textContent).toBe(original.querySelector('script')?.textContent);
+        expect(parsed.querySelector('style')?.textContent).toBe(original.querySelector('style')?.textContent);
+        expect(result).toContain('<!-- &amp; Привет -->');
+    });
+
+    it('does not parse twice or serialize when no selector matches', () => {
+        const input = '<p>&eacutex</p>';
+        const rules = [createCosmeticRule('$$.ad', 1)];
+        const filter = new ContentStringFilter(context, rules, null, defaultFilteringLog, mockEngineApi);
+        const parseSpy = vi.spyOn(documentParser, 'parse');
+        expect(filter.applyRules(input, canEncode)).toBe(input);
+        expect(parseSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['<script>é &amp;</script>', '<style>é &amp;</style>', '<!--é-->'])(
+        'skips unsafe HTML serialization but still applies safe replacement: %s',
+        (block) => {
+            const input = `<div class="ad">ad</div>${block}<p>foo</p>`;
+            const publish = vi.spyOn(defaultFilteringLog, 'publishEvent');
+            const filter = new ContentStringFilter(
+                context,
+                [createCosmeticRule('$$.ad', 1)],
+                [createNetworkRule('||example.org^$replace=/é/e/', 1)],
+                defaultFilteringLog,
+                mockEngineApi,
+            );
+            expect(filter.applyRules(input, canEncode)).toBe(input.replace('é', 'e'));
+            expect(publish.mock.calls.map(([event]) => event.type)).toEqual([FilteringEventType.ReplaceRuleApply]);
+            expect(logger.warn).toHaveBeenCalled();
+        },
+    );
+
+    it('does not report or apply an unencodable replacement', () => {
+        const publish = vi.spyOn(defaultFilteringLog, 'publishEvent');
+        const filter = new ContentStringFilter(
+            context,
+            null,
+            [createNetworkRule('||example.org^$replace=/foo/é/', 1)],
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        expect(filter.applyRules('foo', canEncode)).toBe('foo');
+        expect(publish).not.toHaveBeenCalled();
     });
 
     it('applies replace rules to content', () => {

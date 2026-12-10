@@ -20,9 +20,13 @@ export function parseCharsetFromHeader(contentType: string | undefined): string 
         return null;
     }
 
-    const match = /charset="?(.*?)"?$/.exec(contentType.toLowerCase());
-    if (match && match.length > 1) {
-        return match[1].toLowerCase();
+    // Semicolons inside quoted parameter values do not separate parameters.
+    const parameters = contentType.match(/(?:[^;"\\]|\\.|"(?:\\.|[^"\\])*")+/g) || [];
+    for (const parameter of parameters) {
+        const match = /^\s*charset\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;\s]*))\s*$/i.exec(parameter);
+        if (match) {
+            return (match[1] ?? match[2]).replace(/\\(.)/g, '$1').trim().toLowerCase();
+        }
     }
 
     return null;

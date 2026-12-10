@@ -1,7 +1,7 @@
 import { CosmeticRuleType } from '@adguard/agtree';
 import { type CosmeticRule, type NetworkRule, type ReplaceModifier } from '@adguard/tsurlfilter';
 
-import { FilteringEventType, type FilteringLog } from '../../../../common/filtering-log';
+import { type ApplyCosmeticRuleEvent, FilteringEventType, type FilteringLog } from '../../../../common/filtering-log';
 import { type RuleInfo } from '../../../../common/rule-info';
 import { logger } from '../../../../common/utils/logger';
 import { nanoid } from '../../../../common/utils/nanoid';
@@ -10,14 +10,14 @@ import { getDomain } from '../../../../common/utils/url';
 import { type RequestContext } from '../../request';
 
 import { documentParser } from './doc-parser';
-import { EntityHandler } from './entity-handler';
+import { HtmlSerializer } from './html-serializer';
 import { HtmlRuleSelector } from './rule/html-rule-selector';
 
 export interface ContentStringFilterInterface {
     /**
      * Applies Html and Replace rules to content string.
      */
-    applyRules: (content: string, preserveCharacterReferences?: boolean) => string;
+    applyRules: (content: string, canEncode?: (value: string) => boolean) => string;
 }
 
 /**
@@ -64,13 +64,13 @@ export class ContentStringFilter implements ContentStringFilterInterface {
      * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#replace-modifier}
      *
      * @param content Content string.
-     * @param preserveCharacterReferences Whether to preserve character references through parsing.
+     * @param canEncode Checks whether a string can be encoded in the response charset.
      *
      * @returns Modified content string.
      */
-    public applyRules(content: string, preserveCharacterReferences = false): string {
+    public applyRules(content: string, canEncode?: (value: string) => boolean): string {
         if (this.htmlRules && this.htmlRules.length > 0 && this.isHtmlContentType()) {
-            content = this.applyHtmlRules(content, preserveCharacterReferences);
+            content = this.applyHtmlRules(content, canEncode);
         }
 
         if (this.replaceRules
@@ -79,7 +79,7 @@ export class ContentStringFilter implements ContentStringFilterInterface {
             // AG-41962
             && content.length <= 10 * 1024 * 1024
         ) {
-            content = this.applyReplaceRules(content);
+            content = this.applyReplaceRules(content, canEncode);
         }
 
         return content;
@@ -112,21 +112,19 @@ export class ContentStringFilter implements ContentStringFilterInterface {
      * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#html-filtering-rules}
      *
      * @param content Content string.
-     * @param preserveCharacterReferences Whether to preserve character references through parsing.
+     * @param canEncode Checks whether a string can be encoded in the response charset.
      *
      * @returns Modified content string.
      */
-    private applyHtmlRules(content: string, preserveCharacterReferences: boolean): string {
+    private applyHtmlRules(content: string, canEncode?: (value: string) => boolean): string {
         const doc = documentParser.parse(content);
-        const documentForSerialization = preserveCharacterReferences
-            ? documentParser.parse(EntityHandler.escapeEntities(content))
-            : doc;
 
-        if (!doc || !documentForSerialization) {
+        if (!doc) {
             return content;
         }
 
         const deleted: Set<Element> = new Set();
+        const events: ApplyCosmeticRuleEvent[] = [];
 
         for (let i = 0; i < this.htmlRules!.length; i += 1) {
             const rule = this.htmlRules![i];
@@ -140,13 +138,8 @@ export class ContentStringFilter implements ContentStringFilterInterface {
             const elements = new HtmlRuleSelector(selectorList).getMatchedElements(doc);
             for (let j = 0; j < elements.length; j += 1) {
                 const element = elements[j];
-                if (element.parentNode && !deleted.has(element)) {
-                    const correspondingElement = documentForSerialization === doc
-                        ? element
-                        : ContentStringFilter.getCorrespondingElement(element, documentForSerialization);
-
+                if (element.parentNode && doc.contains(element) && !deleted.has(element)) {
                     element.parentNode.removeChild(element);
-                    correspondingElement?.parentNode?.removeChild(correspondingElement);
 
                     const {
                         tabId,
@@ -158,7 +151,7 @@ export class ContentStringFilter implements ContentStringFilterInterface {
                     const ruleType = rule.getType();
                     const { appliedRuleText, originalRuleText } = getRuleTexts(rule, this.engineApi);
 
-                    this.filteringLog.publishEvent({
+                    events.push({
                         type: FilteringEventType.ApplyCosmeticRule,
                         data: {
                             tabId,
@@ -185,69 +178,28 @@ export class ContentStringFilter implements ContentStringFilterInterface {
             }
         }
 
-        // Add <!DOCTYPE html ... >
-        // https://github.com/AdguardTeam/AdguardBrowserExtension/issues/959
-        // XMLSerializer is used to serialize doctype object
-        // eslint-disable-next-line no-undef
-        const doctype = documentForSerialization.doctype
-            ? `${new XMLSerializer().serializeToString(documentForSerialization.doctype)}\r\n`
-            : '';
-
         if (deleted.size > 0) {
-            // `documentElement` might be null in case if the rule matches entire document
-            // For example: `$$:contains(test)`, this is valid case and matches CoreLibs behavior
-            const docHtml = documentForSerialization.documentElement?.outerHTML || '';
-
-            const serializedHtml = preserveCharacterReferences
-                ? EntityHandler.revertEntities(docHtml)
-                : docHtml;
-
-            return doctype + serializedHtml;
+            const serializedHtml = HtmlSerializer.serialize(doc, canEncode);
+            if (canEncode && !canEncode(serializedHtml)) {
+                logger.warn('[tsweb.ContentStringFilter.applyHtmlRules]: skipping HTML filtering because the result cannot be encoded safely');
+                return content;
+            }
+            events.forEach((event) => this.filteringLog.publishEvent(event));
+            return serializedHtml;
         }
 
         return content;
     }
 
     /**
-     * Finds an element in a structurally identical document by its element-child path.
-     *
-     * @param element Element from the document used for matching.
-     * @param targetDocument Document used for serialization.
-     *
-     * @returns Corresponding element or null if the documents diverged.
-     */
-    private static getCorrespondingElement(element: Element, targetDocument: Document): Element | null {
-        const indices: number[] = [];
-        let currentElement: Element | null = element;
-
-        while (currentElement?.parentElement) {
-            const parent: Element = currentElement.parentElement;
-            const index = Array.prototype.indexOf.call(parent.children, currentElement) as number;
-
-            if (index === -1) {
-                return null;
-            }
-
-            indices.push(index);
-            currentElement = parent;
-        }
-
-        let correspondingElement: Element | null = targetDocument.documentElement;
-        for (let i = indices.length - 1; i >= 0 && correspondingElement; i -= 1) {
-            correspondingElement = correspondingElement.children[indices[i]] ?? null;
-        }
-
-        return correspondingElement;
-    }
-
-    /**
      * Applies "replace" rules to content string.
      *
      * @param content Content string.
+     * @param canEncode Checks whether a string can be encoded in the response charset.
      *
      * @returns Modified content string.
      */
-    private applyReplaceRules(content: string): string {
+    private applyReplaceRules(content: string, canEncode?: (value: string) => boolean): string {
         const appliedRules = [];
 
         let modifiedContent = content;
@@ -266,6 +218,11 @@ export class ContentStringFilter implements ContentStringFilterInterface {
                 modifiedContent = advancedModifier.getApplyFunc()(modifiedContent);
                 appliedRules.push(replaceRuleInfo);
             }
+        }
+
+        if (canEncode && !canEncode(modifiedContent)) {
+            logger.warn('[tsweb.ContentStringFilter.applyReplaceRules]: skipping replacement because the result cannot be encoded safely');
+            return content;
         }
 
         const { tabId, eventId } = this.context;

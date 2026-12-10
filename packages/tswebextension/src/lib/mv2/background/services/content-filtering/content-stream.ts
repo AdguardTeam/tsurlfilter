@@ -270,13 +270,14 @@ export class ContentStream {
 
         if (!this.charset) {
             try {
-                let charset;
+                // The HTTP charset takes precedence over in-document declarations.
+                let charset = parseCharsetFromHeader(this.context.contentTypeHeader);
                 /**
                  * If this.charset is undefined and requestType is Document or Subdocument, we try to detect charset
                  * from page <meta> tags.
                  */
-                if (this.context.requestType === RequestType.SubDocument
-                    || this.context.requestType === RequestType.Document) {
+                if (!charset && (this.context.requestType === RequestType.SubDocument
+                    || this.context.requestType === RequestType.Document)) {
                     charset = ContentStream.parseHtmlCharset(data);
                 }
 
@@ -284,13 +285,8 @@ export class ContentStream {
                  * If this.charset is undefined and requestType is Stylesheet, we try to detect charset from css
                  * directive.
                  */
-                if (this.context.requestType === RequestType.Stylesheet) {
+                if (!charset && this.context.requestType === RequestType.Stylesheet) {
                     charset = ContentStream.parseCssCharset(data);
-                }
-
-                // If charset is not detected, try to parse it from Content-Type header if it exists
-                if (!charset && this.context.contentTypeHeader) {
-                    charset = parseCharsetFromHeader(this.context.contentTypeHeader);
                 }
 
                 if (!charset) {
@@ -344,30 +340,11 @@ export class ContentStream {
         // the decode→re-encode round-trip altering the payload (the
         // polyfill encoder for legacy charsets is non-identical to the
         // server's original encoding).
-        const { contentTypeHeader, statusCode } = this.context;
+        const { statusCode } = this.context;
 
         if (statusCode !== 200) {
             this.flushRawAndDisconnect();
             return;
-        }
-
-        this.filteringLog.publishEvent({
-            type: FilteringEventType.ContentFilteringStart,
-            data: {
-                requestId: this.context.requestId,
-            },
-        });
-
-        const charset = parseCharsetFromHeader(contentTypeHeader);
-
-        if (charset) {
-            if (!SUPPORTED_CHARSETS.includes(charset)) {
-                // Charset is detected and it is not supported
-                logger.warn(`[tsweb.ContentStream.onResponseFinish]: skipping request ${this.context.requestId} with Content-Type ${this.context.contentTypeHeader}`);
-                this.writeAndCleanup(this.content);
-                return;
-            }
-            this.setCharset(charset);
         }
 
         // Presence of the replacement character indicates the original byte
@@ -384,29 +361,87 @@ export class ContentStream {
             return;
         }
 
-        const filteredContent = this.contentStringFilter.applyRules(
-            this.content,
-            this.charset !== DEFAULT_CHARSET,
-        );
+        // A BOM may make TextDecoder use a charset different from the selected
+        // encoder. Do not filter such responses: even an ASCII-only result could
+        // otherwise be written in the wrong encoding.
+        const firstBytes = new Uint8Array(4);
+        let byteCount = 0;
+        for (const chunk of this.rawChunks) {
+            const bytes = new Uint8Array(chunk);
+            const count = Math.min(bytes.length, firstBytes.length - byteCount);
+            firstBytes.set(bytes.subarray(0, count), byteCount);
+            byteCount += count;
+            if (byteCount === firstBytes.length) {
+                break;
+            }
+        }
+        const utf8Bom = byteCount >= 3 && firstBytes[0] === 0xEF && firstBytes[1] === 0xBB && firstBytes[2] === 0xBF;
+        const utf16Bom = byteCount >= 2 && ((firstBytes[0] === 0xFF && firstBytes[1] === 0xFE)
+            || (firstBytes[0] === 0xFE && firstBytes[1] === 0xFF));
+        if (utf16Bom || (utf8Bom && this.charset !== DEFAULT_CHARSET)) {
+            logger.warn(`[tsweb.ContentStream.onResponseFinish]: skipping request ${this.context.requestId} due to a conflicting byte order mark`);
+            this.flushRawAndDisconnect();
+            return;
+        }
 
-        this.writeAndCleanup(filteredContent);
+        this.filteringLog.publishEvent({
+            type: FilteringEventType.ContentFilteringStart,
+            data: {
+                requestId: this.context.requestId,
+            },
+        });
 
+        const canEncode = this.charset && this.charset !== DEFAULT_CHARSET
+            ? (value: string): boolean => {
+                try {
+                    this.encoder!.encode(value);
+                    return true;
+                } catch {
+                    return false;
+                }
+            }
+            : undefined;
+        const filteredContent = this.contentStringFilter.applyRules(this.content, canEncode);
+
+        if (filteredContent === this.content) {
+            // Preserve the original bytes when nothing was applied, including
+            // when unsafe HTML or replacement output was rejected.
+            for (const chunk of this.rawChunks) {
+                this.filter.write(chunk);
+            }
+        } else {
+            let encoded: Uint8Array;
+            try {
+                encoded = this.encoder!.encode(filteredContent);
+            } catch (error) {
+                // Never leave a response empty when an encoder rejects transformed content.
+                logger.warn(`[tsweb.ContentStream.onResponseFinish]: writing original response for request ${this.context.requestId} because encoding failed`, error);
+                this.flushRawAndDisconnect();
+                this.publishFilteringFinish();
+                return;
+            }
+            // TextDecoder strips the UTF-8 BOM. Retain it when filtering so a
+            // browser does not switch to a conflicting in-document charset.
+            if (utf8Bom) {
+                this.filter.write(firstBytes.slice(0, 3));
+            }
+            this.filter.write(encoded);
+        }
+        this.filter.close();
+        this.cleanup();
+        this.publishFilteringFinish();
+    }
+
+    /**
+     * Publishes the end of a started filtering operation.
+     */
+    private publishFilteringFinish(): void {
         this.filteringLog.publishEvent({
             type: FilteringEventType.ContentFilteringFinish,
             data: {
                 requestId: this.context.requestId,
             },
         });
-    }
-
-    /**
-     * Writes content to the stream, closes it and releases buffers.
-     *
-     * @param content Content to write.
-     */
-    private writeAndCleanup(content: string): void {
-        this.write(content);
-        this.cleanup();
     }
 
     /**
