@@ -203,3 +203,57 @@ jobs:
           channel: '#adguard-extension-vcs'
           message: ':x: *build.yml* master CI failed — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
           color: danger
+
+
+  # Aggregate gate required by the organization ruleset on the default branch
+  # and on the release branches. This job has no `name:`, so the required
+  # context is the job id `all-tests-passed`; adding a `name:` would change
+  # it and break the pin.
+  #
+  # This repository uses affected-package detection, so `test` and `docs` are
+  # skipped when there is nothing to run. A skip is accepted only when
+  # `changes` proves it: the test matrix is empty, or docs has no
+  # dnr-converter target and no root-level change. Every other job, and any
+  # job added to `needs` later, must succeed; a `failure`, `cancelled`, or
+  # missing result fails the gate.
+  #
+  # Decision: 2026-12-09, AG-63619 (folded into AG-63286).
+  all-tests-passed:
+    needs: [changes, test, docs, workflows]
+    if: always()
+    runs-on: team-extensions
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Verify the required jobs passed
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const needs = ${{ toJSON(needs) }};
+            const outputs = needs.changes.outputs ?? {};
+            let matrix = null;
+            try {
+              matrix = JSON.parse(outputs.matrix ?? '{}').include ?? [];
+            } catch (error) {
+              matrix = null;
+            }
+            const rootAffected = (outputs['root-affected'] ?? 'false') === 'true';
+            const nothingToTest = matrix !== null && matrix.length === 0;
+            const nothingToDoc = matrix !== null && !rootAffected &&
+              !matrix.some((entry) => entry.target === 'dnr-converter');
+
+            const bad = [];
+            for (const [name, job] of Object.entries(needs)) {
+              const result = job.result ?? '(no result)';
+              if (result === 'success') continue;
+              if (result === 'skipped' && name === 'test' && nothingToTest) continue;
+              if (result === 'skipped' && name === 'docs' && nothingToDoc) continue;
+              bad.push(`  - ${name}: ${result}`);
+            }
+            if (bad.length > 0) {
+              core.setFailed(`Jobs that did not pass:\n${bad.join('\n')}`);
+            } else {
+              core.info('All required CI jobs passed or were legitimately skipped.');
+            }
+
