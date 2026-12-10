@@ -103,14 +103,24 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
 ### GitHub Actions
 
 - `build.yml` — PR/push CI: finds affected packages (workspace dependency
-  closure), stamps workspace dev versions via the shared `set-dev-version`
-  action, and runs the Docker `test-<package>-output` targets in a matrix.
+  closure; benign root paths such as root `*.md`, `LICENSE` and
+  self-contained `.github/workflows/*` produce an empty matrix on purpose,
+  while `build.yml` and `devex-bridge.yml` themselves always force the full
+  matrix because they shape the jobs — the rules live
+  in `scripts/ci/affected-classifier.mjs`; a PR limited to package-root
+  `CHANGELOG.md` files also produces an empty matrix — release PRs carry no
+  code, the version is injected at publish time), stamps workspace dev
+  versions via the shared `set-dev-version` action, and runs the Docker
+  `test-<package>-output` targets in a matrix.
   Also runs the `docs` job (verifies the regenerated DNR converter docs,
   gated on the dnr-converter closure) and a `workflows` validation job
   (script/Node syntax checks, package-list drift guard, finalize-changelog
-  regression tests, and the shell/Node regression suites under `tests/`);
-  a push-scoped failure-notify job alerts Slack on broken
-  master builds.
+  and affected-packages classifier regression tests, and the shell/Node
+  regression suites under `tests/`); an `all-tests-passed` aggregate job
+  (`needs` all four) is the single required check — `changes` and `workflows`
+  must succeed, while `test` and `docs` may be skipped when `changes` proves
+  nothing was affected. A push-scoped failure-notify job alerts Slack on
+  broken master builds.
 - `devex-bridge.yml` — on same-repository PRs touching any of the six packages
   consumed by the browser extension, publishes them to the dedicated internal
   Artifact Keeper dev registry (`npm-internal-dev`) as run-scoped
