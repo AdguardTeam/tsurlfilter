@@ -430,7 +430,8 @@ export abstract class AbstractRemoveParamInjectionService {
      * @returns Promise that resolves with the injection outcome: `confirmed`
      * is true when the patch confirms installation, and `appliedInitial`
      * reports whether the initial pass ran. `confirmed` is false when the
-     * deadline expires or when `invalidateTab()`, `onTabRemoved()` or
+     * deadline expires, when a newer injection supersedes the pending one in
+     * `injectRemoveParam()`, or when `invalidateTab()`, `onTabRemoved()` or
      * `stop()` cancels it. The promise rejects with the failure reason when
      * the injection call fails.
      */
