@@ -111,6 +111,12 @@ export abstract class DocumentBlockingServiceCommon {
     private static readonly BLOCKING_PAGE_FILTER_ID_PARAM = 'filterId';
 
     /**
+     * Query parameter for document blocking page URL which contains the reason
+     * from the `$reason` modifier of the applied rule.
+     */
+    private static readonly BLOCKING_PAGE_REASON_PARAM = 'reason';
+
+    /**
      * Base url of document blocking page.
      */
     protected documentBlockingPageUrl: string | undefined;
@@ -238,6 +244,11 @@ export abstract class DocumentBlockingServiceCommon {
         url.searchParams.set(DocumentBlockingServiceCommon.BLOCKING_PAGE_URL_PARAM, requestUrl);
         url.searchParams.set(DocumentBlockingServiceCommon.BLOCKING_PAGE_RULE_PARAM, ruleText);
         url.searchParams.set(DocumentBlockingServiceCommon.BLOCKING_PAGE_FILTER_ID_PARAM, filterListId.toString());
+
+        const reason = rule.getReason();
+        if (reason !== null) {
+            url.searchParams.set(DocumentBlockingServiceCommon.BLOCKING_PAGE_REASON_PARAM, reason);
+        }
 
         return url.toString();
     }

@@ -12,6 +12,8 @@ import { logger } from '../../../../src/lib/common/utils/logger';
 import { appContext } from '../../../../src/lib/mv3/background/app-context';
 import { CosmeticApi } from '../../../../src/lib/mv3/background/cosmetic-api';
 import { computeRuleHash } from '../../../../src/lib/mv3/background/preregistered-scripts/hasher';
+import { ScriptingApi } from '../../../../src/lib/mv3/background/scripting-api';
+import { UserScriptsApi } from '../../../../src/lib/mv3/background/user-scripts-api';
 import { tabsApi } from '../../../../src/lib/mv3/tabs/tabs-api';
 
 vi.mock('../../../../src/lib/mv3/tabs/tabs-api', () => ({
@@ -53,7 +55,7 @@ vi.mock('../../../../src/lib/mv3/background/services/local-script-rules-service'
 
 vi.mock('../../../../src/lib/mv3/background/user-scripts-api', () => ({
     UserScriptsApi: {
-        isEnabled: false,
+        get isEnabled(): boolean { return false; },
         executeScripts: vi.fn(),
     },
 }));
@@ -157,6 +159,7 @@ describe('CosmeticApi — preregistered script rules', () => {
     });
 
     afterEach(() => {
+        vi.restoreAllMocks();
         vi.clearAllMocks();
         delete (appContext as { preregisteredScriptRulesAtBoot?: unknown }).preregisteredScriptRulesAtBoot;
         delete (appContext as { preregisteredScriptRules?: unknown }).preregisteredScriptRules;
@@ -317,6 +320,37 @@ describe('CosmeticApi — preregistered script rules', () => {
             );
 
             expect(applyRemote).toHaveBeenCalled();
+        });
+
+        it('keeps remote and CSS injection when local rules are covered', async () => {
+            const coveredRule = makeRawRule(LOCAL_JS_RULE_CONTENT);
+            const frame = makeFrameContext('https://youtube.com/', [coveredRule]);
+            appContext.preregisteredScriptRules = new Map([['youtube.com', new Set([await hashRule(coveredRule)])]]);
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(frame as ReturnType<typeof tabsApi.getFrameContext>);
+
+            vi.spyOn(UserScriptsApi, 'isEnabled', 'get').mockReturnValue(true);
+            const executeRemote = vi.mocked(UserScriptsApi.executeScripts).mockResolvedValue(undefined);
+            const insertCss = vi.mocked(ScriptingApi.insertCSS).mockResolvedValue(undefined);
+            const applyLocal = vi.spyOn(CosmeticApi as any, 'applyLocalCosmeticRules');
+            const applyExtCss = vi.spyOn(CosmeticApi as any, 'applyExtCssRules').mockResolvedValue(undefined);
+
+            await CosmeticApi.applyCosmeticRules({
+                tabId: 1,
+                frameId: 0,
+                documentId: 'document-1',
+                shouldApplyCss: true,
+            });
+
+            expect(applyLocal).not.toHaveBeenCalled();
+            expect(executeRemote).toHaveBeenCalledTimes(1);
+            expect(executeRemote).toHaveBeenCalledWith({
+                tabId: 1,
+                frameId: 0,
+                documentId: 'document-1',
+                scriptText: 'console.log("remote")',
+            });
+            expect(insertCss).toHaveBeenCalledTimes(1);
+            expect(applyExtCss).toHaveBeenCalledExactlyOnceWith(frame);
         });
 
         it('returns early with empty array when frameContext is missing', async () => {

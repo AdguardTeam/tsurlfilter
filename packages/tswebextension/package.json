@@ -8,6 +8,7 @@
         "dist/assistant-inject.js",
         "dist/content-script.js",
         "dist/content-script.mv3.js",
+        "dist/extcss-inject.js",
         "dist/gpc.mv3.js",
         "dist/hide-document-referrer.mv3.js"
     ],
@@ -57,6 +58,9 @@
             "types": "./dist/types/assistant-inject.d.ts",
             "default": "./dist/assistant-inject.js"
         },
+        "./extcss-inject": {
+            "default": "./dist/extcss-inject.js"
+        },
         "./filters-storage": {
             "types": "./dist/types/filters-storage.d.ts",
             "default": "./dist/filters-storage.js"
@@ -93,6 +97,7 @@
         "update:companiesdb": "tsx tasks/update-companiesdb.ts",
         "start": "rollup -c rollup.config.ts --configPlugin @rollup/plugin-swc -w",
         "test": "vitest run",
+        "bench": "vitest bench --run --project \"mv3*\" --reporter=default --reporter=json --outputFile.json=.vitest/bench/tswebextension.json",
         "test:ci": "vitest run --no-cache --reporter default --reporter junit --outputFile=./tests-reports/tswebextension.xml",
         "test:mv2": "vitest run --project mv2",
         "test:mv3": "vitest run --project mv3",
@@ -101,6 +106,7 @@
         "test:smoke": "pnpm run test:smoke:exports && (cd test/builders/rollup-ts && pnpm test)",
         "test:smoke:exports": "./test/smoke/exports/test.sh",
         "test:e2e": "vitest run --project browser --project canvas-native",
+        "test:e2e:firefox": "vitest run --config vitest.firefox.config.ts",
         "test:prod": "pnpm lint && pnpm test:smoke && pnpm test:ci",
         "report-coverage": "cat ./coverage/lcov.info | coveralls",
         "precommit": "lint-staged",
@@ -145,6 +151,7 @@
         "@rollup/plugin-json": "catalog:",
         "@rollup/plugin-node-resolve": "catalog:",
         "@rollup/plugin-swc": "catalog:",
+        "@rollup/plugin-terser": "catalog:",
         "@rollup/plugin-typescript": "catalog:",
         "@swc-node/register": "catalog:",
         "@swc/core": "catalog:",

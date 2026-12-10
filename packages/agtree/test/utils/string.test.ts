@@ -12,6 +12,13 @@ describe('String utils', () => {
         expect(StringUtils.findNextUnescapedCharacter(SPACE, ',')).toEqual(-1);
     });
 
+    test('findNextUnescapedCharacterWithEscapeCount', () => {
+        // An even run of escape characters leaves the character unescaped.
+        expect(StringUtils.findNextUnescapedCharacterWithEscapeCount(String.raw`a\\,b`, ',')).toEqual(3);
+        // An odd run escapes the character.
+        expect(StringUtils.findNextUnescapedCharacterWithEscapeCount(String.raw`a\\\,b`, ',')).toEqual(-1);
+    });
+
     test('findNextUnescapedCharacterBackwards', () => {
         expect(StringUtils.findNextUnescapedCharacterBackwards(String.raw`a\a\aa`, 'a')).toEqual(5);
         expect(StringUtils.findNextUnescapedCharacterBackwards(String.raw`a\a\aa`, 'a', 4)).toEqual(0);
@@ -44,6 +51,11 @@ describe('String utils', () => {
         expect(StringUtils.findUnescapedNonStringNonRegexChar('\'aa\\a\' "aaa" /aaa/ /a/', 'a')).toEqual(-1);
         expect(StringUtils.findUnescapedNonStringNonRegexChar('\'aa\\a\' "a\'aa" /a\'a\'a/ /a/', 'a')).toEqual(-1);
         expect(StringUtils.findUnescapedNonStringNonRegexChar(EMPTY, 'a')).toEqual(-1);
+
+        // An even run of escape characters does not escape the character.
+        expect(StringUtils.findUnescapedNonStringNonRegexChar(String.raw`/a/\\,b`, ',')).toEqual(5);
+        // An odd run escapes the character.
+        expect(StringUtils.findUnescapedNonStringNonRegexChar(String.raw`/a/\,b`, ',')).toEqual(-1);
     });
 
     test('findNextUnquotedUnescapedCharacter', () => {

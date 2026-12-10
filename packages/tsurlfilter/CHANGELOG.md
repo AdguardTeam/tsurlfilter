@@ -5,10 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## Unreleased wip v5.7
 
 ### Added
 
+- `NetworkRule.getReason()` returns the unescaped value of the `$reason`
+  modifier [#163]. The modifier is passive, requires `$document`, and its
+  value must not be empty.
 - Added `NetworkRule.isPatternPathIndependent()` — it reports whether a rule
   pattern matches the whole host regardless of the path and the query.
 - Added `normalizeAllowlistDomain()` — it turns an allowlist entry into the domain
@@ -27,8 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
-  Older Node.js versions are no longer supported.
+- Improved asynchronous engine creation performance.
 
 ### Deprecated
 
@@ -57,6 +59,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   matches `https://evil.org//example.com/`. The `*.` form is anchored the same way,
   so `*.example.*` and the MV3 `*.` twin of `*example.com` keep their host boundary
   too.
+- CSS injection rules: forbidden CSS functions (`url()`, `image-set()`,
+  `image()`, `cross-fade()` and their `-webkit-*` variants) now match
+  case-insensitively, so mixed-case function names such as `URL("...")` or
+  `Image-Set("..." 1x)` can no longer be used to load external resources.
+- Rules whose `$domain` list contains a `|` inside a regular expression
+  (`$domain=/a|b/`), an escaped separator, spaces around a separator or an
+  uppercase domain name now match the domains they name.
+- The `shortcut*` fast path is skipped for `$match-case` rules: `/ads/*`
+  matches `/ADS/` only when the modifier is absent, and the pattern is compiled
+  as a case-sensitive regex otherwise.
+- `$popup` rules now follow rule priority instead of the filter list order,
+  so `@@||example.com^$popup,important` overrides `||example.com^$popup`.
+- Cosmetic exceptions (`$elemhide`, `$generichide`, `$specifichide`,
+  `$jsinject`) no longer allow requests blocked by network rules or cancel
+  `$redirect` and `$popup` rules, e.g. `||ads.example.com^` now applies next
+  to `@@||example.com^$generichide` [AdguardBrowserExtension#3006].
+- Rule texts returned by `Engine.retrieveRuleText()`, rules held in
+  `MatchingResult` and `CosmeticResult`, and the originals and conversion
+  errors of a `FilterList` no longer keep the whole filter list text in
+  memory.
+- `$to` rules that list both permitted and excluded domains, e.g.
+  `$to=example.com|~sub.example.com`, now apply only to the permitted
+  domains except the excluded ones, as implemented in CoreLibs.
+- `$to` values with internationalized domains, e.g.
+  `$to=example.рф|~www.example.рф`, now apply to requests whose URL host is
+  written in punycode, as in Manifest V3.
+- A permitted bare `*` in `$to`, e.g. `$to=*`, now applies to every request,
+  including a request to an IP address.
+
+### Security
+
+## Unreleased
+
+### Added
+
+### Changed
+
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+- `$to` regexp values now match as written: an escaped `|` stays inside the
+  regexp and its case is kept, e.g. `$to=/foo\D\.bar/` or
+  `$to=/a\.(com\|org)/`. Invalid ones, e.g. `$to=/(/` or
+  `$to=~/a\/|example.org`, are now rejected.
 - HTML filtering and CSS injection rules that contain a right parenthesis
   or the other quote character inside a single-quoted `:xpath()` literal now
   load and convert, e.g. `##^div:xpath(//div[contains(text(),')')])` and
@@ -114,30 +166,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   chain needs a case-sensitive match. In such a mixed chain, a
   case-insensitive regexp becomes case-sensitive, because the merged regexp has
   a single flag set.
-- CSS injection rules: forbidden CSS functions (`url()`, `image-set()`,
-  `image()`, `cross-fade()` and their `-webkit-*` variants) now match
-  case-insensitively, so mixed-case function names such as `URL("...")` or
-  `Image-Set("..." 1x)` can no longer be used to load external resources.
-- Rules whose `$domain` list contains a `|` inside a regular expression
-  (`$domain=/a|b/`), an escaped separator, spaces around a separator or an
-  uppercase domain name now match the domains they name.
-- The `shortcut*` fast path is skipped for `$match-case` rules: `/ads/*`
-  matches `/ADS/` only when the modifier is absent, and the pattern is compiled
-  as a case-sensitive regex otherwise.
-- `$popup` rules now follow rule priority instead of the filter list order,
-  so `@@||example.com^$popup,important` overrides `||example.com^$popup`.
-- Cosmetic exceptions (`$elemhide`, `$generichide`, `$specifichide`,
-  `$jsinject`) no longer allow requests blocked by network rules or cancel
-  `$redirect` and `$popup` rules, e.g. `||ads.example.com^` now applies next
-  to `@@||example.com^$generichide` [AdguardBrowserExtension#3006].
-- Rule texts returned by `Engine.retrieveRuleText()`, rules held in
-  `MatchingResult` and `CosmeticResult`, and the originals and conversion
-  errors of a `FilterList` no longer keep the whole filter list text in
-  memory.
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now
+  disables the `$removeparam` rules it outranks, so the page URL is no longer
+  cleaned when the user allowlists the site. A `$removeparam` rule with
+  `$important` still applies.
+- Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
+  value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
+  and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
+  (via [@adguard/agtree]).
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
+  disables the `$removeheader` rules it outranks, so headers stay in place on
+  the allowlisted page. A `$removeheader` rule with `$important` still
+  applies.
 
 ### Security
 
-[Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v6.1.0...HEAD
+[#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 [AdguardBrowserExtension#3006]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3006
 
 ## [6.1.0] - 2026-11-12

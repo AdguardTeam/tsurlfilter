@@ -1,6 +1,7 @@
 import commonjs from '@rollup/plugin-commonjs';
 import json from '@rollup/plugin-json';
 import resolve from '@rollup/plugin-node-resolve';
+import terser from '@rollup/plugin-terser';
 import typescript from '@rollup/plugin-typescript';
 import { omit } from 'lodash-es';
 import { type Plugin, type RollupOptions } from 'rollup';
@@ -8,8 +9,10 @@ import cleanup from 'rollup-plugin-cleanup';
 import dts from 'rollup-plugin-dts';
 import externals from 'rollup-plugin-node-externals';
 
-// Rollup loads its config without extension lookup, so this local module is named in full.
-// eslint-disable-next-line import/extensions
+// NOTE: explicit `.ts` extension is required because Rollup's config bundler
+// (loaded via `--configPlugin @rollup/plugin-swc`) resolves exact file paths but
+// does not append the `.ts` extension to extensionless specifiers.
+// eslint-disable-next-line import/extensions -- see NOTE above
 import { canvasEngineSource } from './tasks/canvas-engine-plugin.ts';
 
 const BUILD_DIST = 'dist';
@@ -89,6 +92,35 @@ const tswebextensionConfig: RollupOptions = {
     ],
 };
 
+/**
+ * Builds the prebuilt ExtendedCss injection script asset.
+ *
+ * The asset is a single self-contained IIFE: it bundles `@adguard/extended-css`
+ * and the CSS-hits helpers, then installs them on the document's ISOLATED
+ * world under the key the injected apply function reads (`EXTCSS_ENGINE_KEY`).
+ * MV2 and MV3 inject the file with the scripting API before they inject the
+ * rule strings, so the engine stops traveling inside every apply payload and
+ * the payload satisfies the service-worker CSP.
+ *
+ * The asset is minified because it is injected into every frame that has
+ * ExtendedCss rules, and because the previous inlined payload was minified as
+ * well; the rest of `dist` stays unminified.
+ */
+const extCssAssetConfig: RollupOptions = {
+    input: 'src/lib/common/extcss-engine.ts',
+    output: {
+        file: `${BUILD_DIST}/extcss-inject.js`,
+        format: 'iife',
+    },
+    plugins: [
+        json(),
+        typescript({ tsconfig: 'tsconfig.build.json' }),
+        resolve({ preferBuiltins: false }),
+        commonjs(),
+        terser(),
+    ],
+};
+
 const typesConfig: RollupOptions = {
     // omit entry points that are not exporting types
     input: omit(entryPoints, ['content-script.mv3', 'gpc', 'hide-document-referrer']),
@@ -107,4 +139,4 @@ const typesConfig: RollupOptions = {
 
 // TODO: Remove index files from 'src/lib', 'src/lib/mv2', 'src/lib/mv3' because
 // they are not participating in the build process and not specified as entry points.
-export default [tswebextensionConfig, typesConfig];
+export default [tswebextensionConfig, extCssAssetConfig, typesConfig];

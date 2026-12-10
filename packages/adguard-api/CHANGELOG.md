@@ -5,14 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## Unreleased wip v5.7
 
 ### Added
 
+- The document blocking page now receives the `reason` query parameter for
+  rules with the `$reason` modifier [tsurlfilter#163].
+
 ### Changed
 
-- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
-  Older Node.js versions are no longer supported.
+- ExtendedCSS rules in MV2 are now applied by the `@adguard/tswebextension`
+  background; the content script no longer bundles the ExtendedCSS engine.
+- ExtendedCSS rules are now applied from the `@adguard/api/extcss` entry
+  point, whose bundled output the background injects before the rules. The
+  entry imports `@adguard/tswebextension/extcss-inject`, so it is an entry
+  point for your bundler, not a file to copy: build it with your extension
+  and ship the result as `adguard-extcss.js` at the extension root, which the
+  library passes as `/adguard-extcss.js`. Without that file ExtendedCSS rules
+  do not apply.
 - Updated [@adguard/assistant] to `v4.4.17`.
 
 ### Deprecated
@@ -21,7 +31,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- MV2: the assistant is now injected from the extension root, so it opens in
+  Firefox, which resolves a relative path against the background page.
+
 ### Security
+
+## Unreleased
+
+### Added
+
+### Changed
+
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [4.0.1]
 

@@ -6,9 +6,11 @@ import {
     vi,
 } from 'vitest';
 
+import { ExtCssMarkersState } from '../../../../src/lib/common/cosmetic-api';
 import { FilteringEventType } from '../../../../src/lib/common/filtering-log';
 import { FrameType } from '../../../../src/lib/common/interfaces';
 import { MESSAGE_HANDLER_NAME, MessageType } from '../../../../src/lib/common/message-constants';
+import { appContext } from '../../../../src/lib/mv3/background/app-context';
 import { CosmeticApi } from '../../../../src/lib/mv3/background/cosmetic-api';
 import { DocumentApi } from '../../../../src/lib/mv3/background/document-api';
 import { MessagesApi } from '../../../../src/lib/mv3/background/messages-api';
@@ -212,6 +214,7 @@ describe('MessagesApi', () => {
                 isAppStarted: true,
                 areHitsStatsCollected: true,
                 areNativeHitsStatsCollected: true,
+                extCssMarkersState: ExtCssMarkersState.NotRequired,
                 extCssRules: null,
                 nativeCssSelectors: null,
             };
@@ -239,7 +242,11 @@ describe('MessagesApi', () => {
             await Promise.resolve();
 
             expect(CosmeticApi.getContentScriptData).not.toHaveBeenCalled();
-            expect(CosmeticApi.waitForPendingCssInjection).toHaveBeenCalledWith(TAB_ID, 0);
+            expect(CosmeticApi.waitForPendingCssInjection).toHaveBeenCalledWith(
+                TAB_ID,
+                0,
+                undefined,
+            );
 
             resolveWait();
             const result = await resultPromise;
@@ -259,6 +266,7 @@ describe('MessagesApi', () => {
                 isAppStarted: true,
                 areHitsStatsCollected: true,
                 areNativeHitsStatsCollected: true,
+                extCssMarkersState: ExtCssMarkersState.NotRequired,
                 extCssRules: null,
                 nativeCssSelectors: null,
             };
@@ -284,22 +292,33 @@ describe('MessagesApi', () => {
             }, {
                 tab: { id: TAB_ID, url: TAB_URL },
                 frameId: 0,
+                documentId: 'document-1',
             } as any);
 
             await Promise.resolve();
 
             expect(CosmeticApi.reapplyMarkedCosmeticData).not.toHaveBeenCalled();
-            expect(CosmeticApi.waitForPendingCssInjection).toHaveBeenCalledWith(TAB_ID, 0);
+            // The wait must look for the injection of the document the request
+            // came from, not the one the frame context holds now.
+            expect(CosmeticApi.waitForPendingCssInjection).toHaveBeenCalledWith(
+                TAB_ID,
+                0,
+                'document-1',
+            );
 
             resolveWait();
             const result = await resultPromise;
 
             expect(result).toBe(data);
+            // The re-apply is bound to the document the request came from, so
+            // a navigation that already replaced the frame context cannot
+            // redirect the marked rules.
             expect(CosmeticApi.reapplyMarkedCosmeticData).toHaveBeenCalledWith(
                 TAB_URL,
                 TAB_ID,
                 0,
                 undefined,
+                'document-1',
             );
             expect(tabsApi.updateTabMainFrameRule).not.toHaveBeenCalled();
         });
@@ -314,6 +333,7 @@ describe('MessagesApi', () => {
                 isAppStarted: true,
                 areHitsStatsCollected: true,
                 areNativeHitsStatsCollected: true,
+                extCssMarkersState: ExtCssMarkersState.NotRequired,
                 extCssRules: null,
                 nativeCssSelectors: null,
             });
@@ -365,6 +385,7 @@ describe('MessagesApi', () => {
                 isAppStarted: true,
                 areHitsStatsCollected: true,
                 areNativeHitsStatsCollected: true,
+                extCssMarkersState: ExtCssMarkersState.NotRequired,
                 extCssRules: null,
                 nativeCssSelectors: null,
             }));
@@ -396,6 +417,7 @@ describe('MessagesApi', () => {
                     frameType: FrameType.OutermostFrame,
                     matchFrameRule: expect.any(Function),
                 }),
+                DOCUMENT_ID,
             );
         });
 
@@ -409,6 +431,7 @@ describe('MessagesApi', () => {
                 isAppStarted: true,
                 areHitsStatsCollected: true,
                 areNativeHitsStatsCollected: true,
+                extCssMarkersState: ExtCssMarkersState.NotRequired,
                 extCssRules: null,
                 nativeCssSelectors: null,
             });
@@ -447,6 +470,7 @@ describe('MessagesApi', () => {
                 isAppStarted: true,
                 areHitsStatsCollected: true,
                 areNativeHitsStatsCollected: true,
+                extCssMarkersState: ExtCssMarkersState.NotRequired,
                 extCssRules: null,
                 nativeCssSelectors: null,
             });
@@ -485,6 +509,7 @@ describe('MessagesApi', () => {
                 isAppStarted: true,
                 areHitsStatsCollected: true,
                 areNativeHitsStatsCollected: true,
+                extCssMarkersState: ExtCssMarkersState.NotRequired,
                 extCssRules: null,
                 nativeCssSelectors: null,
             });
@@ -550,6 +575,10 @@ describe('MessagesApi', () => {
     describe('handleSaveCssHitsStats', () => {
         let publishEvent: ReturnType<typeof vi.fn>;
         let getTabFrame: ReturnType<typeof vi.fn>;
+        let tabContext: {
+            info: { url: string };
+            mainFrameRule?: { isFilteringDisabled: () => boolean };
+        };
         let messagesApi: MessagesApi;
 
         const createMessage = (): {
@@ -565,11 +594,10 @@ describe('MessagesApi', () => {
         beforeEach(() => {
             publishEvent = vi.fn();
             getTabFrame = vi.fn();
+            tabContext = { info: { url: TAB_URL } };
 
             const tabsApi = {
-                getTabContext: vi.fn().mockReturnValue({
-                    info: { url: TAB_URL },
-                }),
+                getTabContext: vi.fn((): typeof tabContext => tabContext),
                 getTabFrame,
             };
 
@@ -653,6 +681,54 @@ describe('MessagesApi', () => {
                     frameDomain: 'example.com',
                 }),
             }));
+        });
+
+        it('drops hits after collection is disabled', async () => {
+            // The marked ExtendedCss rules stay in the page, so the injected
+            // function keeps reporting after the setting changes.
+            appContext.configuration!.settings.collectStats = false;
+
+            try {
+                const result = await messagesApi.handleMessage(
+                    createMessage() as any,
+                    createSender(0),
+                );
+
+                expect(result).toBe(false);
+                expect(publishEvent).not.toHaveBeenCalled();
+            } finally {
+                appContext.configuration!.settings.collectStats = true;
+            }
+        });
+
+        it('drops hits for an allowlisted document', async () => {
+            tabContext.mainFrameRule = { isFilteringDisabled: (): boolean => true };
+
+            const result = await messagesApi.handleMessage(
+                createMessage() as any,
+                createSender(0),
+            );
+
+            expect(result).toBe(false);
+            expect(publishEvent).not.toHaveBeenCalled();
+        });
+
+        it('keeps hits when the configuration is not available yet', async () => {
+            const { configuration } = appContext;
+            appContext.configuration = undefined;
+
+            try {
+                const result = await messagesApi.handleMessage(
+                    createMessage() as any,
+                    createSender(0),
+                );
+
+                // Startup hits must not be lost while the configuration loads.
+                expect(result).toBe(true);
+                expect(publishEvent).toHaveBeenCalledTimes(PAYLOAD.length);
+            } finally {
+                appContext.configuration = configuration;
+            }
         });
 
         it('uses sender url for hits from a prerendered main document', async () => {

@@ -3,6 +3,7 @@ import { type RuleStorage } from '../../filterlist/rule-storage';
 import { type Request } from '../../request';
 import { type CosmeticRule } from '../../rules/cosmetic-rule';
 import { type IndexedStorageCosmeticRuleParts } from '../../rules/rule';
+import { yieldToEventLoop } from '../../utils/yield-to-event-loop';
 import { CHUNK_SIZE } from '../constants';
 import { CosmeticOption } from '../cosmetic-option';
 
@@ -89,13 +90,9 @@ export class CosmeticEngine {
             if (counter >= CHUNK_SIZE) {
                 counter = 0;
 
-                // Pause rule loading and let the browser handle pending UI
-                // updates (repaints, user input, etc.) before continuing.
-                // We use setTimeout (macrotask) instead of Promise.resolve()
-                // (microtask) because microtasks don't give the browser a
-                // chance to refresh the screen or respond to user actions.
+                // Pause rule loading and let the browser handle pending tasks before continuing.
                 // eslint-disable-next-line no-await-in-loop
-                await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+                await yieldToEventLoop();
             }
 
             engine.addRule(indexedRuleParts.ruleParts, indexedRuleParts.index);

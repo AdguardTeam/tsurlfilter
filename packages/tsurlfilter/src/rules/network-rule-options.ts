@@ -3,6 +3,7 @@ export const NETWORK_RULE_OPTIONS = {
     FIRST_PARTY: 'first-party',
     MATCH_CASE: 'match-case',
     IMPORTANT: 'important',
+    REASON: 'reason',
     DOMAIN: 'domain',
     DENYALLOW: 'denyallow',
     ELEMHIDE: 'elemhide',

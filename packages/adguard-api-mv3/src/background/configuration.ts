@@ -71,7 +71,9 @@ export const configurationValidator = zod.object({
      * Page will receive following query parameters:
      * - url - blocked url;
      * - rule - blocking rule, that triggered on this url;
-     * - filterId - id of the filter, that contains this rule (0 for user rules).
+     * - filterId - id of the filter, that contains this rule (0 for user rules);
+     * - reason - unescaped value of the `$reason` modifier of the applied rule,
+     *   omitted when the rule has no `$reason` modifier.
      *
      * @example
      * // Address format:

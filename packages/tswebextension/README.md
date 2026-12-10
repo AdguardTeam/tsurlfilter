@@ -51,6 +51,7 @@ Table of content:
                 - [filteringEnabled](#filteringenabled)
                 - [documentBlockingPageUrl](#documentblockingpageurl)
                 - [assistantUrl](#assistanturl)
+                - [extCssScriptUrl](#extcssscripturl)
                 - [gpcScriptUrl (MV3 only)](#gpcscripturl-mv3-only)
                 - [hideDocumentReferrerScriptUrl (MV3 only)](#hidedocumentreferrerscripturl-mv3-only)
                 - [stealthConfig](#stealthconfig)
@@ -163,6 +164,30 @@ const build = async () => {
 If path is not defined, the resources will be loaded to `build/war`
 relative to your current working directory by default
 
+**Note:**
+
+ExtendedCss rules are applied by a prebuilt script asset. Copy it into the
+extension build and pass its path from the extension root as
+`settings.extCssScriptUrl`:
+
+```ts
+import { copy } from 'fs-extra';
+
+await copy(
+    'node_modules/@adguard/tswebextension/dist/extcss-inject.js',
+    'build/extcss-inject.js',
+);
+// ...
+settings: { extCssScriptUrl: '/extcss-inject.js', /* ... */ }
+```
+
+Start the path with a slash: Firefox resolves a relative `file` path against
+the calling page, not the extension root, so a background page in a
+subdirectory would look for the asset next to itself.
+
+The background injects the file into a frame before the ExtendedCss rules, so
+an extension that does not ship the file gets no ExtendedCss filtering.
+
 ## Canvas protection
 
 Opt-in protection against canvas fingerprinting for Chromium MV3, Chromium
@@ -221,11 +246,15 @@ filled only from `<video>` elements or `putImageData()` is read natively.
   In normal mode, MV2 entries such as `example.com` cover the host and
   `www.`, while `*.example.com` covers the host and all its subdomains.
   In MV3, every entry also covers subdomains.
-  In inverted mode, protection stays on for listed hosts: a plain entry
-  covers the host and `www.`, and a `*.` entry covers subdomains one level
-  below the domain after stripping `www.`, as frame matching does.
-  MV3 adds a `*.` twin to every plain entry, so plain entries also cover
-  one-level subdomains there.
+  In inverted mode, protection follows the same host selection as frame
+  matching: a plain entry covers the host and `www.`, a `*.` entry covers the
+  host and all its subdomains, a wildcard TLD entry such as `example.*`
+  covers the domain and its subdomains, and the full wildcard `*.*` leaves
+  every document protected. MV3 adds a `*.` twin to every plain entry, so
+  plain entries also cover subdomains there, and follows its DNR rule for
+  entries it cannot express: a wildcard inside a label is ignored, so its
+  hosts are not selected and protection stays off there, and a wildcard TLD
+  covers only the popular top-level domains of the converter.
   Hosts that only start with an entry, such as `example.community` for
   `example.com`, never match.
 - `$badfilter` cancels an exception. Other forms, including paths,
@@ -333,6 +362,7 @@ In this project, the `sideEffects` field is defined as follows in the `package.j
     "dist/assistant-inject.js",
     "dist/content-script.js",
     "dist/content-script.mv3.js",
+    "dist/extcss-inject.js",
     "dist/gpc.mv3.js",
     "dist/hide-document-referrer.mv3.js"
 ]
@@ -357,6 +387,11 @@ on-demand.
 Same approach with dynamic injecting we use for stealth options GPC and Hide
 Document Referrer. Handlers for these options will dynamically register content
 scripts via `scripting.registerContentScript`.
+
+The ExtendedCss engine follows the same pattern: `dist/extcss-inject.js`
+installs the engine in the document's ISOLATED world, and the background
+injects it before the matching rules. A consumer bundler must keep the file
+and the extension must ship it under `settings.extCssScriptUrl`.
 
 ## API
 
@@ -606,9 +641,13 @@ An entry that describes no host, such as `*`, `**` or `*.`, is ignored; the
 full wildcard is `*.*`.
 
 In MV3, every entry also covers subdomains in the regular allowlist mode. In the
-inverted mode the network filtering excludes the listed domain together with all
-its subdomains, while frame matching and canvas protection look at the host and
-one level below it.
+inverted mode network filtering, frame matching and canvas protection select the
+same hosts: the listed domain together with all its subdomains, the `www.`
+variant of a plain entry, and for a wildcard TLD only the popular top-level
+domains of the DNR converter. A plain entry covers subdomains in MV3 as well,
+through the `*.` twin that its DNR rule needs. An entry the DNR rule cannot
+express, such as `*example.com`, is ignored, and the full wildcard `*.*` filters
+every host.
 
 #### trustedDomains
 
@@ -714,13 +753,37 @@ Enables filtering if true.
 
 type: `string`
 
-Redirect url for blocking rules with `$document` modifier.
+Redirect url for blocking rules with `$document` modifier. The page receives the
+`url`, `rule` and `filterId` query parameters. When the applied rule has a
+`$reason` modifier, the page also receives the unescaped reason text in the
+`reason` query parameter. The `rule` and `reason` values are filter-list text,
+so the page must escape them before it shows them.
 
 ##### assistantUrl
 
 type: `string`
 
 Path to the assembled `@adguard/assistant` module. Necessary for lazy on-demand loading of the assistant.
+
+##### extCssScriptUrl
+
+type: `string`
+
+Path to the prebuilt script that applies ExtendedCss rules. Copy
+`dist/extcss-inject.js` from this package into the extension and pass its path
+from the extension root, starting with a slash, e.g. `/extcss-inject.js`.
+Firefox resolves a relative path against the calling page, so the leading
+slash is required when the background page lives in a subdirectory. The
+background injects this file into a frame before it injects the matching
+ExtendedCss rules, so the extension must ship it. Without the option
+ExtendedCss rules do not apply.
+
+The option is required: a configuration persisted by a previous version no
+longer passes validation, so merge the stored settings with the new defaults
+on upgrade. The file must also come from the same package version. The asset
+carries its build version. When the versions differ, the apply function
+reports the failure to the background, which logs it as an error instead of
+running an older engine.
 
 ##### gpcScriptUrl (MV3 only)
 

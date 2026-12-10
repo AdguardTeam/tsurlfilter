@@ -17,7 +17,6 @@ const plugins = [canvasEngineSource()];
 const createProjectForManifestVersion = (
     manifestVersion: ManifestVersionEnv,
 ): UserWorkspaceConfig => defineProject({
-    plugins,
     test: {
         name: `mv${manifestVersion}`,
         env: {
@@ -39,7 +38,17 @@ const createProjectForManifestVersion = (
             // Browser e2e specs are run by the `browser` and `canvas-native` projects, see `pnpm test:e2e`.
             '**/test/e2e/**',
         ],
+        // The ExtCSS benchmark lives in the MV3 test tree and is run by
+        // `pnpm bench`; it must not be collected by the MV2 project. An empty
+        // `include` is required: `undefined` falls back to the default
+        // benchmark pattern, which ignores the `exclude` above.
+        benchmark: manifestVersion === ManifestVersionEnv.Third
+            ? { include: ['test/**/*.bench.ts'] }
+            : { include: [] },
     },
+    // Both manifest-version projects import the library, so they need the
+    // shared canvas plugin.
+    plugins,
 });
 
 export default defineConfig({
@@ -52,7 +61,6 @@ export default defineConfig({
         environmentOptions: {},
         projects: [
             defineProject({
-                plugins,
                 test: {
                     name: 'common',
                     setupFiles: [
@@ -69,7 +77,13 @@ export default defineConfig({
                         // Browser e2e specs are run by the `browser` and `canvas-native` projects, see `pnpm test:e2e`.
                         '**/test/e2e/**',
                     ],
+                    // No benchmarks in this project; the default pattern would
+                    // collect the MV3 bench, which needs the MV3-only plugins.
+                    benchmark: { include: [] },
                 },
+                // The shared ExtCSS payload and its tests live in `common` and
+                // import the library, so the canvas plugin is needed here too.
+                plugins,
             }),
             createProjectForManifestVersion(ManifestVersionEnv.Second),
             createProjectForManifestVersion(ManifestVersionEnv.Third),
@@ -77,7 +91,17 @@ export default defineConfig({
                 test: {
                     name: 'browser',
                     include: ['test/e2e/**/*.spec.ts'],
-                    exclude: ['test/e2e/canvas-protection/**'],
+                    // Firefox specs run via `pnpm test:e2e:firefox`
+                    // (vitest.firefox.config.ts), not in the Chromium project.
+                    // The canvas-protection specs run in the `canvas-native`
+                    // project, which enables WebGL.
+                    exclude: [
+                        '**/node_modules/**',
+                        '**/*.firefox.spec.ts',
+                        'test/e2e/canvas-protection/**',
+                    ],
+                    // Same as the `common` project: no benchmarks here.
+                    benchmark: { include: [] },
                     browser: {
                         enabled: true,
                         provider: playwright(),
@@ -93,6 +117,10 @@ export default defineConfig({
                 test: {
                     name: 'canvas-native',
                     include: ['test/e2e/canvas-protection/**/*.spec.ts'],
+                    // Same as the other projects: no benchmarks here, so an
+                    // unfiltered `vitest bench` does not collect the MV3 bench
+                    // without the MV3-only plugins.
+                    benchmark: { include: [] },
                     browser: {
                         enabled: true,
                         provider: playwright(),

@@ -6,8 +6,9 @@ name: Publish release (monorepo package)
 # internal Artifact Keeper npm registry instead — used by dnr-rulesets
 # releases, whose public npm package is fed by the weekly `latest`-line
 # snapshot of publish-stable-dnr-rulesets.yml, see publish-release.yml), and
-# only then tags <package>-v<version> (after the publish succeeds), mirrors to
-# the public repo, creates a GitHub Release, and notifies Slack.
+# only then tags <package>-v<version> (after the publish succeeds), creates
+# the private GitHub Release in parallel with mirroring to the public repo and
+# creating the public GitHub Release, and notifies Slack.
 
 on:
   workflow_call:
@@ -107,6 +108,10 @@ jobs:
     # would block a re-release of the version (git-tag uses force: false).
     if: ${{ !cancelled() && !inputs.dry_run && (needs.publish.result == 'success' || needs.publish-ak.result == 'success') }}
     uses: AdGuardSoftwareLimited/actions/.github/workflows/git-tag.yml@master
+    # git-tag.yml declares `contents: write`; a reusable workflow cannot request
+    # a permission the caller withholds, so the calling job must grant it.
+    permissions:
+      contents: write
     with:
       team: ${{ inputs.team }}
       tag: ${{ needs.parse.outputs.tag }}
@@ -301,20 +306,41 @@ jobs:
       contents: write
       id-token: write
 
+  gh-release:
+    # Creates the GitHub Release in this (private) repository, with the same
+    # tag, changelog, and .tgz as the mirror release. Forward-only. The same
+    # guard as mirror-and-release: the selected publish leg and the tag must
+    # succeed.
+    needs: [parse, tag, publish, publish-ak]
+    if: ${{ !cancelled() && !inputs.dry_run && needs.tag.result == 'success' && (needs.publish.result == 'success' || needs.publish-ak.result == 'success') }}
+    uses: AdGuardSoftwareLimited/actions/.github/workflows/create-gh-release.yml@master
+    with:
+      team: ${{ inputs.team }}
+      tag_name: ${{ needs.parse.outputs.tag }}
+      body: ${{ needs.parse.outputs.changelog }}
+      artifact_name: npm-package-${{ inputs.package }}
+      prerelease: ${{ needs.parse.outputs.prerelease == 'true' }}
+    # `contents: write` — create the release
+    # `id-token: write` — create-gh-release.yml declares it for the Octopass OIDC token
+    permissions:
+      contents: write
+      id-token: write
+
   notify:
     name: Notify
-    needs: [parse, mirror-and-release]
+    needs: [parse, gh-release, mirror-and-release]
     # Same skip-propagation fix as `tag` and `mirror-and-release` — see the
     # full explanation there. `!cancelled()` must stay: without a status-check
     # function the default success() check skips this job whenever any needed
     # job upstream was skipped, and one publish leg is always skipped (the one
     # not selected by publish_target) — so without it `notify` never runs on a
     # successful release.
-    if: ${{ !cancelled() && needs.mirror-and-release.result == 'success' }}
+    if: ${{ !cancelled() && needs.gh-release.result == 'success' && needs.mirror-and-release.result == 'success' }}
     runs-on: team-${{ inputs.team }}
     timeout-minutes: 10
     permissions:
       contents: read
+      id-token: write
     steps:
       - name: Send Slack notification (npm)
         if: ${{ inputs.publish_target == 'npm' }}
@@ -348,7 +374,7 @@ jobs:
 
   notify-failure:
     name: Notify on failure
-    needs: [parse, build, publish, publish-ak, tag, mirror-and-release, notify]
+    needs: [parse, build, publish, publish-ak, tag, gh-release, mirror-and-release, notify]
     # Once the release PR merges the publish is unattended, so a failed release
     # (npm 409, OIDC hiccup, mirror fault) must reach the channel. A cancelled
     # run is not a failure. The message names every leg that did not succeed.
@@ -357,6 +383,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      id-token: write
     steps:
       - name: Build failure message
         id: msg
@@ -368,12 +395,13 @@ jobs:
           PUBLISH: ${{ needs.publish.result }}
           PUBLISH_AK: ${{ needs.publish-ak.result }}
           TAG: ${{ needs.tag.result }}
+          GH_RELEASE: ${{ needs.gh-release.result }}
           MIRROR: ${{ needs.mirror-and-release.result }}
           NOTIFY: ${{ needs.notify.result }}
         run: |
           set -euo pipefail
           failed=""
-          for entry in "parse:$PARSE" "build:$BUILD" "publish:$PUBLISH" "publish-ak:$PUBLISH_AK" "tag:$TAG" "mirror-and-release:$MIRROR" "notify:$NOTIFY"; do
+          for entry in "parse:$PARSE" "build:$BUILD" "publish:$PUBLISH" "publish-ak:$PUBLISH_AK" "tag:$TAG" "gh-release:$GH_RELEASE" "mirror-and-release:$MIRROR" "notify:$NOTIFY"; do
             name="${entry%%:*}"
             result="${entry##*:}"
             if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then

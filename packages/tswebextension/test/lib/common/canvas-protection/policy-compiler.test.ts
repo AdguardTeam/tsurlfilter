@@ -9,7 +9,10 @@ import {
 import { CanvasConditionType } from '../../../../src/lib/common/canvas-protection/constants';
 import { type ProtectionPolicyArtifact } from '../../../../src/lib/common/canvas-protection/contracts';
 import { resolveProtectedSite } from '../../../../src/lib/common/canvas-protection/policy';
-import { CanvasPolicyCompiler } from '../../../../src/lib/common/canvas-protection/policy-compiler';
+import {
+    CanvasPolicyCompiler,
+    type PolicyAllowlist,
+} from '../../../../src/lib/common/canvas-protection/policy-compiler';
 import { logger } from '../../../../src/lib/common/utils/logger';
 import { Allowlist } from '../../../../src/lib/mv2/background/allowlist';
 import { DocumentApi } from '../../../../src/lib/mv2/background/document-api';
@@ -19,7 +22,27 @@ import { AllowlistApi, allowlistApi as mv3AllowlistApi } from '../../../../src/l
 import { DocumentApi as Mv3DocumentApi } from '../../../../src/lib/mv3/background/document-api';
 import { getConfigurationMv2Fixture } from '../../mv2/background/fixtures/configuration';
 
-const disabledAllowlist = { enabled: false, inverted: false, domains: [] };
+/**
+ * Builds a platform allowlist for a test that does not configure an instance.
+ *
+ * @param domains Normalized allowlist entries.
+ * @param enabled Whether the allowlist is enabled.
+ * @param inverted Whether the entries select protected domains.
+ *
+ * @returns Platform allowlist with its inverted selection.
+ */
+const policyAllowlist = (
+    domains: string[],
+    enabled = false,
+    inverted = false,
+): PolicyAllowlist => ({
+    enabled,
+    inverted,
+    domains,
+    invertedMatch: Allowlist.getInvertedMatch(domains),
+});
+
+const disabledAllowlist = policyAllowlist([]);
 
 /**
  * Evaluates delivery selectors and document exclusions.
@@ -54,6 +77,26 @@ const configureAllowlist = (allowlist: Allowlist, domains: string[], inverted = 
     config.settings.allowlistInverted = inverted;
     allowlist.configure(config);
     return allowlist;
+};
+
+/**
+ * Checks that the canvas policy and the frame matcher of the same platform agree: protection is
+ * off exactly where inverted filtering is off, i.e. where the frame matcher returns an allowlist
+ * rule.
+ *
+ * @param policy Compiled canvas policy.
+ * @param matchFrame Frame matcher of the platform.
+ * @param topUrl Top-level document URL.
+ */
+const expectConsistentCanvas = (
+    policy: ProtectionPolicyArtifact,
+    matchFrame: (url: string) => unknown,
+    topUrl: string,
+): void => {
+    const filteringOff = matchFrame(topUrl) !== null;
+
+    expect(isNative(policy, topUrl), `canvas at ${topUrl}`).toBe(filteringOff);
+    expect(isNative(policy, 'https://frame.example/', topUrl), `frame at ${topUrl}`).toBe(filteringOff);
 };
 
 afterEach(() => {
@@ -266,19 +309,19 @@ describe('canvas policy compiler', () => {
         ['example.*.com', 'https://example.org:8080/.com/', false],
         ['example.*.com', 'https://example.org.com:8080/x', true],
     ])('matches allowlist entry %s only within the top host: %s → %s', (domain, topUrl, excluded) => {
-        const policy = CanvasPolicyCompiler.compile([], { enabled: true, inverted: false, domains: [domain] });
+        const policy = CanvasPolicyCompiler.compile([], policyAllowlist([domain], true));
         // A valid frame URL keeps an invalid top hostname from looking like a policy exclusion.
         expect(isNative(policy, 'https://frame.example/', topUrl)).toBe(excluded);
     });
 
     it.each([
-        ['https://example.com/', true, false],
-        ['https://www.example.com/', true, false],
+        ['https://example.com/', true, true],
+        ['https://www.example.com/', true, true],
         ['https://sub.example.com/', false, true],
         ['http://sub.example.com/', false, true],
         ['https://www.sub.example.com/', false, true],
-        ['https://a.b.example.com/', false, false],
-        ['https://www.a.b.example.com/', false, false],
+        ['https://a.b.example.com/', false, true],
+        ['https://www.a.b.example.com/', false, true],
         ['https://www.www.example.com/', false, true],
         ['https://sub.example.com.:8080/x', false, true],
         ['https://sub.example.com?x', false, true],
@@ -289,7 +332,7 @@ describe('canvas policy compiler', () => {
         ['https://example.com.evil.org/', false, false],
         ['https://example.comx.org/', false, false],
         ['https://other.org/?next=https://sub.example.com/', false, false],
-    ])('mirrors inverted frame matching at %s', (topUrl, plainListed, wildcardListed) => {
+    ])('compiles inverted MV2 allowlist matching at %s', (topUrl, plainListed, wildcardListed) => {
         const cases = [
             { domains: ['example.com'], listed: plainListed },
             { domains: ['*.example.com'], listed: wildcardListed },
@@ -299,52 +342,98 @@ describe('canvas policy compiler', () => {
             const allowlist = configureAllowlist(new Allowlist(), domains, true);
             const engineApi = { matchFrame: vi.fn(() => null) } as unknown as EngineApi;
             const documentApi = new DocumentApi(allowlist, engineApi);
-            const excluded = documentApi.matchFrame(topUrl) !== null;
-            expect(excluded).toBe(!listed);
             const policy = CanvasPolicyCompiler.compile([], allowlist);
-            expect(isNative(policy, topUrl)).toBe(excluded);
-            expect(isNative(policy, 'https://frame.example/', topUrl)).toBe(excluded);
-        }
-    });
 
-    it('compiles configured inverted allowlists including the MV3 subdomain twins', () => {
-        const mv2Allowlist = new Allowlist();
-        const engineApi = { matchFrame: vi.fn(() => null) } as unknown as EngineApi;
-        for (const { allowlist, documentApi } of [
-            { allowlist: mv2Allowlist, documentApi: new DocumentApi(mv2Allowlist, engineApi) },
-            { allowlist: mv3AllowlistApi, documentApi: Mv3DocumentApi },
-        ]) {
-            configureAllowlist(allowlist, ['example.com'], true);
-            const policy = CanvasPolicyCompiler.compile([], allowlist);
-            for (const topUrl of [
-                'https://example.com/', 'https://www.example.com/', 'https://sub.example.com/',
-                'https://www.sub.example.com/', 'https://a.b.example.com/', 'https://www.a.b.example.com/',
-                'https://example.community/', 'https://sub.example.com.evil.org/', 'file:///x.html',
-            ]) {
-                expect(isNative(policy, 'https://frame.example/', topUrl))
-                    .toBe(documentApi.matchFrame(topUrl) !== null);
-            }
+            expect(isNative(policy, topUrl), `${domains} at ${topUrl}`).toBe(!listed);
+            expectConsistentCanvas(policy, (url) => documentApi.matchFrame(url), topUrl);
         }
     });
 
     it.each([
-        ['https://example.com/', true],
-        ['https://www.example.com/', true],
-        ['https://sub.example.com/', true],
-        ['https://www.sub.example.com/', true],
-        ['https://a.b.example.com/', false],
-        ['https://example.community/', false],
-        ['https://sub.example.com.evil.org/', false],
-    ])('matches the configured inverted MV3 allowlist at %s → listed %s', (topUrl, listed) => {
-        configureAllowlist(mv3AllowlistApi, ['example.com'], true);
-        expect(Mv3DocumentApi.matchFrame(topUrl) !== null).toBe(!listed);
+        ['https://example.com/', true, true, true],
+        ['https://www.example.com/', true, true, true],
+        ['https://sub.example.com/', true, true, true],
+        ['https://www.sub.example.com/', true, true, true],
+        ['https://a.b.example.com/', true, true, true],
+        ['https://www.a.b.example.com/', true, true, true],
+        ['https://example.ly/', false, false, false],
+        ['https://example.community/', false, false, false],
+        ['https://sub.example.com.evil.org/', false, false, false],
+    ])('compiles inverted MV3 allowlist matching at %s', (topUrl, plainListed, wildcardListed, tldListed) => {
+        const cases = [
+            { domains: ['example.com'], listed: plainListed },
+            { domains: ['*.example.com'], listed: wildcardListed },
+            { domains: ['example.*'], listed: tldListed },
+        ];
+        for (const { domains, listed } of cases) {
+            const allowlist = configureAllowlist(mv3AllowlistApi, domains, true);
+            const policy = CanvasPolicyCompiler.compile([], allowlist);
+
+            expect(isNative(policy, topUrl), `${domains} at ${topUrl}`).toBe(!listed);
+            expectConsistentCanvas(policy, (url) => Mv3DocumentApi.matchFrame(url), topUrl);
+        }
+    });
+
+    it('keeps every host filtered for the inverted full wildcard', () => {
+        for (const allowlist of [new Allowlist(), new AllowlistApi()]) {
+            configureAllowlist(allowlist, ['*.*'], true);
+            const policy = CanvasPolicyCompiler.compile([], allowlist);
+
+            // Nothing is excluded: the full wildcard selects every host.
+            expect(policy.documentExclusions).toHaveLength(0);
+
+            for (const topUrl of ['https://example.com/', 'https://other.org/', 'https://a.b.example.com/']) {
+                expect(isNative(policy, topUrl), `${allowlist.constructor.name} at ${topUrl}`).toBe(false);
+            }
+        }
+    });
+
+    it('covers a wildcard inside a label in the inverted MV2 allowlist', () => {
+        const allowlist = configureAllowlist(new Allowlist(), ['*example.com'], true);
+        const engineApi = { matchFrame: vi.fn(() => null) } as unknown as EngineApi;
+        const documentApi = new DocumentApi(allowlist, engineApi);
+        const policy = CanvasPolicyCompiler.compile([], allowlist);
+
+        for (const topUrl of ['https://example.com/', 'https://myexample.com/', 'https://a.b.example.com/']) {
+            expect(isNative(policy, topUrl), `canvas at ${topUrl}`).toBe(false);
+            expectConsistentCanvas(policy, (url) => documentApi.matchFrame(url), topUrl);
+        }
+        expect(isNative(policy, 'https://other.org/')).toBe(true);
+    });
+
+    it('leaves protection off for an entry the inverted MV3 DNR rule cannot express', () => {
+        configureAllowlist(mv3AllowlistApi, ['*example.com'], true);
         const policy = CanvasPolicyCompiler.compile([], mv3AllowlistApi);
-        expect(isNative(policy, topUrl)).toBe(!listed);
-        expect(isNative(policy, 'https://frame.example/', topUrl)).toBe(!listed);
+
+        // The combined DNR rule drops the entry, so no host is excluded and network filtering is off.
+        expect(policy.documentExclusions).toEqual([{
+            type: CanvasConditionType.Not,
+            operand: {
+                type: CanvasConditionType.Host,
+                hosts: [],
+                domains: [],
+            },
+        }]);
+        for (const topUrl of ['https://example.com/', 'https://myexample.com/', 'https://a.b.example.com/']) {
+            expect(isNative(policy, topUrl), `canvas at ${topUrl}`).toBe(true);
+            expect(Mv3DocumentApi.matchFrame(topUrl), `frame at ${topUrl}`).not.toBeNull();
+        }
+    });
+
+    it('covers the www hosts of an inverted TLD wildcard entry', () => {
+        const mv2 = configureAllowlist(new Allowlist(), ['www.*'], true);
+        expect(isNative(CanvasPolicyCompiler.compile([], mv2), 'https://www.example.com/')).toBe(false);
+        expect(isNative(CanvasPolicyCompiler.compile([], mv2), 'https://example.com/')).toBe(true);
+
+        const mv3 = configureAllowlist(new AllowlistApi(), ['www.*'], true);
+        const mv3Policy = CanvasPolicyCompiler.compile([], mv3);
+        // DNR expands `www.*` to `www.<popular tld>`, which does not cover `www.example.com`.
+        expect(isNative(mv3Policy, 'https://www.com/')).toBe(false);
+        expect(isNative(mv3Policy, 'https://www.example.com/')).toBe(true);
     });
 
     it('excludes hosted documents for an empty inverted allowlist, preserving unknown and hostless tops', () => {
-        const policy = CanvasPolicyCompiler.compile([], { enabled: true, inverted: true, domains: [] });
+        const policy = CanvasPolicyCompiler.compile([], policyAllowlist([], true, true));
         expect(policy.documentExclusions).toHaveLength(1);
         expect(isNative(policy, 'https://example.com/')).toBe(true);
         for (const topUrl of ['file:///x.html', 'about:blank', 'data:text/html,top', '']) {
@@ -369,28 +458,25 @@ describe('canvas policy compiler', () => {
             type: CanvasConditionType.Host,
             hosts: [],
             domains: ['example.com', 'example.org'],
-            parents: [],
         }]);
     });
 
     it('keeps wildcard allowlist entries in one hostname pattern', () => {
-        const policy = CanvasPolicyCompiler.compile([], {
-            enabled: true, inverted: false, domains: ['example.*', '*.test.*', 'plain.com'],
-        });
+        const policy = CanvasPolicyCompiler.compile([], policyAllowlist(['example.*', '*.test.*', 'plain.com'], true));
         expect(policy.documentExclusions).toEqual([{
             type: CanvasConditionType.Host,
             hosts: ['plain.com'],
             domains: [],
-            parents: [],
             pattern: String.raw`^(?:(?:(?:[^.]+\.)*test\..*)|(?:(?:www\.)?example\..*))$`,
         }]);
     });
 
     it.each([false, true])('uses at most two document exclusions for rules and entries (inverted %s)', (inverted) => {
         const hosts = Array.from({ length: 20 }, (_, index) => `site${index}.example`);
-        const policy = CanvasPolicyCompiler.compile(hosts.map((host) => `@@||${host}^$document`), {
-            enabled: true, inverted, domains: hosts.map((_, index) => `allowed${index}.example`),
-        });
+        const policy = CanvasPolicyCompiler.compile(
+            hosts.map((host) => `@@||${host}^$document`),
+            policyAllowlist(hosts.map((_, index) => `allowed${index}.example`), true, inverted),
+        );
         expect(policy.documentExclusions.length).toBeLessThanOrEqual(2);
         for (const [index, host] of hosts.entries()) {
             expect(isNative(policy, `https://${host}/`)).toBe(true);
@@ -404,11 +490,13 @@ describe('canvas policy compiler', () => {
     it('produces the same policy for the same input in any order', () => {
         const texts = ['@@||b.org^$document', '@@||a.org^$stealth', '@@||b.org^$stealth'];
         for (const inverted of [false, true]) {
-            const allowlist = { enabled: true, inverted, domains: ['b.com', 'a.com'] };
+            const domains = ['b.com', 'a.com'];
+            const allowlist = policyAllowlist(domains, true, inverted);
             const policy = CanvasPolicyCompiler.compile(texts, allowlist);
-            expect(CanvasPolicyCompiler.compile([...texts].reverse().concat(texts), {
-                ...allowlist, domains: [...allowlist.domains].reverse().concat(allowlist.domains),
-            })).toEqual(policy);
+            expect(CanvasPolicyCompiler.compile(
+                [...texts].reverse().concat(texts),
+                policyAllowlist([...domains].reverse().concat(domains), true, inverted),
+            )).toEqual(policy);
             expect(CanvasPolicyCompiler.compile([], allowlist).revision).not.toBe(policy.revision);
         }
     });

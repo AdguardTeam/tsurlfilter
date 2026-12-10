@@ -7,7 +7,33 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 [Keep a Changelog]: https://keepachangelog.com/en/1.0.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
 
-## [Unreleased]
+## Unreleased wip v5.7
+
+### Added
+
+- Support for the `$reason` modifier [tsurlfilter#163]. The parser keeps its
+  value as written, `ReasonUtils` unescapes JSON-style escapes, and the
+  validator accepts the modifier only with a non-empty value.
+
+### Changed
+
+- The modifier list parser now treats a value that starts with a quote (`"`
+  or `'`) as quoted, so a comma inside it no longer splits the modifier list,
+  e.g. `$reason="Tracker, ads"`. A quoted value must have a closing quote;
+  for `$reason`, only a separator or the end of the list may follow it.
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+- A modifier value that ends with a backslash, e.g. `$reason=Path\\` or
+  `$reason=/foo/\\`, no longer takes the following modifiers into the value.
+
+### Security
+
+## Unreleased
 
 ### Added
 
@@ -78,8 +104,18 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   keeps the backslash, and its negated form produces a valid regexp
   instead of `/^((?!a\).)*$/`. A value that ends with an escaped
   backslash, e.g. `/a\\/`, stays a RegExp literal.
+- Adjacent extended CSS pseudo-classes now parse with separate arguments, e.g.
+  `div:contains(foo):matches-css(color: /red/)` and
+  `div:has(> a:contains(ad)):matches-css(display: /block/)`.
+- Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
+  value now parse in these shapes: `div:matches-css(a: "x)y", b: /c/)`,
+  `div:matches-css(a: "x)y" !important)` and
+  `div:contains(Ready: "a)b"):contains(/two/)`. The last one parses as two
+  pseudo-classes.
 
 ### Security
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [4.4.0] - 2026-11-12
 

@@ -64,6 +64,19 @@ AdGuard API is a filtering library that provides the following features:
   import '@adguard/api/assistant';
   ```
 
+1. Import `adguard-extcss` at the top of your ExtendedCss script entry
+
+  ```ts
+  import '@adguard/api/extcss';
+  ```
+
+  The produced file installs the ExtendedCss engine, and the background
+  injects it into a frame before the matching rules. Ship it at the extension
+  root under the name `adguard-extcss.js`; the library passes
+  `/adguard-extcss.js` as `settings.extCssScriptUrl`, and the leading slash is
+  required because Firefox resolves a relative `file` path against the
+  calling page.
+
 ## Required web accessible resources
 
 AdGuard API requires [web accessible resources][webaccessibleresources] from the
@@ -122,7 +135,9 @@ type Configuration = {
   `https://filters.adtidy.org/extension/chromium/2.txt`)
 
 - `documentBlockingPageUrl` (optional) - Path to the document blocking page. If
-  not specified, the default browser page will be shown.
+  not specified, the default browser page will be shown. The page receives the
+  `url`, `rule`, `filterId` and, when the applied rule has a `$reason` modifier,
+  `reason` query parameters.
 
 [filters-metadata]: https://filters.adtidy.org/extension/chromium/filters.json
 [filter-rules]: https://adguard.com/kb/general/ad-filtering/create-own-filters/

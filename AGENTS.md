@@ -79,7 +79,8 @@ All commands are run from the repository root unless noted otherwise.
 - **Run all tests**: `npx lerna run test`
 - **Run all benchmarks**: `npx lerna run bench` (per-package `pnpm bench`;
   browser numbers via `pnpm bench:browser` where available — `agtree` and
-  `css-tokenizer` have a browser project, `tsurlfilter` does not)
+  `css-tokenizer` have a browser project, `tsurlfilter` and `tswebextension`
+  do not)
 - **Build all packages**: `npx lerna run build`
 - **Build a specific package**: `npx lerna run build --scope=<package-name>`
   (e.g. `--scope=@adguard/tsurlfilter`; Lerna builds dependencies
@@ -130,14 +131,16 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   pushes `release-bump/<package>-v<version>`, opens the release PR.
 - `publish-release.yml` — publishes a package after the release PR merges
   (Docker test/build → npm → tag `<package>-v<version>` — created only after
-  the publish succeeds → mirror → GitHub Release → Slack); thin caller of
+  the publish succeeds → private GitHub Release ∥ mirror + public GitHub
+  Release → Slack); thin caller of
   `_publish-release-monorepo.yml`. dnr-rulesets releases skip npm and publish
   to the internal Artifact Keeper instead; its npm package is fed by the weekly
   `latest`-line snapshot of the stable workflow below (AG-59859).
 - `_publish-release-monorepo.yml` — reusable monorepo publish engine
   (Docker test/build → npm or Artifact Keeper (`publish_target` input; the AK
-  leg is ungated, like the stable line) → tag after publish → mirror → GitHub
-  Release → Slack, with a failure-notify Slack job).
+  leg is ungated, like the stable line) → tag after publish → private GitHub
+  Release ∥ mirror + public GitHub Release → Slack, with a failure-notify
+  Slack job).
 - `publish-stable-dnr-rulesets.yml` — once-daily scheduled build/publish of
   `@adguard/dnr-rulesets` from the `stable/dnr-rulesets-5.0`,
   `stable/dnr-rulesets-6.0` and `stable/dnr-rulesets-6.1` branches; older
@@ -165,6 +168,12 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   so a 429/5xx/timeout skips the publish instead of pushing blindly. The
   cadence is a metadata budget: the packument is ~79 MB of npm's 100 MB limit
   (AG-59859). A failure-notify job alerts Slack when any leg fails.
+- `cleanup-merged-branch.yml` — on `pull_request: closed`, deletes the merged
+  PR head branch through the shared
+  `ext-shared-actions/delete-merged-branch.yml` unless it matches the
+  keep-list. The caller keeps `release/`, `release-wip/`, `stable/`, and
+  `backup/` paths in addition to `hotfix*` and exactly `master`; one-shot
+  `release-bump/*` branches are deleted after their release PR merges.
 - `mirror.yml` — syncs master to the public `AdguardTeam/tsurlfilter` mirror.
 - `update-companiesdb.yml` — refreshes the tswebextension companies database
   every Tuesday and pushes meaningful changes with Octopass. The push avoids
@@ -188,7 +197,9 @@ You MUST follow the following rules for EVERY task that you perform:
 
 - For `@adguard/tsurlfilter` and `@adguard/tswebextension`, build first
   (`pnpm build`), then run `pnpm test:prod` which includes lint, smoke tests,
-  and the full test suite.
+  and the full test suite. For `@adguard/tswebextension`, also run
+  `pnpm test:e2e:firefox` (prerequisite: `npx playwright install firefox`);
+  `test:prod` does not run the Firefox e2e specs, but CI does.
 
 - You MUST use `workspace:^` for internal monorepo dependencies.
 

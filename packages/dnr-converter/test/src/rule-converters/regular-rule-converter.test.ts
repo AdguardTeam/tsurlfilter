@@ -22,6 +22,7 @@ import {
     EmptyDomainsError,
     EmptyResourcesError,
     UnexpectedConversionError,
+    UnrepresentableDomainsError,
     UnsupportedModifierError,
     UnsupportedRegexpError,
 } from '../../../src/errors/conversion-errors';
@@ -281,7 +282,7 @@ describe('RuleConverter', () => {
             expect(result).toBeNull();
         });
 
-        it('does not report an empty permitted $to list when a negated entry restricts the rule', async () => {
+        it('returns EmptyDomainsError if a permitted $to list loses every entry beside a negated list', async () => {
             const rule = createRuleMock({
                 // A non-TLD wildcard is dropped by `prepareDeclarativeDomains()`.
                 permittedToDomains: ['foo*'],
@@ -294,7 +295,95 @@ describe('RuleConverter', () => {
             };
             // @ts-expect-error Accessing private member for test purposes
             const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeInstanceOf(EmptyDomainsError);
+        });
+
+        it('returns UnrepresentableDomainsError if a permitted $to list loses a regexp value', async () => {
+            const rule = createRuleMock({
+                permittedToDomains: ['example.com', '/foo/'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: { requestDomains: ['example.com'] },
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeInstanceOf(UnrepresentableDomainsError);
+        });
+
+        it('does not report a permitted $to wildcard that matches no host', async () => {
+            const rule = createRuleMock({
+                permittedToDomains: ['example.com', 'foo*'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: { requestDomains: ['example.com'] },
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
             expect(result).toBeNull();
+        });
+
+        it('does not report a permitted $to list that contains a bare wildcard and a regexp', async () => {
+            const rule = createRuleMock({
+                permittedToDomains: ['*', '/foo/'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: {},
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeNull();
+        });
+
+        it('returns UnrepresentableDomainsError if a restricted $to list contains a regexp value', async () => {
+            const rule = createRuleMock({
+                restrictedToDomains: ['/foo/'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: {},
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeInstanceOf(UnrepresentableDomainsError);
+        });
+
+        it('does not report a restricted $to wildcard that matches no host', async () => {
+            const rule = createRuleMock({
+                restrictedToDomains: ['foo*'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: {},
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeNull();
+        });
+
+        it('returns UnrepresentableDomainsError if a permitted $to regexp is lost beside a negated list', async () => {
+            const rule = createRuleMock({
+                permittedToDomains: ['example.com', '/foo/'],
+                restrictedToDomains: ['evil.com'],
+            });
+            const declarativeRule: DeclarativeRule = {
+                id: 1,
+                condition: {
+                    requestDomains: ['example.com'],
+                    excludedRequestDomains: ['evil.com'],
+                },
+                action: { type: RuleActionType.Block },
+            };
+            // @ts-expect-error Accessing private member for test purposes
+            const result = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
+            expect(result).toBeInstanceOf(UnrepresentableDomainsError);
         });
 
         it('returns UnsupportedRegexpError if regex is unsupported', async () => {
@@ -1382,6 +1471,37 @@ describe('RuleConverter', () => {
             expect(condition.requestDomains).toEqual(['example.com']);
         });
 
+        it('keeps requestDomains beside a restricted $to list', () => {
+            const rule = createRuleMock({
+                permittedToDomains: ['evil.com'],
+                restrictedToDomains: ['sub.one.evil.com'],
+            });
+            const condition = RegularRuleConverter.getCondition(rule);
+            expect(condition.requestDomains).toEqual(['evil.com']);
+            expect(condition.excludedRequestDomains).toEqual(['sub.one.evil.com']);
+        });
+
+        it('keeps the permitted $to list beside a restricted value that DNR cannot represent', () => {
+            // `checkRuleApplication()` reports the lost restricted value.
+            const rule = createRuleMock({
+                permittedToDomains: ['example.com'],
+                restrictedToDomains: ['/foo/'],
+            });
+            const condition = RegularRuleConverter.getCondition(rule);
+            expect(condition.requestDomains).toEqual(['example.com']);
+            expect(condition.excludedRequestDomains).toBeUndefined();
+        });
+
+        it('keeps the permitted $to list beside a restricted wildcard that matches no host', () => {
+            const rule = createRuleMock({
+                permittedToDomains: ['evil.com'],
+                restrictedToDomains: ['foo*'],
+            });
+            const condition = RegularRuleConverter.getCondition(rule);
+            expect(condition.requestDomains).toEqual(['evil.com']);
+            expect(condition.excludedRequestDomains).toBeUndefined();
+        });
+
         it('correctly specifies excludedRequestDomains if both (deny allow and restricted to) or only provided', () => {
             const networkRule1 = createRuleMock({
                 denyAllowDomains: ['example1.com'],
@@ -1730,6 +1850,36 @@ describe('RuleConverter', () => {
             expect(result.errors).toHaveLength(0);
             return result.declarativeRules;
         };
+
+        it('drops $reason without changing the converted rule', async () => {
+            const withReason = await convert('||example.com^$document,reason="Tracker, ads"');
+            const withoutReason = await convert('||example.com^$document');
+
+            expect(withReason).toHaveLength(withoutReason.length);
+            expect(withReason.map(({ action, condition, priority }) => ({ action, condition, priority })))
+                .toEqual(withoutReason.map(({ action, condition, priority }) => ({ action, condition, priority })));
+        });
+
+        it('keeps modifiers after a quoted $reason that ends with a backslash', async () => {
+            const rules = await convert(String.raw`||example.com^$document,reason="C:\\",domain=example.org`);
+
+            expect(rules.length).toBeGreaterThan(0);
+            expect(rules[0].condition.initiatorDomains).toEqual(['example.org']);
+        });
+
+        it('keeps modifiers after an unquoted $reason that ends with a backslash', async () => {
+            const rules = await convert(String.raw`||example.com^$document,reason=Path\\,domain=example.org`);
+
+            expect(rules.length).toBeGreaterThan(0);
+            expect(rules[0].condition.initiatorDomains).toEqual(['example.org']);
+        });
+
+        it('keeps modifiers after a $reason that starts with a slash and ends with a backslash', async () => {
+            const rules = await convert(String.raw`||example.com^$document,reason=/foo/\\,domain=example.org`);
+
+            expect(rules.length).toBeGreaterThan(0);
+            expect(rules[0].condition.initiatorDomains).toEqual(['example.org']);
+        });
 
         it('adds a main_frame rule with requestDomains for a document CSP rule', async () => {
             const rules = await convert("*$document,csp=script-src-attr 'none',domain=example.com");
