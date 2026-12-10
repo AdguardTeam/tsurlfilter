@@ -20,7 +20,7 @@ export const PIPE_SEPARATOR = '|';
 
 /**
  * Domain list separator character — `,` for the classic cosmetic domain list,
- * `|` for the `$domain` and `$to` modifiers.
+ * `|` for the `$domain` modifier.
  */
 export type DomainSeparator = typeof COMMA_SEPARATOR | typeof PIPE_SEPARATOR;
 
@@ -36,19 +36,15 @@ export interface ProcessedDomainList {
  * This is a helper class that is used specifically to work
  * with domains restrictions.
  *
- * The class serves three consumers:
- * - the `$domain` modifier;
- * - the domains list of a cosmetic rule;
- * - the `$to` modifier, which uses the `$domain` value syntax but accepts any
- *   wildcard position.
+ * There are two options how you can add a domain restriction:
+ * - `$domain` modifier;
+ * - domains list for the cosmetic rules.
  *
  * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#domain-modifier}
  * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#cosmetic-rules}
  *
- * The consumers use a different list separator: `|` for the `$domain` and
- * `$to` modifiers, and `,` for a cosmetic domain list. The `validateWildcards`
- * flag selects whether a wildcard must end the value, as `$domain` requires;
- * `$to` passes `false`.
+ * The only difference between them is that in one case we use `|` as a separator,
+ * and in the other case - `,`.
  *
  * Domain values are normalized while the list is processed: the separator escape
  * is resolved in every value, plain and wildcard domains are lower-cased, and
@@ -77,19 +73,13 @@ export class DomainModifier {
      *
      * @param domainListNode Domain list node to process.
      * @param nonBasicModifier Whether values use the non-basic modifier escape syntax.
-     * @param validateWildcards Whether to reject a wildcard that does not end
-     *   a value. Pass `false` for a modifier that accepts any wildcard, e.g. `$to`.
      *
      * @returns Processed domain list with normalized values
      * (permitted and restricted domains) ({@link ProcessedDomainList}).
      *
      * @throws An error if a domain value is invalid.
      */
-    public static processDomainList(
-        domainListNode: DomainList,
-        nonBasicModifier = false,
-        validateWildcards = true,
-    ): ProcessedDomainList {
+    public static processDomainList(domainListNode: DomainList, nonBasicModifier = false): ProcessedDomainList {
         const result: ProcessedDomainList = {
             permittedDomains: [],
             restrictedDomains: [],
@@ -100,8 +90,7 @@ export class DomainModifier {
         for (const { exception, value: domain } of domains) {
             const normalized = DomainModifier.normalizeDomain(domain, separator, nonBasicModifier);
 
-            if (validateWildcards
-                && !SimpleRegex.isRegexPattern(normalized)
+            if (!SimpleRegex.isRegexPattern(normalized)
                 && normalized.includes(WILDCARD)
                 && !normalized.endsWith(WILDCARD)) {
                 throw new SyntaxError(`Wildcards are only supported for top-level domains: "${normalized}"`);
@@ -123,17 +112,10 @@ export class DomainModifier {
      * @param domains Domain list string or AGTree DomainList node.
      * @param separator Separator — `,` or `|`.
      * @param nonBasicModifier Whether values come from a non-basic `[$domain=...]` modifier.
-     * @param validateWildcards Whether to reject a wildcard that does not end
-     *   a value. Pass `false` for a modifier that accepts any wildcard, e.g. `$to`.
      *
      * @throws An error if the domains string is empty or invalid.
      */
-    constructor(
-        domains: string | DomainList,
-        separator: DomainSeparator,
-        nonBasicModifier = false,
-        validateWildcards = true,
-    ) {
+    constructor(domains: string | DomainList, separator: DomainSeparator, nonBasicModifier = false) {
         let processed: ProcessedDomainList;
 
         if (isString(domains)) {
@@ -148,14 +130,14 @@ export class DomainModifier {
                 throw new SyntaxError('At least one domain must be specified');
             }
 
-            processed = DomainModifier.processDomainList(node, nonBasicModifier, validateWildcards);
+            processed = DomainModifier.processDomainList(node, nonBasicModifier);
         } else {
             // domain list node stores the separator
             if (separator !== domains.separator) {
                 throw new SyntaxError('Separator mismatch');
             }
 
-            processed = DomainModifier.processDomainList(domains, nonBasicModifier, validateWildcards);
+            processed = DomainModifier.processDomainList(domains, nonBasicModifier);
         }
 
         this.restrictedDomains = processed.restrictedDomains.length > 0 ? processed.restrictedDomains : null;
@@ -364,26 +346,12 @@ export class DomainModifier {
      *
      * @returns Normalized domain value.
      *
-     * @throws An error if a value that starts with a slash is not a regexp
-     * literal, or if a regexp value does not compile after unescaping.
+     * @throws An error if a regexp value does not compile after unescaping.
      */
     private static normalizeDomain(domain: string, separator: DomainSeparator, nonBasicModifier: boolean): string {
         const unescaped = unescapeChar(domain, separator);
 
         if (!SimpleRegex.isRegexPattern(unescaped)) {
-            // A value that starts with a slash is not a plain domain either,
-            // since a domain name never starts with a slash. Reject it: a
-            // negated `$domain` value would otherwise become an empty
-            // restriction and turn the rule on for every site. The check
-            // reads only the leading slash on purpose: the domain list parser
-            // keeps a trailing slash-leading item opaque, e.g. `$domain=/a\/`,
-            // `$domain=//` or `$domain=/a/x`, and rejects a value whose
-            // unclosed regexp literal is followed by another list item before
-            // it reaches this guard.
-            if (unescaped.startsWith(SimpleRegex.MASK_REGEX_RULE)) {
-                throw new SyntaxError(`Invalid regular expression as domain pattern: "${unescaped}"`);
-            }
-
             return unescaped.toLowerCase();
         }
 

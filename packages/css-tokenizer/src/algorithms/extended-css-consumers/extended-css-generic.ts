@@ -32,243 +32,6 @@ const isPseudoClassFunctionOpening = (context: TokenizerContext, index: number):
 };
 
 /**
- * Positions of the code points that can change the state of a regexp literal scan.
- *
- * Every list is sorted in ascending order, and every position is absolute.
- */
-interface StructuralPositions {
-    /**
-     * Positions of all structural code points
-     */
-    all: number[];
-
-    /**
-     * Positions of unescaped opening parentheses
-     */
-    leftParentheses: number[];
-
-    /**
-     * Positions of unescaped closing parentheses
-     */
-    rightParentheses: number[];
-
-    /**
-     * Positions of unescaped opening square brackets
-     */
-    leftSquareBrackets: number[];
-
-    /**
-     * Positions of unescaped closing square brackets
-     */
-    rightSquareBrackets: number[];
-}
-
-/**
- * Caches the structural code points of the source for each tokenizer context.
- *
- * The positions do not depend on the argument, so they are collected once per source
- * instead of once per pseudo-class argument. An escaped code point is not structural,
- * so the lists are valid for a scan that starts at any unescaped code point.
- */
-const structuralPositionsCache = new WeakMap<TokenizerContext, StructuralPositions>();
-
-/**
- * Collects the positions of the structural code points of the source.
- *
- * @param context Reference to the tokenizer context instance.
- *
- * @returns Positions of the structural code points of the source.
- */
-const getStructuralPositions = (context: TokenizerContext): StructuralPositions => {
-    const cached = structuralPositionsCache.get(context);
-
-    if (cached !== undefined) {
-        return cached;
-    }
-
-    const positions: StructuralPositions = {
-        all: [],
-        leftParentheses: [],
-        rightParentheses: [],
-        leftSquareBrackets: [],
-        rightSquareBrackets: [],
-    };
-
-    let escaped = false;
-
-    for (let index = 0; index < context.length; index += 1) {
-        const code = context.getRelativeCode(index - context.offset);
-
-        if (escaped) {
-            escaped = false;
-            continue;
-        }
-
-        if (code === CodePoint.ReverseSolidus) {
-            escaped = true;
-            continue;
-        }
-
-        switch (code) {
-            case CodePoint.LeftParenthesis:
-                positions.all.push(index);
-                positions.leftParentheses.push(index);
-                break;
-            case CodePoint.RightParenthesis:
-                positions.all.push(index);
-                positions.rightParentheses.push(index);
-                break;
-            case CodePoint.LeftSquareBracket:
-                positions.all.push(index);
-                positions.leftSquareBrackets.push(index);
-                break;
-            case CodePoint.RightSquareBracket:
-                positions.all.push(index);
-                positions.rightSquareBrackets.push(index);
-                break;
-            case CodePoint.Solidus:
-                positions.all.push(index);
-                break;
-            default:
-                break;
-        }
-    }
-
-    structuralPositionsCache.set(context, positions);
-
-    return positions;
-};
-
-/**
- * Returns the first position of a sorted list that is not less than the given index.
- *
- * @param positions Sorted positions.
- * @param index Index to start from.
- *
- * @returns The first position that is not less than the index, or `-1` if the list has
- * none.
- */
-const findNextPosition = (positions: number[], index: number): number => {
-    let low = 0;
-    let high = positions.length;
-
-    while (low < high) {
-        const middle = Math.floor((low + high) / 2);
-
-        if (positions[middle] < index) {
-            low = middle + 1;
-        } else {
-            high = middle;
-        }
-    }
-
-    return low < positions.length ? positions[low] : -1;
-};
-
-/**
- * Returns the smallest of the given positions, ignoring the missing ones.
- *
- * @param first First position, or `-1` if it is missing.
- * @param second Second position, or `-1` if it is missing.
- *
- * @returns The smallest of the given positions, or `-1` if both are missing.
- */
-const findEarliestPosition = (first: number, second: number): number => {
-    if (first < 0) {
-        return second;
-    }
-
-    if (second < 0) {
-        return first;
-    }
-
-    return first < second ? first : second;
-};
-
-/**
- * Returns the index of the next code point that the regexp literal scan must inspect.
- *
- * Outside a character class the scan inspects brackets, parentheses and soliduses.
- * Inside a class it inspects only the right parenthesis and the right square bracket
- * that closes the class, and after a right parenthesis also opening parentheses and
- * square brackets, because they can show that the class spans the rest of the selector.
- *
- * @param structure Positions of the structural code points of the source.
- * @param index Absolute index to start from.
- * @param inClass Whether the scan is inside a character class.
- * @param classHasParenthesis Whether the current class already has a right parenthesis.
- *
- * @returns Absolute index of the next code point to inspect, or `-1` if there is none.
- */
-const findNextInspectablePosition = (
-    structure: StructuralPositions,
-    index: number,
-    inClass: boolean,
-    classHasParenthesis: boolean,
-): number => {
-    if (!inClass) {
-        return findNextPosition(structure.all, index);
-    }
-
-    if (!classHasParenthesis) {
-        return findEarliestPosition(
-            findNextPosition(structure.rightSquareBrackets, index),
-            findNextPosition(structure.rightParentheses, index),
-        );
-    }
-
-    return findEarliestPosition(
-        findEarliestPosition(
-            findNextPosition(structure.rightSquareBrackets, index),
-            findNextPosition(structure.leftParentheses, index),
-        ),
-        findNextPosition(structure.leftSquareBrackets, index),
-    );
-};
-
-/**
- * Results of the regexp literal scans, keyed by the tokenizer context.
- *
- * A scan is deterministic for its position and its state, so a result that was found
- * for one state is valid for every later scan that reaches the same state. Positions and
- * results are absolute, and every caller scans up to the end of the source.
- */
-const literalScanCache = new WeakMap<TokenizerContext, Map<number, Map<number, number>>>();
-
-/**
- * Returns the result map of the regexp literal scans of the source.
- *
- * @param context Reference to the tokenizer context instance.
- *
- * @returns Absolute result of each completed scan, keyed by the scan state.
- */
-const getLiteralScanResults = (context: TokenizerContext): Map<number, Map<number, number>> => {
-    let results = literalScanCache.get(context);
-
-    if (results === undefined) {
-        results = new Map();
-        literalScanCache.set(context, results);
-    }
-
-    return results;
-};
-
-/**
- * Builds the outer key of the state of a regexp literal scan.
- *
- * @param index Absolute index of the next code point to inspect.
- * @param inClass Whether the scan is inside a character class.
- * @param classHasParenthesis Whether the current class already has a right parenthesis.
- *
- * @returns Key of the scan state that does not depend on the parenthesis depth.
- */
-const getLiteralScanIndexKey = (
-    index: number,
-    inClass: boolean,
-    classHasParenthesis: boolean,
-): number => index * 4 + (inClass ? 2 : 0) + (classHasParenthesis ? 1 : 0);
-
-/**
  * Finds the closing solidus of a regexp literal, if the literal is complete and its
  * character classes are unambiguous.
  *
@@ -287,65 +50,33 @@ const getLiteralScanIndexKey = (
  * not make the argument a regexp. A bracket that immediately follows the parenthesis,
  * as in `:has-text(/[)[]/)`, stays a part of the class.
  *
- * A character class that has no closing square bracket in the rest of the source makes
- * the literal incomplete. Such a literal is rejected as soon as the class opens instead
- * of scanning the rest of the source for every opener.
- *
- * The scan jumps from one structural code point to the next, so it does not read plain
- * text and the content of a class that has no parenthesis. It also reuses the result of
- * an earlier scan that reached the same state, so a long argument with many literal
- * openers stays linear.
- *
  * @param context Reference to the tokenizer context instance.
  * @param start Index of the opening solidus relative to the argument start.
- * @param limit End of the source range to scan, relative to the argument start.
+ * @param limit End of the source range to scan, relative to the argument start. Callers
+ * pass the rest of the source; the literal is used only when a parenthesis closing the
+ * argument follows it.
  *
  * @returns Index of the closing solidus relative to the argument start, or `-1` if the
  * solidus does not open a complete regexp literal.
  */
-const findRegexpLiteralEnd = (
-    context: TokenizerContext,
-    start: number,
-    limit: number,
-): number => {
-    const structure = getStructuralPositions(context);
-    const absoluteLimit = context.offset + limit;
-    const scanResults = getLiteralScanResults(context);
-
-    let absoluteIndex = context.offset + start + 1;
-    let absoluteEnd = -1;
+const findRegexpLiteralEnd = (context: TokenizerContext, start: number, limit: number): number => {
     let inClass = false;
     let classHasParenthesis = false;
     let depth = 0;
-    let visitedStates: Array<[number, number]> | undefined;
+    let escaped = false;
 
-    while (absoluteIndex < absoluteLimit) {
-        const nextIndex = findNextInspectablePosition(structure, absoluteIndex, inClass, classHasParenthesis);
-
-        if (nextIndex < 0 || nextIndex >= absoluteLimit) {
-            break;
-        }
-
-        absoluteIndex = nextIndex + 1;
-
-        // A scan that continues from here in the same state reaches the same end, so
-        // an earlier result for the same state is reused
-        const indexKey = getLiteralScanIndexKey(nextIndex, inClass, classHasParenthesis);
-        const cached = scanResults.get(indexKey)?.get(depth);
-
-        if (cached !== undefined) {
-            absoluteEnd = cached;
-            break;
-        }
-
-        if (visitedStates === undefined) {
-            visitedStates = [];
-        }
-
-        visitedStates.push([indexKey, depth]);
-
-        const index = nextIndex - context.offset;
+    for (let index = start + 1; index < limit; index += 1) {
         const code = context.getRelativeCode(index);
+
+        if (escaped) {
+            escaped = false;
+            continue;
+        }
+
+        if (code === CodePoint.ReverseSolidus) {
+            escaped = true;
+            continue;
+        }
 
         if (inClass) {
             if (code === CodePoint.RightSquareBracket) {
@@ -359,20 +90,13 @@ const findRegexpLiteralEnd = (
                         && context.getRelativeCode(index - 1) !== CodePoint.RightParenthesis))) {
                 // The class spans what looks like the rest of the selector, so the
                 // parenthesis in it is more likely the pseudo-class closing parenthesis.
-                break;
+                return -1;
             }
 
             continue;
         }
 
         if (code === CodePoint.LeftSquareBracket) {
-            // A class without a closing bracket in the rest of the source cannot end
-            // before the limit, so the literal is incomplete. Stop instead of scanning
-            // the rest of the source for every opener.
-            if (findNextPosition(structure.rightSquareBrackets, nextIndex + 1) < 0) {
-                break;
-            }
-
             inClass = true;
             classHasParenthesis = false;
         } else if (code === CodePoint.LeftParenthesis) {
@@ -380,78 +104,23 @@ const findRegexpLiteralEnd = (
         } else if (code === CodePoint.RightParenthesis) {
             // An unbalanced parenthesis outside a class is not a valid regexp
             if (depth === 0) {
-                break;
+                return -1;
             }
 
             depth -= 1;
         } else if (code === CodePoint.Solidus) {
-            absoluteEnd = depth === 0 ? nextIndex : -1;
-            break;
+            return depth === 0 ? index : -1;
         }
     }
 
-    if (visitedStates !== undefined) {
-        for (let index = 0; index < visitedStates.length; index += 1) {
-            const [indexKey, visitedDepth] = visitedStates[index];
-            let depthResults = scanResults.get(indexKey);
-
-            if (depthResults === undefined) {
-                depthResults = new Map();
-                scanResults.set(indexKey, depthResults);
-            }
-
-            depthResults.set(visitedDepth, absoluteEnd);
-        }
-    }
-
-    return absoluteEnd < 0 ? -1 : absoluteEnd - context.offset;
-};
-
-/**
- * Checks whether the token at the given index starts the argument of a pseudo-class
- * function, e.g. the quote in `span:contains("c")` or the solidus in
- * `span:contains(/a/)`.
- *
- * @param context Reference to the tokenizer context instance.
- * @param index Index of the token relative to the argument start.
- *
- * @returns `true` if the token starts a pseudo-class function argument, `false`
- * otherwise.
- */
-const isFunctionArgumentStart = (context: TokenizerContext, index: number): boolean => {
-    let previousIndex = index - 1;
-    while (previousIndex >= 0 && isWhitespace(context.getRelativeCode(previousIndex) ?? 0)) {
-        previousIndex -= 1;
-    }
-
-    return context.getRelativeCode(previousIndex) === CodePoint.LeftParenthesis
-        && isPseudoClassFunctionOpening(context, previousIndex);
-};
-
-/**
- * Checks whether the token at the given index starts the argument of any function, e.g.
- * the quote in `:contains("c")` or in `url("a.png")`.
- *
- * @param context Reference to the tokenizer context instance.
- * @param index Index of the token relative to the argument start.
- *
- * @returns `true` if the token follows an opening parenthesis, `false` otherwise.
- */
-const isParenthesisArgumentStart = (context: TokenizerContext, index: number): boolean => {
-    let previousIndex = index - 1;
-    while (previousIndex >= 0 && isWhitespace(context.getRelativeCode(previousIndex) ?? 0)) {
-        previousIndex -= 1;
-    }
-
-    return context.getRelativeCode(previousIndex) === CodePoint.LeftParenthesis;
+    return -1;
 };
 
 /**
  * Checks whether the solidus at the given index opens a regexp literal.
  *
- * A literal is either the whole argument, e.g. `:has-text(/a/)`, the value of a
- * `property: value` argument, e.g. `:matches-css(background-image: /^url\(/)`, or the
- * argument of a following pseudo-class function, e.g. `span:contains(/a/)`. Any other
+ * A literal is either the whole argument, e.g. `:has-text(/a/)`, or the value of a
+ * `property: value` argument, e.g. `:matches-css(background-image: /^url\(/)`. Any other
  * solidus is plain text, so arguments such as `:has-text(http://example.com/a)` keep
  * their previous behavior.
  *
@@ -470,430 +139,34 @@ const isRegexpLiteralStart = (context: TokenizerContext, index: number): boolean
         previousIndex -= 1;
     }
 
-    return context.getRelativeCode(previousIndex) === CodePoint.Colon
-        || isFunctionArgumentStart(context, index);
+    return context.getRelativeCode(previousIndex) === CodePoint.Colon;
 };
 
 /**
- * Checks whether the quote at the given index opens a quoted value.
+ * Finds the closing parenthesis of the pseudo-class argument after a regexp literal.
  *
- * A quoted value follows a colon, a comma or an equals sign, as in
- * `:matches-css(a: "x)y", b: 'z)')` or `:matches-attr(data-x="a)b")`. A quote in plain
- * text, e.g. in `:contains(it's)`, does not open a quoted value, so it must not hide the
- * parenthesis that closes the argument.
- *
- * @param context Reference to the tokenizer context instance.
- * @param index Index of the quote relative to the argument start.
- *
- * @returns `true` if the quote opens a quoted value, `false` otherwise.
- */
-const isQuotedValueStart = (context: TokenizerContext, index: number): boolean => {
-    let previousIndex = index - 1;
-    while (previousIndex >= 0 && isWhitespace(context.getRelativeCode(previousIndex) ?? 0)) {
-        previousIndex -= 1;
-    }
-
-    const previous = context.getRelativeCode(previousIndex);
-
-    return previous === CodePoint.Colon
-        || previous === CodePoint.Comma
-        || previous === CodePoint.EqualsSign;
-};
-
-/**
- * Finds the first unescaped quote that matches the opening quote.
- *
- * Escapes are read in pairs, so a quote preceded by an odd number of reverse solidi is
- * plain text and does not close the value. A complete regexp literal is skipped as a
- * whole, so a quote inside it, e.g. the quote of the character class in `/[']/`, is plain
- * text too and does not close the value.
+ * The literal may be followed by more text of the same argument, e.g.
+ * `:has-text(/a[)]b/ + a)`, so the search continues from the literal end and returns
+ * the first unescaped parenthesis that closes the argument. If the rest of the source
+ * has no such parenthesis, the literal is not a part of the argument, e.g.
+ * `:has-text(/a[)]b/ + a[href="/x]y/"]`.
  *
  * @param context Reference to the tokenizer context instance.
- * @param start Index of the opening quote relative to the argument start.
- * @param limit End of the source range to scan, relative to the argument start.
+ * @param literalEnd Index of the closing solidus relative to the argument start.
+ * @param length Length of the source after the argument start.
  *
- * @returns Index of the matching quote relative to the argument start, or `-1` if the
- * source range has none.
+ * @returns Index of the closing parenthesis relative to the argument start, or `-1` if
+ * the parenthesis does not follow the literal.
  */
-const findQuoteIndex = (context: TokenizerContext, start: number, limit: number): number => {
-    const quote = context.getRelativeCode(start);
-    let escaped = false;
-
-    for (let index = start + 1; index < limit; index += 1) {
-        const code = context.getRelativeCode(index);
-
-        if (escaped) {
-            escaped = false;
-            continue;
-        }
-
-        if (code === CodePoint.ReverseSolidus) {
-            escaped = true;
-            continue;
-        }
-
-        if (code === quote) {
-            return index;
-        }
-
-        if (code === CodePoint.Solidus && isRegexpLiteralStart(context, index)) {
-            const literalEnd = findRegexpLiteralEnd(context, index, limit);
-
-            if (literalEnd >= 0) {
-                index = literalEnd;
-            }
-        }
-    }
-
-    return -1;
-};
-
-/**
- * Checks whether a quoted value can end at the given quote.
- *
- * The value is complete when a comma, a semicolon, a right parenthesis, a right square
- * bracket, a right curly bracket, an exclamation mark or the end of the source follows
- * its closing quote, possibly after whitespace. Such a value belongs to a following part
- * of the selector or of the declaration block, e.g. the attribute value in
- * `div[class*=' ']`, the argument in `span:contains("c")` or the declaration value in
- * `{ content: ' ' !important; }`.
- *
- * @param context Reference to the tokenizer context instance.
- * @param index Index of the closing quote relative to the argument start.
- * @param limit End of the source range to scan, relative to the argument start.
- *
- * @returns `true` if the quoted value can end at the quote, `false` otherwise.
- */
-const isCompleteValueEnd = (context: TokenizerContext, index: number, limit: number): boolean => {
-    let nextIndex = index + 1;
-    while (nextIndex < limit && isWhitespace(context.getRelativeCode(nextIndex) ?? 0)) {
-        nextIndex += 1;
-    }
-
-    const next = nextIndex < limit ? context.getRelativeCode(nextIndex) : undefined;
-
-    return next === undefined
-        || next === CodePoint.Comma
-        || next === CodePoint.SemiColon
-        || next === CodePoint.RightParenthesis
-        || next === CodePoint.RightSquareBracket
-        || next === CodePoint.RightCurlyBracket
-        || next === CodePoint.ExclamationMark;
-};
-
-/**
- * Finds the closing quote of a complete quoted value that opens at the given index.
- *
- * @param context Reference to the tokenizer context instance.
- * @param start Index of the opening quote relative to the argument start.
- * @param limit End of the source range to scan, relative to the argument start.
- *
- * @returns Index of the closing quote relative to the argument start, or `-1` if the
- * quote does not open a complete quoted value.
- */
-const findCompleteValueEnd = (context: TokenizerContext, start: number, limit: number): number => {
-    const end = findQuoteIndex(context, start, limit);
-
-    return end >= 0 && isCompleteValueEnd(context, end, limit) ? end : -1;
-};
-
-/**
- * Checks whether the token at the given index starts a selector after a separator.
- *
- * A type selector, an attribute selector, a class, an id, a universal selector, a
- * pseudo-class or a combinator starts a later selector, e.g. the `div:contains(` after
- * the comma in `div:contains(foo:'bar), div:contains(x ' ')`.
- *
- * @param context Reference to the tokenizer context instance.
- * @param index Index of the token relative to the argument start.
- * @param end End index relative to the argument start, exclusive.
- * @param limit End of the source range to scan, relative to the argument start.
- *
- * @returns `true` if a selector starts at the index, `false` otherwise.
- */
-const isSelectorStart = (
+const findClosingParenAfterLiteral = (
     context: TokenizerContext,
-    index: number,
-    end: number,
-    limit: number,
-): boolean => {
-    if (index >= end) {
-        return false;
-    }
-
-    const code = context.getRelativeCode(index);
-
-    if (code === CodePoint.LeftSquareBracket
-        || code === CodePoint.FullStop
-        || code === CodePoint.NumberSign
-        || code === CodePoint.Asterisk
-        || code === CodePoint.GreaterThanSign
-        || code === CodePoint.PlusSign) {
-        return true;
-    }
-
-    if (code === CodePoint.Colon) {
-        return isIdentCodePoint(context.getRelativeCode(index + 1));
-    }
-
-    if (!isIdentCodePoint(code)) {
-        return false;
-    }
-
-    let nameEnd = index;
-    while (nameEnd < limit && isIdentCodePoint(context.getRelativeCode(nameEnd))) {
-        nameEnd += 1;
-    }
-
-    // An identifier that runs into the candidate quote is plain value content, not a
-    // type selector
-    if (nameEnd >= end) {
-        return false;
-    }
-
-    const after = context.getRelativeCode(nameEnd);
-
-    return after === CodePoint.Colon
-        || after === CodePoint.LeftSquareBracket
-        || after === CodePoint.FullStop
-        || after === CodePoint.NumberSign
-        || after === CodePoint.Asterisk
-        || after === CodePoint.GreaterThanSign
-        || after === CodePoint.PlusSign
-        || after === CodePoint.Comma
-        || after === CodePoint.RightParenthesis
-        || after === CodePoint.LeftCurlyBracket
-        || after === CodePoint.RightCurlyBracket
-        || after === CodePoint.SemiColon
-        || after === CodePoint.ExclamationMark;
-};
-
-/**
- * Checks whether the colon at the given index starts a pseudo-class function.
- *
- * A colon that is followed by an identifier and an opening parenthesis starts a later
- * pseudo-class, e.g. the `:has-text(` in
- * `div:contains(foo:'bar):has-text(x ' ')`. A colon in plain value text, e.g. the `:`
- * in `:matches-css(a: "x):b")`, is not followed by an opening parenthesis and does not
- * count.
- *
- * @param context Reference to the tokenizer context instance.
- * @param index Index of the colon relative to the argument start.
- * @param limit End of the source range to scan, relative to the argument start.
- *
- * @returns `true` if a pseudo-class function starts at the colon, `false` otherwise.
- */
-const isPseudoClassFunctionStart = (
-    context: TokenizerContext,
-    index: number,
-    limit: number,
-): boolean => {
-    if (!isIdentCodePoint(context.getRelativeCode(index + 1))) {
-        return false;
-    }
-
-    let nameEnd = index + 1;
-    while (nameEnd < limit && isIdentCodePoint(context.getRelativeCode(nameEnd))) {
-        nameEnd += 1;
-    }
-
-    return context.getRelativeCode(nameEnd) === CodePoint.LeftParenthesis
-        && isPseudoClassFunctionOpening(context, nameEnd);
-};
-
-/**
- * Checks whether a later selector list or declaration block follows the right
- * parenthesis at the given index.
- *
- * Only a comma that starts a later selector, a colon that starts a later pseudo-class
- * function and an opening curly bracket that starts a declaration block are reliable
- * boundaries. A right parenthesis followed by an exclamation mark, a semicolon, a right
- * curly bracket, another right parenthesis or the end of the source can also be value
- * content inside a quoted value, e.g.
- * `:matches-css(content: "a) !important")`, so these tokens do not count.
- *
- * @param context Reference to the tokenizer context instance.
- * @param index Index of the right parenthesis relative to the argument start.
- * @param end End index relative to the argument start, exclusive.
- * @param limit End of the source range to scan, relative to the argument start.
- *
- * @returns `true` if a later selector or declaration block follows the parenthesis,
- * `false` otherwise.
- */
-const hasBoundaryAfterParenthesis = (
-    context: TokenizerContext,
-    index: number,
-    end: number,
-    limit: number,
-): boolean => {
-    let nextIndex = index + 1;
-    while (nextIndex < end && isWhitespace(context.getRelativeCode(nextIndex) ?? 0)) {
-        nextIndex += 1;
-    }
-
-    // The candidate quote is not a boundary, so read the code point at the end of the
-    // range as well
-    const next = nextIndex < limit ? context.getRelativeCode(nextIndex) : undefined;
-
-    if (next === CodePoint.LeftCurlyBracket) {
-        return true;
-    }
-
-    if (next === CodePoint.Comma) {
-        nextIndex += 1;
-        while (nextIndex < end && isWhitespace(context.getRelativeCode(nextIndex) ?? 0)) {
-            nextIndex += 1;
-        }
-
-        return isSelectorStart(context, nextIndex, end, limit);
-    }
-
-    if (next === CodePoint.Colon) {
-        return isPseudoClassFunctionStart(context, nextIndex, limit);
-    }
-
-    return false;
-};
-
-/**
- * Checks whether an argument-closing parenthesis occurs between two positions.
- *
- * The scan starts after the opening quote and stops before the candidate closing quote.
- * A right parenthesis inside a complete regexp literal is plain text and does not count.
- *
- * @param context Reference to the tokenizer context instance.
- * @param start Index of the opening quote relative to the argument start.
- * @param end Index of the candidate closing quote relative to the argument start.
- * @param limit End of the source range to scan, relative to the argument start.
- *
- * @returns `true` if a parenthesis that is followed by a later selector or declaration
- * occurs in the range, `false` otherwise.
- */
-const hasArgumentEndBetween = (
-    context: TokenizerContext,
-    start: number,
-    end: number,
-    limit: number,
-): boolean => {
-    let escaped = false;
-
-    for (let index = start + 1; index < end; index += 1) {
-        const code = context.getRelativeCode(index);
-
-        if (escaped) {
-            escaped = false;
-            continue;
-        }
-
-        if (code === CodePoint.ReverseSolidus) {
-            escaped = true;
-            continue;
-        }
-
-        if (code === CodePoint.Solidus && isRegexpLiteralStart(context, index)) {
-            const literalEnd = findRegexpLiteralEnd(context, index, limit);
-
-            if (literalEnd >= 0) {
-                index = literalEnd;
-                continue;
-            }
-        }
-
-        if (code === CodePoint.RightParenthesis && hasBoundaryAfterParenthesis(context, index, end, limit)) {
-            return true;
-        }
-    }
-
-    return false;
-};
-
-/**
- * Finds the closing quote of a quoted value.
- *
- * Escapes are read in pairs, so a quote preceded by an odd number of reverse solidi is
- * plain text. A quote inside a complete regexp literal is plain text as well. A closing
- * quote is rejected in two cases. First, when a complete quoted value or a function
- * argument starts at it, because such a quote belongs to a later part of the selector,
- * e.g. the quote in `div[class*=' ']` in
- * `div:contains(blockId: 'R-A), div[class*=' ']`. It must not pair with the quote of the
- * current value, so a value of a following pseudo-class cannot extend the current
- * argument. Second, when the quote is inside a word, e.g. the apostrophe in the
- * following `div:contains(it's)`, because a closing quote is followed by a token
- * boundary.
- *
- * Any other quote closes the value, even when more tokens of the value follow it, e.g.
- * the quote in `:matches-css(font-family: "a)b" serif)`. A quote that does not close the
- * value would let the parenthesis inside it end the argument.
- *
- * @param context Reference to the tokenizer context instance.
- * @param start Index of the opening quote relative to the argument start.
- * @param limit End of the source range to scan, relative to the argument start.
- *
- * @returns Index of the closing quote relative to the argument start, or `-1` if the
- * quote does not open a quoted value that ends inside the argument.
- */
-const findQuoteEnd = (context: TokenizerContext, start: number, limit: number): number => {
-    const end = findQuoteIndex(context, start, limit);
-
-    if (end < 0) {
-        return -1;
-    }
-
-    // A quote that opens a complete value or a function argument belongs to a later
-    // part of the selector, so this value has no closing quote
-    if ((isQuotedValueStart(context, end)
-        || isFunctionArgumentStart(context, end)
-        || isParenthesisArgumentStart(context, end))
-        && findCompleteValueEnd(context, end, limit) >= 0) {
-        return -1;
-    }
-
-    // A closing quote is followed by a token boundary, so a quote inside a word, e.g.
-    // the apostrophe in `it's`, belongs to plain text and does not close the value
-    const next = context.getRelativeCode(end + 1);
-    if (next !== undefined && isIdentCodePoint(next)) {
-        return -1;
-    }
-
-    // A quote before an argument-closing parenthesis whose following tokens start a
-    // later selector or declaration cannot close the current value. This covers an
-    // unclosed quote in plain text, e.g. `div:contains(foo:'bar), div:contains(x ' ')`,
-    // while a `)` inside a complete quoted value has no such boundary after it.
-    if (hasArgumentEndBetween(context, start, end, limit)) {
-        return -1;
-    }
-
-    return end;
-};
-
-/**
- * Finds the end of the raw argument of an Extended CSS pseudo-class.
- *
- * The argument ends at the first unescaped right parenthesis which closes it. A
- * parenthesis inside a quoted value, e.g. `:matches-css(a: "x)y", b: /c/)`, does not
- * close the argument, and neither does a parenthesis inside a complete regexp literal,
- * e.g. `:has-text(/a[)]b/)`. A quoted value and a complete literal are skipped as a
- * whole, so a quote or a regexp of a following pseudo-class cannot extend the argument.
- * Only a quote that opens a value, i.e. one that follows a colon, a comma or an equals
- * sign, is skipped, and its closing quote must be followed by a token boundary, so a
- * quote in plain text, e.g. in `:contains(it's)`, stays plain text. A quote inside a
- * complete regexp literal, e.g. the quote of the character class in `/[']/`, is plain
- * text too, so an unclosed quote does not pair with it.
- *
- * @param context Reference to the tokenizer context instance, positioned at the start
- * of the argument.
- *
- * @returns Number of code points in the argument, i.e. the offset of its closing
- * parenthesis relative to the argument start. If the parenthesis is missing, the rest
- * of the source is returned.
- */
-const findArgumentEnd = (context: TokenizerContext): number => {
-    const length = context.length - context.offset;
-
+    literalEnd: number,
+    length: number,
+): number => {
     let depth = 0;
     let escaped = false;
 
-    for (let index = 0; index < length; index += 1) {
+    for (let index = literalEnd + 1; index < length; index += 1) {
         const code = context.getRelativeCode(index);
 
         if (escaped) {
@@ -904,28 +177,6 @@ const findArgumentEnd = (context: TokenizerContext): number => {
         if (code === CodePoint.ReverseSolidus) {
             escaped = true;
             continue;
-        }
-
-        // Skip a quoted value, where a right parenthesis is plain text
-        if ((code === CodePoint.Apostrophe || code === CodePoint.QuotationMark)
-            && isQuotedValueStart(context, index)) {
-            const quoteEnd = findQuoteEnd(context, index, length);
-
-            if (quoteEnd >= 0) {
-                index = quoteEnd;
-                continue;
-            }
-        }
-
-        // Skip a complete regexp literal, where a right parenthesis is plain text,
-        // including a parenthesis inside a character class
-        if (code === CodePoint.Solidus && isRegexpLiteralStart(context, index)) {
-            const literalEnd = findRegexpLiteralEnd(context, index, length);
-
-            if (literalEnd >= 0) {
-                index = literalEnd;
-                continue;
-            }
         }
 
         if (code === CodePoint.LeftParenthesis) {
@@ -942,7 +193,134 @@ const findArgumentEnd = (context: TokenizerContext): number => {
         }
     }
 
-    return length;
+    return -1;
+};
+
+/**
+ * Finds the end of the raw argument of an Extended CSS pseudo-class.
+ *
+ * The argument ends at the first unescaped right parenthesis which closes it. A
+ * parenthesis inside a regexp character class does not close the argument when a
+ * complete literal spans that parenthesis and another parenthesis that closes the
+ * argument follows the literal. When the class-blind scan finds no closing parenthesis
+ * at all, a complete literal followed by one is used instead. Otherwise the argument
+ * keeps its class-blind end, so a later part of the selector cannot turn a plain-text
+ * argument into a regexp.
+ *
+ * @param context Reference to the tokenizer context instance, positioned at the start
+ * of the argument.
+ *
+ * @returns Number of code points in the argument, i.e. the offset of its closing
+ * parenthesis relative to the argument start. If the parenthesis is missing, the rest
+ * of the source is returned.
+ */
+const findArgumentEnd = (context: TokenizerContext): number => {
+    const length = context.length - context.offset;
+
+    // Find the first right parenthesis that closes the argument when character classes
+    // are not taken into account. This is the previous behavior, used as a fallback.
+    let depth = 0;
+    let escaped = false;
+    let candidate = length;
+
+    for (let index = 0; index < length; index += 1) {
+        const code = context.getRelativeCode(index);
+
+        if (escaped) {
+            escaped = false;
+            continue;
+        }
+
+        if (code === CodePoint.ReverseSolidus) {
+            escaped = true;
+            continue;
+        }
+
+        if (code === CodePoint.LeftParenthesis) {
+            depth += 1;
+            continue;
+        }
+
+        if (code === CodePoint.RightParenthesis) {
+            if (depth === 0) {
+                candidate = index;
+                break;
+            }
+
+            depth -= 1;
+        }
+    }
+
+    // Look for a complete regexp literal that starts before the candidate and spans it,
+    // i.e. the candidate is inside a character class of the literal. Only then the
+    // argument may end after the literal, at the parenthesis that follows it. If there
+    // is no candidate, the class-blind scan saw unbalanced parentheses, so a complete
+    // literal followed by the closing parenthesis is used as well.
+    const hasCandidate = candidate < length;
+    let index = 0;
+    let quote: number | null = null;
+    escaped = false;
+
+    while (index < length) {
+        const code = context.getRelativeCode(index);
+
+        if (escaped) {
+            escaped = false;
+            index += 1;
+            continue;
+        }
+
+        if (code === CodePoint.ReverseSolidus) {
+            escaped = true;
+            index += 1;
+            continue;
+        }
+
+        // Skip quoted text, where a colon does not start a `property: value` argument
+        if (quote !== null) {
+            if (code === quote) {
+                quote = null;
+            }
+            index += 1;
+            continue;
+        }
+
+        if (code === CodePoint.Apostrophe || code === CodePoint.QuotationMark) {
+            quote = code;
+            index += 1;
+            continue;
+        }
+
+        if (code !== CodePoint.Solidus || !isRegexpLiteralStart(context, index)) {
+            index += 1;
+            continue;
+        }
+
+        const literalEnd = findRegexpLiteralEnd(context, index, length);
+
+        if (literalEnd < 0) {
+            index += 1;
+            continue;
+        }
+
+        if (hasCandidate && literalEnd < candidate) {
+            // The literal ends before the candidate, so it cannot change the argument end
+            index = literalEnd + 1;
+            continue;
+        }
+
+        const argumentEnd = findClosingParenAfterLiteral(context, literalEnd, length);
+
+        if (argumentEnd >= 0) {
+            return argumentEnd;
+        }
+
+        // The literal is not followed by the closing parenthesis, so it is not a part
+        // of the argument, e.g. `:has-text(/foo[bar) + a[href="/x]y/"]`.
+        break;
+    }
+
+    return candidate;
 };
 
 /**
