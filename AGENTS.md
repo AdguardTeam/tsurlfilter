@@ -107,8 +107,10 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   self-contained `.github/workflows/*` produce an empty matrix on purpose,
   while `build.yml` and `devex-bridge.yml` themselves always force the full
   matrix because they shape the jobs — the rules live
-  in `scripts/ci/affected-classifier.mjs`), stamps workspace dev versions via
-  the shared `set-dev-version` action, and runs the Docker
+  in `scripts/ci/affected-classifier.mjs`; a PR limited to package-root
+  `CHANGELOG.md` files also produces an empty matrix — release PRs carry no
+  code, the version is injected at publish time), stamps workspace dev
+  versions via the shared `set-dev-version` action, and runs the Docker
   `test-<package>-output` targets in a matrix. Master pushes run the affected
   closure against the previous master commit; release branches (currently
   `release/browser-extension-v5.6`), `workflow_dispatch` and the daily 03:17
@@ -116,7 +118,10 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   (verifies the regenerated DNR converter docs, gated on the dnr-converter
   closure) and a `workflows` validation job (script/Node syntax checks,
   package-list drift guard, finalize-changelog and affected-packages
-  classifier regression tests); a failure-notify job alerts Slack on broken
+  classifier regression tests); an `all-tests-passed` aggregate job (`needs`
+  all four) is the single required check — `changes` and `workflows` must
+  succeed, while `test` and `docs` may be skipped when `changes` proves
+  nothing was affected. A failure-notify job alerts Slack on broken
   master and nightly full-suite runs.
 - `devex-bridge.yml` — on same-repository PRs touching any of the six packages
   consumed by the browser extension, publishes them to the dedicated internal

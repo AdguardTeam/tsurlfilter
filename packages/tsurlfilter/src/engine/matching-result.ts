@@ -801,51 +801,6 @@ export class MatchingResult {
     }
 
     /**
-     * Checks if the rule is an allowlist rule with `$urlblock`, which disables
-     * network filtering for the whole document while cosmetic filtering stays
-     * on.
-     *
-     * @param rule Rule to check.
-     *
-     * @returns True if the rule disables network filtering for the whole document.
-     */
-    private static isUrlblockAllowlistRule(rule: NetworkRule | null): rule is NetworkRule {
-        return !!rule
-            && rule.isAllowlist()
-            && rule.isOptionEnabled(NetworkRuleOption.Urlblock);
-    }
-
-    /**
-     * Removes the rules that a document-wide allowlist rule outranks. The
-     * allowlist can be either the basic rule or the document rule, for example
-     * when it is passed as a frame rule. A rule with `$important` that outranks
-     * the allowlist still applies.
-     *
-     * @param rules Rules to filter.
-     * @param basicRule Basic rule of the matching result.
-     * @param documentRule Document rule of the matching result.
-     *
-     * @returns Rules that are not outranked by a document-wide allowlist rule.
-     */
-    private static excludeOutrankedByDocumentAllowlist(
-        rules: NetworkRule[],
-        basicRule: NetworkRule | null,
-        documentRule: NetworkRule | null,
-    ): NetworkRule[] {
-        const allowlistRules = [basicRule, documentRule].filter(
-            MatchingResult.isUrlblockAllowlistRule,
-        );
-
-        if (allowlistRules.length === 0) {
-            return rules;
-        }
-
-        return rules.filter((rule) => !allowlistRules.some(
-            (allowlistRule) => allowlistRule.isHigherPriority(rule),
-        ));
-    }
-
-    /**
      * Returns an array of removeparam rules.
      *
      * @returns Array of removeparam rules.
@@ -856,11 +811,7 @@ export class MatchingResult {
         }
 
         return MatchingResult.filterAdvancedModifierRules(
-            MatchingResult.excludeOutrankedByDocumentAllowlist(
-                this.removeParamRules,
-                this.basicRule,
-                this.documentRule,
-            ),
+            this.removeParamRules,
             // eslint-disable-next-line arrow-body-style
             (rule) => ((x): boolean => {
                 return x.isHigherPriority(rule) && x.getAdvancedModifierValue() === rule.getAdvancedModifierValue();
@@ -878,12 +829,14 @@ export class MatchingResult {
             return [];
         }
 
+        if (this.basicRule
+            && this.basicRule.isAllowlist()
+            && this.basicRule.isOptionEnabled(NetworkRuleOption.Urlblock)) {
+            return [];
+        }
+
         return MatchingResult.filterAdvancedModifierRules(
-            MatchingResult.excludeOutrankedByDocumentAllowlist(
-                this.removeHeaderRules,
-                this.basicRule,
-                this.documentRule,
-            ),
+            this.removeHeaderRules,
             (rule) => ((x): boolean => x.getAdvancedModifierValue() === rule.getAdvancedModifierValue()),
         );
     }

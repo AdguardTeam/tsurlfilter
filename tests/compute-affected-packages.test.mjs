@@ -2,12 +2,11 @@
  * @file Tests for `scripts/ci/affected-classifier.mjs` and the CLI entry that
  * drives it.
  *
- * The unit tests feed the pure classifier and event planner synthetic inputs
- * and never call git, the network or GitHub Actions; the package index is
- * built from the real workspace, so they also guard the workspace graph used
- * by CI. The end-to-end tests at the bottom spawn the real CLI in a throwaway
- * git repository to pin the `git diff` invocations themselves (rename
- * handling, the non-ASCII quoting pin and the master-push diff).
+ * The unit tests feed the pure classifier synthetic changed-file lists and
+ * never call git, the network or GitHub Actions; the package index is built
+ * from the real workspace, so they also guard the workspace graph used by CI.
+ * The end-to-end test at the bottom spawns the real CLI in a throwaway git
+ * repository to pin the `git diff` invocation itself (rename handling).
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -128,6 +127,40 @@ test('benign root change mixed with a package change keeps only the package matr
     assert.equal(mixed.rootAffected, false);
 });
 
+test('a package CHANGELOG.md-only change skips CI', () => {
+    // Release PRs touch only packages/<pkg>/CHANGELOG.md: the version is
+    // injected at publish time, so neither the package nor its dependents
+    // need a CI run (AG-63644).
+    const { include, rootAffected, changelogOnly } = classify(['packages/agtree/CHANGELOG.md']);
+
+    assert.deepEqual(include, []);
+    assert.equal(rootAffected, false);
+    assert.equal(changelogOnly, true);
+});
+
+test('a changelog change mixed with code keeps the matrix', () => {
+    // Only a package-root CHANGELOG.md is ignored; any other file in the
+    // directory still counts as a change. The real workspace graph applies:
+    // agtree's dependents (tsurlfilter and up) come back with it.
+    const { affectedTargets, rootAffected, changelogOnly } = classify([
+        'packages/agtree/CHANGELOG.md',
+        'packages/agtree/src/x.ts',
+    ]);
+
+    assert.deepEqual(affectedTargets, [
+        'agtree',
+        'tsurlfilter',
+        'dnr-converter',
+        'dnr-rulesets',
+        'tswebextension',
+        'adguard-api',
+        'adguard-api-mv3',
+        'examples',
+    ]);
+    assert.equal(rootAffected, false);
+    assert.equal(changelogOnly, false);
+});
+
 test('.github/docs change stays fail-closed and forces the full matrix', () => {
     const { affectedTargets, rootAffected } = classify(['.github/docs/x.md']);
 
@@ -193,14 +226,12 @@ test('examples are watched through their API dependencies', () => {
 });
 
 /**
- * Builds a throwaway git workspace with one package.json per target (the CLI's
- * drift assertions require every target's npm name to resolve) and one per
- * watched example, commits it on master and clones it, so tests can commit on
- * top and the CLI can diff against `origin/master`.
- *
- * Every git call pins the identity and disables signing: the result must not
- * depend on the machine's global git identity or gpg/ssh signing config
- * (GIT_CONFIG_* isolate it; the -c flags supply a fixed one).
+ * Creates the throwaway git repository the end-to-end tests clone and run the
+ * CLI in: one package.json per target and one per watched example, so the
+ * CLI's drift assertions pass over the synthetic workspace. Every git call
+ * pins the identity and disables signing: the result must not depend on the
+ * machine's global git identity or gpg/ssh signing config (GIT_CONFIG_*
+ * isolate it; the -c flags supply a fixed one).
  *
  * @returns {{ root: string, clone: string, git: Function, gitEnv: object, gitArgs: string[] }}
  * Fixture paths plus a pinned-identity git runner bound to the fixture root.
@@ -245,8 +276,7 @@ const createGitFixture = () => {
  * would replace the real error with ENOENT.
  *
  * @param {object} fixture The createGitFixture() result.
- * @param {Record<string, string>} eventEnv Event fields (EVENT_NAME, BASE_REF,
- * GITHUB_REF, BEFORE_SHA).
+ * @param {Record<string, string>} eventEnv Event fields (EVENT_NAME, BASE_REF).
  * @returns {{ status: number | null, stderr: string, outputs: Record<string, string> | null }}
  * Process result plus the parsed GITHUB_OUTPUT key/value map (null on failure).
  */
