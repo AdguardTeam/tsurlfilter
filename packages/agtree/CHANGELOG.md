@@ -13,6 +13,18 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Changed
 
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [5.0.0] - 2026-12-10
+
+### Changed
+
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 - uBO→ADG conversion now accepts `:contains()` in uBlock HTML filtering
@@ -20,10 +32,6 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `$$div:contains(foo)`. uBlock Origin accepts this pseudo-class in `##^`
   rules and normalizes it to `:has-text()`. Previously the converter threw
   a mixed-syntax error.
-
-### Deprecated
-
-### Removed
 
 ### Fixed
 
@@ -33,7 +41,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   the `)` closed the pseudo-class argument early, and tokenization threw
   `Expected '<unknown-token>', but got '<]-token>'`.
 
-### Security
+[5.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/agtree-v5.0.0
 
 ## [4.4.0] - 2026-11-12
 
