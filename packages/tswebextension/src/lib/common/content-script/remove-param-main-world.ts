@@ -35,14 +35,15 @@ import { type RemoveParamDescriptor } from '../utils/remove-param-rules';
  * the destination path.
  * 4. If the URL changed, call `replaceState` to update the address bar.
  *
- * The background passes the URL it matched the descriptors for. The initial
- * call and the updater both apply the full descriptor list, but only while the
- * page is still at that URL. A navigation that happens before the injection or
- * the update arrives makes the list stale, and the page ignores it, so the
- * list cannot clean a URL that its rules were not matched for. The comparison
- * includes the fragment, because a rule pattern can match it. The background
- * re-matches a fragment-only change on `onReferenceFragmentUpdated` and sends
- * a new list for that URL.
+ * The background passes the URL it matched the descriptors for. The page
+ * applies a descriptor list only while it is still at that URL. The initial
+ * pass, the MV3 updater, and an MV2 re-application all skip a stale list; the
+ * MV2 re-application also keeps the previous list for the installed wrappers.
+ * A navigation that happens before the injection or the update arrives makes
+ * the list stale, so the list cannot clean a URL that its rules were not
+ * matched for. The comparison includes the fragment, because a rule pattern
+ * can match it. The background re-matches a fragment-only change on
+ * `onReferenceFragmentUpdated` and sends a new list for that URL.
  *
  * **Important**: every constant and helper referenced inside the function
  * body is declared as a local variable so that
@@ -221,6 +222,24 @@ export function patchHistoryForRemoveParam(
     }
 
     /**
+     * Checks that the page is still at the URL the background matched a
+     * descriptor list for.
+     *
+     * The fragment is part of the comparison: a rule pattern can match the
+     * fragment (`||example.com/start?x=1#search$removeparam=source`), so a
+     * list matched for one fragment must not clean another one. The background
+     * re-matches a fragment-only change on `onReferenceFragmentUpdated` and
+     * sends the list for the new URL.
+     *
+     * @param url URL the background matched the descriptors for.
+     *
+     * @returns True if the page is still at that URL, fragment included.
+     */
+    function isMatchedUrlCurrent(url: string): boolean {
+        return window.location.href === url;
+    }
+
+    /**
      * Descriptor state shared by every MV2 application of this patch on the
      * page. Wrappers installed by an earlier application keep a reference to
      * the same object, so they read the current list after a re-application.
@@ -241,7 +260,15 @@ export function patchHistoryForRemoveParam(
             const existingState = Object.getOwnPropertyDescriptor(window, stateKey)?.value;
             if (existingState && typeof existingState === 'object' && 'descriptors' in existingState) {
                 sharedState = existingState as PatchState;
-                sharedState.descriptors = parsedDescriptors;
+                // The page can navigate before a re-application arrives. The
+                // new list was matched for another URL, so it must not replace
+                // the list the installed wrappers read: the next navigation
+                // would apply rules that were never matched for it. The
+                // background re-matches every navigation and sends the list
+                // for the current URL.
+                if (isMatchedUrlCurrent(matchedUrl)) {
+                    sharedState.descriptors = parsedDescriptors;
+                }
             } else {
                 Object.defineProperty(window, stateKey, {
                     value: sharedState,
@@ -408,24 +435,6 @@ export function patchHistoryForRemoveParam(
             result += `?${modifiedQuery}`;
         }
         return result + hashPart;
-    }
-
-    /**
-     * Checks that the page is still at the URL the background matched a
-     * descriptor list for.
-     *
-     * The fragment is part of the comparison: a rule pattern can match the
-     * fragment (`||example.com/start?x=1#search$removeparam=source`), so a
-     * list matched for one fragment must not clean another one. The background
-     * re-matches a fragment-only change on `onReferenceFragmentUpdated` and
-     * sends the list for the new URL.
-     *
-     * @param url URL the background matched the descriptors for.
-     *
-     * @returns True if the page is still at that URL, fragment included.
-     */
-    function isMatchedUrlCurrent(url: string): boolean {
-        return window.location.href === url;
     }
 
     /**

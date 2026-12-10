@@ -730,6 +730,43 @@ describe('patchHistoryForRemoveParam', () => {
             expect(mockReplaceState.mock.calls[0][2]).not.toContain('utm_source');
         });
 
+        it('keeps the previous list when a re-application arrives for an earlier route', () => {
+            // Keep the real `replaceState` so that the assertions read the
+            // actual address bar.
+            History.prototype.replaceState = saveReplaceState;
+
+            patchHistoryForRemoveParam(
+                [descriptor('first_param')],
+                undefined,
+                undefined,
+                window.location.href,
+            );
+            // A router can capture the wrapper installed by the first
+            // application.
+            const capturedPushState = History.prototype.pushState;
+
+            window.history.pushState({}, '', '/page?keep=1');
+
+            // The background matched this list for `/start?second_param=1`,
+            // but the page had already navigated to `/page` when the
+            // re-application ran. Replacing the shared list would make the
+            // next navigation apply rules matched for another route.
+            patchHistoryForRemoveParam(
+                [descriptor('second_param')],
+                undefined,
+                undefined,
+                'https://example.com/start?second_param=1',
+            );
+
+            capturedPushState.call(
+                window.history,
+                {},
+                '',
+                '/other?first_param=1&second_param=2&keep=2',
+            );
+            expect(window.location.href).toBe('https://example.com/other?second_param=2&keep=2');
+        });
+
         it('replaces the descriptor list instead of accumulating it', () => {
             // Keep the real `replaceState` so that the patch updates the
             // address bar and the assertions can inspect it.
