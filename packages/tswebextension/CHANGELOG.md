@@ -201,6 +201,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed cosmetic rules not being applied in MV3 when the browser does not send
   navigation events, e.g. in the Edge for Game Bar widget
   [AdguardBrowserExtension#3623].
+- A failed `$removeparam` main-world injection is now detected instead of
+  being shown as applied. This includes a page CSP that blocks the inline
+  History API patch in MV2 and a rejected `executeScript` call or a patch
+  that does not confirm installation in MV3: the filtering log no longer
+  shows the rule as applied, and the extension log records the failure.
+- A failed `$removeparam` main-world injection no longer stops `$removeparam`
+  rules from applying to the next document in the same tab, for example after
+  a same-URL reload.
+- The filtering log no longer reports a `$removeparam` removal when the page
+  navigated to another URL before the main-world patch installed.
 
 ### Security
 
@@ -300,16 +310,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `$removeheader` rule with `$important` still applies.
 - CSS hit statistics no longer change the selected value of a `<select>` when a
   page rebuilds its options [AdguardBrowserExtension#3684].
-- A failed `$removeparam` main-world injection is now detected instead of
-  being shown as applied. This includes a page CSP that blocks the inline
-  History API patch in MV2 and a rejected `executeScript` call or a patch
-  that does not confirm installation in MV3: the filtering log no longer
-  shows the rule as applied, and the extension log records the failure.
-- A failed `$removeparam` main-world injection no longer blocks the next
-  document in the same tab when the browser does not report its navigation,
-  for example after a same-URL reload.
-- The filtering log no longer reports a `$removeparam` removal when the page
-  navigated to another URL before the main-world patch installed.
 
 ### Security
 
