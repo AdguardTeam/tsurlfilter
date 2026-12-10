@@ -84,7 +84,8 @@ interface RemoveParamInjection {
     /**
      * Serialized descriptors applied by the latest injection or update.
      * Used to skip an update when the resolved list did not change and the URL
-     * has no effective cleanup rule.
+     * has no effective cleanup rule. MV2 only: MV3 sends every update, because
+     * its updater drops a stale list.
      */
     descriptorsSignature?: string;
 }
@@ -100,10 +101,21 @@ export abstract class AbstractRemoveParamInjectionService {
     /**
      * Tracks tabs that have an active $removeparam injection. MV3 uses the
      * nonce and secret to send lightweight authenticated updates. MV2 ignores
-     * the tokens and uses the entry only as the "already injected" flag,
-     * because it re-injects the complete patch on every descriptor change.
+     * the tokens and uses the entry as the "already injected" flag and, when
+     * {@link tracksDescriptorsSignature} is enabled, for the descriptor
+     * signature that skips an unchanged update.
      */
     protected removeParamInjections = new Map<number, RemoveParamInjection>();
+
+    /**
+     * Whether the service records the serialized descriptor list to skip an
+     * update when the list did not change and the URL has no effective cleanup
+     * rule. MV2 enables it: its main-world patch applies a changed list even
+     * after the page left the matched URL, so the tracked list cannot drift
+     * from the page. MV3 keeps the base behavior and sends every update,
+     * because its updater drops a stale list.
+     */
+    protected readonly tracksDescriptorsSignature: boolean = false;
 
     /**
      * Constructs the abstract remove param injection service.
@@ -221,14 +233,20 @@ export abstract class AbstractRemoveParamInjectionService {
 
         const nonce = crypto.randomUUID();
         const secret = crypto.randomUUID();
-        // Signature is best-effort: the platform injection is fire-and-forget,
-        // so an injection failure cannot be observed here. A pending effective
-        // cleanup rule forces a retry on the next history event instead.
-        const descriptorsSignature = JSON.stringify(result.data.descriptors);
 
         // MV3 uses the nonce and secret for its authenticated updater. MV2
         // ignores them and uses the map entry as the "already injected" flag.
-        this.removeParamInjections.set(tabId, { nonce, secret, descriptorsSignature });
+        const injection: RemoveParamInjection = { nonce, secret };
+
+        if (this.tracksDescriptorsSignature) {
+            // Signature is best-effort: the platform injection is
+            // fire-and-forget, so an injection failure cannot be observed here.
+            // A pending effective cleanup rule forces a retry on the next
+            // history event instead.
+            injection.descriptorsSignature = JSON.stringify(result.data.descriptors);
+        }
+
+        this.removeParamInjections.set(tabId, injection);
 
         this.executeInjection(
             tabId,
@@ -282,9 +300,9 @@ export abstract class AbstractRemoveParamInjectionService {
 
     /**
      * Sends updated $removeparam descriptors to an already-injected tab. MV3
-     * uses its authenticated updater; MV2 re-injects the full patch. The update
-     * is skipped only when the resolved descriptor list did not change and the
-     * URL has no parameter left to clean.
+     * uses its authenticated updater and sends every update. MV2 re-injects the
+     * full patch and skips an update only when the resolved descriptor list did
+     * not change and the URL has no parameter left to clean.
      *
      * @param tabId Tab id.
      * @param frameId Frame id.
@@ -305,7 +323,11 @@ export abstract class AbstractRemoveParamInjectionService {
         }
 
         const descriptors = result.status === ResolveDescriptorsStatus.Match ? result.data.descriptors : [];
-        const descriptorsSignature = JSON.stringify(descriptors);
+        // The signature skip is MV2-only: the MV3 updater drops a stale list,
+        // so the background cannot know which list the page holds.
+        const descriptorsSignature = this.tracksDescriptorsSignature
+            ? JSON.stringify(descriptors)
+            : undefined;
 
         // A navigation can bypass the in-page wrapper, for example through the
         // readable MV2 re-application marker, or replace the wrapper entirely.
@@ -328,7 +350,12 @@ export abstract class AbstractRemoveParamInjectionService {
 
         const pendingCleanup = effectiveRules === null || effectiveRules.length > 0;
 
-        if (descriptorsSignature !== injection.descriptorsSignature || pendingCleanup) {
+        // MV3 sends every update: `unchanged` stays false because the service
+        // does not track the signature.
+        const unchanged = this.tracksDescriptorsSignature
+            && descriptorsSignature === injection.descriptorsSignature;
+
+        if (!unchanged || pendingCleanup) {
             this.executeUpdate(
                 tabId,
                 frameId,
@@ -337,7 +364,9 @@ export abstract class AbstractRemoveParamInjectionService {
                 injection.nonce,
                 url,
             );
-            injection.descriptorsSignature = descriptorsSignature;
+            if (this.tracksDescriptorsSignature) {
+                injection.descriptorsSignature = descriptorsSignature;
+            }
         }
 
         this.logEffectiveRules(tabId, url, effectiveRules);

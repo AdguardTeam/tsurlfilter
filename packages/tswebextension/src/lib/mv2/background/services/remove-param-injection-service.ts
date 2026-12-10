@@ -16,6 +16,15 @@ import { type TabsApi } from '../tabs';
  */
 export class RemoveParamInjectionService extends AbstractRemoveParamInjectionService {
     /**
+     * {@inheritDoc AbstractRemoveParamInjectionService.tracksDescriptorsSignature}.
+     *
+     * MV2 enables the signature: a re-application writes a changed list into
+     * the shared page state even after the page left the matched URL, so a
+     * skipped update cannot leave the page with an older list.
+     */
+    protected override readonly tracksDescriptorsSignature: boolean = true;
+
+    /**
      * Bound reference to {@link onTabRemoved} for listener registration.
      */
     private readonly onTabRemovedHandler: (tabId: number) => void;

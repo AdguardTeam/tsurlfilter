@@ -314,6 +314,50 @@ describe('RemoveParamInjectionService (MV3)', () => {
             );
         });
 
+        it('sends an update when the descriptor list did not change', () => {
+            (removeParamInjectionService as any)
+                .removeParamInjections.set(1, { nonce: 'existing-nonce', secret: 'existing-secret' });
+
+            vi.mocked(tabsApi.getTabContext).mockReturnValue({
+                info: { url: 'https://example.com/' },
+                mainFrameRule: null,
+            } as any);
+
+            vi.mocked(getRemoveParamDescriptors).mockReturnValue({
+                descriptors: [{
+                    value: 'utm_source',
+                    isAllowlist: false,
+                    isImportant: false,
+                    isPathIndependent: true,
+                    filterId: 1,
+                    ruleIndex: 0,
+                    ruleText: '||example.com^$removeparam=utm_source',
+                }],
+                rules: [],
+            });
+
+            (removeParamInjectionService as any).onUrlUpdated(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/spa-page',
+            );
+            expect(ScriptingApi.executeScriptFunc).toHaveBeenCalledTimes(1);
+
+            vi.mocked(ScriptingApi.executeScriptFunc).mockClear();
+
+            // The updater drops a stale list, so the background cannot know
+            // which list the page holds. It must send the same list again.
+            (removeParamInjectionService as any).onUrlUpdated(
+                1,
+                MAIN_FRAME_ID,
+                'https://example.com/spa-page',
+            );
+            expect(ScriptingApi.executeScriptFunc).toHaveBeenCalledTimes(1);
+
+            const tracked = (removeParamInjectionService as any).removeParamInjections.get(1);
+            expect(tracked.descriptorsSignature).toBeUndefined();
+        });
+
         it('skips non-main-frame history updates', () => {
             (removeParamInjectionService as any).onUrlUpdated(
                 1,
