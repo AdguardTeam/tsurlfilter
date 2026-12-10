@@ -5,8 +5,10 @@
  * `matrix={"include":[{"target":...}]}`.
  *
  * On pull requests, a package is affected when its own directory or any of its
- * transitive @adguard/* workspace dependencies changed. On any other event
- * (e.g. pushes to master) every target is tested.
+ * transitive @adguard/* workspace dependencies changed. A change limited to a
+ * package-root CHANGELOG.md does not count: release PRs touch only that file,
+ * and the version is injected at publish time. On any other event (e.g. pushes
+ * to master) every target is tested.
  *
  * Benign root changes (root *.md, LICENSE, docs/**, .github/*.md and
  * .github/workflows/** except build.yml and devex-bridge.yml, which shape the
@@ -74,13 +76,16 @@ for (const watched of examplesWatched) {
     }
 }
 
-const { include, rootAffected, affectedTargets } = classifyChangedFiles({
+const { include, rootAffected, changelogOnly, affectedTargets } = classifyChangedFiles({
     changed,
     dirByName,
     rootDir: process.cwd(),
 });
 
 console.log(`Changed files: ${changed === null ? '(push to master — all)' : changed.length}`);
+if (changelogOnly) {
+    console.log('Every changed file is a package CHANGELOG.md — no targets affected.');
+}
 console.log(`Affected targets: ${affectedTargets.join(', ') || '(none)'}`);
 console.log(`Root affected: ${rootAffected}`);
 fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify({ include })}\n`);

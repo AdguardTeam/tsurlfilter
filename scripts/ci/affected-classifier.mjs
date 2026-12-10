@@ -190,16 +190,28 @@ const packageOfFile = (dirByName, file) => Object.keys(dirByName)
  * @param {string} params.rootDir Repository root the directory paths are
  * relative to; workspace dependency manifests are read against it, not the
  * process working directory.
- * @returns {{ include: Array<{ target: string }>, rootAffected: boolean, affectedTargets: string[] }}
- * Matrix include list, the root-affected flag and the affected target names.
+ * @returns {{ include: Array<{ target: string }>, rootAffected: boolean, changelogOnly: boolean, affectedTargets: string[] }}
+ * Matrix include list, the root-affected flag, whether every changed file was
+ * a package CHANGELOG.md (the release-PR fast path) and the affected target
+ * names.
  */
 export const classifyChangedFiles = ({ changed, dirByName, rootDir }) => {
-    const files = changed || [];
+    // A release PR changes only packages/<pkg>/CHANGELOG.md. The package
+    // version is injected at publish time, so that file carries no code to
+    // test: neither the package nor its dependents need a CI run (the publish
+    // pipeline re-runs the tests on the merge commit). Only a package-root
+    // CHANGELOG.md is ignored; any other file in the directory still counts
+    // as a change (AG-63644).
+    const packageChangelogs = new Set(Object.values(dirByName).map((dir) => `${dir}/CHANGELOG.md`));
+    const codeChanged = changed === null ? null : changed.filter((f) => !packageChangelogs.has(f));
+    const changelogOnly = changed !== null && changed.length > 0 && codeChanged.length === 0;
+
+    const files = codeChanged || [];
 
     const unattributed = files.some((f) => f.startsWith('packages/')
         && !Object.values(dirByName).some((dir) => f.startsWith(`${dir}/`)));
 
-    const rootAffected = changed === null
+    const rootAffected = codeChanged === null
         || files.some((f) => !f.startsWith('packages/') && !isBenignRootPath(f))
         || unattributed;
 
@@ -212,5 +224,5 @@ export const classifyChangedFiles = ({ changed, dirByName, rootDir }) => {
                 : isAffected(dirByName, changedNames, npm, rootDir)))
         .map(({ target }) => ({ target }));
 
-    return { include, rootAffected, affectedTargets: include.map(({ target }) => target) };
+    return { include, rootAffected, changelogOnly, affectedTargets: include.map(({ target }) => target) };
 };

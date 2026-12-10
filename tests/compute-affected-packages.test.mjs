@@ -125,6 +125,40 @@ test('benign root change mixed with a package change keeps only the package matr
     assert.equal(mixed.rootAffected, false);
 });
 
+test('a package CHANGELOG.md-only change skips CI', () => {
+    // Release PRs touch only packages/<pkg>/CHANGELOG.md: the version is
+    // injected at publish time, so neither the package nor its dependents
+    // need a CI run (AG-63644).
+    const { include, rootAffected, changelogOnly } = classify(['packages/agtree/CHANGELOG.md']);
+
+    assert.deepEqual(include, []);
+    assert.equal(rootAffected, false);
+    assert.equal(changelogOnly, true);
+});
+
+test('a changelog change mixed with code keeps the matrix', () => {
+    // Only a package-root CHANGELOG.md is ignored; any other file in the
+    // directory still counts as a change. The real workspace graph applies:
+    // agtree's dependents (tsurlfilter and up) come back with it.
+    const { affectedTargets, rootAffected, changelogOnly } = classify([
+        'packages/agtree/CHANGELOG.md',
+        'packages/agtree/src/x.ts',
+    ]);
+
+    assert.deepEqual(affectedTargets, [
+        'agtree',
+        'tsurlfilter',
+        'dnr-converter',
+        'dnr-rulesets',
+        'tswebextension',
+        'adguard-api',
+        'adguard-api-mv3',
+        'examples',
+    ]);
+    assert.equal(rootAffected, false);
+    assert.equal(changelogOnly, false);
+});
+
 test('.github/docs change stays fail-closed and forces the full matrix', () => {
     const { affectedTargets, rootAffected } = classify(['.github/docs/x.md']);
 
