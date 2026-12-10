@@ -110,7 +110,9 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   gated on the dnr-converter closure) and a `workflows` validation job
   (script/Node syntax checks, package-list drift guard, finalize-changelog
   regression tests); a push-scoped failure-notify job alerts Slack on broken
-  master builds.
+  master builds; and an `all-tests-passed` aggregate job (`needs` all four) is
+  the single required check — `changes` and `workflows` must succeed, while
+  `test` and `docs` may be skipped when `changes` proves nothing was affected.
 - `devex-bridge.yml` — on same-repository PRs touching any of the six packages
   consumed by the browser extension, publishes them to the dedicated internal
   Artifact Keeper dev registry (`npm-internal-dev`) as run-scoped

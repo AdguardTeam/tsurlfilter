@@ -19,22 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-## Unreleased
-
-### Added
+## [2.0.0] - 2026-12-10
 
 ### Changed
 
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 
-### Deprecated
-
-### Removed
-
-### Fixed
-
-### Security
+[2.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/eslint-plugin-logger-context-v2.0.0
 
 ## [1.0.1]
 

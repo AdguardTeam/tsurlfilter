@@ -160,6 +160,7 @@ jobs:
           bash -n tests/verify-tarball.test.sh
           bash -n tests/check-pr-open.test.sh
           bash -n tests/check-npm-version.test.sh
+          bash -n tests/compute-affected-packages.test.sh
           node --check scripts/ci/check-pr-open.mjs
           node --check .github/actions/finalize-changelog/finalize-changelog.mjs
           node --check scripts/inject-package-versions.mjs
@@ -182,6 +183,9 @@ jobs:
       - name: Run check-npm-version regression tests
         run: bash tests/check-npm-version.test.sh
 
+      - name: Run compute-affected-packages regression tests
+        run: bash tests/compute-affected-packages.test.sh
+
   notify-failure:
     name: Notify master CI failure
     needs: [changes, test, docs, workflows]
@@ -203,7 +207,6 @@ jobs:
           channel: '#adguard-extension-vcs'
           message: ':x: *build.yml* master CI failed — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
           color: danger
-
 
   # Aggregate gate required by the organization ruleset on the default branch
   # and on the release branches. This job has no `name:`, so the required
