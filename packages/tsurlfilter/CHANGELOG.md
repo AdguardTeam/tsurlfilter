@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Hostname patterns with a `^` anchor, such as
+  `||example.com^$removeparam=x`, now match regardless of the letter case of
+  the rule or the request.
 - Removed stale UMD, IIFE, and CommonJS entry points from `package.json`.
 - Allowlist rules generated for a domain are now anchored to the URL host, so an
   entry for `example.com` no longer disables filtering on hosts that only start
