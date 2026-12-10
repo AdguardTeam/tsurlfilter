@@ -354,6 +354,26 @@ describe('Cosmetic rules injection on document commit', () => {
         expect(removeParamInjectionService.invalidateTab).toHaveBeenCalledWith(TAB_ID);
     });
 
+    it('clears the previous document injection state before the commit injection', () => {
+        startNavigation(PAGE_URL);
+
+        // No `onBeforeNavigate` for this document: the commit is the only
+        // event, as after a same-URL reload within the recalculation
+        // threshold.
+        reportCommit(FIRST_DOCUMENT_ID);
+
+        // `injectRemoveParam()` checks the tab's failure mark before its first
+        // `await`, so the reset must run first. With the reversed order a
+        // document whose injection failed would keep the next document of the
+        // same tab without the patch.
+        expect(vi.mocked(removeParamInjectionService.invalidateTab).mock.invocationCallOrder[0])
+            .toBeLessThan(
+                vi.mocked(removeParamInjectionService.injectRemoveParam).mock.invocationCallOrder[0],
+            );
+        expect(removeParamInjectionService.injectRemoveParam)
+            .toHaveBeenCalledWith(TAB_ID, MAIN_FRAME_ID, PAGE_URL);
+    });
+
     it('does not inject again when the content script starts after the reported commit', async () => {
         startNavigation(PAGE_URL);
 

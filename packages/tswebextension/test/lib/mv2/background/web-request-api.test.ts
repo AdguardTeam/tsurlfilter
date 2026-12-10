@@ -36,6 +36,9 @@ describe('web request api', () => {
         // The automock returns `undefined`, while the real injection service
         // always returns a promise that `onCommitted` attaches a catch to.
         vi.mocked(removeParamInjectionService.injectRemoveParam).mockResolvedValue(undefined);
+        // The call-order assertion below needs a fresh order per test.
+        vi.mocked(removeParamInjectionService.injectRemoveParam).mockClear();
+        vi.mocked(removeParamInjectionService.invalidateTab).mockClear();
     });
 
     it('start', () => {
@@ -137,6 +140,35 @@ describe('web request api', () => {
                 extCssAwaitingCommit: false,
                 extCssDocumentVersion: 4,
             });
+        });
+
+        it('clears the previous document injection state before the commit injection', () => {
+            const mockDetails: WebNavigation.OnCommittedDetailsType = {
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                url: 'https://example.com/',
+                transitionType: 'link',
+                transitionQualifiers: [],
+                timeStamp: Date.now(),
+                documentId: 'new-document-id',
+            };
+
+            // No `onBeforeNavigate` for this document: the commit is the only
+            // event, as after a same-URL reload within the recalculation
+            // threshold.
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onCommitted(mockDetails);
+
+            // `injectRemoveParam()` checks the tab's failure mark before its
+            // first `await`, so the reset must run first. With the reversed
+            // order a document whose injection failed would keep the next
+            // document of the same tab without the patch.
+            expect(vi.mocked(removeParamInjectionService.invalidateTab).mock.invocationCallOrder[0])
+                .toBeLessThan(
+                    vi.mocked(removeParamInjectionService.injectRemoveParam).mock.invocationCallOrder[0],
+                );
+            expect(removeParamInjectionService.injectRemoveParam)
+                .toHaveBeenCalledWith(1, MAIN_FRAME_ID, 'https://example.com/');
         });
     });
 
