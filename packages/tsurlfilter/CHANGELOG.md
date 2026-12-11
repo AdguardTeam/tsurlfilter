@@ -11,8 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Updated [@adguard/scriptlets] to `v3.0.1`.
-
 ### Deprecated
 
 ### Removed
@@ -21,7 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-[Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v7.0.0...HEAD
+[Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v7.0.1...HEAD
+
+## [7.0.1] - 2026-12-11
+
+### Changed
+
+- Updated [@adguard/scriptlets] to `v3.0.1`.
+
+[7.0.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tsurlfilter-v7.0.1
 
 ## [7.0.0] - 2026-12-10
 
