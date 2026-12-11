@@ -18,36 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the `--adguard-hit` custom property that encode CSS hits.
 - `TsWebExtension.syncContentScripts()` static method (MV3-only) for dynamic
   content script synchronization via `chrome.scripting` API.
-- Optional `preregisteredScripts` MV3 configuration for synchronizing
-  persistent content-script registrations and excluding covered local rules from
-  dynamic injection. Rules that are not covered remain on the dynamic path.
-  Only outermost documents are registered and covered, including a
-  prerendered document whose frame id is not zero: a subframe's verdict
-  depends on the main frame's rule and URL, which the page cannot read when
-  the domains differ, so frames always keep the dynamic path. Registrations
-  follow the configured host expansion except the hosts whose exceptions the
-  browser cannot express (see below); a rule without a baked file stays on the
-  dynamic path.
-- Public utilities for hashing preregistered rules and resolving stable
-  script filenames. They are exported from
-  `@adguard/tswebextension/mv3/preregistered-scripts/build-contract`.
-  The `manifest.json` format and filename contract are shared by the build and
-  runtime.
-- A preregistered registration carries `excludeMatches` — the URLs of the host
-  whose `$document`/`$jsinject` exceptions disable JS injection, so the
-  browser never injects the content script there. The patterns are resolved on
-  every sync from the allowlist lines of the filters the engine was created
-  with, so a `$badfilter` of another filter and a user rule or a custom filter
-  resolve against the rules the engine actually matches with. A host whose
-  exceptions the browser cannot express keeps the dynamic injection path,
-  where the engine decides. Four gaps stay open: an uppercase spelling of an
-  excluded path is not excluded, because the browser matches the pattern
-  case-sensitively while the engine does not; an exclusion matches every port of
-  the host, because a match pattern has no port field; an exception that names no host is
-  applied only when it matches the host's root page or its `$domain` list
-  allows the host, otherwise it is logged at debug level and its pages keep the
-  scriptlets; and a bare pattern of another site is ignored although the engine
-  matches its text inside the URL of a registered page.
+- Added optional MV3 `preregisteredScripts` configuration to run scriptlets
+  and JavaScript rules earlier on selected sites, including restored tabs.
 
 ### Changed
 
@@ -101,12 +73,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   set and the applied record so a later request applies or disposes again
   instead of taking the equal-rules no-op, and a cleanup failure after a
   partial apply is reported together with the apply error.
-- Rules whose `$domain` list contains a `|` inside a regular expression
-  (`$domain=/a|b/`), an escaped separator, spaces around a separator or an
-  uppercase domain name now match the domains they name (via
-  [@adguard/tsurlfilter]).
-- The `shortcut*` fast path is skipped for `$match-case` rules, so `/ads/*` no
-  longer matches `/ADS/` (via [@adguard/tsurlfilter]).
+- Fixed matching of `$domain` lists containing regular expressions, escaped
+  separators or uppercase names (via [@adguard/tsurlfilter]).
+- Fixed case-sensitive matching for `$match-case` rules with wildcard patterns
+  (via [@adguard/tsurlfilter]).
 - In MV3, ad slots could stay hidden forever on pages that Chrome loaded via
   prerendering while the site was disabled from filtering. Cosmetic and cookie
   rules for such documents are now matched by the document's own URL instead
