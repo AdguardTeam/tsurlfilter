@@ -385,7 +385,7 @@ export class WebRequestApi {
                  * Set in the beginning to let other events know that cosmetic result
                  * will be calculated in this event to avoid double calculation.
                  */
-                tabsApi.setFrameContext(tabId, frameId, new FrameMV2({
+                const newFrameContext = new FrameMV2({
                     tabId,
                     frameId,
                     parentFrameId,
@@ -393,7 +393,13 @@ export class WebRequestApi {
                     timeStamp: timestamp,
                     documentId,
                     parentDocumentId,
-                }));
+                });
+
+                // The requested document has not committed, so the frame still
+                // shows the previous one and must not receive its rules.
+                newFrameContext.extCssAwaitingCommit = true;
+
+                tabsApi.setFrameContext(tabId, frameId, newFrameContext);
             }
         }
 
@@ -632,7 +638,20 @@ export class WebRequestApi {
             },
         });
 
-        if (!context?.matchingResult || context.matchingResult.getBasicResult()?.isFilteringDisabled()) {
+        if (!context.matchingResult) {
+            return undefined;
+        }
+
+        /**
+         * A document-wide allowlist disables filtering for the page, but a
+         * `$removeheader` rule with `$important` outranks the allowlist, so it
+         * still applies to the response headers.
+         */
+        if (context.matchingResult.getBasicResult()?.isFilteringDisabled()) {
+            if (removeHeadersService.onHeadersReceived(context)) {
+                return { responseHeaders: context.responseHeaders };
+            }
+
             return undefined;
         }
 
@@ -904,7 +923,7 @@ export class WebRequestApi {
          * Set in the beginning to let other events know that cosmetic result
          * will be calculated in this event to avoid double calculation.
          */
-        tabsApi.setFrameContext(tabId, frameId, new FrameMV2({
+        const newFrameContext = new FrameMV2({
             tabId,
             frameId,
             parentFrameId,
@@ -912,7 +931,13 @@ export class WebRequestApi {
             timeStamp,
             documentId,
             parentDocumentId,
-        }));
+        });
+
+        // The navigation has not committed, so the frame still shows the
+        // previous document and must not receive the incoming document's rules.
+        newFrameContext.extCssAwaitingCommit = true;
+
+        tabsApi.setFrameContext(tabId, frameId, newFrameContext);
 
         // TODO: Check, should we record this event for filtering log.
 
@@ -944,19 +969,46 @@ export class WebRequestApi {
             documentId,
         } = details;
 
-        // This is necessary mainly to update documentId
+        const frameContext = tabsApi.getFrameContext(tabId, frameId);
+
+        // This updates the document id and resets the ExtendedCSS state: a
+        // commit starts a new document, and the context can survive a same-URL
+        // reload, so neither the previous document's applied rule set, nor the
+        // instance that context may have created, nor an injection started for
+        // it may describe the new one. The commit also ends the wait of a
+        // replaced context: this document is displayed now, and the injection
+        // below belongs to it.
         tabsApi.updateFrameContext(
             tabId,
             frameId,
             {
                 documentId: documentId || TabsApi.generateId(tabId, frameId),
+                extCssAppliedData: undefined,
+                extCssHitsMarkersApplied: false,
+                extCssInstanceMayExist: false,
+                extCssAwaitingCommit: false,
+                extCssDocumentVersion: (frameContext?.extCssDocumentVersion ?? 0) + 1,
             },
         );
 
         // TODO: remove when Chromium MV2 is no longer supported.
         canvasInjection.inject(tabId, frameId, details.url);
         WebRequestApi.injectCosmetic(details);
-        removeParamInjectionService.injectRemoveParam(details.tabId, details.frameId, details.url);
+
+        // A commit starts a new document even when `onBeforeNavigate` was
+        // skipped: `shouldSkipRecalculation()` ignores a same-URL reload
+        // within its threshold, and some browsers do not fire the event at
+        // all (see the Edge Split Screen issue above). Clear the previous
+        // document's injection state, including the failed-injection mark,
+        // before the injection for the committed document.
+        if (frameId === MAIN_FRAME_ID) {
+            removeParamInjectionService.invalidateTab(tabId);
+        }
+
+        removeParamInjectionService.injectRemoveParam(details.tabId, details.frameId, details.url)
+            .catch((e: unknown) => {
+                logger.error('[tsweb.WebRequestApi.onCommitted]: error after removeparam injection:', e);
+            });
     }
 
     /**

@@ -20,22 +20,31 @@ topological publish order.
    (`latest`, or the prerelease channel like `alpha`/`beta`).
 2. **Test and build** — injects temporary versions into all publishable
    manifests, runs the package's Docker `test-<package>-output` and
-   `build-<package>-output` targets, verifies the produced `.tgz`, and uploads
-   it as an Actions artifact.
+   `build-<package>-output` targets, verifies the produced `.tgz`, posts the
+   release-contents annotations and job summary, and uploads the `.tgz` as an
+   Actions artifact. The reviewer reads them in this job on the run page
+   before approving the environment gate; the approval dialog does not show
+   them.
 3. **Publish** — publishes the `.tgz` to npm with OIDC trusted publishing,
    under the computed dist-tag. With the `publish_target: ak` input the npm
    leg is skipped and the `.tgz` goes to the internal Artifact Keeper npm
-   registry instead (used for dnr-rulesets while npm throttles the shared
-   GitHub egress IP).
+   registry instead (used for dnr-rulesets releases, whose public npm package
+   is fed by the weekly `latest`-line snapshot of
+   `publish-stable-dnr-rulesets.yml`).
 4. **Tag** — creates the `<package>-v<version>` tag on the target ref **only
    after the publish leg has succeeded** (npm or Artifact Keeper;
    `force: false`, the shared `git-tag.yml` default, so an existing tag is never
    silently moved — a re-run of an already-released version fails instead of
    rewriting history).
-5. **Mirror and release** — mirrors refs to the public repo and creates a
-   GitHub Release with the changelog section and the package attached.
-6. **Notify** — posts a Slack success message; a separate job alerts the
-   channel when any leg of the unattended release fails.
+5. **Release legs (parallel)** — two sibling jobs with the same guard:
+   **private release** creates the GitHub Release of record in this
+   repository, and **mirror and release** mirrors refs to the public repo and
+   creates the public GitHub Release. Both attach the same changelog and
+   package. The private leg is forward-only: versions released before it
+   existed are not backfilled.
+6. **Notify** — posts a Slack success message after both release legs
+   succeeded; a separate job alerts the channel when any leg of the unattended
+   release fails.
 
 ## Inputs
 
@@ -122,10 +131,10 @@ release heading. Every publishable changelog must use bracket version headings
 The version is already fully published and npm rejects re-publishing it. The
 right recovery depends on what completed before the failure:
 
-- **Partial publish** (npm publish succeeded but the tag or mirror leg failed
-  transiently): do **not** bump the version. Re-run the failed jobs on the
-  original run so the tag and GitHub Release complete for the already published
-  version — a fresh dispatch would rebuild and die at this 409 without ever
+- **Partial publish** (npm publish succeeded but the tag, the private release,
+  or the mirror leg failed transiently): do **not** bump the version. Re-run the failed jobs on the
+  original run so the tag, private release, and public release complete for the
+  already published version — a fresh dispatch would rebuild and die at this 409 without ever
   re-attempting the tag/release.
 - **Nothing was published** (e.g. a genuine pre-publish failure): bump the
   version via the prepare workflow and release the new version.
@@ -135,10 +144,14 @@ right recovery depends on what completed before the failure:
 The tag `<package>-v<version>` already points at the published commit. Tags are
 created with `force: false` (never silently moved) and only **after** the npm
 publish succeeds, so a re-run of an already-completed release fails at the tag
-step instead of rewriting history. This is expected: the version is fully
-released (npm + tag + GitHub Release). To ship the same change again, bump the
-version via the prepare workflow. A `dry_run` re-run never hits this — under
-`dry_run` the tag and mirror-and-release jobs are skipped entirely.
+step instead of rewriting history. This is expected: the version is already on
+the registry and the tag exists. The tag does not prove both GitHub Releases
+exist — it is pushed before either release job starts and stays when one of
+them fails, and versions from before this change have no private release.
+Check both release jobs of the original run and re-run the failed ones. To
+ship the same change again, bump the version via the prepare workflow. A
+`dry_run` re-run never hits this — under
+`dry_run` the tag, gh-release, and mirror-and-release jobs are skipped entirely.
 
 ### Re-running a failed publish
 

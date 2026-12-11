@@ -5,16 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## Unreleased wip v5.7
 
 ### Added
 
+- Rules with the `$reason` modifier are now accepted and converted like the
+  same rules without it, because DNR has no equivalent [tsurlfilter#163].
+  The modifier still requires `$document`, and its value must not be empty.
+- `POPULAR_TLDS` is now exported as a `readonly string[]`: the top-level domains
+  that a wildcard TLD entry such as `example.*` is expanded into for DNR, so
+  consumers can match the same hosts as the converted rule.
 - `Rule.applyBadfilters()` applies `$badfilter` rules to a rule and returns the
   narrowed copy, or `null` when a badfilter cancels the rule completely.
   `Rule.withPermittedDomains()` and `Rule.withExcludedDomains()` create copies
   with a different `$domain` list, and `Rule.originalPermittedDomains` and
   `Rule.originalRestrictedDomains` keep the `$domain` entries as written in the
   rule text.
+
+- `UnrepresentableDomainsError`: reported when DNR would drop a `$to` regexp
+  that restricts the rule, e.g. `$to=example.com|/foo/` or `$to=~/foo/`. A
+  permitted `$to` list that loses every entry still reports
+  `EmptyDomainsError`.
 
 ### Changed
 
@@ -58,12 +69,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ruleset, because such a rule can only be disabled as a whole. Wildcard-TLD
   entries are expanded with a popular TLD list, so an entry outside that list is
   not covered.
+
+- A `$domain` value with a wildcard that does not end it, e.g.
+  `$domain=~*.example.com`, is now a conversion error instead of a dropped
+  domain condition, as in MV2. A `$denyallow` value with a wildcard, e.g.
+  `$denyallow=example.*`, is now a conversion error instead of a wildcard
+  expansion, as in MV2 and the `@adguard/agtree` modifier validator.
+
+- A `$to` value that DNR cannot represent no longer changes which requests
+  the rule matches: `$to=/foo/`, `$to=foo*`, `$to=~/foo/`,
+  `$to=example.com|/foo/` and `$to=/foo/|~evil.com` are now conversion
+  errors. A permitted bare `*` still means "no restriction". A negated bare
+  `*` is still dropped, so such a rule can apply where MV2 does not.
+
 - Rules with an unclosed regexp literal that is followed by another list
   item in a `$domain`, `$denyallow` or `$to` value are now rejected during
   parsing instead of producing an invalid DNR domain, e.g.
   `$domain=~/a\/|example.org` (via `@adguard/agtree`).
 
+- A `$domain`, `$to` or `$denyallow` value with an invalid regexp, e.g.
+  `$domain=~/a\/` or `$domain=~/a[/`, is now a conversion error instead of
+  producing a rule with a wrong domain condition, e.g. one that applies on
+  every site.
+
+- The regexp-literal check is now escape-aware, so a rule pattern with an
+  escaped closing slash, e.g. `/a\/$script`, is a basic pattern and does not
+  produce an unsupported `regexFilter`.
+
 ### Security
+
+## [3.0.0] - 2026-12-10
+
+### Changed
+
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+- `@adguard/re2-wasm` peer dependency is now `1.3.0`. `regexValidatorNode` does
+  not work with older versions.
+
+### Fixed
+
+- `regexValidatorNode` and the `convert` CLI command free every regexp they
+  validate, so a Node.js process that converts many filters no longer runs out
+  of memory.
+
+[3.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-converter-v3.0.0
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [2.1.1] - 2026-11-17
 
@@ -246,7 +298,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [AdguardBrowserExtension#3602]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3602
 [AdguardBrowserExtension#3600]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3600
 
-
 ## [1.1.0] - 2026-07-28
 
 ### Changed
@@ -275,7 +326,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   by CI).
 
 [1.1.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-converter-v1.1.0
-
 
 ## [1.0.0] - 2026-07-10
 

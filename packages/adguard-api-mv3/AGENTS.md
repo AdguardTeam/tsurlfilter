@@ -10,7 +10,7 @@ Declarative Net Request (DNR) integration and service worker lifecycle.
 
 ## Technical Context
 
-- **Language/Version**: TypeScript, Node.js ≥ 22
+- **Language/Version**: TypeScript, Node.js (see the root `engines.node`)
 - **Primary Dependencies**: `@adguard/tswebextension` (content blocking
   engine wrapper), `zod` (schema validation)
 - **Build Toolchain**: Rollup (with `@rollup/plugin-swc`), `tsc` for type
@@ -18,8 +18,8 @@ Declarative Net Request (DNR) integration and service worker lifecycle.
 - **Testing**: Vitest (e2e tests with `jsdom`)
 - **Linting**: ESLint (airbnb-typescript base), `eslint-plugin-jsdoc`
 - **Output Format**: ESM bundles (`dist/adguard-api.js`,
-  `dist/adguard-content.js`, `dist/adguard-assistant.js`), type declarations
-  (`dist/types/`)
+  `dist/adguard-content.js`, `dist/adguard-assistant.js`,
+  `dist/adguard-extcss.js`), type declarations (`dist/types/`)
 - **Target Platform**: Browser extensions (Manifest V3 / Chromium)
 - **Project Type**: Package inside the `tsurlfilter` pnpm monorepo
 
@@ -74,10 +74,14 @@ You MUST follow the following rules for EVERY task that you perform:
 
 ### I. Architecture
 
-1. **Three export paths.** The package exposes three entry points: main API
-   (`.`), content script (`./content-script`), and assistant
-   (`./assistant`). New public API MUST be exported through the appropriate
-   barrel file.
+1. **Four export paths.** The package exposes four entry points: main API
+   (`.`), content script (`./content-script`), assistant (`./assistant`), and
+   the ExtendedCss engine asset (`./extcss`). The asset entry is an input for
+   the consumer's bundler: it emits `dist/adguard-extcss.js`, an ESM wrapper
+   with a bare import, which the consumer's build bundles into the file the
+   extension ships and passes as `settings.extCssScriptUrl`. The background
+   injects that bundled file into a page before the ExtendedCss rules. New
+   public API MUST be exported through the appropriate barrel file.
 
    **Rationale**: Separates background (service worker) and content script
    contexts.

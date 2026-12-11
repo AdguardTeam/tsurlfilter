@@ -14,6 +14,7 @@ import { RuleActionType } from '../../../src/declarative-rule/rule-action';
 import { type RuleCondition } from '../../../src/declarative-rule/rule-condition';
 import {
     EmptyDomainsError,
+    UnrepresentableDomainsError,
     UnsupportedModifierError,
     UnsupportedRegexpError,
 } from '../../../src/errors/conversion-errors';
@@ -134,6 +135,256 @@ describe('FilterConverter', () => {
             expect(errors[0]).toBeInstanceOf(RuleScanError);
             expect(errors[0].message).toContain('Unclosed regexp literal, no closing delimiter found');
             expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it.each([
+            String.raw`||example.org^$domain=~/a\/`,
+            '||example.org^$domain=~//',
+            '||example.org^$denyallow=/',
+            String.raw`||example.org^$denyallow=/a\/`,
+            String.raw`||example.org^$domain=/a\/`,
+        ])('reports a slash-led domain value that is not a regexp literal: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(RuleScanError);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it.each([
+            '||example.org^$domain=/a[/',
+            '||example.org^$denyallow=/(/',
+        ])('reports a regexp domain literal that does not compile: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(RuleScanError);
+            expect(errors[0].message).toContain('Invalid regular expression as domain pattern');
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it.each([
+            ['||example.org^$domain=~*.example.com', 'Wildcards are only supported for top-level domains'],
+            ['||example.org^$domain=*.example.com', 'Wildcards are only supported for top-level domains'],
+            ['||example.org^$denyallow=*.example.com', '$denyallow does not support wildcards'],
+            ['||example.org^$denyallow=example.*', '$denyallow does not support wildcards'],
+        ])('reports an unsupported wildcard: %s', async (text, message) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(RuleScanError);
+            expect(errors[0].message).toContain(message);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it('drops a trailing wildcard that matches no host and keeps the other domains', async () => {
+            const filter = createFilter(['||example.org^$domain=example.com|foo*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const declarativeRules = await ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.initiatorDomains).toEqual(['example.com']);
+        });
+
+        it.each([
+            '||example.org^$domain=foo*',
+            '||example.org^$domain=*',
+        ])('reports a permitted $domain list that loses every domain: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it.each([
+            '||example.org^$to=foo*',
+            '||example.org^$to=*.example.com',
+            '||example.org^$to=/foo/',
+        ])('reports a permitted $to list that DNR cannot represent: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(EmptyDomainsError);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it.each([
+            String.raw`||ads^$to=/ex[0-9]+\.com/`,
+        ])('reports a permitted $to regexp that DNR cannot represent: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(EmptyDomainsError);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it.each([
+            String.raw`||ads^$to=~/ex[0-9]+\.com/`,
+            String.raw`||ads^$to=example.com|/ex[0-9]+\.org/`,
+        ])('reports a partial or restricted $to regexp that DNR cannot represent: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(UnrepresentableDomainsError);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it('keeps a permitted $to list that loses a wildcard matching no host', async () => {
+            const filter = createFilter(['||ads^$to=example.com|foo*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const [declarativeRule] = await ruleset.getDeclarativeRules();
+            expect(declarativeRule.condition.requestDomains).toEqual(['example.com']);
+        });
+
+        it.each([
+            '||ads^$to=*|example.com',
+            String.raw`||ads^$to=*|/ex[0-9]+\.com/`,
+        ])('keeps a permitted $to list that contains a bare wildcard: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const [declarativeRule] = await ruleset.getDeclarativeRules();
+            expect(declarativeRule.condition.requestDomains).toBeUndefined();
+        });
+
+        it('keeps both the permitted and the negated $to lists', async () => {
+            const filter = createFilter(['||ads^$to=example.com|~evil.com']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const [declarativeRule] = await ruleset.getDeclarativeRules();
+            expect(declarativeRule.condition.requestDomains).toEqual(['example.com']);
+            expect(declarativeRule.condition.excludedRequestDomains).toEqual(['evil.com']);
+        });
+
+        it('reports a permitted $to regexp that is lost beside a negated list', async () => {
+            const filter = createFilter(['||ads^$to=/foo/|example.com|~evil.com']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(UnrepresentableDomainsError);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it('keeps the permitted $to list beside a negated wildcard that matches no host', async () => {
+            const filter = createFilter(['||ads^$to=example.com|~foo*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const [declarativeRule] = await ruleset.getDeclarativeRules();
+            expect(declarativeRule.condition.requestDomains).toEqual(['example.com']);
+            expect(declarativeRule.condition.excludedRequestDomains).toBeUndefined();
+        });
+
+        it('reports a permitted $to wildcard that matches no host beside another', async () => {
+            const filter = createFilter(['||ads^$to=foo*|~bar*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(EmptyDomainsError);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it('reports a permitted $to regexp beside a negated wildcard that matches no host', async () => {
+            const filter = createFilter(['||ads^$to=/foo/|~bar*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(EmptyDomainsError);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it('keeps requestDomains for a plain permitted $to value', async () => {
+            const filter = createFilter(['||ads^$to=example.com']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const declarativeRules = await ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.requestDomains).toEqual(['example.com']);
+        });
+
+        it('keeps a permitted $to wildcard that matches every host', async () => {
+            const filter = createFilter(['||example.org^$to=*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const declarativeRules = await ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.requestDomains).toBeUndefined();
+        });
+
+        it('reports a permitted $to list that loses every entry beside a negated one', async () => {
+            const filter = createFilter(['||example.org^$to=~example.com|foo*']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(EmptyDomainsError);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it('keeps only excludedRequestDomains for a negated $to list', async () => {
+            const filter = createFilter(['||example.org^$to=~sub.one.evil.com']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const declarativeRules = await ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.requestDomains).toBeUndefined();
+            expect(declarativeRules[0].condition.excludedRequestDomains).toEqual(['sub.one.evil.com']);
+        });
+
+        it('reports a negated $to regexp that DNR cannot represent', async () => {
+            const filter = createFilter(['||ads^$to=example.com|~/foo/']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(UnrepresentableDomainsError);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it('still converts a plain domain value', async () => {
+            const filter = createFilter(['||example.org^$domain=example.com']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const declarativeRules = ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.initiatorDomains).toEqual(['example.com']);
+        });
+
+        it('treats an escaped closing slash in the pattern as a basic rule', async () => {
+            const filter = createFilter([String.raw`/a\/$script`]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            const declarativeRules = ruleset.getDeclarativeRules();
+            expect(errors).toHaveLength(0);
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.urlFilter).toBe(String.raw`/a\/`);
+            expect(declarativeRules[0].condition.regexFilter).toBeUndefined();
+            expect(ruleset.getRegexpRulesCount()).toBe(0);
+        });
+
+        it('treats an unescaped closing slash in the pattern as a regexp rule', async () => {
+            const filter = createFilter([String.raw`/a\\/$script`]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            const declarativeRules = ruleset.getDeclarativeRules();
+            expect(errors).toHaveLength(0);
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.regexFilter).toBe(String.raw`a\\`);
+            expect(ruleset.getRegexpRulesCount()).toBe(1);
         });
 
         it('converts a non-ASCII hostname of a wildcard subdomain to punycode', async () => {

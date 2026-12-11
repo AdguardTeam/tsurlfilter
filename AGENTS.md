@@ -10,7 +10,7 @@ high-level extension APIs (`adguard-api`, `adguard-api-mv3`).
 
 ## Technical Context
 
-- **Language/Version**: TypeScript, Node.js ≥ 22
+- **Language/Version**: TypeScript, Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`
 - **Package Manager**: pnpm v10.33.4 with workspaces and
   [catalogs](https://pnpm.io/catalogs) (`pnpm-workspace.yaml`)
 - **Orchestration**: Lerna 8 (independent versioning) + Nx (cacheable builds)
@@ -79,7 +79,8 @@ All commands are run from the repository root unless noted otherwise.
 - **Run all tests**: `npx lerna run test`
 - **Run all benchmarks**: `npx lerna run bench` (per-package `pnpm bench`;
   browser numbers via `pnpm bench:browser` where available — `agtree` and
-  `css-tokenizer` have a browser project, `tsurlfilter` does not)
+  `css-tokenizer` have a browser project, `tsurlfilter` and `tswebextension`
+  do not)
 - **Build all packages**: `npx lerna run build`
 - **Build a specific package**: `npx lerna run build --scope=<package-name>`
   (e.g. `--scope=@adguard/tsurlfilter`; Lerna builds dependencies
@@ -103,13 +104,23 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
 ### GitHub Actions
 
 - `build.yml` — PR/push CI: finds affected packages (workspace dependency
-  closure), stamps workspace dev versions via the shared `set-dev-version`
-  action, and runs the Docker `test-<package>-output` targets in a matrix.
+  closure; benign root paths such as root `*.md`, `LICENSE` and
+  self-contained `.github/workflows/*` produce an empty matrix on purpose,
+  while `build.yml` and `devex-bridge.yml` themselves always force the full
+  matrix because they shape the jobs — the rules live
+  in `scripts/ci/affected-classifier.mjs`; a PR limited to package-root
+  `CHANGELOG.md` files also produces an empty matrix — release PRs carry no
+  code, the version is injected at publish time), stamps workspace dev
+  versions via the shared `set-dev-version` action, and runs the Docker
+  `test-<package>-output` targets in a matrix.
   Also runs the `docs` job (verifies the regenerated DNR converter docs,
   gated on the dnr-converter closure) and a `workflows` validation job
   (script/Node syntax checks, package-list drift guard, finalize-changelog
-  regression tests); a push-scoped failure-notify job alerts Slack on broken
-  master builds.
+  and affected-packages classifier regression tests); an `all-tests-passed`
+  aggregate job (`needs` all four) is the single required check — `changes` and
+  `workflows` must succeed, while `test` and `docs` may be skipped when
+  `changes` proves nothing was affected. A push-scoped
+  failure-notify job alerts Slack on broken master builds.
 - `devex-bridge.yml` — on same-repository PRs touching any of the six packages
   consumed by the browser extension, publishes them to the dedicated internal
   Artifact Keeper dev registry (`npm-internal-dev`) as run-scoped
@@ -130,14 +141,16 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   pushes `release-bump/<package>-v<version>`, opens the release PR.
 - `publish-release.yml` — publishes a package after the release PR merges
   (Docker test/build → npm → tag `<package>-v<version>` — created only after
-  the publish succeeds → mirror → GitHub Release → Slack); thin caller of
-  `_publish-release-monorepo.yml`. dnr-rulesets releases skip npm (registry
-  429 throttling, AG-58865) and publish to the internal Artifact Keeper
-  instead.
+  the publish succeeds → private GitHub Release ∥ mirror + public GitHub
+  Release → Slack); thin caller of
+  `_publish-release-monorepo.yml`. dnr-rulesets releases skip npm and publish
+  to the internal Artifact Keeper instead; its npm package is fed by the weekly
+  `latest`-line snapshot of the stable workflow below (AG-59859).
 - `_publish-release-monorepo.yml` — reusable monorepo publish engine
   (Docker test/build → npm or Artifact Keeper (`publish_target` input; the AK
-  leg is ungated, like the stable line) → tag after publish → mirror → GitHub
-  Release → Slack, with a failure-notify Slack job).
+  leg is ungated, like the stable line) → tag after publish → private GitHub
+  Release ∥ mirror + public GitHub Release → Slack, with a failure-notify
+  Slack job).
 - `publish-stable-dnr-rulesets.yml` — once-daily scheduled build/publish of
   `@adguard/dnr-rulesets` from the `stable/dnr-rulesets-5.0`,
   `stable/dnr-rulesets-6.0` and `stable/dnr-rulesets-6.1` branches; older
@@ -157,10 +170,20 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   out, stamps a `<line>.<timestamp>` version, builds the Docker target, and
   publishes the tarball to the internal Artifact Keeper npm registry (shared
   `deploy-to-ak-npm.yml`), where the browser-extension auto-build installs
-  rulesets from. The npm leg (version check, publish, one retry after a
-  backoff) is disabled again while npm throttles the package (AG-58867); the
-  one-off try re-enabled in AG-60418 still got HTTP 429. A failure-notify job
-  alerts Slack when any leg fails.
+  rulesets from. The public npm registry gets the `latest` line only, once a
+  week on the Monday round (`resolve-lines` computes the per-line
+  `publish_npm` flag; a dispatch can force it for the `latest` line); other
+  lines stay Artifact-Keeper-only. There is no automatic retry — a failed
+  publish waits for the next weekly round — and the version check fails closed,
+  so a 429/5xx/timeout skips the publish instead of pushing blindly. The
+  cadence is a metadata budget: the packument is ~79 MB of npm's 100 MB limit
+  (AG-59859). A failure-notify job alerts Slack when any leg fails.
+- `cleanup-merged-branch.yml` — on `pull_request: closed`, deletes the merged
+  PR head branch through the shared
+  `ext-shared-actions/delete-merged-branch.yml` unless it matches the
+  keep-list. The caller keeps `release/`, `release-wip/`, `stable/`, and
+  `backup/` paths in addition to `hotfix*` and exactly `master`; one-shot
+  `release-bump/*` branches are deleted after their release PR merges.
 - `mirror.yml` — syncs master to the public `AdguardTeam/tsurlfilter` mirror.
 - `update-companiesdb.yml` — refreshes the tswebextension companies database
   every Tuesday and pushes meaningful changes with Octopass. The push avoids
@@ -184,7 +207,9 @@ You MUST follow the following rules for EVERY task that you perform:
 
 - For `@adguard/tsurlfilter` and `@adguard/tswebextension`, build first
   (`pnpm build`), then run `pnpm test:prod` which includes lint, smoke tests,
-  and the full test suite.
+  and the full test suite. For `@adguard/tswebextension`, also run
+  `pnpm test:e2e:firefox` (prerequisite: `npx playwright install firefox`);
+  `test:prod` does not run the Firefox e2e specs, but CI does.
 
 - You MUST use `workspace:^` for internal monorepo dependencies.
 
@@ -200,6 +225,12 @@ You MUST follow the following rules for EVERY task that you perform:
   release tooling, repository moves) in public `CHANGELOG.md` files —
   changelogs are user-facing. Only user-visible behavioral changes belong in
   them; describe internal changes in the PR or commit message instead.
+
+- Each `CHANGELOG.md` entry MUST be written for a user: one or two sentences
+  about what changes for them, about as long as the neighboring entries, one
+  bullet per user-visible effect. Do not narrate the old behavior or what did
+  not change, and leave out internal mechanics and follow-up tickets. When an
+  example needs a domain, use `example.com` or `example.org`.
 
 - When making changes to a package, consider updating changelogs of dependent
   packages that may be affected.
@@ -243,6 +274,10 @@ You MUST follow the following rules for EVERY task that you perform:
    packages). Code MUST pass `pnpm lint:code`.
 
 3. **JSDoc** is required in most packages (enforced by `eslint-plugin-jsdoc`).
+   Keep it short — one sentence per tag when possible. Do not repeat what's
+   already obvious from the parameter/method name, don't restate the
+   implementation, and don't add usage examples or rationale unless the
+   behavior is genuinely non-obvious. Long descriptions don't get read.
 
 4. **Consistent `zod` version** across all packages is mandatory to avoid
    schema incompatibility. The version is pinned in `pnpm-workspace.yaml`

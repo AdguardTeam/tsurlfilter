@@ -5,7 +5,7 @@ This guide covers the development workflow for benchmarks, which are now
 
 ## Prerequisites
 
-- **Node.js**: v22 or later
+- **Node.js**: see the root `engines.node`
 - **pnpm**: v10 (managed via the monorepo root)
 - **Playwright**: required for browser benchmarks (`pnpm bench:browser`),
   Chromium only for now
@@ -36,9 +36,10 @@ pnpm install
 | `agtree` | `test/parser.bench.ts`, `test/converter.bench.ts` | AGTree parse/convert vs `agtree-v2` |
 | `css-tokenizer` | `test/tokenizer.bench.ts` | Tokenizer vs `css-tree`, `@csstools/*`, `parse-css`, `csslex` |
 | `tsurlfilter` | `test/engine/*.bench.ts` | Engine startup (network/cosmetic/engine) vs `tsurlfilter-v3`; request matching over the committed request corpus |
+| `tswebextension` | `test/lib/mv3/background/extcss-apply-fn.bench.ts` | Re-apply latency of the MV3 ExtendedCss injection payload for a 100-rule set (jsdom) |
 
-All benchmarks use Vitest 5's `test(({ bench }) => …)` context-fixture API and
-`bench.compare()` for A/B comparisons.
+All benchmarks use Vitest 5's `test(({ bench }) => …)` context-fixture API.
+A/B comparisons use `bench.compare()`.
 
 ## Running Benchmarks
 
@@ -50,7 +51,7 @@ pnpm bench:browser  # Chromium (Playwright provider) — where available
 ```
 
 `pnpm bench:browser` requires a browser project: `agtree` and `css-tokenizer`
-have one, `tsurlfilter` does not (its benches import `node:fs`).
+have one, `tsurlfilter` and `tswebextension` do not.
 
 To run every package's benchmarks from the monorepo root:
 
@@ -125,10 +126,10 @@ compare against.
 - **Node-only benches and the browser project.** The Node benches import the
   current implementation from source (`../src/...`) while comparators run as
   prebuilt dist, so Node runs print Vitest's module-runner export-getter
-  warning; browser benches already run native ESM. `tsurlfilter` has no browser
-  project (its benches import `node:fs` and `tsurlfilter-v3`); `agtree` excludes
-  `converter.bench.ts` from its browser project via `test.benchmark.exclude` for
-  the same reason.
+  warning; browser benches already run native ESM. `tsurlfilter` and
+  `tswebextension` have no browser project; `agtree` excludes
+  `converter.bench.ts` from its browser project via `test.benchmark.exclude`
+  because it imports `node:fs`.
 
 - **Bounded iterations.** Engine builds take ~200-400 ms each, so their
   `bench.compare` calls cap `iterations`/`warmupIterations` (tinybench defaults

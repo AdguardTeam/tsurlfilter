@@ -71,6 +71,10 @@ MV3 limitations are:
   `$image`, `$stylesheet`, etc.)
 - `$important`, `$match-case`, `$method`, `$to`, `$denyallow`, `$header`
   (no regex values), `$all`
+- `$reason` — accepted and dropped from the converted DNR rule, because DNR
+  has no blocking page. The value still reaches the document blocking page URL
+  as the `reason` parameter in `@adguard/tswebextension`. The modifier still
+  requires `$document`.
 - `$redirect` — allowlist rules not supported
 - `$csp` — exceptions are supported only through `convertCspRules()`, which
   sees all filters at once; the regular `convert()` still rejects an allowlist
@@ -136,7 +140,8 @@ npm install @adguard/dnr-converter
 ### Peer dependencies
 
 The package requires [`@adguard/re2-wasm`](https://www.npmjs.com/package/@adguard/re2-wasm)
-(`1.2.0`) as a peer dependency for regex validation.
+as a peer dependency for regex validation. The required version is listed in
+`peerDependencies` of the package.
 
 ## API overview
 

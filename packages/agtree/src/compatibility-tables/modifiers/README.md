@@ -67,6 +67,7 @@ The value format describes the format of the modifier value. It can be one of th
             - `pipe_separated_stealth_options` validates value for `$stealth` modifier
             - `csp_value` validates value for `$csp` modifier
             - `permissions_value` validates value for `$permissions` modifier
+            - `reason_value` validates value for `$reason` modifier
             - `referrerpolicy_value` validates value for `$referrerpolicy` modifier
         - `url` validates that the value is a valid URL.
         - `regexp` validates that the value is a valid regular expression.

@@ -5,9 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## Unreleased wip v5.7
 
 ### Added
+
+- Rules with the `$reason` modifier are converted; the modifier is ignored in
+  the generated DNR rules [tsurlfilter#163].
 
 ### Changed
 
@@ -21,12 +24,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   domains that the badfilter covers, so the built MV3 rulesets keep rules that
   were previously removed for every domain. A target rule without `$domain` is
   still cancelled completely.
+
+- A `$domain` value with a wildcard that does not end it, e.g.
+  `$domain=~*.example.com`, is now a conversion error instead of a dropped
+  domain condition, and a `$denyallow` value with a wildcard, e.g.
+  `$denyallow=example.*`, is now a conversion error instead of a wildcard
+  expansion (via `@adguard/dnr-converter`).
+
+- A `$to` value that DNR cannot represent no longer changes which requests
+  the rule matches: `$to=/foo/`, `$to=foo*`, `$to=~/foo/`,
+  `$to=example.com|/foo/` and `$to=/foo/|~evil.com` are now conversion
+  errors. A permitted bare `*` still means "no restriction". A negated bare
+  `*` is still dropped, so such a rule can apply where MV2 does not (via
+  `@adguard/dnr-converter`).
+
 - Rules with an unclosed regexp literal that is followed by another list
   item in a `$domain`, `$denyallow` or `$to` value are now rejected during
   conversion instead of producing an invalid DNR domain (via
   `@adguard/dnr-converter`).
 
+- A `$domain`, `$to` or `$denyallow` value with an invalid regexp, e.g.
+  `$domain=~/a\/` or `$domain=~/a[/`, is now a conversion error instead of
+  producing a rule with a wrong domain condition, e.g. one that applies on
+  every site (via `@adguard/dnr-converter`).
+
+- A rule pattern with an escaped closing slash, e.g. `/a\/$script`, is now a
+  basic pattern instead of an unsupported regexp (via
+  `@adguard/dnr-converter`).
+
 ### Security
+
+[tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
+
+## [7.0.0] - 2026-12-10
+
+### Changed
+
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+
+[7.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-rulesets-v7.0.0
 
 ## [6.1.1] - 2026-11-17
 
@@ -130,6 +167,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated [@adguard/tsurlfilter] to `v5.0.1`.
 
 <!-- 4.2.0-beta.2 is the same as 4.2.0-beta.1, just a new build with latest filters -->
+
 ## [4.2.0-beta.1] - 2026-04-17
 
 ### Added
@@ -349,7 +387,6 @@ For example, while bundling the manifest with the extension.
 
 - Improve filters compatibility with Declarative Net Request API.
 
-[Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/dnr-rulesets-v5.0.1...HEAD
 [5.0.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-rulesets-v5.0.1
 [4.2.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-rulesets-v4.2.1
 [4.2.0-beta.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-rulesets-v4.2.0-beta.1

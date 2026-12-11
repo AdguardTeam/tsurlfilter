@@ -9,7 +9,7 @@ benchmark packages; it only holds the benchmark development guide
 
 ## Technical Context
 
-- **Language/Version**: TypeScript, Node.js ≥ 22
+- **Language/Version**: TypeScript, Node.js (see the root `engines.node`)
 - **Benchmark Framework**: Vitest 5 (`test(({ bench }) => …)` context fixture,
   Tinybench provider) — the only benchmark toolchain in the repository
 - **Runner**: `vitest bench` (per-package `pnpm bench` script)
@@ -40,6 +40,9 @@ Key files:
 - `packages/tsurlfilter/test/engine/*.bench.ts` — engine startup (vs
   `tsurlfilter-v3`) and request matching over the committed request corpus
   (Node only)
+- `packages/tswebextension/test/lib/mv3/background/extcss-apply-fn.bench.ts` —
+  re-apply latency of the MV3 ExtendedCss injection payload for a 100-rule set
+  (jsdom)
 
 See `DEVELOPMENT.md` for how to run them and the full workflow.
 
@@ -57,5 +60,6 @@ See `DEVELOPMENT.md` for how to run them and the full workflow.
 
 - Node-only benchmarks (those reading fixtures via `node:fs`, or importing
   `tsurlfilter-v3`) are excluded from the browser project via
-  `test.benchmark.exclude`; `tsurlfilter` has no browser project at all.
+  `test.benchmark.exclude`; `tsurlfilter` and `tswebextension` have no browser
+  project at all.
 

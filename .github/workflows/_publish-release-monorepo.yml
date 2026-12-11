@@ -3,10 +3,12 @@ name: Publish release (monorepo package)
 # Publishes a single monorepo package: parses packages/<package>/CHANGELOG.md,
 # runs the Docker test/build targets for the package, publishes the .tgz
 # (npm trusted publishing by default; `publish_target: ak` sends it to the
-# internal Artifact Keeper npm registry instead — used by dnr-rulesets while
-# npm throttles the shared GitHub egress IP, see publish-release.yml), and
-# only then tags <package>-v<version> (after the publish succeeds), mirrors to
-# the public repo, creates a GitHub Release, and notifies Slack.
+# internal Artifact Keeper npm registry instead — used by dnr-rulesets
+# releases, whose public npm package is fed by the weekly `latest`-line
+# snapshot of publish-stable-dnr-rulesets.yml, see publish-release.yml), and
+# only then tags <package>-v<version> (after the publish succeeds), creates
+# the private GitHub Release in parallel with mirroring to the public repo and
+# creating the public GitHub Release, and notifies Slack.
 
 on:
   workflow_call:
@@ -106,6 +108,10 @@ jobs:
     # would block a re-release of the version (git-tag uses force: false).
     if: ${{ !cancelled() && !inputs.dry_run && (needs.publish.result == 'success' || needs.publish-ak.result == 'success') }}
     uses: AdGuardSoftwareLimited/actions/.github/workflows/git-tag.yml@master
+    # git-tag.yml declares `contents: write`; a reusable workflow cannot request
+    # a permission the caller withholds, so the calling job must grant it.
+    permissions:
+      contents: write
     with:
       team: ${{ inputs.team }}
       tag: ${{ needs.parse.outputs.tag }}
@@ -224,6 +230,161 @@ jobs:
           console.log(`All ${floors.length} @adguard/* dependency floors exist on npm`);
           NODE
 
+      # Show the reviewer what the release contains. The `publish` job needs
+      # this one and its environment gate (the `environment` input, `npm` by
+      # default) is what waits for the approval, so the annotations and the job
+      # summary are visible before anyone approves. Values arrive via `env:` so
+      # package-, tag- and changelog-derived strings are never interpolated
+      # into the shell. An empty changelog section only drops the excerpt; the
+      # step still succeeds. The `ak` publish leg is ungated and says so. A
+      # real failure stops the release on purpose: an approval must not proceed
+      # without the annotations.
+      - name: Show release contents
+        shell: bash
+        env:
+          PACKAGE_NAME: ${{ inputs.npm_package_name }}
+          PACKAGE_FILE: ${{ inputs.package }}.tgz
+          TARGET_REPO: ${{ inputs.target_repo }}
+          PUBLISH_TARGET: ${{ inputs.publish_target }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          DIST_TAG: ${{ needs.parse.outputs.dist-tag }}
+          SOURCE_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.parse.outputs.version }}
+          TAG: ${{ needs.parse.outputs.tag }}
+          CHANGELOG_SECTION: ${{ needs.parse.outputs.changelog }}
+          CHANGELOG_PATH: packages/${{ inputs.package }}/CHANGELOG.md
+        run: |
+          set -euo pipefail
+
+          # Escape a value for a GitHub workflow command: a raw `%`, CR or LF
+          # would truncate or corrupt the annotation.
+          escape_wf() {
+            local value="$1"
+            value="${value//'%'/%25}"
+            value="${value//$'\r'/%0D}"
+            value="${value//$'\n'/%0A}"
+            printf '%s' "$value"
+          }
+
+          version="${VERSION:-unknown}"
+          tag="${TAG:-}"
+          # The tag is created only after the publish succeeds, so link the
+          # changelog by release commit instead: it always exists, and it is
+          # exactly the tree that is being published. The fallback only keeps a
+          # broken git lookup from failing this reporting step.
+          commit="$(git rev-parse --verify -q HEAD || true)"
+          commit="${commit:-${GITHUB_SHA}}"
+          changelog_url="${GITHUB_SERVER_URL:-https://github.com}/${SOURCE_REPO}/blob/${commit}/${CHANGELOG_PATH}"
+
+          # Only the packed tarball is uploaded and published; other build
+          # outputs in this directory (e.g. `extension.zip` for the
+          # adguard-api packages) must not be presented as released files.
+          release_files=""
+          if [ -f "build-output/artifacts/${PACKAGE_FILE}" ]; then
+            release_files="${PACKAGE_FILE}"
+          fi
+          file_count="$(printf '%s\n' "$release_files" | awk 'NF' | wc -l | tr -d ' ')"
+          files_inline="$(printf '%s\n' "$release_files" | awk 'NF' | tr '\n' ',' | sed 's/,$//; s/,/, /g')"
+
+          # Only the npm publish leg carries the environment gate, and only when
+          # a non-empty environment is passed; the Artifact Keeper leg is
+          # intentionally ungated.
+          case "$PUBLISH_TARGET" in
+            ak)
+              approval="none (Artifact Keeper publish is ungated)"
+              ;;
+            npm)
+              if [ -n "$ENVIRONMENT" ]; then
+                approval="${ENVIRONMENT} environment"
+              else
+                approval="none (no environment gate)"
+              fi
+              ;;
+            *)
+              approval="none (unknown publish target: ${PUBLISH_TARGET})"
+              ;;
+          esac
+
+          # A dry run is still gated by the environment, so say it here: the
+          # approval would otherwise look like a real publish.
+          dry_run="${DRY_RUN:-false}"
+          dry_run_label="no"
+          dry_run_marker=""
+          if [ "$dry_run" = 'true' ]; then
+            dry_run_label="yes (nothing is published, tagged or released)"
+            dry_run_marker=" | dry run: nothing is published"
+          fi
+
+          # The compare-link definition that `prepare-release` adds is a
+          # reference, not a note; drop it before the excerpt. Keep the
+          # pattern in sync with the release tooling that writes it.
+          notes="$(sed '/^\[[^]]*\]: https:\/\//d' <<< "${CHANGELOG_SECTION:-}")"
+          # Content lines shown in the excerpt.
+          excerpt_lines=12
+          # Count the content lines; read the input whole so the writer is
+          # never killed by SIGPIPE under `set -o pipefail`.
+          section_lines="$(awk 'NF { n++ } END { print n + 0 }' <<< "$notes")"
+          # Keep the first `excerpt_lines` content lines with their blank
+          # lines. Trailing blanks are held back so the `…` marker does not
+          # follow an empty line.
+          excerpt="$(awk -v limit="$excerpt_lines" '
+            NF { n++; if (n > limit) exit }
+            { if (NF) { printf "%s", hold; print; hold = "" } else { hold = hold $0 "\n" } }
+          ' <<< "$notes")"
+          if [ "$section_lines" -gt "$excerpt_lines" ]; then
+            excerpt="${excerpt}"$'\n'"…"
+          fi
+          excerpt_inline="$(printf '%s' "$excerpt" | tr '\n' ' ')"
+
+          echo "::notice title=Release contents::$(escape_wf "${version} (${tag:-no tag}) | ${PACKAGE_NAME} | ${PACKAGE_FILE} | ${TARGET_REPO} | ${PUBLISH_TARGET} | dist tag: ${DIST_TAG:-latest} | release files: ${files_inline:-none}${dry_run_marker}")"
+          if [ -n "$excerpt_inline" ]; then
+            echo "::notice title=Release notes::$(escape_wf "$excerpt_inline")"
+          fi
+          echo "::notice title=Changelog::$(escape_wf "$changelog_url")"
+
+          {
+            echo "### Release contents"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Version | \`${version}\` |"
+            echo "| Tag | \`${tag:-unknown}\` |"
+            echo "| Package | \`${PACKAGE_NAME}\` |"
+            echo "| Package file | \`${PACKAGE_FILE}\` |"
+            echo "| Target repo | \`${TARGET_REPO}\` |"
+            echo "| Publish target | \`${PUBLISH_TARGET}\` |"
+            echo "| Dist tag | \`${DIST_TAG:-latest}\` |"
+            echo "| Approval | \`${approval}\` |"
+            echo "| Dry run | \`${dry_run_label}\` |"
+            echo "| Release commit | \`${commit}\` |"
+            echo ""
+            echo "Release files (${file_count}):"
+            echo ""
+            echo '```'
+            if [ -n "$release_files" ]; then
+              printf '%s\n' "$release_files"
+            else
+              echo "(none)"
+            fi
+            echo '```'
+            echo ""
+            if [ -n "$excerpt" ]; then
+              echo "#### What is in this release"
+              echo ""
+              # Render the changelog literally: a heading, table, link or HTML
+              # line from it must not restructure this summary.
+              echo '`````text'
+              printf '%s\n' "$excerpt"
+              echo '`````'
+              echo ""
+            else
+              echo "_No changelog entries for this version._"
+              echo ""
+            fi
+            echo "[Full CHANGELOG.md at ${commit:0:12}](${changelog_url})"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload npm package
         uses: actions/upload-artifact@v7
         with:
@@ -247,11 +408,12 @@ jobs:
       id-token: write
 
   # Publish to the internal Artifact Keeper npm registry instead of npm
-  # (publish_target: ak). Currently used for dnr-rulesets while npm throttles
-  # the shared GitHub egress IP (HTTP 429, AG-58865) — the same arrangement as
-  # the stable line in publish-stable-dnr-rulesets.yml. No environment: the AK
-  # publish is intentionally ungated (no approval), like the stable line —
-  # only the npm path has the approval gate.
+  # (publish_target: ak). Currently used for dnr-rulesets releases: its public
+  # npm package is fed by the weekly `latest`-line snapshot of
+  # publish-stable-dnr-rulesets.yml (AG-59859), and its releases keep publishing
+  # to AK like the stable line. No environment: the AK publish is intentionally
+  # ungated (no approval), like the stable line's AK publish — only the npm path
+  # carries environment protection rules.
   publish-ak:
     name: Publish to Artifact Keeper
     needs: [parse, build]
@@ -299,20 +461,41 @@ jobs:
       contents: write
       id-token: write
 
+  gh-release:
+    # Creates the GitHub Release in this (private) repository, with the same
+    # tag, changelog, and .tgz as the mirror release. Forward-only. The same
+    # guard as mirror-and-release: the selected publish leg and the tag must
+    # succeed.
+    needs: [parse, tag, publish, publish-ak]
+    if: ${{ !cancelled() && !inputs.dry_run && needs.tag.result == 'success' && (needs.publish.result == 'success' || needs.publish-ak.result == 'success') }}
+    uses: AdGuardSoftwareLimited/actions/.github/workflows/create-gh-release.yml@master
+    with:
+      team: ${{ inputs.team }}
+      tag_name: ${{ needs.parse.outputs.tag }}
+      body: ${{ needs.parse.outputs.changelog }}
+      artifact_name: npm-package-${{ inputs.package }}
+      prerelease: ${{ needs.parse.outputs.prerelease == 'true' }}
+    # `contents: write` — create the release
+    # `id-token: write` — create-gh-release.yml declares it for the Octopass OIDC token
+    permissions:
+      contents: write
+      id-token: write
+
   notify:
     name: Notify
-    needs: [parse, mirror-and-release]
+    needs: [parse, gh-release, mirror-and-release]
     # Same skip-propagation fix as `tag` and `mirror-and-release` — see the
     # full explanation there. `!cancelled()` must stay: without a status-check
     # function the default success() check skips this job whenever any needed
     # job upstream was skipped, and one publish leg is always skipped (the one
     # not selected by publish_target) — so without it `notify` never runs on a
     # successful release.
-    if: ${{ !cancelled() && needs.mirror-and-release.result == 'success' }}
+    if: ${{ !cancelled() && needs.gh-release.result == 'success' && needs.mirror-and-release.result == 'success' }}
     runs-on: team-${{ inputs.team }}
     timeout-minutes: 10
     permissions:
       contents: read
+      id-token: write
     steps:
       - name: Send Slack notification (npm)
         if: ${{ inputs.publish_target == 'npm' }}
@@ -322,12 +505,12 @@ jobs:
           message: ':white_check_mark: *${{ inputs.npm_package_name }}* *v${{ needs.parse.outputs.version }}* published to npm — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
           color: good
 
-      # Artifact Keeper publishes are consumed from the internal AK registry
-      # (the browser-extension auto-build pulls from there when npm throttles),
-      # so the success message carries the install instructions. The registry
-      # redirect is project-scoped (`--location=project`) with an explicit
-      # cleanup step: a global `@adguard:registry` in ~/.npmrc would redirect
-      # every other @adguard install to the internal host, which is
+      # Artifact Keeper publishes serve the consumers that install from AK:
+      # the browser-extension auto-build does, and dnr-rulesets releases stay
+      # on AK. So the success message carries the install instructions. The
+      # registry redirect is project-scoped (`--location=project`) with an
+      # explicit cleanup step: a global `@adguard:registry` in ~/.npmrc would
+      # redirect every other @adguard install to the internal host, which is
       # unreachable off the VPN.
       - name: Send Slack notification (Artifact Keeper)
         if: ${{ inputs.publish_target == 'ak' }}
@@ -346,20 +529,52 @@ jobs:
 
   notify-failure:
     name: Notify on failure
-    needs: [parse, build, publish, publish-ak, tag, mirror-and-release, notify]
+    needs: [parse, build, publish, publish-ak, tag, gh-release, mirror-and-release, notify]
     # Once the release PR merges the publish is unattended, so a failed release
-    # (npm 409, OIDC hiccup, mirror fault) must reach the channel — the old
-    # release.yml posted to Slack with always(). A cancelled run is not a
-    # failure.
+    # (npm 409, OIDC hiccup, mirror fault) must reach the channel. A cancelled
+    # run is not a failure. The message names every leg that did not succeed.
     if: ${{ failure() }}
     runs-on: team-${{ inputs.team }}
     timeout-minutes: 10
     permissions:
       contents: read
+      id-token: write
     steps:
+      - name: Build failure message
+        id: msg
+        shell: bash
+        env:
+          PACKAGE: ${{ inputs.npm_package_name }}
+          PARSE: ${{ needs.parse.result }}
+          BUILD: ${{ needs.build.result }}
+          PUBLISH: ${{ needs.publish.result }}
+          PUBLISH_AK: ${{ needs.publish-ak.result }}
+          TAG: ${{ needs.tag.result }}
+          GH_RELEASE: ${{ needs.gh-release.result }}
+          MIRROR: ${{ needs.mirror-and-release.result }}
+          NOTIFY: ${{ needs.notify.result }}
+        run: |
+          set -euo pipefail
+          failed=""
+          for entry in "parse:$PARSE" "build:$BUILD" "publish:$PUBLISH" "publish-ak:$PUBLISH_AK" "tag:$TAG" "gh-release:$GH_RELEASE" "mirror-and-release:$MIRROR" "notify:$NOTIFY"; do
+            name="${entry%%:*}"
+            result="${entry##*:}"
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              failed="${failed:+$failed, }${name}: ${result}"
+            fi
+          done
+          if [ -z "$failed" ]; then
+            failed="see run log"
+          fi
+          printf 'text=:x: *%s* release failed (%s) — <%s/%s/actions/runs/%s|view run>\n' \
+            "$PACKAGE" "$failed" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
       - name: Send Slack notification
+        # `!cancelled()` so a broken message step cannot silence the alert; the
+        # `||` fallback posts static text when the message step produced no
+        # output.
+        if: ${{ !cancelled() }}
         uses: AdGuardSoftwareLimited/actions/actions/slack@master
         with:
           channel: ${{ inputs.slack_channel }}
-          message: ':x: *${{ inputs.npm_package_name }}* publish failed — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
+          message: "${{ steps.msg.outputs.text || format(':x: *{0}* release failed — <{1}/{2}/actions/runs/{3}|view run>', inputs.npm_package_name, github.server_url, github.repository, github.run_id) }}"
           color: danger

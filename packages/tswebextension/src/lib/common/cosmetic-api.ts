@@ -1,7 +1,13 @@
 import { CosmeticRuleType } from '@adguard/agtree';
 import { type CosmeticResult, type CosmeticRule } from '@adguard/tsurlfilter';
 
-import { LF, SEMICOLON } from './constants';
+import {
+    CSS_HITS_MARKER_PREFIX,
+    CSS_HITS_MARKER_PROPERTY,
+    LF,
+    SEMICOLON,
+} from './constants';
+import { ExtCssMarkersState } from './ext-css-markers-state';
 import { defaultFilteringLog, FilteringEventType } from './filtering-log';
 import { type ContentType } from './request-type';
 import { type PreparedCosmeticResultCommon } from './tabs/frame';
@@ -9,6 +15,8 @@ import { CssCapabilities } from './utils/css-capabilities';
 import { nanoid } from './utils/nanoid';
 import { getRuleTexts, type RuleTextProvider } from './utils/rule-text-provider';
 import { getDomain } from './utils/url';
+
+export { ExtCssMarkersState };
 
 /**
  * Information for logging js rules.
@@ -59,7 +67,23 @@ export type ContentScriptCosmeticData = {
     areNativeHitsStatsCollected: boolean;
 
     /**
-     * Extended css rules to apply.
+     * Marker state of the ExtendedCss path.
+     *
+     * The background applies ExtendedCss, so it is the only side that can
+     * report whether the marked rules reached the document. A reapply response
+     * carries that confirmed state on both manifest versions; a
+     * `GetCosmeticData` response carries `ContentScript` only until an apply
+     * for the current document and rule set has finished, and reports its
+     * outcome after that.
+     */
+    extCssMarkersState: ExtCssMarkersState;
+
+    /**
+     * Always `null` — ExtendedCSS is applied by the background.
+     *
+     * @deprecated Always `null`. ExtendedCSS is applied by the background, so
+     * the content script must not read this field. It stays in the message
+     * contract for compatibility and can be removed in the next major.
      */
     extCssRules: string[] | null;
 
@@ -132,6 +156,29 @@ type CssInjectionInFlight = {
     preparedCosmeticResult: PreparedCosmeticResultCommon;
     documentId: string | undefined;
     areHitsStatsCollected: boolean;
+    promise: Promise<void>;
+};
+
+/**
+ * Queue tail of the ExtendedCss operations of a frame context.
+ *
+ * Every operation registers its entry before it starts and settles the
+ * promise after its record writes, so the next operation for the same document
+ * waits for it instead of replacing the document's instance concurrently.
+ */
+type ExtCssInjectionInFlight = {
+    /**
+     * Prepared result the operation applies, when it can be attributed to one.
+     */
+    preparedCosmeticResult: PreparedCosmeticResultCommon | undefined;
+    documentId: string | undefined;
+    /**
+     * Whether the operation applied its rules. Undefined while it is pending.
+     */
+    applied: boolean | undefined;
+    /**
+     * Settles when the operation and its record writes are done.
+     */
     promise: Promise<void>;
 };
 
@@ -211,12 +258,13 @@ export class CosmeticApiCommon {
     protected static readonly ELEMHIDE_BLOCK_END = ' }';
 
     /**
-     * `@property` registration for `--adguard-hit`. Emitted once at the top
-     * of every stylesheet built with hit markers so the property is
-     * non-inheriting and initializes to an empty string on every element.
+     * `@property` registration for the {@link CSS_HITS_MARKER_PROPERTY}
+     * custom property. Emitted once at the top of every stylesheet built with
+     * hit markers so the property is non-inheriting and initializes to an
+     * empty string on every element.
      */
     // eslint-disable-next-line max-len
-    protected static readonly PROPERTY_RULE = "@property --adguard-hit { syntax: '*'; inherits: false; initial-value: ''; }";
+    protected static readonly PROPERTY_RULE = `@property ${CSS_HITS_MARKER_PROPERTY} { syntax: '*'; inherits: false; initial-value: ''; }`;
 
     /**
      * Regular expression used by the legacy ExtendedCss marker to detect
@@ -239,14 +287,14 @@ export class CosmeticApiCommon {
      */
     protected static readonly NATIVE_MARKER: HitMarkerStrategy = {
         preamble: CosmeticApiCommon.PROPERTY_RULE,
-        markerDeclStart: " --adguard-hit: 'adguard",
+        markerDeclStart: ` ${CSS_HITS_MARKER_PROPERTY}: '${CSS_HITS_MARKER_PREFIX}`,
         markerDeclEnd: "' !important;",
         skipInject: (): boolean => false,
     };
 
     protected static readonly EXTENDED_MARKER: HitMarkerStrategy = {
         preamble: '',
-        markerDeclStart: " content: 'adguard",
+        markerDeclStart: ` content: '${CSS_HITS_MARKER_PREFIX}`,
         markerDeclEnd: "' !important;",
         skipInject: (ruleContent: string): boolean => {
             // Reset lastIndex because the `g` flag preserves state.
@@ -269,6 +317,7 @@ export class CosmeticApiCommon {
      */
     protected static nativeHitsMarkersApplied = new WeakMap<object, {
         preparedCosmeticResult: PreparedCosmeticResultCommon | undefined;
+        documentId: string | undefined;
         applied: boolean;
     }>();
 
@@ -276,6 +325,16 @@ export class CosmeticApiCommon {
      * Marked CSS injections currently in progress, keyed by frame context.
      */
     protected static cssInjectionInFlight = new WeakMap<object, CssInjectionInFlight>();
+
+    /**
+     * Tail of the ExtendedCss operation queue, keyed by frame context.
+     *
+     * An ExtendedCss operation replaces the instance the document holds, so
+     * two operations for the same document must not run concurrently. MV3
+     * registers every operation here before it starts and settles it after
+     * its record writes.
+     */
+    protected static extCssInjectionInFlight = new WeakMap<object, ExtCssInjectionInFlight>();
 
     /**
      * Returns the prepared result identity used by the injection cache.
@@ -372,23 +431,32 @@ export class CosmeticApiCommon {
      * @param applied Whether marked native CSS is applied.
      */
     protected static setNativeHitsMarkersApplied(
-        frameContext: object,
+        frameContext: MarkedCssFrameContext,
         preparedCosmeticResult: PreparedCosmeticResultCommon | undefined,
         applied: boolean,
     ): void {
         CosmeticApiCommon.nativeHitsMarkersApplied.set(frameContext, {
             preparedCosmeticResult,
+            documentId: frameContext.documentId,
             applied,
         });
     }
 
     /**
-     * Waits for a marked CSS injection that is still in progress.
+     * Waits for a marked native CSS injection that is still in progress.
+     *
+     * ExtendedCss operations are not awaited here: they are serialized by the
+     * per-document queue in the MV3 background.
      *
      * @param frameContext Frame context.
+     * @param documentId Document to wait for. Defaults to the document the
+     * frame context holds; a caller that knows the document the request came
+     * from must pass it explicitly, because a navigation mutates the frame
+     * context in place.
      */
     protected static async waitForPendingCssInjectionForContext(
         frameContext: MarkedCssFrameContext | undefined,
+        documentId: string | undefined = frameContext?.documentId,
     ): Promise<void> {
         if (!frameContext) {
             return;
@@ -398,7 +466,7 @@ export class CosmeticApiCommon {
         if (!pending
             || !pending.areHitsStatsCollected
             || pending.preparedCosmeticResult !== frameContext.preparedCosmeticResult
-            || pending.documentId !== frameContext.documentId) {
+            || pending.documentId !== documentId) {
             return;
         }
 

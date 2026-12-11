@@ -4,7 +4,7 @@ This guide covers the development workflow for `@adguard/api-mv3`.
 
 ## Prerequisites
 
-- **Node.js**: v22 or later
+- **Node.js**: see the root `engines.node`
 - **pnpm**: v10 (managed via the monorepo root)
 - **Browser**: Chromium-based (MV3 extensions require Chromium)
 
@@ -90,6 +90,8 @@ Build output goes to `dist/`:
 - `dist/adguard-api.js` — Main API bundle (ESM)
 - `dist/adguard-content.js` — Content script bundle
 - `dist/adguard-assistant.js` — Assistant bundle
+- `dist/adguard-extcss.js` — ExtendedCss engine entry for the consumer's
+  bundler; the extension ships its bundled output as `settings.extCssScriptUrl`
 - `dist/types/` — TypeScript declarations
 
 ## Common Tasks
