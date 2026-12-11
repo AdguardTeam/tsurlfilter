@@ -16,15 +16,10 @@ import {
 import { RuleConverter } from '@adguard/agtree/converter';
 import { RuleGenerator } from '@adguard/agtree/generator';
 
-import { MASK_ANY_CHARACTER, MASK_REGEX_RULE } from '../constants';
+import { MASK_REGEX_RULE } from '../constants';
 import { type RequestMethod, ResourceType } from '../declarative-rule/rule-condition';
 import { getErrorMessage } from '../utils/error';
-import {
-    fastHash,
-    fastHash31,
-    hasSpaces,
-    isRegexPattern,
-} from '../utils/string';
+import { fastHash, fastHash31, hasSpaces } from '../utils/string';
 
 import { OPTION_NAMES } from './option-names';
 import { RuleBadfilter } from './rule-badfilter';
@@ -37,64 +32,6 @@ export type { HttpHeaderMatcher } from './rule-types';
  * Separator used in network-rule modifier domain lists (`$domain=a|b`).
  */
 const DOMAIN_LIST_PIPE_SEPARATOR = '|';
-
-/**
- * Modifier whose value is parsed by {@link Rule.parseDomainList}.
- *
- * Selects the wildcard rules that MV2 applies to the modifier value:
- * `$domain` validates wildcard placement, `$denyallow` rejects every
- * wildcard, and `$to` does not validate wildcards (`ToModifier` only splits
- * the list).
- */
-enum DomainListModifier {
-    /**
-     * `$domain`: a wildcard is accepted only at the end of the value.
-     */
-    Domain = 'domain',
-
-    /**
-     * `$to`: the value has no wildcard check, so a misplaced wildcard is
-     * accepted. A malformed regexp value is still rejected.
-     */
-    To = 'to',
-
-    /**
-     * `$denyallow`: no wildcard is accepted.
-     */
-    DenyAllow = 'denyallow',
-}
-
-/**
- * Domain lists parsed from a `$domain`, `$to` or `$denyallow` value.
- */
-interface ParsedDomainList {
-    /**
-     * Non-negated entries of the value.
-     */
-    permitted: string[];
-
-    /**
-     * Negated entries of the value.
-     */
-    restricted: string[];
-}
-
-/**
- * Options for {@link Rule.createFromText}.
- */
-export interface RuleParseOptions {
-    /**
-     * Skips the checks that a domain value must pass to be converted to DNR:
-     * wildcard placement, `$denyallow` wildcards, a value that starts with
-     * `/` but is not a regexp literal, and regexp compilation.
-     *
-     * Use this option only for a rule that is read back from a serialized
-     * ruleset. The converter that built the ruleset could accept a value that
-     * the current parser rejects, and such a rule is used only to match
-     * `$badfilter` rules by its text, never converted again.
-     */
-    readonly skipDomainValueValidation?: boolean;
-}
 
 /**
  * Maps canonical content-type modifier names to their DNR `ResourceType`
@@ -484,7 +421,6 @@ export class Rule {
      * @param node Network rule AST node (must already be in AG syntax).
      * @param originalText Rule text as written in the filter list, captured
      *   before conversion to AG syntax.
-     * @param options Parse options.
      *
      * @throws `SyntaxError` when the pattern contains spaces, the rule is too
      *   general, or any modifier is invalid.
@@ -494,7 +430,6 @@ export class Rule {
         index: number,
         node: NetworkRuleNode,
         originalText: string,
-        options: RuleParseOptions = {},
     ) {
         this.originalText = originalText;
         const pattern = node.pattern.value;
@@ -674,11 +609,7 @@ export class Rule {
                 }
 
                 case OPTION_NAMES.DOMAIN: {
-                    const { permitted, restricted } = Rule.parseDomainList(
-                        value,
-                        DomainListModifier.Domain,
-                        options.skipDomainValueValidation ?? false,
-                    );
+                    const { permitted, restricted } = Rule.parseDomainList(value);
                     if (permitted.length > 0) {
                         this.permittedDomains = permitted;
                         meta.permittedDomainCount = permitted.length;
@@ -691,11 +622,7 @@ export class Rule {
                 }
 
                 case OPTION_NAMES.DENYALLOW: {
-                    const { permitted, restricted } = Rule.parseDomainList(
-                        value,
-                        DomainListModifier.DenyAllow,
-                        options.skipDomainValueValidation ?? false,
-                    );
+                    const { permitted, restricted } = Rule.parseDomainList(value);
                     if (restricted.length > 0) {
                         throw new SyntaxError(
                             'modifier $denyallow domains cannot be negated',
@@ -709,11 +636,7 @@ export class Rule {
                 }
 
                 case OPTION_NAMES.TO: {
-                    const { permitted, restricted } = Rule.parseDomainList(
-                        value,
-                        DomainListModifier.To,
-                        options.skipDomainValueValidation ?? false,
-                    );
+                    const { permitted, restricted } = Rule.parseDomainList(value);
                     if (permitted.length > 0) {
                         this.permittedToDomains = permitted;
                     }
@@ -1012,7 +935,8 @@ export class Rule {
      * @returns `true` if the rule pattern is a regex.
      */
     public isRegexRule(): boolean {
-        return isRegexPattern(this.pattern);
+        return this.pattern.startsWith(MASK_REGEX_RULE)
+            && this.pattern.endsWith(MASK_REGEX_RULE);
     }
 
     /**
@@ -1101,47 +1025,14 @@ export class Rule {
      * Parses a pipe-separated domain list, keeping `/regex/` tokens intact
      * (so `|` inside a regexp is not treated as a domain separator).
      *
-     * A value that starts with a slash but is not a regexp literal, and a
-     * regexp literal whose pattern does not compile, are rejected for all
-     * three modifiers. MV2 rejects such a value only in `$domain` and
-     * `$denyallow`: `ToModifier` does not validate `$to`, so MV2 keeps a
-     * rule with an invalid `$to` value (a negated one applies on every site)
-     * while MV3 reports it.
-     *
-     * Wildcards are validated the way MV2 validates the value of each
-     * modifier, because a value that MV2 rejects must not work in MV3 only:
-     * - `$domain` rejects a wildcard that does not end the value, e.g.
-     *   `*.example.com`, as `DomainModifier` rejects it in MV2.
-     * - `$to` accepts every wildcard: `ToModifier` does not validate the
-     *   value. A trailing wildcard such as `foo*` matches no host in MV2, so
-     *   the converter drops the entry while the rule keeps its other entries
-     *   and reports a conversion error if the whole permitted list is lost
-     *   and no negated entry keeps a restriction.
-     * - `$denyallow` rejects every wildcard, like MV2 and the
-     *   `@adguard/agtree` modifier validator.
-     *
-     * A bare `*` matches every host in MV2: in a permitted list it means "no
-     * restriction", in an excluded one "the rule never applies". The
-     * converter drops it for now, which changes a rule that uses it in
-     * `$domain` or in `$to`; see AG-62981.
-     *
-     * A wildcard top-level domain, e.g. `example.*`, is kept and expanded by
-     * the converter into the popular top-level domains.
-     *
      * @param value Raw `$domain` / `$to` / `$denyallow` modifier value.
-     * @param modifier Modifier that owns the value, which selects the
-     *   wildcard rules.
-     * @param skipValueValidation Whether to skip the value checks above. Set
-     *   only for a rule read back from a serialized ruleset, see
-     *   {@link RuleParseOptions.skipDomainValueValidation}.
      *
      * @returns Permitted and restricted domain lists.
      */
-    private static parseDomainList(
-        value: string,
-        modifier: DomainListModifier,
-        skipValueValidation: boolean,
-    ): ParsedDomainList {
+    private static parseDomainList(value: string): {
+        permitted: string[];
+        restricted: string[];
+    } {
         const permitted: string[] = [];
         const restricted: string[] = [];
         const node = DomainListParser.parse(
@@ -1155,11 +1046,6 @@ export class Rule {
             if (!domain) {
                 continue;
             }
-
-            if (!skipValueValidation) {
-                Rule.validateDomainValue(domain, modifier);
-            }
-
             if (exception) {
                 restricted.push(domain);
             } else {
@@ -1168,64 +1054,6 @@ export class Rule {
         }
 
         return { permitted, restricted };
-    }
-
-    /**
-     * Validates a domain value the way MV2 validates the value of the
-     * modifier that owns it, see {@link Rule.parseDomainList}.
-     *
-     * @param domain Domain value.
-     * @param modifier Modifier that owns the value.
-     *
-     * @throws `SyntaxError` if MV2 rejects the value, or if a regexp value
-     * does not compile.
-     */
-    private static validateDomainValue(
-        domain: string,
-        modifier: DomainListModifier,
-    ): void {
-        if (!isRegexPattern(domain)) {
-            // A value that starts with a slash is not a plain domain either,
-            // since a domain name never starts with a slash. Reject it: a
-            // negated value would otherwise become an empty restriction and
-            // turn the rule on for every site.
-            if (domain.startsWith(MASK_REGEX_RULE)) {
-                throw new SyntaxError(`Invalid regular expression as domain pattern: "${domain}"`);
-            }
-
-            // A wildcard is validated the way MV2 validates the value of the
-            // modifier. `$denyallow` supports no wildcard at all, like MV2
-            // and the `@adguard/agtree` modifier validator.
-            if (domain.includes(MASK_ANY_CHARACTER)) {
-                if (modifier === DomainListModifier.DenyAllow) {
-                    throw new SyntaxError(`$denyallow does not support wildcards: "${domain}"`);
-                }
-
-                // `DomainModifier` rejects a wildcard that does not end the
-                // value in MV2. `ToModifier` does not validate `$to`, so
-                // there such a value only matches no host and is dropped by
-                // the converter.
-                if (
-                    modifier === DomainListModifier.Domain
-                    && !domain.endsWith(MASK_ANY_CHARACTER)
-                ) {
-                    throw new SyntaxError(`Wildcards are only supported for top-level domains: "${domain}"`);
-                }
-            }
-
-            return;
-        }
-
-        try {
-            // A regexp value never reaches a DNR condition, because
-            // `isRepresentableDomain()` drops it, so this call only checks
-            // that the pattern compiles. It keeps a value such as
-            // `$domain=~/a[/` a reported error instead of silently dropping
-            // the restriction, like `DomainModifier` in MV2.
-            new RegExp(domain.slice(1, -1), 'i');
-        } catch {
-            throw new SyntaxError(`Invalid regular expression as domain pattern: "${domain}"`);
-        }
     }
 
     /**
@@ -1273,7 +1101,6 @@ export class Rule {
      * @param filterId Filter list ID.
      * @param ruleIndex Rule index within the filter list.
      * @param text Raw rule text.
-     * @param options Parse options.
      *
      * @returns Array of {@link Rule} parsed from `text`.
      *
@@ -1283,7 +1110,6 @@ export class Rule {
         filterId: number,
         ruleIndex: number,
         text: string,
-        options: RuleParseOptions = {},
     ): Rule[] {
         let rulesConvertedToAGSyntax: AnyRule[];
         try {
@@ -1310,7 +1136,7 @@ export class Rule {
             }
 
             try {
-                rules.push(new Rule(filterId, ruleIndex, ruleNode, text, options));
+                rules.push(new Rule(filterId, ruleIndex, ruleNode, text));
             } catch (e: unknown) {
                 throw new Error(
                     // eslint-disable-next-line max-len

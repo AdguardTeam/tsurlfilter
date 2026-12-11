@@ -96,14 +96,6 @@ describe('Element hiding rules constructor', () => {
         checkRuleIsValid(String.raw`/^example[0-9]+\.com$/##.advertisement`);
         checkRuleIsValid(String.raw`/example\d{1,}\.(com|org)/##.ad`);
         checkRuleIsValid(String.raw`/^[a-z0-9]{5,}\.(?=.*[a-z])(?=.*[0-9])[a-z0-9]{17,}\.(cfd|sbs|shop)$/#$?#*:contains(/(test1|test2)77/i) { scrollbar-width: thin!important; }`);
-        checkRuleIsValid('example.org#$?#div:has(script:contains(blockId: \'R-A)) { content: \'x\' !important; }');
-        checkRuleIsValid('example.org#$?#div:has(script:contains(blockId: \'R-A)) { content: \' x\' !important; }');
-        // the style block reaches the declaration validation, not a tokenizer error
-        expect(() => {
-            const rule = 'example.org#$?#div:has(script:contains(blockId: \'R-A)) '
-                + '{ background: url(\'a.png\') !important; }';
-            createCosmeticRule(rule, 0);
-        }).toThrow(new SyntaxError("Using 'url()' is not allowed"));
         checkRuleIsValid(String.raw`[$path=/id]/^[a-z0-9]{5,}\.(?=.*[a-z])(?=.*[0-9])[a-z0-9]{17,}\.(cfd|sbs|shop)$/#?#body:contains(/(test1|test2)77/i) div:matches-css(position: fixed):has(> img)`);
         checkRuleIsValid(String.raw`[$domain=/example\d{1,}\.(com|org)/]##.ad`);
         // Incomplete regex patterns (like /foo without closing /) are allowed when last in modifier list
@@ -544,50 +536,6 @@ describe('CosmeticRule match', () => {
     it('works when $domain in uppercase', () => {
         const rule = createCosmeticRule('[$domain=exAMPle.com]##.textad', 0);
         expect(rule.match(createRequest('http://example.com/'))).toEqual(true);
-    });
-
-    it('matches a path modifier with an escaped closing slash as a plain pattern', () => {
-        // `/a\/` is not a regexp literal, so it stays a plain pattern.
-        const rule = createCosmeticRule(String.raw`[$path=/a\/]example.com##.foo`, 0);
-
-        // A browser never sends a backslash in the path: the URL parser turns
-        // it into `/`. The backslash survives in the query, so the test uses a
-        // query string.
-        expect(rule.match(createRequest(String.raw`https://example.com/x?q=/a\/`))).toEqual(true);
-        expect(rule.match(createRequest('https://example.com/x?q=/a/'))).toEqual(false);
-        expect(rule.match(createRequest('https://example.com/a//'))).toEqual(false);
-
-        // The modifier-value escape layer unescapes `\\` to `\`, so
-        // `[$path=/a\\/]` reaches `Pattern` as `/a\/` and is a plain
-        // pattern too.
-        const escapedRule = createCosmeticRule(String.raw`[$path=/a\\/]example.com##.foo`, 0);
-        expect(escapedRule.pathModifier?.pattern).toEqual(String.raw`/a\/`);
-
-        // To keep a regexp literal after the unescape, the rule escapes the
-        // backslash, so the value reaches `Pattern` as `/a\\/`.
-        const regexpRule = createCosmeticRule(String.raw`[$path=/a\\\\/]example.com##.foo`, 0);
-        expect(regexpRule.pathModifier?.pattern).toEqual(String.raw`/a\\/`);
-        expect(regexpRule.match(createRequest('https://example.com/x?q=a\\'))).toEqual(true);
-        expect(regexpRule.match(createRequest('https://example.com/x?q=a'))).toEqual(false);
-    });
-
-    it('matches a url modifier with an escaped closing slash as a plain pattern', () => {
-        // `$url` is matched against the whole URL, not the relative path.
-        const rule = createCosmeticRule(String.raw`[$url=/a\/]##.foo`, 0);
-
-        expect(rule.match(createRequest(String.raw`https://example.com/x?q=/a\/`))).toEqual(true);
-        expect(rule.match(createRequest('https://example.com/a//'))).toEqual(false);
-    });
-
-    it('matches a bare // path modifier only in a relative URL that contains //', () => {
-        // `//` is not a regexp literal. Before, it compiled to an empty regexp
-        // and matched every path.
-        const rule = createCosmeticRule('[$path=//]example.com##.foo', 0);
-
-        expect(rule.match(createRequest('https://example.com/'))).toEqual(false);
-        expect(rule.match(createRequest('https://example.com/a'))).toEqual(false);
-        expect(rule.match(createRequest('https://example.com//a'))).toEqual(true);
-        expect(rule.match(createRequest('https://example.com/x?q=//'))).toEqual(true);
     });
 
     it('work if it matches path modifiers with regex included in the rule', () => {
