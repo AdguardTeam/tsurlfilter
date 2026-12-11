@@ -11,12 +11,6 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Added
 
-- The redirects added in `@adguard/scriptlets` 3.0.0 — `optimizely`, `vwo`,
-  `adobe-target`, `adobe-analytics`, `adobe-visitor`, `adobe-tags`, `chartbeat`,
-  `cxense`, `jad`, `kameleoon`, `piano-analytics`, `sensors-analytics` and
-  `wurfl` — are now in the redirect compatibility table, so `$redirect` rules
-  with them are accepted by AdGuard platforms instead of being rejected.
-
 ### Changed
 
 ### Deprecated
@@ -26,6 +20,18 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 ### Fixed
 
 ### Security
+
+## [5.0.1] - 2026-12-11
+
+### Added
+
+- The redirects added in `@adguard/scriptlets` 3.0.0 — `optimizely`, `vwo`,
+  `adobe-target`, `adobe-analytics`, `adobe-visitor`, `adobe-tags`, `chartbeat`,
+  `cxense`, `jad`, `kameleoon`, `piano-analytics`, `sensors-analytics` and
+  `wurfl` — are now in the redirect compatibility table, so `$redirect` rules
+  with them are accepted by AdGuard platforms instead of being rejected.
+
+[5.0.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/agtree-v5.0.1
 
 ## [5.0.0] - 2026-12-10
 
