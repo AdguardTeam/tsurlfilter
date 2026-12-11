@@ -58,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed Firefox HTML filtering altering fallback content in `noscript` elements.
 - In MV2, a `$to` rule that lists both permitted and excluded domains, e.g.
   `$to=example.com|~sub.example.com`, now applies only to the permitted
   domains except the excluded ones, as in AdGuard for Windows, Mac, Android
