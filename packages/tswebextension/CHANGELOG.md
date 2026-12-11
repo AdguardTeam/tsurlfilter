@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Updated [@adguard/scriptlets] to `v3.0.0`.
+- Updated [@adguard/scriptlets] to `v3.0.1`.
 
 ### Deprecated
 
