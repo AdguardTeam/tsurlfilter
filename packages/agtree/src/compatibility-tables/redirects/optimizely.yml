@@ -1,0 +1,7 @@
+# TODO: add documentation reference
+# Note: content blocking products do not support redirects
+adg_os_any|adg_ext_any:
+  name: optimizely
+  aliases:
+    - optimizely.js
+  description: Mocks the Optimizely Web Experimentation snippet and the API of Optimizely Classic.
