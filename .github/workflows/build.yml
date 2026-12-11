@@ -168,9 +168,9 @@ jobs:
     # content that a green PR already validated, so it only duplicates work.
     # Expressed via ref_name so the branch list stays only in on.push.branches —
     # any future push branch keeps the docs check. Release-branch pushes run
-    # this check themselves; the scheduled full suite (AG-63599, landing
-    # separately) adds an extra docs-drift sweep over master as a plain cron
-    # run — not an enforced gate — since this job is the only place that runs
+    # this check themselves; the nightly full suite (AG-63599) adds an extra
+    # docs-drift sweep over master: on `schedule` this job runs and the
+    # aggregate gate enforces it, since this job is the only place that runs
     # the dnr-converter-update-docs-mv3-output target.
     if: >-
       (github.event_name != 'push' || github.ref_name != 'master') &&

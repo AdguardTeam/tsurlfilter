@@ -440,7 +440,7 @@ The file `tasks/validator-data.json` serves two purposes:
    this file. If they differ, the build fails with an error asking to update
    the file and the changelog. Exception: with `DNR_RULESETS_CI_TEST=true`
    (the `test-dnr-rulesets` CI stage and the DevEx-bridge dev-pack stage
-   `build-dev-dnr-rulesets`), ruleset-ID drift only logs a `[WARNING]` and the
+   `build-bridge-packages`), ruleset-ID drift only logs a `[WARNING]` and the
    build continues — and because the validator returns after the ID check, the
    metadata-key comparison is skipped for that browser too. Release builds
    (`build-dnr-rulesets-output`) never set the flag and stay strict.

@@ -643,12 +643,16 @@ ARG TEST_RUN_ID
 #      with DNR_FILTER_KNOWN_ONLY=true — the explicit dev-pack policy
 #      (AG-63600/AG-63601): the tarballs follow the checked-in
 #      validator-data.json snapshot instead of the live FiltersRegistry
-#      catalog, so an upstream registry change cannot restart the bridge. A PR
-#      that adds a new filter therefore gets dev tarballs without it until the
-#      snapshot lands on master — the accepted trade-off for dev artifacts;
+#      catalog. A PR that adds a new filter therefore gets dev tarballs
+#      without it until the snapshot lands on master — the accepted trade-off
+#      for dev artifacts. The pin covers filter MEMBERSHIP only: rule
+#      contents are still fetched from the live registry;
 #   2. its assets validation with DNR_RULESETS_CI_TEST=true, so the ID-drift
-#      check logs a [WARNING] instead of failing (the release stage
-#      build-dnr-rulesets stays strict — it is a different stage);
+#      check logs a [WARNING] instead of failing — and because validate.ts
+#      returns after the ID check, the metadata-key comparison is skipped for
+#      that browser too, so a metadata-key drift ships in the dev tarball
+#      unvalidated (accepted for dev artifacts; a real metadata-key incident
+#      is caught by the next release build, whose stage stays strict);
 #   3. the six tarballs. The package list is read from
 #      scripts/ci/bridged-packages.json (copied by source-base) — there is no
 #      second hard-coded list here. Pack order does not matter: the manifests

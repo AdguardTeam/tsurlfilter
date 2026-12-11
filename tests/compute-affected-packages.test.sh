@@ -76,9 +76,11 @@ commit_all() {
 }
 
 run_script() {
+    local event="$1"
+    shift
     : > "${OUTPUT_FILE}"
-    if ! GITHUB_OUTPUT="${OUTPUT_FILE}" BASE_REF=main EVENT_NAME="$1" node "${SCRIPT}" > "${LOG_FILE}" 2>&1; then
-        echo "FAIL script exited non-zero for EVENT_NAME=$1" >&2
+    if ! env GITHUB_OUTPUT="${OUTPUT_FILE}" BASE_REF=main EVENT_NAME="${event}" "$@" node "${SCRIPT}" > "${LOG_FILE}" 2>&1; then
+        echo "FAIL script exited non-zero for EVENT_NAME=${event}" >&2
         cat "${LOG_FILE}" >&2
         exit 1
     fi
@@ -159,9 +161,12 @@ run_script pull_request
 assert_case 'unattributed-changelog' 'true' "${ALL_TARGETS}"
 
 # A master push without a usable previous commit (a new branch, an all-zero
-# or unreachable github.event.before) tests everything.
+# or unreachable github.event.before) tests everything. GITHUB_REF pins the
+# master branch so the case exercises the zero/missing-before fallback, not
+# the non-master full-run path (the plan's other halves are covered by the
+# classifier unit tests).
 reset_to_base
-run_script push
+run_script push GITHUB_REF=refs/heads/master
 assert_case 'push' 'true' "${ALL_TARGETS}"
 
 # A master push WITH a reachable previous commit diffs before..HEAD and runs
