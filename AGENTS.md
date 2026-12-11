@@ -112,13 +112,19 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   code, the version is injected at publish time), stamps workspace dev
   versions via the shared `set-dev-version` action, and runs the Docker
   `test-<package>-output` targets in a matrix.
-  Also runs the `docs` job (verifies the regenerated DNR converter docs,
-  gated on the dnr-converter closure) and a `workflows` validation job
+  Also runs the `docs` job everywhere except master pushes (verifies the
+  regenerated DNR converter docs, gated on the dnr-converter closure — pull
+  requests, release-branch pushes, and once AG-63599 lands the scheduled full
+  suite and `workflow_dispatch`; a master push only duplicates its green PR
+  run) and a `workflows` validation job
   (script/Node syntax checks, package-list drift guard, finalize-changelog
-  and affected-packages classifier regression tests); an `all-tests-passed`
+  and affected-packages classifier regression tests, and the
+  `all-tests-passed` gate suite under `tests/`); an `all-tests-passed`
   aggregate job (`needs` all four) is the single required check — `changes` and
   `workflows` must succeed, while `test` and `docs` may be skipped when
-  `changes` proves nothing was affected. A push-scoped
+  `changes` proves nothing was affected, and `docs` additionally skips on
+  master pushes (its gate condition above; the aggregate job treats that skip
+  as legitimate there). A push-scoped
   failure-notify job alerts Slack on broken master builds.
 - `devex-bridge.yml` — on same-repository PRs touching any of the six packages
   consumed by the browser extension, publishes them to the dedicated internal

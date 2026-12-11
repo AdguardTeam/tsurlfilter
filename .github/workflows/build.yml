@@ -130,9 +130,20 @@ jobs:
     # hand-maintained YAML copy of the dependency graph. This skips the ~2.5 min
     # Docker docs build for changes that cannot affect the generated output
     # (e.g. a tswebextension-only PR).
+    # Every event except pushes to master: a master push re-runs the same
+    # content that a green PR already validated, so it only duplicates work.
+    # Expressed via ref_name so the branch list stays only in on.push.branches —
+    # any future push branch keeps the docs check. Release-branch pushes run
+    # this check themselves; the scheduled full suite (AG-63599, landing
+    # separately) adds an extra docs-drift sweep over master as a plain cron
+    # run — not an enforced gate — since this job is the only place that runs
+    # the dnr-converter-update-docs-mv3-output target.
     if: >-
-      needs.changes.outputs.root-affected == 'true' ||
-      contains(fromJSON(needs.changes.outputs.matrix).include[*].target, 'dnr-converter')
+      (github.event_name != 'push' || github.ref_name != 'master') &&
+      (
+        needs.changes.outputs.root-affected == 'true' ||
+        contains(fromJSON(needs.changes.outputs.matrix).include[*].target, 'dnr-converter')
+      )
     runs-on: team-extensions
     timeout-minutes: 20
     steps:
@@ -199,6 +210,9 @@ jobs:
       - name: Run compute-affected-packages regression tests
         run: bash tests/compute-affected-packages.test.sh
 
+      - name: Run all-tests-passed gate regression tests
+        run: node --test tests/all-tests-passed-gate.test.mjs
+
   notify-failure:
     name: Notify master CI failure
     needs: [changes, test, docs, workflows]
@@ -206,7 +220,8 @@ jobs:
     # PR itself); the deleted Bamboo test plan posted failures to Slack, so a
     # master failure must still reach the channel. Master now also absorbs the
     # weekly companiesdb push, so a regression there is caught by this too.
-    # `docs` may be skipped (not affected) — skipped is not a failure.
+    # On a master push `docs` always skips by policy (AG-63602) — skipped is
+    # not a failure, and this job's `failure()` only fires on real failures.
     if: ${{ github.event_name == 'push' && failure() }}
     runs-on: team-extensions
     timeout-minutes: 10
@@ -228,10 +243,12 @@ jobs:
   #
   # This repository uses affected-package detection, so `test` and `docs` are
   # skipped when there is nothing to run. A skip is accepted only when
-  # `changes` proves it: the test matrix is empty, or docs has no
-  # dnr-converter target and no root-level change. Every other job, and any
-  # job added to `needs` later, must succeed; a `failure`, `cancelled`, or
-  # missing result fails the gate.
+  # `changes` proves it — the test matrix is empty, or docs has no
+  # dnr-converter target and no root-level change — or when the docs skip is
+  # the master-push policy (AG-63602): docs skips every push to master
+  # because the push only duplicates its green PR run. Every other job, and
+  # any job added to `needs` later, must succeed; a `failure`, `cancelled`,
+  # or missing result fails the gate.
   #
   # Decision: 2026-12-09, AG-63619 (folded into AG-63286).
   all-tests-passed:
@@ -244,6 +261,9 @@ jobs:
     steps:
       - name: Verify the required jobs passed
         uses: actions/github-script@v8
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
         with:
           script: |
             const needs = ${{ toJSON(needs) }};
@@ -258,13 +278,22 @@ jobs:
             const nothingToTest = matrix !== null && matrix.length === 0;
             const nothingToDoc = matrix !== null && !rootAffected &&
               !matrix.some((entry) => entry.target === 'dnr-converter');
+            // The docs job skips master pushes by policy (a master push only
+            // duplicates the green PR run of the same commit, and the nightly
+            // full suite adds a plain-cron docs-drift sweep over master —
+            // AG-63602), even when
+            // the push's full matrix includes dnr-converter: treat it as
+            // legitimately skipped there. Explicit env keeps the duplicated
+            // predicate traceable to the docs job's own `if:`.
+            const masterPushDocsSkip = process.env.GITHUB_EVENT_NAME === 'push' &&
+              process.env.GITHUB_REF_NAME === 'master';
 
             const bad = [];
             for (const [name, job] of Object.entries(needs)) {
               const result = job.result ?? '(no result)';
               if (result === 'success') continue;
               if (result === 'skipped' && name === 'test' && nothingToTest) continue;
-              if (result === 'skipped' && name === 'docs' && nothingToDoc) continue;
+              if (result === 'skipped' && name === 'docs' && (nothingToDoc || masterPushDocsSkip)) continue;
               bad.push(`  - ${name}: ${result}`);
             }
             if (bad.length > 0) {
