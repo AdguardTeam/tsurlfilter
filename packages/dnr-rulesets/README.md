@@ -438,13 +438,22 @@ The file `tasks/validator-data.json` serves two purposes:
 1. **Post-build validation** (`pnpm validate:assets`): after a build, the
    validator compares the newly generated ruleset IDs and metadata keys against
    this file. If they differ, the build fails with an error asking to update
-   the file and the changelog.
+   the file and the changelog. Exception: with `DNR_RULESETS_CI_TEST=true`
+   (the `test-dnr-rulesets` CI stage and the DevEx-bridge dev-pack stage
+   `build-dev-dnr-rulesets`), ruleset-ID drift only logs a `[WARNING]` and the
+   build continues — and because the validator returns after the ID check, the
+   metadata-key comparison is skipped for that browser too. Release builds
+   (`build-dnr-rulesets-output`) never set the flag and stay strict.
 
-2. **Pre-build allowlist** (auto-builds): when the environment variable
-   `DNR_FILTER_KNOWN_ONLY=true` is set (used in Docker/CI auto-builds for
-   stable branches), only filter IDs listed in this file are downloaded.
+2. **Pre-build allowlist** (auto-builds and dev packs): when the environment
+   variable `DNR_FILTER_KNOWN_ONLY=true` is set (used in Docker/CI auto-builds
+   for stable branches and in the DevEx-bridge dev-pack stage), only filter IDs
+   listed in this file are downloaded.
    This prevents newly added filters in the FiltersRegistry from leaking into
-   older stable builds.
+   older stable builds, and pins the PR dev pack's filter **membership** to
+   the snapshot, so the set of filters cannot change mid-run. The rule
+   **contents** are still fetched from the live FiltersRegistry at build
+   time — only the ID list is pinned, not the data.
 
 ### When to update
 

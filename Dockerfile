@@ -291,7 +291,24 @@ COPY --from=test-dnr-converter /out/ /
 FROM built-tswebextension AS test-tswebextension
 
 # Install both browsers and system dependencies used by the package test projects.
-RUN cd packages/tswebextension && npx playwright install --with-deps chromium firefox && \
+# Playwright downloads can hit a transient DNS failure and already retry
+# internally across mirrors; the outer bounded loop covers the install step as
+# a whole (AG-63600). set -e keeps a failed cd fatal, and the attempt counter
+# is logged on every attempt so the retry count is visible on success too.
+RUN set -e; cd packages/tswebextension && \
+    installed=0; \
+    for i in 1 2 3; do \
+      echo "playwright install attempt ${i}/3"; \
+      if npx playwright install --with-deps chromium firefox; then installed=1; break; fi; \
+      if [ "${i}" -lt 3 ]; then \
+        echo "playwright install attempt ${i}/3 failed, retrying in $((i * 10))s"; \
+        sleep $((i * 10)); \
+      fi; \
+    done; \
+    if [ "$installed" -ne 1 ]; then \
+      echo "playwright install failed after 3 attempts"; \
+      exit 1; \
+    fi; \
     apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri && \
     rm -rf /var/lib/apt/lists/*
 # Firefox's headless Linux WebGL tests use Mesa's surfaceless EGL backend.
@@ -305,7 +322,7 @@ RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
     echo "${TEST_RUN_ID}" > /out/.test-run-id && \
     set +e; \
     bash ./scripts/ci/timeout-wrapper.sh 600s sh -c \
-      'cd packages/tswebextension && pnpm test:prod'; \
+      'cd packages/tswebextension && GITHUB_ACTIONS=true GITHUB_STEP_SUMMARY=/out/.github-step-summary pnpm test:prod'; \
     EXIT_CODE=$?; \
     bash ./scripts/ci/copy-test-reports.sh packages/tswebextension; \
     echo ${EXIT_CODE} > /out/exit-code.txt; \
@@ -569,6 +586,12 @@ COPY --from=build-tswebextension /out/ /
 # Stage: build-dnr-rulesets
 # Builds @adguard/dnr-rulesets, validates rulesets, and packs .tgz
 # ============================================================================
+# This stage is shared with the release pipeline
+# (_publish-release-monorepo.yml builds build-<package>-output), so it stays
+# strict: a released ruleset set must always match tasks/validator-data.json,
+# and an upstream ruleset change must fail the release build until the
+# snapshot is updated. The DevEx bridge uses the pinned
+# build-dev-dnr-rulesets stage below instead (AG-63600).
 FROM built-tsurlfilter AS build-dnr-rulesets
 
 COPY packages/dnr-rulesets/ ./packages/dnr-rulesets/
@@ -588,6 +611,45 @@ RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
 
 FROM scratch AS build-dnr-rulesets-output
 COPY --from=build-dnr-rulesets /out/ /
+
+# ============================================================================
+# Stage: build-dev-dnr-rulesets
+# DevEx-bridge-only pack for @adguard/dnr-rulesets, pinned to the checked-in
+# filter allowlist and tolerant to validator-data.json drift.
+# ============================================================================
+# DNR_FILTER_KNOWN_ONLY=true builds from the checked-in allowlist, the same way
+# dnr-rulesets-auto-build does. Without it the build downloads the live
+# FiltersRegistry catalog, so every upstream ruleset addition or removal made
+# this bridge pack job fail on validator-data.json drift — 21 of the 23 pack
+# failures in the audit window (AG-63600). DNR_RULESETS_CI_TEST=true downgrades
+# the ruleset-ID drift check to a visible "[WARNING] ..." log line: the dev
+# tarball is only a CI input for the browser-extension dev builds, and a
+# current validator-data.json lands separately on master. When ID drift hits
+# that path, validate.ts returns early — so the metadata-key comparison is
+# skipped for that browser too, and an upstream metadata-key change ships in
+# the dev tarball unvalidated. Accepted for dev artifacts (metadata keys drift
+# rarely, and the release path stays strict); a real metadata-key incident is
+# caught by the next release build. The release stage above keeps the strict
+# unpinned validate.
+FROM built-tsurlfilter AS build-dev-dnr-rulesets
+
+COPY packages/dnr-rulesets/ ./packages/dnr-rulesets/
+COPY packages/dnr-converter/ ./packages/dnr-converter/
+
+ARG TEST_RUN_ID
+
+RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
+    pnpm config set store-dir /pnpm-store && \
+    mkdir -p /out && echo "${TEST_RUN_ID}" > /out/.test-run-id && \
+    DNR_FILTER_KNOWN_ONLY=true npx lerna run build --scope @adguard/dnr-rulesets && \
+    cd packages/dnr-rulesets && \
+    DNR_RULESETS_CI_TEST=true pnpm validate:assets && \
+    pnpm tgz && \
+    mkdir -p /out/artifacts && \
+    mv dnr-rulesets.tgz /out/artifacts/
+
+FROM scratch AS build-dev-dnr-rulesets-output
+COPY --from=build-dev-dnr-rulesets /out/ /
 
 # ============================================================================
 # Stage: build-eslint-plugin-logger-context

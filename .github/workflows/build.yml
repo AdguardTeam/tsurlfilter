@@ -96,6 +96,14 @@ jobs:
             echo "::error::Test target did not write output/exit-code.txt; refusing to pass"
             exit 1
           fi
+          # The test-tswebextension stage writes the vitest github-actions
+          # reporter summary inside the container (retried-and-passed specs,
+          # AG-63600); surface it in this job's step summary when present.
+          # Appended before the exit below, so a failed run keeps its summary
+          # too — the reporter writes failure counts as well.
+          if [ -f output/.github-step-summary ]; then
+            cat output/.github-step-summary >> "${GITHUB_STEP_SUMMARY}"
+          fi
           CODE=$(cat output/exit-code.txt)
           if [ "$CODE" != "0" ]; then
             echo "::error::Tests failed with exit code ${CODE}"

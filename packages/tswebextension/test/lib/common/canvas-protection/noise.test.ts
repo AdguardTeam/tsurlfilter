@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 
-import { describe, expect, it } from 'vitest';
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 
 import { type CanvasReadout, type ProtectionSession } from '../../../../src/lib/common/canvas-protection/contracts';
 import {
@@ -9,6 +14,11 @@ import {
     deriveSiteSeed,
     sipHash24,
 } from '../../../../src/lib/common/canvas-protection/noise';
+
+// The seed-loop corpora can overrun vitest's 5s default when CI runners are
+// under CPU contention (AG-63600). Scope the extra headroom to this file and
+// keep the larger per-test timeouts below where a corpus needs even more.
+vi.setConfig({ testTimeout: 15_000 });
 
 const session: ProtectionSession = {
     root: '000102030405060708090a0b0c0d0e0f',
