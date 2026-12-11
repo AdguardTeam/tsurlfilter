@@ -211,16 +211,19 @@ jobs:
           bash -n scripts/ci/resolve-release-inputs.sh
           bash -n scripts/ci/verify-tarball.sh
           bash -n scripts/ci/check-npm-version.sh
+          bash -n scripts/ci/publish-bridge-set.sh
           bash -n tests/verify-tarball.test.sh
           bash -n tests/check-pr-open.test.sh
           bash -n tests/check-npm-version.test.sh
           bash -n tests/compute-affected-packages.test.sh
+          bash -n tests/publish-bridge-set.test.sh
           node --check scripts/ci/check-pr-open.mjs
           node --check .github/actions/finalize-changelog/finalize-changelog.mjs
           node --check scripts/inject-package-versions.mjs
           node --check scripts/ci/compute-affected-packages.mjs
           node --check scripts/ci/affected-classifier.mjs
           node --check scripts/ci/check-package-lists.mjs
+          node --check scripts/ci/verify-bridge-pack-output.mjs
           node --check scripts/ci/std-errors.mjs
 
       - name: Check package list drift
@@ -246,6 +249,12 @@ jobs:
 
       - name: Run all-tests-passed gate regression tests
         run: node --test tests/all-tests-passed-gate.test.mjs
+
+      - name: Run publish-bridge-set regression tests
+        run: bash tests/publish-bridge-set.test.sh
+
+      - name: Run verify-bridge-pack-output regression tests
+        run: node --test tests/verify-bridge-pack-output.test.mjs
 
   notify-failure:
     name: Notify master or nightly CI failure

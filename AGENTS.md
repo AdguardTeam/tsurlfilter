@@ -119,13 +119,13 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   the dnr-converter closure; a master push only duplicates its green PR run)
   and a `workflows` validation job (script/Node syntax checks, package-list
   drift guard, finalize-changelog, affected-packages classifier regression
-  tests, and the `all-tests-passed` gate suite under `tests/`); an
-  `all-tests-passed` aggregate job (`needs` all four) is the single required
-  check — `changes` and `workflows` must succeed, while `test` and `docs` may
-  be skipped when `changes` proves nothing was affected, and `docs`
-  additionally skips on master pushes (the aggregate job treats that skip as
-  legitimate there). A failure-notify job alerts Slack on broken master and
-  nightly full-suite runs.
+  tests, the `all-tests-passed` gate suite, and the shell/Node regression
+  suites under `tests/`); an `all-tests-passed` aggregate job (`needs` all
+  four) is the single required check — `changes` and `workflows` must succeed,
+  while `test` and `docs` may be skipped when `changes` proves nothing was
+  affected, and `docs` additionally skips on master pushes (the aggregate job
+  treats that skip as legitimate there). A failure-notify job alerts Slack on
+  broken master and nightly full-suite runs.
 - `devex-bridge.yml` — on same-repository PRs touching any of the six packages
   consumed by the browser extension, publishes them to the dedicated internal
   Artifact Keeper dev registry (`npm-internal-dev`) as run-scoped

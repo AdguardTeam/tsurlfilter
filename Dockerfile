@@ -590,8 +590,9 @@ COPY --from=build-tswebextension /out/ /
 # (_publish-release-monorepo.yml builds build-<package>-output), so it stays
 # strict: a released ruleset set must always match tasks/validator-data.json,
 # and an upstream ruleset change must fail the release build until the
-# snapshot is updated. The DevEx bridge uses the pinned
-# build-dev-dnr-rulesets stage below instead (AG-63600).
+# snapshot is updated. The DevEx bridge does not use this stage: it builds
+# dnr-rulesets with the pinned dev-pack policy inside its own
+# build-bridge-packages stage (AG-63600/AG-63601).
 FROM built-tsurlfilter AS build-dnr-rulesets
 
 COPY packages/dnr-rulesets/ ./packages/dnr-rulesets/
@@ -613,43 +614,58 @@ FROM scratch AS build-dnr-rulesets-output
 COPY --from=build-dnr-rulesets /out/ /
 
 # ============================================================================
-# Stage: build-dev-dnr-rulesets
-# DevEx-bridge-only pack for @adguard/dnr-rulesets, pinned to the checked-in
-# filter allowlist and tolerant to validator-data.json drift.
+# Stage: build-bridge-packages
+# Builds and packs the six DevEx-bridge packages in ONE stage (AG-63601). The
+# dependency chain is already built by the built-tswebextension ancestry, so
+# this stage only adds dnr-rulesets, validates its assets, and packs the six
+# tarballs. It replaces the six per-package build-<pkg> images the bridge used
+# to fan out over; those stay for release/other consumers.
 # ============================================================================
-# DNR_FILTER_KNOWN_ONLY=true builds from the checked-in allowlist, the same way
-# dnr-rulesets-auto-build does. Without it the build downloads the live
-# FiltersRegistry catalog, so every upstream ruleset addition or removal made
-# this bridge pack job fail on validator-data.json drift — 21 of the 23 pack
-# failures in the audit window (AG-63600). DNR_RULESETS_CI_TEST=true downgrades
-# the ruleset-ID drift check to a visible "[WARNING] ..." log line: the dev
-# tarball is only a CI input for the browser-extension dev builds, and a
-# current validator-data.json lands separately on master. When ID drift hits
-# that path, validate.ts returns early — so the metadata-key comparison is
-# skipped for that browser too, and an upstream metadata-key change ships in
-# the dev tarball unvalidated. Accepted for dev artifacts (metadata keys drift
-# rarely, and the release path stays strict); a real metadata-key incident is
-# caught by the next release build. The release stage above keeps the strict
-# unpinned validate.
-FROM built-tsurlfilter AS build-dev-dnr-rulesets
+FROM built-tswebextension AS build-bridge-packages
 
+# dnr-converter source is already present (built-tswebextension ->
+# built-dnr-converter -> source-with-dnr-converter), so only dnr-rulesets is
+# missing. Do NOT recopy dnr-converter: a second COPY would only invalidate the
+# cache without adding anything.
 COPY packages/dnr-rulesets/ ./packages/dnr-rulesets/
-COPY packages/dnr-converter/ ./packages/dnr-converter/
 
+# Deliberately unused: the shared docker-build composite always passes
+# TEST_RUN_ID, and an unused ARG does not change the cache key. Do NOT write
+# /out/.test-run-id here — unlike a test stage, this stage has no report output,
+# and the host-side version stamp already busts the layers that matter.
 ARG TEST_RUN_ID
 
+# Version stamping (set-dev-version + the PR-suffix step) happens on the host
+# BEFORE this build, so `pnpm pack` already sees final versions and every
+# workspace:^ rewrite resolves to the same run suffix for all six tarballs.
+# Everything is built here, once:
+#   1. dnr-rulesets (the only package whose dist this ancestry does not have),
+#      with DNR_FILTER_KNOWN_ONLY=true — the explicit dev-pack policy
+#      (AG-63600/AG-63601): the tarballs follow the checked-in
+#      validator-data.json snapshot instead of the live FiltersRegistry
+#      catalog, so an upstream registry change cannot restart the bridge. A PR
+#      that adds a new filter therefore gets dev tarballs without it until the
+#      snapshot lands on master — the accepted trade-off for dev artifacts;
+#   2. its assets validation with DNR_RULESETS_CI_TEST=true, so the ID-drift
+#      check logs a [WARNING] instead of failing (the release stage
+#      build-dnr-rulesets stays strict — it is a different stage);
+#   3. the six tarballs. The package list is read from
+#      scripts/ci/bridged-packages.json (copied by source-base) — there is no
+#      second hard-coded list here. Pack order does not matter: the manifests
+#      are already stamped, so each workspace:^ rewrite resolves identically.
+# versions/*.json are written host-side by scripts/ci/verify-bridge-pack-output.mjs
+# into the same --output dest, next to artifacts/.
 RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
     pnpm config set store-dir /pnpm-store && \
-    mkdir -p /out && echo "${TEST_RUN_ID}" > /out/.test-run-id && \
-    DNR_FILTER_KNOWN_ONLY=true npx lerna run build --scope @adguard/dnr-rulesets && \
-    cd packages/dnr-rulesets && \
-    DNR_RULESETS_CI_TEST=true pnpm validate:assets && \
-    pnpm tgz && \
     mkdir -p /out/artifacts && \
-    mv dnr-rulesets.tgz /out/artifacts/
+    DNR_FILTER_KNOWN_ONLY=true npx lerna run build --scope @adguard/dnr-rulesets && \
+    (cd packages/dnr-rulesets && DNR_RULESETS_CI_TEST=true pnpm validate:assets) && \
+    for pkg in $(node -e "process.stdout.write(require('./scripts/ci/bridged-packages.json').join(' '))"); do \
+      (cd "packages/${pkg}" && pnpm pack --out "/out/artifacts/${pkg}.tgz") || exit 1; \
+    done
 
-FROM scratch AS build-dev-dnr-rulesets-output
-COPY --from=build-dev-dnr-rulesets /out/ /
+FROM scratch AS build-bridge-packages-output
+COPY --from=build-bridge-packages /out/ /
 
 # ============================================================================
 # Stage: build-eslint-plugin-logger-context
