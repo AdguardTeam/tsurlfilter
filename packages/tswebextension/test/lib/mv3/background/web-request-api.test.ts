@@ -1,4 +1,5 @@
 import {
+    afterEach,
     beforeEach,
     describe,
     expect,
@@ -338,28 +339,102 @@ describe('WebRequestApi MV3 prefetch handling', () => {
 });
 
 describe('WebRequestApi MV3 onCompleted', () => {
+    const createCompletedContext = (isPrefetchRequest = false): Record<string, unknown> => ({
+        requestType: RequestType.Document,
+        requestUrl: 'https://example.com/',
+        requestId: 'request-id',
+        tabId: 1,
+        frameId: 0,
+        contentType: ContentType.Document,
+        timestamp: 123,
+        isPrefetchRequest,
+    });
+
     beforeEach(() => {
         vi.clearAllMocks();
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
     });
 
     it('deletes the request context of a document without a prepared cosmetic result', () => {
         const logScriptRules = vi.spyOn(CosmeticApi, 'logScriptRules').mockImplementation(() => {});
         vi.mocked(tabsApi.getFrameContext).mockReturnValue(undefined);
 
-        (WebRequestApi as any).onCompleted({
-            context: {
-                requestType: RequestType.Document,
-                requestUrl: 'https://example.com/',
-                requestId: 'request-id',
-                tabId: 1,
-                frameId: 0,
-                contentType: ContentType.Document,
-                timestamp: 123,
-            },
-        });
+        (WebRequestApi as any).onCompleted({ context: createCompletedContext() });
 
         expect(logScriptRules).not.toHaveBeenCalled();
         expect(vi.mocked(requestContextStorage.delete)).toHaveBeenCalledWith('request-id');
+    });
+
+    it('logs script rules and deletes the request context of a document with a prepared cosmetic result', () => {
+        const logScriptRules = vi.spyOn(CosmeticApi, 'logScriptRules').mockImplementation(() => {});
+        const preparedCosmeticResult = {};
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue({ preparedCosmeticResult } as any);
+
+        (WebRequestApi as any).onCompleted({ context: createCompletedContext() });
+
+        expect(logScriptRules).toHaveBeenCalledWith({
+            tabId: 1,
+            preparedCosmeticResult,
+            url: 'https://example.com/',
+            contentType: ContentType.Document,
+            timestamp: 123,
+        });
+        expect(vi.mocked(requestContextStorage.delete)).toHaveBeenCalledWith('request-id');
+    });
+
+    it('does not log the visible document script rules for a prefetch request', () => {
+        // A prefetch leaves the frame context of the visible document in place,
+        // so its prepared result does not belong to the prefetched URL.
+        const logScriptRules = vi.spyOn(CosmeticApi, 'logScriptRules').mockImplementation(() => {});
+        vi.mocked(tabsApi.getFrameContext).mockReturnValue({ preparedCosmeticResult: {} } as any);
+
+        (WebRequestApi as any).onCompleted({ context: createCompletedContext(true) });
+
+        expect(logScriptRules).not.toHaveBeenCalled();
+        expect(vi.mocked(requestContextStorage.delete)).toHaveBeenCalledWith('request-id');
+    });
+});
+
+describe('WebRequestApi MV3 onErrorOccurred', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('deletes the request context of a request that failed with an error other than blocking', () => {
+        vi.mocked(requestContextStorage.get).mockReturnValueOnce({ requestId: 'request-id' } as any);
+
+        (WebRequestApi as any).onErrorOccurred({
+            details: {
+                tabId: 1,
+                requestId: 'request-id',
+                url: 'https://example.com/',
+                type: 'xmlhttprequest',
+                error: 'net::ERR_ABORTED',
+            },
+        });
+
+        expect(vi.mocked(requestContextStorage.delete)).toHaveBeenCalledWith('request-id');
+        expect(vi.mocked(defaultFilteringLog.publishEvent)).not.toHaveBeenCalled();
+    });
+
+    it('deletes the request context of a blocked request without a matching result', () => {
+        vi.mocked(requestContextStorage.get).mockReturnValueOnce({ requestId: 'request-id' } as any);
+
+        (WebRequestApi as any).onErrorOccurred({
+            details: {
+                tabId: 1,
+                requestId: 'request-id',
+                url: 'https://example.com/',
+                type: 'xmlhttprequest',
+                error: 'net::ERR_BLOCKED_BY_CLIENT',
+            },
+        });
+
+        expect(vi.mocked(requestContextStorage.delete)).toHaveBeenCalledWith('request-id');
+        expect(vi.mocked(defaultFilteringLog.publishEvent)).not.toHaveBeenCalled();
     });
 });
 

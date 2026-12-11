@@ -724,14 +724,18 @@ export class WebRequestApi {
          */
         const CLIENT_BLOCKED_ERROR = 'net::ERR_BLOCKED_BY_CLIENT';
 
-        // filter out non-related errors, e.g. 'net::ERR_ABORTED'
-        if (error !== CLIENT_BLOCKED_ERROR) {
-            return;
-        }
-
         const context = requestContextStorage.get(requestId);
 
         if (!context) {
+            return;
+        }
+
+        // onErrorOccurred is the last event of the request, so its context
+        // must be deleted on every path below, including the early returns.
+        WebRequestApi.deleteRequestContext(requestId);
+
+        // filter out non-related errors, e.g. 'net::ERR_ABORTED'
+        if (error !== CLIENT_BLOCKED_ERROR) {
             return;
         }
 
@@ -780,8 +784,6 @@ export class WebRequestApi {
                 isAssuredlyBlocked: true,
             },
         });
-
-        WebRequestApi.deleteRequestContext(details.requestId);
 
         /**
          * Top-level frame request type.
@@ -845,9 +847,17 @@ export class WebRequestApi {
             requestType,
             contentType,
             timestamp,
+            isPrefetchRequest,
         } = context;
 
-        if (requestType === RequestType.Document || requestType === RequestType.SubDocument) {
+        const isDocumentOrSubDocumentRequest = requestType === RequestType.Document
+            || requestType === RequestType.SubDocument;
+
+        // A prefetch does not reset the frame context (see `onBeforeRequest`),
+        // so the frame still holds the visible document's prepared result, and
+        // logging it would attribute that document's script rules to the
+        // prefetched URL.
+        if (isDocumentOrSubDocumentRequest && !isPrefetchRequest) {
             const frameContext = tabsApi.getFrameContext(tabId, frameId);
             if (frameContext?.preparedCosmeticResult) {
                 CosmeticApi.logScriptRules({
