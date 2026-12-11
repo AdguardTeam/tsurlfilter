@@ -648,11 +648,13 @@ ARG TEST_RUN_ID
 #      for dev artifacts. The pin covers filter MEMBERSHIP only: rule
 #      contents are still fetched from the live registry;
 #   2. its assets validation with DNR_RULESETS_CI_TEST=true, so the ID-drift
-#      check logs a [WARNING] instead of failing — and because validate.ts
-#      returns after the ID check, the metadata-key comparison is skipped for
-#      that browser too, so a metadata-key drift ships in the dev tarball
-#      unvalidated (accepted for dev artifacts; a real metadata-key incident
-#      is caught by the next release build, whose stage stays strict);
+#      check logs a [WARNING] instead of failing; validate.ts returns after
+#      that check, so a metadata-key drift simultaneous with an ID drift goes
+#      unvalidated in the dev tarballs. With unchanged IDs the metadata-key
+#      check still throws and fails this stage — the dev pack cannot ship a
+#      metadata-only drift, and upstream metadata changes block the bridge
+#      until the checked-in snapshot is updated (the release stage behaves
+#      the same way, strict);
 #   3. the six tarballs. The package list is read from
 #      scripts/ci/bridged-packages.json (copied by source-base) — there is no
 #      second hard-coded list here. Pack order does not matter: the manifests
