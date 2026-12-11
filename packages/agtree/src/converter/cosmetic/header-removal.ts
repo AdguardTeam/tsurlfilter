@@ -101,7 +101,9 @@ export class HeaderRemovalRuleConverter extends RuleConverterBase {
                 throw error;
             } finally {
                 // Release the re-parsed rule text and the token buffers grown
-                // for it; the extracted body is copied into AST values.
+                // for it. The body values are slices of that text, so the
+                // extracted body can still reach it; the reset drops the
+                // parser's own reference.
                 sharedRuleParser.reset();
             }
         } else {

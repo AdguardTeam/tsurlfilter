@@ -534,8 +534,9 @@ export const parseHtmlFilteringBody = (
     } finally {
         // The shared pipeline would otherwise keep the wrapped rule text and
         // the token buffers grown for it alive for the lifetime of the process.
-        // The returned AST copies its string values, so it does not reference
-        // the released source.
+        // AST string values are slices of that text, so a returned node can
+        // still reach it; the reset drops the parser's own reference, which is
+        // what bounds the retention to the returned AST.
         htmlBodyParser.reset();
     }
 };

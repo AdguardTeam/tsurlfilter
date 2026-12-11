@@ -143,8 +143,11 @@ export const DOMAIN_RECORD_STRIDE = 3;
 
 /**
  * Default maximum number of modifier records per rule. Also the default
- * `itemCapacity` of the rule and filter-list pipelines, i.e. the number of
- * hint and agent records a comment rule may hold.
+ * `itemCapacity` of the rule and filter-list pipelines.
+ *
+ * Comment rules are not bounded by it: their hint and agent limits are fixed
+ * by `MAX_HINT_COUNT` and `MAX_AGENT_COUNT`, and the data buffer covers both
+ * regardless of the configured cosmetic capacities.
  */
 export const DEFAULT_MODIFIER_CAPACITY = 64;
 
