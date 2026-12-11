@@ -356,9 +356,11 @@ RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
     bash ./scripts/ci/timeout-wrapper.sh 600s sh -c \
       # Run assets validation last to prevent JUnit XML report missing
       # if the validation fails.
-      # DNR_RULESETS_CI_TEST=true makes validation non-fatal in test CI,
-      # so newly added rulesets (e.g. filter 25) don't break the pipeline
-      # before the baseline validator-data.json is updated on master.
+      # DNR_RULESETS_CI_TEST=true makes the ruleset-ID check non-fatal in
+      # test CI, so newly added rulesets (e.g. filter 25) don't break the
+      # pipeline before the baseline validator-data.json is updated on
+      # master. The metadata-key check has no CI-test downgrade and still
+      # throws, so this stage can still fail on metadata drift.
       'cd packages/dnr-rulesets && pnpm test:prod && DNR_RULESETS_CI_TEST=true pnpm validate:assets'; \
     EXIT_CODE=$?; \
     bash ./scripts/ci/copy-test-reports.sh packages/dnr-rulesets; \
