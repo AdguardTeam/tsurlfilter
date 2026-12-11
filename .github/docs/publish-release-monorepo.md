@@ -22,10 +22,9 @@ topological publish order.
    manifests, runs the package's Docker `test-<package>-output` and
    `build-<package>-output` targets, verifies the produced `.tgz`, posts the
    release-contents annotations and job summary via the shared
-   [`show-release-contents`](https://github.com/AdGuardSoftwareLimited/ext-shared-actions/tree/master/.github/actions/show-release-contents)
-   action, and uploads the `.tgz` as an Actions artifact. The reviewer reads them in this job on the run page
-   before approving the environment gate; the approval dialog does not show
-   them.
+   [`show-release-contents`] action, and uploads the `.tgz` as an Actions
+   artifact. The reviewer reads them in this job on the run page before
+   approving the environment gate; the approval dialog does not show them.
 3. **Publish** — publishes the `.tgz` to npm with OIDC trusted publishing,
    under the computed dist-tag. With the `publish_target: ak` input the npm
    leg is skipped and the `.tgz` goes to the internal Artifact Keeper npm
@@ -164,3 +163,5 @@ failures after something has already been published, re-dispatching is not
 safe — see ["Re-running a release manually"](../../DEPLOYMENT.md#re-running-a-release-manually)
 in `DEPLOYMENT.md` for the right recovery path. Optionally set `dry_run: true`
 to validate the pipeline without touching the registry.
+
+[`show-release-contents`]: https://github.com/AdGuardSoftwareLimited/ext-shared-actions/tree/master/.github/actions/show-release-contents
