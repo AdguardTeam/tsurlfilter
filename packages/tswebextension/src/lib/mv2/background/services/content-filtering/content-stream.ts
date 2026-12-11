@@ -61,8 +61,8 @@ const REPLACEMENT_CHAR = '\uFFFD';
  * produces an enormous amount of short-lived allocations (it was a source of
  * constant `OUT_OF_NURSERY` minor GCs and high memory usage in Firefox).
  * The polyfill is only used for encoding back to legacy charsets, which the
- * native `TextEncoder` does not support, and which happens at most once per
- * request.
+ * native `TextEncoder` does not support. The latest encoded result is reused
+ * for validation and writing when the content has not changed.
  */
 export class ContentStream {
     /**
@@ -176,28 +176,6 @@ export class ContentStream {
     }
 
     /**
-     * Writes data to stream.
-     *
-     * @param content Content to write.
-     */
-    public write(content: string): void {
-        this.filter.write(this.encoder!.encode(content));
-        this.filter.close();
-    }
-
-    /**
-     * Sets charset.
-     *
-     * @param charset Charset.
-     */
-    public setCharset(charset: string | null): void {
-        if (charset) {
-            this.charset = charset;
-            this.initEncoders();
-        }
-    }
-
-    /**
      * Initializes encoders.
      */
     private initEncoders(): void {
@@ -213,7 +191,7 @@ export class ContentStream {
             this.encoder = new TextEncoder();
         } else {
             // Only the polyfill supports encoding to legacy charsets.
-            // It is slow, but it is used at most once per request.
+            // It is slow, so encoded results are reused where possible.
             this.encoder = new TextEncoding.TextEncoder(set, { NONSTANDARD_allowLegacyEncoding: true });
         }
     }
@@ -391,10 +369,23 @@ export class ContentStream {
             },
         });
 
+        // Reuse a successful validation when the same result is checked again
+        // or written, including after an intervening failed encoding attempt.
+        let lastEncodedContent: string | undefined;
+        let lastEncodedBytes: Uint8Array | undefined;
+        const encodeContent = (value: string): Uint8Array => {
+            if (lastEncodedBytes && value === lastEncodedContent) {
+                return lastEncodedBytes;
+            }
+            const bytes = this.encoder!.encode(value);
+            lastEncodedContent = value;
+            lastEncodedBytes = bytes;
+            return bytes;
+        };
         const canEncode = this.charset && this.charset !== DEFAULT_CHARSET
             ? (value: string): boolean => {
                 try {
-                    this.encoder!.encode(value);
+                    encodeContent(value);
                     return true;
                 } catch {
                     return false;
@@ -412,7 +403,7 @@ export class ContentStream {
         } else {
             let encoded: Uint8Array;
             try {
-                encoded = this.encoder!.encode(filteredContent);
+                encoded = encodeContent(filteredContent);
             } catch (error) {
                 // Never leave a response empty when an encoder rejects transformed content.
                 logger.warn(`[tsweb.ContentStream.onResponseFinish]: writing original response for request ${this.context.requestId} because encoding failed`, error);

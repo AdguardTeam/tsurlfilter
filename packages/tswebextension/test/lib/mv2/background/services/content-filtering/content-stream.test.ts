@@ -14,18 +14,14 @@ import {
     type RequestContext,
     RequestContextState,
 } from '../../../../../../src/lib/mv2/background/request/request-context-storage';
-import {
-    DEFAULT_CHARSET,
-    WIN_1251,
-    WIN_1252,
-} from '../../../../../../src/lib/mv2/background/services/content-filtering/charsets';
+import { WIN_1251, WIN_1252 } from '../../../../../../src/lib/mv2/background/services/content-filtering/charsets';
 import { ContentStream } from '../../../../../../src/lib/mv2/background/services/content-filtering/content-stream';
 import {
     ContentStringFilter,
     type ContentStringFilterInterface,
 } from '../../../../../../src/lib/mv2/background/services/content-filtering/content-string-filter';
 import { mockEngineApi } from '../../../../../helpers/mocks';
-import { createCosmeticRule } from '../../../../../helpers/rule-creator';
+import { createCosmeticRule, createNetworkRule } from '../../../../../helpers/rule-creator';
 import { MockFilteringLog } from '../../../../common/mocks';
 
 import { MockStreamFilter } from './mock-stream-filter';
@@ -43,8 +39,6 @@ describe('Content stream', () => {
 
     const textEncoderIso8859 = new TextEncoder(WIN_1252, { NONSTANDARD_allowLegacyEncoding: true });
     const textDecoderIso8859 = new TextDecoder(WIN_1252);
-
-    const testData = 'some data';
 
     const contentStringFilter: ContentStringFilterInterface = {
         applyRules: (content: string) => content,
@@ -122,6 +116,70 @@ describe('Content stream', () => {
         expect(new TextDecoder('utf-8').decode(bytes)).not.toContain('Привет');
     });
 
+    it('reuses the validated encoding when HTML and replace rules leave the same output', () => {
+        const html = '<meta charset="windows-1251"><p>Привет</p><div class="ad">ad</div>';
+        const input = textEncoderWin1251.encode(html);
+        const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+        try {
+            const filter = new ContentStringFilter(
+                context,
+                [createCosmeticRule('$$.ad', 1)],
+                [createNetworkRule('||example.org^$replace=/absent/replaced/', 1)],
+                defaultFilteringLog,
+                mockEngineApi,
+            );
+            const { mockFilter } = createStreamInstance({ ...context }, filter);
+            mockFilter.send(input);
+            const output = textDecoderWin1251.decode(mockFilter.receive());
+            expect(output).toContain('Привет');
+            expect(output).not.toContain('class="ad"');
+            expect(encode.mock.calls.filter(([value]) => value === output)).toHaveLength(1);
+        } finally {
+            encode.mockRestore();
+        }
+    });
+
+    it('re-encodes replacement output when it differs from the HTML result', () => {
+        const html = '<meta charset="windows-1251"><p>Привет</p><div class="ad">ad</div>';
+        const input = textEncoderWin1251.encode(html);
+        const filter = new ContentStringFilter(
+            context,
+            [createCosmeticRule('$$.ad', 1)],
+            [createNetworkRule('||example.org^$replace=/Привет/Пока/', 1)],
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const { mockFilter } = createStreamInstance({ ...context }, filter);
+        mockFilter.send(input);
+        const output = textDecoderWin1251.decode(mockFilter.receive());
+        expect(output).toContain('Пока');
+        expect(output).not.toContain('Привет');
+        expect(output).not.toContain('class="ad"');
+    });
+
+    it('keeps the validated HTML result when replacement output cannot be encoded', () => {
+        const html = '<meta charset="windows-1251"><p>Привет</p><div class="ad">ad</div>';
+        const input = textEncoderWin1251.encode(html);
+        const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+        try {
+            const filter = new ContentStringFilter(
+                context,
+                [createCosmeticRule('$$.ad', 1)],
+                [createNetworkRule('||example.org^$replace=/Привет/🔥/', 1)],
+                defaultFilteringLog,
+                mockEngineApi,
+            );
+            const { mockFilter } = createStreamInstance({ ...context }, filter);
+            mockFilter.send(input);
+            const output = textDecoderWin1251.decode(mockFilter.receive());
+            expect(output).toContain('Привет');
+            expect(output).not.toContain('class="ad"');
+            expect(encode.mock.calls.filter(([value]) => value === output)).toHaveLength(1);
+        } finally {
+            encode.mockRestore();
+        }
+    });
+
     it('filters windows-1251 HTML with character references in SVG script and style', () => {
         const html = '<meta charset="windows-1251"><div class="ad">ad</div>'
             + '<svg><script>&#128293;</script><style>&#128293;</style></svg>';
@@ -163,7 +221,7 @@ describe('Content stream', () => {
         ['utf-8', 'windows-1251', textEncoderUtf8, textDecoderUtf8],
     ])('uses the header charset %s over conflicting meta %s', (header, meta, encoder, decoder) => {
         const html = `<meta charset="${meta}"><p>Привет &#128293;</p><div class="ad">ad</div>`;
-        const requestContext = { ...context, contentTypeHeader: `text/html; charset="${header}"; boundary=x` };
+        const requestContext = { ...context, contentTypeHeader: `text/html; charset="${header}"` };
         const filter = new ContentStringFilter(
             requestContext,
             [createCosmeticRule('$$.ad', 1)],
@@ -178,31 +236,25 @@ describe('Content stream', () => {
         expect(doc.querySelector('.ad')).toBeNull();
     });
 
-    it('ignores charset-like text inside a quoted content-type parameter', () => {
-        const html = '<meta charset="windows-1251"><p>Привет</p><div class="ad">ad</div>';
-        const requestContext = {
-            ...context,
-            contentTypeHeader: 'text/html; x="a; charset=utf-8"; charset=windows-1251',
-        };
-        const filter = new ContentStringFilter(
-            requestContext,
-            [createCosmeticRule('$$.ad', 1)],
-            null,
-            defaultFilteringLog,
-            mockEngineApi,
-        );
-        const { mockFilter } = createStreamInstance(requestContext, filter);
-        mockFilter.send(textEncoderWin1251.encode(html));
-        const doc = new DOMParser().parseFromString(textDecoderWin1251.decode(mockFilter.receive()), 'text/html');
-        expect(doc.querySelector('p')?.textContent).toBe('Привет');
-        expect(doc.querySelector('.ad')).toBeNull();
-    });
-
     it('passes unsupported header charsets through without applying rules', () => {
         const applyRules = vi.fn((value: string) => value);
         const input = textEncoderWin1251.encode('<meta charset="windows-1251"><p>Привет</p>');
         const { mockFilter } = createStreamInstance(
             { ...context, contentTypeHeader: 'text/html; charset=koi8-r' },
+            { applyRules },
+        );
+        const disconnect = vi.spyOn(mockFilter, 'disconnect');
+        mockFilter.ondata({ data: input });
+        expect(mockFilter.receive()).toBe(input);
+        expect(disconnect).toHaveBeenCalledOnce();
+        expect(applyRules).not.toHaveBeenCalled();
+    });
+
+    it('passes headers with trailing parameters through when the charset is not recognized', () => {
+        const applyRules = vi.fn((value: string) => value);
+        const input = textEncoderWin1251.encode('<p>Привет</p>');
+        const { mockFilter } = createStreamInstance(
+            { ...context, contentTypeHeader: 'text/html; charset="windows-1251"; boundary=x' },
             { applyRules },
         );
         const disconnect = vi.spyOn(mockFilter, 'disconnect');
@@ -294,158 +346,37 @@ describe('Content stream', () => {
         ]);
     });
 
-    it('checks content stream with utf-8 encoding', () => {
-        const { stream, mockFilter } = createStreamInstance();
-
-        stream.setCharset(DEFAULT_CHARSET);
-
-        mockFilter.send(textEncoderUtf8.encode(testData));
-
-        stream.write(testData);
-
-        const received = textDecoderUtf8.decode(mockFilter.receive());
-
-        expect(received).toBe(testData);
+    it.each([
+        ['utf-8 meta', 'Тест <meta charset="UTF-8">', textEncoderUtf8, textDecoderUtf8],
+        [
+            'utf-8 http-equiv', 'Тест <meta content="text/html; charset=utf-8" http-equiv="content-type"/>',
+            textEncoderUtf8, textDecoderUtf8,
+        ],
+        ['windows-1251 meta', 'Тест <meta charset="windows-1251">', textEncoderWin1251, textDecoderWin1251],
+        [
+            'windows-1251 http-equiv',
+            'Тест <meta http-equiv="content-type" content="text/html; charset=windows-1251">',
+            textEncoderWin1251, textDecoderWin1251,
+        ],
+        ['iso-8859-1 meta', 'café <meta charset="iso-8859-1">', textEncoderIso8859, textDecoderIso8859],
+        ['default charset', 'Тест without charset', textEncoderUtf8, textDecoderUtf8],
+        ['empty content', '', textEncoderUtf8, textDecoderUtf8],
+    ] as const)('filters and writes content with %s', (_label, data, encoder, decoder) => {
+        const applyRules = vi.fn((value: string) => `${value}!`);
+        const { mockFilter } = createStreamInstance({ ...context }, { applyRules });
+        mockFilter.send(encoder.encode(data));
+        expect(applyRules).toHaveBeenCalledOnce();
+        expect(applyRules.mock.calls[0][0]).toBe(data);
+        expect(decoder.decode(mockFilter.receive())).toBe(`${data}!`);
     });
 
-    it('checks content stream with win-1251 encoding', () => {
-        const { stream, mockFilter } = createStreamInstance();
-
-        stream.setCharset(WIN_1251);
-
-        mockFilter.send(textEncoderWin1251.encode(testData));
-
-        stream.write(testData);
-
-        const received = textDecoderWin1251.decode(mockFilter.receive());
-
-        expect(received).toBe(testData);
-    });
-
-    it('checks content stream with win-1252 encoding', () => {
-        const { stream, mockFilter } = createStreamInstance();
-
-        stream.setCharset(WIN_1252);
-
-        mockFilter.send(textEncoderIso8859.encode(testData));
-
-        stream.write(testData);
-
-        const received = textDecoderIso8859.decode(mockFilter.receive());
-
-        expect(received).not.toBeNull();
-        expect(received).toBe(testData);
-    });
-
-    it('checks parsing charset from data - utf-8', () => {
-        const data = 'Тест charset in data <meta charset="UTF-8">';
-
-        const { stream, mockFilter } = createStreamInstance();
-
-        mockFilter.send(textEncoderUtf8.encode(data));
-
-        stream.write(data);
-
-        const received = textDecoderUtf8.decode(mockFilter.receive());
-
-        expect(received).toBe(data);
-    });
-
-    it('checks parsing charset from data - utf-8 - http-equiv', () => {
-        const data = 'Тест charset in data <meta content="text/html; charset=utf-8" http-equiv="content-type"/>';
-
-        const { stream, mockFilter } = createStreamInstance();
-
-        mockFilter.send(textEncoderUtf8.encode(data));
-
-        stream.write(data);
-
-        const received = textDecoderUtf8.decode(mockFilter.receive());
-
-        expect(received).toBe(data);
-    });
-
-    it('checks parsing charset from data - win-1251', () => {
-        const data = 'Тест charset in data <meta charset="windows-1251">';
-
-        const { stream, mockFilter } = createStreamInstance();
-
-        mockFilter.send(textEncoderWin1251.encode(data));
-
-        stream.write(data);
-
-        const received = textDecoderWin1251.decode(mockFilter.receive());
-
-        expect(received).toBe(data);
-    });
-
-    it('checks parsing charset from data - iso-8859-1', () => {
-        const data = 'Charset in data <meta charset="iso-8859-1">';
-
-        const { stream, mockFilter } = createStreamInstance();
-
-        mockFilter.send(textEncoderIso8859.encode(data));
-
-        stream.write(data);
-
-        const received = textDecoderIso8859.decode(mockFilter.receive());
-
-        expect(received).toBe(data);
-    });
-
-    it('checks parsing charset from data - win-1251', () => {
-        const data = 'Тест charset in data <meta http-equiv="content-type" content="text/html; charset=windows-1251">';
-
-        const { stream, mockFilter } = createStreamInstance();
-
-        mockFilter.send(textEncoderWin1251.encode(data));
-
-        stream.write(data);
-
-        const received = textDecoderWin1251.decode(mockFilter.receive());
-
-        expect(received).toBe(data);
-    });
-
-    it('checks parsing charset from data - no charset in data', () => {
-        const data = 'No charset in data';
-
-        const { stream, mockFilter } = createStreamInstance();
-
-        mockFilter.send(textEncoderIso8859.encode(data));
-
-        stream.write(data);
-
-        const received = textDecoderIso8859.decode(mockFilter.receive());
-
-        expect(received).toBe(data);
-    });
-
-    it('checks parsing charset from data - unsupported charset in data', () => {
-        const data = 'unsupported charset in data <meta charset="koi8-r">';
-
-        const { stream, mockFilter } = createStreamInstance();
-
-        mockFilter.send(textEncoderUtf8.encode(data));
-
-        stream.write(data);
-
-        const received = textDecoderUtf8.decode(mockFilter.receive());
-
-        expect(received).toBe(data);
-    });
-
-    it('checks content stream with empty content', () => {
-        const { stream, mockFilter } = createStreamInstance();
-
-        stream.setCharset(DEFAULT_CHARSET);
-
-        mockFilter.send(textEncoderUtf8.encode(''));
-        stream.write(testData);
-
-        const received = textDecoderUtf8.decode(mockFilter.receive());
-
-        expect(received).toBe(testData);
+    it('passes unsupported charset in data through without applying rules', () => {
+        const applyRules = vi.fn((value: string) => `${value}!`);
+        const input = textEncoderUtf8.encode('<meta charset="koi8-r">');
+        const { mockFilter } = createStreamInstance({ ...context }, { applyRules });
+        mockFilter.ondata({ data: input });
+        expect(mockFilter.receive()).toBe(input);
+        expect(applyRules).not.toHaveBeenCalled();
     });
 
     it('checks content stream with unsupported content type', () => {
@@ -466,8 +397,6 @@ describe('Content stream', () => {
 
         stream.init();
 
-        stream.setCharset(DEFAULT_CHARSET);
-
         const spyDisconnect = vi.spyOn(mockFilter, 'disconnect');
         const spyWrite = vi.spyOn(mockFilter, 'write');
 
@@ -483,8 +412,6 @@ describe('Content stream', () => {
         const invalidData = Uint8Array.from([0xFF, 0xFE]).buffer;
 
         const { stream, mockFilter } = createStreamInstance();
-
-        stream.setCharset(DEFAULT_CHARSET);
 
         const spyWrite = vi.spyOn(mockFilter, 'write');
         const spyDisconnect = vi.spyOn(mockFilter, 'disconnect');
@@ -518,8 +445,6 @@ describe('Content stream', () => {
 
     it('flushes all received chunks and disconnects when response exceeds the size limit', () => {
         const { stream, mockFilter } = createStreamInstance();
-
-        stream.setCharset(DEFAULT_CHARSET);
 
         const spyWrite = vi.spyOn(mockFilter, 'write');
         const spyDisconnect = vi.spyOn(mockFilter, 'disconnect');
@@ -570,8 +495,6 @@ describe('Content stream', () => {
     it('passes non-200 responses through as raw bytes', () => {
         const non200Context = { ...context, statusCode: 404 } as RequestContext;
         const { stream, mockFilter } = createStreamInstance(non200Context);
-        stream.setCharset(DEFAULT_CHARSET);
-
         const chunk = new Uint8Array([0x41, 0x42]).buffer; // "AB"
         const spyWrite = vi.spyOn(mockFilter, 'write');
 

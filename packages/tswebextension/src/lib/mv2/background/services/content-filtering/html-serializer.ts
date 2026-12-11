@@ -50,7 +50,7 @@ export class HtmlSerializer {
 
         // HTML raw-text and plaintext elements do not decode references.
         const rawTextTags = new Set([
-            'SCRIPT', 'STYLE', 'XMP', 'IFRAME', 'NOEMBED', 'NOFRAMES', 'PLAINTEXT', 'NOSCRIPT',
+            'SCRIPT', 'STYLE', 'XMP', 'IFRAME', 'NOEMBED', 'NOFRAMES', 'PLAINTEXT',
         ]);
         // Template contents live in a separate document fragment and are not
         // descendants of the template element for TreeWalker purposes.

@@ -174,6 +174,7 @@ describe('Content string filter', () => {
         );
         const result = filter.applyRules(input, canEncode);
         const parsed = new DOMParser().parseFromString(result, 'text/html');
+        expect(parsed.querySelector('.ad')).toBeNull();
         expect(parsed.querySelector('p')?.textContent).toBe('a\rb');
         expect(parsed.querySelector('p')?.title).toBe('a\rb');
     });
@@ -199,6 +200,29 @@ describe('Content string filter', () => {
         expect(canEncode(result)).toBe(true);
     });
 
+    it.each([
+        ['direct text', '&#233; &#128293; &amp;'],
+        ['nested element', '<p title="&#233; &#128293;">&#233; &#128293; &amp;</p>'],
+    ])('preserves legacy character references in noscript %s', (_name, body) => {
+        const input = `<div class="ad">ad</div><noscript>${body}</noscript><p>after</p>`;
+        const filter = new ContentStringFilter(
+            context,
+            [createCosmeticRule('$$.ad', 1)],
+            null,
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const result = filter.applyRules(input, canEncode);
+        const doc = new DOMParser().parseFromString(result, 'text/html');
+        expect(doc.querySelector('.ad')).toBeNull();
+        expect(doc.querySelector('noscript')?.textContent).toBe('é 🔥 &');
+        if (body.startsWith('<p')) {
+            expect(doc.querySelector('noscript p')?.getAttribute('title')).toBe('é 🔥');
+        }
+        expect(doc.body.lastElementChild?.textContent).toBe('after');
+        expect(canEncode(result)).toBe(true);
+    });
+
     it('round-trips legacy references in text and attributes', () => {
         const input = '<html><body><div class="ad"></div>'
             + '<p title="&eacutex &ampcopy &#128293;">&eacutex &szligx &ampcopy &copyx &notin &#128293 &amp;copy;</p>'
@@ -209,6 +233,7 @@ describe('Content string filter', () => {
         const result = filter.applyRules(input, canEncode);
         const parsed = new DOMParser().parseFromString(result, 'text/html');
         expect(canEncode(result)).toBe(true);
+        expect(parsed.querySelector('.ad')).toBeNull();
         expect(parsed.querySelector('p')?.textContent).toBe(original.querySelector('p')?.textContent);
         expect(parsed.querySelector('p')?.title).toBe(original.querySelector('p')?.title);
         expect(parsed.querySelector('textarea')?.value).toBe(original.querySelector('textarea')?.value);
@@ -223,6 +248,7 @@ describe('Content string filter', () => {
         const result = filter.applyRules(input, canEncode);
         const parsed = new DOMParser().parseFromString(result, 'text/html');
         expect(canEncode(result)).toBe(true);
+        expect(parsed.querySelector('.ad')).toBeNull();
         expect(parsed.querySelector('p')?.textContent).toBe('🔥');
         expect(parsed.querySelector('script')?.textContent).toBe(original.querySelector('script')?.textContent);
         expect(parsed.querySelector('style')?.textContent).toBe(original.querySelector('style')?.textContent);
@@ -267,6 +293,23 @@ describe('Content string filter', () => {
         );
         expect(filter.applyRules('foo', canEncode)).toBe('foo');
         expect(publish).not.toHaveBeenCalled();
+    });
+
+    it('applies replacement rules to serialized HTML with encodable character references', () => {
+        const input = '<div class="ad">ad</div><p>&#128293;</p>';
+        const filter = new ContentStringFilter(
+            context,
+            [createCosmeticRule('$$.ad', 1)],
+            [createNetworkRule('||example.org^$replace=/🔥/replaced/', 1)],
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const result = filter.applyRules(input, canEncode);
+        const doc = new DOMParser().parseFromString(result, 'text/html');
+        expect(doc.querySelector('.ad')).toBeNull();
+        expect(result).toContain('&#128293;');
+        expect(result).not.toContain('replaced');
+        expect(doc.querySelector('p')?.textContent).toBe('🔥');
     });
 
     it('applies replace rules to content', () => {

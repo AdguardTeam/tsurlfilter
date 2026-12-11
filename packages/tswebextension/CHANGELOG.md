@@ -20,7 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MV2 HTML filtering no longer blanks or corrupts legacy-charset pages when
   character references decode to characters unsupported by the response charset.
   If HTML cannot be safely encoded, HTML filtering is skipped; replacement rules
-  apply only if their complete result can be encoded safely.
+  apply only if their complete result can be encoded safely. Replacement rules
+  run on the serialized HTML, which may contain numeric character references.
+  Character references in `noscript` content no longer prevent HTML filtering.
 - The MV3 rules-limits page could overcount unsafe rules, because the
   excluded-rule list shared by the total and unsafe limit errors included rules
   dropped by the other limit. The total limit error now carries only the rules

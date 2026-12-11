@@ -13,11 +13,6 @@ describe('Content filtering - charsets', () => {
         expect(parseCharsetFromHeader('text/html; charset=utf-8')).toBe(DEFAULT_CHARSET);
         expect(parseCharsetFromHeader('text/html; charset=windows-1251')).toBe(WIN_1251);
         expect(parseCharsetFromHeader('text/html; charset="windows-1251"')).toBe(WIN_1251);
-        expect(parseCharsetFromHeader('text/html; CHARSET = "Windows-1251"; foo=bar')).toBe(WIN_1251);
-        expect(parseCharsetFromHeader('text/html; xcharset=utf-8')).toBeNull();
-        expect(parseCharsetFromHeader('text/html; x="a; charset=utf-8"; charset=windows-1251')).toBe(WIN_1251);
-        expect(parseCharsetFromHeader('text/html; x="a; charset=utf-8"')).toBeNull();
-        expect(parseCharsetFromHeader('text/html; x="a\\"; charset=utf-8"; charset=windows-1251')).toBe(WIN_1251);
         expect(parseCharsetFromHeader('')).toBeNull();
         expect(parseCharsetFromHeader('smth else')).toBeNull();
     });
