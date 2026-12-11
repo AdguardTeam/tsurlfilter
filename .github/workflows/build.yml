@@ -1,8 +1,25 @@
 name: Build
 
-# Lints, tests, and builds affected packages on pull requests and pushes to
-# master and release/browser-extension-v5.6 using per-package Docker test targets with affected-package detection
+# Lints, tests, and builds packages on pull requests, pushes and a nightly
+# schedule using per-package Docker test targets with affected-package detection
 # and workspace dependency closure.
+#
+# Change policy (decision record):
+# - Pull requests diff against the base branch (`origin/<base>...HEAD`).
+# - Pushes to master diff against `github.event.before` and run only the
+#   affected closure (`scripts/ci/compute-affected-packages.mjs`). Trade-offs,
+#   all accepted: a semantic merge conflict between two individually-green
+#   merges is caught by the next nightly full run, not immediately on the push;
+#   push runs never cancel each other (see concurrency below), because each
+#   push run is the only record of its own before..HEAD range; and a *pending*
+#   push run can still be replaced by a newer push (GitHub keeps one pending
+#   run per concurrency group), which defers that range's coverage to the
+#   nightly.
+# - Release branches, `workflow_dispatch` and the nightly schedule test every
+#   target. The nightly runs daily at 03:17 UTC: a non-zero minute, because
+#   GitHub delays top-of-hour schedules, and clear of update-companiesdb.yml's
+#   Tuesday 11:00 UTC master push. Nightly failures are owned by the Extensions
+#   on-call and reported to #adguard-extension-vcs.
 
 on:
   pull_request:
@@ -10,6 +27,9 @@ on:
     branches:
       - master
       - release/browser-extension-v5.6
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
 # Trust boundary (read before enabling): PR CI runs PR-controlled Docker
 # builds — and PR-modified steps of this very workflow, since `pull_request`
@@ -21,11 +41,24 @@ on:
 # PR runs (Settings > Actions > fork pull request workflows) before this lands
 # on the protected master path.
 
-# Cancel superseded runs on the same ref (ext-compiler pattern). Publish jobs
-# must never be cancellable — this group applies to CI only.
+# Cancel superseded runs on the same ref and event (ext-compiler pattern),
+# except push runs: each push run diffs its own before..HEAD range, so
+# cancelling it silently drops those commits from coverage — the successor
+# diffs from THIS run's HEAD. One residual hole is accepted and backstopped:
+# GitHub keeps only one PENDING run per concurrency group and cancels the
+# previously pending one regardless of cancel-in-progress, so in a three-push
+# burst (A running, B pending, C arrives) B's range is never diffed and waits
+# for the next nightly full run — a cancelled run satisfies neither `failure()`
+# nor the nightly gate. The nightly is the coverage backstop for that case
+# (the prepare/publish-release workflows refuse cancellable runs for the same
+# reason). Grouping by event keeps the nightly separate: a push cannot kill
+# the nightly and the nightly cannot kill a push. A manual workflow_dispatch
+# gets its own group too (event_name differs), so it never cancels an
+# in-flight nightly. Publish jobs must never be cancellable — this group
+# applies to CI only.
 concurrency:
-  group: ci-ext-tsurlfilter-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-ext-tsurlfilter-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
   contents: read
@@ -49,6 +82,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: node scripts/ci/compute-affected-packages.mjs
 
   test:
@@ -214,15 +248,16 @@ jobs:
         run: node --test tests/all-tests-passed-gate.test.mjs
 
   notify-failure:
-    name: Notify master CI failure
+    name: Notify master or nightly CI failure
     needs: [changes, test, docs, workflows]
-    # Only push-to-master runs are unattended (PR failures are visible on the
-    # PR itself); the deleted Bamboo test plan posted failures to Slack, so a
-    # master failure must still reach the channel. Master now also absorbs the
-    # weekly companiesdb push, so a regression there is caught by this too.
-    # On a master push `docs` always skips by policy (AG-63602) — skipped is
-    # not a failure, and this job's `failure()` only fires on real failures.
-    if: ${{ github.event_name == 'push' && failure() }}
+    # Only unattended runs report to Slack: pushes to master and the nightly
+    # full suite (PR failures are visible on the PR itself). The deleted Bamboo
+    # test plan posted failures to Slack, so a master failure must still reach
+    # the channel. Master now also absorbs the weekly companiesdb push, so a
+    # regression there is caught by this too. On a master push `docs` always
+    # skips by policy (AG-63602) — skipped is not a failure, and this job's
+    # `failure()` only fires on real failures.
+    if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && failure() }}
     runs-on: team-extensions
     timeout-minutes: 10
     permissions:
@@ -233,7 +268,7 @@ jobs:
         uses: AdGuardSoftwareLimited/actions/actions/slack@master
         with:
           channel: '#adguard-extension-vcs'
-          message: ':x: *build.yml* master CI failed — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
+          message: ':x: *build.yml* ${{ github.event_name == ''schedule'' && ''nightly full suite'' || format(''CI on {0}'', github.ref_name) }} failed (event: ${{ github.event_name }}) — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
           color: danger
 
   # Aggregate gate required by the organization ruleset on the default branch

@@ -102,8 +102,8 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
 
 ### GitHub Actions
 
-- `build.yml` — PR/push CI: finds affected packages (workspace dependency
-  closure; benign root paths such as root `*.md`, `LICENSE` and
+- `build.yml` — PR/push/nightly CI: finds affected packages (workspace
+  dependency closure; benign root paths such as root `*.md`, `LICENSE` and
   self-contained `.github/workflows/*` produce an empty matrix on purpose,
   while `build.yml` and `devex-bridge.yml` themselves always force the full
   matrix because they shape the jobs — the rules live
@@ -111,21 +111,21 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   `CHANGELOG.md` files also produces an empty matrix — release PRs carry no
   code, the version is injected at publish time), stamps workspace dev
   versions via the shared `set-dev-version` action, and runs the Docker
-  `test-<package>-output` targets in a matrix.
-  Also runs the `docs` job everywhere except master pushes (verifies the
-  regenerated DNR converter docs, gated on the dnr-converter closure — pull
-  requests, release-branch pushes, and once AG-63599 lands the scheduled full
-  suite and `workflow_dispatch`; a master push only duplicates its green PR
-  run) and a `workflows` validation job
-  (script/Node syntax checks, package-list drift guard, finalize-changelog
-  and affected-packages classifier regression tests, and the
-  `all-tests-passed` gate suite under `tests/`); an `all-tests-passed`
-  aggregate job (`needs` all four) is the single required check — `changes` and
-  `workflows` must succeed, while `test` and `docs` may be skipped when
-  `changes` proves nothing was affected, and `docs` additionally skips on
-  master pushes (its gate condition above; the aggregate job treats that skip
-  as legitimate there). A push-scoped
-  failure-notify job alerts Slack on broken master builds.
+  `test-<package>-output` targets in a matrix. Master pushes run the affected
+  closure against the previous master commit; release branches (currently
+  `release/browser-extension-v5.6`), `workflow_dispatch` and the daily 03:17
+  UTC scheduled run test every target. Also runs the `docs` job everywhere
+  except master pushes (verifies the regenerated DNR converter docs, gated on
+  the dnr-converter closure; a master push only duplicates its green PR run)
+  and a `workflows` validation job (script/Node syntax checks, package-list
+  drift guard, finalize-changelog, affected-packages classifier regression
+  tests, and the `all-tests-passed` gate suite under `tests/`); an
+  `all-tests-passed` aggregate job (`needs` all four) is the single required
+  check — `changes` and `workflows` must succeed, while `test` and `docs` may
+  be skipped when `changes` proves nothing was affected, and `docs`
+  additionally skips on master pushes (the aggregate job treats that skip as
+  legitimate there). A failure-notify job alerts Slack on broken master and
+  nightly full-suite runs.
 - `devex-bridge.yml` — on same-repository PRs touching any of the six packages
   consumed by the browser extension, publishes them to the dedicated internal
   Artifact Keeper dev registry (`npm-internal-dev`) as run-scoped

@@ -158,9 +158,31 @@ commit_all 'unattributed changelog'
 run_script pull_request
 assert_case 'unattributed-changelog' 'true' "${ALL_TARGETS}"
 
-# Pushes to master always test everything.
+# A master push without a usable previous commit (a new branch, an all-zero
+# or unreachable github.event.before) tests everything.
 reset_to_base
 run_script push
 assert_case 'push' 'true' "${ALL_TARGETS}"
+
+# A master push WITH a reachable previous commit diffs before..HEAD and runs
+# only the affected closure (AG-63599): a commit touching one package between
+# before and HEAD must select just that package, and a diff against HEAD~1 or
+# the merge-base would give a different matrix.
+reset_to_base
+mkdir -p packages/logger/src
+printf 'export const value = 1;\n' > packages/logger/src/index.ts
+commit_all 'logger code'
+BEFORE_SHA="$(git rev-parse HEAD)"
+mkdir -p packages/css-tokenizer/src
+printf 'export const value = 2;\n' > packages/css-tokenizer/src/index.ts
+commit_all 'css-tokenizer code'
+: > "${OUTPUT_FILE}"
+if ! GITHUB_OUTPUT="${OUTPUT_FILE}" EVENT_NAME=push GITHUB_REF=refs/heads/master BEFORE_SHA="${BEFORE_SHA}" \
+    node "${SCRIPT}" > "${LOG_FILE}" 2>&1; then
+    echo 'FAIL script exited non-zero for the before..HEAD master push' >&2
+    cat "${LOG_FILE}" >&2
+    exit 1
+fi
+assert_case 'master push before..HEAD' 'false' 'adguard-api,adguard-api-mv3,agtree,css-tokenizer,dnr-converter,dnr-rulesets,examples,tsurlfilter,tswebextension'
 
 echo 'compute-affected-packages tests passed'
