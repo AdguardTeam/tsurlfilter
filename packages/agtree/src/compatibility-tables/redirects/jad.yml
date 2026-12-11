@@ -1,0 +1,7 @@
+# TODO: add documentation reference
+# Note: content blocking products do not support redirects
+adg_os_any|adg_ext_any:
+  name: jad
+  aliases:
+    - jad.js
+  description: Mocks JAD, the ad library of Webedia, as with ads disabled.
