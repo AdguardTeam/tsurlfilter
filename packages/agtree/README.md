@@ -35,6 +35,8 @@ AGTree is a tool set for working with adblock filter lists. It contains the foll
 - [AST walker][walker-url] — importable via the `@adguard/agtree/walker` subpath
 - v4 compatibility shim (`RuleParser`, `defaultParserOptions`) — importable via
   the `@adguard/agtree/compat` subpath; also deprecated from the package root
+  and from the `@adguard/agtree/parser` subpath, where `@adguard/scriptlets` v2
+  imports it from
 
 > [!NOTE]
 > Modules whose source lives in `src/` directories — such as `ast-utils/`
