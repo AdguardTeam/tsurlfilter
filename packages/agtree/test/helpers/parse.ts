@@ -20,6 +20,7 @@ import { CosmeticRuleDataReader, NetworkRuleDataReader, RuleKind } from '../../s
 import { createParserContext, initParserContext, type ParserContext } from '../../src/parser/context';
 import { CssRuleParser } from '../../src/parser/css/rule';
 import { Tokenizer } from '../../src/tokenizer/tokenizer';
+import { QuoteUtils } from '../../src/utils/quotes';
 import { type CursorSnapshot, fromAst } from '../cases/_facts';
 import { type CaseOptions, DialectConfiguration } from '../cases/_schema';
 
@@ -74,18 +75,22 @@ export function parseAst(
 type StructuralFacts = Partial<Omit<CursorSnapshot, 'kind' | 'type' | 'syntax'>>;
 
 /**
- * Removes syntactic outer quotes from a structural scriptlet parameter.
+ * Decodes syntactic outer quotes and escaped delimiters in a structural parameter.
  *
  * @param parameter Raw structural parameter.
  *
- * @returns Parameter value without its syntactic outer quotes.
+ * @returns Parameter value matching the AST parameter representation.
  */
 function scriptletParameterValue(parameter: string): string {
     const quote = parameter[0];
-    if (parameter.length >= 2 && ['\'', '"', '`'].includes(quote) && parameter.at(-1) === quote) {
-        return parameter.slice(1, -1);
+    if (parameter.length < 2 || !['\'', '"', '`'].includes(quote) || parameter.at(-1) !== quote) {
+        return parameter;
     }
-    return parameter;
+    let backslashes = 0;
+    for (let index = parameter.length - 2; index >= 0 && parameter[index] === '\\'; index -= 1) {
+        backslashes += 1;
+    }
+    return backslashes % 2 === 0 ? QuoteUtils.removeQuotesAndUnescape(parameter) : parameter;
 }
 
 /**

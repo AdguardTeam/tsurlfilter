@@ -57,6 +57,14 @@ describe('case facts', () => {
         expect(fromCursor(cursor)).toEqual(fromAst(ast));
     });
 
+    it('decodes structural scriptlet parameters like the AST path', () => {
+        const input = "example.com##+js(set-constant, 'a\\'b', 'c  d')";
+        const astFacts = fromAst(parseAst(input));
+
+        expect(astFacts.args).toEqual(['set-constant', "a'b", 'c  d']);
+        expect(fromCursor(parseCursor(input))).toEqual(astFacts);
+    });
+
     it('maps planned options and dialect sets to the current API', () => {
         expect(mapCaseOptions({
             locations: true,
