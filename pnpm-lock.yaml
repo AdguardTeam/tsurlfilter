@@ -244,8 +244,8 @@ catalogs:
       specifier: ^5.7.3
       version: 5.8.3
     valibot:
-      specifier: ^1.1.0
-      version: 1.1.0
+      specifier: ^1.2.0
+      version: 1.6.0
     vitest:
       specifier: ^5.0.0
       version: 5.0.0
@@ -268,6 +268,7 @@ catalogs:
 
 overrides:
   '@adguard/agtree': workspace:^
+  '@adguard/scriptlets@3.0.1>@adguard/agtree': 5.0.1
   '@adguard/tsurlfilter@3>@adguard/agtree': ^3.2.3
 
 importers:
@@ -453,9 +454,6 @@ importers:
 
   packages/agtree:
     dependencies:
-      '@adguard/css-tokenizer':
-        specifier: workspace:^
-        version: link:../css-tokenizer
       camelcase-keys:
         specifier: ^7.0.2
         version: 7.0.2
@@ -481,6 +479,12 @@ importers:
         specifier: 'catalog:'
         version: 3.24.4
     devDependencies:
+      '@adguard/css-tokenizer':
+        specifier: workspace:^
+        version: link:../css-tokenizer
+      '@adguard/scriptlets':
+        specifier: 'catalog:'
+        version: 3.0.1
       '@rollup/plugin-commonjs':
         specifier: 'catalog:'
         version: 28.0.3(rollup@4.53.3)
@@ -539,8 +543,14 @@ importers:
         specifier: 'catalog:'
         version: 5.0.0
       agtree-v2:
-        specifier: npm:@adguard/agtree@^2.3.0
+        specifier: npm:@adguard/agtree@2.3.0
         version: '@adguard/agtree@2.3.0'
+      agtree-v4:
+        specifier: npm:@adguard/agtree@4.2.1
+        version: '@adguard/agtree@4.2.1'
+      comment-parser:
+        specifier: ^1.4.5
+        version: 1.4.11
       eslint:
         specifier: 'catalog:'
         version: 8.57.1
@@ -619,6 +629,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.8.3
+      valibot:
+        specifier: 'catalog:'
+        version: 1.6.0(typescript@5.8.3)
       vitest:
         specifier: 'catalog:'
         version: 5.0.0(@types/node@22.14.0)(@vitest/browser-playwright@5.0.0)(@vitest/coverage-v8@5.0.0)(@vitest/ui@5.0.0)(jsdom@25.0.1)(msw@2.10.3(@types/node@22.14.0)(typescript@5.8.3))(vite@7.2.7(@types/node@22.14.0)(terser@5.39.0)(tsx@4.19.3)(yaml@2.7.1))
@@ -756,7 +769,7 @@ importers:
         version: 2.3.1
       valibot:
         specifier: 'catalog:'
-        version: 1.1.0(typescript@5.8.3)
+        version: 1.6.0(typescript@5.8.3)
     devDependencies:
       '@adguard/eslint-plugin-logger-context':
         specifier: workspace:^
@@ -1694,6 +1707,9 @@ importers:
       tsurlfilter-v3:
         specifier: npm:@adguard/tsurlfilter@^3.3.3
         version: '@adguard/tsurlfilter@3.4.6(@adguard/re2-wasm@1.2.0)'
+      tsurlfilter-v6:
+        specifier: npm:@adguard/tsurlfilter@6.0.3
+        version: '@adguard/tsurlfilter@6.0.3'
       tsx:
         specifier: 'catalog:'
         version: 4.19.3
@@ -1934,11 +1950,23 @@ packages:
     resolution: {integrity: sha512-T838KvYtWu3K6whQ46YLaIXYA7PbszX9QRp4dvNfF8iWdp98tcKHxXWslBwUN1DkcBOqqj4rrkarLmcwT2iAbg==}
     engines: {node: '>=22'}
 
+  '@adguard/agtree@4.2.1':
+    resolution: {integrity: sha512-SYS+88MBs7FxUovsjcWxxWS366toEjkvb3QzURJFlzHtGXNn4Sbx444RfHrBD2ZqojrJ7fFyWnlXPHxGE9/cZA==}
+    engines: {node: '>=22'}
+
+  '@adguard/agtree@5.0.1':
+    resolution: {integrity: sha512-GxkOUX8JSZD6OZYqAgQYM1Kt1Czq0i1s/1zPDiRV6nz8GOgOpppZM8qrRSZQqktM2YX15+CDZhaAzqw3BrK0GQ==}
+    engines: {node: ^22.23.5 || ^24.22.1 || >=26.12.1}
+
   '@adguard/assistant@4.4.12':
     resolution: {integrity: sha512-a/WtbTtGWqqdTOHtz7Nq+swu78+2w6qeEssvvpjaQZddSkc6+uYCBJ3PIBQFfzNd7z8zX6q7nj5QeZT06oQI0w==}
 
   '@adguard/css-tokenizer@1.2.0':
     resolution: {integrity: sha512-cUj5j/AU5z/T4//5M6KnIJBpykAY4QbDsoiQ2DaWX/r2XkepMkTb8DhIbUHJD/QLGEyLeQLpi+nlxAgf4NTRRQ==}
+
+  '@adguard/css-tokenizer@2.0.0':
+    resolution: {integrity: sha512-iT8U3sHK3BiI6azwfizkoCvoNG7aUJv87KgaNxGpbOdCyu4M2eZi7tIPmGKe9LHtGiZk/a7x7cBJGzpFbUss5w==}
+    engines: {node: ^22.23.5 || ^24.22.1 || >=26.12.1}
 
   '@adguard/diff-builder@1.1.2':
     resolution: {integrity: sha512-ueNXW4UL6v6d9j+HzdUD9br3eCK48wewI6KprIiT84G8kCg/aqxGkUhbn/1KoY+rmQl19Hib4AXs6tLpXDUdmw==}
@@ -1968,6 +1996,10 @@ packages:
     resolution: {integrity: sha512-hvRWEWLi/VTg3MEvYCFabdT0oXWA6SSB2lQJ4khM8CC1dUgwv3klpGdin/y7PNchaNUOhgCQYKF1oRBAwQ5JhQ==}
     engines: {node: ^22.23.5 || ^24.22.1 || >=26.12.1}
 
+  '@adguard/scriptlets@2.5.1':
+    resolution: {integrity: sha512-008B4qm6mXU4mqHOl1HE/jfRa0D/LUX2Lx4k00G45csiBF/fnIGzVivPsT1Q+Uhp9C+zj5tKoekkL39W8HqjzA==}
+    engines: {pnpm: '>=10.33.4 <11'}
+
   '@adguard/scriptlets@2.6.0':
     resolution: {integrity: sha512-XPvhyooHC3MqQG7NZS/NZYHnneAFHGnmxo5KxK3ec1AJHHCrODZ4fjhFDqSC22aKyDTqJBQ0E0I2r2SSb+Vi2g==}
     engines: {pnpm: '>=10.33.4 <11'}
@@ -1985,6 +2017,10 @@ packages:
     hasBin: true
     peerDependencies:
       '@adguard/re2-wasm': 1.2.0
+
+  '@adguard/tsurlfilter@6.0.3':
+    resolution: {integrity: sha512-CXdpEtVFKuvphlSTuvyjrinmYiLC6oRdkvcPM4H0lojfmQm00E2slDdTUue6vd+LQ8HhBDEjZps8q2XL9ljqmg==}
+    engines: {node: '>=22'}
 
   '@asamuzakjp/css-color@3.2.0':
     resolution: {integrity: sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==}
@@ -4622,6 +4658,10 @@ packages:
 
   comment-parser@1.4.1:
     resolution: {integrity: sha512-buhp5kePrmda3vhc5B9t7pUQXAb2Tnd0qgpkIhPhkHXxJpiPJ11H0ZEU0oBpJ2QztSbzG/ZxMj/CHsYJqRHmyg==}
+    engines: {node: '>= 12.0.0'}
+
+  comment-parser@1.4.11:
+    resolution: {integrity: sha512-bZMt5Mw4GgsMmnOZ5mHsHzyexC5JgzDbyMk5P0/RMqVPbK9sL+qOQyTGO95xCWQ8VhUzCbTdKkgcgGuofaVjuw==}
     engines: {node: '>= 12.0.0'}
 
   common-ancestor-path@1.0.1:
@@ -9326,8 +9366,8 @@ packages:
   v8-compile-cache@2.4.0:
     resolution: {integrity: sha512-ocyWc3bAHBB/guyqJQVI5o4BZkPhznPYUG2ea80Gond/BgNWpap8TOmLSeeQG7bnh2KMISxskdADG59j7zruhw==}
 
-  valibot@1.1.0:
-    resolution: {integrity: sha512-Nk8lX30Qhu+9txPYTwM0cFlWLdPFsFr6LblzqIySfbZph9+BFsAHsNvHOymEviUepeIW6KFHzpX8TKhbptBXXw==}
+  valibot@1.6.0:
+    resolution: {integrity: sha512-r8Cpu38zehdfONp8KbtWDDAFR3S3sklmSm0hAn61yC5WUKJvMr4LTds+c3kQqkjw4bKliHlo29doqZk0mbiTXQ==}
     peerDependencies:
       typescript: '>=5'
     peerDependenciesMeta:
@@ -9769,9 +9809,35 @@ snapshots:
       xregexp: 5.1.2
       zod: 3.24.4
 
+  '@adguard/agtree@4.2.1':
+    dependencies:
+      '@adguard/css-tokenizer': 1.2.0
+      camelcase-keys: 7.0.2
+      clone-deep: 4.0.1
+      glob-to-regexp: 0.4.1
+      is-ip: 3.1.0
+      json5: 2.2.3
+      sprintf-js: 1.1.3
+      tldts: 5.7.112
+      zod: 3.24.4
+
+  '@adguard/agtree@5.0.1':
+    dependencies:
+      '@adguard/css-tokenizer': 2.0.0
+      camelcase-keys: 7.0.2
+      clone-deep: 4.0.1
+      glob-to-regexp: 0.4.1
+      is-ip: 3.1.0
+      json5: 2.2.3
+      sprintf-js: 1.1.3
+      tldts: 7.0.32
+      zod: 3.24.4
+
   '@adguard/assistant@4.4.12': {}
 
   '@adguard/css-tokenizer@1.2.0': {}
+
+  '@adguard/css-tokenizer@2.0.0': {}
 
   '@adguard/diff-builder@1.1.2':
     dependencies:
@@ -9796,6 +9862,12 @@ snapshots:
 
   '@adguard/re2-wasm@1.3.0': {}
 
+  '@adguard/scriptlets@2.5.1':
+    dependencies:
+      '@adguard/agtree': link:packages/agtree
+      '@types/trusted-types': 2.0.7
+      js-yaml: 3.14.1
+
   '@adguard/scriptlets@2.6.0':
     dependencies:
       '@adguard/agtree': link:packages/agtree
@@ -9804,7 +9876,7 @@ snapshots:
 
   '@adguard/scriptlets@3.0.1':
     dependencies:
-      '@adguard/agtree': link:packages/agtree
+      '@adguard/agtree': 5.0.1
       '@types/trusted-types': 2.0.7
       js-yaml: 3.14.1
 
@@ -9819,6 +9891,21 @@ snapshots:
       '@adguard/scriptlets': 2.6.0
       cidr-tools: 6.4.2
       commander: 12.1.0
+      is-cidr: 4.0.2
+      is-ip: 3.1.0
+      lru-cache: 11.1.0
+      punycode: 2.3.1
+      tldts: 5.7.112
+      zod: 3.24.4
+      zod-validation-error: 3.5.2(zod@3.24.4)
+
+  '@adguard/tsurlfilter@6.0.3':
+    dependencies:
+      '@adguard/agtree': link:packages/agtree
+      '@adguard/css-tokenizer': 1.2.0
+      '@adguard/logger': 2.0.0
+      '@adguard/scriptlets': 2.5.1
+      cidr-tools: 6.4.2
       is-cidr: 4.0.2
       is-ip: 3.1.0
       lru-cache: 11.1.0
@@ -12609,6 +12696,8 @@ snapshots:
   commander@8.3.0: {}
 
   comment-parser@1.4.1: {}
+
+  comment-parser@1.4.11: {}
 
   common-ancestor-path@1.0.1: {}
 
@@ -18269,7 +18358,7 @@ snapshots:
 
   v8-compile-cache@2.4.0: {}
 
-  valibot@1.1.0(typescript@5.8.3):
+  valibot@1.6.0(typescript@5.8.3):
     optionalDependencies:
       typescript: 5.8.3
 
