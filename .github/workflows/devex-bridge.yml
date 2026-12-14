@@ -29,8 +29,10 @@ name: DevEx bridge
 # unlabeled pull request starts no job on a runner — pack, publish and comment
 # are skipped through their `needs` gate, and the failure notifier does not
 # fire on skips. `labeled` is in the trigger types, so adding the label starts
-# a run without a push; every later push of a labeled PR publishes as before,
-# and removing the label stops publishing from the next run on.
+# a run without a push; a `labeled` event for any other label is a no-op, and
+# label-triggered runs queue behind an in-flight run instead of cancelling it
+# (see concurrency). Every later push of a labeled PR publishes as before, and
+# removing the label stops publishing from the next run on.
 #
 # Jobs (the "<=4" convention counts everything except notify-failure): changes
 # -> pack -> publish -> comment. AG-63601 collapsed the six-way pack and publish
@@ -67,18 +69,21 @@ name: DevEx bridge
 on:
   pull_request:
     # `labeled` lets adding the `dev-builds` label start a run without a push.
-    # A run started by any other label is a no-op: the `changes` gate finds no
-    # `dev-builds` label and every job is skipped.
+    # A run started by any other label is a no-op: the `changes` gate accepts a
+    # `labeled` event only for `dev-builds`.
     types: [opened, synchronize, reopened, labeled]
 
 # Each push re-evaluates the same PR; stale runs are cancelled. This also
 # serializes publishes so two runs of the same PR cannot interleave. A
-# label-triggered run joins the same group, so it cancels an in-flight bridge
-# run for the PR instead of racing it; the new run gets a new run number and
+# label-triggered run joins the same group but does not cancel an in-flight
+# run (see cancel-in-progress): it waits, then gets a new run number and
 # republishes the complete set.
 concurrency:
   group: devex-bridge-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # A `labeled` event can be any label, and its own run may be skipped by the
+  # gate, so it must never cancel a run that may be publishing. Pushes, opens
+  # and reopens still cancel stale runs.
+  cancel-in-progress: ${{ github.event.action != 'labeled' }}
 
 permissions:
   contents: read
@@ -105,8 +110,11 @@ env:
 jobs:
   changes:
     name: Detect affected packages
-    # Opt-in gate: without the `dev-builds` label nothing runs (see the header).
-    if: contains(github.event.pull_request.labels.*.name, 'dev-builds')
+    # Opt-in gate: without the `dev-builds` label nothing runs, and a `labeled`
+    # event runs only for the label itself (see the header).
+    if: >-
+      contains(github.event.pull_request.labels.*.name, 'dev-builds') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'dev-builds')
     runs-on: team-extensions
     timeout-minutes: 10
     outputs:
