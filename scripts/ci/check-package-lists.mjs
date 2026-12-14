@@ -311,7 +311,7 @@ if (!groupPredicate || !changesGate) {
     fail('devex-bridge.yml: could not read the concurrency group / changes gate folded scalars (format changed?)');
 }
 if (!/^\s*types:\s*\[[^\]]*\blabeled\b[^\]]*\]/m.test(bridgeWorkflowInstructions)) {
-    fail('devex-bridge.yml: pull_request types must include `labeled` — adding the dev-builds label must start a run without a push');
+    fail('devex-bridge.yml: pull_request types must include `labeled` — adding the dev-builds label must start a run without a push (format changed?)');
 }
 const gateFragments = [
     "github.event.pull_request.state == 'open'",
