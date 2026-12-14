@@ -58,6 +58,28 @@ describe('compliance runner support', () => {
         expect(expectationFor(testCase, DialectConfiguration.AdGuard).roundTrip).toBe('whitespace');
     });
 
+    it('resolves a facts override without retaining the base error', () => {
+        const { facts, ...baseWithoutFacts } = testCase;
+        const baseErrorCase = {
+            ...baseWithoutFacts,
+            error: { code: 'UnexpectedText', at: '+js' },
+            dialects: {
+                adguard: { facts },
+            },
+        } satisfies Case;
+
+        const resolved = expectationFor(baseErrorCase, DialectConfiguration.AdGuard);
+        expect(resolved.facts).toEqual(facts);
+        expect(resolved.error).toBeUndefined();
+    });
+
+    it('resolves an error override without retaining the base facts', () => {
+        const resolved = expectationFor(testCase, DialectConfiguration.AdGuard);
+
+        expect(resolved.error).toEqual({ code: 'DialectNotAccepted', at: '+js' });
+        expect(resolved.facts).toBeUndefined();
+    });
+
     it('emits it.fails with a remove-known diagnostic for known cases', () => {
         let registered = '';
         const testApi = (() => {

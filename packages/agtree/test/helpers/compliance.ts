@@ -86,9 +86,10 @@ export function expectationFor(
     const override = configuration === DialectConfiguration.Default
         ? undefined
         : testCase.dialects?.[configuration] as DialectExpectation | undefined;
+    const outcome = override ?? testCase;
     return {
-        facts: override?.facts ?? testCase.facts,
-        error: override?.error ?? testCase.error,
+        facts: outcome.facts,
+        error: outcome.error,
         loc: override?.loc ?? testCase.loc,
         roundTrip: override?.roundTrip ?? testCase.roundTrip,
         known: override?.known ?? testCase.known,
