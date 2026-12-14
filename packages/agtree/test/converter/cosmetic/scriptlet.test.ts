@@ -107,6 +107,12 @@ describe('Scriptlet conversion', () => {
 
     describe('uBO to ADG', () => {
         test.each([
+            // An unterminated quote stays raw instead of being quoted again.
+            {
+                actual: String.raw`lnk2.cc##+js(aeld, , '\')`,
+                expected: [String.raw`lnk2.cc#%#//scriptlet('ubo-aeld', '', '\')`],
+                shouldConvert: true,
+            },
             // an escape before the closing parenthesis is one escaped
             // character, not an escaped `)` (F-022)
             {

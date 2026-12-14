@@ -3,8 +3,8 @@
  */
 
 import { NodeType, type ParameterList } from '../nodes';
-import { EMPTY } from '../utils/constants';
-import { QuoteType } from '../utils/quotes';
+import { EMPTY, ESCAPE_CHARACTER } from '../utils/constants';
+import { QUOTE_SET, QuoteType } from '../utils/quotes';
 import { isNull, isUndefined } from '../utils/type-guards';
 
 /**
@@ -98,6 +98,36 @@ export function setScriptletName(scriptletNode: ParameterList, name: string): vo
 }
 
 /**
+ * Tests whether a raw parameter has a matching quote escaped by an odd number
+ * of backslashes. Such a parameter keeps its raw source during conversion.
+ *
+ * @param value Raw parameter value.
+ *
+ * @returns Whether the parameter has an escaped closing quote.
+ */
+function hasEscapedClosingQuote(value: string): boolean {
+    const quote = value[0];
+    if (!QUOTE_SET.has(quote)) {
+        return false;
+    }
+
+    let escaped = false;
+    for (let i = 1; i < value.length; i += 1) {
+        if (value[i] === quote) {
+            return escaped;
+        }
+
+        if (escaped) {
+            escaped = false;
+        } else if (value[i] === ESCAPE_CHARACTER) {
+            escaped = true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Set quote type of the scriptlet parameters.
  *
  * @param scriptletNode Scriptlet node to set quote type of.
@@ -117,6 +147,12 @@ export function setScriptletQuoteType(scriptletNode: ParameterList, quoteType: Q
                 quoteType,
             };
 
+            continue;
+        }
+
+        // A raw parameter with an escaped closing quote keeps its source text.
+        // Adding another pair of quotes would escape it again.
+        if (child.quoteType === QuoteType.None && hasEscapedClosingQuote(child.value)) {
             continue;
         }
 

@@ -298,6 +298,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A scriptlet argument ending with an escape before the closing parenthesis,
   e.g. `a.com##+js(acs, Math, '\\x)`, parses again; an argument whose quote is
   left unterminated keeps its raw text.
+- uBO→ADG conversion preserves a scriptlet parameter whose closing quote is
+  escaped, so `lnk2.cc##+js(aeld, , '\')` becomes
+  `lnk2.cc#%#//scriptlet('ubo-aeld', '', '\')`.
 - `RuleParserPipeline.parseRange` rejects a non-zero `dataOffset` for cosmetic
   rules instead of producing a rule with an empty selector and no domains.
 - A parameter list with more than 32 entries (`!#safari_cb_affinity(...)`,
