@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+
+import { type Case, defineCaseCatalog, defineCases } from '../../cases/_schema';
+
+const validCase = {
+    id: 'net-basic-001',
+    input: '||example.com^',
+    spec: ['NET-1'],
+    facts: {
+        kind: 'Network',
+        type: 'NetworkRule',
+        syntax: 'Common',
+        pattern: '||example.com^',
+    },
+} satisfies Case;
+
+const singletonGoldenKeys = new Set(['kind', 'type', 'syntax', 'pattern']);
+
+describe('case schema', () => {
+    it('applies the exact round-trip default', () => {
+        const cases = defineCases('network/basic', [validCase]);
+
+        expect(cases[0].roundTrip).toBe('exact');
+    });
+
+    it('requires exactly one of facts and error', () => {
+        const withoutResult = {
+            id: 'net-basic-001',
+            input: '||example.com^',
+            spec: ['NET-1'],
+        };
+        const withBoth = {
+            ...validCase,
+            error: { code: 'UnexpectedText', at: 'example' },
+        };
+
+        expect(() => defineCases('network/basic', [withoutResult as Case])).toThrow(/facts.*error|error.*facts/i);
+        expect(() => defineCases('network/basic', [withBoth as unknown as Case])).toThrow(/facts.*error|error.*facts/i);
+    });
+
+    it('rejects duplicate ids and inputs in one group', () => {
+        expect(() => defineCases('network/basic', [validCase, validCase])).toThrow(/duplicate id/i);
+        expect(() => defineCases('network/basic', [
+            validCase,
+            { ...validCase, id: 'net-basic-002' },
+        ])).toThrow(/duplicate input/i);
+    });
+
+    it('rejects duplicate ids and inputs across groups', () => {
+        const other = {
+            ...validCase,
+            id: 'cos-basic-001',
+        } satisfies Case;
+
+        expect(() => defineCaseCatalog({
+            'network/basic': [validCase],
+            'cosmetic/basic': [other],
+        })).toThrow(/duplicate input/i);
+    });
+
+    it('validates error substrings, location occurrences and Jira keys', () => {
+        expect(() => defineCases('errors/basic', [{
+            id: 'err-basic-001',
+            input: '||example.com^$',
+            spec: ['NET-1'],
+            error: { code: 'UnexpectedText', at: 'missing' },
+        }])).toThrow(/substring/i);
+        expect(() => defineCases('network/basic', [{
+            ...validCase,
+            loc: { pattern: ['example.com', 0] },
+        }])).toThrow(/occurrence/i);
+        expect(() => defineCases('network/basic', [{
+            ...validCase,
+            known: 'not-a-jira-key',
+        }])).toThrow(/Jira/i);
+    });
+
+    it('allows an empty spec only for a regression case', () => {
+        expect(() => defineCases('network/basic', [{
+            ...validCase,
+            spec: [],
+        }])).toThrow(/regression/i);
+        expect(defineCases('network/basic', [{
+            ...validCase,
+            spec: [],
+            refs: ['AG-63802'],
+        }])).toHaveLength(1);
+    });
+
+    it('checks spec references when a matrix is supplied', () => {
+        expect(() => defineCaseCatalog(
+            { 'network/basic': [validCase] },
+            { specIds: new Set(['NET-2']), goldenFactKeys: singletonGoldenKeys },
+        )).toThrow(/unknown spec/i);
+        expect(() => defineCaseCatalog(
+            { 'network/basic': [validCase] },
+            { specIds: new Set(['NET-1']), goldenFactKeys: singletonGoldenKeys },
+        )).not.toThrow();
+    });
+
+    it('requires two uses of a new fact key or a golden registration', () => {
+        const withBody = {
+            ...validCase,
+            facts: { ...validCase.facts, body: 'example' },
+        } satisfies Case;
+
+        expect(() => defineCaseCatalog(
+            { 'network/basic': [withBody] },
+            { goldenFactKeys: singletonGoldenKeys },
+        )).toThrow(/fact key.*body/i);
+        expect(() => defineCaseCatalog(
+            { 'network/basic': [withBody] },
+            { goldenFactKeys: new Set([...singletonGoldenKeys, 'body']) },
+        )).not.toThrow();
+    });
+});
