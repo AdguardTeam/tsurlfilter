@@ -63,19 +63,40 @@ pnpm --filter @adguard/agtree lint
 
 ### Running Tests
 
+Run these commands from `packages/agtree/`. They are deterministic and work
+offline. The default project contains no timing assertions.
+
+| Command | Purpose |
+| --- | --- |
+| `pnpm test` | Run all Vitest projects. |
+| `pnpm test:unit` | Run `test/unit` and `test/api`. |
+| `pnpm test:integration` | Run compliance, equivalence, converter, and validator tests. |
+| `pnpm test:e2e` | Run end-to-end parser tests. |
+| `pnpm test:regression` | Run cases marked `known`, `refs`, or `origin`. |
+| `pnpm test:coverage` | Run the default project with Istanbul coverage. |
+| `pnpm test:smoke` | Check ESM imports, exports, types, and build stripping. |
+
+The `serial` project runs retention and timing tests in one fork. It never
+runs under coverage. The `complexity` project is reserved for Stage C5.
+
+See [test/README.md](test/README.md) for the case format, projects, and triage
+steps.
+
+### Check Case Expectation Changes
+
+Run the guard on every PR that changes cases:
+
 ```bash
-# Run unit tests (no cache)
-pnpm --filter @adguard/agtree test
-
-# Run tests with V8 coverage
-pnpm --filter @adguard/agtree coverage
-
-# Run smoke tests (ESM import + exports validation)
-pnpm --filter @adguard/agtree test:smoke
+pnpm check:changelog-diff
 ```
 
-All commands can also be run from the `packages/agtree/` directory directly
-(e.g. `pnpm test`).
+The default base is `origin/release-wip/agtree-v6`. Use `--base <ref>` to
+select another base. `GITHUB_BASE_REF` also selects the base when `--base` is
+absent. The guard needs git history and is not part of `pnpm test`.
+
+Added cases are exempt. An existing expectation change needs a diff in
+`packages/agtree/CHANGELOG.md`. Internal test architecture changes need no
+changelog entry.
 
 ### Building for Production
 
