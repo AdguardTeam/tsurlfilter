@@ -73,6 +73,7 @@ const dialectExpectationSchema = z.object({
     error: errorSchema.optional(),
     loc: locationSchema.optional(),
     roundTrip: z.enum(['exact', 'whitespace', 'none']).optional(),
+    roundTripOutput: z.string().optional(),
     known: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
 }).strict().superRefine((value, context) => {
     if (Boolean(value.facts) === Boolean(value.error)) {
@@ -91,6 +92,7 @@ const caseSchema = z.object({
     error: errorSchema.optional(),
     loc: locationSchema.optional(),
     roundTrip: z.enum(['exact', 'whitespace', 'none']).default('exact'),
+    roundTripOutput: z.string().optional(),
     dialects: z.object({
         adguard: dialectExpectationSchema.optional(),
         ubo: dialectExpectationSchema.optional(),
@@ -115,6 +117,24 @@ const caseSchema = z.object({
             code: z.ZodIssueCode.custom,
             message: 'An empty spec is allowed only for a regression case',
         });
+    }
+    if (value.roundTrip === 'whitespace' && value.roundTripOutput === undefined) {
+        context.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Whitespace round trips require an exact roundTripOutput',
+            path: ['roundTripOutput'],
+        });
+    }
+    for (const [dialect, expectation] of Object.entries(value.dialects ?? {})) {
+        const roundTrip = expectation?.roundTrip ?? value.roundTrip;
+        const roundTripOutput = expectation?.roundTripOutput ?? value.roundTripOutput;
+        if (roundTrip === 'whitespace' && roundTripOutput === undefined) {
+            context.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Whitespace round trips require an exact roundTripOutput',
+                path: ['dialects', dialect, 'roundTripOutput'],
+            });
+        }
     }
     if (value.error && !value.input.includes(value.error.at)) {
         context.addIssue({
@@ -155,6 +175,7 @@ interface CaseBase {
     spec: string[];
     loc?: Record<string, [string, number]>;
     roundTrip?: 'exact' | 'whitespace' | 'none';
+    roundTripOutput?: string;
     dialects?: Partial<Record<Exclude<DialectConfiguration, DialectConfiguration.Default>, DialectExpectation>>;
     known?: string;
     options?: CaseOptions;
@@ -168,6 +189,7 @@ interface CaseBase {
 export type DialectExpectation = {
     loc?: Record<string, [string, number]>;
     roundTrip?: 'exact' | 'whitespace' | 'none';
+    roundTripOutput?: string;
     known?: string;
 } & ({ facts: Facts; error?: never } | { facts?: never; error: ErrorExpectation });
 

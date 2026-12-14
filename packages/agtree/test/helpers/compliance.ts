@@ -28,6 +28,7 @@ export interface ResolvedExpectation {
     error?: DefinedCase['error'];
     loc?: DefinedCase['loc'];
     roundTrip: DefinedCase['roundTrip'];
+    roundTripOutput?: DefinedCase['roundTripOutput'];
     known?: string;
 }
 
@@ -92,6 +93,7 @@ export function expectationFor(
         error: outcome.error,
         loc: override?.loc ?? testCase.loc,
         roundTrip: override?.roundTrip ?? testCase.roundTrip,
+        roundTripOutput: override?.roundTripOutput ?? testCase.roundTripOutput,
         known: override?.known ?? testCase.known,
     };
 }

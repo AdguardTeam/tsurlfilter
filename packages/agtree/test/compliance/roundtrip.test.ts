@@ -5,17 +5,6 @@ import { ComplianceLayer } from '../cases/_schema';
 import { caseConfigurations, registerComplianceTest } from '../helpers/compliance';
 import { generateRule, parseAst } from '../helpers/parse';
 
-/**
- * Normalizes insignificant whitespace for whitespace round trips.
- *
- * @param input Text to normalize.
- *
- * @returns Normalized text.
- */
-function normalizeWhitespace(input: string): string {
-    return input.replace(/\s+/g, ' ').trim();
-}
-
 describe('round-trip compliance', () => {
     for (const testCase of allCases) {
         for (const configuration of caseConfigurations()) {
@@ -37,7 +26,7 @@ describe('round-trip compliance', () => {
                     if (context.expected.roundTrip === 'exact') {
                         expect(generated).toBe(testCase.input);
                     } else if (context.expected.roundTrip === 'whitespace') {
-                        expect(normalizeWhitespace(generated)).toBe(normalizeWhitespace(testCase.input));
+                        expect(generated).toBe(context.expected.roundTripOutput);
                     } else {
                         expect(generated).toBeTypeOf('string');
                     }

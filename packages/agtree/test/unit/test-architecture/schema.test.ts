@@ -99,6 +99,18 @@ describe('case schema', () => {
         });
     });
 
+    it('requires an exact expected output for whitespace round trips', () => {
+        expect(() => defineCases('network/basic', [{
+            ...validCase,
+            roundTrip: 'whitespace',
+        }])).toThrow(/roundTripOutput/);
+        expect(defineCases('network/basic', [{
+            ...validCase,
+            roundTrip: 'whitespace',
+            roundTripOutput: validCase.input,
+        }])).toHaveLength(1);
+    });
+
     it('allows an empty spec only for a regression case', () => {
         expect(() => defineCases('network/basic', [{
             ...validCase,

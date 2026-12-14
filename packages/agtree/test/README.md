@@ -54,6 +54,7 @@ const cases = [{
     },
     loc: { 'args[2]': ['1', -1] },
     roundTrip: 'whitespace',
+    roundTripOutput: 'example.com##+js(set-constant, a, 1)',
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '+js' },
@@ -76,6 +77,9 @@ Fields have these rules:
 - `loc` contains `[substring, occurrence]`. Positive occurrences start at one.
   Negative occurrences count from the end. Numeric offsets are forbidden.
 - `roundTrip` is `exact`, `whitespace`, or `none`. The default is `exact`.
+- `roundTripOutput` is the exact generated text expected for a `whitespace`
+  round trip. It encodes permitted separator changes without normalizing
+  quoted arguments, regular expressions, metadata, or other literal contents.
 - `dialects` contains only configurations with different expectations. Other
   configurations inherit the base expectation.
 - `known` contains the Jira key of the fixing issue. It is allowed on a case or
@@ -112,7 +116,7 @@ Every case runs under seven configurations:
 | `ast.test.ts` | Facts or coded errors through the AST API. |
 | `cursor.test.ts` | Facts or errors through the structural-reader adapter. |
 | `list.test.ts` | A rule alone and between two list items. |
-| `roundtrip.test.ts` | Exact, whitespace, or skipped generation. |
+| `roundtrip.test.ts` | Exact input or explicit whitespace output, or skipped generation. |
 | `dialects.test.ts` | Dialect-specific expectations. |
 | `locations.test.ts` | Root ranges, fact ranges, and unlocated equivalence. |
 

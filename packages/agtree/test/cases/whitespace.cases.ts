@@ -12,6 +12,7 @@ const cases = [{
         pattern: '||example.com^',
     },
     roundTrip: 'whitespace',
+    roundTripOutput: '||example.com^',
 }] satisfies Case[];
 
 export default defineCases('whitespace', cases);

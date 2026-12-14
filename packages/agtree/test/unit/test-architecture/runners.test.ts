@@ -21,6 +21,7 @@ const testCase = {
         args: ['set-constant', 'a', '1'],
     },
     roundTrip: 'whitespace',
+    roundTripOutput: 'example.com##+js(set-constant, a, 1)',
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '+js' },
@@ -56,6 +57,9 @@ describe('compliance runner support', () => {
             known: 'AG-63806',
         });
         expect(expectationFor(testCase, DialectConfiguration.AdGuard).roundTrip).toBe('whitespace');
+        expect(expectationFor(testCase, DialectConfiguration.AdGuard).roundTripOutput).toBe(
+            testCase.roundTripOutput,
+        );
     });
 
     it('resolves a facts override without retaining the base error', () => {
