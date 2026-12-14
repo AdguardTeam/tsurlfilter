@@ -47,6 +47,7 @@ import {
     SINGLE_QUOTE,
     SLASH,
 } from '../../utils/constants';
+import { isExtendedCssPseudoClass } from '../../utils/extended-css-pseudo-classes';
 import { RegExpUtils } from '../../utils/regexp';
 import { SPECIAL_PSEUDO_CLASS_NAMES } from '../../utils/special-pseudo-classes';
 import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
@@ -85,6 +86,7 @@ const AdgAttributeSelectors = {
  */
 const AdgPseudoClasses = {
     Contains: 'contains',
+    Xpath: 'xpath',
 } as const;
 
 /**
@@ -110,6 +112,16 @@ const SUPPORTED_ADG_ATTRIBUTE_SELECTORS = new Set<string>([
  */
 const SUPPORTED_ADG_PSEUDO_CLASSES = new Set<string>([
     AdgPseudoClasses.Contains,
+]);
+
+/**
+ * Extended CSS pseudo-classes that HTML filtering rules can contain.
+ * Element-hiding-only pseudo-classes must not pass through HTML conversion.
+ */
+const SUPPORTED_HTML_FILTERING_EXTENDED_CSS_PSEUDO_CLASSES = new Set<string>([
+    ...SPECIAL_PSEUDO_CLASS_NAMES,
+    UboPseudoClasses.MinTextLength,
+    AdgPseudoClasses.Xpath,
 ]);
 
 /**
@@ -1311,10 +1323,19 @@ export class HtmlRuleConverter extends RuleConverterBase {
                     }
 
                     case 'PseudoClassSelector': {
+                        const pseudoClassName = selector.name.value;
+                        if (isExtendedCssPseudoClass(pseudoClassName, 0, pseudoClassName.length)
+                            && !SUPPORTED_HTML_FILTERING_EXTENDED_CSS_PSEUDO_CLASSES.has(pseudoClassName)) {
+                            throw new RuleConversionError(sprintf(
+                                ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_NOT_SUPPORTED,
+                                pseudoClassName,
+                            ));
+                        }
+
                         // Not a special pseudo-class selector - clone as-is after the switch
                         if (
-                            !SUPPORTED_ADG_PSEUDO_CLASSES.has(selector.name.value)
-                            && !SUPPORTED_UBO_PSEUDO_CLASSES.has(selector.name.value)
+                            !SUPPORTED_ADG_PSEUDO_CLASSES.has(pseudoClassName)
+                            && !SUPPORTED_UBO_PSEUDO_CLASSES.has(pseudoClassName)
                         ) {
                             break;
                         }

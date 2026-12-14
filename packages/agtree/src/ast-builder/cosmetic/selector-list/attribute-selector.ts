@@ -28,7 +28,8 @@ import {
     CHILD_FIELD_SOURCE_START,
     NO_VALUE,
 } from '../../../parser/css/selector-list/constants';
-import { DOUBLE_QUOTE } from '../../../utils/constants';
+import { DOUBLE_QUOTE, SINGLE_QUOTE } from '../../../utils/constants';
+import { QuoteType } from '../../../utils/quotes';
 import { ValueAstBuilder } from '../../misc/value';
 
 /**
@@ -116,6 +117,10 @@ export function buildAttributeSelector(
         operator,
         value,
     };
+
+    if (source[valueStart - 1] === SINGLE_QUOTE) {
+        node.quoteType = QuoteType.Single;
+    }
 
     if (flagStart !== NO_VALUE) {
         const flagEnd = data[base + CHILD_FIELD_7];

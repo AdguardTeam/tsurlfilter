@@ -1576,6 +1576,11 @@ export interface AttributeSelectorWithValue extends Node {
     value: Value;
 
     /**
+     * Quote style used in the source. Defaults to double quotes during generation.
+     */
+    quoteType?: QuoteType;
+
+    /**
      * Optional flag of the attribute selector.
      */
     flag?: Value<AttributeSelectorFlagValue>;

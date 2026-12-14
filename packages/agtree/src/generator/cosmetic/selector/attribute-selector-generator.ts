@@ -4,9 +4,10 @@ import {
     DOUBLE_QUOTE,
     EMPTY,
     OPEN_SQUARE_BRACKET,
+    SINGLE_QUOTE,
     SPACE,
 } from '../../../utils/constants';
-import { QuoteUtils } from '../../../utils/quotes';
+import { QuoteType, QuoteUtils } from '../../../utils/quotes';
 import { BaseGenerator } from '../../base-generator';
 import { ValueGenerator } from '../../misc/value-generator';
 
@@ -36,9 +37,10 @@ export class AttributeSelectorGenerator extends BaseGenerator {
             // quoted again. `QuoteUtils.setStringQuoteType()` cannot be used
             // here: it keeps a value that starts and ends with a double quote
             // as an already quoted one, which loses those literal quotes.
-            const quotedValue = DOUBLE_QUOTE
-                + QuoteUtils.escapeUnescapedOccurrences(generatedValue, DOUBLE_QUOTE)
-                + DOUBLE_QUOTE;
+            const quote = node.quoteType === QuoteType.Single ? SINGLE_QUOTE : DOUBLE_QUOTE;
+            const quotedValue = quote
+                + QuoteUtils.escapeUnescapedOccurrences(generatedValue, quote)
+                + quote;
             result.push(quotedValue);
 
             if (node.flag) {

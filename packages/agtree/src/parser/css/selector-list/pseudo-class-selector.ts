@@ -18,6 +18,7 @@ import { isExtendedCssPseudoClass } from '../../../utils/extended-css-pseudo-cla
 import { SPECIAL_PSEUDO_CLASS_NAMES } from '../../../utils/special-pseudo-classes';
 import type { ParserContext } from '../../context';
 import { regionEquals, tokenStart } from '../../context';
+import { findExtendedCssCloseParenOffset, findNestedExtCssCloseParenOffset } from '../extended-css-argument';
 import { findXPathCloseParenOffset } from '../xpath-argument';
 
 import {
@@ -234,29 +235,36 @@ export function handlePseudoClassSelector(
                 i = endTi;
             }
         } else if (mode === ExtCssMode.Generic) {
-            // Generic extended CSS mode: balance parens only.
-            // Quotes are just regular tokens — no CSS string interpretation.
-            // Escaped tokens (\( \)) are already NOT OpenParen/CloseParen,
-            // so they naturally don't affect depth.
-            while (i < endTi && depth > 0) {
-                const tt = types[i];
-                if (tt === TokenType.OpenParen) {
-                    depth += 1;
-                    i += 1;
-                } else if (tt === TokenType.CloseParen) {
-                    depth -= 1;
-                    if (depth === 0) {
-                        break;
-                    }
-                    i += 1;
-                } else {
-                    i += 1;
+            // Extended CSS arguments need raw-source scanning: a parenthesis
+            // inside a complete regexp or quoted value is plain text.
+            const argStartOffset = ends[openParenTi];
+            const argEndOffset = endTi < ctx.tokenCount
+                ? tokenStart(ctx, endTi)
+                : ends[endTi - 1];
+            const closeOffset = findExtendedCssCloseParenOffset(ctx, argStartOffset, argEndOffset);
+
+            let closeParenTi = -1;
+            for (let j = argContentStartTi; j < endTi; j += 1) {
+                if (tokenStart(ctx, j) === closeOffset) {
+                    closeParenTi = j;
+                    break;
                 }
+            }
+
+            if (closeParenTi >= 0) {
+                i = closeParenTi;
+                depth = 0;
+            } else {
+                i = endTi;
             }
         } else {
             // Standard CSS mode: balance parens with CSS string skipping.
-            // cssStringLength correctly handles quoted content so that ')'
-            // inside a string doesn't close the pseudo-class.
+            // A nested Extended CSS function needs the raw argument scanner,
+            // because its quotes and regexp literals are not CSS strings.
+            const argEndOffset = endTi < ctx.tokenCount
+                ? tokenStart(ctx, endTi)
+                : ends[endTi - 1];
+
             while (i < endTi && depth > 0) {
                 const tt = types[i];
 
@@ -265,8 +273,31 @@ export function handlePseudoClassSelector(
                     const strLen = cssStringLength(types, i, endTi);
                     i += strLen > 0 ? strLen : 1;
                 } else if (tt === TokenType.OpenParen) {
-                    depth += 1;
-                    i += 1;
+                    const nestedCloseOffset = findNestedExtCssCloseParenOffset(
+                        ctx,
+                        tokenStart(ctx, i),
+                        argEndOffset,
+                    );
+
+                    if (nestedCloseOffset === null) {
+                        depth += 1;
+                        i += 1;
+                        continue;
+                    }
+
+                    let nestedCloseParenTi = -1;
+                    for (let j = i + 1; j < endTi; j += 1) {
+                        if (tokenStart(ctx, j) === nestedCloseOffset) {
+                            nestedCloseParenTi = j;
+                            break;
+                        }
+                    }
+
+                    if (nestedCloseParenTi < 0) {
+                        i = endTi;
+                    } else {
+                        i = nestedCloseParenTi + 1;
+                    }
                 } else if (tt === TokenType.CloseParen) {
                     depth -= 1;
                     if (depth === 0) {

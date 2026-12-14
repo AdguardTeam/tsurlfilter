@@ -19,6 +19,24 @@ describe('Redirects Compatibility Table', () => {
         expect(redirectsCompatibilityTable.has('nonexistent')).toBeFalsy();
     });
 
+    it.each([
+        'optimizely',
+        'vwo',
+        'adobe-target',
+        'adobe-analytics',
+        'adobe-visitor',
+        'adobe-tags',
+        'chartbeat',
+        'cxense',
+        'jad',
+        'kameleoon',
+        'piano-analytics',
+        'sensors-analytics',
+        'wurfl',
+    ])('supports the %s redirect on AdGuard platforms', (name) => {
+        expect(redirectsCompatibilityTable.exists(name, Platform.AdgAny)).toBe(true);
+    });
+
     it('redirectsCompatibilityTable.supports', () => {
         expect(redirectsCompatibilityTable.supports('noopjs', Platform.AdgExtChrome)).toBeTruthy();
         expect(redirectsCompatibilityTable.supports('nonexistent', Platform.AbpExtChrome)).toBeFalsy();

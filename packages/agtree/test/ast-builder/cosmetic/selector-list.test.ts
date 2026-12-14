@@ -7,6 +7,7 @@ import {
 
 import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
 import { type SelectorList } from '../../../src/nodes';
+import { QuoteType } from '../../../src/utils/quotes';
 import { NodeExpectContext, type NodeExpectFn } from '../../helpers/node-utils';
 import { parseSelectorList } from '../../helpers/parse-helpers';
 
@@ -324,6 +325,7 @@ describe('SelectorListAstBuilder (parser-new)', () => {
                         type: 'ComplexSelector',
                         children: [{
                             type: 'AttributeSelector',
+                            quoteType: QuoteType.Single,
                             name: {
                                 type: 'Value',
                                 value: 'attr',
@@ -467,6 +469,7 @@ describe('SelectorListAstBuilder (parser-new)', () => {
                         type: 'ComplexSelector',
                         children: [{
                             type: 'AttributeSelector',
+                            quoteType: QuoteType.Single,
                             name: {
                                 type: 'Value',
                                 value: 'attr',
@@ -1799,6 +1802,7 @@ describe('SelectorListAstBuilder (parser-new)', () => {
                         type: 'ComplexSelector',
                         children: [{
                             type: 'AttributeSelector',
+                            quoteType: QuoteType.Single,
                             name: {
                                 type: 'Value',
                                 value: 'attr',
@@ -1863,6 +1867,7 @@ describe('SelectorListAstBuilder (parser-new)', () => {
                         type: 'ComplexSelector',
                         children: [{
                             type: 'AttributeSelector',
+                            quoteType: QuoteType.Single,
                             name: {
                                 type: 'Value',
                                 value: 'attr',
