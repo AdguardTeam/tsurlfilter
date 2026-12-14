@@ -7,7 +7,7 @@ import fixtures from './facts.json';
 import { goldenInputs } from './inputs';
 
 describe('literal fact goldens', () => {
-    for (const input of goldenInputs.filter((entry) => !entry.kind || entry.kind === 'rule')) {
+    for (const input of goldenInputs.filter((entry) => (entry.kind ?? 'rule') === 'rule')) {
         it(`[${input.id}] AST and cursor facts`, () => {
             const expected = fixtures.find((fixture) => fixture.id === input.id);
             expect(expected, `Missing fact fixture ${input.id}`).toBeDefined();

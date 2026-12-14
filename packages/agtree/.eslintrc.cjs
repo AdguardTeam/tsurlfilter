@@ -315,4 +315,18 @@ module.exports = {
         N_PLUGIN_RULES,
         BOUNDARIES_PLUGIN_RULES,
     ),
+    overrides: [
+        {
+            files: ['src/**/*.ts'],
+            excludedFiles: ['src/testing/**/*.ts'],
+            rules: {
+                'no-restricted-imports': ['error', {
+                    patterns: [{
+                        group: ['**/testing', '**/testing/**'],
+                        message: 'Production code must not import the test-only access entry.',
+                    }],
+                }],
+            },
+        },
+    ],
 };
