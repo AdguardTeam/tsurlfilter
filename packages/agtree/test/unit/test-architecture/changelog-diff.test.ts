@@ -1,3 +1,14 @@
+import { spawnSync } from 'node:child_process';
+import {
+    mkdirSync,
+    mkdtempSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import { compareCaseSources, formatChangelogFailure, resolveBase } from '../../../scripts/check-changelog-diff';
@@ -11,6 +22,92 @@ const baseSource = `
     }] satisfies Case[];
     export default defineCases('network/basic', cases);
 `;
+
+const tsxBinary = fileURLToPath(new URL('../../../node_modules/.bin/tsx', import.meta.url));
+const guardScript = fileURLToPath(new URL('../../../scripts/check-changelog-diff.ts', import.meta.url));
+
+/**
+ * Runs git in a temporary repository.
+ *
+ * @param cwd Repository directory.
+ * @param args Git arguments.
+ */
+function fixtureGit(cwd: string, args: string[]): void {
+    const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+}
+
+/**
+ * Returns a literal case file for the move fixture.
+ *
+ * @param cases Case ids and expected network patterns.
+ *
+ * @returns Case file source.
+ */
+function moveCasesSource(cases: readonly (readonly [string, string])[]): string {
+    const literals = cases.map(([id, pattern]) => `{
+    id: '${id}',
+    input: '||example.com^',
+    spec: ['NET-1'],
+    facts: { kind: 'Network', type: 'NetworkRule', syntax: 'Common', pattern: '${pattern}' },
+}`).join(',\n');
+    return `const cases = [${literals}] satisfies Case[];
+export default defineCases('network/basic', cases);
+`;
+}
+
+/**
+ * Writes a fixture file and creates its parent directory.
+ *
+ * @param cwd Repository directory.
+ * @param relativePath Repository-relative file path.
+ * @param source File contents.
+ */
+function writeFixture(cwd: string, relativePath: string, source: string): void {
+    const file = path.join(cwd, relativePath);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, source);
+}
+
+/**
+ * Creates a repository with one case in each of two files.
+ *
+ * @returns Repository directory.
+ */
+function createMoveRepository(): string {
+    const cwd = mkdtempSync(path.join(tmpdir(), 'agtree-case-move-'));
+    fixtureGit(cwd, ['init', '--quiet']);
+    fixtureGit(cwd, ['config', 'user.email', 'agtree@example.com']);
+    fixtureGit(cwd, ['config', 'user.name', 'AGTree Test']);
+    writeFixture(
+        cwd,
+        'packages/agtree/test/cases/network/first.cases.ts',
+        moveCasesSource([['net-basic-001', '||example.com^']]),
+    );
+    writeFixture(
+        cwd,
+        'packages/agtree/test/cases/network/second.cases.ts',
+        moveCasesSource([['net-other-001', '||example.org^']]),
+    );
+    writeFixture(cwd, 'packages/agtree/CHANGELOG.md', '# Changelog\n');
+    fixtureGit(cwd, ['add', '.']);
+    fixtureGit(cwd, ['commit', '--quiet', '-m', 'base']);
+    return cwd;
+}
+
+/**
+ * Runs the real guard against the latest fixture commit.
+ *
+ * @param cwd Repository directory.
+ *
+ * @returns Guard process result.
+ */
+function runMoveGuard(cwd: string): ReturnType<typeof spawnSync> {
+    return spawnSync(tsxBinary, [guardScript, '--base', 'HEAD~1'], {
+        cwd,
+        encoding: 'utf8',
+    });
+}
 
 describe('changelog diff guard', () => {
     it('exempts added cases', () => {
@@ -56,5 +153,54 @@ describe('changelog diff guard', () => {
         expect(formatChangelogFailure(['net-basic-001', 'cos-basic-002'])).toMatch(
             /net-basic-001[\s\S]*cos-basic-002[\s\S]*packages\/agtree\/CHANGELOG.md/,
         );
+    });
+
+    it('accepts an unchanged case moved between tracked files', () => {
+        const cwd = createMoveRepository();
+        try {
+            const first = 'packages/agtree/test/cases/network/first.cases.ts';
+            const second = 'packages/agtree/test/cases/network/second.cases.ts';
+            writeFixture(cwd, first, [
+                'const cases = [] satisfies Case[];',
+                "export default defineCases('network/first', cases);",
+                '',
+            ].join('\n'));
+            writeFixture(cwd, second, moveCasesSource([
+                ['net-other-001', '||example.org^'],
+                ['net-basic-001', '||example.com^'],
+            ]));
+            fixtureGit(cwd, ['add', '.']);
+            fixtureGit(cwd, ['commit', '--quiet', '-m', 'move case']);
+
+            const result = runMoveGuard(cwd);
+            expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
+        } finally {
+            rmSync(cwd, { recursive: true, force: true });
+        }
+    });
+
+    it('rejects an expectation changed while moving a case', () => {
+        const cwd = createMoveRepository();
+        try {
+            const first = 'packages/agtree/test/cases/network/first.cases.ts';
+            const second = 'packages/agtree/test/cases/network/second.cases.ts';
+            writeFixture(cwd, first, [
+                'const cases = [] satisfies Case[];',
+                "export default defineCases('network/first', cases);",
+                '',
+            ].join('\n'));
+            writeFixture(cwd, second, moveCasesSource([
+                ['net-other-001', '||example.org^'],
+                ['net-basic-001', 'changed'],
+            ]));
+            fixtureGit(cwd, ['add', '.']);
+            fixtureGit(cwd, ['commit', '--quiet', '-m', 'change moved case']);
+
+            const result = runMoveGuard(cwd);
+            expect(result.status).toBe(1);
+            expect(`${result.stdout}${result.stderr}`).toContain('net-basic-001');
+        } finally {
+            rmSync(cwd, { recursive: true, force: true });
+        }
     });
 });

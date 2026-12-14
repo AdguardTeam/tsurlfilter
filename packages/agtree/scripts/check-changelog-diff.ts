@@ -160,6 +160,26 @@ function parseCases(source: string): ParsedCase[] {
 }
 
 /**
+ * Compares existing case expectations across file boundaries. Added cases are exempt.
+ *
+ * @param baseCases Cases at the merge base.
+ * @param currentCases Cases at HEAD.
+ *
+ * @returns Changed or removed case ids.
+ */
+function compareParsedCases(baseCases: readonly ParsedCase[], currentCases: readonly ParsedCase[]): string[] {
+    const current = new Map(currentCases.map((testCase) => [testCase.id, testCase]));
+    const changed: string[] = [];
+    for (const baseCase of baseCases) {
+        const currentCase = current.get(baseCase.id);
+        if (!currentCase || JSON.stringify(baseCase.expectation) !== JSON.stringify(currentCase.expectation)) {
+            changed.push(baseCase.id);
+        }
+    }
+    return changed;
+}
+
+/**
  * Compares existing case expectations. Added cases are exempt.
  *
  * @param baseSource Case file at the merge base.
@@ -168,15 +188,7 @@ function parseCases(source: string): ParsedCase[] {
  * @returns Changed or removed case ids.
  */
 export function compareCaseSources(baseSource: string, currentSource: string): string[] {
-    const current = new Map(parseCases(currentSource).map((testCase) => [testCase.id, testCase]));
-    const changed: string[] = [];
-    for (const baseCase of parseCases(baseSource)) {
-        const currentCase = current.get(baseCase.id);
-        if (!currentCase || JSON.stringify(baseCase.expectation) !== JSON.stringify(currentCase.expectation)) {
-            changed.push(baseCase.id);
-        }
-    }
-    return changed;
+    return compareParsedCases(parseCases(baseSource), parseCases(currentSource));
 }
 
 /**
@@ -270,22 +282,23 @@ function changedExpectations(cwd: string, mergeBase: string): string[] {
         '--',
         'packages/agtree/test/cases',
     ]);
-    const changed: string[] = [];
+    const baseCases: ParsedCase[] = [];
+    const currentCases: ParsedCase[] = [];
     for (const line of output.split('\n').filter(Boolean)) {
         const [status, oldPath, newPath] = line.split('\t');
         if (!oldPath.endsWith('.cases.ts') && !newPath?.endsWith('.cases.ts')) {
             continue;
         }
-        if (status === 'A') {
-            continue;
-        }
-        const baseSource = git(cwd, ['show', `${mergeBase}:${oldPath}`]);
+        const baseSource = status === 'A'
+            ? 'const cases = [] satisfies Case[];'
+            : git(cwd, ['show', `${mergeBase}:${oldPath}`]);
         const currentSource = status === 'D'
             ? 'const cases = [] satisfies Case[];'
             : git(cwd, ['show', `HEAD:${newPath ?? oldPath}`]);
-        changed.push(...compareCaseSources(baseSource, currentSource));
+        baseCases.push(...parseCases(baseSource));
+        currentCases.push(...parseCases(currentSource));
     }
-    return changed;
+    return compareParsedCases(baseCases, currentCases);
 }
 
 /**
