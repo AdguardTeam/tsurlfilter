@@ -302,6 +302,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   requests on the allowlisted page (via [@adguard/tsurlfilter]). A
   `$removeheader` rule with `$important` still applies.
 
+- The context of a completed document or subframe request is now removed even
+  when the frame has no cosmetic result. In MV3, the context of a request that
+  failed for a reason other than blocking, e.g. `net::ERR_ABORTED`, is now
+  removed too.
+- In MV3, the filtering log no longer shows the open page's script rules for a
+  page that Chrome prefetched.
+
 ### Security
 
 ## [8.0.1] - 2026-12-11
