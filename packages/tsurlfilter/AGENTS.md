@@ -9,7 +9,8 @@ tables.
 
 ## Technical Context
 
-- **Language/Version**: TypeScript (ESM-only primary output), Node.js ≥ 22
+- **Language/Version**: TypeScript (ESM-only primary output), Node.js (see the
+  root `engines.node`)
 - **Primary Dependencies**: `@adguard/agtree` (rule parsing),
   `@adguard/css-tokenizer` (CSS parsing), `@adguard/logger` (logging),
   `@adguard/scriptlets` (scriptlet injection), `zod` (schema validation),
@@ -100,8 +101,8 @@ You MUST follow the following rules for EVERY task that you perform:
 ### I. Architecture
 
 1. **Multiple export paths.** The package exposes subpath exports for
-   `request-type`, `network-rule-options`, and `simple-regex`. New public API
-   MUST be exported through the appropriate barrel file.
+   `request-type`, `network-rule-options`, `simple-regex`, and `scanner-type`.
+   New public API MUST be exported through the appropriate barrel file.
 
    **Rationale**: Allows consumers to import specific functionality without
    pulling in the entire engine.

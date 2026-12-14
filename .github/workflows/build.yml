@@ -159,12 +159,16 @@ jobs:
           bash -n scripts/ci/check-npm-version.sh
           bash -n tests/verify-tarball.test.sh
           bash -n tests/check-pr-open.test.sh
+          bash -n tests/check-dependency-floors.test.sh
           bash -n tests/check-npm-version.test.sh
           node --check scripts/ci/check-pr-open.mjs
           node --check .github/actions/finalize-changelog/finalize-changelog.mjs
           node --check scripts/inject-package-versions.mjs
           node --check scripts/ci/compute-affected-packages.mjs
           node --check scripts/ci/check-package-lists.mjs
+          node --check scripts/ci/check-dependency-floors.mjs
+          node --check scripts/ci/check-dependency-floor-entry.mjs
+          node --check scripts/ci/dependency-floors-lib.mjs
           node --check scripts/ci/std-errors.mjs
 
       - name: Check package list drift
@@ -178,6 +182,9 @@ jobs:
 
       - name: Run check-pr-open regression tests
         run: bash tests/check-pr-open.test.sh
+
+      - name: Run check-dependency-floors regression tests
+        run: bash tests/check-dependency-floors.test.sh
 
       - name: Run check-npm-version regression tests
         run: bash tests/check-npm-version.test.sh

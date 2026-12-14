@@ -28,7 +28,15 @@ export const ERROR_MESSAGES = {
     EMPTY_PARAMETER: `Empty parameter for '${UBO_RESPONSEHEADER_FN}' function`,
     EXPECTED_END_OF_RULE: "Expected end of rule, but got '%s'",
     MULTIPLE_DOMAINS_NOT_SUPPORTED: 'Multiple domains are not supported yet',
+    MODIFIERS_NOT_SUPPORTED: 'Rules with an AdGuard `[$...]` modifier list are not supported',
 };
+
+/**
+ * Module-shared pipeline for re-parsing raw HTML filtering bodies. Reused so
+ * converting a filter list does not allocate a tokenizer and parser context
+ * per candidate rule.
+ */
+const sharedRuleParser = new RuleParserPipeline();
 
 /**
  * Converter for request header removal rules.
@@ -69,9 +77,8 @@ export class HeaderRemovalRuleConverter extends RuleConverterBase {
         let body: HtmlFilteringRuleBody | null = null;
         if (rule.body.type === 'Raw') {
             // Re-parse the full rule to get the parsed body
-            const pipeline = new RuleParserPipeline();
             try {
-                const parsedRule = pipeline.parse(
+                const parsedRule = sharedRuleParser.parse(
                     `##^${rule.body.value}`,
                     { parseHtmlFilteringRuleBodies: true },
                 ) as HtmlFilteringRule;
@@ -92,6 +99,12 @@ export class HeaderRemovalRuleConverter extends RuleConverterBase {
                 }
 
                 throw error;
+            } finally {
+                // Release the re-parsed rule text and the token buffers grown
+                // for it. The body values are slices of that text, so the
+                // extracted body can still reach it; the reset drops the
+                // parser's own reference.
+                sharedRuleParser.reset();
             }
         } else {
             body = rule.body as HtmlFilteringRuleBody;
@@ -100,6 +113,13 @@ export class HeaderRemovalRuleConverter extends RuleConverterBase {
         // Check if the rule body is a uBO responseheader(...) function
         if (!body || !isUboResponseHeaderRemovalRuleBody(body)) {
             return createNodeConversionResult([rule], false);
+        }
+
+        // A `$removeheader` network rule cannot carry cosmetic `[$...]`
+        // modifiers (`path=`, `domain=`, ...). Dropping them would broaden the
+        // rule, so refuse the conversion instead (F-005).
+        if (rule.modifiers && rule.modifiers.children.length > 0) {
+            throw new RuleConversionError(ERROR_MESSAGES.MODIFIERS_NOT_SUPPORTED);
         }
 
         // Length of AST nodes, types of nodes, non-null argument

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The `ScannerType` enum is now importable from
+  `@adguard/tsurlfilter/es/scanner-type`, matching the other `./es/*`
+  subpath entry points.
 - Added public `NetworkRule.createFromReader` and `CosmeticRule.createFromReader`
   entry points plus `CosmeticRule.supportsBinaryPath` to materialize rules from
   a structural reader without building an AST node. These accept a reader bound
@@ -17,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
 - `:contains()` arguments of HTML filtering rules are now handled exactly
   like CoreLibs does: the argument is the raw text between the parentheses
   of the pseudo-class, so wrapping quotes of any kind (e.g.
@@ -44,6 +49,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The parser buffers grown for the longest rule of a filter list are released
+  when the engine is created, instead of being kept for the lifetime of the
+  process. `RuleFactory` and the AST fallbacks of `NetworkRule`,
+  `CosmeticRule` and `HostRule` now share one parser pipeline instead of
+  keeping four grown copies (about 1.3 MB per grown pipeline).
+- A network rule with an empty modifier value, e.g. `$domain=`, `$to=`,
+  `$method=`, `$csp=`, is now rejected by the parser with
+  `Modifier value cannot be empty` instead of the modifier-specific message
+  (`$to modifier value cannot be empty`, `Invalid $CSP rule: ...`,
+  `At least one domain must be specified`), matching 4.x. The rule is still
+  rejected, only the error text and its range change.
+- A rule whose regexp modifier value contains an escaped `$` followed by the
+  `$` anchor, e.g. `||example.com^$removeparam=/^id\$$/`, is a network rule
+  again. The `\$` and the anchor formed a `$$` that the rule splitter read
+  as the HTML filtering separator, so the line was routed to the cosmetic
+  engine and the `removeparam` rule was never applied. An unescaped `$$`
+  inside a regexp value is still read as the separator, matching the parser.
 - Rules like `##div[data-v="["] {color:red}` now load and apply as CSS
   injection rules instead of being dropped as invalid element hiding rules
   (via [@adguard/agtree]).
@@ -68,6 +90,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bare delimiters `/` and `//` compiled to an empty regexp that matched
   every domain. A value that ends with an escaped backslash, e.g.
   `/a\\/`, stays a regexp literal.
+- HTML filtering rules with a long selector (`example.com,example.org$$div` +
+  many attributes, `##^` with many compounds) keep their permitted domains, so
+  the engine no longer drops them as unrestricted rules.
+- Cosmetic rules whose scriptlet argument ends with an escape right before the
+  closing parenthesis, e.g. `a.com##+js(acs, Math, '\\x)`, are no longer
+  dropped: an escape consumes exactly one character, so the `)` after it
+  closes the scriptlet call.
 - Rule splitting no longer scans the whole rule once per `$` character. Regex
   value regions (`$replace=/…/`, `$removeparam=/…/`) are collected in a single
   pass, so a long rule with many `$` characters inside a regex no longer makes
@@ -144,12 +173,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `##^script:has-text("admc")` becomes `$$script:contains(/admc/i)` (via
   [@adguard/agtree]). The case-insensitive match folds ASCII case only.
   Chained text constraints of one element selector are merged into a single
-  `:contains()` regexp, because CoreLibs rejects an element selector with more
-  than one regexp `:contains()`. A plain text stays case-insensitive in a
-  merged chain. The merged regexp keeps the `i` flag unless a constraint in the
-  chain needs a case-sensitive match. In such a mixed chain, a
-  case-insensitive regexp becomes case-sensitive, because the merged regexp has
-  a single flag set.
+  `:contains()` regexp only when this preserves every constraint's case
+  sensitivity, because CoreLibs rejects an element selector with more than one
+  regexp `:contains()`. A chain that mixes case-insensitive and case-sensitive
+  constraints is rejected; tolerant filter-list conversion keeps the original
+  rule.
 
 [Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v6.1.0...HEAD
 

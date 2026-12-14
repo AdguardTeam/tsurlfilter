@@ -128,6 +128,21 @@ export const SMALL_LETTERS = new Set([
     SMALL_LETTER_Z,
 ]);
 
+/**
+ * Set of JavaScript regular expression flag letters, which may follow the
+ * closing delimiter of a regexp literal, e.g. the `i` in `/example/i`.
+ */
+export const REGEXP_FLAGS = new Set([
+    SMALL_LETTER_D,
+    SMALL_LETTER_G,
+    SMALL_LETTER_I,
+    SMALL_LETTER_M,
+    SMALL_LETTER_S,
+    SMALL_LETTER_U,
+    SMALL_LETTER_V,
+    SMALL_LETTER_Y,
+]);
+
 // Capital letters
 export const CAPITAL_LETTER_A = 'A';
 export const CAPITAL_LETTER_B = 'B';

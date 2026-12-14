@@ -17,6 +17,7 @@
  * @see {@link https://kb.adguard.com/en/general/how-to-create-your-own-ad-filters#pre-processor-directives}
  */
 
+import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
 import {
@@ -26,7 +27,12 @@ import {
     tokenStart,
 } from '../context';
 import { LogicalExpressionParser } from '../misc/logical-expression';
-import { ParameterListParser } from '../misc/parameter-list';
+import {
+    ParameterListParser,
+    PL_COUNT,
+    PL_LIST_END,
+    PL_LIST_START,
+} from '../misc/parameter-list';
 import type { StructuralParser } from '../types';
 
 import { CM_KIND, CommentKind } from './types';
@@ -63,6 +69,7 @@ export const CM_PREP_LE_DATA_OFFSET = 5;
 export const CM_PREP_PL_DATA_OFFSET = CM_PREP_LE_DATA_OFFSET;
 
 const IF_DIRECTIVE = 'if';
+const INCLUDE_DIRECTIVE = 'include';
 const SAFARI_CB_AFFINITY_DIRECTIVE = 'safari_cb_affinity';
 
 /**
@@ -116,6 +123,18 @@ export class PreprocessorCommentParser implements StructuralParser {
         let paramsStart = -1;
         let paramsEnd = -1;
 
+        // `!#if` and `!#include` are meaningless without parameters. 4.x
+        // rejects them; v5 used to keep an empty directive (F-028).
+        if (ti >= endTi
+            && (regionEquals(ctx.source, nameStart, nameEnd, IF_DIRECTIVE)
+                || regionEquals(ctx.source, nameStart, nameEnd, INCLUDE_DIRECTIVE))) {
+            throw new AdblockSyntaxError(
+                `Directive "${ctx.source.slice(nameStart, nameEnd)}" requires parameters`,
+                nameStart,
+                nameEnd,
+            );
+        }
+
         if (ti < endTi) {
             paramsStart = tokenStart(ctx, ti);
             const lastTi = lastNonWs(ctx, ti, endTi);
@@ -127,6 +146,15 @@ export class PreprocessorCommentParser implements StructuralParser {
                 // eslint-disable-next-line max-len
                 LogicalExpressionParser.parse(ctx, ti, paramEndTi, ctx.data.subarray(dataOffset + CM_PREP_LE_DATA_OFFSET));
             } else if (regionEquals(ctx.source, nameStart, nameEnd, SAFARI_CB_AFFINITY_DIRECTIVE)) {
+                const plBuf = ctx.data.subarray(dataOffset + CM_PREP_PL_DATA_OFFSET);
+
+                // An unparenthesized parameter has no list records. Clear the
+                // header so the AST builder cannot observe the previous rule's
+                // parameters from this reusable buffer.
+                plBuf[PL_COUNT] = 0;
+                plBuf[PL_LIST_START] = 0;
+                plBuf[PL_LIST_END] = 0;
+
                 if (ctx.types[ti] === TokenType.OpenParen) {
                     const listStart = ctx.ends[ti]; // source position right after `(`
                     let closeTi = ti + 1;
@@ -140,7 +168,7 @@ export class PreprocessorCommentParser implements StructuralParser {
                         closeTi,
                         listStart,
                         listEnd,
-                        ctx.data.subarray(dataOffset + CM_PREP_PL_DATA_OFFSET),
+                        plBuf,
                     );
                 }
             }

@@ -29,6 +29,13 @@ describe('RuleParserPipeline.parseStructural', () => {
         expect(parserApi.NetworkRuleDataReader).toBeTypeOf('function');
         expect(parserApi.CosmeticRuleDataReader).toBeTypeOf('function');
         expect(parserApi.isHostRuleCandidate).toBeTypeOf('function');
+    });
+
+    test('barrel re-exports the deprecated v4 compat shim', () => {
+        // `@adguard/scriptlets` v2 imports `RuleParser` and
+        // `defaultParserOptions` from this subpath, so the shim has to stay
+        // here as well as on `@adguard/agtree/compat`, which is the preferred
+        // import for new code.
         expect(parserApi.RuleParser).toBeTypeOf('function');
         expect(parserApi.defaultParserOptions).toBeTypeOf('object');
     });

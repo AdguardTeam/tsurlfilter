@@ -33,9 +33,49 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   same list of special pseudo-class names as the parser and the converter.
 - `:has-text()` is now accepted as a synonym of `:contains()` in AdGuard
   HTML filtering rules during ADG→ADG conversion.
+- `combineSyntax(...flags)` builds a `SyntaxFlags` value from product bits, so
+  `SYNTAX_ADG | SYNTAX_UBO` no longer needs an `as SyntaxFlags` cast at every
+  call site.
+- The walker `find()`, `findLast()` and `findAll()` utilities accept a type
+  guard and narrow their result, e.g. `find(root, isNetworkRule)` is
+  `NetworkRule | undefined` instead of `AnyWalkNode | undefined`.
+- The `@adguard/agtree/compat` subpath for the v4-compatible `RuleParser` shim.
+- `translate(name, platform)` is added to the compatibility tables. It maps a
+  name or alias of any product onto the entry of the given platform, e.g.
+  `scriptletsCompatibilityTable.translate('acs', Platform.AdgAny)`. It keeps
+  the cross-product lookup that converters need, now that `supports()`,
+  `get()`, `query()` and `queryAll()` are pinned to the platform's own names
+  (see Fixed).
 
 ### Changed
 
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+- Data readers (`NetworkRuleDataReader`, `CosmeticRuleDataReader`) refuse to
+  read once the parser context has been reused by another parse: every getter
+  compares the context generation captured at construction. They borrow
+  `ctx.data` and `ctx.source` instead of copying them, so before this change a
+  reader kept across a parse silently returned another rule's data. Read the
+  fields before parsing the next rule, or copy them.
+- Syntax rejections of cosmetic headers, uBO modifiers and domain lists are
+  `AdblockSyntaxError`s with a range instead of plain `Error`s, so tolerant
+  consumers such as AGLint can report where the rule is wrong: an unclosed or
+  empty `[$...]` list, an empty cosmetic body, `:style()`/`:remove()` not at
+  the end or nested in a pseudo-class, a duplicate or misplaced uBO modifier,
+  a mixed AdGuard/uBO rule, and the list pre-validator errors
+  (`Value list cannot end with a separator`, `Empty value specified in the
+  list`, …). The messages are unchanged, and the errors still satisfy
+  `instanceof Error`.
+- `@adguard/css-tokenizer` is no longer a runtime dependency: the package uses
+  its own zero-allocation CSS tokenizer, so consumers no longer install the
+  extra package. It stays a devDependency for the differential tests.
+- The minimum `ParserContext` data buffer grows by the selector-list region
+  (`SL_MIN_DATA_SLOTS`, 730 Int32 slots ≈ 2.9 KB) because the selector list is
+  stored at the end of the buffer. Code that pre-sizes buffers from
+  `ParserContext` capacities sees a larger minimum; `HF_MIN_DATA_SLOTS` now
+  includes the complete default modifier, domain and scriptlet storage before
+  `SL_MIN_DATA_SLOTS`, and `CommentParser.MIN_DATA_SLOTS` covers full hint and
+  agent record lists.
 - `CommentKind` is a regular `enum` instead of a `const enum`, so consumers
   compiling with `isolatedModules` can use it in a value position.
 - AdGuard HTML filtering rule bodies with an unbalanced or unterminated
@@ -67,6 +107,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   ADG→ADG conversion accepts is no longer rejected in the other direction.
   Only uBlock-only constructs such as `:min-text-length()` still raise the
   mixed-syntax error.
+- uBO→ADG conversion now accepts `:contains()` in uBlock HTML filtering
+  rules and converts it like `:has-text()`, e.g. `##^div:contains(foo)`
+  becomes `$$div:contains(/foo/i)`. uBlock Origin accepts this pseudo-class
+  in `##^` rules and normalizes it to `:has-text()`. Previously the
+  converter threw a mixed-syntax error.
 
 ### Deprecated
 
@@ -74,6 +119,81 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- `findLast()` accepts an ordinary boolean predicate again, like `find()` and
+  `findAll()`, while retaining type-guard narrowing.
+- A pathologically nested preprocessor expression, e.g. `!#if` with 5,000
+  parentheses, is rejected with `AdblockSyntaxError` ("nested deeper than 32
+  levels") instead of overflowing the call stack with a `RangeError`. A valid
+  expression can never exceed that depth: each level allocates a node and the
+  node limit is 32.
+- A comment that starts with a metadata header name but has no colon after it,
+  e.g. `! Title of the list` or `! Version 1.0`, is a plain comment again, as
+  in 4.x. It used to be parsed as a metadata comment, and the generator then
+  inserted a colon, changing the list text.
+- A `#` line with a space after the marker, e.g. `# START HOSTS LIST ###`, is a
+  plain comment again. It used to be parsed as an element hiding rule whose
+  domain was the text before the trailing `###`.
+- `FilterListPipeline.parse()` honours `parseHostRules`: a host-shaped line such
+  as `127.0.0.1 example.com` becomes a `HostRule` when the option is enabled,
+  the same AST `RuleParserPipeline.parse()` builds for it, instead of always a
+  `NetworkRule`. The host check is bounded by the rule's own token range, so
+  adblock-syntax tokens in a later rule cannot make an earlier host candidate
+  fail. Locations of the resulting host rule are shifted to the rule's
+  position in the list. Inline host comments generate with one `#` marker,
+  without duplicating the marker in the stored comment value.
+- A negated regexp domain item, e.g. `$domain=~/(^|\.)example\.com/`, is
+  parsed as one exception item again. Regex-ness was decided before the `~`
+  was consumed, so the pattern was split at its embedded separator and the
+  exclusion became two permitted items, which inverted the rule scope.
+- Converting an HTML filtering rule whose selector list is longer than the
+  parser's fixed region (more than eight comma-separated selectors) no longer
+  throws: the rule is kept as-is, and a tolerant filter-list conversion records
+  a non-fatal entry describing the degradation. Before,
+  `RawRuleConverter.convertToAdg` threw `Selector list exceeds maximum complex
+  selector capacity`, so consumers that convert rule by rule dropped the rule.
+  An AdGuard `$$` and a uBlock `##^` body behave the same way; rules within the
+  limit are still converted.
+- Converting rules in bulk no longer allocates a CSS cursor per extended-CSS
+  selector list, nor a parser pipeline per HTML filtering body; both are
+  reused. A nested conversion of a legacy `[-ext-has="…"]` attribute value
+  still gets its own cursor. The shared CSS cursor releases the converted
+  selector's source when the outermost conversion finishes.
+- Malformed modifier lists are rejected again instead of being accepted with
+  data loss: an empty slot (`$script,,domain=x.com`, `$script,`, `$~`) no
+  longer drops every later modifier — which turned
+  `||example.com^$script,,domain=x.com` into an unrestricted `$script` rule —
+  and `$name=` with an empty value, a bare `@@`, and a `$` with no modifiers
+  at the end of the rule are syntax errors with a range, as in 4.x. Dollar
+  signs inside regexp patterns, including modifier-like text and character
+  classes, remain pattern text instead of being treated as modifiers.
+- A non-regexp `$replace` value keeps being the modifier value:
+  `$replace=important` is one `replace` modifier with the value `important`
+  again, not an empty `replace` plus a stray `important` modifier.
+- Malformed comments and directives are rejected with a range instead of being
+  accepted or rewritten: a hint whose argument list is never closed
+  (`!+ HINT(`), an empty agent list (`[]`), an empty agent slot (`[;]`),
+  a filter-list header naming two version-shaped values
+  (`[Adblock Plus 2.0 3.1]`, `[Adblock Plus 2.0, 3.1]` or
+  `[Adblock Plus 2.0-beta 3.1]`, which used to keep only the last one), and
+  `!#if` / `!#include` without parameters. Headers such as
+  `[Adblock Plus 1.2 beta]` remain accepted.
+- Generating a cosmetic rule that carries an AdGuard `[$...]` modifier list
+  now keeps the list on ABP snippet, uBO scriptlet and uBO HTML filtering
+  bodies, so `[$path=/x]example.com##+js(aopr, a)` and
+  `[$path=/x]example.com##^div` generate their input text again. Previously
+  the list was either dropped (the rule silently lost its restrictions) or
+  emitted as `:path()`/`:domain()` pseudo-class modifiers.
+- Non-ASCII selectors are tokenized per CSS Syntax §4.2: a non-ASCII code
+  point starts an identifier, so a class name like `.класс` or `.😀` is one
+  `Ident` token in the converter cursor instead of a run of delimiters. CSS
+  conversion and selector rewriting now treat such selectors the same way as
+  ASCII ones; the differential against `@adguard/css-tokenizer` over the
+  A04-C11 corpus reaches zero differences.
+- The domain-list pre-validator now treats a complete `/…/` (and `~/…/`) item
+  as opaque, so a regexp item whose pattern contains the list separator no
+  longer fails with `Empty value specified in the list`. An unterminated
+  literal still reports the legacy list errors, and app, method and
+  stealth-option lists still reject regexp items.
 - ABP CSS injection detection (`##selector { declarations }`) no longer
   counts `[` / `]` inside a quoted attribute value, so
   `##div[data-v="["] {color:red}` is parsed as a CSS injection rule instead
@@ -108,14 +228,13 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `##^div:has-text("foo"bar)`, is rejected, as in uBlock.
 - Chained text constraints of one compound selector are merged into a single
   `:contains()` regexp, because CoreLibs allows at most one regexp
-  `:contains()` per element selector: `##^div:has-text(a):has-text(/b/)`
-  becomes `$$div:contains(/^(?=[\s\S]*?[aA])(?=[\s\S]*?(?:b))/)`, and several
+  `:contains()` per element selector: `##^div:has-text(a):has-text(/b/i)`
+  becomes `$$div:contains(/^(?=[\s\S]*?a)(?=[\s\S]*?(?:b))/i)`, and several
   `:min-text-length()` collapse to the largest one. The lookaheads use a lazy
-  scan, so a long script is not rescanned from every position. A plain text
-  in a case-sensitive chain is emitted as ASCII case-fold classes, so it keeps
-  matching like uBlock's plain text; a regexp argument with the `i` flag
-  becomes case-sensitive in such a mixed chain, because a merged regexp has a
-  single flag set.
+  scan, so a long script is not rescanned from every position. Constraints
+  with mixed case sensitivity or capturing groups are rejected instead of
+  producing a regexp with different case or backreference semantics; tolerant
+  whole-list conversion keeps the original rule and records the degradation.
 - HTML filtering rules with a right parenthesis inside a regexp character
   class now parse and convert, e.g. `##^div:has-text(/a[)]b/)` and
   `##^div:contains(/a[)]b/)` become `$$div:contains(/a[)]b/)`. Previously
@@ -189,6 +308,47 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   The check mirrors CoreLibs' `:contains()` argument scanner, so values
   such as `/a++/`, `/a\/`, `///`, and `/ads` are escaped instead of becoming
   dead or over-broad rules.
+- HTML filtering and element-hiding rules with a long selector no longer
+  overwrite their own domain records: the selector-list region now lives at
+  the end of the parser buffer instead of after the rule header. Rules such
+  as `example.com,example.org##^div.c0 div.c1 …` keep both domains.
+- `[$...]` modifier records are no longer overwritten by `##^responseheader()`
+  fields: the responseheader name and argument are stored in the free
+  selector-list region, so `[$path=/x]example.com##^responseheader(foo)` keeps
+  `path=/x`. The header-removal converter refuses such rules instead of
+  emitting a broadened `$removeheader` rule.
+- Growing the modifier or domain region preserves every region, including the
+  selector-list tail and anything before a non-zero `dataOffset`, and domain
+  records no longer overlap the last modifier record when a small capacity
+  makes the regions adjacent.
+- The uBO modifier candidate scan for cosmetic selectors is linear again: a
+  selector with many `:not()` wrappers no longer makes rule parsing
+  quadratic (an 8,000-wrapper selector took ~285 ms; a cap-size selector
+  took 8–17 s).
+- A hint comment with more than 240 hints and an agent comment with more than
+  480 agents now throw an `AdblockSyntaxError` naming the capacity instead of
+  writing past the parser buffer. Before, the extra hints made every hint name
+  alias the whole rule text (memory amplification) and a long agent list failed
+  with the misleading "Agent name cannot be empty". The limits are fixed
+  constants, so they no longer depend on what the pipeline parsed before,
+  including when custom cosmetic buffer capacities are used.
+- Reusing a pipeline no longer leaks parameters from a parenthesized
+  `!#safari_cb_affinity(...)` directive into a later unparenthesized one.
+- ABP snippets (`#$#`) whose arguments contain `{`/`}` — regex quantifiers
+  such as `/a{1,2}/`, `{}` literals, `;`-separated calls — are parsed as
+  snippets again instead of being routed to the CSS-injection parser and
+  rejected. As in 4.x, a body is CSS injection only when it ends with a
+  declaration block; an empty `{}` stays snippet argument text.
+- An ABP snippet regex argument containing a slash after a backslash, e.g.
+  `/^https?:\/\/[^\/]+…$/`, no longer absorbs the following argument:
+  the argument list matches 4.x again, so the converter emits the intended
+  scriptlet call.
+- A scriptlet argument ending with an escape right before the closing
+  parenthesis, e.g. `a.com##+js(acs, Math, '\\x)`, is parsed again: an escape
+  consumes exactly one character, so the `)` after it closes the call instead
+  of making the rule fail with "no closing parentheses found". An argument
+  whose quote is left unterminated by such an escape keeps its raw text
+  (`'\'` is not treated as a quoted value), matching 4.x.
 - `RuleParserPipeline.parseRange` now rejects a non-zero `dataOffset` for
   cosmetic rules. Their structural parsers write at fixed offsets, so a
   non-zero offset previously produced a rule with an empty selector and no
@@ -320,6 +480,53 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   trimmed sub-text. In `example.com##div[title='ab']:style(color:red)`
   the attribute value `ab` now reports 24..26 and the declaration
   `color:red` 35..44.
+
+- Compatibility table lookups check the name against the entry of the platform
+  asked for, as 4.x did, instead of against the whole feature row shared by
+  all products. `supports()`, `get()`, `query()`, `queryAll()`, `getAll()` and
+  the legacy `exists()` no longer report a name the platform does not declare:
+  `exists('rewrite', GenericPlatform.AdgAny)` and
+  `exists('redirect', GenericPlatform.AbpAny)` are `false` again, and the
+  modifier validator rejects `$redirect=noopjs` for uBlock Origin (it calls the
+  resource `noop.js`) and `$rewrite=abp-resource:noopjs` for ABP. Code that
+  relied on the old behavior to map a name of one product onto another should
+  call `translate()`.
+
+- The data returned by the compatibility tables is frozen again, as in 4.x:
+  the objects from `get()`, `query()` and `queryAll()`, their nested lists, and
+  the array from `getAllVariants()`. Mutating a result no longer changes every
+  later answer or the outcome of the validators.
+- `groupByProduct()` lists each entry once per product. An entry that applies
+  to many platforms (e.g. `third-party` on every AdGuard platform) used to be
+  repeated once per platform.
+
+- Combined legacy platform bitmasks are accepted by `exists()` again, as the
+  changelog of 5.0.0-alpha.0 stated: `exists('third-party',
+  SpecificPlatform.AdgOsWindows | SpecificPlatform.AdgOsMac)` is `true`
+  instead of throwing `Unsupported legacy platform bitmask`. A feature exists
+  for a combination when it exists for any of its members; a mask that is
+  empty or has an unknown bit is still rejected.
+- `Platform.parse()` throws for a platform that does not exist, such as
+  `ubo_os_windows`, `abp_cb_ios` or `adg_os_chrome`, instead of building an
+  object that never matches anything.
+- A compatibility data key with a malformed platform expression is reported
+  as a schema issue, so `safeParse` returns `success: false` instead of
+  throwing a raw `Error`. An expression with an empty platform (`adg_any|`)
+  or one whose negations leave no platform (`adg_os_any|~adg_os_any`) is
+  rejected as well, since the data stored under such a key would be silently
+  dropped.
+
+- `reset()` of `RuleParserPipeline` and `FilterListPipeline` releases the
+  source they parsed last, as the documentation says. Before, the whole
+  filter list stayed reachable from the pipeline, and the token buffers grown
+  for one very long rule stayed referenced, until the next parse.
+- Parsing a `!+ PLATFORM(...)` hint no longer keeps the filter list alive: a
+  module-level tokenizer held the list it was last given for the lifetime of
+  the process, even after the pipeline was reset or dropped.
+- HTML filtering conversion no longer keeps the last raw body it parsed alive:
+  the shared converters reset their parser once the body is extracted, so a
+  process that converts many lists does not retain the largest body and the
+  token buffers grown for it.
 
 ### Security
 

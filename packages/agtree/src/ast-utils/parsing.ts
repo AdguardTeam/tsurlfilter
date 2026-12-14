@@ -10,6 +10,7 @@ import { DomainListAstBuilder } from '../ast-builder/misc/domain-list';
 import { ListAstBuilder } from '../ast-builder/misc/list';
 import { ModifierAstBuilder } from '../ast-builder/misc/modifier';
 import { RuleParserPipeline } from '../ast-builder/rule-parser';
+import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
 import { CapacityOverflowError, REGION_DOMAINS, REGION_TOKENS } from '../errors/capacity-overflow-error';
 import { MAX_DOMAIN_CAPACITY, MAX_TOKEN_CAPACITY } from '../limits';
 import {
@@ -62,6 +63,13 @@ const listCtx = createParserContext(TOKEN_CAPACITY, 0, 128);
  */
 const modifierTokenizer = new Tokenizer(TOKEN_CAPACITY);
 const modifierCtx = createParserContext(TOKEN_CAPACITY, 1, 0);
+
+/**
+ * Module-shared pipeline for HTML filtering body parsing ({@link
+ * parseHtmlFilteringBody}). Reused so converting a filter list does not
+ * allocate a tokenizer and parser context per candidate rule.
+ */
+const htmlBodyParser = new RuleParserPipeline();
 
 /**
  * Tokenizes `value` fully into `tokenizer`, growing the token buffer on
@@ -128,16 +136,75 @@ export const LIST_PARSE_ERROR_PREFIX = {
 };
 
 /**
+ * Returns the index just past the regex literal starting at `index`, or `-1`
+ * when the text there is not a complete literal.
+ *
+ * A literal is an optional exception marker followed by `/`, then the pattern
+ * up to the closing unescaped `/` (a backslash and the character after it
+ * are skipped as a pair, so `\/` does not close the literal and `\\/`
+ * does), and the flag letters that follow it, mirroring the token-level
+ * recognizer in `isRegexLiteral`.
+ *
+ * @param value Raw list string.
+ * @param index Index where the item starts.
+ *
+ * @returns Index just past the literal, or `-1` if there is no complete one.
+ */
+const skipRegexLiteral = (value: string, index: number): number => {
+    let i = index;
+    if (value[i] === NEGATION_MARKER) {
+        i += 1;
+    }
+
+    if (value[i] !== '/') {
+        return -1;
+    }
+    i += 1;
+
+    let closed = false;
+    while (i < value.length) {
+        const ch = value[i];
+        if (ch === ESCAPE_CHARACTER) {
+            i += 2;
+            continue;
+        }
+        if (ch === '/') {
+            closed = true;
+            i += 1;
+            break;
+        }
+        i += 1;
+    }
+
+    if (!closed) {
+        return -1;
+    }
+
+    // Flags (`/x/i`) belong to the literal and cannot separate items.
+    while (i < value.length && /[a-z]/.test(value[i] as string)) {
+        i += 1;
+    }
+
+    return i;
+};
+
+/**
  * Validates list syntax before structural parsing to match legacy
  * {@link ListItemsParser} error behavior for edge cases.
  *
+ * Every rejection is an {@link AdblockSyntaxError} with the offending range,
+ * so tolerant consumers (AGLint) can locate it; the messages are unchanged
+ * from the legacy parser.
+ *
  * @param value Raw list string.
  * @param separator Separator character.
+ * @param allowRegex Whether list items may be regex literals (`/…/`, `~/…/`).
+ * Domain lists may; app, method and stealth-option lists may not.
  */
-const validateListSyntax = (value: string, separator: string): void => {
+const validateListSyntax = (value: string, separator: string, allowRegex = false): void => {
     // Check for leading separator
     if (value.length > 0 && value[0] === separator) {
-        throw new Error(LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING);
+        throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING, 0, 1);
     }
 
     // Check for trailing separator (after trimming trailing whitespace)
@@ -146,20 +213,37 @@ const validateListSyntax = (value: string, separator: string): void => {
         end -= 1;
     }
     if (end >= 0 && value[end] === separator) {
-        throw new Error(LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END);
+        throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END, end, end + 1);
     }
 
     let escaped = false;
+    let atItemStart = true;
+
     for (let i = 0; i < value.length; i += 1) {
         const ch = value[i];
 
+        // A complete regex literal is opaque to the list validator: its own
+        // separators, `~` and whitespace belong to the pattern, not to the
+        // list structure. An incomplete literal falls through to the checks
+        // below, so malformed input keeps the legacy errors.
+        if (allowRegex && atItemStart) {
+            const literalEnd = skipRegexLiteral(value, i);
+            if (literalEnd > 0) {
+                atItemStart = false;
+                i = literalEnd - 1;
+                continue;
+            }
+        }
+
         if (escaped) {
             escaped = false;
+            atItemStart = false;
             continue;
         }
 
         if (ch === ESCAPE_CHARACTER) {
             escaped = true;
+            atItemStart = false;
             continue;
         }
 
@@ -172,11 +256,11 @@ const validateListSyntax = (value: string, separator: string): void => {
             }
             if (next < value.length && value[next] === separator) {
                 // Was `||` or `| |`
-                throw new Error(LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM);
+                throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM, i, next + 1);
             }
             // Check for whitespace followed by nothing or separator (empty item)
             if (next > i + 1 && (next >= value.length || value[next] === separator)) {
-                throw new Error(LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM);
+                throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM, i, next);
             }
         }
 
@@ -184,14 +268,20 @@ const validateListSyntax = (value: string, separator: string): void => {
         if (ch === NEGATION_MARKER && i + 1 < value.length) {
             const next = value[i + 1];
             if (next === NEGATION_MARKER) {
-                throw new Error(LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION);
+                throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION, i, i + 2);
             }
             if (next === separator) {
-                throw new Error(LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION);
+                throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION, i, i + 2);
             }
             if (next === ' ' || next === '\t') {
-                throw new Error(LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION);
+                throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION, i, i + 2);
             }
+        }
+
+        if (ch === separator) {
+            atItemStart = true;
+        } else if (ch !== ' ' && ch !== '\t') {
+            atItemStart = false;
         }
     }
 };
@@ -203,14 +293,17 @@ const validateListSyntax = (value: string, separator: string): void => {
  *
  * @param value Raw list string.
  * @param separator Separator character (`'|'` or `','`).
+ * @param allowRegex Whether list items may be regex literals. Domain lists
+ * may; app, method and stealth-option lists may not.
  *
  * @returns Parsed context data plus item count and record offset.
  */
 const preparseListRecords = (
     value: string,
     separator: DomainListSeparator,
+    allowRegex = false,
 ): { data: Int32Array; count: number; recordsOffset: number } => {
-    validateListSyntax(value, separator);
+    validateListSyntax(value, separator, allowRegex);
     tokenizeFully(listTokenizer, value);
 
     const ctx = listCtx;
@@ -251,7 +344,7 @@ export const parseDomainList = (
     start = 0,
     separator: DomainListSeparator = PIPE_MODIFIER_SEPARATOR,
 ): DomainList => {
-    const { data, count, recordsOffset } = preparseListRecords(value, separator);
+    const { data, count, recordsOffset } = preparseListRecords(value, separator, true);
 
     const result = DomainListAstBuilder.parse(
         value,
@@ -427,15 +520,23 @@ export const parseHtmlFilteringBody = (
     body: Raw,
     options?: { isLocIncluded?: boolean; parseHtmlFilteringRuleBodies?: boolean },
 ): HtmlFilteringRuleBody => {
-    const pipeline = new RuleParserPipeline();
     // Wrap body value in a dummy rule so the pipeline can parse it
     // NOTE: Triple dollar signs are intentional — the first `$$` is the literal
     // AdGuard HTML filtering rule separator (`example.com$$<body>`), and the
     // `${body.value}` template expression injects the body content.
     const dummyRule = `$$${body.value}`;
-    const rule = pipeline.parse(dummyRule, {
-        isLocIncluded: options?.isLocIncluded ?? false,
-        parseHtmlFilteringRuleBodies: options?.parseHtmlFilteringRuleBodies ?? true,
-    }) as HtmlFilteringRule;
-    return rule.body as HtmlFilteringRuleBody;
+    try {
+        const rule = htmlBodyParser.parse(dummyRule, {
+            isLocIncluded: options?.isLocIncluded ?? false,
+            parseHtmlFilteringRuleBodies: options?.parseHtmlFilteringRuleBodies ?? true,
+        }) as HtmlFilteringRule;
+        return rule.body as HtmlFilteringRuleBody;
+    } finally {
+        // The shared pipeline would otherwise keep the wrapped rule text and
+        // the token buffers grown for it alive for the lifetime of the process.
+        // AST string values are slices of that text, so a returned node can
+        // still reach it; the reset drops the parser's own reference, which is
+        // what bounds the retention to the returned AST.
+        htmlBodyParser.reset();
+    }
 };

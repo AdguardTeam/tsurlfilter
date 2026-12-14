@@ -33,6 +33,10 @@ AGTree is a tool set for working with adblock filter lists. It contains the foll
 - [Compatibility tables][compatibility-tables-url] — re-exported through the package root (`@adguard/agtree`)
 - [Utils][utils-url] — importable via the `@adguard/agtree/utils` subpath
 - [AST walker][walker-url] — importable via the `@adguard/agtree/walker` subpath
+- v4 compatibility shim (`RuleParser`, `defaultParserOptions`) — importable via
+  the `@adguard/agtree/compat` subpath; also deprecated from the package root
+  and from the `@adguard/agtree/parser` subpath, where `@adguard/scriptlets` v2
+  imports it from
 
 > [!NOTE]
 > Modules whose source lives in `src/` directories — such as `ast-utils/`
@@ -48,7 +52,8 @@ You can install the library using
 - [PNPM][pnpm-pkg-manager-url]: `pnpm add @adguard/agtree`
 
 > [!IMPORTANT]
-> AGTree is an ESM-only package and requires Node.js version 22 or higher.
+> AGTree is an ESM-only package and requires Node.js 22 from 22.23.5, 24 from
+> 24.22.1, or 26.12.1 and later.
 
 [yarn-pkg-manager-url]: https://yarnpkg.com/en/docs/install
 [npm-pkg-manager-url]: https://www.npmjs.com/get-npm
@@ -167,8 +172,10 @@ short version:
 
 - `RuleParser` / `FilterListParser` → `RuleParserPipeline` /
   `FilterListPipeline`. `RuleParser` and `defaultParserOptions` are still
-  exported from the package root and `@adguard/agtree/parser` as a thin
-  compatibility shim, but they return v5 nodes.
+  exported from the package root, the `@adguard/agtree/parser` subpath (for
+  `@adguard/scriptlets` v2) and the `@adguard/agtree/compat` subpath as a thin
+  deprecated compatibility shim, but they return v5 nodes. Prefer
+  `@adguard/agtree/compat` for new code.
 - `ParserOptions` → `ParseOptions`. `isLocIncluded` now defaults to `false`
   in the pipeline; pass it explicitly if you need `start`/`end`.
 - `RawFilterListConverter.convertToAdg(list, tolerant)` →

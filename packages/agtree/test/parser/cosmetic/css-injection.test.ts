@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
+import { EmptyDeclarationListError } from '../../../src/errors/empty-declaration-list-error';
 import { createParserContext, initParserContext } from '../../../src/parser/context';
 import {
     CSS_INJ_CLOSE_BRACE_TI,
@@ -348,8 +349,9 @@ describe('AdgCssInjectionParser', () => {
             expect(() => parse('{ padding: 0; }')).toThrow(/selector/i);
         });
 
-        test('empty declaration list throws', () => {
-            expect(() => parse('body { }')).toThrow(/declaration/i);
+        test('empty declaration list throws a typed error', () => {
+            expect(() => parse('body { }')).toThrow(EmptyDeclarationListError);
+            expect(() => parse('body { }')).toThrow('CSS injection declaration list is empty');
         });
 
         test('no opening brace throws', () => {

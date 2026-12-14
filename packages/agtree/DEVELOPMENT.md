@@ -4,7 +4,7 @@ This guide covers the development workflow for `@adguard/agtree`.
 
 ## Prerequisites
 
-- **Node.js**: v22 or later
+- **Node.js**: see the root `engines.node`
 - **pnpm**: v10 (managed via the monorepo root)
 
 ## Getting Started
@@ -24,20 +24,6 @@ From the **monorepo root**:
 
 ```bash
 pnpm install
-```
-
-### Build Workspace Dependencies
-
-Before working on `agtree`, build the packages it depends on:
-
-```bash
-pnpm --filter @adguard/css-tokenizer build
-```
-
-Or build everything at once using Lerna:
-
-```bash
-npx lerna run build --scope @adguard/agtree --include-dependencies
 ```
 
 ### Build the Package

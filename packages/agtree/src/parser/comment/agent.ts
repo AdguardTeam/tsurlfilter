@@ -10,6 +10,7 @@
  * [2+] Per agent (stride=2): START, END (trimmed source offsets, exclusive end).
  */
 
+import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
 import { lastNonWs, skipWs, tokenStart } from '../context';
@@ -43,6 +44,32 @@ export const AGENT_FIELD_START = 0;
 export const AGENT_FIELD_END = 1;
 
 /**
+ * Maximum number of agents in one comment rule.
+ *
+ * Fixed so the limit does not depend on the buffer size left by a previous
+ * parse (A06 S-6). 480 records occupy `2 + 480 * 2 = 962` slots, which fits
+ * the minimum default `ctx.data` (965 slots). Above the limit the parser threw
+ * a misleading "Agent name cannot be empty" error (F-013).
+ */
+export const MAX_AGENT_COUNT = 480;
+
+/**
+ * Matches a version within an agent token, including tokens with punctuation
+ * or suffixes such as `2.0,` and `2.0-beta`.
+ */
+export const AGENT_VERSION_PATTERN = /\b\d+\.\d+(\.\d+)?\b/;
+
+/**
+ * Tokens considered whitespace between an agent name and its versions.
+ */
+const AGENT_TOKEN_SEPARATOR_PATTERN = /[ \t]+/;
+
+/**
+ * Complete Adblock Plus agent name followed by a version separator.
+ */
+const ADBLOCK_PLUS_HEADER_PATTERN = /^Adblock Plus[ \t]/;
+
+/**
  * Parser for adblock agent comment rules (`[Agent1; Agent2]`).
  */
 export class AgentCommentParser implements StructuralParser {
@@ -58,6 +85,13 @@ export class AgentCommentParser implements StructuralParser {
      */
     public static parse(ctx: ParserContext, startTi = 0, endTi = ctx.tokenCount, dataOffset = 0): void {
         const { data } = ctx;
+
+        const ruleStart = startTi > 0 ? ctx.ends[startTi - 1] : ctx.sourceStart;
+        const ruleEnd = endTi > 0 && endTi <= ctx.tokenCount ? ctx.ends[endTi - 1] : ruleStart;
+        const maxRecords = Math.min(
+            MAX_AGENT_COUNT,
+            Math.floor((data.length - dataOffset - CM_AGENT_RECORDS_OFFSET) / AGENT_RECORD_STRIDE),
+        );
 
         // Skip leading whitespace, then `[`
         let ti = skipWs(ctx, startTi);
@@ -94,18 +128,54 @@ export class AgentCommentParser implements StructuralParser {
             const lastTi = lastNonWs(ctx, agentTi, ti);
             const agentEnd = lastTi >= 0 ? ctx.ends[lastTi] : agentStart;
 
-            // Record the agent if non-empty
-            if (agentEnd > agentStart) {
-                const base = dataOffset + CM_AGENT_RECORDS_OFFSET + count * AGENT_RECORD_STRIDE;
-
-                data[base + AGENT_FIELD_START] = agentStart;
-                data[base + AGENT_FIELD_END] = agentEnd;
-                count += 1;
+            // An empty slot between `;` separators (and therefore an empty
+            // list, `[]`) is a syntax error in 4.x; v5 used to drop it and
+            // keep the remaining agents (F-028).
+            if (agentEnd <= agentStart) {
+                throw new AdblockSyntaxError('Agent name cannot be empty', agentStart, ruleEnd);
             }
+
+            if (count >= maxRecords) {
+                throw new AdblockSyntaxError(
+                    `Agent list exceeds the maximum of ${maxRecords} agents`,
+                    ruleStart,
+                    ruleEnd,
+                );
+            }
+
+            const base = dataOffset + CM_AGENT_RECORDS_OFFSET + count * AGENT_RECORD_STRIDE;
+
+            data[base + AGENT_FIELD_START] = agentStart;
+            data[base + AGENT_FIELD_END] = agentEnd;
+            count += 1;
 
             // Skip `;` separator
             if (ti < closeTi && ctx.types[ti] === TokenType.Semicolon) {
                 ti += 1;
+            }
+        }
+
+        // A list without any agent, e.g. `[]` or `[ ]`.
+        if (count === 0) {
+            throw new AdblockSyntaxError('Empty agent list', ruleStart, ruleEnd);
+        }
+
+        // `[Adblock Plus <version> <version>]` is a filter-list header with two
+        // versions: 4.x rejects it, while v5 kept only the last version and
+        // silently dropped the first one (F-028).
+        if (count === 1) {
+            const agent = ctx.source.slice(
+                data[dataOffset + CM_AGENT_RECORDS_OFFSET + AGENT_FIELD_START],
+                data[dataOffset + CM_AGENT_RECORDS_OFFSET + AGENT_FIELD_END],
+            );
+            if (ADBLOCK_PLUS_HEADER_PATTERN.test(agent)) {
+                const versionCount = agent.split(AGENT_TOKEN_SEPARATOR_PATTERN)
+                    .filter((token) => AGENT_VERSION_PATTERN.test(token))
+                    .length;
+
+                if (versionCount > 1) {
+                    throw new AdblockSyntaxError('Duplicated versions are not allowed', ruleStart, ruleEnd);
+                }
             }
         }
 

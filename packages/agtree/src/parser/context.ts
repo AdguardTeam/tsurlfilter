@@ -14,13 +14,18 @@ import { MAX_DOMAIN_CAPACITY, MAX_MODIFIER_CAPACITY, MAX_SCRIPTLET_BODY_CAPACITY
 import { TokenType } from '../tokenizer/token-types';
 import type { Tokenizer } from '../tokenizer/tokenizer';
 
+import { CM_COMMENT_MIN_DATA_SLOTS } from './comment/types';
 import {
+    CR_MODIFIER_RECORDS_OFFSET,
     slDataOffset as crSlDataOffset,
-    HF_MIN_DATA_SLOTS,
+    DEFAULT_DOMAIN_CAPACITY,
+    DEFAULT_MODIFIER_CAPACITY,
+    DOMAIN_RECORD_STRIDE,
+    MAX_MODIFIER_RECORD_STRIDE,
     SCRIPTLET_BODY_DATA_CAPACITY,
-    UBO_MODIFIER_RECORD_STRIDE,
 } from './cosmetic/constants';
-import { MODIFIER_RECORD_STRIDE, NR_MODIFIER_RECORDS_OFFSET } from './network/constants';
+import { SL_MIN_DATA_SLOTS } from './css/selector-list/constants';
+import { NR_MODIFIER_RECORDS_OFFSET } from './network/constants';
 
 /**
  * Parse status: success — structural data in `data` is complete.
@@ -42,43 +47,23 @@ export const CTX_STATUS_OVERFLOW = 1;
 export const CTX_STATUS_HARD_CAP = 2;
 
 /**
- * Maximum modifier record stride across all rule types.
- * Network/ADG cosmetic modifiers use stride 5, uBO uses stride 7.
- * Domain records start after maxMods * MAX_MODIFIER_RECORD_STRIDE to
- * guarantee no overlap regardless of which modifier type is stored.
+ * Offset where the shared domain-records region begins, relative to the rule
+ * header.
+ *
+ * Domain records are only written for cosmetic rules, whose header is larger
+ * than the network header ({@link CR_MODIFIER_RECORDS_OFFSET} = 7 slots vs
+ * {@link NR_MODIFIER_RECORDS_OFFSET} = 5). Using the cosmetic size for both
+ * layouts keeps network rules correct (their header simply ends earlier) and
+ * prevents the last cosmetic modifier record from overlapping the first
+ * domain record when a small capacity makes the regions adjacent.
  */
-export const MAX_MODIFIER_RECORD_STRIDE = Math.max(
-    MODIFIER_RECORD_STRIDE,
-    UBO_MODIFIER_RECORD_STRIDE,
-) as 7;
+export const DATA_HEADER_SIZE = Math.max(NR_MODIFIER_RECORDS_OFFSET, CR_MODIFIER_RECORDS_OFFSET);
 
 /**
  * Default maximum number of tokens per rule.
  * Shared default across network and comment rules.
  */
 const DEFAULT_TOKEN_CAPACITY = 1024;
-
-/**
- * Default maximum number of modifiers per network rule.
- * Most network rules have 1-5 modifiers; 64 provides headroom.
- */
-const DEFAULT_MODIFIER_CAPACITY = 64;
-
-/**
- * Default maximum number of domains per cosmetic rule.
- * Most cosmetic rules have 1-10 domains; 128 provides headroom.
- * This can grow dynamically if needed.
- */
-const DEFAULT_DOMAIN_CAPACITY = 128;
-
-/**
- * Domain record stride (3 slots: valueStart, valueEnd, flags).
- */
-const DOMAIN_RECORD_STRIDE = 3;
-
-// Minimum ctx.data slots needed to embed the LE node tree for !#if directives:
-//   CM_PREP_LE_OFFSET(5) + LE_BUFFER_SIZE(LE_HEADER(2) + LE_MAX_NODES(32) * LE_STRIDE(5)) = 167
-const CM_PREP_MIN_DATA_SLOTS = 167;
 
 /**
  * Shared parser context.
@@ -163,6 +148,18 @@ export interface ParserContext {
      * {@link AdblockSyntaxError}s.
      */
     status: 0 | 1 | 2;
+
+    /**
+     * Parse generation.
+     *
+     * Incremented every time the context starts or ends a parse
+     * ({@link initParserContext}, {@link resetCtxData}). Data readers capture
+     * the value they were created with and refuse to read afterwards, because
+     * the next parse overwrites `data`, `types` and `source` in place — a
+     * reader kept across a parse would silently return another rule's data
+     * (F-042).
+     */
+    generation: number;
 }
 
 /**
@@ -175,14 +172,18 @@ export interface ParserContext {
  * @returns Required `Int32Array` length.
  */
 function computeDataLength(maxMods: number, maxDomains: number, maxScriptletBody: number): number {
-    return Math.max(
-        NR_MODIFIER_RECORDS_OFFSET
+    // The selector-list region is stored after the header/modifier/domain/
+    // scriptlet regions, so a long selector cannot overwrite domain records
+    // and a `[$...]` modifier list cannot shift it out of the buffer.
+    const baseLength = Math.max(
+        DATA_HEADER_SIZE
             + maxMods * MAX_MODIFIER_RECORD_STRIDE
             + maxDomains * DOMAIN_RECORD_STRIDE
             + maxScriptletBody,
-        CM_PREP_MIN_DATA_SLOTS,
-        HF_MIN_DATA_SLOTS,
+        CM_COMMENT_MIN_DATA_SLOTS,
     );
+
+    return baseLength + SL_MIN_DATA_SLOTS;
 }
 
 /**
@@ -215,6 +216,7 @@ export function createParserContext(
         maxScriptletBody: scriptletBodyCapacity,
         grow,
         status: CTX_STATUS_OK,
+        generation: 0,
     };
 }
 
@@ -236,6 +238,9 @@ export function createParserContext(
  * @param region Which region to grow ({@link REGION_MODIFIERS}, {@link REGION_DOMAINS},
  *   or {@link REGION_SCRIPTLET_BODY}).
  * @param newCapacity Desired new capacity (records for mod/domain; slots for scriptlet).
+ * @param dataOffset Offset within `ctx.data` where the CR/NR header starts.
+ *   Non-zero for `parseRange()` sub-parses; the header and every region are
+ *   copied at the same offset in the new buffer.
  *
  * @returns `true` on success; `false` if `newCapacity` exceeds the hard cap
  *          (caller should then set `ctx.overflowRegion` and `ctx.status = 2`).
@@ -244,6 +249,7 @@ export function growCtxRegion(
     ctx: ParserContext,
     region: GrowableRegion,
     newCapacity: number,
+    dataOffset = 0,
 ): boolean {
     let hardCap: number;
     if (region === REGION_MODIFIERS) {
@@ -267,23 +273,31 @@ export function growCtxRegion(
     const newMaxScriptlet = region === REGION_SCRIPTLET_BODY ? newCapacity : oldMaxScriptlet;
 
     const oldData = ctx.data;
-    const newData = new Int32Array(computeDataLength(newMaxMods, newMaxDomains, newMaxScriptlet));
+    const newData = new Int32Array(dataOffset + computeDataLength(newMaxMods, newMaxDomains, newMaxScriptlet));
 
-    // Copy header (always at offsets [0, NR_MODIFIER_RECORDS_OFFSET)).
-    for (let i = 0; i < NR_MODIFIER_RECORDS_OFFSET; i += 1) {
-        newData[i] = oldData[i];
+    // Preserve anything before the caller's header (sub-parser composition).
+    if (dataOffset > 0) {
+        newData.set(oldData.subarray(0, dataOffset), 0);
     }
 
-    // Copy modifier records (start offset is fixed at NR_MODIFIER_RECORDS_OFFSET).
+    // Copy header (at the caller's dataOffset).
+    for (let i = 0; i < NR_MODIFIER_RECORDS_OFFSET; i += 1) {
+        newData[dataOffset + i] = oldData[dataOffset + i];
+    }
+
+    // Copy modifier records (start offset is fixed relative to the header).
     const modSlots = oldMaxMods * MAX_MODIFIER_RECORD_STRIDE;
     newData.set(
-        oldData.subarray(NR_MODIFIER_RECORDS_OFFSET, NR_MODIFIER_RECORDS_OFFSET + modSlots),
-        NR_MODIFIER_RECORDS_OFFSET,
+        oldData.subarray(
+            dataOffset + NR_MODIFIER_RECORDS_OFFSET,
+            dataOffset + NR_MODIFIER_RECORDS_OFFSET + modSlots,
+        ),
+        dataOffset + NR_MODIFIER_RECORDS_OFFSET,
     );
 
     // Copy domain records — offset shifts when maxMods grew.
-    const oldDomainStart = NR_MODIFIER_RECORDS_OFFSET + oldMaxMods * MAX_MODIFIER_RECORD_STRIDE;
-    const newDomainStart = NR_MODIFIER_RECORDS_OFFSET + newMaxMods * MAX_MODIFIER_RECORD_STRIDE;
+    const oldDomainStart = dataOffset + DATA_HEADER_SIZE + oldMaxMods * MAX_MODIFIER_RECORD_STRIDE;
+    const newDomainStart = dataOffset + DATA_HEADER_SIZE + newMaxMods * MAX_MODIFIER_RECORD_STRIDE;
     const domSlots = oldMaxDomains * DOMAIN_RECORD_STRIDE;
     newData.set(oldData.subarray(oldDomainStart, oldDomainStart + domSlots), newDomainStart);
 
@@ -295,6 +309,11 @@ export function growCtxRegion(
         newScriptletStart,
     );
 
+    // Copy the selector-list region, which lives at the end of the buffer.
+    const oldSelectorStart = oldData.length - SL_MIN_DATA_SLOTS;
+    const newSelectorStart = newData.length - SL_MIN_DATA_SLOTS;
+    newData.set(oldData.subarray(oldSelectorStart), newSelectorStart);
+
     ctx.data = newData;
     ctx.maxMods = newMaxMods;
     ctx.maxDomains = newMaxDomains;
@@ -303,38 +322,51 @@ export function growCtxRegion(
 }
 
 /**
- * Shrink `ctx.data` back to the supplied default capacities.
+ * Shrink `ctx.data` back to the supplied default capacities and release what
+ * the context holds on to from the last parse.
  *
- * Called by pipeline-parser `reset()` methods. If the current capacities
- * already match the defaults, only counters are cleared (no reallocation).
+ * Called by pipeline-parser `reset()` methods. The source string is dropped:
+ * for a filter list it is the whole list, which would otherwise stay
+ * reachable for as long as the parser lives. If the current capacities
+ * already match the defaults, `ctx.data` is not reallocated.
  *
  * @param ctx Parser context to reset.
  * @param defaultMaxMods Default modifier capacity.
  * @param defaultMaxDomains Default domain capacity.
  * @param defaultMaxScriptlet Default scriptlet body capacity.
+ * @param tokenizer Tokenizer that feeds the context, already reset. When
+ * given, the context's token arrays are pointed at the tokenizer's current
+ * ones, so a grown pair left over from the last parse is released too.
  */
 export function resetCtxData(
     ctx: ParserContext,
     defaultMaxMods: number,
     defaultMaxDomains: number,
     defaultMaxScriptlet: number,
+    tokenizer?: Tokenizer,
 ): void {
     if (
-        ctx.maxMods === defaultMaxMods
-        && ctx.maxDomains === defaultMaxDomains
-        && ctx.maxScriptletBody === defaultMaxScriptlet
+        ctx.maxMods !== defaultMaxMods
+        || ctx.maxDomains !== defaultMaxDomains
+        || ctx.maxScriptletBody !== defaultMaxScriptlet
     ) {
-        // Nothing grew — just clear counters.
-        ctx.status = CTX_STATUS_OK;
-        ctx.tokenCount = 0;
-        return;
+        ctx.data = new Int32Array(computeDataLength(defaultMaxMods, defaultMaxDomains, defaultMaxScriptlet));
+        ctx.maxMods = defaultMaxMods;
+        ctx.maxDomains = defaultMaxDomains;
+        ctx.maxScriptletBody = defaultMaxScriptlet;
     }
-    ctx.data = new Int32Array(computeDataLength(defaultMaxMods, defaultMaxDomains, defaultMaxScriptlet));
-    ctx.maxMods = defaultMaxMods;
-    ctx.maxDomains = defaultMaxDomains;
-    ctx.maxScriptletBody = defaultMaxScriptlet;
+
+    if (tokenizer) {
+        ctx.types = tokenizer.types;
+        ctx.ends = tokenizer.ends;
+    }
+
+    ctx.source = '';
+    ctx.sourceStart = 0;
+    ctx.overflowRegion = undefined;
     ctx.status = CTX_STATUS_OK;
     ctx.tokenCount = 0;
+    ctx.generation += 1;
 }
 
 /**
@@ -357,6 +389,7 @@ export function initParserContext(
     ctx.ends = tokens.ends;
     ctx.tokenCount = tokens.tokenCount;
     ctx.status = CTX_STATUS_OK;
+    ctx.generation += 1;
 }
 
 /**
@@ -446,7 +479,22 @@ export function skipUntil(ctx: ParserContext, ti: number, end: number, tokenType
  * @returns Domain records offset.
  */
 export function domainRecordsOffset(ctx: ParserContext): number {
-    return NR_MODIFIER_RECORDS_OFFSET + ctx.maxMods * MAX_MODIFIER_RECORD_STRIDE;
+    return DATA_HEADER_SIZE + ctx.maxMods * MAX_MODIFIER_RECORD_STRIDE;
+}
+
+/**
+ * Computes the absolute domain-records offset for a header at `dataOffset`.
+ *
+ * Shared by the cosmetic AST builders so the header size and the maximum
+ * modifier stride cannot drift between files.
+ *
+ * @param dataOffset Offset within `ctx.data` where the CR header starts.
+ * @param maxMods Maximum number of modifier records in the buffer.
+ *
+ * @returns Absolute offset of the first domain record.
+ */
+export function domainRecordsOffsetFor(dataOffset: number, maxMods: number): number {
+    return dataOffset + DATA_HEADER_SIZE + maxMods * MAX_MODIFIER_RECORD_STRIDE;
 }
 
 /**
@@ -467,10 +515,10 @@ export function scriptletBodyDataOffset(ctx: ParserContext): number {
  * {@link SelectorListParser.parse} when invoked from a cosmetic body
  * parser (e.g. ADG/uBO HTML filtering).
  *
- * When the rule carries an AdGuard `[$…]` modifier list, its records occupy
- * the modifier region starting at {@link CR_MODIFIER_RECORDS_OFFSET}, so the
- * selector-list region must begin *after* those records to avoid overwriting
- * them. Otherwise it coincides with the modifier-records region.
+ * The region occupies the last {@link SL_MIN_DATA_SLOTS} slots of the buffer,
+ * regardless of whether the rule carries an AdGuard `[$…]` modifier list.
+ * The buffer therefore reserves the cosmetic rule header and earlier regions
+ * before this tail region.
  *
  * @param ctx Parser context.
  *

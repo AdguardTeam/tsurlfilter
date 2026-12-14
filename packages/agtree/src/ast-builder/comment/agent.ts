@@ -17,8 +17,10 @@ import {
     AGENT_FIELD_END,
     AGENT_FIELD_START,
     AGENT_RECORD_STRIDE,
+    AGENT_VERSION_PATTERN,
     CM_AGENT_COUNT_OFFSET,
     CM_AGENT_RECORDS_OFFSET,
+    MAX_AGENT_COUNT,
 } from '../../parser/comment/agent';
 import { CHAR_SPACE, CHAR_TAB } from '../../tokenizer/char-codes';
 import { SYNTAX_ALL } from '../../utils/syntax-flags';
@@ -29,11 +31,6 @@ import type { ParseOptions } from '../options';
  * Builds {@link AgentCommentRule} AST nodes from parsed data.
  */
 export class AgentCommentAstBuilder {
-    /**
-     * Regex that matches a version token (e.g. `2.0`, `1.16.4`).
-     */
-    private static readonly VERSION_RE = /\b\d+\.\d+(\.\d+)?\b/;
-
     /**
      * Parses the agent span `source[start..end]` into an {@link Agent} node.
      *
@@ -75,7 +72,7 @@ export class AgentCommentAstBuilder {
                 wordEnd += 1;
             }
 
-            if (AgentCommentAstBuilder.VERSION_RE.test(source.slice(offset, wordEnd))) {
+            if (AGENT_VERSION_PATTERN.test(source.slice(offset, wordEnd))) {
                 versionStart = offset;
                 versionEnd = wordEnd;
             } else {
@@ -130,7 +127,9 @@ export class AgentCommentAstBuilder {
         dataOffset = 0,
         options: ParseOptions = {},
     ): AgentCommentRule {
-        const count = data[dataOffset + CM_AGENT_COUNT_OFFSET];
+        // Never read past the fixed comment-record capacity, even if a caller
+        // builds from a buffer the parser did not write (defensive bound).
+        const count = Math.min(data[dataOffset + CM_AGENT_COUNT_OFFSET], MAX_AGENT_COUNT);
         const children: Agent[] = new Array(count);
 
         for (let i = 0; i < count; i += 1) {

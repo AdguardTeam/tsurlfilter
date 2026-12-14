@@ -1,11 +1,14 @@
 import { describe, expect, test } from 'vitest';
 
+import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import type { FilterListParseOptions } from '../../src/filter-list/types';
+import { FilterListGenerator } from '../../src/generator/filterlist-generator';
 import { MAX_TOKEN_CAPACITY } from '../../src/limits';
 import {
     CommentRuleType,
     CosmeticRuleType,
+    type FilterList,
     type NetworkRule,
     NetworkRuleType,
     NodeType,
@@ -98,6 +101,21 @@ describe('FilterListPipeline', () => {
         expect(ast.children[0].end).toBe(5);
         expect(ast.children[1].type).toBe(NetworkRuleType.NetworkRule);
         expect(ast.children[1].start).toBe(7);
+    });
+
+    test('ABP snippets with braces in their arguments are not InvalidRule (F-023)', () => {
+        const source = [
+            'example.com#$#log {}',
+            'example.com#$#x /a{1,2}/; y z',
+            'example.com#$#x /[a-z]{5,11}$/',
+        ].join('\n');
+        const ast = pipeline.parse(source);
+
+        expect(ast.children.map((child) => child.type)).toEqual([
+            CosmeticRuleType.ScriptletInjectionRule,
+            CosmeticRuleType.ScriptletInjectionRule,
+            CosmeticRuleType.ScriptletInjectionRule,
+        ]);
     });
 
     test('tolerant mode (default) wraps syntax errors as InvalidRule', () => {
@@ -207,8 +225,20 @@ describe('FilterListPipeline', () => {
         expect(body.remove).toBeUndefined();
     });
 
-    test('rejects content after the CSS injection declaration block', () => {
+    test('`#$#` with trailing content is an ABP snippet, not CSS injection (F-023)', () => {
+        // 4.x only treats `#$#` as CSS injection when the body ends with a
+        // declaration block; `garbage` after `}` makes it a snippet.
         const source = 'example.com#$#.a { color: red } garbage';
+        const errors: unknown[] = [];
+        const ast = pipeline.parse(source, { onParseError: (error) => errors.push(error) });
+
+        expect(ast.children).toHaveLength(1);
+        expect(ast.children[0]!.type).toBe(CosmeticRuleType.ScriptletInjectionRule);
+        expect(errors).toHaveLength(0);
+    });
+
+    test('rejects content after a required CSS injection declaration block', () => {
+        const source = 'example.com#$?#.a { color: red } garbage';
         const errors: unknown[] = [];
         const ast = pipeline.parse(source, { onParseError: (error) => errors.push(error) });
 
@@ -412,27 +442,32 @@ describe('FilterListPipeline', () => {
         // `$` rules against plain rules keeps the assertion independent of the
         // machine's absolute speed and of the constant cost of parsing
         // modifiers.
-        const ruleCount = 100_000;
+        const ruleCount = 40_000;
         const modifierRules: string[] = [];
 
         for (let i = 0; i < ruleCount; i += 1) {
             modifierRules.push(`||example${i}.com^$script,third-party`);
         }
 
-        const halfRules = modifierRules.slice(0, ruleCount / 2);
+        const quarterRules = modifierRules.slice(0, ruleCount / 4);
 
         /**
-         * Parses the given rules and returns the elapsed time.
+         * Parses the given rules and returns the consumed CPU time.
+         *
+         * CPU time, unlike wall-clock time, is not inflated when the worker is
+         * descheduled while parallel test files run, so the ratio between two
+         * sizes reflects the parser work rather than the machine load.
          *
          * @param rules Rules to join and parse.
          *
-         * @returns Elapsed milliseconds.
+         * @returns Elapsed CPU milliseconds.
          */
         const parseTimed = (rules: string[]): number => {
             const source = rules.join('\n');
-            const started = performance.now();
+            const started = process.cpuUsage();
             const ast = pipeline.parse(source);
-            const elapsed = performance.now() - started;
+            const { user, system } = process.cpuUsage(started);
+            const elapsed = (user + system) / 1_000;
 
             expect(ast.children).toHaveLength(rules.length);
 
@@ -440,17 +475,88 @@ describe('FilterListPipeline', () => {
         };
 
         // Warm up the pipeline so buffer growth does not skew the comparison.
-        parseTimed(halfRules.slice(0, 1_000));
+        parseTimed(quarterRules.slice(0, 1_000));
 
-        // Take the fastest run at each size. A single run can be delayed by the
-        // scheduler or by parallel test workers, while the fastest run reflects
-        // the parser work itself.
-        const halfElapsed = Math.min(parseTimed(halfRules), parseTimed(halfRules));
-        const fullElapsed = Math.min(parseTimed(modifierRules), parseTimed(modifierRules));
+        // Take the fastest of three runs at each size. A single run can be
+        // delayed by the scheduler, by GC or by parallel test workers, while
+        // the fastest run reflects the parser work itself.
+        const bestOfThree = (rules: string[]): number => Math.min(
+            parseTimed(rules),
+            parseTimed(rules),
+            parseTimed(rules),
+        );
+        const quarterElapsed = bestOfThree(quarterRules);
+        const fullElapsed = bestOfThree(modifierRules);
 
-        // Linear parsing doubles with the rule count; a per-rule scan of the
-        // whole list quadruples. Allow a wide margin for noise. The bound is
-        // scale-invariant, so a slow machine does not weaken it.
-        expect(fullElapsed).toBeLessThan(halfElapsed * 3);
+        // Linear parsing quadruples with four times the rule count; a
+        // per-rule scan of the whole list grows sixteen-fold. The intermediate
+        // bound leaves room for allocation noise and GC on both sides, and it
+        // is scale-invariant, so a slow machine does not weaken it.
+        expect(fullElapsed).toBeLessThan(quarterElapsed * 8);
     }, 30_000);
+});
+
+describe('FilterListPipeline parseHostRules parity (F-010)', () => {
+    const pipeline = new FilterListPipeline();
+    const ruleParser = new RuleParserPipeline();
+
+    /**
+     * Rule texts covering both host-shaped and regular network lines.
+     */
+    const rules = [
+        '127.0.0.1 example.com',
+        'example.com ## comment',
+        '||example.com^',
+        '||example.com^$third-party',
+        'example.com##.ad',
+    ];
+
+    test.each(rules)('produces the same AST kind as RuleParserPipeline for %s', (rule) => {
+        const listAst = pipeline.parse(rule, { parseHostRules: true }) as FilterList;
+        const ruleAst = ruleParser.parse(rule, { parseHostRules: true });
+
+        expect(listAst.children).toHaveLength(1);
+        expect(listAst.children[0].type).toBe(ruleAst.type);
+    });
+
+    test('returns a HostRule for a host-shaped line with parseHostRules', () => {
+        const source = '127.0.0.1 example.com # comment';
+        const ast = pipeline.parse(source, { parseHostRules: true }) as FilterList;
+
+        expect(ast.children[0].type).toBe('HostRule');
+        expect(FilterListGenerator.generate(ast)).toBe(source);
+    });
+
+    test('returns a NetworkRule for a host-shaped line without parseHostRules', () => {
+        const ast = pipeline.parse('127.0.0.1 example.com') as FilterList;
+
+        expect(ast.children[0].type).toBe('NetworkRule');
+    });
+
+    test('finds the host candidate in a multi-line list', () => {
+        const source = ['||example.com^', '127.0.0.1 example.com', 'example.com##.ad'].join('\n');
+        const ast = pipeline.parse(source, { parseHostRules: true }) as FilterList;
+
+        expect(ast.children.map((child) => child.type)).toEqual([
+            'NetworkRule',
+            'HostRule',
+            'ElementHidingRule',
+        ]);
+    });
+
+    test('does not scan later network rules when checking a host candidate', () => {
+        const source = ['127.0.0.1 example.com', '||ads.example.com^'].join('\n');
+        const ast = pipeline.parse(source, { parseHostRules: true }) as FilterList;
+
+        expect(ast.children.map((child) => child.type)).toEqual(['HostRule', 'NetworkRule']);
+    });
+
+    test('shifts host-rule locations to the rule position in the list', () => {
+        const source = '||example.com^\n127.0.0.1 example.com';
+        const ast = pipeline.parse(source, { parseHostRules: true, isLocIncluded: true }) as FilterList;
+        const hostRule = ast.children[1] as { start?: number; end?: number };
+
+        expect(hostRule.start).toBe(source.indexOf('127.0.0.1'));
+        expect(hostRule.end).toBe(source.length);
+    });
 });

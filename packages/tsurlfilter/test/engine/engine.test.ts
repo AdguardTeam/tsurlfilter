@@ -109,6 +109,40 @@ describe('Engine Tests', () => {
         expect(result.stealthRules).toBeNull();
     });
 
+    it('applies a rule outside a negated regexp $domain (F-001)', () => {
+        const engine = Engine.createSync({
+            filters: [
+                {
+                    id: 1,
+                    content: '/ads/banner.js$domain=~/(^|\\.)example\\.com/',
+                },
+            ],
+        });
+
+        expect(engine.getRulesCount()).toBe(1);
+
+        const excepted = engine.matchRequest(new Request(
+            'https://example.com/ads/banner.js',
+            'https://example.com/',
+            RequestType.Script,
+        ));
+        expect(excepted.basicRule).toBeNull();
+
+        const subdomain = engine.matchRequest(new Request(
+            'https://sub.example.com/ads/banner.js',
+            'https://sub.example.com/',
+            RequestType.Script,
+        ));
+        expect(subdomain.basicRule).toBeNull();
+
+        const other = engine.matchRequest(new Request(
+            'https://example.org/ads/banner.js',
+            'https://example.org/',
+            RequestType.Script,
+        ));
+        expect(other.basicRule).not.toBeNull();
+    });
+
     it('keeps a regex rule with escaped $ and no modifiers', () => {
         // Regression: `getRuleParts` treated the `-1` separator index as an
         // invalid rule and dropped `/a\$b\$c/`, while `RuleFactory` parsed it.
@@ -1591,6 +1625,53 @@ describe('Unsafe rules can be ignored', () => {
         expect(
             engine.retrieveRuleText(removeParamRules[0].getFilterListId(), removeParamRules[0].getIndex()),
         ).toEqual(rule);
+    });
+});
+
+describe('TestEngineMatchRequest - removeparam regexp with an escaped $', () => {
+    it('applies a rule whose regexp value ends with an escaped $ (F-003)', () => {
+        const rule = '||example.com^$removeparam=/^id\\$$/';
+        const engine = Engine.createSync({
+            filters: [
+                {
+                    id: 1,
+                    content: rule,
+                },
+            ],
+        });
+
+        const result = engine.matchRequest(new Request(
+            'https://example.com/page?id=1&id2=2',
+            'https://example.com/',
+            RequestType.Document,
+        ));
+
+        const removeParamRules = result.getRemoveParamRules();
+        expect(removeParamRules).toHaveLength(1);
+        expect(
+            engine.retrieveRuleText(removeParamRules[0].getFilterListId(), removeParamRules[0].getIndex()),
+        ).toEqual(rule);
+    });
+
+    it('keeps an unescaped $$ regexp value cosmetic like the structural parser', () => {
+        // F-019 is undecided (D-18): both layers still read this `$$` as the
+        // HTML filtering separator, so no removeparam rule is produced.
+        const engine = Engine.createSync({
+            filters: [
+                {
+                    id: 1,
+                    content: '||example.com^$removeparam=/^id$$/',
+                },
+            ],
+        });
+
+        const result = engine.matchRequest(new Request(
+            'https://example.com/page?id=1',
+            'https://example.com/',
+            RequestType.Document,
+        ));
+
+        expect(result.getRemoveParamRules()).toHaveLength(0);
     });
 });
 

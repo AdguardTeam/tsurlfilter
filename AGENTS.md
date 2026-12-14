@@ -10,7 +10,7 @@ high-level extension APIs (`adguard-api`, `adguard-api-mv3`).
 
 ## Technical Context
 
-- **Language/Version**: TypeScript, Node.js ≥ 22
+- **Language/Version**: TypeScript, Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`
 - **Package Manager**: pnpm v10.33.4 with workspaces and
   [catalogs](https://pnpm.io/catalogs) (`pnpm-workspace.yaml`)
 - **Orchestration**: Lerna 8 (independent versioning) + Nx (cacheable builds)
@@ -55,7 +55,6 @@ high-level extension APIs (`adguard-api`, `adguard-api-mv3`).
 
 ```mermaid
 graph TD
-    css-tokenizer --> agtree
     css-tokenizer --> tsurlfilter
     agtree --> tsurlfilter
     agtree --> tswebextension
@@ -107,9 +106,10 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   action, and runs the Docker `test-<package>-output` targets in a matrix.
   Also runs the `docs` job (verifies the regenerated DNR converter docs,
   gated on the dnr-converter closure) and a `workflows` validation job
-  (script/Node syntax checks, package-list drift guard, finalize-changelog
-  regression tests); a push-scoped failure-notify job alerts Slack on broken
-  master builds.
+  (script/Node syntax checks, package-list drift guard, finalize-changelog,
+  verify-tarball, check-pr-open and check-dependency-floors regression
+  tests); a push-scoped failure-notify job alerts Slack on broken master
+  builds.
 - `devex-bridge.yml` — on same-repository PRs touching any of the six packages
   consumed by the browser extension, publishes them to the dedicated internal
   Artifact Keeper dev registry (`npm-internal-dev`) as run-scoped
@@ -135,7 +135,10 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   to the internal Artifact Keeper instead; its npm package is fed by the weekly
   `latest`-line snapshot of the stable workflow below (AG-59859).
 - `_publish-release-monorepo.yml` — reusable monorepo publish engine
-  (Docker test/build → npm or Artifact Keeper (`publish_target` input; the AK
+  (Docker test/build → packed-tarball checks, including loading the package
+  against its `@adguard/*` dependency floors with
+  `scripts/ci/check-dependency-floors.mjs` → npm or Artifact Keeper
+  (`publish_target` input; the AK
   leg is ungated, like the stable line) → tag after publish → mirror → GitHub
   Release → Slack, with a failure-notify Slack job).
 - `publish-stable-dnr-rulesets.yml` — once-daily scheduled build/publish of

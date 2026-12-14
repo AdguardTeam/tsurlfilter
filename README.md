@@ -23,8 +23,8 @@ extension APIs — and is used in AdGuard browser extensions and other projects.
 
 The libraries are organized in layers, each building on the previous one:
 
-1. **Parsing** — `css-tokenizer` and `agtree` turn raw filter list text into
-   structured tokens and AST nodes.
+1. **Parsing** — `css-tokenizer` turns CSS into structured tokens, while
+   `agtree` turns raw filter list text into AST nodes.
 2. **Matching** — `tsurlfilter` takes parsed rules, builds lookup tables, and
    evaluates network requests and cosmetic rules against them.
 3. **Extension integration** — `tswebextension` wraps the browser WebExtension
@@ -84,7 +84,6 @@ logger call formatting).
 
 ```mermaid
 graph TD
-    css-tokenizer --> agtree
     css-tokenizer --> tsurlfilter
     agtree --> tsurlfilter
     agtree --> tswebextension

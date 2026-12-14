@@ -53,23 +53,23 @@ describe('Converter integration tests', () => {
             test.each([
                 {
                     actual: 'example.com##^script:has-text(12313)',
-                    expected: ['example.com$$script:contains(12313)'],
+                    expected: ['example.com$$script:contains(/12313/i)'],
                 },
                 {
                     actual: 'example.com##^script:has-text(console.log("doubles"))',
-                    expected: ['example.com$$script:contains(console.log("doubles"))'],
+                    expected: ['example.com$$script:contains(/console\\.log\\("doubles"\\)/i)'],
                 },
                 {
                     actual: 'example.com##^script[data-test]:has-text(12313)',
-                    expected: ['example.com$$script[data-test]:contains(12313)'],
+                    expected: ['example.com$$script[data-test]:contains(/12313/i)'],
                 },
                 {
                     actual: 'example.com##^script[data-test="1"][data-test2="2"]:has-text(12313)',
-                    expected: ['example.com$$script[data-test="1"][data-test2="2"]:contains(12313)'],
+                    expected: ['example.com$$script[data-test="1"][data-test2="2"]:contains(/12313/i)'],
                 },
                 {
                     actual: "example.com##^script:has-text(d.createElement('script'))",
-                    expected: ["example.com$$script:contains(d.createElement('script'))"],
+                    expected: ["example.com$$script:contains(/d\\.createElement\\('script'\\)/i)"],
                 },
                 {
                     // A right parenthesis inside a single-quoted XPath literal must not close the pseudo-class
@@ -161,7 +161,7 @@ describe('Converter integration tests', () => {
                 {
                     actual: '##^:min-text-length(-1)',
                     // eslint-disable-next-line max-len
-                    expected: "Argument of special pseudo-class selector 'min-text-length' must be a positive integer, got '-1'",
+                    expected: "Argument of special pseudo-class selector 'min-text-length' must be an integer, got '-1'",
                 },
             ])("should throw error '$expected' on '$actual'", ({ actual, expected }) => {
                 // Old parsers threw a generic Error; our pipeline throws

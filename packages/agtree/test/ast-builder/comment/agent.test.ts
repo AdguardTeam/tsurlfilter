@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
+import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
+import type { AgentCommentRule } from '../../../src/nodes';
 import {
     SYNTAX_ABP,
     SYNTAX_ADG,
@@ -433,48 +435,64 @@ describe('CommentAstBuilder — agent comments', () => {
             expect(() => parseCommentRule('[2.0]')).toThrowError('Agent name cannot be empty');
         });
 
-        test('[] — returns AgentCommentRule with 0 children (no throw)', () => {
-            const result = parseCommentRule('[]');
-            expect(result).toMatchObject({
-                type: 'AgentCommentRule',
-                children: [],
-            });
+        test.each(['[]', '[ ]'])('%s — empty agent list is rejected (D-20)', (source) => {
+            expect(() => parseCommentRule(source)).toThrowError('Empty agent list');
         });
 
-        test('[ ] — returns AgentCommentRule with 0 children (no throw)', () => {
-            const result = parseCommentRule('[ ]');
-            expect(result).toMatchObject({
-                type: 'AgentCommentRule',
-                children: [],
-            });
+        test('[;] — an empty slot is rejected (D-20)', () => {
+            expect(() => parseCommentRule('[;]')).toThrowError('Agent name cannot be empty');
         });
 
-        test('[;] — returns AgentCommentRule with 0 children', () => {
-            const result = parseCommentRule('[;]');
-            expect(result).toMatchObject({
-                type: 'AgentCommentRule',
-                children: [],
-            });
+        test.each([
+            '[Adblock Plus 2.0 3.1]',
+            '[Adblock Plus 2.0, 3.1]',
+            '[Adblock Plus 2.0-beta 3.1]',
+        ])('%s — duplicated versions are rejected', (source) => {
+            // 4.x rejects the header instead of keeping only the last version.
+            expect(() => parseCommentRule(source)).toThrowError('Duplicated versions are not allowed');
         });
 
-        test('[Adblock Plus 2.0 3.1] — last version wins, no throw', () => {
-            const result = parseCommentRule('[Adblock Plus 2.0 3.1]', { isLocIncluded: true });
-            expect(result).toMatchObject({
-                type: 'AgentCommentRule',
-                children: [
-                    {
-                        type: 'Agent',
-                        adblock: {
-                            type: 'Value',
-                            value: 'Adblock Plus',
-                        },
-                        version: {
-                            type: 'Value',
-                            value: '3.1',
-                        },
-                    },
-                ],
-            });
+        test.each([
+            '[Adblock Plus 1.2 beta]',
+            '[Adblock PlusExtra 1.0 2.0]',
+        ])('%s — non-duplicated version text is accepted', (source) => {
+            expect(() => parseCommentRule(source)).not.toThrow();
         });
+    });
+});
+
+describe('CommentAstBuilder — agent capacity (F-013)', () => {
+    // Production pipeline: the capacity constants are sized for its default
+    // context, not for the smaller context of `parseCommentRule`.
+    const pipeline = new RuleParserPipeline();
+
+    /**
+     * Builds an agent comment with `count` `AdGuard` agents.
+     *
+     * @param count Number of agents.
+     *
+     * @returns Agent comment source.
+     */
+    const buildAgents = (count: number): string => `[${'AdGuard; '.repeat(count)}]`;
+
+    test('a 400-agent comment parses', () => {
+        const ast = pipeline.parse(buildAgents(400)) as AgentCommentRule;
+
+        expect(ast.children).toHaveLength(400);
+    });
+
+    test('a 480-agent comment parses (at capacity)', () => {
+        const ast = pipeline.parse(buildAgents(480)) as AgentCommentRule;
+
+        expect(ast.children).toHaveLength(480);
+    });
+
+    test('a 481-agent comment throws a capacity error, not "Agent name cannot be empty"', () => {
+        expect(() => pipeline.parse(buildAgents(481))).toThrow(/maximum of 480 agents/i);
+        expect(() => pipeline.parse(buildAgents(481))).not.toThrow(/Agent name cannot be empty/i);
+    });
+
+    test('a 600-agent comment throws a capacity error, not "Agent name cannot be empty"', () => {
+        expect(() => pipeline.parse(buildAgents(600))).toThrow(/maximum of 480 agents/i);
     });
 });

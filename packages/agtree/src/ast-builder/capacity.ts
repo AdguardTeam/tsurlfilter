@@ -12,13 +12,18 @@ export interface ParserCapacity {
     /**
      * Maximum number of tokens per tokenize call.
      *
-     * @default 1024
+     * The default depends on the parser: `RuleParserPipeline` uses 1024 and
+     * `FilterListScanner` uses 2048.
+     *
+     * @default 1024 for rule parsing, 2048 for filter lists
      */
     tokenCapacity?: number;
 
     /**
-     * Maximum items in the primary data region (modifiers, selectors,
-     * hints, agents, etc.).
+     * Maximum number of modifier records per rule.
+     *
+     * Cosmetic selectors use their own fixed region. Comment rules are bounded
+     * by their hint and agent limits instead of this value.
      *
      * @default 64
      */

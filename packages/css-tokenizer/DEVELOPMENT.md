@@ -4,7 +4,7 @@ This guide covers the development workflow for `@adguard/css-tokenizer`.
 
 ## Prerequisites
 
-- **Node.js**: v22 or later
+- **Node.js**: see the root `engines.node`
 - **pnpm**: v10 (managed via the monorepo root)
 
 ## Getting Started

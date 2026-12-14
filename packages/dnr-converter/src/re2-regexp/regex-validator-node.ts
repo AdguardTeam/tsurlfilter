@@ -16,6 +16,10 @@ const MAX_MEMORY_BYTES = 1979;
  */
 export async function regexValidatorNode(regexFilter: string): Promise<true> {
     // `RE2` only works in the Unicode mode. The `u` flag must be passed to the `RE2` constructor.
-    new RE2(regexFilter, 'u', MAX_MEMORY_BYTES);
+    const regex = new RE2(regexFilter, 'u', MAX_MEMORY_BYTES);
+    // The compiled regex lives in WASM memory, which is not garbage collected.
+    // A regex that is not freed also keeps the stack it was created on, and
+    // with it the rules of the filter being converted.
+    regex.delete();
     return true;
 }

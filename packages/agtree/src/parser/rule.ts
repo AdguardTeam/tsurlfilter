@@ -7,12 +7,14 @@
 
 import { UboPseudoName } from '../common/ubo-selector-common';
 import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
+import { EmptyDeclarationListError } from '../errors/empty-declaration-list-error';
 import { TokenType } from '../tokenizer/token-types';
 
 import { RuleClassifier, RuleKind } from './classifier';
 import { CommentParser } from './comment/classifier';
 import type { ParserContext } from './context';
 import {
+    lastNonWs,
     regionEquals,
     scriptletBodyDataOffset,
     skipWs,
@@ -186,9 +188,9 @@ export class StructuralRuleParser implements RootParser<RuleParserOptions> {
      * Minimum `ctx.data` slots required by this parser with the default
      * capacity.  Equals the largest of all sub-parsers:
      *   - {@link NetworkRuleParser.MIN_DATA_SLOTS} = 325
-     *   - {@link CommentParser.MIN_DATA_SLOTS}    = 167
+     *   - {@link CommentParser.MIN_DATA_SLOTS}    = 962
      *   - {@link ElementHidingParser.MIN_DATA_SLOTS} = 35
-     *   - `AdgHtmlFilteringParser.MIN_DATA_SLOTS` = 737 (internal parser, not
+     *   - `AdgHtmlFilteringParser.MIN_DATA_SLOTS` = 1697 (internal parser, not
      *     exported from the `./parser` subpath).
      */
     public static readonly MIN_DATA_SLOTS = Math.max(
@@ -358,18 +360,39 @@ export class StructuralRuleParser implements RootParser<RuleParserOptions> {
                     }
 
                     case CR_SEP_KIND_ABP_SNIPPET: {
-                        // #$# / #@$# — ambiguous: CSS injection if body has braces, else ABP snippet.
+                        // #$# / #@$# — ambiguous: CSS injection when the body ends
+                        // with a declaration block, ABP snippet otherwise (4.x rule).
+                        // Snippet arguments routinely contain `{`/`}` (regex
+                        // quantifiers such as `{5,11}` and `{}` literals), so a brace
+                        // anywhere in the body is not enough to commit to CSS.
                         parseCommonCosmeticHeader(ctx, classified, 'CSS injection rule', startTi, endTi);
 
                         const bodyStartTi = ctx.data[CR_BODY_START_TI];
+                        const lastBodyTi = lastNonWs(ctx, bodyStartTi, endTi);
+                        const endsWithDeclarationBlock = lastBodyTi >= bodyStartTi
+                            && ctx.types[lastBodyTi] === TokenType.CloseBrace;
 
-                        const parsed = AdgCssInjectionParser.parse(
-                            ctx,
-                            bodyStartTi,
-                            endTi,
-                            scriptletBodyDataOffset(ctx),
-                            false, // not required — fall back to ABP if no brace found
-                        );
+                        let parsed = false;
+                        if (endsWithDeclarationBlock) {
+                            try {
+                                parsed = AdgCssInjectionParser.parse(
+                                    ctx,
+                                    bodyStartTi,
+                                    endTi,
+                                    scriptletBodyDataOffset(ctx),
+                                    false, // not required — fall back to ABP if no brace found
+                                );
+                            } catch (error) {
+                                // `{}` is snippet argument text, not an empty
+                                // declaration block: 4.x falls back to the snippet
+                                // parser. Any other CSS error (e.g. `remove: false`)
+                                // is a real CSS-injection problem and propagates.
+                                if (!(error instanceof EmptyDeclarationListError)) {
+                                    throw error;
+                                }
+                                parsed = false;
+                            }
+                        }
 
                         if (parsed) {
                             // CSS injection block found
@@ -378,7 +401,7 @@ export class StructuralRuleParser implements RootParser<RuleParserOptions> {
                             return RuleKind.Cosmetic;
                         }
 
-                        // No brace found: treat as ABP snippet.
+                        // Not a declaration block: treat as ABP snippet.
                         // Throw an ABP-specific disablement error rather than a CSS-injection
                         // syntax error — the rule is a genuine ABP snippet, not malformed CSS.
                         if (!parseAbpSpecificRules) {

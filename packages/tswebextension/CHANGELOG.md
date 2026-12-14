@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
 - HTML filtering `:contains()` arguments are now handled with CoreLibs
   semantics (via [@adguard/tsurlfilter]): wrapping quotes of any kind are
   literal characters of the matched text, unbalanced arguments (e.g.
@@ -20,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In MV3, a ruleset built by an older converter keeps loading: a serialized
+  `$badfilter` rule whose domain value the current parser rejects is skipped
+  with a warning instead of disabling the whole ruleset (via
+  [@adguard/dnr-converter]).
 - `$domain` and `$denyallow` values whose unclosed regexp literal is
   followed by another list item are now rejected by the domain list parser
   with `Unclosed regexp literal, no closing delimiter found`, e.g.
@@ -58,12 +64,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `##^script:has-text("admc")` becomes `$$script:contains(/admc/i)` (via
   [@adguard/tsurlfilter]). The case-insensitive match folds ASCII case only.
   Chained text constraints of one element selector are merged into a single
-  `:contains()` regexp, because CoreLibs rejects an element selector with more
-  than one regexp `:contains()`. A plain text stays case-insensitive in a
-  merged chain. The merged regexp keeps the `i` flag unless a constraint in the
-  chain needs a case-sensitive match. In such a mixed chain, a
-  case-insensitive regexp becomes case-sensitive, because the merged regexp has
-  a single flag set.
+  `:contains()` regexp only when this preserves every constraint's case
+  sensitivity, because CoreLibs rejects an element selector with more than one
+  regexp `:contains()`. A chain that mixes case-insensitive and case-sensitive
+  constraints is rejected; tolerant filter-list conversion keeps the original
+  rule.
+- In MV3, a `$domain` value with a wildcard that does not end it, e.g.
+  `$domain=~*.example.com`, is now a conversion error instead of a dropped
+  domain condition, and a `$denyallow` value with a wildcard, e.g.
+  `$denyallow=example.*`, is now a conversion error instead of a wildcard
+  expansion (via [@adguard/dnr-converter]).
+- In MV3, a permitted `$to` list that keeps no domain DNR can represent, e.g.
+  `$to=foo*` or `$to=/foo/`, is now a conversion error instead of a rule that
+  applies to every request. A negated `$to` entry and a bare `*` keep their
+  meaning (via [@adguard/dnr-converter]).
 - In MV3, a `$domain`, `$to` or `$denyallow` value with an invalid regexp,
   e.g. `$domain=~/a\/` or `$domain=~/a[/`, is now a conversion error instead
   of producing a rule with a wrong domain condition, e.g. one that applies on

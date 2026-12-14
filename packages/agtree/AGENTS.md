@@ -10,10 +10,13 @@ and a rule converter for translating rules between syntaxes.
 
 ## Technical Context
 
-- **Language/Version**: TypeScript (ESM-only output), Node.js ≥ 22
-- **Primary Dependencies**: `@adguard/css-tokenizer` (CSS selector parsing),
-  `zod` (schema validation), `tldts` (domain parsing), `is-ip`, `json5`,
-  `sprintf-js`
+- **Language/Version**: TypeScript (ESM-only output), Node.js (see the root
+  `engines.node`)
+- **Primary Dependencies**: `zod` (schema validation), `tldts` (domain
+  parsing), `is-ip`, `json5`, `sprintf-js`, `camelcase-keys`, `clone-deep`,
+  `glob-to-regexp`. `@adguard/css-tokenizer` is a devDependency only: the
+  package ships its own zero-allocation CSS tokenizer, and the external one is
+  used by the differential tests in the planning tooling.
 - **Build Toolchain**: Rollup (with `@rollup/plugin-swc`), `tsc` + custom
   `transform-dts.ts` script for type declarations
 - **Testing**: Vitest (with `@vitest/coverage-v8`)
@@ -24,7 +27,8 @@ and a rule converter for translating rules between syntaxes.
 - **Target Platform**: Node.js and browser environments
 - **Project Type**: Package inside the `tsurlfilter` pnpm monorepo
 - **Multiple export paths**: `.` (main), `./parser`, `./generator`,
-  `./converter`, `./utils`
+  `./converter`, `./utils`, `./walker`, `./compat` (the deprecated v4 shim;
+  `./parser` re-exports it as well for `@adguard/scriptlets` v2)
 
 ## Project Structure
 
@@ -92,8 +96,11 @@ You MUST follow the following rules for EVERY task that you perform:
 ### I. Architecture
 
 1. **Multiple export paths.** The package exposes subpath exports for `parser`,
-   `generator`, `converter`, and `utils` in addition to the main entry point.
-   New public API MUST be exported through the appropriate barrel file.
+   `generator`, `converter`, `utils`, `walker`, and `compat` in addition to the
+   main entry point. `./compat` is the home of the v4 compat shim (deprecated;
+   also re-exported from the package root and, for `@adguard/scriptlets` v2,
+   from `./parser`). New public API MUST be exported through the appropriate
+   barrel file.
 
    **Rationale**: Allows consumers to import only the functionality they need,
    enabling tree-shaking.

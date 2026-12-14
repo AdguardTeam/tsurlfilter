@@ -103,6 +103,41 @@ describe('parseNetworkRule', () => {
             expect(NetworkRuleParser.getPattern(source, d)).toBe('/regex$/');
         });
 
+        test.each([
+            '/example\\.org\\/price[$~]/',
+            '/price[$,]/',
+            '/foo[$bar,baz]/',
+            '/foo$bar,baz/',
+            '/foo$bar=baz/',
+        ])('regex dollars are pattern text instead of separators: %s', (source) => {
+            const d = parse(source);
+
+            expect(NetworkRuleParser.hasSeparator(d)).toBe(false);
+            expect(NetworkRuleParser.getPattern(source, d)).toBe(source);
+
+            const ast = NetworkRuleAstBuilder.parse(source, d);
+            expect(ast.pattern.value).toBe(source);
+            expect(ast.pattern.kind).toBe(ValueKind.Regex);
+        });
+
+        test('a modifier separator after a regex with an internal dollar is preserved', () => {
+            const source = '/foo$bar=baz/$script';
+            const d = parse(source);
+
+            expect(NetworkRuleParser.hasSeparator(d)).toBe(true);
+            expect(NetworkRuleParser.getPattern(source, d)).toBe('/foo$bar=baz/');
+            expect(ModifierParser.getName(source, d, 0)).toBe('script');
+        });
+
+        test('a modifier after a path-like prefix is not hidden by regex detection', () => {
+            const source = '/some$denyallow=/domainname/,domain=example.com';
+            const d = parse(source);
+
+            expect(NetworkRuleParser.hasSeparator(d)).toBe(true);
+            expect(NetworkRuleParser.getPattern(source, d)).toBe('/some');
+            expect(ModifierParser.getName(source, d, 0)).toBe('denyallow');
+        });
+
         test('$ separator with regex modifier value', () => {
             const source = '||example.org^$removeparam=/regex$/';
             const d = parse(source);

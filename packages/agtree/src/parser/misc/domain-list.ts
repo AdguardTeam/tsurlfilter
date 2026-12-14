@@ -12,7 +12,7 @@
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { REGION_DOMAINS } from '../../errors/capacity-overflow-error';
 import { TokenType } from '../../tokenizer/token-types';
-import { UNCLOSED_REGEXP_LITERAL_ERROR } from '../../utils/constants';
+import { REGEXP_FLAGS, UNCLOSED_REGEXP_LITERAL_ERROR } from '../../utils/constants';
 import type { ParserContext } from '../context';
 import {
     CTX_STATUS_HARD_CAP,
@@ -129,11 +129,13 @@ export class DomainListParser implements StructuralParser {
                         hasUnescapedSeparator = true;
                     } else if (t === TokenType.Slash && bracketDepth === 0 && parenDepth === 0 && braceDepth === 0) {
                         // The closing delimiter is valid only when the
-                        // separator or the end of the value follows it.
-                        const afterSlashTi = skipWs(ctx, itemEndTi + 1, endTi);
+                        // separator or the end of the value follows it,
+                        // optionally after a regexp flag suffix, e.g. the `i`
+                        // in `/example/i`.
+                        const afterFlagsTi = DomainListParser.skipRegexpFlags(ctx, itemEndTi + 1, endTi);
 
-                        if (afterSlashTi >= endTi || types[afterSlashTi] === separatorType) {
-                            itemEndTi = afterSlashTi;
+                        if (afterFlagsTi >= endTi || types[afterFlagsTi] === separatorType) {
+                            itemEndTi = afterFlagsTi;
                             inRegex = false;
                             continue;
                         }
@@ -169,7 +171,11 @@ export class DomainListParser implements StructuralParser {
             const lastNonWsTi = skipWsBack(ctx, itemEndTi - 1, itemStartTi);
 
             if (lastNonWsTi < itemStartTi) {
-                throw new Error('Domain list contains empty item');
+                throw new AdblockSyntaxError(
+                    'Domain list contains empty item',
+                    tokenStart(ctx, itemStartTi),
+                    ctx.ends[itemStartTi],
+                );
             }
 
             // Check for exception flag (~)
@@ -179,7 +185,11 @@ export class DomainListParser implements StructuralParser {
                 isException = true;
                 valueStartTi = skipWs(ctx, itemStartTi + 1);
                 if (valueStartTi > lastNonWsTi) {
-                    throw new Error('Domain list contains empty item after ~');
+                    throw new AdblockSyntaxError(
+                        'Domain list contains empty item after ~',
+                        tokenStart(ctx, itemStartTi),
+                        ctx.ends[itemStartTi],
+                    );
                 }
             }
 
@@ -188,7 +198,11 @@ export class DomainListParser implements StructuralParser {
             const valueEnd = ctx.ends[lastNonWsTi];
 
             if (valueEnd <= valueStart) {
-                throw new Error('Domain list contains empty item');
+                throw new AdblockSyntaxError(
+                    'Domain list contains empty item',
+                    tokenStart(ctx, itemStartTi),
+                    ctx.ends[lastNonWsTi],
+                );
             }
 
             // Check capacity
@@ -224,7 +238,11 @@ export class DomainListParser implements StructuralParser {
                 itemStartTi = skipWs(ctx, itemEndTi + 1);
                 // Check for trailing separator
                 if (itemStartTi >= endTi) {
-                    throw new Error('Domain list has trailing separator');
+                    throw new AdblockSyntaxError(
+                        'Domain list has trailing separator',
+                        ctx.ends[itemEndTi],
+                        ctx.ends[itemEndTi],
+                    );
                 }
             } else {
                 itemStartTi = itemEndTi;
@@ -233,5 +251,33 @@ export class DomainListParser implements StructuralParser {
 
         // Check for leading separator (caught by empty first item)
         ctx.data[CR_DOMAIN_COUNT] = domainCount;
+    }
+
+    /**
+     * Skips the regular expression flags that may follow the closing delimiter
+     * of a regexp literal, e.g. the `i` in `/example/i`, together with any
+     * trailing whitespace.
+     *
+     * Only the JavaScript flags are accepted, so an arbitrary letter after the
+     * delimiter, e.g. the `x` in `/a/x`, does not close the literal.
+     *
+     * @param ctx Parser context.
+     * @param ti Token index right after the closing delimiter.
+     * @param endTi End token index (exclusive).
+     *
+     * @returns Token index of the first token after the flag suffix.
+     */
+    private static skipRegexpFlags(ctx: ParserContext, ti: number, endTi: number): number {
+        let flagEndTi = skipWs(ctx, ti, endTi);
+
+        while (
+            flagEndTi < endTi
+            && ctx.types[flagEndTi] === TokenType.Letter
+            && REGEXP_FLAGS.has(ctx.source[tokenStart(ctx, flagEndTi)])
+        ) {
+            flagEndTi += 1;
+        }
+
+        return skipWs(ctx, flagEndTi, endTi);
     }
 }

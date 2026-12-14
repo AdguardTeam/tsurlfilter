@@ -12,6 +12,7 @@ import { type IFilter } from '../filter/types';
 import { Rule } from '../rule/rule';
 import { getErrorMessage } from '../utils/error';
 import { LazyLoader } from '../utils/lazy-loader';
+import { logger } from '../utils/logger';
 import { serializeJson } from '../utils/string';
 import { strictObjectByType } from '../utils/valibot';
 
@@ -581,6 +582,13 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
      * build the 'full' Network rule from provided source, not just the hash,
      * to determine the applicability of $badfilter.
      *
+     * The rule is read back from the filter list, so it may come from a
+     * ruleset that an older converter built. Such a rule may contain a value
+     * that the current parser rejects, e.g. a wildcard that DNR cannot
+     * represent. The domain value checks are skipped for it, because only the
+     * written text and the domain lists are used to match `$badfilter` rules
+     * and the rule is never converted again.
+     *
      * @param source Source rule and filter id.
      *
      * @returns List of {@link Rule | network rules}.
@@ -597,8 +605,10 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
                 // will be used only for matching $badfilter rules.
                 0,
                 sourceRule,
+                { skipDomainValueValidation: true },
             );
         } catch (e) {
+            logger.warn(`[dnr-converter.RulesetWithSourceMap.getRuleBySourceRule]: cannot parse the source rule of filter "${filterId}" for $badfilter matching: ${getErrorMessage(e)}`);
             return [];
         }
     }
@@ -711,11 +721,10 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
      *
      * @returns Rule set ready to use.
      *
-     * @throws Error if a `$badfilter` rule text cannot be parsed
-     * ({@link Rule.createFromText}), and `SyntaxError` if the serialized rules
-     * hash map is not valid JSON ({@link RulesHashMap.deserializeSources}).
-     * Both come unwrapped: the data is produced by this converter, so such an
-     * error is a producer bug, not an unavailable source.
+     * @throws SyntaxError if the serialized rules hash map is not valid JSON
+     * ({@link RulesHashMap.deserializeSources}). It comes unwrapped: the data
+     * is produced by this converter, so such an error is a producer bug, not
+     * an unavailable source.
      */
     public static fromDeserialized(
         deserialized: DeserializedRuleset,
@@ -725,7 +734,25 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
 
         // Rules with `$badfilter` are used only for matching, not for source
         // attribution, so filter id and rule index are not needed.
-        const badFilterRules = data.badFilterRulesRaw.flatMap((rawRule) => Rule.createFromText(0, 0, rawRule));
+        const badFilterRules = data.badFilterRulesRaw.flatMap((rawRule) => {
+            try {
+                return Rule.createFromText(0, 0, rawRule, {
+                    // The ruleset may have been built by an older converter
+                    // whose parser accepted a domain value the current one
+                    // rejects, e.g. a wildcard DNR cannot represent. The rule
+                    // is never converted again, so only its text matters.
+                    skipDomainValueValidation: true,
+                });
+            } catch (e) {
+                // A value that still cannot be parsed is a corrupted row, not
+                // a stale value from an older converter. Skipping the rule
+                // keeps the rest of the ruleset loadable; failing the whole
+                // ruleset would turn one stale `$badfilter` into disabled
+                // filtering.
+                logger.warn(`[dnr-converter.RulesetWithSourceMap.fromDeserialized]: skipping an unparseable $badfilter rule of ruleset "${id}": ${getErrorMessage(e)}`);
+                return [];
+            }
+        });
 
         const rulesHashMap = new RulesHashMap(RulesHashMap.deserializeSources(data.rulesetHashMapRaw));
 

@@ -20,6 +20,7 @@ import {
     HINT_FIELD_PARAMS_END,
     HINT_FIELD_PARAMS_START,
     HINT_RECORD_STRIDE,
+    MAX_HINT_COUNT,
 } from '../../parser/comment/hint';
 import { createParserContext, initParserContext } from '../../parser/context';
 import { ParameterListParser as ParameterListStage2Parser, PL_BUFFER_SIZE } from '../../parser/misc/parameter-list';
@@ -68,18 +69,26 @@ function parseParameterList(
     const innerStart = paramsStart + 1;
     const innerEnd = paramsEnd - 1;
 
-    plTokenizer.setSource(source, innerStart);
-    initParserContext(plCtx, source, plTokenizer, innerStart);
+    try {
+        plTokenizer.setSource(source, innerStart);
+        initParserContext(plCtx, source, plTokenizer, innerStart);
 
-    const { tokenCount } = plTokenizer;
-    let closeParenTi = 0;
-    while (closeParenTi < tokenCount && plTokenizer.ends[closeParenTi] < paramsEnd) {
-        closeParenTi += 1;
+        const { tokenCount } = plTokenizer;
+        let closeParenTi = 0;
+        while (closeParenTi < tokenCount && plTokenizer.ends[closeParenTi] < paramsEnd) {
+            closeParenTi += 1;
+        }
+
+        ParameterListStage2Parser.parse(plCtx, 0, closeParenTi, innerStart, innerEnd, plBuf);
+
+        return ParameterListAstBuilder.parse(source, plBuf, isLocIncluded);
+    } finally {
+        // `source` is the whole filter list when a list is parsed. This tokenizer and
+        // context live as long as the module does, so they must not keep it reachable
+        // (nor the token buffers it may have grown to fit a long list).
+        plTokenizer.reset();
+        plCtx.source = '';
     }
-
-    ParameterListStage2Parser.parse(plCtx, 0, closeParenTi, innerStart, innerEnd, plBuf);
-
-    return ParameterListAstBuilder.parse(source, plBuf, isLocIncluded);
 }
 
 /**
@@ -102,7 +111,9 @@ export class HintCommentAstBuilder {
         dataOffset = 0,
         options: ParseOptions = {},
     ): HintCommentRule {
-        const count = data[dataOffset + CM_HINT_COUNT_OFFSET];
+        // Never read past the fixed comment-record capacity, even if a caller
+        // builds from a buffer the parser did not write (defensive bound).
+        const count = Math.min(data[dataOffset + CM_HINT_COUNT_OFFSET], MAX_HINT_COUNT);
         const children: Hint[] = new Array(count);
 
         for (let i = 0; i < count; i += 1) {

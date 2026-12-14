@@ -12,6 +12,7 @@
 import { cssStringLength, isCssStringUnterminated } from '../../css/tokenizer/css-token-mapping';
 import { isCssIdentRun } from '../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
+import { EmptyDeclarationListError } from '../../errors/empty-declaration-list-error';
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
 import {
@@ -542,8 +543,7 @@ export class AdgCssInjectionParser implements StructuralParser {
         const dlEndTi = lastNonWs(ctx, dlCandidateStartTi, innerCloseBraceTi);
 
         if (dlEndTi < 0) {
-            throw new AdblockSyntaxError(
-                'CSS injection declaration list is empty',
+            throw new EmptyDeclarationListError(
                 ends[innerOpenBraceTi],
                 ends[innerCloseBraceTi],
             );
