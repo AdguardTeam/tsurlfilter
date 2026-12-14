@@ -294,6 +294,21 @@ if (headerMatch) {
     assertStableLines('publish-stable-dnr-rulesets.yml header comment', headerMatch[1].split(',').map((s) => s.trim()).filter(Boolean));
 }
 
+// 5a-bis. The workflow_dispatch `line` input description enumerates the lines
+// for the operator ("Stable line to publish (5.0, 6.0, 6.1 or 7.0); empty = all
+// lines"). It is the only list an operator reads before dispatching, and the
+// header comment above does not cover it.
+const lineInputMatch = stableWorkflow.match(
+    /description: 'Stable line to publish \(([^)]*)\); empty = all lines'/,
+);
+if (!lineInputMatch) {
+    fail('publish-stable-dnr-rulesets.yml: could not find the workflow_dispatch line input description (format changed?)');
+}
+assertStableLines(
+    'publish-stable-dnr-rulesets.yml line input description',
+    lineInputMatch[1].split(/,\s*|\s+or\s+/).map((s) => s.trim()).filter(Boolean),
+);
+
 // 5b. DEPLOYMENT.md enumerates the same lines in its publish-stable bullet.
 const deployment = fs.readFileSync(path.join(repoRoot, 'DEPLOYMENT.md'), 'utf8');
 const deploymentLines = [...deployment.matchAll(/stable\/dnr-rulesets-([0-9]+\.[0-9]+)/g)].map((m) => m[1]);
