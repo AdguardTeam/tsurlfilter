@@ -9,7 +9,9 @@ const config = require('../../../.eslintrc.cjs');
 
 describe('test-only import boundary', () => {
     it('rejects src imports of the testing entry', () => {
-        const override = config.overrides.find((entry) => entry.files.includes('src/**/*.ts'));
+        const override = config.overrides.find((entry: { files: string[] }) => (
+            entry.files.includes('src/**/*.ts')
+        ));
         const messages = new Linter().verify(
             "import { poison } from '../testing';\n\npoison(new Int32Array(1));\n",
             {
