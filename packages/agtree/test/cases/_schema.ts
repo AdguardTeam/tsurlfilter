@@ -120,7 +120,17 @@ const caseSchema = z.object({
         context.addIssue({
             code: z.ZodIssueCode.custom,
             message: 'Error at must be a substring of input',
+            path: ['error', 'at'],
         });
+    }
+    for (const [dialect, expectation] of Object.entries(value.dialects ?? {})) {
+        if (expectation?.error && !value.input.includes(expectation.error.at)) {
+            context.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Error at must be a substring of input',
+                path: ['dialects', dialect, 'error', 'at'],
+            });
+        }
     }
 });
 

@@ -75,6 +75,30 @@ describe('case schema', () => {
         }])).toThrow(/Jira/i);
     });
 
+    it.each(['adguard', 'ubo+abp'] as const)('validates the %s error substring with its path', (dialect) => {
+        const candidate = {
+            ...validCase,
+            dialects: {
+                [dialect]: { error: { code: 'DialectNotAccepted', at: 'missing' } },
+            },
+        } as unknown as Case;
+        let thrown: unknown;
+        try {
+            defineCases('network/basic', [candidate]);
+        } catch (error: unknown) {
+            thrown = error;
+        }
+
+        expect(thrown).toMatchObject({
+            issues: expect.arrayContaining([
+                expect.objectContaining({
+                    path: [0, 'dialects', dialect, 'error', 'at'],
+                    message: 'Error at must be a substring of input',
+                }),
+            ]),
+        });
+    });
+
     it('allows an empty spec only for a regression case', () => {
         expect(() => defineCases('network/basic', [{
             ...validCase,
