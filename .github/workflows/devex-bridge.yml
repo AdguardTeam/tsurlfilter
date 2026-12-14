@@ -485,7 +485,7 @@ jobs:
                 `pnpm tsx tools/ci/use-dev-builds.ts --pr ${pr} --run ${context.runNumber} --extension . ${bridgedFlags}`,
                 '```',
                 '',
-                `The tool pins run ${context.runNumber} for PR #${pr}; re-run it after every push and after any label-triggered run, so the pins follow the new run number.`,
+                `The tool pins run ${context.runNumber} for PR #${pr}; re-run it after every push and after re-adding the \`dev-builds\` label (those runs publish a new run number), so the pins follow it.`,
                 'Publishing is opt-in: the workflow starts only when the PR carries the `dev-builds` label; adding the label starts a run by itself. The label is read when a run is created, so removing it stops later runs but does not interrupt a queued or in-flight run.',
                 `Dev builds are published to the \`npm-internal-dev\` Artifact Keeper registry and expire automatically 7 days after publish (AK lifecycle TTL). If these versions are missing or have expired, push a new commit or remove and re-add the \`dev-builds\` label to start a fresh run — the run number changes either way, so re-run the pin tool above with the new run number.`,
             ].join('\n');
@@ -526,5 +526,5 @@ jobs:
         uses: AdGuardSoftwareLimited/actions/actions/slack@master
         with:
           channel: '#adguard-extension-vcs'
-          message: ':x: *devex-bridge* failed for PR #${{ github.event.pull_request.number }} — no (or stale) AK dev builds were published from the last push. Retry: push again, or *Re-run all jobs* on the failing run (a re-run of only the failed jobs more than a day later trips the `retention-days: 1` artifact expiry). <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
+          message: ':x: *devex-bridge* failed for PR #${{ github.event.pull_request.number }} — no (or stale) AK dev builds were published from the last push. Retry with the `dev-builds` label present: push again, or *Re-run all jobs* on the failing run (a re-run of only the failed jobs more than a day later trips the `retention-days: 1` artifact expiry). <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
           color: danger
