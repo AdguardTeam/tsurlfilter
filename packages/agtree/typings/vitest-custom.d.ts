@@ -7,8 +7,10 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import 'vitest';
 
+import { type ErrorExpectation, type Facts } from '../test/cases/_schema';
 import { type ToBeConvertedProperly } from '../test/setup/custom-matchers/check-conversion';
 import { type ToBeConvertedProperlyNew } from '../test/setup/custom-matchers/check-conversion-new';
+import { type ConversionTarget } from '../test/setup/custom-matchers/to-convert-to';
 
 // Note: first argument is passed to `expect`, so we need to remove it
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,5 +23,8 @@ declare module 'vitest' {
     interface Matchers<R, T> {
         toBeConvertedProperly: RemoveFirstArg<ToBeConvertedProperly>;
         toBeConvertedProperlyNew: RemoveFirstArg<ToBeConvertedProperlyNew>;
+        toConvertTo(expected: string[], options: { target: ConversionTarget }): R;
+        toHaveFacts(expected: Facts): R;
+        toThrowSyntaxError(input: string, expected: ErrorExpectation): R;
     }
 }
