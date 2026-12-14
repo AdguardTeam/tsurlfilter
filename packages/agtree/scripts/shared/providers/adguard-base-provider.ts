@@ -87,6 +87,11 @@ export class AdGuardBaseProvider {
     ];
 
     /**
+     * Repository-relative intermediate path used for include provenance.
+     */
+    private static readonly sourcePath = AdGuardBaseProvider.lockRequests[0].path;
+
+    /**
      * Reads independent Base generation configuration from a lock.
      *
      * @param lock Corpus lock.
@@ -110,7 +115,7 @@ export class AdGuardBaseProvider {
      */
     public static generate(input: AdGuardGenerateInput): AdGuardGenerateResult {
         const records = AdGuardPlatformResolver.resolve(
-            LineSplitter.withProvenance('filter_2_Base', input.intermediate),
+            LineSplitter.withProvenance(AdGuardBaseProvider.sourcePath, input.intermediate),
             platformsConfig.WINDOWS,
             input.sources,
         );

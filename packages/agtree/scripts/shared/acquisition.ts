@@ -949,15 +949,21 @@ export class CorpusAcquisition {
      * @returns Normalized repository-relative module path.
      */
     private static resolveModulePath(modulePath: string, specifier: string): string {
-        if (!specifier.startsWith('.')) {
+        if ((!specifier.startsWith('./') && !specifier.startsWith('../')) || specifier.endsWith('/')) {
             throw new AcquisitionError(
-                `Bare import refused in ${modulePath}: ${specifier}`,
+                `Invalid relative module specifier in ${modulePath}: ${specifier}`,
                 OperationStatus.Failed,
             );
         }
         const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(modulePath), specifier));
         if (resolved.startsWith('../') || path.posix.isAbsolute(resolved)) {
             throw new AcquisitionError(`Import escapes the repository: ${specifier}`, OperationStatus.Failed);
+        }
+        if (!path.posix.extname(resolved)) {
+            throw new AcquisitionError(
+                `Relative module specifier does not name a file in ${modulePath}: ${specifier}`,
+                OperationStatus.Failed,
+            );
         }
         return resolved;
     }

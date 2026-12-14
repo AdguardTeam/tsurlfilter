@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { platformsConfig } from '@adguard/filters-compiler';
 import { FiltersDownloader } from '@adguard/filters-downloader';
 
-import { LineSplitter } from '../../scripts/shared/lines';
+import { ConditionBranch, LineSplitter } from '../../scripts/shared/lines';
 import {
     AdGuardBaseProvider,
     type AdGuardFilterMetadata,
@@ -179,6 +179,70 @@ describe('AdGuard Base windows provider', () => {
 
         expect(() => AdGuardPlatformResolver.resolve(records, platformsConfig.WINDOWS, {}))
             .toThrow(/include.*locked|locked.*include/i);
+    });
+
+    it('expands nested Base includes with deepest provenance and ordered conditions', () => {
+        const firstPath = 'filters/filter_2_Base/parts/first.txt';
+        const secondPath = 'filters/filter_2_Base/parts/nested/second.txt';
+        const generated = AdGuardBaseProvider.generate({
+            intermediate: [
+                '!#if adguard',
+                '!#include parts/first.txt',
+                '!#endif',
+            ].join('\n'),
+            metadata,
+            revision,
+            sources: {
+                [firstPath]: [
+                    '!#if cap_html_filtering',
+                    '!#include nested/second.txt',
+                    '!#endif',
+                ].join('\n'),
+                [secondPath]: [
+                    '!#if adguard_app_windows',
+                    '||example.com^',
+                    '!#endif',
+                ].join('\n'),
+            },
+        });
+
+        expect(generated.records).toHaveLength(1);
+        expect(generated.records[0]).toMatchObject({
+            file: secondPath,
+            line: 2,
+            out: '||example.com^',
+            cond: [
+                { expr: 'adguard', branch: ConditionBranch.If },
+                { expr: 'cap_html_filtering', branch: ConditionBranch.If },
+                { expr: 'adguard_app_windows', branch: ConditionBranch.If },
+            ],
+        });
+    });
+
+    it('rejects a self-include cycle through the Base provider', () => {
+        const selfPath = 'filters/filter_2_Base/parts/self.txt';
+
+        expect(() => AdGuardBaseProvider.generate({
+            intermediate: '!#include parts/self.txt',
+            metadata,
+            revision,
+            sources: { [selfPath]: '!#include self.txt' },
+        })).toThrow(/include cycle/i);
+    });
+
+    it('rejects a two-file include cycle through the Base provider', () => {
+        const firstPath = 'filters/filter_2_Base/parts/first.txt';
+        const secondPath = 'filters/filter_2_Base/parts/second.txt';
+
+        expect(() => AdGuardBaseProvider.generate({
+            intermediate: '!#include parts/first.txt',
+            metadata,
+            revision,
+            sources: {
+                [firstPath]: '!#include second.txt',
+                [secondPath]: '!#include first.txt',
+            },
+        })).toThrow(/include cycle/i);
     });
 
     it('applies removals and replacements after adjacent duplicate removal', () => {

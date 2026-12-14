@@ -467,6 +467,37 @@ describe('uBO static closure acquisition', () => {
         expect(transport.request).toHaveBeenCalledTimes(3);
     });
 
+    it.each([
+        ['.foo', 'src/js/.foo'],
+        ['.../foo', 'src/js/.../foo'],
+        ['./dependency', 'src/js/dependency'],
+    ])('rejects invalid or directory-only module specifier %s', async (specifier, resolvedPath) => {
+        const entry = `import { value } from '${specifier}';\nexport const parser = value;\n`;
+        const lock = makeUboLock(entry);
+        lock.repositories.uBO.files[1].path = resolvedPath;
+        const transport: AcquisitionTransport = {
+            request: vi.fn(async (url) => {
+                if (url.endsWith('static-filtering-parser.js')) {
+                    return { status: 200, body: Buffer.from(entry) };
+                }
+                if (url.endsWith('LICENSE.txt')) {
+                    return { status: 200, body: Buffer.from('Synthetic test license.\n') };
+                }
+                return { status: 200, body: Buffer.from('export const value = 1;\n') };
+            }),
+        };
+
+        const result = await CorpusAcquisition.acquireUboStaticClosure({
+            lock,
+            cacheRoot: path.join(makeTemporaryDirectory(), 'cache'),
+            transport,
+            sleep,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.error).toMatch(/module specifier|relative.*file/i);
+    });
+
     it('refuses any dynamic import in the static closure', async () => {
         const entry = "export const parser = 1;\nconst load = () => import('./dependency.js');\n";
         const transport: AcquisitionTransport = {
