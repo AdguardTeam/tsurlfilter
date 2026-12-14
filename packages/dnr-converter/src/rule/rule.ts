@@ -967,7 +967,11 @@ export class Rule {
             }
         }
 
-        if (this.denyAllowDomains !== null && this.permittedToDomains !== null) {
+        // `$denyallow` conflicts with either `$to` list: MV2 rejects every
+        // `$to` + `$denyallow` rule, and DNR cannot represent both exclusion
+        // lists in one condition.
+        if (this.denyAllowDomains !== null
+            && (this.permittedToDomains !== null || this.restrictedToDomains !== null)) {
             throw new SyntaxError(
                 'Modifiers $denyallow and $to cannot be used together',
             );

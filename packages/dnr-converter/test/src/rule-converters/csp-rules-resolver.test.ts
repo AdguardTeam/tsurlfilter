@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { OPTION_NAMES } from '../../../src/rule/option-names';
 import { Rule } from '../../../src/rule/rule';
 import { CspRulesResolver } from '../../../src/rule-converters/csp-rules-resolver';
+import { createRuleMock } from '../../mocks/rule';
 
 /**
  * Creates rules from their text.
@@ -1125,10 +1127,19 @@ describe('CspRulesResolver.resolve', () => {
     });
 
     it('rejects an exception combining $to exclusions with $denyallow', () => {
-        const rules = createRules(
+        // Parsing rejects a `$to` + `$denyallow` rule, so the guard is
+        // reachable only for a hand-built rule.
+        const blockingRule = createRules(
             "||example.com^$csp=script-src 'none',denyallow=x.example.com",
-            '@@||example.com^$csp,to=~sub.example.com,denyallow=x.example.com',
         );
+        const exceptionRule = createRuleMock({
+            allowlist: true,
+            pattern: '||example.com^',
+            enabledOptions: [OPTION_NAMES.CSP],
+            restrictedToDomains: ['sub.example.com'],
+            denyAllowDomains: ['x.example.com'],
+        });
+        const rules = [...blockingRule, exceptionRule];
 
         expect(CspRulesResolver.resolve(rules)).toEqual({
             rules: [rules[0]],
