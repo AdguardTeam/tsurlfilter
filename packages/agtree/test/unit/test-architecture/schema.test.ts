@@ -122,6 +122,52 @@ describe('case schema', () => {
         )).not.toThrow();
     });
 
+    it('counts dialect-only fact keys once per case', () => {
+        const baseFacts = {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        } as const;
+        const first = {
+            ...validCase,
+            facts: baseFacts,
+            dialects: {
+                adguard: {
+                    facts: { ...baseFacts, pattern: validCase.input },
+                },
+            },
+        } satisfies Case;
+        const second = {
+            ...first,
+            id: 'net-basic-002',
+            input: '@@||example.org^',
+        } satisfies Case;
+        const goldenFactKeys = new Set(['kind', 'type', 'syntax']);
+
+        expect(() => defineCaseCatalog(
+            { 'network/basic': [first] },
+            { goldenFactKeys },
+        )).toThrow(/fact key.*pattern/i);
+        expect(() => defineCaseCatalog(
+            { 'network/basic': [first, second] },
+            { goldenFactKeys },
+        )).not.toThrow();
+    });
+
+    it('does not count a repeated base and dialect key as two cases', () => {
+        const candidate = {
+            ...validCase,
+            dialects: {
+                adguard: { facts: validCase.facts },
+            },
+        } satisfies Case;
+
+        expect(() => defineCaseCatalog(
+            { 'network/basic': [candidate] },
+            { goldenFactKeys: new Set(['kind', 'type', 'syntax']) },
+        )).toThrow(/fact key.*pattern/i);
+    });
+
     it('requires two uses of a new fact key or a golden registration', () => {
         const withBody = {
             ...validCase,

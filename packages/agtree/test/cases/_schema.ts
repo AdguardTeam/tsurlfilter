@@ -247,10 +247,14 @@ export function defineCaseCatalog(
                     throw new Error(`${testCase.id}: unknown spec ${spec}`);
                 }
             }
-            if (testCase.facts) {
-                for (const key of Object.keys(testCase.facts)) {
-                    factKeys.set(key, (factKeys.get(key) ?? 0) + 1);
+            const caseFactKeys = new Set<string>(Object.keys(testCase.facts ?? {}));
+            for (const expectation of Object.values(testCase.dialects ?? {})) {
+                for (const key of Object.keys(expectation?.facts ?? {})) {
+                    caseFactKeys.add(key);
                 }
+            }
+            for (const key of caseFactKeys) {
+                factKeys.set(key, (factKeys.get(key) ?? 0) + 1);
             }
         }
     }
