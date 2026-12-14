@@ -22,7 +22,7 @@ const SCRIPTLETS_OPTIONS = {
  * the shim exists to keep working.
  */
 describe('RuleParser shim vs @adguard/scriptlets v2 validators', () => {
-    test('parses scriptlet rules into v5 nodes with string-compatible category and type', () => {
+    test('parses scriptlet rules into v6 nodes with string-compatible category and type', () => {
         const adg = RuleParser.parse(
             'example.org#%#//scriptlet("abort-on-property-read", "alert")',
             SCRIPTLETS_OPTIONS,
@@ -46,11 +46,11 @@ describe('RuleParser shim vs @adguard/scriptlets v2 validators', () => {
     });
 
     test('documents the numeric SyntaxFlags vs string AdblockSyntax gap', () => {
-        // The shim returns AGTree v5 nodes, whose `syntax` is a numeric
+        // The shim returns AGTree v6 nodes, whose `syntax` is a numeric
         // `SyntaxFlags` bitmask. `@adguard/scriptlets` v2.x compares
         // `rule.syntax` to the string `AdblockSyntax` enum, so these public
         // predicates return false for every shim-parsed rule. Flip these
-        // assertions to `true` once scriptlets ships a v5-compatible release
+        // assertions to `true` once scriptlets ships a v6-compatible release
         // (or the shim starts emulating the legacy string syntax).
         // Note: scriptlets v2.5.1 types these predicates as `(rule: string)`,
         // but at runtime they also accept a pre-parsed node, so the node is

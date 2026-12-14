@@ -2,7 +2,7 @@
  * @file Backwards-compatible `RuleParser` entry point.
  *
  * `@adguard/scriptlets` (v2.x) still imports `RuleParser` and
- * `defaultParserOptions` from the `@adguard/agtree/parser` subpath. AGTree v5
+ * `defaultParserOptions` from the `@adguard/agtree/parser` subpath. AGTree v6
  * replaced the parser with `RuleParserPipeline`, so this module keeps the
  * legacy static API working by delegating to the new pipeline.
  *
@@ -33,7 +33,7 @@ import { walk } from '../walker';
 export type OnParseError = (error: unknown) => void;
 
 /**
- * Legacy parser options, kept for API compatibility with pre-v5 consumers.
+ * Legacy parser options, kept for API compatibility with pre-v6 consumers.
  */
 export interface LegacyParserOptions {
     /**
@@ -59,7 +59,7 @@ export interface LegacyParserOptions {
 
     /**
      * Whether to include raw source parts. Accepted for API compatibility but
-     * not used by the v5 pipeline.
+     * not used by the v6 pipeline.
      */
     includeRaws?: boolean;
 
@@ -77,7 +77,7 @@ export interface LegacyParserOptions {
     /**
      * Whether to parse HTML filtering rule bodies with the CSS selector list
      * parser. When `false` (the default), the body is stored as raw
-     * start/end offsets. Forwarded to the v5 pipeline.
+     * start/end offsets. Forwarded to the v6 pipeline.
      */
     parseHtmlFilteringRuleBodies?: boolean;
 
@@ -92,7 +92,7 @@ export interface LegacyParserOptions {
  * Default legacy parser options.
  *
  * @deprecated The legacy parser API is a temporary bridge until `@adguard/scriptlets`
- *   migrates to the v5 `RuleParserPipeline`. Prefer `RuleParserPipeline.parse`
+ *   migrates to the v6 `RuleParserPipeline`. Prefer `RuleParserPipeline.parse`
  *   for new code.
  */
 export const defaultParserOptions: Readonly<LegacyParserOptions> = Object.freeze({

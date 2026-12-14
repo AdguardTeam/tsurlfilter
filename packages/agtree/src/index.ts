@@ -20,7 +20,7 @@ export type { ParserCapacity } from './ast-builder/capacity';
 /**
  * @deprecated Use {@link RuleParserPipeline} from `@adguard/agtree`, or the
  * `@adguard/agtree/compat` subpath. Kept for the v4 import shape until
- * `@adguard/scriptlets` ships a v5 build.
+ * `@adguard/scriptlets` ships a v6-compatible build.
  */
 export { RuleParser, defaultParserOptions } from './compat/rule-parser';
 /**

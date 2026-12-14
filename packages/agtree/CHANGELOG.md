@@ -11,13 +11,414 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Added
 
+- The parser, generator and converter stack was rewritten around a zero-AST
+  structural pipeline. `RuleParserPipeline` and `FilterListPipeline` tokenize
+  and classify a rule once and build AST nodes only when needed;
+  `StructuralRuleParser` is the low-level classifier exposed from
+  `@adguard/agtree/parser`.
+- A `walker` module (`@adguard/agtree/walker`) with explicitly typed
+  depth-first traversal: `walk()`, `find()`, `findLast()` and `findAll()`,
+  `enter`/`leave` hooks, `WalkAction.Skip`/`WalkAction.Stop`, reverse
+  traversal, node-type filtering and a typed `context` object.
+- `find()`, `findLast()` and `findAll()` accept a type guard and narrow the
+  result, so `find(root, isNetworkRule)` is `NetworkRule | undefined` instead
+  of `AnyWalkNode | undefined`.
+- The compatibility tables use a trie with wildcard queries and support
+  `PlatformExpressionEvaluator` expressions (including negation) and the
+  `Safari` platform type.
+- `translate(name, platform)` on the compatibility tables maps a name or alias
+  of any product onto the entry of the given platform, e.g.
+  `scriptletsCompatibilityTable.translate('acs', Platform.AdgAny)`.
+- Compatibility tables expose `exists(name, platform)`, and the legacy
+  `GenericPlatform`/`SpecificPlatform` bitmask enums are re-exported. A
+  combined bitmask is accepted and a feature exists for it when it exists for
+  any member.
+- The `parseHostRules` option and `HostRule` nodes for `/etc/hosts`-style
+  input, including the `isHostRuleCandidate` helper and the `DomainItem` type.
+- New public exports: `parseDomainList`, `parseModifier`, `parseAppList`,
+  `parseMethodList`, `parseStealthOptionList`; `FilterListGenerator` from the
+  package root; `CosmeticRuleSeparatorKind`; a standalone
+  `hasNativeCssPseudoClass` function (previously only a `CssTokenStream`
+  method in 5.x); and the node vocabulary as an explicit allow-list
+  (`NodeType`, `ValueKind`, `ListNodeType`, `ListItemNodeType` and the node
+  interfaces). Internal helpers stay out of the public surface.
+- `NetworkRuleDataReader` and `CosmeticRuleDataReader`, and
+  `RuleParserPipeline.parseStructural` / `parseFromCurrentCtx`, for
+  zero-AST consumption of the structural parser output.
+- `FilterListParseOptions.onParseError(error, ruleStart, ruleEnd)`, invoked
+  for every rule that fails in tolerant mode before it becomes an
+  `InvalidRule` (the parser-level callback existed in 5.x; the filter-list
+  pipeline option is new).
+- `AdgScriptletInjectionBodyGenerator.generateFromRawParams` renders canonical
+  ADG scriptlet bodies from raw structural parameters without AST nodes.
+- `RawFilterListConverter.convertToAdg` returns a
+  `FilterListConversionResult` with a reverse source map
+  (`ConversionSourceMap`), non-fatal per-rule errors and reverse-lookup
+  helpers (`getOriginalContent`, `getOriginalRuleText`, …), plus
+  `conversionSourceMapValidator` and `createEmptyConversionSourceMap`.
+- `collectRegexValueRegions()` and the `RegexValueRegion` type are exported
+  from `@adguard/agtree/utils`; they locate the `=/…/` value regions of a
+  network rule, including the replacement part of `$replace`, without
+  tokenizing the rule.
+- `isModifierListStart()` is exported from `@adguard/agtree/utils`; it reports
+  whether a `$` can start a modifier list, matching the structural parser.
+- `combineSyntax(...flags)` builds a `SyntaxFlags` value from product bits, so
+  `SYNTAX_ADG | SYNTAX_UBO` no longer needs an `as SyntaxFlags` cast.
+- `AttributeSelectorWithValue` has an optional `quoteType: QuoteType`.
+  Parsing records `QuoteType.Single` for a single-quoted value; generation
+  uses the recorded quote style and falls back to double quotes.
+
 ### Changed
+
+- **BREAKING:** bitwise `GenericPlatform`/`SpecificPlatform` platforms are
+  replaced by the `Platform` class with `ProductCode`/`PlatformType`,
+  `ModifierValidator.validate()` takes `Platform[]` instead of a bitwise
+  `AnyPlatform`, and the compatibility table API is renamed: `find()` →
+  `query()`, `query()` → `queryAll()`, `existsAny()` → `has()`. The
+  compatibility-table exports are simplified, and the `platform-helpers`
+  utilities are gone (use the `Platform` methods).
+- **BREAKING:** the new pipelines take the canonical module names. The
+  `./generator-new` and `./converter-new` subpaths are removed, and
+  `./parser` now exposes the structural parser rather than the v4 parser.
+- **BREAKING:** `RuleParserPipeline.parse()`/`parseRange()` return the public
+  `AnyRule` union, the structural rule parser is named `StructuralRuleParser`,
+  and `@adguard/agtree/parser` no longer exports buffer-layout constants,
+  field offsets or low-level utilities (`isPotentialNetModifier`,
+  `matchMetadataHeader`, `regionEquals`, `skipWs`, …, `domainRecordsOffset`).
+  It exposes the context lifecycle, the classifier and `RuleKind`, the
+  structural parser classes and the `*_MIN_DATA_SLOTS` constants.
+- **BREAKING:** `RawFilterListConverter.convertToAdg(list, options)` takes an
+  options object (`convertToAdg(list, false)` becomes
+  `convertToAdg(list, { tolerant: false })`; the old JavaScript call silently
+  enables tolerant mode) and returns converted text in `.converted` rather
+  than `.result`. `FilterListConversionResult.isConverted` is a getter
+  derived from the source map, and `product` is a `SpecificProductCode`.
+- **BREAKING:** the v4-compatible `RuleParser` shim returns v6 nodes whose
+  `syntax` is a numeric `SyntaxFlags` bitmask, not the legacy string
+  `AdblockSyntax`. Consumers that compare `rule.syntax` with the string enum
+  (e.g. `@adguard/scriptlets` 2.x predicates) need a v6-compatible release.
+- `@adguard/css-tokenizer` is no longer a runtime dependency: the package uses
+  its own zero-allocation CSS tokenizer. It stays a devDependency for the
+  differential tests.
+- `RawRuleConverter` reuses a shared `RuleParserPipeline`; both raw converters
+  parse at a fixed converter detail level (CSS selector/declaration and HTML
+  filtering bodies enabled), so conversions no longer silently under-parse.
+- Data readers (`NetworkRuleDataReader`, `CosmeticRuleDataReader`) refuse to
+  read once the parser context has been reused: every getter compares the
+  context generation captured at construction. They borrow `ctx.data` and
+  `ctx.source` instead of copying them, so a reader kept across a parse
+  throws instead of silently returning another rule's data.
+- Syntax rejections of cosmetic headers, uBO modifiers and domain lists are
+  `AdblockSyntaxError`s with a range instead of plain `Error`s, so tolerant
+  consumers can report the location: unclosed/empty `[$...]`, empty cosmetic
+  body, misplaced `:style()`/`:remove()`, duplicate/misplaced uBO modifiers,
+  mixed AdGuard/uBO rules and the list pre-validator errors. Messages are
+  unchanged and the errors still satisfy `instanceof Error`.
+- The minimum `ParserContext` data buffer grows by the selector-list region
+  (`SL_MIN_DATA_SLOTS`, 730 Int32 slots ≈ 2.9 KB); `HF_MIN_DATA_SLOTS` now
+  includes the complete default modifier, domain and scriptlet storage, and
+  `CommentParser.MIN_DATA_SLOTS` covers full hint and agent record lists.
+  Code that pre-sizes buffers from `ParserContext` capacities sees a larger
+  minimum.
+- `RuleKind` (exported from `@adguard/agtree/parser`) and `CommentKind` are
+  regular enums instead of `const enum`s, so consumers compiling with
+  `isolatedModules` can use them in a value position.
+- AdGuard HTML filtering bodies that start with the special pseudo-class
+  (`$$:contains(...)`) or have a trailing explicit combinator before it
+  (`$$div > :contains(...)`) are accepted. Both shapes are supported by
+  CoreLibs and tswebextension's `HtmlRuleSelector`; the selector-list and last
+  complex selector source ranges cover the appended pseudo-class when
+  locations are enabled.
+- ADG→uBO conversion keeps `:has-text()` as-is instead of throwing a
+  mixed-syntax error, e.g. `$$div:has-text(example)` converts to
+  `##^div:has-text(example)`. `:has-text()` is native uBlock syntax and a
+  documented synonym of `:contains()`; only uBlock-only constructs such as
+  `:min-text-length()` still raise the mixed-syntax error.
+- uBO→ADG conversion of HTML filtering `:has-text()` and `:contains()` now
+  mirrors uBlock for plain text: one pair of outer quotes is removed and the
+  text is matched case-insensitively through an escaped `:contains()` regexp
+  with the `i` flag, e.g.
+  `example.com##^script:has-text(x)` becomes
+  `example.com$$script:contains(/x/i)`.
+  The `i` flag folds ASCII case only, because CoreLibs compiles `:contains()`
+  regexps with `PCRE2_NEVER_UTF`. The argument is not trimmed, so
+  `##^div:has-text( "foo" )` keeps its spaces and quotes; a rule with
+  characters after the closing quote, e.g. `##^div:has-text("foo"bar)`, is
+  rejected, as in uBlock.
+- Chained text constraints of one compound selector are merged into a single
+  `:contains()` regexp because CoreLibs allows at most one regexp
+  `:contains()` per element selector:
+  `##^div:has-text(a):has-text(/b/i)` becomes
+  `$$div:contains(/^(?=[\s\S]*?a)(?=[\s\S]*?(?:b))/i)`, and several
+  `:min-text-length()` collapse to the largest one. Constraints with mixed
+  case sensitivity or capturing groups are rejected; tolerant whole-list
+  conversion keeps the original rule and records the degradation.
 
 ### Deprecated
 
+- The v4-compatible `RuleParser` and `defaultParserOptions` shim, available
+  from the package root, the `./parser` subpath and the new
+  `@adguard/agtree/compat` subpath, is deprecated. It is a temporary bridge
+  for legacy consumers until Scriptlets ships a v6-compatible build; new code
+  should use `RuleParserPipeline` and `FilterListPipeline`.
+
 ### Removed
 
+- **BREAKING:** the legacy `parser-legacy` module and its monolithic parser
+  implementations are removed. Use `RuleParserPipeline` and
+  `FilterListPipeline`, or the deprecated `RuleParser` compatibility shim.
+- **BREAKING:** the legacy `converter`, `generator`, `nodes` and `ast-utils`
+  implementations are replaced by the pipeline stack.
+- **BREAKING:** the `platform-helpers` utilities, replaced by `Platform`
+  class methods (`platformToAdblockProduct`, `getPlatformsByProduct`,
+  `stringifyPlatforms`, …).
+
 ### Fixed
+
+- HTML filtering conversion rejects element-hiding-only Extended CSS
+  pseudo-classes, such as `:matches-css()`, with an error that names the
+  pseudo-class.
+- `findLast()` accepts an ordinary boolean predicate again, like `find()` and
+  `findAll()`, while retaining type-guard narrowing.
+- A pathologically nested preprocessor expression (e.g. `!#if` with 5,000
+  parentheses) is rejected with `AdblockSyntaxError` instead of overflowing
+  the call stack. A valid expression can never exceed the limit: each level
+  allocates a node and the node limit is 32.
+- A comment that starts with a metadata header name but has no colon, e.g.
+  `! Title of the list` or `! Version 1.0`, is a plain comment again instead
+  of a metadata comment that gained a colon when generated.
+- A `#` line with a space after the marker, e.g. `# START HOSTS LIST ###`, is
+  a plain comment again instead of an element-hiding rule.
+- `FilterListPipeline.parse()` honours `parseHostRules`: a host-shaped line
+  such as `127.0.0.1 example.com` becomes a `HostRule` when enabled, with
+  locations shifted to the rule's position and inline host comments generated
+  with a single `#` marker. The host check is bounded by the rule's own token
+  range.
+- A negated regexp domain item, e.g. `$domain=~/(^|\.)example\.com/`, is parsed
+  as one exception item again; the exclusion is no longer split into two
+  permitted items.
+- Converting an HTML filtering rule whose selector list exceeds the parser's
+  fixed region (more than eight comma-separated selectors) no longer throws:
+  the rule is kept as-is and tolerant filter-list conversion records a
+  non-fatal degradation. An AdGuard `$$` and a uBlock `##^` body behave the
+  same way.
+- Bulk conversion no longer allocates a CSS cursor per extended-CSS selector
+  list nor a parser pipeline per HTML filtering body; both are reused, and the
+  shared CSS cursor releases the converted selector's source when the
+  outermost conversion finishes.
+- Malformed modifier lists are rejected with a range instead of being accepted
+  with data loss: empty slots (`$script,,domain=x.com`, `$script,`, `$~`),
+  `$name=` with an empty value, a bare `@@` and a trailing `$` with no
+  modifiers are syntax errors, as in 4.x. Dollar signs inside regexp patterns
+  remain pattern text.
+- A non-regexp `$replace` value keeps being the modifier value:
+  `$replace=important` is one `replace` modifier with the value `important`.
+- Malformed comments and directives are rejected with a range: an unclosed
+  hint argument list (`!+ HINT(`), empty agent list (`[]`), empty agent slot
+  (`[;]`), a header naming two version-shaped values
+  (`[Adblock Plus 2.0 3.1]`, `[Adblock Plus 2.0, 3.1]`,
+  `[Adblock Plus 2.0-beta 3.1]`) and `!#if`/`!#include` without parameters.
+  `[Adblock Plus 1.2 beta]` remains accepted.
+- Generating a cosmetic rule with an AdGuard `[$...]` modifier list keeps the
+  list on ABP snippet, uBO scriptlet and uBO HTML filtering bodies, so
+  `[$path=/x]example.com##+js(aopr, a)` and `[$path=/x]example.com##^div`
+  generate their input text again.
+- Non-ASCII selectors are tokenized per CSS Syntax §4.2: a non-ASCII code
+  point starts an identifier, so `.класс` or `.😀` is one `Ident` token.
+  The differential against `@adguard/css-tokenizer` over the A04–C11 corpus
+  reaches zero differences.
+- The domain-list pre-validator treats a complete `/…/` (and `~/…/`) item as
+  opaque, so a regexp item containing the list separator no longer fails with
+  `Empty value specified in the list`. Unterminated literals still report the
+  legacy errors, and app, method and stealth-option lists still reject regexp
+  items.
+- ABP CSS injection detection (`##selector { declarations }`) no longer counts
+  `[`/`]` inside a quoted attribute value, so
+  `##div[data-v="["] {color:red}` is a CSS injection rule.
+- HTML filtering rules can contain a right parenthesis or the other quote
+  character inside a single-quoted `:xpath()` literal, e.g.
+  `##^div:xpath(//div[contains(text(),')')])` and
+  `##^div:xpath(//div[@a='x"y'])`. A double-quoted literal ending with a
+  reverse solidus parses too. A reverse solidus does not escape the closing
+  quote, because XPath literals have no escape sequences.
+- The domain-list parser throws `AdblockSyntaxError`
+  (`Unclosed regexp literal, no closing delimiter found`) when a list item
+  starts with `/` and a real separator follows but no closing delimiter does,
+  e.g. `$domain=~/a\/|example.org`, `$domain=~/|example.org`,
+  `$domain=/a/x|example.org`. Escaped separators and separators inside a
+  character class or group stay part of the item.
+- A value whose closing slash is escaped, e.g. `/a\/`, is no longer treated as
+  a RegExp literal: `RegExpUtils.isRegexPattern()` checks the consecutive
+  backslashes before the closing slash. The uBO→ADG conversion of
+  `:matches-path(/a\/)` keeps the backslash and its negated form produces a
+  valid regexp; `/a\\/` stays a RegExp literal.
+- A complete `/…/` regexp value (with an optional uBO `[imu]` flag suffix) of
+  a uBO `:matches-path()` modifier is taken as raw text, so parentheses
+  inside a character class no longer change the modifier nesting, e.g.
+  `##div:matches-path(/[(]/):style(color:red)`.
+- ADG→uBO conversion raises a conversion error for a `:contains()` argument
+  that uBlock would drop or change: unterminated quote, unbalanced block,
+  unterminated comment, a `)` that ends the function before the argument is
+  read, text after a closing quote, or a quoted argument that uBlock would
+  unquote. A closer that does not match the innermost open block stays a plain
+  CSS token.
+- uBO CSS injection rules no longer treat modifier-like text inside a quoted
+  CSS string as a rule modifier. `##div[title=":matches-path(/x)"]:style(color:red)`
+  keeps the full attribute value; quoted `:style()`, `:remove()` and
+  `:matches-media()` text and quoted `:style()` declaration values no longer
+  throw nested-modifier errors. Extended-CSS arguments are plain text, so
+  `##div:has-text(:remove()):style(color:red)` and
+  `##div:has-text("Great :("):style(color:red)` parse as CSS injection rules.
+- HTML filtering and element-hiding rules with a long selector no longer
+  overwrite their own domain records: the selector-list region lives at the
+  end of the parser buffer, so
+  `example.com,example.org##^div.c0 div.c1 …` keeps both domains.
+- `[$...]` modifier records are no longer overwritten by
+  `##^responseheader()` fields; the responseheader name and argument are
+  stored in the free selector-list region, so
+  `[$path=/x]example.com##^responseheader(foo)` keeps `path=/x`, and the
+  header-removal converter refuses such rules instead of emitting a broadened
+  `$removeheader`.
+- Growing the modifier or domain region preserves every region, including the
+  selector-list tail and anything before a non-zero `dataOffset`; domain
+  records no longer overlap the last modifier record when a small capacity
+  makes the regions adjacent.
+- The uBO modifier candidate scan for cosmetic selectors is linear again: a
+  selector with many `:not()` wrappers no longer makes parsing quadratic.
+- More than 240 hints, or more than 480 agents, throw an `AdblockSyntaxError`
+  naming the capacity instead of writing past the parser buffer. The limits
+  are fixed constants and no longer depend on what the pipeline parsed before.
+- Reusing a pipeline no longer leaks parameters from a parenthesized
+  `!#safari_cb_affinity(...)` directive into a later unparenthesized one.
+- ABP snippets (`#$#`) whose arguments contain `{`/`}` (regex quantifiers such
+  as `/a{1,2}/`, `{}` literals, `;`-separated calls) are parsed as snippets
+  again; an empty `{}` stays snippet argument text.
+- An ABP snippet regex argument containing a slash after a backslash, e.g.
+  `/^https?:\/\/[^\/]+…$/`, no longer absorbs the following argument.
+- A scriptlet argument ending with an escape before the closing parenthesis,
+  e.g. `a.com##+js(acs, Math, '\\x)`, parses again; an argument whose quote is
+  left unterminated keeps its raw text.
+- `RuleParserPipeline.parseRange` rejects a non-zero `dataOffset` for cosmetic
+  rules instead of producing a rule with an empty selector and no domains.
+- A parameter list with more than 32 entries (`!#safari_cb_affinity(...)`,
+  hint parameters) is rejected instead of writing past the reserved region.
+- `adg_safari_any` expands to `adg_cb_ios` and `adg_cb_safari` again; wildcard
+  expansion throws when it matches no concrete platform instead of silently
+  dropping entries such as `prevent-window-open` for Safari content blockers.
+- A `$` inside a `$replace`/`$removeparam` regex value is no longer treated as
+  the modifier separator, so `$replace=/a$b/good/` and
+  `$removeparam=/x$y,z/` are single modifiers.
+- `collectRegexValueRegions()` accepts spaces and tabs between `=` and the
+  opening `/`, matching the structural parser.
+- `FilterListScanner` reports a token-buffer hard-cap overflow as
+  `CapacityOverflowError`, matching `RuleParserPipeline`.
+- Network rule separator detection no longer scans tokens before the rule
+  start, so parsing a rule without `$` after a large rule is linear.
+- Leading whitespace before an AdGuard `[$...]` modifier list is ignored.
+- Trailing whitespace is no longer part of a network rule pattern; a rule with
+  a trailing space/tab or whitespace before `$` no longer produces a pattern
+  the engine rejects as a host rule.
+- Legacy `""` double-quote escaping in HTML filtering attribute values is
+  decoded only for double-quoted values and exactly once. A single-quoted
+  value such as `$$div[tag-content='x===""']` converts to
+  `$$div:contains(x==="")`; a normal attribute next to a special one is not
+  double-escaped. The same applies to `[wildcard]`.
+- The `value` of a double-quoted attribute selector in the AST holds the
+  decoded text (`$$div[data-x="a""b"]` gives `a"b`), so parsing and generating
+  no longer double the `""` escape. Generated attribute values are always
+  quoted, so a value that starts and ends with a literal double quote keeps
+  it: `$$div[data-x='"a"']` becomes `$$div[data-x="""a"""]` and
+  `##^div[data-x="\"a\""]`. This changes the AST built by `5.0.0-alpha.0`.
+- Length constraints above the PCRE2 quantifier limit are split into
+  fixed-count lookaheads instead of being rejected, so large
+  `:min-text-length()`, `[min-length]` and `[max-length]` values convert to
+  valid patterns, e.g.
+  `$$script[tag-content="omi-service"][min-length="20000"][max-length="150000"]`
+  becomes
+  `$$script:contains(omi-service):contains(/^(?=.{20000})(?!(?:.{65535}){2}.{18931}).*/s)`.
+  `:min-text-length()` emits a lower bound only.
+- Deferred special attribute constraints are emitted at the end of the
+  compound selector they belong to, so an ancestor constraint is not moved to
+  a descendant: `$$div[tag-content="a"] > span` converts to
+  `$$div:contains(a) > span`.
+- A backslash at the end of a line no longer consumes the line break; CRLF
+  rule boundaries end at the `\r` offset.
+- Scriptlet compatibility data for `set-cookie-reload`,
+  `trusted-set-cookie-reload` and `trusted-suppress-native-method` again lists
+  all parameters in the AdGuard platform entries (the platform-specific
+  `parameters` list no longer drops `common.parameters`).
+- CSS sub-parsing of uBO `:style()`/`:remove()` rules reports node locations
+  in the original rule source instead of the trimmed sub-text.
+- Compatibility table lookups check the name against the entry of the platform
+  asked for, as 4.x did. `supports()`, `get()`, `query()`, `queryAll()`,
+  `getAll()` and `exists()` no longer report a name the platform does not
+  declare (`exists('redirect', GenericPlatform.AbpAny)` is `false`; the
+  modifier validator rejects `$redirect=noopjs` for uBO and
+  `$rewrite=abp-resource:noopjs` for ABP). Code that relied on the old
+  cross-product mapping should call `translate()`.
+- Compatibility table results are frozen again, as in 4.x: objects from
+  `get()`, `query()` and `queryAll()`, their nested lists, and the array from
+  `getAllVariants()`.
+- `groupByProduct()` lists each entry once per product instead of repeating an
+  entry that applies to many platforms.
+- `Platform.parse()` throws for a platform that does not exist, such as
+  `ubo_os_windows`, `abp_cb_ios` or `adg_os_chrome`.
+- A compatibility data key with a malformed platform expression is reported as
+  a schema issue (`safeParse` returns `success: false`); an empty platform
+  (`adg_any|`) or one whose negations leave no platform
+  (`adg_os_any|~adg_os_any`) is rejected.
+- `reset()` of `RuleParserPipeline`/`FilterListPipeline` releases the source
+  it parsed last; a `!+ PLATFORM(...)` hint no longer keeps the filter list
+  alive through a module-level tokenizer, and HTML filtering conversion no
+  longer keeps the last raw body and its token buffers alive.
+- Modifier validation no longer throws for wildcard platforms:
+  `ModifierValidator.validate()` and `ModifiersCompatibilityTable.validate()`
+  accept `Platform.AdgAny`, `Platform.UboAny` and `Platform.Any`
+  (`$redirect`/`$redirect-rule` values no longer raise "get() requires a
+  specific platform").
+- Comments starting with `!##` (e.g. decorative `!###...` separators) are
+  classified as plain comments again, not preprocessor directives.
+- Network rule modifier separator detection no longer splits on a `$` preceded
+  by a backslash or followed by `/`, so `/^\\$ja=/` parses correctly.
+- AdGuard CSS injection selectors with an unterminated quote inside a
+  pseudo-class argument (e.g. `:contains(blockId: 'R-A))`) are parsed as CSS
+  injection rules instead of falling back to ABP snippets, including under
+  `@media`.
+- `remove: true` is not detected inside quoted declaration values, so
+  `#$#.x { content: 'remove: true' }` is generated as written.
+- CSS injection bodies with tokens after the declaration block's closing brace
+  are rejected instead of silently dropping the trailing content.
+- Media queries in `@media`-wrapped CSS injection rules are not corrupted when
+  `parseCssSelectorList: true` is combined with small parser capacities.
+- The scanner's capacity-overflow fallback treats `\f` as a line break.
+- If `FilterListParseOptions.onParseError` throws, the exception propagates
+  out of `FilterListPipeline.parse()` instead of being passed to the callback
+  a second time.
+- Network and cosmetic (`[$…]`) modifier parsing no longer drops the `$`
+  separator when the first modifier name starts with an underscore, so `$_`,
+  `$___` and `$_invalid_` parse correctly.
+- The legacy `RuleParser` shim honours `tolerant`, `ignoreComments`,
+  `onParseError` and `baseOffset`; `ignoreComments` returns an `EmptyRule` for
+  comments, including malformed bodies such as `!#if (`.
+- `RuleParserPipeline.parseStructural` no longer exposes the previous rule's
+  context for empty input; `parseFromCurrentCtx` returns an `EmptyRule` for
+  empty input.
+- `CosmeticRuleDataReader.getScriptletParams` preserves empty (`NO_VALUE`)
+  argument slots as empty strings.
+- HTML filtering rules that carry an AdGuard `[$...]` list no longer overwrite
+  the modifier records with the selector-list body; cosmetic `[$...]`
+  bracket matching skips regex-literal values, so a `]` inside a character
+  class no longer closes the list early.
+- ABP CSS injection (`##selector { declarations }`) is gated behind
+  `parseAbpSpecificRules`; when disabled such rules remain element-hiding
+  rules with the declaration block in the raw body.
+- `RawRuleConverter` and `RawFilterListConverter` still convert rules whose CSS
+  the strict sub-parsers reject (pseudo-element/namespace selectors,
+  consecutive combinators, malformed declaration lists) by falling back to raw
+  CSS nodes.
+- CSS declaration lists longer than `DEFAULT_MAX_DECLARATIONS` (16) no longer
+  abort conversion: the declaration sub-parser signals capacity overflow via
+  `ctx.status`, and the AST builders fall back to raw declaration nodes.
 
 ### Security
 
@@ -226,6 +627,213 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `msn.com$$li[class="hasimage"]:contains(/^(?=.{0,2000}$)(?=.*"NativeAdHeadlineItemViewModel").*/s)`.
 
 [4.3.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/agtree-v4.3.0
+
+## [5.0.0-alpha.0] - 2026-10-12
+
+> This pre-release line continues as AGTree 6.0.0.
+
+### Added
+
+- Added `walker` module (`src/walker/`) with high-performance, explicitly typed
+  depth-first AST traversal: `walk()`, `find()`, `findLast()`, `findAll()`.
+  Supports `enter`/`leave` hooks, `WalkAction.Skip`/`WalkAction.Stop` control,
+  `reverse` traversal, `Set<string>` node-type filtering, and a typed `context`
+  object.
+- uBO scriptlet compatibility mapping for `google-ima3`, enabling
+  ADG→UBO and UBO→ADG conversion of `google-ima3`/`google-ima` scriptlet rules
+  ([FiltersCompiler#274]).
+- New `Platform` class replacing bitwise platform enums with hierarchical
+  `ProductCode`/`PlatformType` structure.
+- Trie-based storage for compatibility table data with wildcard query support.
+- `PlatformExpressionEvaluator` for parsing platform expressions with negation.
+- `Safari` platform type.
+- `parseHostRules` option in `ParseOptions` and host-rule parsing in
+  `RuleParserPipeline` (produces `HostRule` nodes for `/etc/hosts`-style input).
+- `parseDomainList` is now exported from the `@adguard/agtree` package root.
+- `hasNativeCssPseudoClass` selector utility (exported from the package root and
+  `@adguard/agtree/utils`).
+- Re-exported the public AST node vocabulary from the package root as an
+  explicit allow-list, including the `NodeType`, `ValueKind`, `ListNodeType`, and
+  `ListItemNodeType` discriminants and node interfaces such as `RawRule`, `Raw`,
+  `AppList`, `MethodList`, and `StealthOptionList`. Internal helpers (e.g.
+  `defaultLocation`, `AnyNode`, `NetworkRuleBase`, and the `Css*ParseOptions`
+  option types) are intentionally kept out of the public surface.
+- Exported the list-parsing helper family from the package root: `parseModifier`,
+  `parseAppList`, `parseMethodList`, and `parseStealthOptionList` (joining the
+  already-exported `parseDomainList`).
+- Exported `FilterListGenerator` from the package root, mirroring
+  `FilterListPipeline`.
+- Added structural readers `NetworkRuleDataReader` and `CosmeticRuleDataReader`,
+  the `isHostRuleCandidate` helper, the `DomainItem` type, and a
+  `RuleParserPipeline.parseStructural` entry point for zero-AST consumption of
+  the structural parser output (`@adguard/agtree/parser`).
+- Added `onParseError` option to `FilterListParseOptions`. In tolerant mode the
+  pipeline now invokes `onParseError(error, ruleStart, ruleEnd)` for every rule
+  that fails to parse, before wrapping it into an `InvalidRule` node.
+- Added `RuleParserPipeline.parseFromCurrentCtx` to build an AST node from an
+  already-populated structural context without re-tokenizing or re-running the
+  structural parser.
+- Re-introduced backward-compatible `RuleParser` and `defaultParserOptions` via
+  `@adguard/agtree/parser` and the package root as a thin shim over
+  `RuleParserPipeline`. The shim restores the AGTree v4 import surface and
+  `parse(raw, options, baseOffset)` signature, forwarding `tolerant`,
+  `isLocIncluded`, `parseAbpSpecificRules`, `parseUboSpecificRules`,
+  `parseHostRules`, and `parseHtmlFilteringRuleBodies`, and honoring
+  `ignoreComments` and `onParseError`.
+
+  Note: the shim returns v5 nodes whose `syntax` is a numeric `SyntaxFlags`
+  bitmask rather than the legacy string `AdblockSyntax`. Consumers that compare
+  `rule.syntax` to the string enum (e.g. `@adguard/scriptlets` v2.x syntax
+  predicates) require a v5-compatible release of that package.
+- Re-exported the legacy `GenericPlatform`/`SpecificPlatform` bitmask enums and
+  added an `exists(name, platform)` compatibility method to the compatibility
+  tables, mapping legacy bitmask platforms onto `Platform` queries (specific
+  masks map to concrete platforms, combined masks expand to their members).
+- Exported `CosmeticRuleSeparatorKind` (named semantic kinds for the cosmetic
+  separator sub-kind) from the package root and `@adguard/agtree/parser`.
+- Added `AdgScriptletInjectionBodyGenerator.generateFromRawParams` to render
+  canonical ADG scriptlet bodies directly from raw structural parameters
+  without allocating AST nodes.
+- `RawFilterListConverter.convertToAdg` now returns a `FilterListConversionResult`
+  with a reverse source map (`ConversionSourceMap`), non-fatal per-rule errors,
+  and reverse-lookup helpers (`getOriginalContent`, `getOriginalRuleText`, …).
+  The list converter parses each line structurally and builds an AST only for
+  conversion candidates. Added `conversionSourceMapValidator` and
+  `createEmptyConversionSourceMap`. **BREAKING:** the second argument is now an
+  options object — `convertToAdg(list, false)` becomes
+  `convertToAdg(list, { tolerant: false })` (in JavaScript the old call silently
+  enables tolerant mode) — and the converted text moved from `.result` to
+  `.converted`.
+
+### Changed
+
+- **BREAKING:** Replaced bitwise platform enums (`GenericPlatform`/`SpecificPlatform`)
+  with `Platform` class using `ProductCode` and `PlatformType` enums.
+- **BREAKING:** `ModifierValidator.validate()` now takes `Platform[]` instead of bitwise `AnyPlatform`.
+- **BREAKING:** Compatibility table API renamed: `find()` → `query()`, `query()` → `queryAll()`,
+  `existsAny()` → `has()`.
+- Removed `platform-helpers.ts` utilities — replaced by `Platform` class methods.
+- Simplified public exports from `compatibility-tables`.
+- **BREAKING:** Promoted the new pipeline implementations to the canonical
+  module names. The `./generator-new` and `./converter-new` subpath exports are
+  removed; use `./generator` and `./converter`. The `./parser` subpath now
+  exposes the new structural parser.
+- Updated in-source READMEs, OVERVIEW, and the package README to reflect the v5
+  pipeline API, including a new Quick start section and corrected import paths.
+- **BREAKING:** `RuleParserPipeline.parse()` and `parseRange()` now return the
+  public `AnyRule` union (the internal `AnyParsedRule` alias was removed).
+- **BREAKING:** Renamed the structural rule parser exposed via
+  `@adguard/agtree/parser` from `RuleParser` to `StructuralRuleParser` to avoid
+  colliding with the removed v4 `RuleParser` (which accepted a source string).
+- **BREAKING:** The `@adguard/agtree/parser` subpath no longer exports internal
+  buffer-layout constants (field offsets, record strides, bit flags) or
+  low-level utility functions (`isPotentialNetModifier`, `matchMetadataHeader`,
+  `regionEquals`, `skipWs`, `skipUntil`, `tokenStart`, `domainRecordsOffset`).
+  It now exposes only the composition surface: the parser context lifecycle, the
+  rule classifier and `RuleKind`, the structural parser classes, and the
+  `*_MIN_DATA_SLOTS` sizing constants.
+- `RawRuleConverter.convertToAdg` now reuses a shared `RuleParserPipeline`
+  instance instead of allocating one per call.
+- `RawRuleConverter.convertToAdg` and `RawFilterListConverter.convertToAdg` now
+  parse at a fixed converter detail level (CSS selector/declaration and HTML
+  filtering bodies enabled), so conversions no longer silently under-parse.
+- `FilterListConversionResult.isConverted` is now a getter derived from
+  `sourceMap.originals` instead of a constructor argument, and `product` is
+  typed as `SpecificProductCode`, so a result can never claim to be converted
+  while its source map is empty (or target `ProductCode.Any`).
+
+### Removed
+
+- Legacy `parser-legacy` module and its public exports (`RuleParser`,
+  `CommentParser`, `NetworkRuleParser`, `FilterListParser`, `AppListParser`,
+  `DomainListParser`, `MethodListParser`, `StealthOptionListParser`,
+  `ModifierParser`, `ModifierListParser`, `ParameterListParser`,
+  `HostRuleParser`, `HintParser`, `AgentParser`, `LogicalExpressionParser`,
+  `CssTokenStream`, `ParserOptions`, `OnParseError`, `defaultParserOptions`).
+- Legacy `converter`, `generator`, `nodes`, and `ast-utils` implementations
+  (superseded by the new pipeline stack).
+- Serializer and Deserializer APIs.
+
+### Fixed
+
+- Modifier validation no longer throws for wildcard platforms:
+  `ModifierValidator.validate()` and `ModifiersCompatibilityTable.validate()`
+  accept generic platforms such as `Platform.AdgAny` or `Platform.UboAny`, and
+  `$redirect`/`$redirect-rule` values no longer raise "get() requires a specific
+  platform" when validated against them. `Platform.Any` spans all products, so
+  product-specific checks are skipped for it and only the modifier's existence
+  is verified, matching the existing multi-product behavior.
+- Comments starting with `!##` (e.g. `!###...` decorative separators, commonly
+  used in AdGuard filter lists) are again classified as plain comments instead
+  of preprocessor directives with unknown names.
+- Network rule modifier separator detection no longer splits on a `$` preceded
+  by a backslash or followed by `/` (a regex end anchor), so modifier values
+  like `/^\\$ja=/` parse correctly.
+- AdGuard CSS injection rules whose selector contains an unterminated quote
+  inside a pseudo-class argument (e.g. `:contains(blockId: 'R-A))`) are now
+  parsed as CSS injection rules instead of falling back to ABP snippet rules,
+  including when they are wrapped in `@media`. Unterminated quotes outside such
+  arguments keep their previous behavior.
+- The `remove: true` property is no longer detected inside quoted declaration
+  values, so `#$#.x { content: 'remove: true' }` is generated as written instead
+  of turning into a removal rule.
+- CSS injection bodies with tokens after the declaration block's closing brace
+  (e.g. `#$#.a { color: red } garbage`) are now rejected instead of silently
+  dropping the trailing content.
+- Blocking rules using `$csp`, `$redirect`, `$redirect-rule`, `$removeheader`,
+  `$replace`, or `$urltransform` without a value are now invalid, matching
+  `ModifierValidator`: these modifiers may omit the value only in exception
+  rules.
+- Media queries in `@media`-wrapped CSS injection rules are no longer corrupted
+  when `parseCssSelectorList: true` is combined with small parser capacities.
+- The scanner's capacity-overflow fallback now treats `\f` as a line break, as
+  the tokenizer does, so an oversized rule followed by a form feed no longer
+  swallows the next rule into the same error.
+- If `FilterListParseOptions.onParseError` throws, the exception now propagates
+  out of `FilterListPipeline.parse()` instead of being passed to the callback a
+  second time as the rule error.
+- Network and cosmetic (`[$…]`) modifier parsing no longer drops the `$`
+  separator when the first modifier name starts with an underscore, so noop
+  modifiers such as `$_`, `$___`, and `$_invalid_` are parsed correctly.
+- The legacy `RuleParser` shim now honors its advertised `tolerant`,
+  `ignoreComments`, and `onParseError` options and the `baseOffset` argument.
+  `tolerant` wraps failures in `InvalidRule` nodes; `ignoreComments`
+  short-circuits comment rules before parsing and returns an `EmptyRule` for
+  them (including malformed comment bodies such as `!#if (`, matching AGTree
+  4.2.1); `onParseError` is invoked for parse errors caught in tolerant mode.
+- `RuleKind` is now a regular enum, so `RuleKind.Network` is usable as a runtime
+  value by consumers compiling with `isolatedModules` (previously the `const
+  enum` declaration caused TS2748).
+- `RuleParserPipeline.parseStructural` no longer exposes the previous rule's
+  context for empty input, and `parseFromCurrentCtx` returns an `EmptyRule` for
+  empty input, matching `parse`.
+- `CosmeticRuleDataReader.getScriptletParams` now preserves empty (`NO_VALUE`)
+  argument slots as empty strings instead of dropping them.
+- `CompatibilityTableBase.exists` now maps specific legacy platform masks to
+  concrete platforms, expands combined masks to their members (including the
+  Safari/iOS content-blocker platforms), and rejects unmapped masks instead of
+  answering with name existence.
+- HTML filtering rules (`$$`, `$@$`) that carry an AdGuard `[$…]` modifier list
+  no longer overwrite the modifier records with the selector-list body; the
+  selector-list region is now placed after the modifier records.
+- Cosmetic `[$…]` modifier-list bracket matching now skips regex-literal values
+  (e.g. `$path=/…/`), so a `]` inside a regex character class no longer closes
+  the modifier list prematurely.
+- ABP CSS injection (`##selector { declarations }`) is now gated behind the
+  `parseAbpSpecificRules` option; when disabled, such rules are no longer
+  promoted to `CssInjectionRule` and remain element-hiding rules (their raw body
+  keeps the declaration block so consumers can reject it).
+- `RawRuleConverter` and `RawFilterListConverter` no longer fail on rules whose
+  CSS the strict sub-parsers reject (pseudo-element or namespace selectors,
+  consecutive combinators, malformed declaration lists). Such rules fall back to
+  raw CSS nodes and still convert, as they did before the fixed converter detail
+  level was introduced.
+- CSS declaration lists longer than `DEFAULT_MAX_DECLARATIONS` (16) no longer
+  abort conversion: the declaration sub-parser signals the capacity overflow via
+  `ctx.status` instead of throwing, and the cosmetic AST builders now treat that
+  as a rejection and fall back to raw declaration nodes.
+
+[5.0.0-alpha.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/agtree-v5.0.0-alpha.0
 
 ## [4.2.1] - 2026-08-12
 

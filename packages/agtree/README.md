@@ -25,7 +25,7 @@
 
 AGTree is a tool set for working with adblock filter lists. It contains the following modules:
 
-- [Adblock rule parser][parser-url] — the v5 `RuleParserPipeline` is imported from `@adguard/agtree`;
+- [Adblock rule parser][parser-url] — the v6 `RuleParserPipeline` is imported from `@adguard/agtree`;
   the structural parser stage is importable via the `@adguard/agtree/parser` subpath
 - [Adblock rule generator][generator-url] — importable via the `@adguard/agtree/generator` subpath
 - [Adblock rule converter][converter-url] — importable via the `@adguard/agtree/converter` subpath
@@ -35,8 +35,8 @@ AGTree is a tool set for working with adblock filter lists. It contains the foll
 - [AST walker][walker-url] — importable via the `@adguard/agtree/walker` subpath
 - v4 compatibility shim (`RuleParser`, `defaultParserOptions`) — importable via
   the `@adguard/agtree/compat` subpath; also deprecated from the package root
-  and from the `@adguard/agtree/parser` subpath, where `@adguard/scriptlets` v2
-  imports it from
+  and from the `@adguard/agtree/parser` subpath, where legacy consumers import
+  it from
 
 > [!NOTE]
 > Modules whose source lives in `src/` directories — such as `ast-utils/`
@@ -62,8 +62,8 @@ You can install the library using
 ## Quick start
 
 > [!NOTE]
-> The v5 pipeline API below is **preview/alpha**. AGTree is currently at
-> `5.0.0-alpha.0`; the public surface may change before 5.0.0 GA.
+> The v6 pipeline API below is **preview**. The public surface may change
+> before the 6.0.0 release.
 
 Install and import:
 
@@ -165,16 +165,16 @@ interface):
 const located = parser.parse('||example.com^', { isLocIncluded: true });
 ```
 
-## Migrating from v4
+## Migrating from 5.x
 
-v5 removes the monolithic v4 parser and changes several public APIs. The
-short version:
+v6 replaces the monolithic parser used through 5.x and changes several public
+APIs. The short version:
 
 - `RuleParser` / `FilterListParser` → `RuleParserPipeline` /
   `FilterListPipeline`. `RuleParser` and `defaultParserOptions` are still
   exported from the package root, the `@adguard/agtree/parser` subpath (for
-  `@adguard/scriptlets` v2) and the `@adguard/agtree/compat` subpath as a thin
-  deprecated compatibility shim, but they return v5 nodes. Prefer
+  legacy consumers) and the `@adguard/agtree/compat` subpath as a thin
+  deprecated compatibility shim, but they return v6 nodes. Prefer
   `@adguard/agtree/compat` for new code.
 - `ParserOptions` → `ParseOptions`. `isLocIncluded` now defaults to `false`
   in the pipeline; pass it explicitly if you need `start`/`end`.

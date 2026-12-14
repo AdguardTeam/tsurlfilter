@@ -4,7 +4,7 @@
  *
  * AGTree v4 exposed `SpecificPlatform` / `GenericPlatform` bitmask enums that
  * external consumers (notably `@adguard/scriptlets` v2.x) still import. AGTree
- * v5 replaced them with the `Platform` class and `ProductCode` / `PlatformType`
+ * v6 replaced them with the `Platform` class and `ProductCode` / `PlatformType`
  * enums, so these constants exist purely for API compatibility. Values mirror
  * the v4 layout.
  */
@@ -13,7 +13,7 @@
  * List of specific platforms (v4-compatible bitmask values).
  *
  * @deprecated Legacy bitmask enum kept as a temporary bridge until
- *   `@adguard/scriptlets` migrates to v5. Use the {@link Platform} class /
+ *   `@adguard/scriptlets` migrates to v6. Use the {@link Platform} class /
  *   `ProductCode` + `PlatformType` instead.
  */
 export const SpecificPlatform = {
@@ -81,7 +81,7 @@ const Any = AdgAny | UboAny | AbpAny;
  * bitmask values.
  *
  * @deprecated Legacy bitmask enum kept as a temporary bridge until
- *   `@adguard/scriptlets` migrates to v5. Use the {@link Platform} class /
+ *   `@adguard/scriptlets` migrates to v6. Use the {@link Platform} class /
  *   `ProductCode` + `PlatformType` instead.
  */
 export const GenericPlatform = {

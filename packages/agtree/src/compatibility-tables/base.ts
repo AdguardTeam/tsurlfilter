@@ -121,7 +121,7 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * Backwards-compatible feature existence check.
      *
      * AGTree v4 consumers (e.g. `@adguard/scriptlets` v2.x) call
-     * `exists(name, GenericPlatform.X)` with a bitmask platform. AGTree v5
+     * `exists(name, GenericPlatform.X)` with a bitmask platform. AGTree v6
      * exposes {@link Platform} instead, so this method maps legacy bitmask
      * platforms onto equivalent `Platform` queries and delegates to
      * {@link supports}.
@@ -132,7 +132,7 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      *
      * @returns True if the feature exists for the platform.
      *
-     * @throws Error when a numeric platform bitmask cannot be mapped to a v5
+     * @throws Error when a numeric platform bitmask cannot be mapped to a v6
      *   platform, i.e. it is empty or has a bit that is not a known platform.
      *   Unmapped masks are rejected instead of being approximated by name
      *   existence, so callers get an explicit signal during migration.
