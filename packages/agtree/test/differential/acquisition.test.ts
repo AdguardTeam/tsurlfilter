@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+    existsSync,
     mkdirSync,
     mkdtempSync,
     readdirSync,
@@ -22,6 +23,7 @@ import { AcquisitionCacheState, type AcquisitionTransport, CorpusAcquisition } f
 import {
     CorpusFileRole,
     type CorpusLock,
+    LockFile,
     LockSchema,
     type UboDifferentialLock,
 } from '../../scripts/shared/lock';
@@ -43,6 +45,7 @@ const makeTemporaryDirectory = (): string => {
 
 const makeLock = (body = FILE_BODY): CorpusLock => ({
     schema: LockSchema.Corpus,
+    providers: {},
     repositories: {
         FiltersRegistry: {
             url: 'https://github.com/AdguardTeam/FiltersRegistry.git',
@@ -163,6 +166,30 @@ describe('corpus acquisition', () => {
         expect(readFileSync(cachedPath, 'utf8')).toBe('tampered');
     });
 
+    it('confines repository keys before file writes and sparse deletion', async () => {
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        const lock = makeLock();
+        const repository = lock.repositories.FiltersRegistry;
+        lock.repositories = { '../../escaped': repository };
+        const transport: AcquisitionTransport = {
+            ...successfulTransport(),
+            sparseCheckout: vi.fn(),
+        };
+
+        const result = await CorpusAcquisition.acquire({
+            lock,
+            cacheRoot,
+            transport,
+            sleep,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.error).toMatch(/repository|confinement|outside/i);
+        expect(transport.request).not.toHaveBeenCalled();
+        expect(transport.sparseCheckout).not.toHaveBeenCalled();
+        expect(existsSync(path.join(cacheRoot, 'escaped'))).toBe(false);
+    });
+
     it('returns infra-unavailable for a cold offline cache', async () => {
         const transport: AcquisitionTransport = {
             request: vi.fn(async () => {
@@ -254,6 +281,24 @@ describe('corpus acquisition', () => {
         });
     });
 
+    it('does not send a GitHub token to a non-GitHub raw host', async () => {
+        const lock = makeLock();
+        lock.repositories.FiltersRegistry.rawUrl = 'https://example.org/corpus';
+        const transport = successfulTransport();
+
+        const result = await CorpusAcquisition.acquire({
+            lock,
+            cacheRoot: path.join(makeTemporaryDirectory(), 'cache'),
+            transport,
+            githubToken: 'test-token',
+            sleep,
+        });
+
+        expect(result.status).toBe(OperationStatus.Passed);
+        expect(transport.request).toHaveBeenCalledOnce();
+        expect(vi.mocked(transport.request).mock.calls[0][1].headers).not.toHaveProperty('authorization');
+    });
+
     it('fails immediately on 404 without retries or clone fallback', async () => {
         const sparseCheckout = vi.fn();
         const transport: AcquisitionTransport = {
@@ -331,6 +376,70 @@ describe('corpus acquisition', () => {
         expect(lock.repositories.FiltersRegistry.commit).toBe(COMMIT);
         expect(readFileSync(result.candidateLockPath, 'utf8')).toContain(NEXT_COMMIT);
     });
+    it('places a final candidate for offline verify and emits its complete diff', async () => {
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        const lock = makeLock();
+        const removedBody = Buffer.from('||removed.example.org^\n');
+        const removedFile = {
+            path: 'removed.txt',
+            bytes: removedBody.length,
+            sha256: createHash('sha256').update(removedBody).digest('hex'),
+        };
+        lock.repositories.FiltersRegistry.files.push(removedFile);
+        const nextBody = Buffer.from('||changed.example.com^\n');
+        const addedBody = Buffer.from('||added.example.org^\n');
+        const transport: AcquisitionTransport = {
+            request: vi.fn(async (url) => ({
+                status: 200,
+                body: url.endsWith('added.txt') ? addedBody : nextBody,
+            })),
+        };
+
+        const result = await CorpusAcquisition.acquireLatest({
+            lock,
+            cacheRoot,
+            requestedFiles: [
+                {
+                    repository: 'FiltersRegistry',
+                    path: FILE_PATH,
+                    role: CorpusFileRole.AdGuardIntermediate,
+                },
+                {
+                    repository: 'FiltersRegistry',
+                    path: 'added.txt',
+                    role: CorpusFileRole.AdGuardIntermediate,
+                },
+            ],
+            revisions: { FiltersRegistry: NEXT_COMMIT },
+            transport,
+            sleep,
+        });
+        const offline = await CorpusAcquisition.verify({ lock: result.candidateLock, cacheRoot });
+
+        expect(result.status).toBe(OperationStatus.Passed);
+        expect(result.cacheDirectory).toBe(path.join(cacheRoot, LockFile.sha256(result.candidateLock)));
+        expect(offline.status).toBe(OperationStatus.Passed);
+        expect(result.diff).toEqual({
+            revisions: {
+                added: [],
+                removed: [],
+                changed: [{ repository: 'FiltersRegistry', before: COMMIT, after: NEXT_COMMIT }],
+            },
+            files: {
+                added: [expect.objectContaining({ repository: 'FiltersRegistry', path: 'added.txt' })],
+                removed: [expect.objectContaining({ repository: 'FiltersRegistry', path: 'removed.txt' })],
+                changed: [{
+                    repository: 'FiltersRegistry',
+                    path: FILE_PATH,
+                    before: { bytes: FILE_BODY.length, sha256: FILE_SHA256 },
+                    after: {
+                        bytes: nextBody.length,
+                        sha256: createHash('sha256').update(nextBody).digest('hex'),
+                    },
+                }],
+            },
+        });
+    });
 });
 
 describe('uBO static closure acquisition', () => {
@@ -375,5 +484,49 @@ describe('uBO static closure acquisition', () => {
 
         expect(result.status).toBe(OperationStatus.Failed);
         expect(result.error).toMatch(/dynamic import/i);
+    });
+
+    it('rejects a comment-separated dynamic import', async () => {
+        const entry = [
+            "import { value } from './dependency.js';",
+            "const load = () => import/* comment */('./dependency.js');",
+            'export const parser = value;',
+            '',
+        ].join('\n');
+        const transport: AcquisitionTransport = {
+            request: vi.fn(async (url) => ({ status: 200, body: Buffer.from(uboSource(url, entry)) })),
+        };
+
+        const result = await CorpusAcquisition.acquireUboStaticClosure({
+            lock: makeUboLock(entry),
+            cacheRoot: path.join(makeTemporaryDirectory(), 'cache'),
+            transport,
+            sleep,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.error).toMatch(/dynamic import/i);
+    });
+
+    it('allows import text in comments and string literals', async () => {
+        const entry = [
+            "import { value } from './dependency.js';",
+            'const text = "import(\'./missing.js\')";',
+            "// import('./missing.js')",
+            'export const parser = text;',
+            '',
+        ].join('\n');
+        const transport: AcquisitionTransport = {
+            request: vi.fn(async (url) => ({ status: 200, body: Buffer.from(uboSource(url, entry)) })),
+        };
+
+        const result = await CorpusAcquisition.acquireUboStaticClosure({
+            lock: makeUboLock(entry),
+            cacheRoot: path.join(makeTemporaryDirectory(), 'cache'),
+            transport,
+            sleep,
+        });
+
+        expect(result.status).toBe(OperationStatus.Passed);
     });
 });

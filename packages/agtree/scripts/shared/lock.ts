@@ -24,6 +24,17 @@ export enum CorpusFileRole {
     UboList = 'ubo-list',
 }
 
+/**
+ * Safe single-component repository key schema.
+ */
+export const repositoryNameSchema = z.string().regex(
+    /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
+    'Repository key must be one safe path component',
+).refine(
+    (value) => value !== '.' && value !== '..',
+    'Repository key must be one safe path component',
+);
+
 const relativePathSchema = z.string().min(1).refine((value) => {
     if (value.includes('\\') || value.includes('\0') || value.startsWith('/')) {
         return false;
@@ -57,7 +68,7 @@ const repositorySchema = z.object({
     }
 });
 
-const repositoriesSchema = z.record(repositorySchema).superRefine((repositories, context) => {
+const repositoriesSchema = z.record(repositoryNameSchema, repositorySchema).superRefine((repositories, context) => {
     const files = Object.values(repositories).flatMap((repository) => repository.files.map((file) => file.path));
     const hasAnnoyances = files.some((path) => path.includes('filter_14_Annoyances/'));
     const hasAnnoyancePart = files.some((path) => /filter_(?:18|19|21|22)_/.test(path));
@@ -69,12 +80,17 @@ const repositoriesSchema = z.record(repositorySchema).superRefine((repositories,
     }
 });
 
+const providerConfigurationSchema = z.object({
+    diffPath: z.string().regex(/^! Diff-Path: [^\r\n]+$/).optional(),
+}).strict();
+
 /**
  * AdGuard and shared corpus lock schema.
  */
 export const corpusLockSchema = z.object({
     schema: z.literal(LockSchema.Corpus),
     repositories: repositoriesSchema,
+    providers: z.record(providerConfigurationSchema),
 }).strict();
 
 /**
@@ -130,6 +146,24 @@ export interface CorpusFileRequest {
  * Lock file helpers.
  */
 export class LockFile {
+    /**
+     * Reads a lock and selects its declared format.
+     *
+     * @param path Lock path.
+     *
+     * @returns Parsed lock.
+     */
+    public static async read(path: string): Promise<DifferentialLock> {
+        const data = JSON.parse(await readFile(path, 'utf8')) as { schema?: string };
+        if (data.schema === LockSchema.Corpus) {
+            return corpusLockSchema.parse(data);
+        }
+        if (data.schema === LockSchema.UboDifferential) {
+            return uboDifferentialLockSchema.parse(data);
+        }
+        throw new Error(`Unsupported lock schema: ${data.schema ?? 'missing'}`);
+    }
+
     /**
      * Reads and validates a corpus lock.
      *

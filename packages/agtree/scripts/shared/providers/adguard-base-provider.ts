@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { platformsConfig } from '@adguard/filters-compiler';
 
 import { LineSplitter, type ResolvedLineRecord } from '../lines';
-import { type CorpusFileRequest, CorpusFileRole } from '../lock';
+import { type CorpusFileRequest, CorpusFileRole, type CorpusLock } from '../lock';
 import { OperationStatus } from '../status';
 
 import { AdGuardPlatformResolver } from './adguard-platform-resolver';
@@ -33,6 +33,7 @@ export interface AdGuardGenerateInput {
     metadata: AdGuardFilterMetadata;
     revision: AdGuardFilterRevision;
     diffPath?: string;
+    sources?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -86,6 +87,21 @@ export class AdGuardBaseProvider {
     ];
 
     /**
+     * Reads independent Base generation configuration from a lock.
+     *
+     * @param lock Corpus lock.
+     *
+     * @returns Provider-owned generation configuration.
+     */
+    public static getGenerateConfiguration(lock: CorpusLock): Pick<AdGuardGenerateInput, 'diffPath'> {
+        const configuration = lock.providers['adguard-base-windows'];
+        if (!configuration) {
+            throw new Error('AdGuard Base windows provider configuration is missing');
+        }
+        return { diffPath: configuration.diffPath };
+    }
+
+    /**
      * Generates the complete windows output, including its header.
      *
      * @param input Intermediate list and header inputs.
@@ -96,6 +112,7 @@ export class AdGuardBaseProvider {
         const records = AdGuardPlatformResolver.resolve(
             LineSplitter.withProvenance('filter_2_Base', input.intermediate),
             platformsConfig.WINDOWS,
+            input.sources,
         );
         const rules = records.map((record) => record.out);
         const compilerHeader = AdGuardBaseProvider.makeHeader(input.metadata, input.revision);
@@ -118,12 +135,7 @@ export class AdGuardBaseProvider {
      * @returns Verification status and the first differing byte.
      */
     public static verify(input: AdGuardGenerateInput & { reference: string }): AdGuardVerifyResult {
-        const diffPaths = LineSplitter.split(input.reference)
-            .filter((line) => line.startsWith('! Diff-Path: '));
-        if (diffPaths.length > 1) {
-            throw new Error('AdGuard Base reference has multiple Diff-Path lines');
-        }
-        const generated = AdGuardBaseProvider.generate({ ...input, diffPath: diffPaths[0] });
+        const generated = AdGuardBaseProvider.generate(input);
         const generatedBuffer = Buffer.from(generated.text, 'utf8');
         const referenceBuffer = Buffer.from(input.reference, 'utf8');
         const commonLength = Math.min(generatedBuffer.length, referenceBuffer.length);

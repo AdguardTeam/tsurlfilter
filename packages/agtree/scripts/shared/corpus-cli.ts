@@ -4,7 +4,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { type AcquisitionResult, CorpusAcquisition } from './acquisition';
-import { CorpusFileRole, type CorpusLock, LockFile } from './lock';
+import {
+    CorpusFileRole,
+    type DifferentialLock,
+    LockFile,
+    LockSchema,
+} from './lock';
 import { NodeAcquisitionTransport } from './node-transport';
 import { OfflineAcquisitionTransport } from './offline-transport';
 import { AdGuardBaseProvider, type AdGuardFilterMetadata, type AdGuardFilterRevision } from './providers/index';
@@ -30,7 +35,7 @@ class CorpusCli {
         try {
             const options = CorpusCli.parseFlags(flags);
             const lockPath = path.resolve(options.lock ?? DEFAULT_LOCK_PATH);
-            const lock = await LockFile.readCorpus(lockPath);
+            const lock = await LockFile.read(lockPath);
             const cacheRoot = path.resolve(options['cache-root'] ?? CorpusAcquisition.defaultCacheRoot(environment));
             if (operation === 'acquire') {
                 const result = await CorpusCli.acquire(lock, cacheRoot, options, environment);
@@ -66,7 +71,7 @@ class CorpusCli {
      * @returns Acquisition result and summary counts.
      */
     private static async acquire(
-        lock: CorpusLock,
+        lock: DifferentialLock,
         cacheRoot: string,
         options: Record<string, string>,
         environment: NodeJS.ProcessEnv,
@@ -83,7 +88,9 @@ class CorpusCli {
             if (options.revision !== undefined) {
                 throw new Error('Use --latest with --revision');
             }
-            const result = await CorpusAcquisition.acquire({ ...common, lock });
+            const result = lock.schema === LockSchema.UboDifferential
+                ? await CorpusAcquisition.acquireUboStaticClosure({ ...common, lock })
+                : await CorpusAcquisition.acquire({ ...common, lock });
             return { ...result, ...CorpusCli.counts(result) };
         }
         const revisions = CorpusCli.parseRevisions(options.revision, lock);
@@ -91,7 +98,8 @@ class CorpusCli {
             ...common,
             lock,
             revisions,
-            requestedFiles: AdGuardBaseProvider.lockRequests,
+            requestedFiles: lock.schema === LockSchema.Corpus ? AdGuardBaseProvider.lockRequests : [],
+            discoverUboClosure: lock.schema === LockSchema.UboDifferential,
         });
         return {
             ...result,
@@ -109,7 +117,7 @@ class CorpusCli {
      * @returns Verification result and summary counts.
      */
     private static async verify(
-        lock: CorpusLock,
+        lock: DifferentialLock,
         cacheRoot: string,
     ): Promise<AcquisitionResult & {
             files: number;
@@ -119,6 +127,10 @@ class CorpusCli {
             generatedSha256?: string;
             referenceSha256?: string;
         }> {
+        if (lock.schema === LockSchema.UboDifferential) {
+            const result = await CorpusAcquisition.verifyUboStaticClosure({ lock, cacheRoot });
+            return { ...result, ...CorpusCli.counts(result) };
+        }
         const result = await CorpusAcquisition.verify({ lock, cacheRoot });
         if (result.status !== OperationStatus.Passed) {
             return { ...result, ...CorpusCli.counts(result) };
@@ -143,6 +155,7 @@ class CorpusCli {
             throw new Error('The Base lock does not contain all provider roles');
         }
         const verification = AdGuardBaseProvider.verify({
+            ...AdGuardBaseProvider.getGenerateConfiguration(lock),
             intermediate,
             metadata: JSON.parse(metadataText) as AdGuardFilterMetadata,
             revision: JSON.parse(revisionText) as AdGuardFilterRevision,
@@ -201,7 +214,7 @@ class CorpusCli {
      *
      * @returns Revision overrides by repository.
      */
-    private static parseRevisions(value: string | undefined, lock: CorpusLock): Record<string, string> {
+    private static parseRevisions(value: string | undefined, lock: DifferentialLock): Record<string, string> {
         if (!value) {
             return {};
         }
@@ -212,8 +225,15 @@ class CorpusCli {
             }
             return { [names[0]]: value };
         }
-        const separator = value.indexOf('=');
-        return { [value.slice(0, separator)]: value.slice(separator + 1) };
+        const revisions: Record<string, string> = {};
+        for (const pair of value.split(',')) {
+            const separator = pair.indexOf('=');
+            if (separator <= 0 || separator === pair.length - 1) {
+                throw new Error(`Invalid revision override: ${pair}`);
+            }
+            revisions[pair.slice(0, separator)] = pair.slice(separator + 1);
+        }
+        return revisions;
     }
 
     /**

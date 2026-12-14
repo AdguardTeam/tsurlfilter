@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
+import { FiltersDownloader } from '@adguard/filters-downloader';
+
 import { ConditionBranch, LineSplitter } from '../../scripts/shared/lines';
+import { AdGuardPlatformResolver } from '../../scripts/shared/providers';
+
+const DEFINES = { adguard: true, cap_html_filtering: true };
+
+const resolveWithTool = (text: string): string[] => AdGuardPlatformResolver.resolveConditions(
+    LineSplitter.withProvenance('mini.txt', text),
+    DEFINES,
+).map((record) => record.text);
+
+const resolveWithDownloader = (text: string): string[] => FiltersDownloader.resolveConditions(
+    LineSplitter.split(text),
+    DEFINES,
+);
 
 describe('shared line splitter', () => {
     it('splits LF and CRLF and drops only the final newline element', () => {
@@ -62,5 +77,42 @@ describe('shared line splitter', () => {
         ]);
         expect(records[10].affinity).toBeNull();
         expect(records[10].cond).toEqual([]);
+    });
+
+    it('matches nested downloader conditions and column-zero recognition', () => {
+        const text = [
+            '!#if adguard',
+            '||example.com^',
+            '!#if cap_html_filtering',
+            'example.org##.banner',
+            '!#else',
+            '||inactive.example.org^',
+            '!#endif',
+            '!#else',
+            '||else.example.com^',
+            '!#endif',
+            '  !#if adguard',
+            '  !#else',
+            '  !#endif',
+        ].join('\n');
+
+        expect(resolveWithTool(text)).toEqual(resolveWithDownloader(text));
+        expect(resolveWithTool(text).slice(-3)).toEqual([
+            '  !#if adguard',
+            '  !#else',
+            '  !#endif',
+        ]);
+    });
+
+    it.each([
+        ['unterminated if', '!#if adguard\n||example.com^'],
+        ['unexpected endif', '!#endif'],
+        ['unexpected else', '!#else'],
+        ['duplicate else', '!#if adguard\n!#else\n!#else\n!#endif'],
+        ['nested duplicate else', '!#if adguard\n!#if cap_html_filtering\n!#else\n!#else\n!#endif\n!#endif'],
+        ['else suffix', '!#if adguard\n!#else unexpected\n!#endif'],
+    ])('matches downloader rejection for %s', (_name, text) => {
+        expect(() => resolveWithDownloader(text)).toThrow();
+        expect(() => resolveWithTool(text)).toThrow();
     });
 });

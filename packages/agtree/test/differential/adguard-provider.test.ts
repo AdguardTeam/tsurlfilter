@@ -24,6 +24,7 @@ const intermediate = readFixture('adguard-base-intermediate.txt');
 const reference = readFixture('adguard-base-windows.txt');
 const metadata = JSON.parse(readFixture('adguard-base-metadata.json')) as AdGuardFilterMetadata;
 const revision = JSON.parse(readFixture('adguard-base-revision.json')) as AdGuardFilterRevision;
+const DIFF_PATH = '! Diff-Path: ../patches/2/2-s-0-3600.patch';
 
 describe('AdGuard Base windows provider', () => {
     it('matches the FiltersDownloader condition stage', () => {
@@ -86,12 +87,98 @@ describe('AdGuard Base windows provider', () => {
             intermediate,
             metadata,
             revision,
+            diffPath: DIFF_PATH,
             reference: diffReference,
         });
 
         expect(verification.status).toBe(OperationStatus.Passed);
         expect(verification.text).toBe(diffReference);
         expect(verification.lines).toBe(13);
+    });
+
+    it('rejects a changed Diff-Path even when its checksum is updated', () => {
+        const changedReference = readFixture('adguard-base-windows-changed-diff.txt');
+        const verification = AdGuardBaseProvider.verify({
+            intermediate,
+            metadata,
+            revision,
+            diffPath: DIFF_PATH,
+            reference: changedReference,
+        });
+
+        expect(verification.status).toBe(OperationStatus.Failed);
+        expect(verification.firstDifference).not.toBeNull();
+    });
+
+    it.each([
+        ['CRLF to LF', reference.replace(/\r\n/g, '\n'), reference.indexOf('\r')],
+        ['final terminator addition', `${reference}\r\n`, Buffer.byteLength(reference)],
+        ['final LF removal', `${reference}\r`, Buffer.byteLength(reference)],
+        ['final body byte removal', reference.slice(0, -1), Buffer.byteLength(reference) - 1],
+        ['final body byte change', `${reference.slice(0, -1)}X`, Buffer.byteLength(reference) - 1],
+    ])('reports the first difference for %s', (_name, changedReference, expectedDifference) => {
+        const verification = AdGuardBaseProvider.verify({
+            intermediate,
+            metadata,
+            revision,
+            reference: changedReference,
+        });
+
+        expect(verification.status).toBe(OperationStatus.Failed);
+        expect(verification.firstDifference).toBe(expectedDifference);
+    });
+
+    it('expands locked includes before cleanup and keeps their file provenance', () => {
+        const rootPath = 'filters/filter_2_Base/filter.txt';
+        const firstPath = 'filters/filter_2_Base/parts/first.txt';
+        const secondPath = 'filters/filter_2_Base/parts/second.txt';
+        const records = LineSplitter.withProvenance(rootPath, [
+            '!#include parts/first.txt',
+            '||example.com^',
+            '!#include parts/second.txt',
+            '!#if false',
+            '!#include parts/missing.txt',
+            '!#endif',
+        ].join('\n'));
+        const configuration = {
+            ...platformsConfig.WINDOWS,
+            configuration: {
+                ignoreRuleHints: false,
+                removeRulePatterns: ['^drop\\.example\\.org$'],
+                replacements: [{ from: 'replacement\\.example\\.com', to: 'replacement.example.org' }],
+            },
+        };
+
+        const resolved = AdGuardPlatformResolver.resolve(records, configuration, {
+            [firstPath]: [
+                '!+ PLATFORM(corelibs)',
+                'example.org##.hinted',
+                '||example.com^',
+            ].join('\n'),
+            [secondPath]: [
+                'drop.example.org',
+                '||replacement.example.com^',
+            ].join('\n'),
+        });
+
+        expect(resolved.map((record) => record.out)).toEqual([
+            '!+ PLATFORM(corelibs)',
+            'example.org##.hinted',
+            '||example.com^',
+            '||replacement.example.org^',
+        ]);
+        expect(resolved[1]).toMatchObject({ file: firstPath, line: 2 });
+        expect(resolved[3]).toMatchObject({ file: secondPath, line: 2 });
+    });
+
+    it('refuses an active include that has no locked input', () => {
+        const records = LineSplitter.withProvenance(
+            'filters/filter_2_Base/filter.txt',
+            '!#include parts/missing.txt',
+        );
+
+        expect(() => AdGuardPlatformResolver.resolve(records, platformsConfig.WINDOWS, {}))
+            .toThrow(/include.*locked|locked.*include/i);
     });
 
     it('applies removals and replacements after adjacent duplicate removal', () => {

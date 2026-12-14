@@ -11,6 +11,8 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import ts from 'typescript';
+
 import { AcquisitionError } from './acquisition-error';
 import {
     type CorpusFileRequest,
@@ -20,6 +22,7 @@ import {
     type LockedFile,
     type LockedRepository,
     LockFile,
+    repositoryNameSchema,
     type UboDifferentialLock,
     uboDifferentialLockSchema,
 } from './lock';
@@ -74,11 +77,33 @@ export interface AcquisitionResult {
 }
 
 /**
+ * Added, removed, and changed entries between two locks.
+ */
+export interface CorpusAcquisitionDiff {
+    revisions: {
+        added: Array<{ repository: string; commit: string }>;
+        removed: Array<{ repository: string; commit: string }>;
+        changed: Array<{ repository: string; before: string; after: string }>;
+    };
+    files: {
+        added: Array<LockedFile & { repository: string }>;
+        removed: Array<LockedFile & { repository: string }>;
+        changed: Array<{
+            repository: string;
+            path: string;
+            before: { bytes: number; sha256: string };
+            after: { bytes: number; sha256: string };
+        }>;
+    };
+}
+
+/**
  * Latest-mode outcome. The source lock is never changed.
  */
 export interface LatestAcquisitionResult extends AcquisitionResult {
     candidateLock: DifferentialLock;
     candidateLockPath: string;
+    diff: CorpusAcquisitionDiff;
 }
 
 /**
@@ -98,6 +123,7 @@ export interface AcquisitionOptions {
 export interface LatestAcquisitionOptions extends AcquisitionOptions {
     requestedFiles: CorpusFileRequest[];
     revisions?: Record<string, string>;
+    discoverUboClosure?: boolean;
 }
 
 /**
@@ -313,17 +339,17 @@ export class CorpusAcquisition {
         for (const repository of Object.values(candidateLock.repositories)) {
             repository.files = [];
         }
-        const cacheDirectory = CorpusAcquisition.cacheDirectory(options.cacheRoot, candidateLock);
-        const candidateLockPath = path.join(cacheDirectory, 'candidate.lock.json');
-        const manifestPath = path.join(cacheDirectory, 'manifest.json');
+        let cacheDirectory = CorpusAcquisition.cacheDirectory(options.cacheRoot, candidateLock);
+        let stagingDirectory = `${cacheDirectory}.candidate.partial`;
         const candidateResult: LatestAcquisitionResult = {
             status: OperationStatus.Failed,
             state: AcquisitionCacheState.Cold,
             cacheDirectory,
-            manifestPath,
+            manifestPath: path.join(cacheDirectory, 'manifest.json'),
             manifest: CorpusAcquisition.makeManifest(candidateLock),
             candidateLock,
-            candidateLockPath,
+            candidateLockPath: path.join(cacheDirectory, 'candidate.lock.json'),
+            diff: CorpusAcquisition.makeDiff(options.lock, candidateLock),
         };
         try {
             for (const [name, repository] of Object.entries(candidateLock.repositories)) {
@@ -339,6 +365,18 @@ export class CorpusAcquisition {
                     throw new AcquisitionError(`Invalid HEAD revision for ${name}`, OperationStatus.Failed);
                 }
                 repository.commit = commit;
+            }
+            cacheDirectory = CorpusAcquisition.cacheDirectory(options.cacheRoot, candidateLock);
+            stagingDirectory = `${cacheDirectory}.candidate.partial`;
+            await rm(stagingDirectory, { recursive: true, force: true });
+            if (options.discoverUboClosure) {
+                const lock = candidateLock as UboDifferentialLock;
+                const files = await CorpusAcquisition.downloadUboCandidateClosure(
+                    stagingDirectory,
+                    lock.repositories.uBO,
+                    options,
+                );
+                lock.repositories.uBO.files.push(...files);
             }
             for (const request of options.requestedFiles) {
                 const repository = candidateLock.repositories[request.repository];
@@ -359,7 +397,7 @@ export class CorpusAcquisition {
                     ...(request.role ? { role: request.role } : {}),
                 };
                 await CorpusAcquisition.writeAtomic(
-                    CorpusAcquisition.filePath(cacheDirectory, request.repository, request.path),
+                    CorpusAcquisition.filePath(stagingDirectory, request.repository, request.path),
                     body,
                 );
                 repository.files.push(file);
@@ -370,17 +408,46 @@ export class CorpusAcquisition {
             const validated = candidateLock.schema === corpusLockSchema.shape.schema.value
                 ? corpusLockSchema.parse(candidateLock)
                 : uboDifferentialLockSchema.parse(candidateLock);
+            cacheDirectory = CorpusAcquisition.cacheDirectory(options.cacheRoot, validated);
             candidateResult.candidateLock = validated;
+            candidateResult.cacheDirectory = cacheDirectory;
+            candidateResult.candidateLockPath = path.join(cacheDirectory, 'candidate.lock.json');
+            candidateResult.manifestPath = path.join(cacheDirectory, 'manifest.json');
             candidateResult.manifest = CorpusAcquisition.makeManifest(validated);
-            await CorpusAcquisition.writeAtomic(candidateLockPath, LockFile.stringify(validated));
+            candidateResult.diff = CorpusAcquisition.makeDiff(options.lock, validated);
+            for (const file of CorpusAcquisition.lockedFiles(validated)) {
+                try {
+                    await CorpusAcquisition.readVerifiedFile({
+                        lock: validated,
+                        cacheRoot: options.cacheRoot,
+                        repository: file.repository,
+                        path: file.path,
+                    });
+                    continue;
+                } catch (error) {
+                    if (CorpusAcquisition.errorStatus(error) !== OperationStatus.InfraUnavailable) {
+                        throw error;
+                    }
+                }
+                const source = CorpusAcquisition.filePath(stagingDirectory, file.repository, file.path);
+                const body = await readFile(source);
+                CorpusAcquisition.verifyBytes(body, file, file.path);
+                await CorpusAcquisition.writeAtomic(
+                    CorpusAcquisition.filePath(cacheDirectory, file.repository, file.path),
+                    body,
+                );
+            }
+            await CorpusAcquisition.writeAtomic(candidateResult.candidateLockPath, LockFile.stringify(validated));
             await CorpusAcquisition.writeAtomic(
-                manifestPath,
+                candidateResult.manifestPath,
                 `${JSON.stringify(candidateResult.manifest, null, 4)}\n`,
             );
             candidateResult.status = OperationStatus.Passed;
         } catch (error) {
             candidateResult.status = CorpusAcquisition.errorStatus(error);
             candidateResult.error = CorpusAcquisition.errorMessage(error);
+        } finally {
+            await rm(stagingDirectory, { recursive: true, force: true });
         }
         return candidateResult;
     }
@@ -393,17 +460,48 @@ export class CorpusAcquisition {
      * @returns Acquisition outcome after closure validation.
      */
     public static async acquireUboStaticClosure(options: AcquisitionOptions): Promise<AcquisitionResult> {
-        const result = await CorpusAcquisition.acquire({
-            ...options,
-            lock: options.lock,
-        });
+        const result = await CorpusAcquisition.acquire(options);
         if (result.status !== OperationStatus.Passed) {
             return result;
         }
+        return CorpusAcquisition.validateUboStaticClosure(options.lock, options.cacheRoot, result);
+    }
+
+    /**
+     * Verifies cached uBO modules and their static closure without network access.
+     *
+     * @param options UBO lock and cache root.
+     *
+     * @returns Verification outcome after closure validation.
+     */
+    public static async verifyUboStaticClosure(
+        options: Pick<AcquisitionOptions, 'lock' | 'cacheRoot'>,
+    ): Promise<AcquisitionResult> {
+        const result = await CorpusAcquisition.verify(options);
+        if (result.status !== OperationStatus.Passed) {
+            return result;
+        }
+        return CorpusAcquisition.validateUboStaticClosure(options.lock, options.cacheRoot, result);
+    }
+
+    /**
+     * Validates the locked uBO static import closure.
+     *
+     * @param lock UBO lock.
+     * @param cacheRoot Shared cache root.
+     * @param result Successful file acquisition or verification result.
+     *
+     * @returns Closure validation outcome.
+     */
+    private static async validateUboStaticClosure(
+        lock: DifferentialLock,
+        cacheRoot: string,
+        result: AcquisitionResult,
+    ): Promise<AcquisitionResult> {
         try {
-            const lock = options.lock as UboDifferentialLock;
-            const repository = lock.repositories.uBO;
-            if (lock.schema !== 'agtree-ubo-differential-lock/1' || !repository?.entry) {
+            const uboLock = lock as UboDifferentialLock;
+            const repository = uboLock.repositories.uBO;
+            if (uboLock.schema !== 'agtree-ubo-differential-lock/1' || !repository?.entry) {
                 throw new AcquisitionError('A uBO lock with an entry is required', OperationStatus.Failed);
             }
             const queue = [repository.entry];
@@ -419,8 +517,8 @@ export class CorpusAcquisition {
                     throw new AcquisitionError(`Static closure is not locked: ${modulePath}`, OperationStatus.Failed);
                 }
                 const body = await CorpusAcquisition.readVerifiedFile({
-                    lock,
-                    cacheRoot: options.cacheRoot,
+                    lock: uboLock,
+                    cacheRoot,
                     repository: 'uBO',
                     path: modulePath,
                 });
@@ -429,20 +527,7 @@ export class CorpusAcquisition {
                     throw new AcquisitionError(`Dynamic import refused in ${modulePath}`, OperationStatus.Failed);
                 }
                 for (const specifier of imports.specifiers) {
-                    if (!specifier.startsWith('.')) {
-                        throw new AcquisitionError(
-                            `Bare import refused in ${modulePath}: ${specifier}`,
-                            OperationStatus.Failed,
-                        );
-                    }
-                    const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(modulePath), specifier));
-                    if (resolved.startsWith('../') || path.posix.isAbsolute(resolved)) {
-                        throw new AcquisitionError(
-                            `Import escapes the repository: ${specifier}`,
-                            OperationStatus.Failed,
-                        );
-                    }
-                    queue.push(resolved);
+                    queue.push(CorpusAcquisition.resolveModulePath(modulePath, specifier));
                 }
             }
             for (const file of repository.files) {
@@ -461,6 +546,72 @@ export class CorpusAcquisition {
                 error: CorpusAcquisition.errorMessage(error),
             };
         }
+    }
+
+    /**
+     * Discovers and downloads a candidate uBO static import closure.
+     *
+     * @param stagingDirectory Candidate staging directory.
+     * @param repository UBO repository with a parser entry.
+     * @param options Transport options.
+     *
+     * @returns Locked modules and license.
+     */
+    private static async downloadUboCandidateClosure(
+        stagingDirectory: string,
+        repository: LockedRepository,
+        options: AcquisitionOptions,
+    ): Promise<LockedFile[]> {
+        if (!repository.entry) {
+            throw new AcquisitionError('A uBO parser entry is required', OperationStatus.Failed);
+        }
+        const files: LockedFile[] = [];
+        const queue = [repository.entry];
+        const visited = new Set<string>();
+        while (queue.length > 0) {
+            const modulePath = queue.shift()!;
+            if (visited.has(modulePath)) {
+                continue;
+            }
+            visited.add(modulePath);
+            const body = await CorpusAcquisition.requestWithRetry(
+                `${repository.rawUrl}/${repository.commit}/${modulePath}`,
+                options,
+            );
+            await CorpusAcquisition.writeAtomic(
+                CorpusAcquisition.filePath(stagingDirectory, 'uBO', modulePath),
+                body,
+            );
+            files.push({
+                path: modulePath,
+                bytes: body.length,
+                sha256: createHash('sha256').update(body).digest('hex'),
+                role: CorpusFileRole.UboModule,
+            });
+            const imports = CorpusAcquisition.moduleImports(body.toString('utf8'));
+            if (imports.dynamic) {
+                throw new AcquisitionError(`Dynamic import refused in ${modulePath}`, OperationStatus.Failed);
+            }
+            for (const specifier of imports.specifiers) {
+                queue.push(CorpusAcquisition.resolveModulePath(modulePath, specifier));
+            }
+        }
+        const licensePath = 'LICENSE.txt';
+        const license = await CorpusAcquisition.requestWithRetry(
+            `${repository.rawUrl}/${repository.commit}/${licensePath}`,
+            options,
+        );
+        await CorpusAcquisition.writeAtomic(
+            CorpusAcquisition.filePath(stagingDirectory, 'uBO', licensePath),
+            license,
+        );
+        files.push({
+            path: licensePath,
+            bytes: license.length,
+            sha256: createHash('sha256').update(license).digest('hex'),
+            role: CorpusFileRole.UboLicense,
+        });
+        return files;
     }
 
     /**
@@ -513,7 +664,7 @@ export class CorpusAcquisition {
         repository: LockedRepository,
         options: AcquisitionOptions,
     ): Promise<number> {
-        const destination = path.join(cacheDirectory, 'repositories', `${repositoryName}.sparse.partial`);
+        const destination = CorpusAcquisition.sparseDirectory(cacheDirectory, repositoryName);
         const request: SparseCheckoutRequest = {
             url: repository.url,
             commit: repository.commit,
@@ -537,7 +688,7 @@ export class CorpusAcquisition {
                         throw error;
                     }
                 }
-                const source = path.join(destination, ...file.path.split('/'));
+                const source = CorpusAcquisition.confinedPath(destination, file.path);
                 const body = await readFile(source);
                 CorpusAcquisition.verifyBytes(body, file, file.path);
                 await CorpusAcquisition.writeAtomic(target, body);
@@ -564,12 +715,17 @@ export class CorpusAcquisition {
         let lastError: unknown;
         for (let attempt = 0; attempt < REQUEST_ATTEMPTS; attempt += 1) {
             try {
+                const parsedUrl = new URL(url);
+                const canAuthorize = parsedUrl.protocol === 'https:'
+                    && parsedUrl.hostname === 'raw.githubusercontent.com';
                 const response = await options.transport.request(url, {
                     timeoutMs: REQUEST_TIMEOUT_MS,
                     headers: {
                         'user-agent': 'agtree-differential',
                         accept: 'application/vnd.github+json',
-                        ...(options.githubToken ? { authorization: `Bearer ${options.githubToken}` } : {}),
+                        ...(options.githubToken && canAuthorize
+                            ? { authorization: `Bearer ${options.githubToken}` }
+                            : {}),
                     },
                 });
                 if (response.status === 404) {
@@ -629,6 +785,58 @@ export class CorpusAcquisition {
                 OperationStatus.Failed,
             );
         }
+    }
+
+    /**
+     * Compares pinned and candidate revisions and file content.
+     *
+     * @param pinned Source lock.
+     * @param candidate Candidate lock.
+     *
+     * @returns Added, removed, and changed entries.
+     */
+    private static makeDiff(pinned: DifferentialLock, candidate: DifferentialLock): CorpusAcquisitionDiff {
+        const diff: CorpusAcquisitionDiff = {
+            revisions: { added: [], removed: [], changed: [] },
+            files: { added: [], removed: [], changed: [] },
+        };
+        const repositoryNames = new Set([
+            ...Object.keys(pinned.repositories),
+            ...Object.keys(candidate.repositories),
+        ]);
+        for (const repository of [...repositoryNames].sort()) {
+            const before = pinned.repositories[repository];
+            const after = candidate.repositories[repository];
+            if (!before && after) {
+                diff.revisions.added.push({ repository, commit: after.commit });
+            } else if (before && !after) {
+                diff.revisions.removed.push({ repository, commit: before.commit });
+            } else if (before && after && before.commit !== after.commit) {
+                diff.revisions.changed.push({ repository, before: before.commit, after: after.commit });
+            }
+        }
+        const beforeFiles = new Map(CorpusAcquisition.lockedFiles(pinned)
+            .map((file) => [`${file.repository}\0${file.path}`, file]));
+        const afterFiles = new Map(CorpusAcquisition.lockedFiles(candidate)
+            .map((file) => [`${file.repository}\0${file.path}`, file]));
+        const fileKeys = new Set([...beforeFiles.keys(), ...afterFiles.keys()]);
+        for (const key of [...fileKeys].sort()) {
+            const before = beforeFiles.get(key);
+            const after = afterFiles.get(key);
+            if (!before && after) {
+                diff.files.added.push(after);
+            } else if (before && !after) {
+                diff.files.removed.push(before);
+            } else if (before && after && (before.bytes !== after.bytes || before.sha256 !== after.sha256)) {
+                diff.files.changed.push({
+                    repository: after.repository,
+                    path: after.path,
+                    before: { bytes: before.bytes, sha256: before.sha256 },
+                    after: { bytes: after.bytes, sha256: after.sha256 },
+                });
+            }
+        }
+        return diff;
     }
 
     /**
@@ -694,7 +902,64 @@ export class CorpusAcquisition {
      * @returns Absolute cache path.
      */
     private static filePath(cacheDirectory: string, repository: string, filePath: string): string {
-        return path.join(cacheDirectory, 'repositories', repository, ...filePath.split('/'));
+        repositoryNameSchema.parse(repository);
+        const repositoriesRoot = path.resolve(cacheDirectory, 'repositories');
+        const repositoryRoot = CorpusAcquisition.confinedPath(repositoriesRoot, repository);
+        return CorpusAcquisition.confinedPath(repositoryRoot, filePath);
+    }
+
+    /**
+     * Builds a confined sparse checkout path for recursive operations.
+     *
+     * @param cacheDirectory Lock cache directory.
+     * @param repository Repository name.
+     *
+     * @returns Absolute sparse checkout path.
+     */
+    private static sparseDirectory(cacheDirectory: string, repository: string): string {
+        repositoryNameSchema.parse(repository);
+        const repositoriesRoot = path.resolve(cacheDirectory, 'repositories');
+        return CorpusAcquisition.confinedPath(repositoriesRoot, `${repository}.sparse.partial`);
+    }
+
+    /**
+     * Resolves one relative path and asserts that it stays inside its base.
+     *
+     * @param base Base directory.
+     * @param relativePath Relative file or directory path.
+     *
+     * @returns Confined absolute path.
+     */
+    private static confinedPath(base: string, relativePath: string): string {
+        const resolvedBase = path.resolve(base);
+        const destination = path.resolve(resolvedBase, ...relativePath.split('/'));
+        const relative = path.relative(resolvedBase, destination);
+        if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+            throw new AcquisitionError(`Path escapes cache confinement: ${relativePath}`, OperationStatus.Failed);
+        }
+        return destination;
+    }
+
+    /**
+     * Resolves one repository-local static module specifier.
+     *
+     * @param modulePath Importing module path.
+     * @param specifier Static import specifier.
+     *
+     * @returns Normalized repository-relative module path.
+     */
+    private static resolveModulePath(modulePath: string, specifier: string): string {
+        if (!specifier.startsWith('.')) {
+            throw new AcquisitionError(
+                `Bare import refused in ${modulePath}: ${specifier}`,
+                OperationStatus.Failed,
+            );
+        }
+        const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(modulePath), specifier));
+        if (resolved.startsWith('../') || path.posix.isAbsolute(resolved)) {
+            throw new AcquisitionError(`Import escapes the repository: ${specifier}`, OperationStatus.Failed);
+        }
+        return resolved;
     }
 
     /**
@@ -705,15 +970,29 @@ export class CorpusAcquisition {
      * @returns Import specifiers and dynamic-import marker.
      */
     private static moduleImports(source: string): { specifiers: string[]; dynamic: boolean } {
+        const sourceFile = ts.createSourceFile(
+            'module.js',
+            source,
+            ts.ScriptTarget.Latest,
+            true,
+            ts.ScriptKind.JS,
+        );
         const specifiers: string[] = [];
-        const fromPattern = /(?:^|[;\n}])\s*(?:import|export)\s[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]/g;
-        const sideEffectPattern = /(?:^|[;\n])\s*import\s*['"]([^'"]+)['"]/g;
-        for (const pattern of [fromPattern, sideEffectPattern]) {
-            for (const match of source.matchAll(pattern)) {
-                specifiers.push(match[1] ?? match[2]);
+        let dynamic = false;
+        for (const statement of sourceFile.statements) {
+            if ((ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement))
+                && statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)) {
+                specifiers.push(statement.moduleSpecifier.text);
             }
         }
-        return { specifiers, dynamic: /\bimport\s*\(/.test(source) };
+        const visit = (node: ts.Node): void => {
+            if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+                dynamic = true;
+            }
+            ts.forEachChild(node, visit);
+        };
+        visit(sourceFile);
+        return { specifiers, dynamic };
     }
 
     /**

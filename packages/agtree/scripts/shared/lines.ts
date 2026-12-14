@@ -88,12 +88,12 @@ export class LineSplitter {
                 affinity,
             };
 
-            if (/^!#if\b/.test(trimmed)) {
+            if (raw.startsWith('!#if')) {
                 records.push(record);
-                stack.push({ expr: trimmed.slice(4).trim(), branch: ConditionBranch.If });
+                stack.push({ expr: raw.slice(4).trim(), branch: ConditionBranch.If });
                 continue;
             }
-            if (/^!#else\b/.test(trimmed)) {
+            if (raw.startsWith('!#else')) {
                 if (stack.length > 0) {
                     stack[stack.length - 1].branch = ConditionBranch.Else;
                 }
@@ -101,7 +101,7 @@ export class LineSplitter {
                 records.push(record);
                 continue;
             }
-            if (/^!#endif\b/.test(trimmed)) {
+            if (raw.startsWith('!#endif')) {
                 stack.pop();
                 record.cond = stack.map((condition) => ({ ...condition }));
                 records.push(record);
@@ -152,7 +152,7 @@ export class LineSplitter {
      *
      * @throws If the expression contains invalid tokens or syntax.
      */
-    private static evaluateCondition(
+    public static evaluateCondition(
         expression: string,
         defines: Record<string, boolean | undefined>,
     ): boolean {

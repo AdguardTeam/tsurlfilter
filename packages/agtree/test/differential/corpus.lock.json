@@ -1,5 +1,10 @@
 {
     "schema": "agtree-corpus-lock/1",
+    "providers": {
+        "adguard-base-windows": {
+            "diffPath": "! Diff-Path: ../patches/2/2-s-1797005619-3600.patch"
+        }
+    },
     "repositories": {
         "FiltersRegistry": {
             "url": "https://github.com/AdguardTeam/FiltersRegistry.git",
@@ -31,6 +36,12 @@
                     "role": "adguard-platform"
                 }
             ]
+        },
+        "AdGuardFilters": {
+            "url": "https://github.com/AdguardTeam/AdGuardFilters.git",
+            "rawUrl": "https://raw.githubusercontent.com/AdguardTeam/AdGuardFilters",
+            "commit": "e05698960376118d49d09b88dd17c5707b844bfe",
+            "files": []
         }
     }
 }
