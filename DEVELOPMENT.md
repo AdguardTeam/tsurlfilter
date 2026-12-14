@@ -112,10 +112,10 @@ To build the browser extension against them:
    builds the branch — installable builds are in the CI run's Artifacts
    (`dev-builds`, `chrome-dev-crx`).
 
-After every push to a labeled tsurlfilter PR, and after any label-triggered
-run, the dev builds are republished under a new run-scoped version, so re-run
-the same command with the new run number from the comment and commit the
-refreshed `package.json` / `pnpm-lock.yaml`.
+After every push to a labeled tsurlfilter PR, and after a run triggered by the
+`dev-builds` label, the dev builds are republished under a new run-scoped
+version, so re-run the same command with the new run number from the comment
+and commit the refreshed `package.json` / `pnpm-lock.yaml`.
 The tool selects the highest published run number across all six packages and
 requires the complete set for that run: if any package's build for the selected
 run is missing on AK (the publish run failed), it fails loudly instead of falling

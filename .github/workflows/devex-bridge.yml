@@ -6,8 +6,8 @@ name: DevEx bridge
 # where <run_number> is this workflow's github.run_number (the same for all six
 # packages of one run). AK versions are IMMUTABLE: a re-publish of the same
 # version returns 409. Every workflow run gets a NEW run number, so every
-# synchronize publishes a FRESH version for all six packages — so QA always
-# resolves the current source, not the first push's bits. The run number is the
+# synchronize of a labeled PR publishes a FRESH version for all six packages —
+# so QA always resolves the current source, not the first push's bits. The run number is the
 # ordering key: AK packuments carry no `time` map and the shared `devex`
 # dist-tag moves when another PR publishes. The consumer-side pinning tool (in
 # the browser-extension repo, tools/ci/use-dev-builds.ts) selects the HIGHEST
@@ -39,9 +39,9 @@ name: DevEx bridge
 # -> pack -> publish -> comment. AG-63601 collapsed the six-way pack and publish
 # matrices into ONE job each: a single pack builds the dependency chain once and
 # packs all six tarballs, then a single publish uploads all six and fails fast on
-# the first bad entry. The set is still indivisible: the next push republishes
-# all six under a new run number if any entry fails. Baseline before AG-63601
-# was 14 jobs (1 changes + 6 pack + 6 publish + 1 comment).
+# the first bad entry. The set is still indivisible: the next push of a labeled
+# PR republishes all six under a new run number if any entry fails. Baseline
+# before AG-63601 was 14 jobs (1 changes + 6 pack + 6 publish + 1 comment).
 #
 # Trust boundary (read before enabling): `pull_request` executes this workflow
 # from the PR's merge commit, and GitHub provisions org secrets to same-repo PR
@@ -369,8 +369,8 @@ jobs:
       # already published by a re-run of the same workflow run — treat that as
       # the build being current rather than a failure. Real publish errors still
       # fail the job loudly. Fail fast on the first bad entry: clear attribution
-      # beats a partial publish, and the next push republishes all six under a
-      # new run number.
+      # beats a partial publish, and the next push of a labeled PR republishes
+      # all six under a new run number.
       - name: Publish to Artifact Keeper (skip if already published)
         if: steps.pr-open.outputs.open == 'true'
         shell: bash
@@ -385,7 +385,7 @@ jobs:
         # run — treat that as the build being current rather than a failure.
         # Real publish errors still fail the job loudly. Fail fast on the
         # first bad entry: clear attribution beats a partial publish, and the
-        # next push republishes all six under a new run number.
+        # next push of a labeled PR republishes all six under a new run number.
         run: |
           set -euo pipefail
           echo "::add-mask::${NODE_AUTH_TOKEN}"
