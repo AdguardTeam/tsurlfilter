@@ -139,7 +139,8 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   Cleanup is delegated to AK rather than CI: `npm-internal-dev` carries a
   lifecycle policy `max_age_days=7`, so every dev build expires 7 days after
   publish. A PR idle for more than 7 days loses its dev builds and needs a
-  re-push to republish them.
+  re-push (or a remove-and-re-add of the `dev-builds` label) to republish
+  them.
 - `prepare-release.yml` — opens a per-package release PR (thin caller of
   `_prepare-release-monorepo.yml`).
 - `_prepare-release-monorepo.yml` — reusable monorepo prepare engine: finalizes

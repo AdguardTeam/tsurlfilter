@@ -20,8 +20,8 @@ name: DevEx bridge
 # days after it was published. There is no CI-side cleanup machinery — no
 # close-event cleanup, no periodic sweep, no republish purge, no close-during-
 # run reconciliation. The practical consequence: a PR that sits idle for more
-# than 7 days loses its dev builds and needs a re-push (or a re-run) to
-# republish them.
+# than 7 days loses its dev builds and needs a re-push (or a remove-and-re-add
+# of the `dev-builds` label) to republish them.
 # The extension-side PR is deliberately created by the developer, not by CI.
 #
 # Opt-in: the workflow publishes only while the PR carries the `dev-builds`

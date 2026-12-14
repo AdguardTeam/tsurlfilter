@@ -135,8 +135,10 @@ Dev builds are published to the dedicated `npm-internal-dev` AK registry and
 expire automatically 7 days after publish (AK lifecycle policy
 `max_age_days=7`). There is no CI-side cleanup: a pinned branch stops resolving
 once its dev versions expire (or are otherwise removed from AK). A PR left idle
-for more than 7 days therefore loses its dev builds — re-push (a trivial
-commit) or re-run the workflow to republish them.
+for more than 7 days therefore loses its dev builds — with the label in place,
+re-push (a trivial commit) or remove and re-add the `dev-builds` label to
+republish them. A workflow re-run keeps the run number, so it does not publish
+a different set.
 
 ### Requirements
 
@@ -160,14 +162,16 @@ acceptable to AK. A cold run against an unroutable host fails with
 The recovery paths below are the documented ways to converge after a bridge
 failure — the same commands the Slack failure alert points at:
 
-- **A bridge run failed** (no dev builds for the last push): push again, or
-  *Re-run all jobs* on the failing run. Re-running only the failed jobs more
+- **A bridge run failed** (no dev builds for the last push): with the label in
+  place, push again, or *Re-run all jobs* on the failing run. Re-running only
+  the failed jobs more
   than a day later trips the `retention-days: 1` artifact expiry (the
   version-record / tarball artifacts the `publish`/`comment` jobs download are
   gone), so
   prefer **Re-run all jobs** or a new push.
 - **Dev pins stop resolving in the extension** (e.g. the PR was idle past the
-  7-day TTL and the builds expired on AK): re-push to the tsurlfilter PR to
+  7-day TTL and the builds expired on AK): with the `dev-builds` label in
+  place, re-push to the tsurlfilter PR or remove and re-add the label to
   publish fresh run-scoped versions, then re-pin in the browser-extension
   checkout with `pnpm tsx tools/ci/use-dev-builds.ts --run <run-number> --extension .`.
   There is nothing to unpublish by hand — AK's lifecycle policy reclaims
