@@ -73,13 +73,21 @@ pnpm build
 
 ## Testing Unmerged Changes in the Browser Extension
 
-Every **same-repository** PR that touches one of the six
+Publishing is opt-in. A **same-repository** PR that touches one of the six
 browser-extension-consumed packages (the same `BRIDGED_PACKAGES` set the bridge
-workflows publish, see `devex-bridge.yml`) is automatically published to the
-internal Artifact Keeper npm registry by the `devex-bridge.yml` workflow, with
-run-scoped versions `<next-patch>-dev.pr<N>.<run_number>`. Fork PRs get no
-builds (the publish job is gated to same-repo PRs). The PR gets a comment
-with the exact versions once publishing finishes.
+workflows publish, see `devex-bridge.yml`) is published to the internal
+Artifact Keeper npm registry by the `devex-bridge.yml` workflow only while it
+carries the `dev-builds` label, with run-scoped versions
+`<next-patch>-dev.pr<N>.<run_number>`. Without the label the workflow starts no
+jobs. Add the label to start a run without a push:
+
+```bash
+gh pr edit <N> --add-label dev-builds
+```
+
+Fork PRs get no builds (the publish job is gated to same-repo PRs). A labeled
+PR gets a comment with the exact versions once publishing finishes. Removing
+the label stops publishing from the next run on.
 
 To build the browser extension against them:
 

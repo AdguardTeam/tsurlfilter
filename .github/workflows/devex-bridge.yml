@@ -24,6 +24,14 @@ name: DevEx bridge
 # republish them.
 # The extension-side PR is deliberately created by the developer, not by CI.
 #
+# Opt-in: the workflow publishes only while the PR carries the `dev-builds`
+# label. The gate is the job-level `if` on the FIRST job (`changes`), so an
+# unlabeled pull request starts no job on a runner — pack, publish and comment
+# are skipped through their `needs` gate, and the failure notifier does not
+# fire on skips. `labeled` is in the trigger types, so adding the label starts
+# a run without a push; every later push of a labeled PR publishes as before,
+# and removing the label stops publishing from the next run on.
+#
 # Jobs (the "<=4" convention counts everything except notify-failure): changes
 # -> pack -> publish -> comment. AG-63601 collapsed the six-way pack and publish
 # matrices into ONE job each: a single pack builds the dependency chain once and
@@ -58,10 +66,16 @@ name: DevEx bridge
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    # `labeled` lets adding the `dev-builds` label start a run without a push.
+    # A run started by any other label is a no-op: the `changes` gate finds no
+    # `dev-builds` label and every job is skipped.
+    types: [opened, synchronize, reopened, labeled]
 
 # Each push re-evaluates the same PR; stale runs are cancelled. This also
-# serializes publishes so two runs of the same PR cannot interleave.
+# serializes publishes so two runs of the same PR cannot interleave. A
+# label-triggered run joins the same group, so it cancels an in-flight bridge
+# run for the PR instead of racing it; the new run gets a new run number and
+# republishes the complete set.
 concurrency:
   group: devex-bridge-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -91,6 +105,8 @@ env:
 jobs:
   changes:
     name: Detect affected packages
+    # Opt-in gate: without the `dev-builds` label nothing runs (see the header).
+    if: contains(github.event.pull_request.labels.*.name, 'dev-builds')
     runs-on: team-extensions
     timeout-minutes: 10
     outputs:
@@ -453,7 +469,8 @@ jobs:
                 '```',
                 '',
                 `The tool pins run ${context.runNumber} for PR #${pr}; re-run it after every push to this PR.`,
-                'Dev builds are published to the `npm-internal-dev` Artifact Keeper registry and expire automatically 7 days after publish (AK lifecycle TTL). If these versions have already expired, re-push to this PR to republish them.',
+                'Publishing is opt-in: this workflow runs only while the PR carries the `dev-builds` label; adding the label starts a run by itself.',
+                `Dev builds are published to the \`npm-internal-dev\` Artifact Keeper registry and expire automatically 7 days after publish (AK lifecycle TTL). If these versions are missing or have expired, add the \`dev-builds\` label (\`gh pr edit ${pr} --add-label dev-builds\`) and push again, or re-run the workflow, to republish them.`,
             ].join('\n');
             const { owner, repo } = context.repo;
             const reviews = await github.paginate(
