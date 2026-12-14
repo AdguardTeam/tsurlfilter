@@ -1,0 +1,18 @@
+{
+    "schema": "agtree-ubo-differential-lock/1",
+    "repositories": {
+        "uBO": {
+            "url": "https://github.com/gorhill/uBlock.git",
+            "rawUrl": "https://raw.githubusercontent.com/gorhill/uBlock",
+            "commit": "0dced17d5f776279ec0e7084bc657e36099efdb9",
+            "entry": "src/js/static-filtering-parser.js",
+            "files": []
+        },
+        "uAssets": {
+            "url": "https://github.com/uBlockOrigin/uAssets.git",
+            "rawUrl": "https://raw.githubusercontent.com/uBlockOrigin/uAssets",
+            "commit": "52470d6a8e5d50ebd65963dc9ec7ce30e7cc8957",
+            "files": []
+        }
+    }
+}

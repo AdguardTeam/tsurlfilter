@@ -1,0 +1,36 @@
+{
+    "schema": "agtree-corpus-lock/1",
+    "repositories": {
+        "FiltersRegistry": {
+            "url": "https://github.com/AdguardTeam/FiltersRegistry.git",
+            "rawUrl": "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry",
+            "commit": "d03feb527ce0f91efa78685a64571de4607278bb",
+            "files": [
+                {
+                    "path": "filters/filter_2_Base/filter.txt",
+                    "bytes": 8216763,
+                    "sha256": "f586b3ef57a187884b755fcfc5f97de949b986e5d62cbf068d6c8ce310a28558",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_2_Base/metadata.json",
+                    "bytes": 529,
+                    "sha256": "792d87cd3e6f0d785b29828025025e48709f759c4a66dd8a28f06e2fb4525672",
+                    "role": "adguard-metadata"
+                },
+                {
+                    "path": "filters/filter_2_Base/revision.json",
+                    "bytes": 107,
+                    "sha256": "82eb576ce7d238787061940d40a71b3f83d83ecbe2e9305e9d6421f49520cbe3",
+                    "role": "adguard-revision"
+                },
+                {
+                    "path": "platforms/windows/filters/2.txt",
+                    "bytes": 7485360,
+                    "sha256": "f265d07218d06d8dadb311bbea2fdf9ed02f77dab371762490af578ee48959af",
+                    "role": "adguard-platform"
+                }
+            ]
+        }
+    }
+}
