@@ -31,6 +31,16 @@ describe('case facts', () => {
         });
     });
 
+    it('preserves pre-AST cosmetic facts through the cursor adapter', () => {
+        const input = 'example.com#$#div.class#id[attr="value"]:has-text(ad) > span { color: red !important; }';
+        const options = { bodies: { selectors: true, declarations: true } };
+
+        expect(parseCursor(input, options)).toMatchObject({
+            domains: ['example.com'],
+            exception: false,
+        });
+    });
+
     it('maps shared syntax flags to Common', () => {
         expect(fromAst(parseAst('!#if (adguard)'))).toMatchObject({
             kind: 'Comment',

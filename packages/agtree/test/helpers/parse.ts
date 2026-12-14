@@ -2,6 +2,7 @@ import { CssAtRulePipeline } from '../../src/ast-builder/cosmetic/atrule';
 import { CssRuleAstBuilder } from '../../src/ast-builder/cosmetic/rule';
 import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
+import type { StructuralParseResult } from '../../src/ast-builder/rule-parser';
 import {
     parseAppList,
     parseDomainList,
@@ -14,7 +15,7 @@ import { FilterListPipeline, FilterListScanner } from '../../src/filter-list';
 import { FilterListGenerator } from '../../src/generator/filterlist-generator';
 import { RuleGenerator } from '../../src/generator/rule-generator';
 import type { AnyRule, FilterList } from '../../src/nodes';
-import { NetworkRuleType, RuleCategory } from '../../src/nodes';
+import { CosmeticRuleType, NetworkRuleType, RuleCategory } from '../../src/nodes';
 import { CosmeticRuleDataReader, NetworkRuleDataReader, RuleKind } from '../../src/parser';
 import { createParserContext, initParserContext, type ParserContext } from '../../src/parser/context';
 import { CssRuleParser } from '../../src/parser/css/rule';
@@ -70,6 +71,58 @@ export function parseAst(
     return new RuleParserPipeline().parse(input, mapCaseOptions(options, configuration));
 }
 
+type StructuralFacts = Partial<Omit<CursorSnapshot, 'kind' | 'type' | 'syntax'>>;
+
+/**
+ * Removes syntactic outer quotes from a structural scriptlet parameter.
+ *
+ * @param parameter Raw structural parameter.
+ *
+ * @returns Parameter value without its syntactic outer quotes.
+ */
+function scriptletParameterValue(parameter: string): string {
+    const quote = parameter[0];
+    if (parameter.length >= 2 && ['\'', '"', '`'].includes(quote) && parameter.at(-1) === quote) {
+        return parameter.slice(1, -1);
+    }
+    return parameter;
+}
+
+/**
+ * Reads all supported fields before AST building can mutate structural state.
+ *
+ * @param structural Structural parser result.
+ *
+ * @returns Structural behavior facts.
+ */
+function readStructuralFacts(structural: StructuralParseResult): StructuralFacts {
+    if (structural.kind === RuleKind.Network) {
+        const reader = new NetworkRuleDataReader(structural.ctx);
+        return {
+            pattern: reader.getPattern(),
+            exception: reader.exception,
+            modifiers: Array.from({ length: reader.modifierCount }, (_, index) => {
+                const name = `${reader.isModifierNegated(index) ? '~' : ''}${reader.getModifierName(index)}`;
+                const value = reader.getModifierValue(index);
+                return value === null ? name : `${name}=${value}`;
+            }),
+        };
+    }
+    if (structural.kind === RuleKind.Cosmetic) {
+        const reader = new CosmeticRuleDataReader(structural.ctx);
+        const parameters = reader.getScriptletParams();
+        return {
+            domains: reader.getDomains().map((domain) => `${domain.exception ? '~' : ''}${domain.value}`),
+            exception: reader.exception,
+            body: reader.getBody(),
+            ...(parameters.length > 0
+                ? { args: parameters.map(scriptletParameterValue) }
+                : {}),
+        };
+    }
+    return {};
+}
+
 /**
  * Parses one rule through today's structural-reader cursor adapter.
  *
@@ -87,21 +140,16 @@ export function parseCursor(
     const parser = new RuleParserPipeline();
     const parserOptions = mapCaseOptions(options, configuration);
     const structural = parser.parseStructural(input, parserOptions);
+    const structuralFacts = readStructuralFacts(structural);
     const ast = parser.parseFromCurrentCtx(input, structural.kind, parserOptions, structural.isHostCandidate);
     const snapshot: CursorSnapshot = { ...fromAst(ast), syntax: ast.syntax };
     if (ast.category === RuleCategory.Network && ast.type === NetworkRuleType.NetworkRule) {
-        const reader = new NetworkRuleDataReader(structural.ctx);
-        snapshot.pattern = reader.getPattern();
-        snapshot.exception = reader.exception;
-        snapshot.modifiers = Array.from({ length: reader.modifierCount }, (_, index) => {
-            const name = `${reader.isModifierNegated(index) ? '~' : ''}${reader.getModifierName(index)}`;
-            const value = reader.getModifierValue(index);
-            return value === null ? name : `${name}=${value}`;
-        });
+        Object.assign(snapshot, structuralFacts);
     } else if (ast.category === RuleCategory.Cosmetic) {
-        const reader = new CosmeticRuleDataReader(structural.ctx);
-        snapshot.domains = reader.getDomains().map((domain) => `${domain.exception ? '~' : ''}${domain.value}`);
-        snapshot.exception = reader.exception;
+        Object.assign(snapshot, structuralFacts);
+        if (ast.type !== CosmeticRuleType.JsInjectionRule) {
+            delete snapshot.body;
+        }
     }
     return snapshot;
 }
