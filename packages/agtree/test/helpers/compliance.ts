@@ -1,0 +1,153 @@
+import { it } from 'vitest';
+
+import {
+    type ComplianceLayer,
+    type DefinedCase,
+    DialectConfiguration,
+    type DialectExpectation,
+} from '../cases/_schema';
+
+import { formatCaseDiagnostic } from './diagnostics';
+import { rangeForSubstring, type SourceRange } from './ranges';
+
+const ALL_CONFIGURATIONS = [
+    DialectConfiguration.Default,
+    DialectConfiguration.AdGuard,
+    DialectConfiguration.Ubo,
+    DialectConfiguration.Abp,
+    DialectConfiguration.AdGuardUbo,
+    DialectConfiguration.AdGuardAbp,
+    DialectConfiguration.UboAbp,
+] as const;
+
+/**
+ * A resolved case expectation for one configuration.
+ */
+export interface ResolvedExpectation {
+    facts?: DefinedCase['facts'];
+    error?: DefinedCase['error'];
+    loc?: DefinedCase['loc'];
+    roundTrip: DefinedCase['roundTrip'];
+    known?: string;
+}
+
+/**
+ * Mutable details collected while a compliance assertion runs.
+ */
+export interface ComplianceRunContext {
+    testCase: DefinedCase;
+    layer: ComplianceLayer;
+    configuration: DialectConfiguration;
+    expected: ResolvedExpectation;
+    actual: unknown;
+    expectedRange?: SourceRange;
+    actualRange?: SourceRange;
+}
+
+/**
+ * Minimal test API used to verify registration behavior.
+ */
+export interface ComplianceTestApi {
+    (title: string, run: () => void): void;
+    fails(title: string, run: () => void): void;
+}
+
+/**
+ * Parameters for one compliance test registration.
+ */
+export interface ComplianceRegistration {
+    testCase: DefinedCase;
+    layer: ComplianceLayer;
+    configuration: DialectConfiguration;
+    run: (context: ComplianceRunContext) => void;
+}
+
+/**
+ * Returns every supported non-empty dialect set.
+ *
+ * @returns Configurations to run.
+ */
+export function caseConfigurations(): readonly DialectConfiguration[] {
+    return ALL_CONFIGURATIONS;
+}
+
+/**
+ * Resolves the base or dialect-specific expectation.
+ *
+ * @param testCase Case to resolve.
+ * @param configuration Dialect configuration.
+ *
+ * @returns Resolved expectation.
+ */
+export function expectationFor(
+    testCase: DefinedCase,
+    configuration: DialectConfiguration,
+): ResolvedExpectation {
+    const override = configuration === DialectConfiguration.Default
+        ? undefined
+        : testCase.dialects?.[configuration] as DialectExpectation | undefined;
+    return {
+        facts: override?.facts ?? testCase.facts,
+        error: override?.error ?? testCase.error,
+        loc: override?.loc ?? testCase.loc,
+        roundTrip: override?.roundTrip ?? testCase.roundTrip,
+        known: override?.known ?? testCase.known,
+    };
+}
+
+/**
+ * Formats the standard compliance test title.
+ *
+ * @param testCase Case to title.
+ * @param configuration Dialect configuration.
+ *
+ * @returns Test title.
+ */
+export function caseTitle(testCase: DefinedCase, configuration: DialectConfiguration): string {
+    const expectation = expectationFor(testCase, configuration);
+    const regression = expectation.known || testCase.refs?.length || testCase.origin;
+    return `[${testCase.id}] ${configuration} ${JSON.stringify(testCase.input)}${regression ? ' [regression]' : ''}`;
+}
+
+/**
+ * Registers one case and adds full diagnostics to its failures.
+ *
+ * @param registration Test registration.
+ * @param testApi Vitest-compatible test API.
+ */
+export function registerComplianceTest(
+    registration: ComplianceRegistration,
+    testApi: ComplianceTestApi = it,
+): void {
+    const {
+        testCase,
+        layer,
+        configuration,
+        run,
+    } = registration;
+    const expected = expectationFor(testCase, configuration);
+    const title = caseTitle(testCase, configuration);
+    const context: ComplianceRunContext = {
+        testCase,
+        layer,
+        configuration,
+        expected,
+        actual: 'not produced',
+    };
+    if (expected.error) {
+        context.expectedRange = rangeForSubstring(testCase.input, expected.error.at);
+    }
+    const callback = (): void => {
+        try {
+            run(context);
+        } catch (error: unknown) {
+            const detail = error instanceof Error ? error.message : String(error);
+            throw new Error(formatCaseDiagnostic(context, detail), { cause: error });
+        }
+    };
+    if (expected.known) {
+        testApi.fails(`${title} — remove \`known\` if this passes`, callback);
+    } else {
+        testApi(title, callback);
+    }
+}

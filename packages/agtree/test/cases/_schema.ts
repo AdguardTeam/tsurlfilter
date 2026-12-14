@@ -71,6 +71,7 @@ const dialectExpectationSchema = z.object({
     error: errorSchema.optional(),
     loc: locationSchema.optional(),
     roundTrip: z.enum(['exact', 'whitespace', 'none']).optional(),
+    known: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
 }).strict().superRefine((value, context) => {
     if (Boolean(value.facts) === Boolean(value.error)) {
         context.addIssue({
@@ -155,6 +156,7 @@ interface CaseBase {
 export type DialectExpectation = {
     loc?: Record<string, [string, number]>;
     roundTrip?: 'exact' | 'whitespace' | 'none';
+    known?: string;
 } & ({ facts: Facts; error?: never } | { facts?: never; error: ErrorExpectation });
 
 /**

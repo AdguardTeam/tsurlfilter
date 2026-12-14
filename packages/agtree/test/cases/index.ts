@@ -1,0 +1,25 @@
+import { defineCaseCatalog } from './_schema';
+import commentBasic from './comment/basic.cases';
+import cosmeticBasic from './cosmetic/basic.cases';
+import modifierErrors from './errors/modifier.cases';
+import networkBasic from './network/basic.cases';
+import corelibsDerived from './upstream/corelibs-derived.cases';
+import documentation from './upstream/docs.cases';
+import ubo from './upstream/ubo.cases';
+import whitespace from './whitespace.cases';
+
+const catalog = defineCaseCatalog({
+    'comment/basic': commentBasic,
+    'cosmetic/basic': cosmeticBasic,
+    'errors/modifier': modifierErrors,
+    'network/basic': networkBasic,
+    'upstream/corelibs-derived': corelibsDerived,
+    'upstream/docs': documentation,
+    'upstream/ubo': ubo,
+    whitespace,
+});
+
+/**
+ * All committed syntax cases.
+ */
+export const allCases = Object.values(catalog).flat();

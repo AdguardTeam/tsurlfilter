@@ -98,12 +98,18 @@ export function parseCursor(
  * @param input List text.
  * @param options Planned parse options.
  * @param tolerant Whether invalid rules become AST nodes.
+ * @param configuration Dialect configuration.
  *
  * @returns Parsed filter list.
  */
-export function parseList(input: string, options: CaseOptions = {}, tolerant = false): FilterList {
+export function parseList(
+    input: string,
+    options: CaseOptions = {},
+    tolerant = false,
+    configuration = DialectConfiguration.Default,
+): FilterList {
     const parserOptions: FilterListParseOptions = {
-        ...mapCaseOptions(options),
+        ...mapCaseOptions(options, configuration),
         tolerant,
     };
     return new FilterListPipeline().parse(input, parserOptions);
