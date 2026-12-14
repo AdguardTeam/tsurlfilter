@@ -79,7 +79,7 @@
         "test": "vitest run --no-cache",
         "test:unit": "vitest run --no-cache --project default test/unit test/api",
         "test:integration": "vitest run --no-cache --project default test/compliance test/equivalence test/converter test/validator",
-        "test:e2e": "vitest run --no-cache --project default --passWithNoTests test/e2e",
+        "test:e2e": "vitest run --no-cache --project default test/e2e",
         "test:regression": "vitest run --no-cache --project default --passWithNoTests -t '\\[regression\\]' test/compliance test/fuzz/regressions",
         "test:coverage": "vitest run --no-cache --project default --coverage",
         "bench": "vitest bench --run --config vitest.bench.config.ts --project \"node*\" --reporter=default --reporter=json --outputFile.json=.vitest/bench/agtree.json",

@@ -59,6 +59,8 @@ const optionsSchema = z.object({
     locations: z.boolean().optional(),
     raws: z.boolean().optional(),
     hostRules: z.boolean().optional(),
+    ignoreCosmetic: z.boolean().optional(),
+    ignoreNetwork: z.boolean().optional(),
     bodies: z.object({
         selectors: z.boolean().optional(),
         declarations: z.boolean().optional(),
