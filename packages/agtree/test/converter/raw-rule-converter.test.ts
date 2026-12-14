@@ -31,7 +31,7 @@ describe('Raw rule converter wrapper should work correctly', () => {
             {
                 actual: 'example.com##^script:has-text(foo)',
                 expected: [
-                    'example.com$$script:contains(/foo/i)',
+                    'example.com$$script:contains(foo)',
                 ],
             },
             {

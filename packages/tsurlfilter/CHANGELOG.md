@@ -9,177 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The `ScannerType` enum is now importable from
-  `@adguard/tsurlfilter/es/scanner-type`, matching the other `./es/*`
-  subpath entry points.
-- Added public `NetworkRule.createFromReader` and `CosmeticRule.createFromReader`
-  entry points plus `CosmeticRule.supportsBinaryPath` to materialize rules from
-  a structural reader without building an AST node. These accept a reader bound
-  to a populated parser context and only support the structural rule kinds
-  listed below; callers must route all other kinds through the AST path.
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+[Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v7.0.1...HEAD
+
+## [7.0.1] - 2026-12-11
+
+### Changed
+
+- Updated [@adguard/scriptlets] to `v3.0.1`.
+
+[7.0.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tsurlfilter-v7.0.1
+
+## [7.0.0] - 2026-12-10
 
 ### Changed
 
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
-- `:contains()` arguments of HTML filtering rules are now handled exactly
-  like CoreLibs does: the argument is the raw text between the parentheses
-  of the pseudo-class, so wrapping quotes of any kind (e.g.
-  `:contains('advert')` or `:contains("...")`) are literal characters of
-  the matched text, never a transport encoding. An argument that looks like
-  a `/regexp/` is compiled to a `RegExp`, everything else is matched as a
-  literal substring. Unbalanced arguments, e.g.
-  `$$script:contains((function(g,b,a,c,e,d)`, are now parsed and matched
-  as-is, mirroring CoreLibs [#96].
-- Updated `@adguard/agtree` to `v5.0.0-alpha.0` with refactored parser API: rule parsing now uses
-  `RuleParserPipeline`, domain lists use `parseDomainList`, and `ParserOptions`
-  is replaced by `ParseOptions`.
-- The matching engine now materializes network and cosmetic rules directly from
-  the `@adguard/agtree` structural parser output instead of building throwaway
-  AST nodes, reducing engine-creation time and allocation. The structural path
-  covers network rules, element-hiding rules (all four `##`/`#@#`/`#?#`/`#@?#`
-  separators), and ADG scriptlet rules; host rules, CSS/JS injection, HTML
-  filtering, ABP snippets, uBO scriptlets, and any cosmetic rule carrying
-  `[$...]`/uBO modifiers continue to use the AST path.
-- The "rule is too general" `SyntaxError` now reports the original rule text
-  instead of the re-generated rule.
-- `FilterList` now delegates raw-list conversion and source-map bookkeeping to
-  `@adguard/agtree`'s `RawFilterListConverter`. Its public API is unchanged;
-  `ConversionData` and `conversionDataValidator` are re-exported from agtree.
 
 ### Fixed
 
-- The parser buffers grown for the longest rule of a filter list are released
-  when the engine is created, instead of being kept for the lifetime of the
-  process. `RuleFactory` and the AST fallbacks of `NetworkRule`,
-  `CosmeticRule` and `HostRule` now share one parser pipeline instead of
-  keeping four grown copies (about 1.3 MB per grown pipeline).
-- A network rule with an empty modifier value, e.g. `$domain=`, `$to=`,
-  `$method=`, `$csp=`, is now rejected by the parser with
-  `Modifier value cannot be empty` instead of the modifier-specific message
-  (`$to modifier value cannot be empty`, `Invalid $CSP rule: ...`,
-  `At least one domain must be specified`), matching 4.x. The rule is still
-  rejected, only the error text and its range change.
-- A rule whose regexp modifier value contains an escaped `$` followed by the
-  `$` anchor, e.g. `||example.com^$removeparam=/^id\$$/`, is a network rule
-  again. The `\$` and the anchor formed a `$$` that the rule splitter read
-  as the HTML filtering separator, so the line was routed to the cosmetic
-  engine and the `removeparam` rule was never applied. An unescaped `$$`
-  inside a regexp value is still read as the separator, matching the parser.
-- Rules like `##div[data-v="["] {color:red}` now load and apply as CSS
-  injection rules instead of being dropped as invalid element hiding rules
-  (via [@adguard/agtree]).
-- HTML filtering and CSS injection rules that contain a right parenthesis
-  or the other quote character inside a single-quoted `:xpath()` literal now
-  load and convert, e.g. `##^div:xpath(//div[contains(text(),')')])` and
-  `#?#div:xpath(//div[contains(text(),')')]):style(color:red)`. A
-  double-quoted literal that ends with a reverse solidus loads and converts
-  as well, e.g. `##^div:xpath(//div[@a="C:\"])` (via
-  [@adguard/agtree]). Previously such rules failed to parse or convert with a
-  syntax error.
-- `SimpleRegex.isRegexPattern()` now rejects a pattern whose closing slash
-  is escaped, e.g. `/a\/`, the same as `RegExpUtils.isRegexPattern()` in
-  [@adguard/agtree]. It counts the consecutive backslashes before the
-  closing slash: an odd count escapes the slash, an even count does not.
-  `DomainModifier` now rejects every `$domain` or `$denyallow` value that
-  starts with a slash and is not a regexp literal with `Invalid regular
-  expression as domain pattern`. Before, a value with an escaped closing
-  slash failed to compile as a regexp, while a value without a closing
-  slash became a plain domain that never matched a host, so a negated
-  value left an empty restriction and the rule applied on every site. The
-  bare delimiters `/` and `//` compiled to an empty regexp that matched
-  every domain. A value that ends with an escaped backslash, e.g.
-  `/a\\/`, stays a regexp literal.
-- HTML filtering rules with a long selector (`example.com,example.org$$div` +
-  many attributes, `##^` with many compounds) keep their permitted domains, so
-  the engine no longer drops them as unrestricted rules.
-- Cosmetic rules whose scriptlet argument ends with an escape right before the
-  closing parenthesis, e.g. `a.com##+js(acs, Math, '\\x)`, are no longer
-  dropped: an escape consumes exactly one character, so the `)` after it
-  closes the scriptlet call.
-- Rule splitting no longer scans the whole rule once per `$` character. Regex
-  value regions (`$replace=/…/`, `$removeparam=/…/`) are collected in a single
-  pass, so a long rule with many `$` characters inside a regex no longer makes
-  filter-list loading quadratic.
-- `$replace`/`$removeparam` values that contain `=` no longer split at a `$`
-  inside the regex: the whole `=/…/` region is treated as a modifier value.
-- Pattern-only rules whose `$` characters are all escaped or inside a regex
-  literal (for example `/a\$b\$c/`) no longer get `patternEnd: -1`; they
-  keep the whole rule as the pattern.
-- Rule splitting now trims whitespace before the `$` separator from the
-  pattern, so rules like `/ads/banner.js $script` match through the engine
-  instead of loading with a pattern that includes the space.
-- Rules are no longer split at a `$` that cannot start a modifier list:
-  regex-only rules such as `/ads\/banner\.js$/`, `/(ads\.js$)/`, and
-  `/\/[a-f0-9]{32}\.js(?:$|\?)/` keep the whole rule as the pattern, while
-  rules whose modifier value contains an escaped `$`, such as
-  `/foo.php$removeparam=a\$b`, keep their separator.
-- Regex values separated from `=` by spaces or tabs, such as
-  `$replace= /(a)/$1/` and `$removeparam= /x$y/`, are no longer split at a
-  `$` inside the value.
-- HTML filtering native selectors now keep literal double quotes in
-  attribute values: `$$div[data-x="""a"""]` now builds
-  `div[data-x="\"a\""]` instead of `div[data-x="a"]`, and
-  `$$div[data-x='\"a\"']` keeps its quotes as well. Previously a value
-  that starts and ends with a quote was treated as an already quoted one,
-  so the quotes were lost.
-- `$path` and `$url` values with an escaped closing slash, e.g.
-  `[$path=/a\/]example.com##.foo`, are no longer regexps: the engine
-  matches them as plain patterns, so they match their literal text instead
-  of compiling to an invalid regexp and never matching. For `http` and
-  `https` URLs, the URL parser keeps a backslash only in the query or
-  fragment, so the example matches `https://example.com/?q=/a\/`, not a
-  page path. `/` still matches every path as a plain pattern, while
-  `[$path=//]` used to match every path and now matches only relative
-  URLs that contain `//`.
-- `$domain` and `$denyallow` values whose unclosed regexp literal is
-  followed by another list item, e.g. `$domain=~/a\/|example.org`, are
-  now rejected by the domain list parser with `Unclosed regexp literal,
-  no closing delimiter found` (via [@adguard/agtree]). Previously the
-  parser kept the rest of the list in one value that could not match a
-  host, so a negated value left an empty restriction and the rule applied
-  on every site.
-- Empty `:contains()` arguments in HTML filtering rules are now rejected.
-- `:-abp-contains()` and `:has-text()` are now treated as aliases of
-  `:contains()` in HTML filtering rules.
-- HTML filtering rules with deprecated `[min-length]` / `[max-length]`
-  values above the PCRE2 quantifier limit (65535) now convert to a
-  PCRE2-safe regular expression split into fixed-count lookaheads and
-  match as expected, instead of failing conversion and staying as a native
-  selector that never matches.
-- `CosmeticRule.createFromReader` now throws when the reader represents a
-  cosmetic kind the binary path cannot materialize (uBO scriptlets, ABP
-  snippets, CSS injection, HTML filtering), and the `CosmeticRule`/`NetworkRule`
-  constructors now reject passing a pre-parsed node and a structural reader
-  together.
-- `FilterList` conversion no longer drops rules whose CSS the strict sub-parsers
-  reject (e.g. pseudo-element selectors such as
-  `example.com##*::selection:style(...)`): they fall back to raw CSS and convert
-  as before.
-- `FilterList` conversion no longer fails (or records bogus per-rule errors) for
-  CSS injection rules with more than 16 declarations: the agtree CSS
-  sub-parsers now fall back to raw declaration nodes on capacity overflow.
-- Bare `$removeparam` rules no longer treat a `?` inside a hash fragment as a
-  query delimiter, so `https://example.com/page#route?param=1` stays unchanged.
-  They also keep the hash fragment when they remove a real query string, e.g.
-  `https://example.com/page?a=1#section` becomes
-  `https://example.com/page#section` instead of `https://example.com/page`.
 - HTML filtering rules with a right parenthesis inside a regexp character
   class now load, e.g. `$$div:contains(/a[)]b/)` and
   `##^div:has-text(/a[)]b/)` (via [@adguard/agtree]). uBO `:contains()` rules
   such as `##^div:contains(foo)` are no longer reported as a conversion error.
-- uBO→ADG conversion of HTML filtering `:has-text()` and `:contains()` now
-  unquotes the argument and matches it case-insensitively, e.g.
-  `##^script:has-text("admc")` becomes `$$script:contains(/admc/i)` (via
-  [@adguard/agtree]). The case-insensitive match folds ASCII case only.
-  Chained text constraints of one element selector are merged into a single
-  `:contains()` regexp only when this preserves every constraint's case
-  sensitivity, because CoreLibs rejects an element selector with more than one
-  regexp `:contains()`. A chain that mixes case-insensitive and case-sensitive
-  constraints is rejected; tolerant filter-list conversion keeps the original
-  rule.
 
-[Unreleased]: https://github.com/AdguardTeam/tsurlfilter/compare/tsurlfilter-v6.1.0...HEAD
+[7.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tsurlfilter-v7.0.0
 
 ## [6.1.0] - 2026-11-12
 
@@ -242,6 +106,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `:contains()` regexp arguments in HTML filtering rules now ignore all
   flags except `i`, `s`, and the Unicode flags `u` and `v`. Matching is
   stateless and does not depend on the previously matched element.
+- Empty `:contains()` arguments in HTML filtering rules are now rejected.
+- `:-abp-contains()` and `:has-text()` are now treated as aliases of
+  `:contains()` in HTML filtering rules.
+- HTML filtering exception rules now cancel blocking rules with an equivalent
+  body, regardless of attribute value quoting and of the `:contains()`,
+  `:-abp-contains()`, and `:has-text()` aliases.
+- Spaces around a quoted HTML filtering `:contains()` argument are no longer
+  trimmed (via [@adguard/agtree]): the argument is the raw text between the
+  pseudo-class parentheses, so `$$div:contains( "foo" )` now matches the text
+  `"foo"` with a space on each side.
+
+[#190]: https://github.com/AdguardTeam/tsurlfilter/issues/190
+[AdguardBrowserExtension#3538]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3538
+[AdguardBrowserExtension#3605]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3605
+[6.1.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tsurlfilter-v6.1.0
+
+## [6.0.4] - 2026-10-15
+
+### Changed
+
+- `:contains()` arguments of HTML filtering rules are now handled exactly
+  like CoreLibs does: the argument is the raw text between the parentheses
+  of the pseudo-class, so wrapping quotes of any kind (e.g.
+  `:contains('advert')` or `:contains("...")`) are literal characters of
+  the matched text, never a transport encoding. An argument that looks like
+  a `/regexp/` is compiled to a `RegExp`, everything else is matched as a
+  literal substring. Unbalanced arguments, e.g.
+  `$$script:contains((function(g,b,a,c,e,d)`, are now parsed and matched
+  as-is, mirroring CoreLibs [#96].
+- Updated [@adguard/agtree] to `v4.3.0`.
+
+[6.0.4]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tsurlfilter-v6.0.4
 
 ## [6.0.3] - 2026-08-25
 

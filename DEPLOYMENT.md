@@ -48,7 +48,8 @@ derived from the package changelog and injected temporarily by
    instead of npm; its npm package is fed by the weekly `latest`-line snapshot
    of `publish-stable-dnr-rulesets.yml`, see AG-59859) → tag
    `<package>-v<version>` (created only after the publish
-   succeeds) → mirror to `AdguardTeam/tsurlfilter` + GitHub Release → Slack.
+   succeeds) → private GitHub Release in this repository and, in parallel,
+   mirror to `AdguardTeam/tsurlfilter` + public GitHub Release → Slack.
 
 There is no version-increment workflow. Start the next release by dispatching
 `prepare-release.yml` with the next version.
@@ -75,8 +76,8 @@ section instead.
 - **Partial publish** (the version is already on the registry, but a later leg
   failed — e.g. tag or mirror): do **not** re-dispatch — the publish would be
   rejected (409) and the later legs are gated on a successful publish. Re-run
-  the failed jobs of the original run instead, so the tag and GitHub Release
-  complete for the already-published version:
+  the failed jobs of the original run instead, so the tag and both GitHub
+  Releases (private and public) complete for the already-published version:
 
   ```bash
   gh run rerun <run-id> --failed
@@ -90,27 +91,40 @@ section instead.
   `if` conditions would skip the same jobs again — and re-running the publish
   leg would hit the 409 anyway. Re-dispatch with the pinned `ref` above only
   if the version is not yet on the registry, otherwise complete the
-  tag/mirror legs manually.
+  tag, private-release, and mirror legs manually.
 
 ## Scheduled automation
 
+- `build.yml` runs a nightly full CI matrix (all `test-<package>-output`
+   targets) daily at 03:17 UTC on `master`; regular master pushes run only the
+   affected closure against the previous master commit. Two accepted gaps are
+   backstopped by the nightly: a semantic merge conflict between two
+   individually-green merges, and a *pending* push run replaced by a newer
+   push (GitHub keeps one pending run per concurrency group), whose range
+   waits for the nightly. Nightly failures are
+   reported to Slack (`#adguard-extension-vcs`) and are owned by the
+   Extensions on-call.
 - `update-companiesdb.yml` regenerates the tswebextension companies database
    every Tuesday at 11:00 UTC and pushes meaningful changes to `master` through
    Octopass `protected-push` (the commit avoids `[skip ci]` so `mirror.yml`
    still syncs the update to the public repo). Failures are reported to Slack.
 - `publish-stable-dnr-rulesets.yml` builds and publishes `@adguard/dnr-rulesets`
    once daily (00:17 UTC) from the `stable/dnr-rulesets-5.0`,
-   `stable/dnr-rulesets-6.0` and `stable/dnr-rulesets-6.1` branches; the older
-   stable lines are no longer published. The lines carry incompatible ruleset
-   formats: 6.0 and 6.1 are built with `@adguard/dnr-converter` 2.x (metadata
-   split into `metadata.chunk` rules), 5.0 with 1.x, and neither reader loads
-   the other format. Each line therefore has its own dist-tag:
+   `stable/dnr-rulesets-6.0`, `stable/dnr-rulesets-6.1` and
+   `stable/dnr-rulesets-7.0` branches; the older stable lines are no longer
+   published. The lines do not share a ruleset format: 5.0 is built with
+   `@adguard/dnr-converter` 1.x, while 6.0, 6.1 (2.x) and 7.0 (3.x) split the
+   metadata into `metadata.chunk` rules, so a 5.0 reader loads none of them. On
+   top of that, each line is pinned by its own dist-tag, so a consumer stays on
+   the converter major its rulesets were produced with. Each line therefore
+   has its own dist-tag:
 
    | Line | Branch | Dist-tag |
    | --- | --- | --- |
    | 5.0 | `stable/dnr-rulesets-5.0` | `latest` |
    | 6.0 | `stable/dnr-rulesets-6.0` | `stable-6.0` |
    | 6.1 | `stable/dnr-rulesets-6.1` | `stable-6.1` |
+   | 7.0 | `stable/dnr-rulesets-7.0` | `stable-7.0` |
 
    `latest` stays on 5.0 until consumers read the 6.0 format; to move it,
    change `LATEST_LINE` in the workflow, this table and `AGENTS.md`
@@ -137,10 +151,10 @@ section instead.
     (`https://registry.npmjs.org/@adguard%2Fdnr-rulesets`) is ~79 MB of the
     registry's 100 MB limit, from 22 000+ versions at ~4 KB each, and it only
     grows — published versions cannot be removed. The weekly `latest` line adds
-    ~0.2 MB a year; daily publishing of every line (three today) adds ~4.6 MB a
-    year and hits the limit in under 5 years, after which npm rejects every
-    publish with `E406 ... metadata is too large`. Check the size before raising
-    the cadence — a one-byte range request answers with the total in
+    ~0.2 MB a year; daily publishing of every line (four today, at the same
+    ~4 KB per version) adds ~6 MB a year and leaves under 3.5 years on the
+    remaining ~21 MB, after which npm rejects every publish with
+    `E406 ... metadata is too large`. Check the size before raising the cadence — a one-byte range request answers with the total in
     `content-range`, without downloading the 79 MB document:
 
     ```bash
@@ -203,6 +217,26 @@ changelog's latest released version).
 `@adguard/dnr-converter` also has a peer dependency on the external
 `@adguard/re2-wasm` (published from `ext-re2-wasm`, Wave 4A/4B) — consumed from
 the npm registry at install time, not built in this repo.
+
+`@adguard/agtree` is the rule parser of `@adguard/scriptlets`, which is
+published from the separate `ext-scriptlets` repository and consumed here
+through the pnpm catalog. Scriptlets is therefore an external step of the same
+order:
+
+```text
+agtree (this repository)
+  -> scriptlets (ext-scriptlets)
+    -> tsurlfilter, dnr-converter, tswebextension
+```
+
+Release `@adguard/scriptlets` right after `@adguard/agtree`, bump its catalog
+pin here, and only then release the packages that depend on it — as patch
+versions, since only a dependency pin changes. The published tarballs of
+`tsurlfilter`, `dnr-converter` and `tswebextension` pin the scriptlets version
+exactly, while the browser extension depends on scriptlets directly, so
+differing pins leave it with two copies of every shared dependency. That is how
+the `@adguard/agtree` 5.0.0 release left a duplicate `@adguard/agtree` in the
+extension's tree, and its bundle-size gate rejects duplicate package versions.
 
 ## GitHub Environment
 

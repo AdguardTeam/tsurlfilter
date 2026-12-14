@@ -7,88 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## [8.0.1] - 2026-12-11
+
+### Changed
+
+- Updated [@adguard/scriptlets] to `v3.0.1`.
+
+[8.0.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tswebextension-v8.0.1
+
+## [8.0.0] - 2026-12-10
+
 ### Changed
 
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
-- HTML filtering `:contains()` arguments are now handled with CoreLibs
-  semantics (via [@adguard/tsurlfilter]): wrapping quotes of any kind are
-  literal characters of the matched text, unbalanced arguments (e.g.
-  `$$script:contains((function(g,b,a,c,e,d)`) are matched as-is, and
-  `/regexp/`-looking arguments keep their regexp semantics.
-- Migrated to the refactored `@adguard/agtree` API: rule parsing uses
-  `RuleParserPipeline` and the removed `CssTokenStream.hasNativeCssPseudoClass`
-  is replaced by the `hasNativeCssPseudoClass` utility.
+- The filtering log no longer records CSS hits for elements that a page adds
+  and removes while loading, e.g. anti-adblock baits created by a script in
+  `<head>`.
+- The filtering log no longer records CSS hits for form controls that a page
+  adds and removes, at any moment, because putting one back into the page
+  changes the page state.
 
 ### Fixed
 
-- In MV3, a ruleset built by an older converter keeps loading: a serialized
-  `$badfilter` rule whose domain value the current parser rejects is skipped
-  with a warning instead of disabling the whole ruleset (via
-  [@adguard/dnr-converter]).
-- `$domain` and `$denyallow` values whose unclosed regexp literal is
-  followed by another list item are now rejected by the domain list parser
-  with `Unclosed regexp literal, no closing delimiter found`, e.g.
-  `$domain=~/a\/|example.org` and `$domain=~/|example.org` (via
-  [@adguard/tsurlfilter]). Previously the parser kept the rest of the list
-  in one value that could not match a host, so a negated value turned the
-  rule on for every site.
-- A single trailing `$domain` or `$denyallow` value that starts with a
-  slash but is not a regexp literal is now rejected with
-  `Invalid regular expression as domain pattern`, e.g. `$domain=//` or
-  `$domain=/a/x` (via [@adguard/tsurlfilter]). Before, the bare delimiters
-  `/` and `//` compiled to an empty regexp that matched every domain, and
-  a slash-leading value without a closing slash became a plain domain that
-  never matched a host, so a negated value left an empty restriction and
-  the rule applied on every site. `$domain=/a\/` was already rejected
-  because its pattern did not compile.
-- HTML filtering rules with `:-abp-contains()` and `:has-text()` now work,
-  and HTML filtering rules with an empty `:contains()` argument are now
-  rejected (via [@adguard/tsurlfilter]).
-- HTML filtering rules with `[min-length]` / `[max-length]` values above
-  65535 now match as expected: the converted `:contains()` regular
-  expression is split into fixed-count lookaheads that are valid in both
-  PCRE2 and JavaScript.
-- `$path` and `$url` values with an escaped closing slash, e.g.
-  `[$path=/a\/]example.com##.foo`, are no longer regexps and now match their
-  literal text instead of compiling to an invalid regexp and never matching
-  (via [@adguard/tsurlfilter]). For `http` and `https` URLs, the URL parser
-  keeps a backslash only in the query or fragment, so the example matches
-  `https://example.com/?q=/a\/`, not a page path.
-- Bare `$removeparam` rules no longer duplicate the hash fragment when a
-  History API URL has no query string but its fragment contains `?`, e.g.
-  `/page#route?x=1` now stays unchanged instead of becoming
-  `/page#route#route?x=1`.
-- uBO→ADG conversion of HTML filtering `:has-text()` and `:contains()` now
-  unquotes the argument and matches it case-insensitively, e.g.
-  `##^script:has-text("admc")` becomes `$$script:contains(/admc/i)` (via
-  [@adguard/tsurlfilter]). The case-insensitive match folds ASCII case only.
-  Chained text constraints of one element selector are merged into a single
-  `:contains()` regexp only when this preserves every constraint's case
-  sensitivity, because CoreLibs rejects an element selector with more than one
-  regexp `:contains()`. A chain that mixes case-insensitive and case-sensitive
-  constraints is rejected; tolerant filter-list conversion keeps the original
-  rule.
-- In MV3, a `$domain` value with a wildcard that does not end it, e.g.
-  `$domain=~*.example.com`, is now a conversion error instead of a dropped
-  domain condition, and a `$denyallow` value with a wildcard, e.g.
-  `$denyallow=example.*`, is now a conversion error instead of a wildcard
-  expansion (via [@adguard/dnr-converter]).
-- In MV3, a permitted `$to` list that keeps no domain DNR can represent, e.g.
-  `$to=foo*` or `$to=/foo/`, is now a conversion error instead of a rule that
-  applies to every request. A negated `$to` entry and a bare `*` keep their
-  meaning (via [@adguard/dnr-converter]).
-- In MV3, a `$domain`, `$to` or `$denyallow` value with an invalid regexp,
-  e.g. `$domain=~/a\/` or `$domain=~/a[/`, is now a conversion error instead
-  of producing a rule with a wrong domain condition, e.g. one that applies on
-  every site (via [@adguard/dnr-converter]).
-- A rule pattern with an escaped closing slash, e.g. `/a\/$script`, is now a
-  basic MV3 rule instead of an unsupported regexp (via
-  [@adguard/dnr-converter]).
-- Path-relative URLs passed to `history.pushState()` and
-  `history.replaceState()` are now resolved against the base URI from
-  before the navigation, so `$removeparam` rules remove tracking
-  parameters synchronously instead of leaving them in the address bar.
+- CSS hit statistics no longer change the selected value of a `<select>` when a
+  page rebuilds its options [AdguardBrowserExtension#3684].
+
+[AdguardBrowserExtension#3684]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3684
+[8.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tswebextension-v8.0.0
 
 ## [7.0.1] - 2026-11-17
 
@@ -297,6 +255,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Short-lived duplicated elements on pages when CSS hits counting is enabled.
 
 [5.0.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tswebextension-v5.0.1
+
 
 ## [5.0.0] - 2026-07-28
 

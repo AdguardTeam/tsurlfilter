@@ -9,14 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- AdGuard Italian filter (ID 26) and AdGuard Polish filter (ID 27) to the MV3
-  rulesets (`chromium-mv3`, `edge-mv3`, `opera-mv3`). Updated
-  `tasks/validator-data.json` accordingly.
-
 ### Changed
-
-- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
-  Older Node.js versions are no longer supported.
 
 ### Deprecated
 
@@ -24,31 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `parseFilterList()` resets its shared filter list pipeline after parsing, so
-  the ruleset build no longer keeps the last filter text and the buffers grown
-  for its largest rule alive.
-- A `$domain` value with a wildcard that does not end it, e.g.
-  `$domain=~*.example.com`, is now a conversion error instead of a dropped
-  domain condition, and a `$denyallow` value with a wildcard, e.g.
-  `$denyallow=example.*`, is now a conversion error instead of a wildcard
-  expansion (via `@adguard/dnr-converter`).
-- A permitted `$to` list that keeps no domain DNR can represent, e.g.
-  `$to=foo*` or `$to=/foo/`, is now a conversion error instead of a rule that
-  applies to every request. A negated `$to` entry and a bare `*` keep their
-  meaning (via `@adguard/dnr-converter`).
-- Rules with an unclosed regexp literal that is followed by another list
-  item in a `$domain`, `$denyallow` or `$to` value are now rejected during
-  conversion instead of producing an invalid DNR domain (via
-  `@adguard/dnr-converter`).
-- A `$domain`, `$to` or `$denyallow` value with an invalid regexp, e.g.
-  `$domain=~/a\/` or `$domain=~/a[/`, is now a conversion error instead of
-  producing a rule with a wrong domain condition, e.g. one that applies on
-  every site (via `@adguard/dnr-converter`).
-- A rule pattern with an escaped closing slash, e.g. `/a\/$script`, is now a
-  basic pattern instead of an unsupported regexp (via
-  `@adguard/dnr-converter`).
-
 ### Security
+
+## [7.0.0] - 2026-12-10
+
+### Changed
+
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+
+[7.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-rulesets-v7.0.0
 
 ## [6.1.1] - 2026-11-17
 
@@ -115,13 +93,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Removed the obsolete PolskiFiltrAdg filter list (ID 238) from `chromium-mv3`
-  and `opera-mv3` rulesets, as the filter is disabled in the FiltersRegistry.
-  Updated `tasks/validator-data.json` accordingly.
-- Migrated from the removed `FilterListParser` / `defaultParserOptions` API
-  (`@adguard/agtree/parser`) to the new `FilterListPipeline` instance-based API
-  (`@adguard/agtree`). Location offsets (`start`/`end`) replace the removed
-  `raws.text` property for error reporting.
 - Updated [@adguard/dnr-converter] to `v1.1.2`.
 - Updated [@adguard/tsurlfilter] to `v6.0.3`.
 

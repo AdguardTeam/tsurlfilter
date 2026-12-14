@@ -55,6 +55,7 @@ high-level extension APIs (`adguard-api`, `adguard-api-mv3`).
 
 ```mermaid
 graph TD
+    css-tokenizer --> agtree
     css-tokenizer --> tsurlfilter
     agtree --> tsurlfilter
     agtree --> tswebextension
@@ -101,15 +102,30 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
 
 ### GitHub Actions
 
-- `build.yml` — PR/push CI: finds affected packages (workspace dependency
-  closure), stamps workspace dev versions via the shared `set-dev-version`
-  action, and runs the Docker `test-<package>-output` targets in a matrix.
-  Also runs the `docs` job (verifies the regenerated DNR converter docs,
-  gated on the dnr-converter closure) and a `workflows` validation job
-  (script/Node syntax checks, package-list drift guard, finalize-changelog,
-  verify-tarball, check-pr-open and check-dependency-floors regression
-  tests); a push-scoped failure-notify job alerts Slack on broken master
-  builds.
+- `build.yml` — PR/push/nightly CI: finds affected packages (workspace
+  dependency closure; benign root paths such as root `*.md`, `LICENSE` and
+  self-contained `.github/workflows/*` produce an empty matrix on purpose,
+  while `build.yml` and `devex-bridge.yml` themselves always force the full
+  matrix because they shape the jobs — the rules live
+  in `scripts/ci/affected-classifier.mjs`; a PR limited to package-root
+  `CHANGELOG.md` files also produces an empty matrix — release PRs carry no
+  code, the version is injected at publish time), stamps workspace dev
+  versions via the shared `set-dev-version` action, and runs the Docker
+  `test-<package>-output` targets in a matrix. Master pushes run the affected
+  closure against the previous master commit; release branches (currently
+  `release/browser-extension-v5.6`), `workflow_dispatch` and the daily 03:17
+  UTC scheduled run test every target. Also runs the `docs` job everywhere
+  except master pushes (verifies the regenerated DNR converter docs, gated on
+  the dnr-converter closure; a master push only duplicates its green PR run)
+  and a `workflows` validation job (script/Node syntax checks, package-list
+  drift guard, finalize-changelog, affected-packages classifier regression
+  tests, the `all-tests-passed` gate suite, and the shell/Node regression
+  suites under `tests/`); an `all-tests-passed` aggregate job (`needs` all
+  four) is the single required check — `changes` and `workflows` must succeed,
+  while `test` and `docs` may be skipped when `changes` proves nothing was
+  affected, and `docs` additionally skips on master pushes (the aggregate job
+  treats that skip as legitimate there). A failure-notify job alerts Slack on
+  broken master and nightly full-suite runs.
 - `devex-bridge.yml` — on same-repository PRs touching any of the six packages
   consumed by the browser extension, publishes them to the dedicated internal
   Artifact Keeper dev registry (`npm-internal-dev`) as run-scoped
@@ -130,25 +146,27 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   pushes `release-bump/<package>-v<version>`, opens the release PR.
 - `publish-release.yml` — publishes a package after the release PR merges
   (Docker test/build → npm → tag `<package>-v<version>` — created only after
-  the publish succeeds → mirror → GitHub Release → Slack); thin caller of
+  the publish succeeds → private GitHub Release ∥ mirror + public GitHub
+  Release → Slack); thin caller of
   `_publish-release-monorepo.yml`. dnr-rulesets releases skip npm and publish
   to the internal Artifact Keeper instead; its npm package is fed by the weekly
   `latest`-line snapshot of the stable workflow below (AG-59859).
 - `_publish-release-monorepo.yml` — reusable monorepo publish engine
-  (Docker test/build → packed-tarball checks, including loading the package
-  against its `@adguard/*` dependency floors with
-  `scripts/ci/check-dependency-floors.mjs` → npm or Artifact Keeper
-  (`publish_target` input; the AK
-  leg is ungated, like the stable line) → tag after publish → mirror → GitHub
-  Release → Slack, with a failure-notify Slack job).
+  (Docker test/build → npm or Artifact Keeper (`publish_target` input; the AK
+  leg is ungated, like the stable line) → tag after publish → private GitHub
+  Release ∥ mirror + public GitHub Release → Slack, with a failure-notify
+  Slack job).
 - `publish-stable-dnr-rulesets.yml` — once-daily scheduled build/publish of
   `@adguard/dnr-rulesets` from the `stable/dnr-rulesets-5.0`,
-  `stable/dnr-rulesets-6.0` and `stable/dnr-rulesets-6.1` branches; older
-  stable lines are no longer published. The lines carry incompatible ruleset
-  formats (6.0 and 6.1 are built with `@adguard/dnr-converter` 2.x, 5.0 with
-  1.x), so each has its own dist-tag: 5.0 publishes under `latest` until
-  consumers migrate (`LATEST_LINE` in the workflow), 6.0 under `stable-6.0`
-  and 6.1 under `stable-6.1`. A `resolve-lines` job holds the line list
+  `stable/dnr-rulesets-6.0`, `stable/dnr-rulesets-6.1` and
+  `stable/dnr-rulesets-7.0` branches; older stable lines are no longer
+  published. The lines do not share a ruleset format (5.0 is built with
+  `@adguard/dnr-converter` 1.x, 6.0, 6.1 and 7.0 split the metadata into
+  `metadata.chunk` rules with 2.x and 3.x), and each is pinned by its own
+  dist-tag so a consumer stays on the converter major its rulesets were
+  produced with: 5.0 publishes under `latest` until consumers migrate
+  (`LATEST_LINE` in the workflow), 6.0 under `stable-6.0`, 6.1 under
+  `stable-6.1` and 7.0 under `stable-7.0`. A `resolve-lines` job holds the line list
   (`ALL_LINES`, asserted by `scripts/ci/check-package-lists.mjs` against this
   file and `DEPLOYMENT.md`) and skips a line whose branch is absent, or whose
   tip lacks the probe files (root `Dockerfile` with
@@ -168,6 +186,12 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   so a 429/5xx/timeout skips the publish instead of pushing blindly. The
   cadence is a metadata budget: the packument is ~79 MB of npm's 100 MB limit
   (AG-59859). A failure-notify job alerts Slack when any leg fails.
+- `cleanup-merged-branch.yml` — on `pull_request: closed`, deletes the merged
+  PR head branch through the shared
+  `ext-shared-actions/delete-merged-branch.yml` unless it matches the
+  keep-list. The caller keeps `release/`, `release-wip/`, `stable/`, and
+  `backup/` paths in addition to `hotfix*` and exactly `master`; one-shot
+  `release-bump/*` branches are deleted after their release PR merges.
 - `mirror.yml` — syncs master to the public `AdguardTeam/tsurlfilter` mirror.
 - `update-companiesdb.yml` — refreshes the tswebextension companies database
   every Tuesday and pushes meaningful changes with Octopass. The push avoids
