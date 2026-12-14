@@ -78,7 +78,7 @@ browser-extension-consumed packages (the same `BRIDGED_PACKAGES` set the bridge
 workflows publish, see `devex-bridge.yml`) is automatically published to the
 internal Artifact Keeper npm registry by the `devex-bridge.yml` workflow, with
 run-scoped versions `<next-patch>-dev.pr<N>.<run_number>`. Fork PRs get no
-builds (the publish jobs are gated to same-repo PRs). The PR gets a comment
+builds (the publish job is gated to same-repo PRs). The PR gets a comment
 with the exact versions once publishing finishes.
 
 To build the browser extension against them:
@@ -107,7 +107,7 @@ new run-scoped version, so re-run the same command with the new run number
 from the comment and commit the refreshed `package.json` / `pnpm-lock.yaml`.
 The tool selects the highest published run number across all six packages and
 requires the complete set for that run: if any package's build for the selected
-run is missing on AK (a publish leg failed), it fails loudly instead of falling
+run is missing on AK (the publish run failed), it fails loudly instead of falling
 back to an older run or mixing builds from different runs. Head-scoped legacy
 versions are ignored, so a PR whose builds predate the run-number change needs
 a new push before it can be pinned.
@@ -152,7 +152,8 @@ failure — the same commands the Slack failure alert points at:
 - **A bridge run failed** (no dev builds for the last push): push again, or
   *Re-run all jobs* on the failing run. Re-running only the failed jobs more
   than a day later trips the `retention-days: 1` artifact expiry (the
-  version-record / tarball artifacts the publish jobs download are gone), so
+  version-record / tarball artifacts the `publish`/`comment` jobs download are
+  gone), so
   prefer **Re-run all jobs** or a new push.
 - **Dev pins stop resolving in the extension** (e.g. the PR was idle past the
   7-day TTL and the builds expired on AK): re-push to the tsurlfilter PR to
