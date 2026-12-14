@@ -31,8 +31,9 @@ name: DevEx bridge
 # fire on skips. `labeled` is in the trigger types, so adding the label starts
 # a run without a push; a `labeled` event for any other label is a no-op, and
 # label-triggered runs queue behind an in-flight run instead of cancelling it
-# (see concurrency). Every later push of a labeled PR publishes as before, and
-# removing the label stops publishing from the next run on.
+# (see concurrency). Every later push of a labeled PR publishes as before. The
+# label is read when a run is created, so removing it stops later runs and does
+# not interrupt a queued or in-flight one.
 #
 # Jobs (the "<=4" convention counts everything except notify-failure): changes
 # -> pack -> publish -> comment. AG-63601 collapsed the six-way pack and publish
@@ -472,7 +473,7 @@ jobs:
                 .join('\n');
             const body = [
                 marker,
-                '**Dev builds published** to the internal Artifact Keeper registry under run-scoped versions (`-dev.pr<N>.<run>`) — every push republishes all six, so the pinned tarballs always match the latest committed source:',
+                '**Dev builds published** to the internal Artifact Keeper registry under run-scoped versions (`-dev.pr<N>.<run>`) — while the PR carries the `dev-builds` label, every push republishes all six, so the pinned tarballs match the latest committed source:',
                 '',
                 '| package | version |',
                 '| --- | --- |',
@@ -484,9 +485,9 @@ jobs:
                 `pnpm tsx tools/ci/use-dev-builds.ts --pr ${pr} --run ${context.runNumber} --extension . ${bridgedFlags}`,
                 '```',
                 '',
-                `The tool pins run ${context.runNumber} for PR #${pr}; re-run it after every push to this PR.`,
-                'Publishing is opt-in: the workflow runs only while the PR carries the `dev-builds` label; adding the label starts a run by itself.',
-                `Dev builds are published to the \`npm-internal-dev\` Artifact Keeper registry and expire automatically 7 days after publish (AK lifecycle TTL). If these versions are missing or have expired, push a new commit to republish them; removing and re-adding the \`dev-builds\` label also starts a fresh run.`,
+                `The tool pins run ${context.runNumber} for PR #${pr}; re-run it after every push and after any label-triggered run, so the pins follow the new run number.`,
+                'Publishing is opt-in: the workflow starts only when the PR carries the `dev-builds` label; adding the label starts a run by itself. The label is read when a run is created, so removing it stops later runs but does not interrupt a queued or in-flight run.',
+                `Dev builds are published to the \`npm-internal-dev\` Artifact Keeper registry and expire automatically 7 days after publish (AK lifecycle TTL). If these versions are missing or have expired, push a new commit or remove and re-add the \`dev-builds\` label to start a fresh run — the run number changes either way, so re-run the pin tool above with the new run number.`,
             ].join('\n');
             const { owner, repo } = context.repo;
             const reviews = await github.paginate(

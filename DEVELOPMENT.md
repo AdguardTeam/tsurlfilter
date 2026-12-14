@@ -76,10 +76,11 @@ pnpm build
 Publishing is opt-in. A **same-repository** PR that touches one of the six
 browser-extension-consumed packages (the same `BRIDGED_PACKAGES` set the bridge
 workflows publish, see `devex-bridge.yml`) is published to the internal
-Artifact Keeper npm registry by the `devex-bridge.yml` workflow only while it
+Artifact Keeper npm registry by the `devex-bridge.yml` workflow only when the PR
 carries the `dev-builds` label, with run-scoped versions
-`<next-patch>-dev.pr<N>.<run_number>`. Without the label the workflow starts no
-jobs. Add the label to start a run without a push:
+`<next-patch>-dev.pr<N>.<run_number>`. The label is read when a run is created:
+without it the workflow starts no jobs. Add the label to start a run without a
+push:
 
 ```bash
 gh pr edit <N> --add-label dev-builds
@@ -87,7 +88,8 @@ gh pr edit <N> --add-label dev-builds
 
 Fork PRs get no builds (the publish job is gated to same-repo PRs). A labeled
 PR gets a comment with the exact versions once publishing finishes. Removing
-the label stops publishing from the next run on.
+the label stops later runs; a run that is already queued or in flight is not
+interrupted.
 
 To build the browser extension against them:
 
@@ -110,9 +112,10 @@ To build the browser extension against them:
    builds the branch — installable builds are in the CI run's Artifacts
    (`dev-builds`, `chrome-dev-crx`).
 
-After every push to the tsurlfilter PR the dev builds are republished under a
-new run-scoped version, so re-run the same command with the new run number
-from the comment and commit the refreshed `package.json` / `pnpm-lock.yaml`.
+After every push to a labeled tsurlfilter PR, and after any label-triggered
+run, the dev builds are republished under a new run-scoped version, so re-run
+the same command with the new run number from the comment and commit the
+refreshed `package.json` / `pnpm-lock.yaml`.
 The tool selects the highest published run number across all six packages and
 requires the complete set for that run: if any package's build for the selected
 run is missing on AK (the publish run failed), it fails loudly instead of falling
