@@ -1,0 +1,2 @@
+# Keep AdGuard output fixtures byte-exact across checkouts.
+test/differential/fixtures/*.txt text eol=crlf whitespace=-blank-at-eol

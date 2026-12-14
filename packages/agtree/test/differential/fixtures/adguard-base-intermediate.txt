@@ -1,0 +1,13 @@
+!#if adguard
+!+ PLATFORM(corelibs)
+||example.com^
+!#else
+||inactive.example.org^
+!#endif
+!+ NOT_PLATFORM(mac)
+example.org##.banner
+||example.com^
+||example.com^
+!+ PLATFORM(android)
+||android.example.org^
+! Comment

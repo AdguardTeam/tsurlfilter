@@ -84,7 +84,9 @@
         "test:prod": "pnpm lint && pnpm test:smoke && pnpm lint:types:bench && pnpm test:ci",
         "test:smoke": "(cd test/smoke/esm && pnpm test) && (cd test/smoke/exports && pnpm test)",
         "tgz": "pnpm pack --out agtree.tgz",
-        "verify-compat": "tsx scripts/compatibility-data-extractor/extractor.ts --scriptlets && tsx scripts/compatibility-data-extractor/validate.ts"
+        "verify-compat": "tsx scripts/compatibility-data-extractor/extractor.ts --scriptlets && tsx scripts/compatibility-data-extractor/validate.ts",
+        "corpus:acquire": "tsx scripts/shared/corpus-cli.ts acquire",
+        "corpus:verify": "tsx scripts/shared/corpus-cli.ts verify"
     },
     "dependencies": {
         "camelcase-keys": "^7.0.2",
@@ -98,6 +100,8 @@
     },
     "devDependencies": {
         "@adguard/css-tokenizer": "workspace:^",
+        "@adguard/filters-compiler": "catalog:",
+        "@adguard/filters-downloader": "catalog:",
         "@adguard/scriptlets": "catalog:",
         "@rollup/plugin-commonjs": "catalog:",
         "@rollup/plugin-json": "catalog:",
