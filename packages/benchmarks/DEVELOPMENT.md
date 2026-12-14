@@ -33,7 +33,7 @@ pnpm install
 
 | Package | Benchmark file(s) | What it measures |
 |---------|-------------------|------------------|
-| `agtree` | `test/parser.bench.ts`, `test/converter.bench.ts` | AGTree parse/convert vs `agtree-v2`, over a small inline rule set |
+| `agtree` | `test/parser.bench.ts`, `test/converter.bench.ts` | AGTree parse/convert vs `agtree-v4` and `agtree-v5`, over a small inline rule set (Node + Chromium/Firefox) |
 | `agtree` | `test/parse-fixture.bench.ts` | Full filter-list parse vs `agtree-v4` over `test/fixtures/ag-base.txt` |
 | `agtree` | `test/converter-fixture.bench.ts` | Whole-list and per-rule conversion vs `agtree-v4` over `test/fixtures/ubo-filters.txt` (Node + Chromium/Firefox) |
 | `css-tokenizer` | `test/tokenizer.bench.ts` | Tokenizer vs `css-tree`, `@csstools/*`, `parse-css`, `csslex` |
@@ -105,15 +105,15 @@ pnpm lint
 Benchmarks compare the current version of a package against older published
 versions using npm-alias dev dependencies:
 
-- `agtree-v2` — older `@adguard/agtree` release (legacy parser benches)
-- `agtree-v4` — last published 4.x `@adguard/agtree` release (fixture benches)
+- `agtree-v4` — published 4.2.1 `@adguard/agtree` release (parse and conversion benches)
+- `agtree-v5` — published 5.0.1 `@adguard/agtree` release (parse and conversion benches)
 - `tsurlfilter-v3` — older `@adguard/tsurlfilter` release (legacy engine benches)
 - `tsurlfilter-v6` — last published 6.x `@adguard/tsurlfilter` release (engine-init bench)
 
 Keep these aliases up to date when new major versions are released. The
-published baselines used by the full-list A/B benches (`agtree-v4`,
-`tsurlfilter-v6`) are pinned exactly (`4.2.1`, `6.0.3`) so comparisons stay
-stable across dependency updates.
+published baselines (`agtree-v4`, `agtree-v5`, `tsurlfilter-v6`) are pinned
+exactly (`4.2.1`, `5.0.1`, `6.0.3`) so comparisons stay stable across
+dependency updates.
 
 ## Common Tasks
 
@@ -125,15 +125,14 @@ stable across dependency updates.
    (`test/**/*.bench.ts`).
 3. If it imports fixtures via `node:fs`, or uses a baseline alias that is not
    browser-safe, it is Node-only and must be excluded from the browser project —
-   add it to that project's `test.benchmark.exclude` (see agtree's
-   `vitest.bench.config.ts`, which excludes `converter.bench.ts` from the
-   browser project); otherwise `pnpm bench:browser` collects it and dies on the
-   import in Chromium/Firefox. Prefer Vite's `?raw` fixture imports (with the
-   ambient `declare module '*?raw'` typing in `typings/`) when the benchmark
-   should also run in the browser.
+   add it to that project's `test.benchmark.exclude`; otherwise
+   `pnpm bench:browser` collects it and dies on the import in Chromium/Firefox.
+   Prefer Vite's `?raw` fixture imports (with the ambient
+   `declare module '*?raw'` typing in `typings/`) when the benchmark should also
+   run in the browser.
 4. Measure the current implementation as its BUILT bundle, not as source: import
    the package by its own name (`@adguard/agtree`) so its `exports` map resolves
-   to `dist/`, and list both the package and the baseline in that project's
+   to `dist/`, and list the package and each baseline in that project's
    dependency optimizer — `deps.optimizer.ssr` for Node, Vite's
    `optimizeDeps.include` for the browser (Vitest 5 has no
    `deps.optimizer.web`). Set `force: true` in both so a rebuilt `dist` is
@@ -170,28 +169,26 @@ compare against.
 
 - **Built-package imports for AGTree and tsurlfilter.** Their benchmarks import
   the current package from its **built** `dist/` bundle via the package
-  `exports` map, so both legs of a comparison run as optimized bundles — build
-  first (see "Build Before Benchmarking"). The css-tokenizer competitor
+  `exports` map, so all compared legs run as optimized bundles — build first
+  (see "Build Before Benchmarking"). The css-tokenizer competitor
   benchmark imports `../src`. Type-only imports may still point at `src/`; they
   are erased at runtime and keep declaration identity with the shared test
   helpers.
-  Baseline v4 options must be spread over the v4 defaults
+  Baseline v4/v5 options must be spread over the matching defaults
   (`{ ...defaultParserOptions, ...overrides }`): `RuleParser.parse` replaces
   the defaults instead of merging with them, so passing only `includeRaws` and
-  `isLocIncluded` silently disables uBO/ABP parsing in the v4 leg.
+  `isLocIncluded` silently disables uBO/ABP parsing in the released leg.
 
 - **Node-only benches and the browser project.** `tsurlfilter` has no browser
-  project (its benches import `node:fs`); `agtree` excludes
-  `converter.bench.ts` from its browser project via `test.benchmark.exclude` for
-  the same reason. The fixture-based benches (`converter-fixture.bench.ts`,
-  `parse-fixture.bench.ts`) do not have that problem: they import the BUILT
-  package and a `?raw` fixture, so the same files run unchanged in Node,
+  project because its benches import `node:fs`. All `agtree` benches import
+  built packages and use inline rules or `?raw` fixtures, so they run in Node,
   Chromium and Firefox.
 
 - **Forced dependency optimization.** The `agtree` benchmark projects set
   `force: true` (node `deps.optimizer.ssr` and the browser `optimizeDeps`), so a
-  rebuilt `dist` is never measured stale: Vite re-pre-bundles `@adguard/agtree`
-  and `agtree-v4` on every bench run instead of trusting its optimizer cache.
+  rebuilt `dist` is never measured stale: Vite re-pre-bundles `@adguard/agtree`,
+  `agtree-v4` and `agtree-v5` on every bench run instead of trusting its
+  optimizer cache.
 
 - **Bounded iterations.** Engine builds take ~200-400 ms each, so their
   `bench.compare` calls cap `iterations`/`warmupIterations` (tinybench defaults
