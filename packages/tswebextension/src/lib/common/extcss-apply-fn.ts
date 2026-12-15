@@ -75,6 +75,16 @@ export const extCssInjectedApply = (
          * when the failed apply arrived without stats collection.
          */
         collectStats?: boolean;
+        /**
+         * Document the instance was applied to.
+         *
+         * A browsing context can keep its `window` object while its document
+         * changes (for example, Firefox reuses the initial `about:blank`
+         * window for the first real document of an iframe). The retained
+         * instance belongs to the previous document then, so the payload must
+         * not treat the new document as already covered.
+         */
+        document?: Document;
     };
 
     const w = window as unknown as Record<string, unknown>;
@@ -82,7 +92,10 @@ export const extCssInjectedApply = (
     // The key arrives via `protocol` — a module-scope const would be an
     // unresolved free identifier in the page's ISOLATED world.
     const previous = w[protocol.instanceKey] as RetainedExtCss | null | undefined;
-    const previousRules = previous?.cssRules;
+    // Instances retained by older versions have no document field; treat them
+    // as belonging to the current document to keep their existing behavior.
+    const isPreviousSameDocument = !previous || previous.document === undefined || previous.document === document;
+    const previousRules = isPreviousSameDocument ? previous?.cssRules : undefined;
 
     // Re-applying the rule strings the retained instance was built from is a
     // no-op: dispose() + apply() would rebuild an identical instance, revert
@@ -271,7 +284,7 @@ export const extCssInjectedApply = (
     // rule strings are kept aside (`previousRules`) and re-applied if the new
     // apply throws, so a failed apply never leaves the page without ExtendedCss
     // filtering until the next navigation.
-    if (previous) {
+    if (previous && isPreviousSameDocument) {
         try {
             previous.dispose();
         } catch (e) {
@@ -301,6 +314,7 @@ export const extCssInjectedApply = (
             : applyExtendedCss(cssRules);
         next.cssRules = cssRules;
         next.collectStats = collectStats;
+        next.document = document;
         w[protocol.instanceKey] = next;
     } catch (e) {
         // Rebuild the previous instance from its retained rule strings. The
@@ -328,6 +342,7 @@ export const extCssInjectedApply = (
                     : applyExtendedCss(previousRules);
                 restored.cssRules = previousRules;
                 restored.collectStats = restoreCollectStats;
+                restored.document = document;
                 w[protocol.instanceKey] = restored;
                 isRestored = true;
             } catch {
@@ -380,22 +395,31 @@ export const extCssInjectedDispose = (protocol: ExtCssProtocol): ExtCssApplySucc
     const w = window as unknown as Record<string, {
         dispose(): void;
         cssRules?: string[];
+        document?: Document;
     } | null | undefined>;
     const previous = w[protocol.instanceKey];
 
     if (previous) {
-        try {
-            // A throwing `dispose()` may have disconnected the observer before
-            // it failed to revert the styles, so the error escapes and the key
-            // is kept: the background reports a failure and a later disposal
-            // still reaches the instance.
-            previous.dispose();
-        } catch (e) {
-            // The instance is not trustworthy any more, so its rule metadata is
-            // dropped: a later apply for the same rules applies for real
-            // instead of taking the equal-rules no-op.
-            delete previous.cssRules;
-            throw e;
+        // A window can outlive its document, e.g. Firefox keeps the initial
+        // about:blank window for the first real iframe document. An instance
+        // of another document does not describe this one, so there is nothing
+        // to dispose here: just drop the reference.
+        const isPreviousSameDocument = previous.document === undefined || previous.document === document;
+
+        if (isPreviousSameDocument) {
+            try {
+                // A throwing `dispose()` may have disconnected the observer before
+                // it failed to revert the styles, so the error escapes and the key
+                // is kept: the background reports a failure and a later disposal
+                // still reaches the instance.
+                previous.dispose();
+            } catch (e) {
+                // The instance is not trustworthy any more, so its rule metadata is
+                // dropped: a later apply for the same rules applies for real
+                // instead of taking the equal-rules no-op.
+                delete previous.cssRules;
+                throw e;
+            }
         }
 
         w[protocol.instanceKey] = null;

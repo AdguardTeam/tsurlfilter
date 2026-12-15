@@ -792,6 +792,30 @@ export class WebRequestApi {
 
         const isFirefox = browserDetectorMV2.isFirefox();
 
+        if (isFirefox
+            && requestType === RequestType.SubDocument
+            && frameId !== MAIN_FRAME_ID
+        ) {
+            const statusCode = details.statusCode ?? context.statusCode;
+            const responseContentType = context.contentTypeHeader?.toLowerCase() ?? '';
+            const isHtmlDocumentResponse = typeof statusCode === 'number'
+                && statusCode >= 200
+                && statusCode < 300
+                && statusCode !== 204
+                && statusCode !== 205
+                && (responseContentType.startsWith('text/html')
+                    || responseContentType.startsWith('application/xhtml+xml'));
+            const frameContext = tabsApi.getFrameContext(tabId, frameId);
+
+            if (isHtmlDocumentResponse && frameContext?.url === requestUrl) {
+                // The HTML subdocument response is complete, so the frame
+                // displays the committed document even though Firefox has not
+                // delivered its onCommitted event for it. Commit the
+                // ExtendedCSS state before the cosmetic injection below.
+                WebRequestApi.commitExtendedCssDocument(tabId, frameId, details.documentId);
+            }
+        }
+
         /**
          * Trying to inject cosmetics for sub frames in Firefox as soon as possible
          * because webNavigation events (where we also inject cosmetics) can be fired too late. AG-40169.
@@ -968,27 +992,21 @@ export class WebRequestApi {
             documentId,
         } = details;
 
-        const frameContext = tabsApi.getFrameContext(tabId, frameId);
-
-        // This updates the document id and resets the ExtendedCSS state: a
-        // commit starts a new document, and the context can survive a same-URL
-        // reload, so neither the previous document's applied rule set, nor the
-        // instance that context may have created, nor an injection started for
-        // it may describe the new one. The commit also ends the wait of a
-        // replaced context: this document is displayed now, and the injection
-        // below belongs to it.
-        tabsApi.updateFrameContext(
-            tabId,
-            frameId,
-            {
-                documentId: documentId || TabsApi.generateId(tabId, frameId),
-                extCssAppliedData: undefined,
-                extCssHitsMarkersApplied: false,
-                extCssInstanceMayExist: false,
-                extCssAwaitingCommit: false,
-                extCssDocumentVersion: (frameContext?.extCssDocumentVersion ?? 0) + 1,
-            },
-        );
+        if (WebRequestApi.isFirefoxSubframe(frameId)) {
+            // Firefox fires onCommitted for subframes before their requested
+            // document is committed, and a redirect replaces the frame context
+            // without a later onCommitted. Keep the ExtendedCSS waiting state
+            // until onDOMContentLoaded, where the displayed document commits.
+            tabsApi.updateFrameContext(
+                tabId,
+                frameId,
+                {
+                    documentId: documentId || TabsApi.generateId(tabId, frameId),
+                },
+            );
+        } else {
+            WebRequestApi.commitExtendedCssDocument(tabId, frameId, documentId);
+        }
 
         // TODO: remove when Chromium MV2 is no longer supported.
         canvasInjection.inject(tabId, frameId, details.url);
@@ -1049,16 +1067,77 @@ export class WebRequestApi {
             documentId,
         } = details;
 
-        // This is necessary mainly to update documentId
+        if (WebRequestApi.isFirefoxSubframe(frameId)
+            && tabsApi.getFrameContext(tabId, frameId)?.extCssAwaitingCommit
+        ) {
+            // For Firefox subframes the displayed document commits here when
+            // no completed request committed it earlier (about:blank, srcdoc),
+            // so the ExtendedCSS state is reset before the injection below.
+            WebRequestApi.commitExtendedCssDocument(tabId, frameId, documentId);
+        } else {
+            // This is necessary mainly to update documentId
+            tabsApi.updateFrameContext(
+                tabId,
+                frameId,
+                {
+                    documentId: documentId || TabsApi.generateId(tabId, frameId),
+                },
+            );
+        }
+
+        WebRequestApi.injectCosmetic(details);
+    }
+
+    /**
+     * Checks whether the frame is a Firefox subframe.
+     *
+     * Firefox fires `webNavigation.onCommitted` for subframes before their
+     * requested document is committed: the frame still shows the initial
+     * `about:blank` document, and a redirect replaces the frame context without
+     * a later `onCommitted`. Such documents commit for ExtendedCSS on
+     * `onDOMContentLoaded` instead.
+     *
+     * @param frameId Frame id.
+     *
+     * @returns True if the frame is a Firefox subframe.
+     */
+    private static isFirefoxSubframe(frameId: number): boolean {
+        return frameId !== MAIN_FRAME_ID && browserDetectorMV2.isFirefox();
+    }
+
+    /**
+     * Marks the frame document as committed for ExtendedCSS.
+     *
+     * This updates the document id and resets the ExtendedCSS state: a commit
+     * starts a new document, and the context can survive a same-URL reload, so
+     * neither the previous document's applied rule set, nor the instance that
+     * context may have created, nor an injection started for it may describe
+     * the new one. The commit also ends the wait of a replaced context: this
+     * document is displayed now, and the injection belongs to it.
+     *
+     * @param tabId Tab id.
+     * @param frameId Frame id.
+     * @param documentId Document id from the event, if provided.
+     */
+    private static commitExtendedCssDocument(
+        tabId: number,
+        frameId: number,
+        documentId?: string,
+    ): void {
+        const frameContext = tabsApi.getFrameContext(tabId, frameId);
+
         tabsApi.updateFrameContext(
             tabId,
             frameId,
             {
                 documentId: documentId || TabsApi.generateId(tabId, frameId),
+                extCssAppliedData: undefined,
+                extCssHitsMarkersApplied: false,
+                extCssInstanceMayExist: false,
+                extCssAwaitingCommit: false,
+                extCssDocumentVersion: (frameContext?.extCssDocumentVersion ?? 0) + 1,
             },
         );
-
-        WebRequestApi.injectCosmetic(details);
     }
 
     /**

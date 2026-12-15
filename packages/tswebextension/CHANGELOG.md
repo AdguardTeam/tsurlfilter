@@ -58,6 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In Firefox MV2, ExtendedCss rules now apply in iframes after a redirect and
+  in `srcdoc` frames, including when the frame's window is reused for its first
+  document.
 - `$removeparam` rules with an upper-case hostname, such as
   `||EXAMPLE.COM^$removeparam=x`, now match (via [@adguard/tsurlfilter]).
 - Rules with an upper-case `$domain` value, such as
