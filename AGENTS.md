@@ -157,31 +157,27 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   Release ∥ mirror + public GitHub Release → Slack, with a failure-notify
   Slack job).
 - `publish-stable-dnr-rulesets.yml` — once-daily scheduled build/publish of
-  `@adguard/dnr-rulesets` from the `stable/dnr-rulesets-5.0`,
-  `stable/dnr-rulesets-6.0`, `stable/dnr-rulesets-6.1` and
-  `stable/dnr-rulesets-7.0` branches; older stable lines are no longer
-  published. The lines do not share a ruleset format (5.0 is built with
-  `@adguard/dnr-converter` 1.x, 6.0, 6.1 and 7.0 split the metadata into
-  `metadata.chunk` rules with 2.x and 3.x), and each is pinned by its own
-  dist-tag so a consumer stays on the converter major its rulesets were
-  produced with: 5.0 publishes under `latest` until consumers migrate
-  (`LATEST_LINE` in the workflow), 6.0 under `stable-6.0`, 6.1 under
-  `stable-6.1` and 7.0 under `stable-7.0`. A `resolve-lines` job holds the line list
+  `@adguard/dnr-rulesets` from the `stable/dnr-rulesets-7.0` branch. Lines 5.0,
+  6.0, and 6.1 are disabled. Line 7.0 is built with `@adguard/dnr-converter`
+  3.x and `metadata.chunk` rules. Its two dist-tags are split by target:
+  line 7.0 always publishes to Artifact Keeper under `stable-7.0`, and
+  7.0 publishes under `latest` on npm once a week on the Monday round
+  (`LATEST_LINE` in the workflow; a dispatch with `publish_npm=true`
+  includes npm). A `resolve-lines` job holds the line list
   (`ALL_LINES`, asserted by `scripts/ci/check-package-lists.mjs` against this
-  file and `DEPLOYMENT.md`) and skips a line whose branch is absent, or whose
+  file and `DEPLOYMENT.md`) and skips the line if its branch is absent, or its
   tip lacks the probe files (root `Dockerfile` with
   `dnr-rulesets-auto-build-output`, `scripts/inject-package-versions.mjs`,
   `.github/actions/docker-build`, `scripts/ci` helpers). A branch that exists
   but cannot be fetched fails the round. A manual dispatch with `line`
-  publishes one line.
-  Each line runs `_publish-stable-dnr-rulesets-line.yml`: checks the branch
+  publishes that line; an empty `line` publishes all enabled lines (7.0).
+  Line 7.0 runs `_publish-stable-dnr-rulesets-line.yml`: checks the branch
   out, stamps a `<line>.<timestamp>` version, builds the Docker target, and
   publishes the tarball to the internal Artifact Keeper npm registry (shared
   `deploy-to-ak-npm.yml`), where the browser-extension auto-build installs
-  rulesets from. The public npm registry gets the `latest` line only, once a
-  week on the Monday round (`resolve-lines` computes the per-line
-  `publish_npm` flag; a dispatch can force it for the `latest` line); other
-  lines stay Artifact-Keeper-only. There is no automatic retry — a failed
+  rulesets from. The public npm registry gets `latest`, once a week on the
+  Monday round (`resolve-lines` computes the `publish_npm` flag; a dispatch
+  can force it for the `latest` line). There is no automatic retry — a failed
   publish waits for the next weekly round — and the version check fails closed,
   so a 429/5xx/timeout skips the publish instead of pushing blindly. The
   cadence is a metadata budget: the packument is ~79 MB of npm's 100 MB limit

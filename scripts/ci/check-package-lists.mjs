@@ -288,16 +288,18 @@ const assertStableLines = (label, actual) => {
     console.log(`${label}: OK (${sortedActual.length} lines)`);
 };
 
-// 5a. The workflow's header comment enumerates the lines as "(3.3, 4.0, ...)".
+// 5a. The workflow's header comment enumerates the lines as "(7.0)".
 const headerMatch = stableWorkflow.match(/^# supported stable\/dnr-rulesets-\* branches \(([0-9., ]+)\)/m);
 if (headerMatch) {
     assertStableLines('publish-stable-dnr-rulesets.yml header comment', headerMatch[1].split(',').map((s) => s.trim()).filter(Boolean));
+} else {
+    fail('publish-stable-dnr-rulesets.yml: could not find the supported stable lines header comment (format changed?)');
 }
 
 // 5a-bis. The workflow_dispatch `line` input description enumerates the lines
-// for the operator ("Stable line to publish (5.0, 6.0, 6.1 or 7.0); empty = all
-// lines"). It is the only list an operator reads before dispatching, and the
-// header comment above does not cover it.
+// for the operator ("Stable line to publish (7.0); empty = all lines"). It is
+// the only list an operator reads before dispatching, and the header comment
+// above does not cover it.
 const lineInputMatch = stableWorkflow.match(
     /description: 'Stable line to publish \(([^)]*)\); empty = all lines'/,
 );
@@ -314,6 +316,8 @@ const deployment = fs.readFileSync(path.join(repoRoot, 'DEPLOYMENT.md'), 'utf8')
 const deploymentLines = [...deployment.matchAll(/stable\/dnr-rulesets-([0-9]+\.[0-9]+)/g)].map((m) => m[1]);
 if (deploymentLines.length > 0) {
     assertStableLines('DEPLOYMENT.md', deploymentLines);
+} else {
+    fail('DEPLOYMENT.md: could not find any stable/dnr-rulesets-<line> branch mentions (format changed?)');
 }
 
 // 5c. AGENTS.md enumerates the same lines in the workflow inventory.
@@ -321,13 +325,15 @@ const agents = fs.readFileSync(path.join(repoRoot, 'AGENTS.md'), 'utf8');
 const agentsLines = [...agents.matchAll(/stable\/dnr-rulesets-([0-9]+\.[0-9]+)/g)].map((m) => m[1]);
 if (agentsLines.length > 0) {
     assertStableLines('AGENTS.md', agentsLines);
+} else {
+    fail('AGENTS.md: could not find any stable/dnr-rulesets-<line> branch mentions (format changed?)');
 }
 
 // 6. LATEST_LINE in the same workflow names the line that publishes under
 //    `latest`. It must be one of ALL_LINES (otherwise no line gets `latest`
 //    and no job fails), and the docs that name the `latest` line — the
-//    DEPLOYMENT.md table row and the AGENTS.md workflow inventory — must agree
-//    with it, so moving `latest` to a newer line cannot leave them stale.
+//    DEPLOYMENT.md table row (7.0) and the AGENTS.md workflow inventory — must
+//    agree with it, so moving `latest` cannot leave them stale.
 const latestVarMatch = stableWorkflow.match(/LATEST_LINE="([^"]*)"/);
 if (!latestVarMatch) {
     fail('publish-stable-dnr-rulesets.yml: could not find the LATEST_LINE="..." assignment (format changed?)');
@@ -348,10 +354,56 @@ const assertLatestLine = (label, content, pattern) => {
     console.log(`${label}: OK (latest = ${latestLine})`);
 };
 
-// 6a. DEPLOYMENT.md table row "| 5.0 | `stable/dnr-rulesets-5.0` | `latest` |".
-assertLatestLine('DEPLOYMENT.md', deployment, /^\s*\| ([0-9]+\.[0-9]+) \|[^|\n]*\| `latest` \|$/gm);
+// 6a. DEPLOYMENT.md table row
+//     "| 7.0 | `stable/dnr-rulesets-7.0` | `latest` | `stable-7.0` |".
+const deploymentTableHeader = '| Line | Branch | npm dist-tag | AK dist-tag |';
+const deploymentHeaderIndex = deployment.indexOf(deploymentTableHeader);
+if (deploymentHeaderIndex === -1) {
+    fail('DEPLOYMENT.md: could not find the dist-tag table header (format changed?)');
+}
+const deploymentTableText = deployment
+    .slice(deploymentHeaderIndex + deploymentTableHeader.length)
+    .split(/\n\s*\n/)[0]
+    .split('\n')
+    .filter((line) => line.trim() !== '' && !/^\s*\|\s*-/.test(line))
+    .join('\n');
+const deploymentRowRegex = /^\s*\| ([0-9]+\.[0-9]+) \| `stable\/dnr-rulesets-([0-9]+\.[0-9]+)` \| (?:`([^`—]+)`|`?—`?) \| `(stable-[0-9]+\.[0-9]+)` \|$/gm;
+const deploymentRows = [...deploymentTableText.matchAll(deploymentRowRegex)];
+const deploymentTableRows = [...deploymentTableText.matchAll(/^\s*\|.*\|\s*$/gm)];
+if (deploymentTableRows.length !== deploymentRows.length) {
+    const checkedIndexes = new Set(deploymentRows.map((m) => m.index));
+    const uncheckedRows = deploymentTableRows
+        .filter((m) => !checkedIndexes.has(m.index))
+        .map((m) => m[0].trim());
+    fail(`DEPLOYMENT.md: ${uncheckedRows.length} stable-line table row(s) are not checked: ${uncheckedRows.join('; ')}`);
+}
+if (deploymentRows.length === 0) {
+    fail('DEPLOYMENT.md: could not find the stable line table row (format changed?)');
+}
+let hasLatestRow = false;
+for (const [, line, branchLine, npmTag, akTag] of deploymentRows) {
+    if (branchLine !== line) {
+        fail(`DEPLOYMENT.md table row ${line} names branch ${branchLine}`);
+    }
+    if (akTag !== `stable-${line}`) {
+        fail(`DEPLOYMENT.md table row ${line} names AK tag ${akTag}; expected stable-${line}`);
+    }
+    if (npmTag !== undefined && npmTag !== 'latest') {
+        fail(`DEPLOYMENT.md table row ${line} names npm dist-tag ${npmTag}; only \`latest\` is published to npm`);
+    }
+    if (npmTag === 'latest') {
+        if (line !== latestLine) {
+            fail(`DEPLOYMENT.md names ${line} as the latest line; publish-stable-dnr-rulesets.yml LATEST_LINE is ${latestLine}`);
+        }
+        hasLatestRow = true;
+    }
+}
+if (!hasLatestRow) {
+    fail('DEPLOYMENT.md: could not find the line published under `latest` (format changed?)');
+}
+console.log(`DEPLOYMENT.md: OK (latest = ${latestLine}, AK tag = stable-${latestLine})`);
 
-// 6b. AGENTS.md "5.0 publishes under `latest`" (may wrap after "under").
+// 6b. AGENTS.md "7.0 publishes under `latest`" (may wrap after "under").
 assertLatestLine('AGENTS.md', agents, /([0-9]+\.[0-9]+) publishes under\s+`latest`/g);
 
 console.log('stable-lines drift check passed');
