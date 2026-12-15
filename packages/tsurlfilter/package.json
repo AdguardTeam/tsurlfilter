@@ -157,6 +157,5 @@
         "typedoc": "0.28.4",
         "typescript": "catalog:",
         "vitest": "catalog:"
-    },
-    "version": "6.1.0"
+    }
 }

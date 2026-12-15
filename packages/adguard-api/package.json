@@ -78,6 +78,5 @@
         "rollup": "catalog:",
         "tsx": "catalog:",
         "typescript": "catalog:"
-    },
-    "version": "4.0.1"
+    }
 }

@@ -100,6 +100,5 @@
         "typescript": "catalog:",
         "typescript-eslint": "^8.0.1",
         "vitest": "catalog:"
-    },
-    "version": "6.1.1"
+    }
 }
