@@ -4,6 +4,7 @@ import browser from 'webextension-polyfill';
 import { AGTREE_VERSION } from '@adguard/agtree';
 import { CSS_TOKENIZER_VERSION } from '@adguard/css-tokenizer';
 import {
+    DNR_CONVERTER_VERSION,
     extractRulesetId,
     getRulesetId,
     getRulesetPath,
@@ -14,6 +15,8 @@ import {
     MetadataRuleset,
     parseCompactRuleset,
     RulesetWithSourceMap,
+    type SerializedSourceMaps,
+    type SourceMapsOptions,
 } from '@adguard/dnr-converter';
 import { fetchExtensionResourceText, FilterList, TSURLFILTER_VERSION } from '@adguard/tsurlfilter';
 
@@ -111,12 +114,40 @@ export class RulesetsLoaderApi {
     private static readonly KEY_PREFIX_FILTER_LIST_VERSION = 'filterListVersion';
 
     /**
+     * Prefix for the key of the flag telling that the rule set file was written
+     * without the source map and the rules hash map.
+     */
+    private static readonly KEY_PREFIX_SOURCE_MAPS_OMITTED = 'sourceMapsOmitted';
+
+    /**
+     * Prefix for the key of the converter version that wrote the rule set file.
+     */
+    private static readonly KEY_PREFIX_SOURCE_MAPS_CONVERTER_VERSION = 'sourceMapsConverterVersion';
+
+    /**
+     * Prefix for the key of the rebuilt source map of a rule set that was
+     * written without it.
+     */
+    private static readonly KEY_PREFIX_SOURCE_MAP_RAW = 'sourceMapRaw';
+
+    /**
+     * Prefix for the key of the rebuilt rules hash map of a rule set that was
+     * written without it.
+     */
+    private static readonly KEY_PREFIX_RULESET_HASH_MAP_RAW = 'rulesetHashMapRaw';
+
+    /**
      * Version of the libraries that prepare cached filter lists. When it
      * differs from the stored one, the filter list is prepared again even if
-     * the rule set file did not change, because the conversion output may
-     * differ between library releases.
+     * the rule set file did not change, because the conversion output and the
+     * source tables rebuilt from it may differ between library releases.
      */
-    private static readonly FILTER_LIST_VERSION = `${TSURLFILTER_VERSION}/${AGTREE_VERSION}/${CSS_TOKENIZER_VERSION}`;
+    private static readonly FILTER_LIST_VERSION = [
+        TSURLFILTER_VERSION,
+        AGTREE_VERSION,
+        CSS_TOKENIZER_VERSION,
+        DNR_CONVERTER_VERSION,
+    ].join('/');
 
     /**
      * Cache of metadata rule sets.
@@ -138,6 +169,13 @@ export class RulesetsLoaderApi {
      * Path to rule sets directory.
      */
     private rulesetsPath: string;
+
+    /**
+     * Path to web-accessible resources used at build time. A rule set that was
+     * written without the source tables is reconverted with it, so redirect
+     * rules convert the same way and their ids match the rule set.
+     */
+    private resourcesPath: string | undefined;
 
     /**
      * Indicates whether the rule sets loader is initialized.
@@ -177,9 +215,12 @@ export class RulesetsLoaderApi {
      * Creates new {@link RulesetsLoaderApi}.
      *
      * @param rulesetsPath Path to rule sets directory.
+     * @param resourcesPath Path to web-accessible resources used at build time,
+     * needed to rebuild the source tables of a rule set written without them.
      */
-    constructor(rulesetsPath: string) {
+    constructor(rulesetsPath: string, resourcesPath?: string) {
         this.rulesetsPath = rulesetsPath;
+        this.resourcesPath = resourcesPath;
         this.isInitialized = false;
 
         if (RulesetsLoaderApi.rulesetsCachePath !== rulesetsPath) {
@@ -411,6 +452,8 @@ export class RulesetsLoaderApi {
                     filterContent,
                     declarativeRules,
                     metadataRulesCount,
+                    sourceMapsOmitted,
+                    converterVersion,
                 } = RulesetsLoaderApi.parseRulesetFile(
                     rulesetId,
                     () => parseCompactRuleset(rulesetId, JSON.parse(rawRuleset)),
@@ -466,7 +509,44 @@ export class RulesetsLoaderApi {
                             rulesetId,
                         ),
                     ),
+                    store.put(
+                        sourceMapsOmitted === true,
+                        RulesetsLoaderApi.getKey(
+                            RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_OMITTED,
+                            rulesetId,
+                        ),
+                    ),
+                    store.delete(
+                        RulesetsLoaderApi.getKey(
+                            RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_CONVERTER_VERSION,
+                            rulesetId,
+                        ),
+                    ),
+                    // The cached tables belong to the previous content of the
+                    // rule set file, so they are dropped together with it.
+                    store.delete(
+                        RulesetsLoaderApi.getKey(
+                            RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAP_RAW,
+                            rulesetId,
+                        ),
+                    ),
+                    store.delete(
+                        RulesetsLoaderApi.getKey(
+                            RulesetsLoaderApi.KEY_PREFIX_RULESET_HASH_MAP_RAW,
+                            rulesetId,
+                        ),
+                    ),
                 ];
+
+                if (converterVersion !== undefined) {
+                    puts.push(store.put(
+                        converterVersion,
+                        RulesetsLoaderApi.getKey(
+                            RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_CONVERTER_VERSION,
+                            rulesetId,
+                        ),
+                    ));
+                }
 
                 await Promise.all([...puts, tx.done]);
 
@@ -491,6 +571,107 @@ export class RulesetsLoaderApi {
 
         RulesetsLoaderApi.syncLocks.set(rulesetId, syncPromise);
         await syncPromise;
+    }
+
+    /**
+     * Creates the options of rebuilding the source tables of a rule set that
+     * was written without them.
+     *
+     * The rebuilt tables are cached in IDB and reused until the rule set file
+     * or the converter changes, so a rule set is rebuilt at most once per file
+     * and converter version.
+     *
+     * @param rulesetId Rule set id.
+     * @param omitted Whether the rule set was written without the source
+     * tables.
+     *
+     * @returns Options for {@link RulesetWithSourceMap.deserialize}.
+     */
+    private createSourceMapsOptions(
+        rulesetId: string,
+        omitted: boolean,
+    ): SourceMapsOptions {
+        return {
+            omitted,
+            resourcesPath: this.resourcesPath,
+            loadFromCache: () => RulesetsLoaderApi.loadSourceMapsFromCache(rulesetId),
+            saveToCache: (sourceMaps) => RulesetsLoaderApi.saveSourceMapsToCache(rulesetId, sourceMaps),
+        };
+    }
+
+    /**
+     * Returns the rebuilt source tables of a rule set from the IDB cache.
+     *
+     * @param rulesetId Rule set id.
+     *
+     * @returns Cached tables, or `undefined` if they are missing or were
+     * rebuilt by another converter version.
+     */
+    private static async loadSourceMapsFromCache(
+        rulesetId: string,
+    ): Promise<SerializedSourceMaps | undefined> {
+        const [converterVersion, sourceMapRaw, rulesetHashMapRaw] = await Promise.all([
+            RulesetsLoaderApi.getValueFromIdb(
+                RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_CONVERTER_VERSION, rulesetId),
+            ),
+            RulesetsLoaderApi.getValueFromIdb(
+                RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAP_RAW, rulesetId),
+            ),
+            RulesetsLoaderApi.getValueFromIdb(
+                RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_RULESET_HASH_MAP_RAW, rulesetId),
+            ),
+        ]);
+
+        // The ids in the tables are produced by the converter, so the tables of
+        // another converter version may point to rules that do not exist.
+        if (
+            converterVersion !== DNR_CONVERTER_VERSION
+            || typeof sourceMapRaw !== 'string'
+            || typeof rulesetHashMapRaw !== 'string'
+        ) {
+            return undefined;
+        }
+
+        return {
+            sourceMapRaw,
+            rulesetHashMapRaw,
+        };
+    }
+
+    /**
+     * Stores the rebuilt source tables of a rule set in the IDB cache.
+     *
+     * @param rulesetId Rule set id.
+     * @param sourceMaps Rebuilt tables.
+     *
+     * @returns Promise resolved when the tables are stored.
+     */
+    private static async saveSourceMapsToCache(
+        rulesetId: string,
+        sourceMaps: SerializedSourceMaps,
+    ): Promise<void> {
+        const db = await RulesetsLoaderApi.getOpenedDb(RulesetsLoaderApi.DB_STORE_NAME);
+        const tx = db.transaction(RulesetsLoaderApi.DB_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(RulesetsLoaderApi.DB_STORE_NAME);
+
+        await Promise.all([
+            store.put(
+                sourceMaps.sourceMapRaw,
+                RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAP_RAW, rulesetId),
+            ),
+            store.put(
+                sourceMaps.rulesetHashMapRaw,
+                RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_RULESET_HASH_MAP_RAW, rulesetId),
+            ),
+            store.put(
+                DNR_CONVERTER_VERSION,
+                RulesetsLoaderApi.getKey(
+                    RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_CONVERTER_VERSION,
+                    rulesetId,
+                ),
+            ),
+            tx.done,
+        ]);
     }
 
     /**
@@ -528,12 +709,19 @@ export class RulesetsLoaderApi {
 
         await this.syncRulesetWithIdb(rulesetId);
 
-        const [rawData, metadataRulesCount]: [string, number | undefined] = await Promise.all([
+        const [
+            rawData,
+            metadataRulesCount,
+            sourceMapsOmitted,
+        ]: [string, number | undefined, boolean | undefined] = await Promise.all([
             RulesetsLoaderApi.getValueFromIdb(
                 RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_RULESET_METADATA, rulesetId),
             ),
             RulesetsLoaderApi.getValueFromIdb(
                 RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_METADATA_RULES_COUNT, rulesetId),
+            ),
+            RulesetsLoaderApi.getValueFromIdb(
+                RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_OMITTED, rulesetId),
             ),
         ]);
 
@@ -551,6 +739,7 @@ export class RulesetsLoaderApi {
             loadLazyData,
             loadDeclarativeRules,
             filterList,
+            this.createSourceMapsOptions(rulesetId, sourceMapsOmitted === true),
         );
 
         // The count is written together with the checksum, so a missing count
