@@ -2,11 +2,10 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { parseCompactRuleset, re2Validator } from '@adguard/dnr-converter';
+import { parseCompactRuleset } from '@adguard/dnr-converter';
 import { convertFilters } from '@adguard/dnr-converter/cli';
 import {
     afterEach,
-    beforeEach,
     describe,
     expect,
     it,
@@ -79,12 +78,6 @@ const getRulesetPath = (dir: string): string => {
 };
 
 describe('verifySourceMapsRebuild', () => {
-    beforeEach(() => {
-        // Accept every regexp, as the build does with the RE2 validator of
-        // `convertFilters`.
-        re2Validator.setValidator(async () => true);
-    });
-
     afterEach(async () => {
         await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
     });

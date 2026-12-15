@@ -732,11 +732,13 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
 
         const { filters: scannedFilters } = await RulesScanner.scanFilters(filters);
 
+        // The conversion runs with the same options as the build, including
+        // the regexp validation: a rule whose conversion depends on it, e.g. a
+        // `$removeparam` rule that falls back to a URL filter when its regexp
+        // is unsupported, must produce the id the file contains.
         const converted = await RulesConverter.convert(scannedFilters, {
             withSourceMap: true,
             resourcesPath: this.sourceMapsOptions.resourcesPath,
-            // The regexps of the ruleset were validated when it was built.
-            skipRegexValidation: true,
         });
 
         const ownIds = new Set((await this.getDeclarativeRules()).map((rule) => rule.id));

@@ -28,15 +28,12 @@ export class CspConverter extends RegularRuleConverter {
      *
      * @param webAccessibleResourcesPath Path to web-accessible resources.
      * @param excludedRequestDomains Request domains excluded from source rules.
-     * @param skipRegexValidation Whether to skip the RE2 validation of regexp
-     * rules, see {@link BaseFilterConverterOptions.skipRegexValidation}.
      */
     constructor(
         webAccessibleResourcesPath?: string,
         private readonly excludedRequestDomains: Map<Rule, string[]> = new Map(),
-        skipRegexValidation = false,
     ) {
-        super(webAccessibleResourcesPath, skipRegexValidation);
+        super(webAccessibleResourcesPath);
     }
 
     /**

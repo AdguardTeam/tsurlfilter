@@ -189,5 +189,6 @@
         "tsx": "catalog:",
         "typescript": "catalog:",
         "vitest": "catalog:"
-    }
+    },
+    "version": "7.0.1"
 }

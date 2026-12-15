@@ -66,5 +66,6 @@
         "tslib": "catalog:",
         "tsx": "catalog:",
         "typescript": "catalog:"
-    }
+    },
+    "version": "1.0.1"
 }

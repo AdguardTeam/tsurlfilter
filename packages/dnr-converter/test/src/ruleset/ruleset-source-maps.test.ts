@@ -223,12 +223,16 @@ describe('RulesetWithSourceMap without source tables', () => {
             expect(loggerMocks.warn).not.toHaveBeenCalled();
         });
 
-        it('rebuilds the tables without the browser regexp validator', async () => {
+        it('rebuilds the tables with the ambient regexp validator', async () => {
+            // Build and rebuild with the same rejecting validator, as a Node
+            // caller does: a rule whose conversion depends on the validator,
+            // such as a `$removeparam` rule that falls back to a URL filter,
+            // must get the same id in both conversions.
+            validatorSpy.mockRestore();
+
             const ruleset = await convertRuleset();
             const content = await writeWithoutSourceMaps(ruleset);
             const expected = await ruleset.getSerializedSourceMaps();
-
-            validatorSpy.mockRestore();
 
             const restored = readWithoutSourceMaps(content, new Filter(FILTER_ID, RULES.join('\n')));
             const actual = await restored.getSerializedSourceMaps();

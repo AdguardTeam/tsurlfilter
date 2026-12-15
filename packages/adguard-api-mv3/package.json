@@ -78,5 +78,6 @@
         "tsx": "catalog:",
         "typescript": "catalog:",
         "vitest": "catalog:"
-    }
+    },
+    "version": "3.0.0"
 }

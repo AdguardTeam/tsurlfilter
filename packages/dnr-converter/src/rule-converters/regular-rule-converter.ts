@@ -219,20 +219,12 @@ export class RegularRuleConverter {
     protected webAccessibleResourcesPath?: string;
 
     /**
-     * Whether the RE2 validation of regexp rules is skipped.
-     */
-    protected skipRegexValidation?: boolean;
-
-    /**
      * Constructor of {@link RegularRuleConverter}.
      *
      * @param webAccessibleResourcesPath Path to web accessible resources.
-     * @param skipRegexValidation Whether the RE2 validation of regexp rules is
-     * skipped, see {@link BaseFilterConverterOptions.skipRegexValidation}.
      */
-    constructor(webAccessibleResourcesPath?: string, skipRegexValidation = false) {
+    constructor(webAccessibleResourcesPath?: string) {
         this.webAccessibleResourcesPath = webAccessibleResourcesPath;
-        this.skipRegexValidation = skipRegexValidation;
     }
 
     /**
@@ -1123,11 +1115,7 @@ export class RegularRuleConverter {
         declarativeRule.priority = rule.priority;
 
         // Validate created declarative rule and throw error if not valid
-        let conversionErr = await RegularRuleConverter.checkRuleApplication(
-            rule,
-            declarativeRule,
-            this.skipRegexValidation,
-        );
+        let conversionErr = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
         if (
             conversionErr instanceof UnsupportedRegexpError
             && !rule.isRegexRule()
@@ -1135,11 +1123,7 @@ export class RegularRuleConverter {
         ) {
             // Preserve native URL-filter matching when the generated parameter-aware regexp is unsupported.
             declarativeRule.condition = RegularRuleConverter.getCondition(rule, false);
-            conversionErr = await RegularRuleConverter.checkRuleApplication(
-                rule,
-                declarativeRule,
-                this.skipRegexValidation,
-            );
+            conversionErr = await RegularRuleConverter.checkRuleApplication(rule, declarativeRule);
         }
         if (conversionErr) {
             throw conversionErr;
@@ -1325,8 +1309,6 @@ export class RegularRuleConverter {
      *
      * @param rule The original {@link Rule}.
      * @param declarativeRule The converted {@link DeclarativeRule}.
-     * @param skipRegexValidation Whether to skip the RE2 validation of the
-     * regexp rule, see {@link BaseFilterConverterOptions.skipRegexValidation}.
      *
      * @returns Different errors:
      * - {@link EmptyResourcesError} if the rule has empty resources,
@@ -1340,7 +1322,6 @@ export class RegularRuleConverter {
     protected static async checkRuleApplication(
         rule: Rule,
         declarativeRule: DeclarativeRule,
-        skipRegexValidation = false,
     ): Promise<ConversionError | null> {
         const { regexFilter, resourceTypes } = declarativeRule.condition;
 
@@ -1396,7 +1377,7 @@ export class RegularRuleConverter {
         }
 
         // Check for unsupported regexps
-        if (regexFilter && !skipRegexValidation) {
+        if (regexFilter) {
             try {
                 await re2Validator.isRegexSupported(regexFilter);
             } catch (e) {
