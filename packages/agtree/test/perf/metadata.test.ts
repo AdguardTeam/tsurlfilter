@@ -1,0 +1,112 @@
+import { createHash } from 'node:crypto';
+import {
+    mkdirSync,
+    mkdtempSync,
+    rmSync,
+    utimesSync,
+    writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import {
+    afterEach,
+    describe,
+    expect,
+    it,
+} from 'vitest';
+
+import { ReportMetadata } from '../../scripts/shared/report-metadata';
+
+const temporaryDirectories: string[] = [];
+
+const makeTemporaryDirectory = (): string => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'agtree-report-metadata-'));
+    temporaryDirectories.push(directory);
+    return directory;
+};
+
+afterEach(() => {
+    for (const directory of temporaryDirectories.splice(0)) {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+describe('shared report metadata', () => {
+    it('redacts nested CoreLibs values and command-line arguments', () => {
+        const value = {
+            refs: {
+                v5: '5.0.1',
+                corelibsRevision: 'private-revision',
+                nested: { corelibsBinarySha256: 'private-hash' },
+            },
+            commandLine: ['node', '--corelibs-revision', 'private-revision', '--rounds', '25'],
+            note: 'hash private-hash outside the reference field',
+        };
+
+        const redacted = ReportMetadata.redact(value);
+        const serialized = JSON.stringify(redacted);
+
+        expect(serialized).not.toContain('private-revision');
+        expect(serialized).not.toContain('private-hash');
+        expect(redacted.refs.v5).toBe('5.0.1');
+        expect(redacted.commandLine).toContain('--rounds');
+        expect(redacted.commandLine).toContain('25');
+    });
+
+    it('collects revision, artifact, corpus, runtime, and machine metadata', () => {
+        const packageRoot = makeTemporaryDirectory();
+        const sourceDirectory = path.join(packageRoot, 'src');
+        const distDirectory = path.join(packageRoot, 'dist');
+        const distPath = path.join(distDirectory, 'index.js');
+        mkdirSync(sourceDirectory);
+        mkdirSync(distDirectory);
+        writeFileSync(path.join(sourceDirectory, 'index.ts'), 'export const value = 1;\n');
+        writeFileSync(distPath, 'export const value = 1;\n');
+        const old = new Date('2026-01-01T00:00:00.000Z');
+        const newer = new Date('2026-01-02T00:00:00.000Z');
+        utimesSync(distPath, old, old);
+        utimesSync(path.join(sourceDirectory, 'index.ts'), newer, newer);
+        const body = createHash('sha256').update('export const value = 1;\n').digest('hex');
+        const revision = 'd'.repeat(40);
+
+        const metadata = ReportMetadata.collectNode({
+            packageRoot,
+            distPath,
+            refs: { base: '5.0.1', corelibsRevision: 'private-revision' },
+            corpus: [{ name: 'ag-base', sha256: body, lines: 3 }],
+            method: { statistic: 'chunk-minimum', rounds: 25 },
+            commandLine: ['node', 'perf:ab'],
+            load: { before: [1, 2, 3], after: [4, 5, 6] },
+        }, {
+            now: () => new Date('2026-12-15T01:02:03.000Z'),
+            git: (args) => (args[0] === 'rev-parse' ? revision : ' M src/index.ts\n'),
+            environment: {
+                nodeVersion: 'v22.23.5',
+                v8Version: 'test-v8',
+                platform: 'darwin',
+                release: 'test-release',
+                arch: 'arm64',
+                cpuModel: 'Test CPU',
+                cores: 8,
+                totalMemoryBytes: 16 * 1024 ** 3,
+            },
+        });
+
+        expect(metadata).toMatchObject({
+            agtreeRev: revision,
+            dirty: true,
+            distSha256: body,
+            staleSrc: true,
+            corpus: [{ name: 'ag-base', sha256: body, lines: 3 }],
+            runtime: { type: 'node', version: 'v22.23.5', v8: 'test-v8' },
+            os: { platform: 'darwin', release: 'test-release', arch: 'arm64' },
+            cpu: { model: 'Test CPU', cores: 8 },
+            memGb: 16,
+            load: { before: [1, 2, 3], after: [4, 5, 6] },
+            recordedAt: '2026-12-15T01:02:03.000Z',
+        });
+        expect(metadata.warnings.join(' ')).toMatch(/stale|newer/i);
+        expect(JSON.stringify(metadata)).not.toContain('private-revision');
+    });
+});
