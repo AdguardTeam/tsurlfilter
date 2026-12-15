@@ -18,9 +18,9 @@ import { findFiles } from '../src/utils/find-files';
  * Decodes the source tables and returns them in a canonical order.
  *
  * The conversion fills the tables in the order the asynchronous rule
- * conversion completes, so a rebuild that skips the browser regexp validation
- * may hold the same entries in another order. Two table sets are equal when
- * they hold the same entries.
+ * conversion completes, so a rebuild, which may run another validator
+ * implementation, can hold the same entries in another order. Two table sets
+ * are equal when they hold the same entries.
  *
  * @param sourceMaps Serialized tables.
  *
@@ -52,6 +52,21 @@ const canonicalize = (sourceMaps: SerializedSourceMaps): string => {
  * file again, builds a rule set from the file and compares the tables of both:
  * a difference means the rebuild cannot reproduce the conversion, so the
  * shipped rule sets would lose the source data of some rules at runtime.
+ *
+ * What it covers: both conversions run in Node with the validator that
+ * `convertFilters()` installed (`regexValidatorNode`, `@adguard/re2-wasm`), so
+ * the guard verifies that the rebuild is deterministic with the same validator
+ * as the build: same converter, same options, same text.
+ *
+ * What it does not cover: at runtime `@adguard/tswebextension` rebuilds with
+ * the browser validator (`chrome.declarativeNetRequest.isRegexSupported`),
+ * whose verdict can differ from `re2-wasm` for a regexp near the size limit
+ * (the build passes 1979 bytes, Chrome about 2 KB). A rule whose conversion
+ * depends on that verdict — the `$removeparam` URL-filter fallback and
+ * `UnsupportedRegexpError` drops — can then get another id in the browser; the
+ * rule-set id check drops the foreign entry, logs it, and the rule itself
+ * keeps no source text for the filtering log and limit reports. Blocking is
+ * not affected; only the source attribution of those rules is lost.
  *
  * @param dir Directory with the built rulesets.
  * @param resourcesPath Path to web-accessible resources.
