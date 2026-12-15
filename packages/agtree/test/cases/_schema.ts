@@ -124,6 +124,12 @@ const caseSchema = z.object({
             message: 'Whitespace round trips require an exact roundTripOutput',
             path: ['roundTripOutput'],
         });
+    } else if (value.roundTrip !== 'whitespace' && value.roundTripOutput !== undefined) {
+        context.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'roundTripOutput is allowed only for whitespace round trips',
+            path: ['roundTripOutput'],
+        });
     }
     for (const [dialect, expectation] of Object.entries(value.dialects ?? {})) {
         const roundTrip = expectation?.roundTrip ?? value.roundTrip;
@@ -132,6 +138,12 @@ const caseSchema = z.object({
             context.addIssue({
                 code: z.ZodIssueCode.custom,
                 message: 'Whitespace round trips require an exact roundTripOutput',
+                path: ['dialects', dialect, 'roundTripOutput'],
+            });
+        } else if (roundTrip !== 'whitespace' && roundTripOutput !== undefined) {
+            context.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'roundTripOutput is allowed only for whitespace round trips',
                 path: ['dialects', dialect, 'roundTripOutput'],
             });
         }

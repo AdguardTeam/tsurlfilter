@@ -111,6 +111,41 @@ describe('case schema', () => {
         }])).toHaveLength(1);
     });
 
+    it.each(['exact', 'none'] as const)('rejects base roundTripOutput for %s round trips', (roundTrip) => {
+        expect(() => defineCases('network/basic', [{
+            ...validCase,
+            roundTrip,
+            roundTripOutput: validCase.input,
+        }])).toThrow(/roundTripOutput/);
+    });
+
+    it.each(['exact', 'none'] as const)('rejects dialect roundTripOutput for %s round trips', (roundTrip) => {
+        expect(() => defineCases('network/basic', [{
+            ...validCase,
+            dialects: {
+                adguard: {
+                    facts: validCase.facts,
+                    roundTrip,
+                    roundTripOutput: validCase.input,
+                },
+            },
+        }])).toThrow(/roundTripOutput/);
+    });
+
+    it.each(['exact', 'none'] as const)('rejects inherited output when a dialect selects %s', (roundTrip) => {
+        expect(() => defineCases('network/basic', [{
+            ...validCase,
+            roundTrip: 'whitespace',
+            roundTripOutput: validCase.input,
+            dialects: {
+                adguard: {
+                    facts: validCase.facts,
+                    roundTrip,
+                },
+            },
+        }])).toThrow(/roundTripOutput/);
+    });
+
     it('allows an empty spec only for a regression case', () => {
         expect(() => defineCases('network/basic', [{
             ...validCase,

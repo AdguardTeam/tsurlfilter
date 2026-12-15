@@ -77,9 +77,9 @@ Fields have these rules:
 - `loc` contains `[substring, occurrence]`. Positive occurrences start at one.
   Negative occurrences count from the end. Numeric offsets are forbidden.
 - `roundTrip` is `exact`, `whitespace`, or `none`. The default is `exact`.
-- `roundTripOutput` is the exact generated text expected for a `whitespace`
-  round trip. It encodes permitted separator changes without normalizing
-  quoted arguments, regular expressions, metadata, or other literal contents.
+- `roundTripOutput` is required for `whitespace` and rejected for `exact` or
+  `none`. It encodes permitted separator changes without normalizing quoted
+  arguments, regular expressions, metadata, or other literal contents.
 - `dialects` contains only configurations with different expectations. Other
   configurations inherit the base expectation.
 - `known` contains the Jira key of the fixing issue. It is allowed on a case or
