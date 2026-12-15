@@ -72,8 +72,18 @@ const repositorySchema = z.object({
 
 const repositoriesSchema = z.record(repositoryNameSchema, repositorySchema).superRefine((repositories, context) => {
     const files = Object.values(repositories).flatMap((repository) => repository.files.map((file) => file.path));
-    const hasAnnoyances = files.some((path) => path.includes('filter_14_Annoyances/'));
-    const hasAnnoyancePart = files.some((path) => /filter_(?:18|19|21|22)_/.test(path));
+    const filterIds = new Set<number>();
+    for (const filePath of files) {
+        const source = /^filters\/filter_(\d+)(?:_[^/]+)?\//.exec(filePath);
+        const output = /^platforms\/.+\/filters\/(\d+)\.txt$/.exec(filePath);
+        for (const match of [source, output]) {
+            if (match) {
+                filterIds.add(Number(match[1]));
+            }
+        }
+    }
+    const hasAnnoyances = filterIds.has(14);
+    const hasAnnoyancePart = [18, 19, 21, 22].some((filterId) => filterIds.has(filterId));
     if (hasAnnoyances && hasAnnoyancePart) {
         context.addIssue({
             code: z.ZodIssueCode.custom,

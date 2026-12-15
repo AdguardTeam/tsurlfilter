@@ -13,6 +13,19 @@ const UASSETS_COMMIT = '52470d6a8e5d50ebd65963dc9ec7ce30e7cc8957';
 
 const readJson = (path: URL): unknown => JSON.parse(readFileSync(path, 'utf8'));
 
+const lockWithPaths = (paths: string[]): unknown => {
+    const lock = corpusLockSchema.parse(readJson(CORPUS_LOCK_PATH));
+    const source = lock.repositories.FiltersRegistry.files[0];
+    lock.providers = {};
+    lock.repositories = {
+        FiltersRegistry: {
+            ...lock.repositories.FiltersRegistry,
+            files: paths.map((filePath) => ({ ...source, path: filePath })),
+        },
+    };
+    return lock;
+};
+
 describe('differential lock schemas', () => {
     it('loads the expanded AdGuard corpus lock and preserves Base configuration', () => {
         const lock = corpusLockSchema.parse(readJson(CORPUS_LOCK_PATH));
@@ -86,5 +99,37 @@ describe('differential lock schemas', () => {
         );
 
         expect(() => corpusLockSchema.parse(lock)).toThrow(/14.*18|18.*14/);
+    });
+
+    it.each([18, 19, 21, 22])('rejects source-only overlap with list %i in both directions', (filterId) => {
+        const combined = 'filters/filter_14_Annoyances/filter.txt';
+        const part = `filters/filter_${filterId}_Annoyances_Test/filter.txt`;
+
+        expect(() => corpusLockSchema.parse(lockWithPaths([combined, part]))).toThrow(/14.*18|18.*14/);
+        expect(() => corpusLockSchema.parse(lockWithPaths([part, combined]))).toThrow(/14.*18|18.*14/);
+    });
+
+    it.each([
+        'windows',
+        'extension/chromium',
+        'extension/chromium-mv3',
+        'extension/firefox',
+    ])('rejects output-only overlap on %s in both directions', (platform) => {
+        const combined = `platforms/${platform}/filters/14.txt`;
+        const part = `platforms/${platform}/filters/18.txt`;
+
+        expect(() => corpusLockSchema.parse(lockWithPaths([combined, part]))).toThrow(/14.*18|18.*14/);
+        expect(() => corpusLockSchema.parse(lockWithPaths([part, combined]))).toThrow(/14.*18|18.*14/);
+    });
+
+    it('rejects overlap split between source and generated paths', () => {
+        expect(() => corpusLockSchema.parse(lockWithPaths([
+            'filters/filter_14_Annoyances/filter.txt',
+            'platforms/extension/chromium/filters/19.txt',
+        ]))).toThrow(/14.*19|19.*14/);
+        expect(() => corpusLockSchema.parse(lockWithPaths([
+            'filters/filter_21_Annoyances_Other/filter.txt',
+            'platforms/windows/filters/14.txt',
+        ]))).toThrow(/14.*21|21.*14/);
     });
 });
