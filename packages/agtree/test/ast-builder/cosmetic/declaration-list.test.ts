@@ -262,7 +262,7 @@ describe('DeclarationListAstBuilder (parser-new)', () => {
              */
             expectedProperty: string;
             /**
-             * The expected value value.
+             * Expected value.
              */
             expectedValue: string;
         }>([

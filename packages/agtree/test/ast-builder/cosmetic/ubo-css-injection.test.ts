@@ -835,7 +835,7 @@ describe('UboCssInjectionAstBuilder — absolute sub-parsed locations', () => {
          */
         declaration: string;
         /**
-         * The modifier value value.
+         * Modifier value.
          */
         modifierValue?: string;
         /**
