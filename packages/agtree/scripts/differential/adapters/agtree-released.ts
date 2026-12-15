@@ -1,0 +1,546 @@
+import * as AGTreeV4 from 'agtree-v4';
+import * as AGTreeV5 from 'agtree-v5';
+
+import type { AnyRule } from '../../../src';
+import { AdapterAspect, type AdapterCapabilities, type CanonicalAdapter } from '../adapter';
+import { type CanonicalDomain, type CanonicalRecord, CanonicalSentinel } from '../canon';
+
+import { AgTreeAstAdapter } from './agtree-ast';
+import { AgTreeCanon } from './agtree-canon';
+
+/**
+ * Exact released AGTree aliases supported by this adapter.
+ */
+export enum ReleasedVersion {
+    V5 = 'agtree-v5',
+    V4 = 'agtree-v4',
+}
+
+/**
+ * Exact package versions behind the released aliases.
+ */
+export const EXACT_RELEASED_VERSIONS: Record<ReleasedVersion, string> = {
+    [ReleasedVersion.V5]: '5.0.1',
+    [ReleasedVersion.V4]: '4.2.1',
+};
+
+/**
+ * Parser verdict captured before other released aspects.
+ */
+export enum ReleasedVerdict {
+    Accepted = 'accepted',
+    Rejected = 'rejected',
+}
+
+/**
+ * Released syntax mapped to a common vocabulary.
+ */
+export enum ReleasedSyntax {
+    Common = 'common',
+    Adg = 'adg',
+    Ubo = 'ubo',
+    Abp = 'abp',
+}
+
+/**
+ * Conversion outcome for one target dialect.
+ */
+export enum ReleasedConversionStatus {
+    Converted = 'converted',
+    Unchanged = 'unchanged',
+    Invalid = 'invalid',
+    Error = 'error',
+}
+
+/**
+ * Byte-exact conversion output for one target dialect.
+ */
+export interface ReleasedConversion {
+    /**
+     * Conversion status.
+     */
+    readonly status: ReleasedConversionStatus;
+
+    /**
+     * Generated forms in converter result order.
+     */
+    readonly forms: string[];
+
+    /**
+     * Number of generated forms.
+     */
+    readonly formCount: number;
+
+    /**
+     * Conversion or generation error.
+     */
+    readonly error?: string;
+}
+
+/**
+ * Conversion outputs grouped by target dialect.
+ */
+export interface ReleasedConversions {
+    /**
+     * AdGuard target output.
+     */
+    readonly adg: ReleasedConversion;
+
+    /**
+     * UBlock Origin target output.
+     */
+    readonly ubo: ReleasedConversion;
+}
+
+/**
+ * Released-only aspects attached to a canonical record.
+ */
+export interface ReleasedDetails {
+    /**
+     * Exact npm package version.
+     */
+    readonly version: string;
+
+    /**
+     * Parser verdict.
+     */
+    readonly verdict: ReleasedVerdict;
+
+    /**
+     * Released AST rule type.
+     */
+    readonly type: string | null;
+
+    /**
+     * Released syntax mapped to a common name.
+     */
+    readonly syntax: ReleasedSyntax | string | null;
+
+    /**
+     * Deterministically serialized normalized AST facts.
+     */
+    readonly facts: string | null;
+
+    /**
+     * Regenerated rule text.
+     */
+    readonly generated: string | null;
+
+    /**
+     * Byte-exact conversion output per target.
+     */
+    readonly conversions: ReleasedConversions;
+
+    /**
+     * Parser error.
+     */
+    readonly error?: string;
+
+    /**
+     * Generator error.
+     */
+    readonly generationError?: string;
+}
+
+/**
+ * Canonical record with released AST and conversion aspects.
+ */
+export interface ReleasedCanonicalRecord extends CanonicalRecord {
+    /**
+     * Released-only comparison aspects.
+     */
+    readonly released: ReleasedDetails;
+}
+
+/**
+ * Documentation for one intended released-AST normalization.
+ */
+export interface ReleasedNormalization {
+    /**
+     * Stable normalization identifier.
+     */
+    readonly id: string;
+
+    /**
+     * Difference erased by this normalization.
+     */
+    readonly description: string;
+
+    /**
+     * Changelog location that owns the user-visible change.
+     */
+    readonly changelog: string;
+}
+
+/**
+ * Intended AST differences erased before released facts are compared.
+ */
+export const RELEASED_NORMALIZATIONS: readonly ReleasedNormalization[] = [
+    {
+        id: 'raw-node-to-value',
+        description: 'Maps raw body nodes to the Value nodes used by released AST versions.',
+        changelog: 'CHANGELOG.md [Unreleased]: structural parser and Raw node vocabulary',
+    },
+    {
+        id: 'parameter-node-to-value',
+        description: 'Maps Parameter nodes to Value nodes and removes released outer argument quotes.',
+        changelog: 'CHANGELOG.md [Unreleased]: scriptlet parameter nodes and quote metadata',
+    },
+    {
+        id: 'drop-locations-and-raws',
+        description: 'Drops source locations, raw source caches, and generation-only source spelling fields.',
+        changelog: 'CHANGELOG.md [Unreleased]: source locations and lossless generation metadata',
+    },
+    {
+        id: 'syntax-as-separate-aspect',
+        description: 'Drops syntax from facts because the adapter compares it as its own aspect.',
+        changelog: 'CHANGELOG.md [Unreleased]: numeric SyntaxFlags bitmask',
+    },
+    {
+        id: 'drop-undefined-values',
+        description: 'Drops absent optional properties instead of treating them as AST facts.',
+        changelog: 'CHANGELOG.md [Unreleased]: optional AST node properties',
+    },
+    {
+        id: 'drop-false-remove',
+        description: 'Drops the released default remove flag when no removal action is present.',
+        changelog: 'CHANGELOG.md [Unreleased]: CSS removal action representation',
+    },
+    {
+        id: 'default-modifier-exception',
+        description: 'Supplies the false modifier negation default omitted by released AST versions.',
+        changelog: 'CHANGELOG.md [Unreleased]: explicit modifier negation flags',
+    },
+    {
+        id: 'trim-comment-text',
+        description: 'Trims released comment text after dropping separate marker spacing metadata.',
+        changelog: 'CHANGELOG.md [Unreleased]: lossless comment marker spacing',
+    },
+];
+
+type ReleasedLibrary = typeof AGTreeV5;
+
+/**
+ * Adapter for exact AGTree 5.0.1 and 4.2.1 releases.
+ */
+export class AgTreeReleasedAdapter implements CanonicalAdapter {
+    /**
+     * Static capabilities for canonical and released-only aspects.
+     */
+    public static readonly capabilities: AdapterCapabilities = {
+        ...AgTreeAstAdapter.capabilities,
+        aspects: [
+            AdapterAspect.Canonical,
+            AdapterAspect.Verdict,
+            AdapterAspect.Type,
+            AdapterAspect.Syntax,
+            AdapterAspect.Facts,
+            AdapterAspect.Text,
+            AdapterAspect.Conversion,
+        ],
+    };
+
+    /**
+     * Static capabilities for canonical and released-only aspects.
+     */
+    public readonly capabilities = AgTreeReleasedAdapter.capabilities;
+
+    /**
+     * Selected exact release alias.
+     */
+    public readonly version: ReleasedVersion;
+
+    /**
+     * Released module namespace.
+     */
+    private readonly library: ReleasedLibrary;
+
+    /**
+     * Creates an adapter for one exact release.
+     *
+     * @param version Released package alias.
+     */
+    constructor(version: ReleasedVersion) {
+        this.version = version;
+        this.library = version === ReleasedVersion.V5
+            ? AGTreeV5
+            : AGTreeV4 as unknown as ReleasedLibrary;
+    }
+
+    /**
+     * Converts lines with the selected released parser, generator, and converter.
+     *
+     * @param lines Input lines.
+     *
+     * @returns One canonical record with released aspects per input line.
+     */
+    public toCanonical(lines: readonly string[]): ReleasedCanonicalRecord[] {
+        return lines.map((line) => this.convertLine(line));
+    }
+
+    /**
+     * Captures all released aspects for one line.
+     *
+     * @param line Input line.
+     *
+     * @returns Canonical record with released aspects.
+     */
+    private convertLine(line: string): ReleasedCanonicalRecord {
+        let node: AnyRule;
+        try {
+            node = this.library.RuleParser.parse(line, {
+                ...this.library.defaultParserOptions,
+                isLocIncluded: true,
+                includeRaws: true,
+            }) as unknown as AnyRule;
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            return {
+                ...AgTreeCanon.toErrorRecord(error, CanonicalSentinel.NotExposed),
+                released: {
+                    version: EXACT_RELEASED_VERSIONS[this.version],
+                    verdict: ReleasedVerdict.Rejected,
+                    type: null,
+                    syntax: null,
+                    facts: null,
+                    generated: null,
+                    conversions: {
+                        adg: AgTreeReleasedAdapter.invalidConversion(),
+                        ubo: AgTreeReleasedAdapter.invalidConversion(),
+                    },
+                    error: message,
+                },
+            };
+        }
+
+        const canonical = AgTreeCanon.toRecord(node, line, {
+            generate: (value) => this.library.RuleGenerator.generate(
+                value as Parameters<ReleasedLibrary['RuleGenerator']['generate']>[0],
+            ),
+            parseDomains: (value) => this.parseDomains(value),
+        });
+        let generated: string | null = null;
+        let generationError: string | undefined;
+        try {
+            generated = this.library.RuleGenerator.generate(
+                node as unknown as Parameters<ReleasedLibrary['RuleGenerator']['generate']>[0],
+            );
+        } catch (error) {
+            generationError = error instanceof Error ? error.message : String(error);
+        }
+        return {
+            ...canonical,
+            released: {
+                version: EXACT_RELEASED_VERSIONS[this.version],
+                verdict: ReleasedVerdict.Accepted,
+                type: node.type,
+                syntax: AgTreeReleasedAdapter.syntaxName(node.syntax),
+                facts: AgTreeReleasedAdapter.facts(node),
+                generated,
+                conversions: {
+                    adg: this.convert(node, 'Adg'),
+                    ubo: this.convert(node, 'Ubo'),
+                },
+                generationError,
+            },
+        };
+    }
+
+    /**
+     * Parses a domain list with the selected released parser.
+     *
+     * @param value Raw domain list.
+     *
+     * @returns Domain items or a parser error.
+     */
+    private parseDomains(value: string): CanonicalDomain[] | string {
+        try {
+            return this.library.DomainListParser.parse(
+                value,
+                {
+                    ...this.library.defaultParserOptions,
+                    isLocIncluded: false,
+                    includeRaws: false,
+                },
+                0,
+                this.library.PIPE_MODIFIER_SEPARATOR,
+            ).children.map((domain) => [
+                domain.value,
+                domain.exception,
+            ]);
+        } catch (error) {
+            return error instanceof Error ? error.message : String(error);
+        }
+    }
+
+    /**
+     * Converts one AST and generates every result form.
+     *
+     * @param node Parsed AST.
+     * @param target Target dialect.
+     *
+     * @returns Byte-exact conversion output.
+     */
+    private convert(node: AnyRule, target: 'Adg' | 'Ubo'): ReleasedConversion {
+        try {
+            const converter = target === 'Adg'
+                ? this.library.RuleConverter.convertToAdg
+                : this.library.RuleConverter.convertToUbo;
+            const result = converter(
+                node as unknown as Parameters<ReleasedLibrary['RuleConverter']['convertToAdg']>[0],
+            );
+            const forms = result.result.map((form) => this.library.RuleGenerator.generate(form));
+            return {
+                status: result.isConverted
+                    ? ReleasedConversionStatus.Converted
+                    : ReleasedConversionStatus.Unchanged,
+                forms,
+                formCount: forms.length,
+            };
+        } catch (error) {
+            return {
+                status: ReleasedConversionStatus.Error,
+                forms: [],
+                formCount: 0,
+                error: error instanceof Error ? error.message : String(error),
+            };
+        }
+    }
+
+    /**
+     * Creates conversion output for a rejected input.
+     *
+     * @returns Invalid conversion output.
+     */
+    private static invalidConversion(): ReleasedConversion {
+        return {
+            status: ReleasedConversionStatus.Invalid,
+            forms: [],
+            formCount: 0,
+        };
+    }
+
+    /**
+     * Maps old string syntax and new bitmasks to common names.
+     *
+     * @param syntax Released syntax value.
+     *
+     * @returns Common syntax name.
+     */
+    private static syntaxName(syntax: unknown): ReleasedSyntax | string | null {
+        if (typeof syntax === 'string') {
+            return {
+                Common: ReleasedSyntax.Common,
+                AdGuard: ReleasedSyntax.Adg,
+                UblockOrigin: ReleasedSyntax.Ubo,
+                AdblockPlus: ReleasedSyntax.Abp,
+            }[syntax] ?? syntax;
+        }
+        if (typeof syntax === 'number') {
+            return {
+                7: ReleasedSyntax.Common,
+                1: ReleasedSyntax.Adg,
+                2: ReleasedSyntax.Ubo,
+                4: ReleasedSyntax.Abp,
+            }[syntax] ?? `mask${syntax}`;
+        }
+        return null;
+    }
+
+    /**
+     * Serializes normalized AST facts with stable object key order.
+     *
+     * @param node Parsed AST.
+     *
+     * @returns Stable normalized AST JSON.
+     */
+    private static facts(node: AnyRule): string {
+        return JSON.stringify(AgTreeReleasedAdapter.sort(AgTreeReleasedAdapter.normalize(node)));
+    }
+
+    /**
+     * Erases only the documented intended AST differences.
+     *
+     * @param value AST value.
+     * @param parentType Parent AST node type.
+     * @param key Property name in the parent.
+     *
+     * @returns Normalized value.
+     */
+    private static normalize(value: unknown, parentType?: string, key?: string): unknown {
+        if (value === null || typeof value !== 'object') {
+            return value;
+        }
+        if (Array.isArray(value)) {
+            return value.map((child) => AgTreeReleasedAdapter.normalize(child, parentType, key));
+        }
+        const source = value as Record<string, unknown>;
+        const output: Record<string, unknown> = {};
+        let { type } = source;
+        if (type === 'Raw' || type === 'Parameter') {
+            type = 'Value';
+        }
+        for (const [childKey, child] of Object.entries(source)) {
+            if (['start', 'end', 'kind', 'markerSpacing', 'quoteType', 'raws', 'syntax'].includes(childKey)) {
+                continue;
+            }
+            if (child === undefined || (childKey === 'remove' && child === false)) {
+                continue;
+            }
+            output[childKey] = AgTreeReleasedAdapter.normalize(child, String(source.type ?? ''), childKey);
+        }
+        if (type !== undefined) {
+            output.type = type;
+        }
+        if (source.type === 'Modifier' && output.exception === undefined) {
+            output.exception = false;
+        }
+        if (source.type === 'Value'
+            && parentType === 'ParameterList'
+            && typeof output.value === 'string') {
+            output.value = AgTreeReleasedAdapter.unquote(output.value);
+        }
+        if (source.type === 'Value'
+            && parentType === 'CommentRule'
+            && key === 'text'
+            && typeof output.value === 'string') {
+            output.value = output.value.trim();
+        }
+        return output;
+    }
+
+    /**
+     * Sorts object keys for deterministic normalized AST facts.
+     *
+     * @param value Normalized value.
+     *
+     * @returns Value with sorted object keys.
+     */
+    private static sort(value: unknown): unknown {
+        if (Array.isArray(value)) {
+            return value.map((child) => AgTreeReleasedAdapter.sort(child));
+        }
+        if (value && typeof value === 'object') {
+            const source = value as Record<string, unknown>;
+            return Object.fromEntries(Object.keys(source).sort().map((key) => [
+                key,
+                AgTreeReleasedAdapter.sort(source[key]),
+            ]));
+        }
+        return value;
+    }
+
+    /**
+     * Removes one pair of outer quotes from released parameter values.
+     *
+     * @param value Parameter value.
+     *
+     * @returns Unquoted value.
+     */
+    private static unquote(value: string): string {
+        if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value[value.length - 1] === value[0]) {
+            return value.slice(1, -1);
+        }
+        return value;
+    }
+}
