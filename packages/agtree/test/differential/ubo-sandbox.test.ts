@@ -276,7 +276,12 @@ describe('uBO sandbox runner', () => {
 
         const result = await UboSandboxRunner.run({ lock, cacheRoot, suite: UboSuite.Small });
 
+        expect(result.status, result.error).toBe(OperationStatus.Passed);
+        expect(result.records.length).toBeGreaterThan(0);
         expect(result.records.some((record) => record.type === 42)).toBe(false);
+        expect(result.records.some((record) => (
+            record.text === '||root.example.com^' && record.type === 1
+        ))).toBe(true);
     });
 
     itOnDarwin('kills a child that exceeds the per-line output limit', async () => {
