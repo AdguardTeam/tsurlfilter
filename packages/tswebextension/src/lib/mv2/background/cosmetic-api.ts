@@ -1479,8 +1479,9 @@ export class CosmeticApi extends CosmeticApiCommon {
      *
      * Such a frame has no document state to record the applied rules on, so it
      * has no frame queue either: the operations of the tab and frame are queued
-     * here. A repeated call is a no-op in the page, because the payload returns
-     * early when the retained instance has the same rules.
+     * here. A repeated call is a no-op in the page only when the retained
+     * instance belongs to the current document and has the same rules, because
+     * the payload returns early for that case.
      *
      * Every call, retries included, runs inside one owned operation, so a retry
      * can never overtake a newer payload. A marked reapply supersedes the

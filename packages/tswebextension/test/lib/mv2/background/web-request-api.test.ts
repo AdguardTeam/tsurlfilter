@@ -165,6 +165,7 @@ describe('web request api', () => {
 
                 expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(1, 5, {
                     documentId: 'frame-document-id',
+                    extCssAwaitingCommit: true,
                 });
             } finally {
                 isFirefoxSpy.mockRestore();
@@ -228,6 +229,115 @@ describe('web request api', () => {
 
                 expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(1, 5, {
                     documentId: 'frame-document-id',
+                    extCssAppliedData: undefined,
+                    extCssHitsMarkersApplied: false,
+                    extCssInstanceMayExist: false,
+                    extCssAwaitingCommit: false,
+                    extCssDocumentVersion: 3,
+                });
+            } finally {
+                isFirefoxSpy.mockRestore();
+                vi.mocked(tabsApi.getFrameContext).mockReset();
+                vi.mocked(tabsApi.updateFrameContext).mockClear();
+            }
+        });
+
+        it('commits a Firefox subframe when the documentId changes without the waiting flag', () => {
+            const isFirefoxSpy = vi.spyOn(browserDetectorMV2, 'isFirefox').mockReturnValue(true);
+            vi.mocked(tabsApi.updateFrameContext).mockClear();
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+                documentId: 'old-document-id',
+                extCssAppliedData: ['rule'],
+                extCssHitsMarkersApplied: true,
+                extCssInstanceMayExist: true,
+                extCssAwaitingCommit: false,
+                extCssDocumentVersion: 4,
+            } as ReturnType<typeof tabsApi.getFrameContext>);
+
+            try {
+                const mockDetails = {
+                    tabId: 1,
+                    frameId: 5,
+                    url: 'https://example.com/frame',
+                    timeStamp: Date.now(),
+                    documentId: 'new-document-id',
+                } as WebNavigation.OnDOMContentLoadedDetailsType;
+
+                // @ts-ignore - accessing private method for testing
+                WebRequestApi.onDomContentLoaded(mockDetails);
+
+                expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(1, 5, {
+                    documentId: 'new-document-id',
+                    extCssAppliedData: undefined,
+                    extCssHitsMarkersApplied: false,
+                    extCssInstanceMayExist: false,
+                    extCssAwaitingCommit: false,
+                    extCssDocumentVersion: 5,
+                });
+            } finally {
+                isFirefoxSpy.mockRestore();
+                vi.mocked(tabsApi.getFrameContext).mockReset();
+                vi.mocked(tabsApi.updateFrameContext).mockClear();
+            }
+        });
+
+        it('commits a repeated Firefox subframe navigation to the same URL after skipped request events', () => {
+            const isFirefoxSpy = vi.spyOn(browserDetectorMV2, 'isFirefox').mockReturnValue(true);
+            vi.mocked(tabsApi.updateFrameContext).mockClear();
+
+            const oldContext = {
+                url: 'https://example.com/frame',
+                documentId: '1-5',
+                extCssAppliedData: ['rule'],
+                extCssHitsMarkersApplied: true,
+                extCssInstanceMayExist: true,
+                extCssAwaitingCommit: false,
+                extCssDocumentVersion: 2,
+            } as NonNullable<ReturnType<typeof tabsApi.getFrameContext>>;
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(oldContext);
+
+            try {
+                const committedDetails: WebNavigation.OnCommittedDetailsType = {
+                    tabId: 1,
+                    frameId: 5,
+                    url: oldContext.url,
+                    transitionType: 'link',
+                    transitionQualifiers: [],
+                    timeStamp: Date.now(),
+                    documentId: '1-5',
+                };
+
+                // The same-URL reload skipped onBeforeNavigate and
+                // onBeforeRequest, so the old context with its applied data
+                // survives until onCommitted marks it as awaiting the commit.
+                // @ts-ignore - accessing private method for testing
+                WebRequestApi.onCommitted(committedDetails);
+
+                expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(1, 5, {
+                    documentId: '1-5',
+                    extCssAwaitingCommit: true,
+                });
+                expect(oldContext.extCssAppliedData).toEqual(['rule']);
+
+                vi.mocked(tabsApi.updateFrameContext).mockClear();
+                vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+                    ...oldContext,
+                    extCssAwaitingCommit: true,
+                });
+
+                // Firefox below 153 generates the same documentId for both
+                // events, so the waiting flag is the only commit signal here.
+                // @ts-ignore - accessing private method for testing
+                WebRequestApi.onDomContentLoaded({
+                    tabId: 1,
+                    frameId: 5,
+                    url: oldContext.url,
+                    timeStamp: Date.now(),
+                    documentId: '1-5',
+                } as WebNavigation.OnDOMContentLoadedDetailsType);
+
+                expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(1, 5, {
+                    documentId: '1-5',
                     extCssAppliedData: undefined,
                     extCssHitsMarkersApplied: false,
                     extCssInstanceMayExist: false,

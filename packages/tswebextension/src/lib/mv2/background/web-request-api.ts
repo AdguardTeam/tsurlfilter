@@ -792,14 +792,12 @@ export class WebRequestApi {
 
         const isFirefox = browserDetectorMV2.isFirefox();
 
-        if (isFirefox
+        if (WebRequestApi.isFirefoxSubframe(frameId)
             && requestType === RequestType.SubDocument
-            && frameId !== MAIN_FRAME_ID
         ) {
-            const statusCode = details.statusCode ?? context.statusCode;
+            const { statusCode } = details;
             const responseContentType = context.contentTypeHeader?.toLowerCase() ?? '';
-            const isHtmlDocumentResponse = typeof statusCode === 'number'
-                && statusCode >= 200
+            const isHtmlDocumentResponse = statusCode >= 200
                 && statusCode < 300
                 && statusCode !== 204
                 && statusCode !== 205
@@ -810,7 +808,7 @@ export class WebRequestApi {
             if (isHtmlDocumentResponse && frameContext?.url === requestUrl) {
                 // The HTML subdocument response is complete, so the frame
                 // displays the committed document even though Firefox has not
-                // delivered its onCommitted event for it. Commit the
+                // delivered a usable onCommitted event for it. Commit the
                 // ExtendedCSS state before the cosmetic injection below.
                 WebRequestApi.commitExtendedCssDocument(tabId, frameId, details.documentId);
             }
@@ -995,13 +993,17 @@ export class WebRequestApi {
         if (WebRequestApi.isFirefoxSubframe(frameId)) {
             // Firefox fires onCommitted for subframes before their requested
             // document is committed, and a redirect replaces the frame context
-            // without a later onCommitted. Keep the ExtendedCSS waiting state
-            // until onDOMContentLoaded, where the displayed document commits.
+            // without a later onCommitted. The displayed document commits for
+            // ExtendedCSS in onCompleted for a 2xx HTML/XHTML subdocument
+            // response, and in onDOMContentLoaded for about:blank/srcdoc frames
+            // or as a fallback when no completed response committed it. Keep
+            // the ExtendedCSS waiting state until then.
             tabsApi.updateFrameContext(
                 tabId,
                 frameId,
                 {
                     documentId: documentId || TabsApi.generateId(tabId, frameId),
+                    extCssAwaitingCommit: true,
                 },
             );
         } else {
@@ -1012,12 +1014,13 @@ export class WebRequestApi {
         canvasInjection.inject(tabId, frameId, details.url);
         WebRequestApi.injectCosmetic(details);
 
-        // A commit starts a new document even when `onBeforeNavigate` was
-        // skipped: `shouldSkipRecalculation()` ignores a same-URL reload
-        // within its threshold, and some browsers do not fire the event at
-        // all (see the Edge Split Screen issue above). Clear the previous
-        // document's injection state, including the failed-injection mark,
-        // before the injection for the committed document.
+        // A commit starts a new document for `$removeparam` as well, even when
+        // `onBeforeNavigate` was skipped: `shouldSkipRecalculation()` ignores
+        // a same-URL reload within its threshold, and some browsers do not
+        // fire the event at all (see the Edge Split Screen issue above). Clear
+        // the previous document's `$removeparam` injection state, including
+        // the failed-injection mark, before the injection for the committed
+        // document.
         if (frameId === MAIN_FRAME_ID) {
             removeParamInjectionService.invalidateTab(tabId);
         }
@@ -1067,12 +1070,18 @@ export class WebRequestApi {
             documentId,
         } = details;
 
+        const frameContext = tabsApi.getFrameContext(tabId, frameId);
+        const hasChangedDocumentId = Boolean(documentId)
+            && Boolean(frameContext?.documentId)
+            && documentId !== frameContext?.documentId;
+
         if (WebRequestApi.isFirefoxSubframe(frameId)
-            && tabsApi.getFrameContext(tabId, frameId)?.extCssAwaitingCommit
+            && (frameContext?.extCssAwaitingCommit || hasChangedDocumentId)
         ) {
-            // For Firefox subframes the displayed document commits here when
-            // no completed request committed it earlier (about:blank, srcdoc),
-            // so the ExtendedCSS state is reset before the injection below.
+            // For Firefox subframes the displayed document commits here for
+            // about:blank/srcdoc frames and as a fallback when onCompleted did
+            // not commit it, so the ExtendedCSS state is reset before the
+            // injection below.
             WebRequestApi.commitExtendedCssDocument(tabId, frameId, documentId);
         } else {
             // This is necessary mainly to update documentId
@@ -1094,8 +1103,10 @@ export class WebRequestApi {
      * Firefox fires `webNavigation.onCommitted` for subframes before their
      * requested document is committed: the frame still shows the initial
      * `about:blank` document, and a redirect replaces the frame context without
-     * a later `onCommitted`. Such documents commit for ExtendedCSS on
-     * `onDOMContentLoaded` instead.
+     * a later `onCommitted`. The displayed document commits for ExtendedCSS in
+     * `onCompleted` for a 2xx HTML/XHTML subdocument response, and in
+     * `onDOMContentLoaded` for `about:blank` / `about:srcdoc` frames or as a
+     * fallback when no completed response committed it.
      *
      * @param frameId Frame id.
      *
@@ -1114,6 +1125,15 @@ export class WebRequestApi {
      * context may have created, nor an injection started for it may describe
      * the new one. The commit also ends the wait of a replaced context: this
      * document is displayed now, and the injection belongs to it.
+     *
+     * Main frames and non-Firefox subframes commit in `onCommitted`. Firefox
+     * subframes commit in `onCompleted` for a 2xx HTML/XHTML subdocument
+     * response, and in `onDOMContentLoaded` for `about:blank` / `about:srcdoc`
+     * frames or as a fallback when a navigation bypassed the request and
+     * navigation handlers, for example a same-URL reload skipped by
+     * `shouldSkipRecalculation()`. Some browsers do not fire `onBeforeNavigate`
+     * at all (see the Edge Split Screen issue above), so the commit cannot
+     * depend on that event.
      *
      * @param tabId Tab id.
      * @param frameId Frame id.

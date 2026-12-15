@@ -23,7 +23,8 @@ import { type ExtCssApplySuccess, type ExtCssInjectionResult, type ExtCssProtoco
  * is pinned by the `String(extCssInjectedApply)` unit tests.
  *
  * A call whose rule strings match the ones the retained instance was built
- * from is a no-op: the instance is neither disposed nor rebuilt, so repeated
+ * from is a no-op only when the retained instance belongs to the current
+ * document: the instance is neither disposed nor rebuilt, so repeated
  * injections for the same document keep the engine state and the inline
  * styles the page applied in the meantime.
  *
@@ -51,8 +52,9 @@ import { type ExtCssApplySuccess, type ExtCssInjectionResult, type ExtCssProtoco
  * failures lets the background tell a completed apply from an in-page
  * exception, which Chromium also reports as a `null` result.
  *
- * @throws The error that made the new apply fail, after the previous rule
- * strings have been re-applied so the page stays protected.
+ * @throws The error that made the new apply fail. When the retained instance
+ * belongs to the current document, its rule strings are re-applied so the page
+ * stays protected; nothing is restored for an instance of another document.
  */
 export const extCssInjectedApply = (
     cssRules: string[],
@@ -98,14 +100,15 @@ export const extCssInjectedApply = (
     const previousRules = isPreviousSameDocument ? previous?.cssRules : undefined;
 
     // Re-applying the rule strings the retained instance was built from is a
-    // no-op: dispose() + apply() would rebuild an identical instance, revert
-    // the inline styles the page changed since the previous apply, and re-walk
-    // the DOM for nothing. The background records an applied rule set and
-    // skips it, but a frame with no context has no state to record, and the
-    // content script can ask for its data again, so the payload still guards
-    // itself. The rules encode the hits flag (markers are added when
-    // statistics are collected), so an unchanged rule set also means an
-    // unchanged callback registration.
+    // no-op only when that instance belongs to the current document:
+    // dispose() + apply() would rebuild an identical instance, revert the
+    // inline styles the page changed since the previous apply, and re-walk the
+    // DOM for nothing. The background records an applied rule set and skips
+    // it, but a frame with no context has no state to record, and the content
+    // script can ask for its data again, so the payload still guards itself.
+    // The rules encode the hits flag (markers are added when statistics are
+    // collected), so an unchanged rule set also means an unchanged callback
+    // registration.
     //
     // The check runs before the engine is read, so a repeated call
     // stays a pure no-op and never touches the engine state.
@@ -373,8 +376,9 @@ export const extCssInjectedApply = (
  * and disposes the previously retained ExtendedCss instance (if any):
  * disconnects its MutationObserver and reverts its styles, so stale observers
  * and styles do not leak. The disposal is unconditional — a caller cannot tell
- * whether the document still holds an instance — and is a no-op when it does
- * not.
+ * whether the document still holds an instance — and is a no-op for the
+ * current document when it does not hold one. An instance retained for another
+ * document is dropped without disposal.
  *
  * Like {@link extCssInjectedApply}, it MUST NOT reference any outer-scope
  * identifier; the instance key arrives via the `protocol` argument.
