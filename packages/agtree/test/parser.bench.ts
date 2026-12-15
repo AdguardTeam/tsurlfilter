@@ -2,6 +2,18 @@ import * as AGTreeV4 from 'agtree-v4';
 import * as AGTreeV5 from 'agtree-v5';
 import { test } from 'vitest';
 
+import { InterleavedBenchmark } from '../scripts/perf/interleave';
+import { PerformanceStatistic } from '../scripts/perf/method';
+
+declare module 'vitest' {
+    interface TaskMeta {
+        /**
+         * Runtime and method metadata for benchmark reporters.
+         */
+        env?: Record<string, unknown>;
+    }
+}
+
 // Import the current implementation from the built package through its
 // `exports` map. Vite would otherwise serve `src/` module-by-module while the
 // references run as published bundles. Build the package before running this
@@ -57,25 +69,58 @@ const V5_PARSE_OPTIONS = {
 // so the engine can't eliminate the closure, and we guard it after the run.
 let resultSink = 0;
 
-test('AGTree parse: current vs v4 and v5', async ({ bench }) => {
+test('AGTree parse: current vs v4 and v5', async ({ bench, task }) => {
+    Object.assign(task.meta, {
+        env: {
+            runtime: typeof process === 'undefined' ? navigator.userAgent : `Node ${process.version}`,
+            method: {
+                statistic: PerformanceStatistic.ChunkMinimum,
+                rounds: 25,
+                warmupPasses: 8,
+                warmupMs: 300,
+                chunkTargetMs: 0.4,
+            },
+        },
+    });
     const parser = new RuleParserPipeline();
-    await bench.compare(
-        bench('current parse', () => {
-            for (const rule of RULES) {
-                resultSink += parser.parse(rule, CURRENT_PARSE_OPTIONS) ? 1 : 0;
-            }
-        }),
-        bench('v4 parse', () => {
-            for (const rule of RULES) {
-                resultSink += AGTreeV4.RuleParser.parse(rule, V4_PARSE_OPTIONS) ? 1 : 0;
-            }
-        }),
-        bench('v5 parse', () => {
-            for (const rule of RULES) {
-                resultSink += AGTreeV5.RuleParser.parse(rule, V5_PARSE_OPTIONS) ? 1 : 0;
-            }
-        }),
-    );
+    await InterleavedBenchmark.compare(bench, {
+        'current parse': {
+            size: RULES.length,
+            run: (from, to) => {
+                let sink = 0;
+                for (let index = from; index < to; index += 1) {
+                    const value = parser.parse(RULES[index], CURRENT_PARSE_OPTIONS) ? 1 : 0;
+                    resultSink += value;
+                    sink += value;
+                }
+                return sink;
+            },
+        },
+        'v4 parse': {
+            size: RULES.length,
+            run: (from, to) => {
+                let sink = 0;
+                for (let index = from; index < to; index += 1) {
+                    const value = AGTreeV4.RuleParser.parse(RULES[index], V4_PARSE_OPTIONS) ? 1 : 0;
+                    resultSink += value;
+                    sink += value;
+                }
+                return sink;
+            },
+        },
+        'v5 parse': {
+            size: RULES.length,
+            run: (from, to) => {
+                let sink = 0;
+                for (let index = from; index < to; index += 1) {
+                    const value = AGTreeV5.RuleParser.parse(RULES[index], V5_PARSE_OPTIONS) ? 1 : 0;
+                    resultSink += value;
+                    sink += value;
+                }
+                return sink;
+            },
+        },
+    });
 
     if (resultSink === 0) {
         throw new Error('benchmark produced no observable results');
