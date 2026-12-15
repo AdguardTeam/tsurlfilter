@@ -67,8 +67,8 @@ packages/agtree/
 - `pnpm build` — full build: clean, build metadata, build compatibility tables
   wiki, bundle via Rollup, emit types
 - `pnpm test` — run all Vitest projects offline (no cache)
-- `pnpm test:unit` — run `test/unit` and `test/api`
-- `pnpm test:integration` — run compliance, equivalence, converter and validator tests
+- `pnpm test:unit` — run unit-level test directories and `buffer-growth.test.ts`
+- `pnpm test:integration` — run compliance, converter, validator, golden and resource tests
 - `pnpm test:e2e` — run end-to-end parser tests
 - `pnpm test:regression` — run cases marked `known`, `refs` or `origin`
 - `pnpm test:coverage` — run the default project with Istanbul coverage
@@ -89,9 +89,11 @@ You MUST follow the following rules for EVERY task that you perform:
 - You MUST run `pnpm test` to verify your changes do not break existing
   functionality.
 
-- You MUST run `pnpm check:changelog-diff` on every PR that changes cases.
-  Added cases are exempt. Existing expectation changes need a `CHANGELOG.md`
-  diff. The default base is `origin/release-wip/agtree-v6`.
+- Run `pnpm check:changelog-diff` when a PR changes existing case
+  expectations. Added cases are exempt. Existing expectation changes need a
+  `CHANGELOG.md` diff. The default base is `origin/release-wip/agtree-v6`.
+  Nothing in CI runs this guard, so it is a local check against the working
+  tree rather than an enforced gate.
 
 - For user-visible changes, update `CHANGELOG.md` in the `Unreleased` section.
   Add entries to the appropriate subsection (`Added`, `Changed`, or `Fixed`);
@@ -161,8 +163,8 @@ You MUST follow the following rules for EVERY task that you perform:
    counter in Stage A.
 
 4. **Behavior cases** live under `test/cases/` and use `defineCases`.
-   Compliance runners live under `test/compliance/`. Only
-   `test/helpers/parse.ts` and `test/helpers/ranges.ts` know the parser API.
+   Compliance runners live under `test/compliance/`. Within that code, only
+   `test/helpers/parse.ts` and `test/helpers/ranges.ts` touch the parser API.
    Read [test/README.md](test/README.md) before changing the case format.
 
 5. **Test placement** keeps internal buffer assertions in

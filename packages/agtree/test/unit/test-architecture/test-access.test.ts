@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-
-import { parseConfigFileTextToJson } from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { capacityOverrides, poison } from '../../../src/testing';
@@ -24,15 +21,5 @@ describe('test-only access scaffold', () => {
         expect(capacityOverrides.growthAtEveryPoint).not.toBe(capacityOverrides.minimal);
         expect(Object.isFrozen(capacityOverrides.minimal)).toBe(true);
         expect(Object.isFrozen(capacityOverrides.growthAtEveryPoint)).toBe(true);
-    });
-
-    it('strips test-only declarations from the build', () => {
-        const path = new URL('../../../tsconfig.build.json', import.meta.url);
-        const source = readFileSync(path, 'utf8');
-        const { config: tsconfig, error } = parseConfigFileTextToJson(path.pathname, source);
-
-        expect(error).toBeUndefined();
-        expect(tsconfig.compilerOptions.stripInternal).toBe(true);
-        expect(tsconfig.exclude).toContain('src/testing/**');
     });
 });

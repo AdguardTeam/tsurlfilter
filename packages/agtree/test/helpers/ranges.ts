@@ -6,6 +6,8 @@ import {
     RuleCategory,
 } from '../../src/nodes';
 
+import { getRange } from './node-utils';
+
 /**
  * A range in the original source.
  */
@@ -29,6 +31,9 @@ export interface SourceRange {
 /**
  * Finds a one-based substring occurrence. Negative values count from the end.
  *
+ * Delegates to {@link getRange} so that the same helper resolves occurrences
+ * everywhere, including overlapping ones such as `##` in `###`.
+ *
  * @param input Source text.
  * @param substring Text to find.
  * @param occurrence Non-zero occurrence index.
@@ -36,24 +41,10 @@ export interface SourceRange {
  * @returns The UTF-16 start offset.
  */
 export function findOccurrence(input: string, substring: string, occurrence: number): number {
-    if (!Number.isInteger(occurrence) || occurrence === 0) {
-        throw new Error('Occurrence must be a non-zero integer');
+    if (!Number.isInteger(occurrence)) {
+        throw new Error('Occurrence must be an integer');
     }
-    const offsets: number[] = [];
-    let from = 0;
-    while (from <= input.length - substring.length) {
-        const index = input.indexOf(substring, from);
-        if (index < 0) {
-            break;
-        }
-        offsets.push(index);
-        from = index + substring.length;
-    }
-    const index = occurrence > 0 ? occurrence - 1 : offsets.length + occurrence;
-    if (index < 0 || index >= offsets.length) {
-        throw new Error(`Substring ${JSON.stringify(substring)} occurrence ${occurrence} not found`);
-    }
-    return offsets[index];
+    return getRange(input, substring, occurrence).start;
 }
 
 /**

@@ -69,8 +69,8 @@ offline. The default project contains no timing assertions.
 | Command | Purpose |
 | --- | --- |
 | `pnpm test` | Run all Vitest projects. |
-| `pnpm test:unit` | Run `test/unit` and `test/api`. |
-| `pnpm test:integration` | Run compliance, equivalence, converter, and validator tests. |
+| `pnpm test:unit` | Run unit-level test directories and `buffer-growth.test.ts`. |
+| `pnpm test:integration` | Run compliance, converter, validator, golden and resource tests. |
 | `pnpm test:e2e` | Run end-to-end parser tests. |
 | `pnpm test:regression` | Run cases marked `known`, `refs`, or `origin`. |
 | `pnpm test:coverage` | Run the default project with Istanbul coverage. |
@@ -84,7 +84,7 @@ steps.
 
 ### Check Case Expectation Changes
 
-Run the guard on every PR that changes cases:
+Run the guard locally when a change alters existing case expectations:
 
 ```bash
 pnpm check:changelog-diff
@@ -92,7 +92,8 @@ pnpm check:changelog-diff
 
 The default base is `origin/release-wip/agtree-v6`. Use `--base <ref>` to
 select another base. `GITHUB_BASE_REF` also selects the base when `--base` is
-absent. The guard needs git history and is not part of `pnpm test`.
+absent. The guard needs git history, compares against the working tree, and is
+not part of `pnpm test`. CI does not run it.
 
 Added cases are exempt. An existing expectation change needs a diff in
 `packages/agtree/CHANGELOG.md`. Internal test architecture changes need no

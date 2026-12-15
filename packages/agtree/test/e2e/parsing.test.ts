@@ -9,11 +9,10 @@ import {
 } from '../helpers/parse';
 
 describe('end-to-end parsing', () => {
-    it.fails('[AG-63806] list generation is byte-equal with raws — remove `known` if this passes', () => {
-        const source = '! comment\r\n||example.com^\r\n';
-        const list = parseList(source, { raws: true, locations: true });
+    it('generates a filter list from parsed rules', () => {
+        const source = '! comment\n||example.com^';
+        const list = parseList(source, { locations: true });
 
-        expect(list.children.every((rule) => 'raws' in rule)).toBe(true);
         expect(generateList(list)).toBe(source);
     });
 

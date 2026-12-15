@@ -1,8 +1,7 @@
 import { CssAtRulePipeline } from '../../src/ast-builder/cosmetic/atrule';
 import { CssRuleAstBuilder } from '../../src/ast-builder/cosmetic/rule';
 import type { ParseOptions } from '../../src/ast-builder/options';
-import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
-import type { StructuralParseResult } from '../../src/ast-builder/rule-parser';
+import { RuleParserPipeline, type StructuralParseResult } from '../../src/ast-builder/rule-parser';
 import {
     parseAppList,
     parseDomainList,
@@ -10,12 +9,16 @@ import {
     parseModifier,
     parseStealthOptionList,
 } from '../../src/ast-utils/parsing';
-import type { FilterListParseOptions } from '../../src/filter-list';
-import { FilterListPipeline, FilterListScanner } from '../../src/filter-list';
+import { type FilterListParseOptions, FilterListPipeline, FilterListScanner } from '../../src/filter-list';
 import { FilterListGenerator } from '../../src/generator/filterlist-generator';
 import { RuleGenerator } from '../../src/generator/rule-generator';
-import type { AnyRule, FilterList } from '../../src/nodes';
-import { CosmeticRuleType, NetworkRuleType, RuleCategory } from '../../src/nodes';
+import {
+    type AnyRule,
+    CosmeticRuleType,
+    type FilterList,
+    NetworkRuleType,
+    RuleCategory,
+} from '../../src/nodes';
 import { CosmeticRuleDataReader, NetworkRuleDataReader, RuleKind } from '../../src/parser';
 import { createParserContext, initParserContext, type ParserContext } from '../../src/parser/context';
 import { CssRuleParser } from '../../src/parser/css/rule';

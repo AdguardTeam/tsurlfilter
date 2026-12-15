@@ -15,7 +15,7 @@ and work offline.
 | `compliance/` | Six runners over the shared cases. |
 | `golden/` | Literal full-AST and fact fixtures. |
 | `unit/` | Unit tests and architecture self-tests. |
-| `api/` | Public API, type, misuse, and error tests. |
+| `api/` | Planned public API, type, misuse, and error tests. |
 | `converter/` | Conversion tests. |
 | `validator/` | Validation tests. |
 | `compatibility-tables/` | Compatibility-data tests. |
@@ -83,8 +83,8 @@ Fields have these rules:
 - `dialects` contains only configurations with different expectations. Other
   configurations inherit the base expectation.
 - `known` contains the Jira key of the fixing issue. It is allowed on a case or
-  a dialect override. A passing known test fails and prints `remove \`known\``
-  in its title.
+  a dialect override. A passing known test fails and its title asks to remove
+  the `known` marker.
 - `options` uses the planned test vocabulary. Helpers map it to current APIs.
 - `refs` contains related Jira keys. `origin` records regression provenance.
 
@@ -101,7 +101,7 @@ is unchanged.
 
 ## Compliance runners
 
-Every case runs under seven configurations:
+The parsing runners run every case under seven configurations:
 
 - `default`
 - `adguard`
@@ -117,7 +117,7 @@ Every case runs under seven configurations:
 | `cursor.test.ts` | Facts or errors through the structural-reader adapter. |
 | `list.test.ts` | A rule alone and between two list items. |
 | `roundtrip.test.ts` | Exact input or explicit whitespace output, or skipped generation. |
-| `dialects.test.ts` | Dialect-specific expectations. |
+| `dialects.test.ts` | Declared overrides differ from the default; unlisted configurations inherit it. |
 | `locations.test.ts` | Root ranges, fact ranges, and unlocated equivalence. |
 
 The current API cannot disable AdGuard. The `ubo` and `ubo+abp` adapters keep
@@ -125,10 +125,11 @@ AdGuard enabled. They disable only the available uBO or ABP options. Target
 differences must use a known failure tied to `AG-63806`.
 
 Titles use `[id] <configuration> <JSON input>`. Regression titles also contain
-`[regression]`. A known title contains `remove \`known\` if this passes`.
+`[regression]`. A known title asks to remove the `known` marker.
 
-Only `helpers/parse.ts` and `helpers/ranges.ts` know the parser API. Other
-helpers and runners use those two modules.
+Within the case and compliance code, only `helpers/parse.ts` and
+`helpers/ranges.ts` touch the parser API. The other case helpers and all
+runners go through those two modules.
 
 ## Matchers and diagnostics
 
@@ -181,13 +182,25 @@ at the root until their owners add tests.
 | Command | Purpose |
 | --- | --- |
 | `pnpm test` | Run all projects. |
-| `pnpm test:unit` | Run `test/unit` and `test/api`. |
-| `pnpm test:integration` | Run compliance, equivalence, converter, and validator tests. |
+| `pnpm test:unit` | Run unit-level test directories. |
+| `pnpm test:integration` | Run contract-level test directories. |
 | `pnpm test:e2e` | Run `test/e2e`. |
-| `pnpm test:regression` | Select `[regression]` titles and future fuzz regressions. |
+| `pnpm test:regression` | Select `[regression]` titles in `test/compliance`. |
 | `pnpm test:coverage` | Run `default` with Istanbul coverage. |
 | `pnpm test:smoke` | Check package imports, exports, types, and test-code stripping. |
 | `pnpm check:changelog-diff` | Check existing expectation changes against the PR base. |
+
+`pnpm test:unit` runs `test/unit`, `test/ast-builder`, `test/ast-utils`,
+`test/css`, `test/tokenizer`, `test/utils`, `test/errors`, `test/helpers`, and
+`test/buffer-growth.test.ts`.
+
+`pnpm test:integration` runs `test/compliance`, `test/converter`,
+`test/validator`, `test/compatibility-tables`, `test/generator`,
+`test/walker`, `test/golden`, `test/parser`, `test/filter-list`,
+`test/memory`, and `test/resources`.
+
+The unit, integration and e2e commands together cover every test directory, so
+they add up to `pnpm test`.
 
 Coverage includes `src/**/*.ts`. It excludes declarations and `src/testing/**`.
 Reporters are `text-summary`, `json-summary`, `json`, and `html`.
@@ -199,7 +212,7 @@ Docker stage.
 
 ## Changelog guard
 
-Run the guard locally on every case PR:
+Run the guard locally on a case PR when existing expectations change:
 
 ```bash
 pnpm check:changelog-diff
@@ -213,7 +226,9 @@ pnpm check:changelog-diff -- --base <ref>
 ```
 
 `GITHUB_BASE_REF` supplies the base when `--base` is absent. The command needs
-git history. It is a PR-only command and does not run in the Docker test stage.
+git history and compares the merge base with the working tree, so uncommitted
+edits are checked too. It is a local, PR-only command; nothing in CI runs it
+and it does not run in the Docker test stage.
 
 Added cases are exempt. Removed cases and changed existing expectations need
 a `packages/agtree/CHANGELOG.md` diff. Metadata-only changes to `known`,
@@ -253,10 +268,8 @@ Poisoning, re-entrancy, and retention tests run on `src` only.
 
 ## Initial end-to-end scenarios
 
-`e2e/parsing.test.ts` covers a scanner compile loop and fresh one-shot parsing
-from its callback. The list raw-source scenario expects byte-equal generation
-with `raws`. It remains a known failure tied to `AG-63806` because current
-`includeRaws` does not preserve this data.
+`e2e/parsing.test.ts` covers list generation from parsed rules, a scanner
+compile loop, and fresh one-shot parsing from a scanner callback.
 
 ## Triage
 

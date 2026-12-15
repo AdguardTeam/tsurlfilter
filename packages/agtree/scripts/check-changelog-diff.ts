@@ -1,10 +1,16 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import ts from 'typescript';
 
 type Literal = string | number | boolean | null | Literal[] | { [key: string]: Literal };
+
+/**
+ * Case file source with no cases, used for added or removed case files.
+ */
+const EMPTY_CASE_SOURCE = 'const cases = [] satisfies Case[];';
 
 /**
  * Case data extracted from a literal case file.
@@ -170,10 +176,33 @@ function parseCases(source: string): ParsedCase[] {
 }
 
 /**
+ * Serializes literal data with sorted object keys.
+ *
+ * Case files are compared as data, so reordering the fields of an existing
+ * case must not look like a changed expectation.
+ *
+ * @param value Literal data to serialize.
+ *
+ * @returns Canonical serialization.
+ */
+function stableStringify(value: Literal): string {
+    if (Array.isArray(value)) {
+        return `[${value.map(stableStringify).join(',')}]`;
+    }
+    if (value && typeof value === 'object') {
+        const entries = Object.keys(value)
+            .sort()
+            .map((key) => `${JSON.stringify(key)}:${stableStringify((value as { [key: string]: Literal })[key])}`);
+        return `{${entries.join(',')}}`;
+    }
+    return JSON.stringify(value);
+}
+
+/**
  * Compares existing case expectations across file boundaries. Added cases are exempt.
  *
  * @param baseCases Cases at the merge base.
- * @param currentCases Cases at HEAD.
+ * @param currentCases Cases in the working tree.
  *
  * @returns Changed or removed case ids.
  */
@@ -182,7 +211,7 @@ function compareParsedCases(baseCases: readonly ParsedCase[], currentCases: read
     const changed: string[] = [];
     for (const baseCase of baseCases) {
         const currentCase = current.get(baseCase.id);
-        if (!currentCase || JSON.stringify(baseCase.expectation) !== JSON.stringify(currentCase.expectation)) {
+        if (!currentCase || stableStringify(baseCase.expectation) !== stableStringify(currentCase.expectation)) {
             changed.push(baseCase.id);
         }
     }
@@ -193,7 +222,7 @@ function compareParsedCases(baseCases: readonly ParsedCase[], currentCases: read
  * Compares existing case expectations. Added cases are exempt.
  *
  * @param baseSource Case file at the merge base.
- * @param currentSource Case file at HEAD.
+ * @param currentSource Case file in the working tree.
  *
  * @returns Changed or removed case ids.
  */
@@ -256,7 +285,7 @@ function git(cwd: string, args: string[]): string {
 }
 
 /**
- * Checks whether the package changelog differs at HEAD.
+ * Checks whether the package changelog differs in the working tree.
  *
  * @param cwd Repository directory.
  * @param mergeBase Merge-base commit.
@@ -268,7 +297,6 @@ function changelogChanged(cwd: string, mergeBase: string): boolean {
         'diff',
         '--quiet',
         mergeBase,
-        'HEAD',
         '--',
         'packages/agtree/CHANGELOG.md',
     ], { cwd });
@@ -276,7 +304,21 @@ function changelogChanged(cwd: string, mergeBase: string): boolean {
 }
 
 /**
- * Finds existing case expectation changes in the current PR.
+ * Reads a case file from the working tree.
+ *
+ * @param cwd Repository directory.
+ * @param relativePath Repository-relative file path.
+ *
+ * @returns Case file source, or an empty catalog when the file is absent.
+ */
+function readWorkingTreeCase(cwd: string, relativePath: string): string {
+    const file = path.join(cwd, relativePath);
+    return existsSync(file) ? readFileSync(file, 'utf8') : EMPTY_CASE_SOURCE;
+}
+
+/**
+ * Finds existing case expectation changes between the merge base and the
+ * working tree, so uncommitted edits are checked too.
  *
  * @param cwd Repository directory.
  * @param mergeBase Merge-base commit.
@@ -288,7 +330,6 @@ function changedExpectations(cwd: string, mergeBase: string): string[] {
         'diff',
         '--name-status',
         mergeBase,
-        'HEAD',
         '--',
         'packages/agtree/test/cases',
     ]);
@@ -300,11 +341,11 @@ function changedExpectations(cwd: string, mergeBase: string): string[] {
             continue;
         }
         const baseSource = status === 'A'
-            ? 'const cases = [] satisfies Case[];'
+            ? EMPTY_CASE_SOURCE
             : git(cwd, ['show', `${mergeBase}:${oldPath}`]);
         const currentSource = status === 'D'
-            ? 'const cases = [] satisfies Case[];'
-            : git(cwd, ['show', `HEAD:${newPath ?? oldPath}`]);
+            ? EMPTY_CASE_SOURCE
+            : readWorkingTreeCase(cwd, newPath ?? oldPath);
         baseCases.push(...parseCases(baseSource));
         currentCases.push(...parseCases(currentSource));
     }
@@ -332,7 +373,15 @@ function parseBaseArgument(args: readonly string[]): string | undefined {
 function main(): void {
     const base = resolveBase(parseBaseArgument(process.argv.slice(2)), process.env);
     const cwd = git(process.cwd(), ['rev-parse', '--show-toplevel']);
-    const mergeBase = git(cwd, ['merge-base', base, 'HEAD']);
+    let mergeBase: string;
+    try {
+        mergeBase = git(cwd, ['merge-base', base, 'HEAD']);
+    } catch {
+        console.error(`Could not resolve the merge base for "${base}".`);
+        console.error('Fetch the base branch first, e.g. `git fetch origin`, or pass `--base <ref>`.');
+        process.exitCode = 1;
+        return;
+    }
     const changed = changedExpectations(cwd, mergeBase);
     if (changed.length > 0 && !changelogChanged(cwd, mergeBase)) {
         console.error(formatChangelogFailure(changed));

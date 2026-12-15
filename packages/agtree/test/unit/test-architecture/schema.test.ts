@@ -75,6 +75,26 @@ describe('case schema', () => {
         }])).toThrow(/Jira/i);
     });
 
+    it('validates location substrings against the input', () => {
+        expect(() => defineCases('network/basic', [{
+            ...validCase,
+            loc: { pattern: ['missing', 1] },
+        }])).toThrow(/substring/i);
+        expect(() => defineCases('network/basic', [{
+            ...validCase,
+            dialects: {
+                adguard: { facts: validCase.facts, loc: { pattern: ['missing', 1] } },
+            },
+        }])).toThrow(/substring/i);
+    });
+
+    it('rejects parse options the current API cannot apply', () => {
+        expect(() => defineCases('network/basic', [{
+            ...validCase,
+            options: { raws: true },
+        } as unknown as Case])).toThrow(/raws/i);
+    });
+
     it.each(['adguard', 'ubo+abp'] as const)('validates the %s error substring with its path', (dialect) => {
         const candidate = {
             ...validCase,

@@ -9,8 +9,51 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
+ * Runs an action while modified manifests are restored afterwards, including
+ * when the process is interrupted by Ctrl-C or a CI timeout.
+ *
+ * @param files Manifest paths to restore.
+ * @param originals Original contents of the manifests, in the same order.
+ * @param action Action to run while the manifests are modified.
+ */
+function withRestoredManifests(
+    files: readonly string[],
+    originals: readonly string[],
+    action: () => void,
+): void {
+    let restored = false;
+    const restore = (): void => {
+        if (restored) {
+            return;
+        }
+        restored = true;
+        for (const [index, file] of files.entries()) {
+            writeFileSync(file, originals[index]);
+        }
+    };
+    const onSignal = (signal: NodeJS.Signals): void => {
+        restore();
+        // Re-raising the signal with no listener restores the default action,
+        // which terminates the process after the manifests are restored.
+        process.off('SIGINT', onSignal);
+        process.off('SIGTERM', onSignal);
+        process.kill(process.pid, signal);
+    };
+    process.once('SIGINT', onSignal);
+    process.once('SIGTERM', onSignal);
+    try {
+        action();
+    } finally {
+        restore();
+        process.off('SIGINT', onSignal);
+        process.off('SIGTERM', onSignal);
+    }
+}
+
+/**
  * Runs an action with a local package version when the manifest has none.
- * The original manifest is restored even when the action throws.
+ * The original manifest is restored even when the action throws or the
+ * process is interrupted.
  *
  * @param packageDirectory Package directory containing `package.json`.
  * @param action Smoke action to run.
@@ -38,7 +81,7 @@ export function withTemporaryVersion(packageDirectory: string, action: () => voi
             .filter((directory) => existsSync(path.join(directory, 'CHANGELOG.md')))
             .map((directory) => path.join(directory, 'package.json'));
         const originals = manifests.map((file) => readFileSync(file, 'utf8'));
-        try {
+        withRestoredManifests(manifests, originals, () => {
             const result = spawnSync(process.execPath, [
                 injector,
                 '--package',
@@ -50,20 +93,12 @@ export function withTemporaryVersion(packageDirectory: string, action: () => voi
                 throw new Error('Could not inject workspace package versions');
             }
             action();
-        } finally {
-            for (const [index, file] of manifests.entries()) {
-                writeFileSync(file, originals[index]);
-            }
-        }
+        });
         return;
     }
     packageJson.version = '0.0.0';
     writeFileSync(manifest, `${JSON.stringify(packageJson, null, 4)}\n`);
-    try {
-        action();
-    } finally {
-        writeFileSync(manifest, original);
-    }
+    withRestoredManifests([manifest], [original], action);
 }
 
 /**

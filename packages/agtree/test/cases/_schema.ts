@@ -1,5 +1,8 @@
 import * as z from 'zod';
 
+import { RuleCategory } from '../../src/nodes';
+import { AdblockSyntax } from '../../src/utils/adblockers';
+
 const JIRA_KEY_PATTERN = /^[A-Z][A-Z0-9]*-\d+$/;
 const CASE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*-\d{3}$/;
 const ORIGIN_PATTERN = /^(?:fuzz:seed=[^,]+,case=\d+|ubo-diff:.+|docs:.+|ubo:.+|adguard-engine:.+)$/;
@@ -30,9 +33,9 @@ export enum DialectConfiguration {
 }
 
 const factSchema = z.object({
-    kind: z.enum(['Network', 'Cosmetic', 'Comment', 'Empty', 'Invalid', 'Raw']),
+    kind: z.nativeEnum(RuleCategory),
     type: z.string().min(1),
-    syntax: z.enum(['Common', 'AdGuard', 'UblockOrigin', 'AdblockPlus']),
+    syntax: z.nativeEnum(AdblockSyntax),
     pattern: z.string().optional(),
     domains: z.array(z.string()).optional(),
     args: z.array(z.string()).optional(),
@@ -57,7 +60,6 @@ const locationSchema = z.record(
 
 const optionsSchema = z.object({
     locations: z.boolean().optional(),
-    raws: z.boolean().optional(),
     hostRules: z.boolean().optional(),
     ignoreCosmetic: z.boolean().optional(),
     ignoreNetwork: z.boolean().optional(),
@@ -155,6 +157,15 @@ const caseSchema = z.object({
             path: ['error', 'at'],
         });
     }
+    for (const [path, [substring]] of Object.entries(value.loc ?? {})) {
+        if (!value.input.includes(substring)) {
+            context.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Location substring must occur in input',
+                path: ['loc', path],
+            });
+        }
+    }
     for (const [dialect, expectation] of Object.entries(value.dialects ?? {})) {
         if (expectation?.error && !value.input.includes(expectation.error.at)) {
             context.addIssue({
@@ -162,6 +173,15 @@ const caseSchema = z.object({
                 message: 'Error at must be a substring of input',
                 path: ['dialects', dialect, 'error', 'at'],
             });
+        }
+        for (const [path, [substring]] of Object.entries(expectation?.loc ?? {})) {
+            if (!value.input.includes(substring)) {
+                context.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    message: 'Location substring must occur in input',
+                    path: ['dialects', dialect, 'loc', path],
+                });
+            }
         }
     }
 });

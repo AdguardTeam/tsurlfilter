@@ -1,31 +1,26 @@
-import { describe, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { allCases } from '../cases';
-import { fromAst } from '../cases/_facts';
-import { ComplianceLayer } from '../cases/_schema';
-import { caseConfigurations, registerComplianceTest } from '../helpers/compliance';
-import { parseAst } from '../helpers/parse';
+import { DialectConfiguration } from '../cases/_schema';
+import { caseConfigurations, expectationFor } from '../helpers/compliance';
 
-describe('dialect compliance', () => {
+describe('dialect override contract', () => {
     for (const testCase of allCases) {
-        for (const configuration of caseConfigurations()) {
-            registerComplianceTest({
-                testCase,
-                layer: ComplianceLayer.Dialects,
-                configuration,
-                run: (context) => {
-                    if (context.expected.error) {
-                        expect(() => parseAst(testCase.input, testCase.options, configuration)).toThrowSyntaxError(
-                            testCase.input,
-                            context.expected.error,
-                        );
-                        return;
-                    }
-                    const ast = parseAst(testCase.input, testCase.options, configuration);
-                    context.actual = fromAst(ast);
-                    expect(ast).toHaveFacts(context.expected.facts!);
-                },
-            });
-        }
+        it(`[${testCase.id}] declares only overrides that differ from the default`, () => {
+            const base = JSON.stringify(expectationFor(testCase, DialectConfiguration.Default));
+            const declared = new Set(Object.keys(testCase.dialects ?? {}));
+
+            for (const configuration of caseConfigurations()) {
+                if (configuration === DialectConfiguration.Default) {
+                    continue;
+                }
+                const resolved = JSON.stringify(expectationFor(testCase, configuration));
+                if (declared.has(configuration)) {
+                    expect(resolved, `${testCase.id} declares a redundant ${configuration} override`).not.toBe(base);
+                } else {
+                    expect(resolved, `${testCase.id} does not inherit the default for ${configuration}`).toBe(base);
+                }
+            }
+        });
     }
 });

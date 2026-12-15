@@ -27,13 +27,14 @@ const tsxBinary = fileURLToPath(new URL('../../../node_modules/.bin/tsx', import
 const guardScript = fileURLToPath(new URL('../../../scripts/check-changelog-diff.ts', import.meta.url));
 
 /**
- * Runs git in a temporary repository.
+ * Runs git in a temporary repository. Global signing configuration is
+ * ignored so the fixture works without a usable signing key.
  *
  * @param cwd Repository directory.
  * @param args Git arguments.
  */
 function fixtureGit(cwd: string, args: string[]): void {
-    const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+    const result = spawnSync('git', ['-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' });
     expect(result.status, result.stderr).toBe(0);
 }
 
@@ -76,23 +77,28 @@ function writeFixture(cwd: string, relativePath: string, source: string): void {
  */
 function createMoveRepository(): string {
     const cwd = mkdtempSync(path.join(tmpdir(), 'agtree-case-move-'));
-    fixtureGit(cwd, ['init', '--quiet']);
-    fixtureGit(cwd, ['config', 'user.email', 'agtree@example.com']);
-    fixtureGit(cwd, ['config', 'user.name', 'AGTree Test']);
-    writeFixture(
-        cwd,
-        'packages/agtree/test/cases/network/first.cases.ts',
-        moveCasesSource([['net-basic-001', '||example.com^']]),
-    );
-    writeFixture(
-        cwd,
-        'packages/agtree/test/cases/network/second.cases.ts',
-        moveCasesSource([['net-other-001', '||example.org^']]),
-    );
-    writeFixture(cwd, 'packages/agtree/CHANGELOG.md', '# Changelog\n');
-    fixtureGit(cwd, ['add', '.']);
-    fixtureGit(cwd, ['commit', '--quiet', '-m', 'base']);
-    return cwd;
+    try {
+        fixtureGit(cwd, ['init', '--quiet']);
+        fixtureGit(cwd, ['config', 'user.email', 'agtree@example.com']);
+        fixtureGit(cwd, ['config', 'user.name', 'AGTree Test']);
+        writeFixture(
+            cwd,
+            'packages/agtree/test/cases/network/first.cases.ts',
+            moveCasesSource([['net-basic-001', '||example.com^']]),
+        );
+        writeFixture(
+            cwd,
+            'packages/agtree/test/cases/network/second.cases.ts',
+            moveCasesSource([['net-other-001', '||example.org^']]),
+        );
+        writeFixture(cwd, 'packages/agtree/CHANGELOG.md', '# Changelog\n');
+        fixtureGit(cwd, ['add', '.']);
+        fixtureGit(cwd, ['commit', '--quiet', '-m', 'base']);
+        return cwd;
+    } catch (error: unknown) {
+        rmSync(cwd, { recursive: true, force: true });
+        throw error;
+    }
 }
 
 /**
