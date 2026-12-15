@@ -33,17 +33,36 @@ const getJobBlock = (workflow, jobName) => {
   return [lines[start], ...block].join('\n');
 };
 
+/**
+ * Extracts the `permissions:` block of a job block.
+ *
+ * @param jobBlock Job block text.
+ *
+ * @returns The permissions block text.
+ */
+const getPermissionsBlock = (jobBlock) => {
+  const match = jobBlock.match(/^ {4}permissions:\n((?: {6}[^\n]*\n?)*)/m);
+  assert.ok(match, 'permissions block exists');
+  return match[0];
+};
+
 const stampJob = getJobBlock(publishWorkflow, 'stamp-changelog-date');
 const notifyJob = getJobBlock(publishWorkflow, 'notify');
 const notifyFailureJob = getJobBlock(publishWorkflow, 'notify-failure');
 
-test('stamp job waits for parse and private gh-release', () => {
-  assert.match(stampJob, /needs:\s*\[parse, gh-release\]/);
+test('stamp job waits for parse, private gh-release and mirror-and-release', () => {
+  assert.match(stampJob, /needs:\s*\[parse, gh-release, mirror-and-release\]/);
+  assert.match(
+    stampJob,
+    /if:\s*\$\{\{\s*!cancelled\(\)\s*&&\s*needs\.gh-release\.result\s*==\s*'success'\s*\}\}/,
+  );
+  assert.doesNotMatch(stampJob, /needs\.mirror-and-release\.result\s*==\s*'success'/);
   assert.match(stampJob, /runs-on:\s*team-\$\{\{\s*inputs\.team\s*\}\}/);
   assert.match(stampJob, /timeout-minutes:\s*10/);
-  assert.match(stampJob, /contents:\s*read/);
-  assert.doesNotMatch(stampJob, /contents:\s*write/);
-  assert.match(stampJob, /id-token:\s*write/);
+  const permissions = getPermissionsBlock(stampJob);
+  assert.match(permissions, /^ {6}contents: read$/m);
+  assert.match(permissions, /^ {6}id-token: write$/m);
+  assert.doesNotMatch(permissions, /contents:\s*write/);
   assert.match(stampJob, /uses:\s*actions\/checkout@v6/);
   assert.match(stampJob, /ref:\s*master/);
   assert.match(stampJob, /persist-credentials:\s*false/);

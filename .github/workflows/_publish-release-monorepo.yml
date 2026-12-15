@@ -8,7 +8,9 @@ name: Publish release (monorepo package)
 # snapshot of publish-stable-dnr-rulesets.yml, see publish-release.yml), and
 # only then tags <package>-v<version> (after the publish succeeds), creates
 # the private GitHub Release in parallel with mirroring to the public repo and
-# creating the public GitHub Release, and notifies Slack.
+# creating the public GitHub Release, stamps the UTC publication date into the
+# package changelog on master after the private release (`stamp-changelog-date`),
+# and notifies Slack.
 
 on:
   workflow_call:
@@ -411,8 +413,17 @@ jobs:
     # record; the public mirror release and the tag archive stay unchanged
     # with the undated heading. A failure here does not cancel the release:
     # `Re-run failed jobs` keeps the successful `parse`/`gh-release` outputs
-    # and is idempotent (a matching date is a no-op with no commit).
-    needs: [parse, gh-release]
+    # and is idempotent (a matching date is a no-op with no commit). It waits
+    # for `mirror-and-release` so its push to master runs after that job
+    # instead of racing its force-push; the guard below still lets the stamp
+    # run when the mirror leg failed, because the private release of record
+    # is already published.
+    needs: [parse, gh-release, mirror-and-release]
+    # `!cancelled()` keeps the default success() check from skipping the job
+    # when another needed leg did not succeed: the stamp only requires a
+    # successful `gh-release`, and `mirror-and-release` may have failed after
+    # the private release was created.
+    if: ${{ !cancelled() && needs.gh-release.result == 'success' }}
     runs-on: team-${{ inputs.team }}
     timeout-minutes: 10
     # `contents: read` — read the private release with github.token

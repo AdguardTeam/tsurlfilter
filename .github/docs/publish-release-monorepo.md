@@ -43,7 +43,8 @@ topological publish order.
    package. The private leg is forward-only: versions released before it
    existed are not backfilled.
 6. **Changelog publication date** — after the private release of record
-   exists, the `stamp-changelog-date` job reads its `published_at` from the
+   exists and `mirror-and-release` has finished, the `stamp-changelog-date`
+   job reads its `published_at` from the
    private repository (`GET /repos/AdGuardSoftwareLimited/ext-tsurlfilter/releases/{id}`),
    requires a published release (not a draft) with a valid timestamp, and
    writes the UTC publication date into the undated `## [<version>]` heading of
@@ -69,7 +70,10 @@ the undated heading.
 A stamp failure does not cancel the release or move the tag. Fix the cause and
 use **Re-run failed jobs**: a rerun on the same date is idempotent and creates
 no second commit. Successful `parse` and `gh-release` jobs are not rerun and
-keep their outputs (`version`, `release-id`) for the stamp job. `contents:
+keep their outputs (`version`, `release-id`) for the stamp job; a successful
+`mirror-and-release` job is not rerun either, so the stamp cannot race its
+force-push. If `mirror-and-release` fails, the stamp still runs after it: the
+guard only requires a successful `gh-release`. `contents:
 read` covers the private release `GET` because `RELEASE_REPO` is this
 repository (`AdGuardSoftwareLimited/ext-tsurlfilter`), not the public mirror
 `target_repo`; `protected-push` authenticates with Octopass via
