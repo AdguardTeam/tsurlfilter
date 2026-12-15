@@ -1,0 +1,116 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import {
+    Filter,
+    FilterConverter,
+    parseCompactRuleset,
+    RulesetWithSourceMap,
+    RulesHashMap,
+    type SerializedSourceMaps,
+    SourceMap,
+} from '@adguard/dnr-converter';
+import { extractRulesetId, getRulesetId, RULESET_FILE_EXT } from '@adguard/dnr-converter/cli';
+
+import { findFiles } from '../src/utils/find-files';
+
+/**
+ * Decodes the source tables and returns them in a canonical order.
+ *
+ * The conversion fills the tables in the order the asynchronous rule
+ * conversion completes, so a rebuild that skips the browser regexp validation
+ * may hold the same entries in another order. Two table sets are equal when
+ * they hold the same entries.
+ *
+ * @param sourceMaps Serialized tables.
+ *
+ * @returns Canonical representation of the tables.
+ */
+const canonicalize = (sourceMaps: SerializedSourceMaps): string => {
+    const sources = SourceMap.deserializeSources(sourceMaps.sourceMapRaw);
+    sources.sort((a, b) => (
+        a.declarativeRuleId - b.declarativeRuleId
+        || a.sourceRuleIndex - b.sourceRuleIndex
+        || a.filterId - b.filterId
+    ));
+
+    const entries = RulesHashMap.deserializeSources(sourceMaps.rulesetHashMapRaw);
+    entries.sort((a, b) => (
+        a.hash - b.hash
+        || a.source.filterId - b.source.filterId
+        || a.source.sourceRuleIndex - b.source.sourceRuleIndex
+    ));
+
+    return JSON.stringify({ sources, entries });
+};
+
+/**
+ * Verifies that the source map and the rules hash map of every ruleset written
+ * without them can be rebuilt exactly.
+ *
+ * For each map-less ruleset file it converts the filter text shipped in the
+ * file again, builds a rule set from the file and compares the tables of both:
+ * a difference means the rebuild cannot reproduce the conversion, so the
+ * shipped rule sets would lose the source data of some rules at runtime.
+ *
+ * @param dir Directory with the built rulesets.
+ * @param resourcesPath Path to web-accessible resources.
+ *
+ * @throws Error naming the ruleset if its rebuilt tables differ from the ones
+ * the conversion produced.
+ */
+export const verifySourceMapsRebuild = async (
+    dir: string,
+    resourcesPath: string,
+): Promise<void> => {
+    const rulesetsPaths = await findFiles(
+        dir,
+        (filePath: string) => filePath.endsWith(RULESET_FILE_EXT),
+    );
+
+    let verifiedCount = 0;
+
+    for (const rulesetPath of rulesetsPaths) {
+        const filterId = extractRulesetId(rulesetPath);
+
+        if (filterId === null) {
+            throw new Error(`Failed to extract ruleset ID from path: ${rulesetPath}.`);
+        }
+
+        const rulesetId = getRulesetId(filterId);
+        const rawRuleset = await fs.readFile(rulesetPath, 'utf8');
+        const content = parseCompactRuleset(rulesetId, JSON.parse(rawRuleset));
+
+        if (content.sourceMapsOmitted !== true) {
+            continue;
+        }
+
+        const filter = new Filter(filterId, content.filterContent);
+
+        // The tables the conversion produces in memory.
+        const [conversionResult] = await new FilterConverter().convert(
+            [filter],
+            { resourcesPath, withSourceMap: true },
+        );
+        const expected = await conversionResult.ruleset.getSerializedSourceMaps();
+
+        // The tables rebuilt from the file that was written to disk.
+        const ruleset = RulesetWithSourceMap.fromCompact(
+            rulesetId,
+            content,
+            [filter],
+            { resourcesPath },
+        );
+        const actual = await ruleset.getSerializedSourceMaps();
+
+        if (canonicalize(actual) !== canonicalize(expected)) {
+            throw new Error(
+                `Ruleset ${rulesetId} at ${path.dirname(rulesetPath)} cannot rebuild its source tables exactly`,
+            );
+        }
+
+        verifiedCount += 1;
+    }
+
+    console.log(`Verified source tables rebuild for ${verifiedCount} ruleset(s) in ${dir}`);
+};
