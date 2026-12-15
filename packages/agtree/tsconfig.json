@@ -10,8 +10,8 @@
         // package identity, so the imports stay distinct regardless of the
         // local stamp. Keep both mappings in sync when adding an alias.
         "paths": {
-            "agtree-v4": ["./node_modules/agtree-v4/dist/types/index.d.ts"],
-            "agtree-v5": ["./node_modules/agtree-v5/dist/types/index.d.ts"],
+            "agtree-v4": ["./node_modules/agtree-v4"],
+            "agtree-v5": ["./node_modules/agtree-v5"],
         },
     },
     "include": [
