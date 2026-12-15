@@ -27,6 +27,14 @@ const makeAdapter = (): string => {
 let input = '';
 for await (const chunk of process.stdin) input += chunk;
 const behavior = process.env.SYNTHETIC_ADAPTER_BEHAVIOR ?? 'success';
+if (behavior === 'flood-line') {
+    process.stdout.write('x'.repeat(8192) + '\\n');
+    process.exit(0);
+}
+if (behavior === 'flood-total') {
+    for (let index = 0; index < 10000; index += 1) process.stdout.write('{}\\n');
+    process.exit(0);
+}
 if (behavior === 'failure') process.exit(3);
 const rules = input === '' ? [] : input.trimEnd().split(/\\r?\\n/);
 const records = behavior === 'mismatch' ? rules.slice(1) : rules;
@@ -118,6 +126,30 @@ describe('optional CoreLibs runner interface', () => {
 
         expect(result.status).toBe(OperationStatus.Failed);
         expect(result.message).toMatch(message);
+    });
+
+    it('kills an adapter that exceeds the per-line output limit', async () => {
+        const result = await CoreLibsRunner.run({
+            rules: [],
+            environment: environmentFor(makeAdapter(), 'flood-line'),
+            maxOutputLineBytes: 128,
+            maxOutputBytes: 16_384,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.message).toMatch(/line.*limit/i);
+    });
+
+    it('kills an adapter that exceeds the total output limit', async () => {
+        const result = await CoreLibsRunner.run({
+            rules: [],
+            environment: environmentFor(makeAdapter(), 'flood-total'),
+            maxOutputLineBytes: 1024,
+            maxOutputBytes: 2048,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.message).toMatch(/total.*limit|output.*limit/i);
     });
 
     it('rejects embedded line breaks before starting the adapter', async () => {

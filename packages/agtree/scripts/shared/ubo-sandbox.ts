@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 import { CorpusAcquisition, type CorpusManifest } from './acquisition';
 import { CorpusFileRole, type UboDifferentialLock } from './lock';
+import { BoundedNdjsonReader } from './ndjson';
 import {
     type UboIncludeRecord,
     type UboLineRecord,
@@ -286,6 +287,16 @@ export interface UboSandboxOptions {
      * Node.js executable path.
      */
     nodePath?: string;
+
+    /**
+     * Maximum output bytes allowed in one NDJSON line.
+     */
+    maxOutputLineBytes?: number;
+
+    /**
+     * Maximum output bytes allowed in the complete NDJSON stream.
+     */
+    maxOutputBytes?: number;
 }
 
 /**
@@ -388,9 +399,9 @@ interface SandboxProcessResult {
     code: number | null;
 
     /**
-     * Standard output text.
+     * Incrementally read NDJSON output lines.
      */
-    stdout: string;
+    lines: string[];
 
     /**
      * Standard error text.
@@ -407,6 +418,16 @@ interface SandboxProcessResult {
  * Offline uBO sandbox runner.
  */
 export class UboSandboxRunner {
+    /**
+     * Default maximum bytes in one output line.
+     */
+    public static readonly maximumOutputLineBytes = 1_048_576;
+
+    /**
+     * Default maximum bytes in the complete output stream.
+     */
+    public static readonly maximumOutputBytes = 268_435_456;
+
     /**
      * Verifies the pinned cache and executes uBO with no write or network access.
      *
@@ -443,6 +464,8 @@ export class UboSandboxRunner {
                 nodePath: options.nodePath ?? process.execPath,
                 timeoutMs: options.timeoutMs ?? 120_000,
                 heapSizeMb: options.heapSizeMb ?? 512,
+                maxOutputLineBytes: options.maxOutputLineBytes ?? UboSandboxRunner.maximumOutputLineBytes,
+                maxOutputBytes: options.maxOutputBytes ?? UboSandboxRunner.maximumOutputBytes,
             });
             if (result.error || result.code !== 0) {
                 return {
@@ -451,7 +474,7 @@ export class UboSandboxRunner {
                     records: [],
                 };
             }
-            return UboSandboxRunner.parseRunOutput(result.stdout);
+            return UboSandboxRunner.parseRunOutput(result.lines);
         } catch (error) {
             return {
                 status: OperationStatus.Failed,
@@ -480,6 +503,8 @@ export class UboSandboxRunner {
             nodePath: options.nodePath ?? process.execPath,
             timeoutMs: options.timeoutMs ?? 15_000,
             heapSizeMb: options.heapSizeMb ?? 128,
+            maxOutputLineBytes: UboSandboxRunner.maximumOutputLineBytes,
+            maxOutputBytes: UboSandboxRunner.maximumOutputBytes,
         });
         if (result.error || result.code !== 0) {
             return {
@@ -489,7 +514,7 @@ export class UboSandboxRunner {
             };
         }
         try {
-            const values = result.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line) as unknown);
+            const values = result.lines.map((line) => JSON.parse(line) as unknown);
             const probes = values.filter((value): value is UboProbeRecord => (
                 typeof value === 'object' && value !== null && 'name' in value && 'refused' in value
             ));
@@ -626,13 +651,13 @@ export class UboSandboxRunner {
     /**
      * Parses and checks the child NDJSON envelope and counts.
      *
-     * @param stdout Child standard output.
+     * @param lines Child NDJSON output lines.
      *
      * @returns Parsed run result.
      */
-    private static parseRunOutput(stdout: string): UboSandboxResult {
+    private static parseRunOutput(lines: string[]): UboSandboxResult {
         try {
-            const values = stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line) as {
+            const values = lines.map((line) => JSON.parse(line) as {
                 kind?: string;
             });
             const header = values.find((value) => value.kind === 'header') as UboSandboxHeader | undefined;
@@ -669,6 +694,8 @@ export class UboSandboxRunner {
      * @param options.nodePath Node.js executable path.
      * @param options.timeoutMs Child timeout in milliseconds.
      * @param options.heapSizeMb V8 old-space heap limit in MiB.
+     * @param options.maxOutputLineBytes Maximum bytes in one output line.
+     * @param options.maxOutputBytes Maximum bytes in the complete output stream.
      *
      * @returns Process exit and output.
      */
@@ -680,6 +707,8 @@ export class UboSandboxRunner {
         nodePath: string;
         timeoutMs: number;
         heapSizeMb: number;
+        maxOutputLineBytes: number;
+        maxOutputBytes: number;
     }): Promise<SandboxProcessResult> {
         const nodeArguments = [
             '--permission',
@@ -701,7 +730,7 @@ export class UboSandboxRunner {
         } else {
             return Promise.resolve({
                 code: null,
-                stdout: '',
+                lines: [],
                 stderr: '',
                 error: 'The uBO sandbox supports macOS and Linux',
             });
@@ -712,7 +741,8 @@ export class UboSandboxRunner {
                 shell: false,
                 stdio: ['pipe', 'pipe', 'pipe'],
             });
-            let stdout = '';
+            const reader = new BoundedNdjsonReader(options.maxOutputLineBytes, options.maxOutputBytes);
+            const lines: string[] = [];
             let stderr = '';
             let settled = false;
             let timer: NodeJS.Timeout;
@@ -726,28 +756,47 @@ export class UboSandboxRunner {
             timer = setTimeout(() => {
                 child.kill('SIGKILL');
                 finish({
-                    code: null, stdout, stderr, error: 'Sandbox process timed out',
+                    code: null, lines: [], stderr, error: 'Sandbox process timed out',
                 });
             }, options.timeoutMs);
-            child.stdout.setEncoding('utf8');
             child.stderr.setEncoding('utf8');
-            child.stdout.on('data', (chunk: string) => {
-                stdout += chunk;
+            child.stdout.on('data', (chunk: Buffer) => {
+                try {
+                    lines.push(...reader.push(chunk));
+                } catch (error) {
+                    child.kill('SIGKILL');
+                    finish({
+                        code: null,
+                        lines: [],
+                        stderr,
+                        error: error instanceof Error ? error.message : String(error),
+                    });
+                }
             });
             child.stderr.on('data', (chunk: string) => {
                 stderr += chunk;
             });
             child.on('error', (error) => {
                 finish({
-                    code: null, stdout, stderr, error: error.message,
+                    code: null, lines: [], stderr, error: error.message,
                 });
             });
             child.on('close', (code) => {
-                finish({ code, stdout, stderr });
+                try {
+                    lines.push(...reader.finish());
+                    finish({ code, lines, stderr });
+                } catch (error) {
+                    finish({
+                        code: null,
+                        lines: [],
+                        stderr,
+                        error: error instanceof Error ? error.message : String(error),
+                    });
+                }
             });
             child.stdin.on('error', (error) => {
                 finish({
-                    code: null, stdout, stderr, error: error.message,
+                    code: null, lines: [], stderr, error: error.message,
                 });
             });
             child.stdin.end(options.input);

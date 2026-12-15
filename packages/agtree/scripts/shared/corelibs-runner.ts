@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 
 import { type CoreLibsCanonicalRecord, coreLibsCanonicalRecordSchema } from './corelibs-schema';
+import { BoundedNdjsonReader } from './ndjson';
 import { OperationStatus } from './status';
 
 /**
@@ -49,6 +50,16 @@ export interface CoreLibsRunOptions {
      * Child process timeout in milliseconds.
      */
     timeoutMs?: number;
+
+    /**
+     * Maximum output bytes allowed in one NDJSON line.
+     */
+    maxOutputLineBytes?: number;
+
+    /**
+     * Maximum output bytes allowed in the complete NDJSON stream.
+     */
+    maxOutputBytes?: number;
 }
 
 /**
@@ -81,9 +92,9 @@ interface AdapterProcessResult {
     code: number | null;
 
     /**
-     * Standard output text.
+     * Incrementally read NDJSON output lines.
      */
-    stdout: string;
+    lines: string[];
 
     /**
      * Start, timeout, or stream error message.
@@ -99,6 +110,16 @@ export class CoreLibsRunner {
      * Minimum timed sample duration required by the public contract.
      */
     public static readonly minimumTimingSampleMs = 200;
+
+    /**
+     * Default maximum bytes in one output line.
+     */
+    public static readonly maximumOutputLineBytes = 1_048_576;
+
+    /**
+     * Default maximum bytes in the complete output stream.
+     */
+    public static readonly maximumOutputBytes = 67_108_864;
 
     /**
      * Exact message used when the optional adapter is absent.
@@ -146,6 +167,8 @@ export class CoreLibsRunner {
             environment: options.environment,
             input: options.rules.length > 0 ? `${options.rules.join('\n')}\n` : '',
             timeoutMs: options.timeoutMs ?? 60_000,
+            maxOutputLineBytes: options.maxOutputLineBytes ?? CoreLibsRunner.maximumOutputLineBytes,
+            maxOutputBytes: options.maxOutputBytes ?? CoreLibsRunner.maximumOutputBytes,
         });
         if (child.error) {
             return CoreLibsRunner.failed(child.error);
@@ -153,7 +176,7 @@ export class CoreLibsRunner {
         if (child.code !== 0) {
             return CoreLibsRunner.failed(`Adapter exited with code ${child.code ?? 'unknown'}`);
         }
-        const lines = CoreLibsRunner.outputLines(child.stdout);
+        const { lines } = child;
         if (lines.length !== options.rules.length) {
             return CoreLibsRunner.failed(
                 `Adapter line count mismatch: expected ${options.rules.length}, received ${lines.length}`,
@@ -182,24 +205,6 @@ export class CoreLibsRunner {
     }
 
     /**
-     * Splits adapter output while accepting one final line terminator.
-     *
-     * @param output Standard output text.
-     *
-     * @returns Output lines.
-     */
-    private static outputLines(output: string): string[] {
-        if (output.length === 0) {
-            return [];
-        }
-        const lines = output.split(/\r?\n/);
-        if (lines.at(-1) === '') {
-            lines.pop();
-        }
-        return lines;
-    }
-
-    /**
      * Executes the adapter and bounds its lifetime.
      *
      * @param options Process options.
@@ -208,6 +213,8 @@ export class CoreLibsRunner {
      * @param options.environment Child environment.
      * @param options.input Standard input text.
      * @param options.timeoutMs Timeout in milliseconds.
+     * @param options.maxOutputLineBytes Maximum bytes in one output line.
+     * @param options.maxOutputBytes Maximum bytes in the complete output stream.
      *
      * @returns Exit code and standard output.
      */
@@ -217,6 +224,8 @@ export class CoreLibsRunner {
         environment: NodeJS.ProcessEnv;
         input: string;
         timeoutMs: number;
+        maxOutputLineBytes: number;
+        maxOutputBytes: number;
     }): Promise<AdapterProcessResult> {
         return new Promise((resolve) => {
             const child = spawn(options.executable, options.args, {
@@ -224,7 +233,8 @@ export class CoreLibsRunner {
                 shell: false,
                 stdio: ['pipe', 'pipe', 'pipe'],
             });
-            let stdout = '';
+            const reader = new BoundedNdjsonReader(options.maxOutputLineBytes, options.maxOutputBytes);
+            const lines: string[] = [];
             let settled = false;
             let timer: NodeJS.Timeout;
             const finish = (result: AdapterProcessResult): void => {
@@ -236,21 +246,38 @@ export class CoreLibsRunner {
             };
             timer = setTimeout(() => {
                 child.kill('SIGKILL');
-                finish({ code: null, stdout, error: 'Adapter timed out' });
+                finish({ code: null, lines: [], error: 'Adapter timed out' });
             }, options.timeoutMs);
-            child.stdout.setEncoding('utf8');
-            child.stdout.on('data', (chunk: string) => {
-                stdout += chunk;
+            child.stdout.on('data', (chunk: Buffer) => {
+                try {
+                    lines.push(...reader.push(chunk));
+                } catch (error) {
+                    child.kill('SIGKILL');
+                    finish({
+                        code: null,
+                        lines: [],
+                        error: error instanceof Error ? error.message : String(error),
+                    });
+                }
             });
             child.stderr.resume();
             child.on('error', () => {
-                finish({ code: null, stdout, error: 'Adapter could not be started' });
+                finish({ code: null, lines: [], error: 'Adapter could not be started' });
             });
             child.on('close', (code) => {
-                finish({ code, stdout });
+                try {
+                    lines.push(...reader.finish());
+                    finish({ code, lines });
+                } catch (error) {
+                    finish({
+                        code: null,
+                        lines: [],
+                        error: error instanceof Error ? error.message : String(error),
+                    });
+                }
             });
             child.stdin.on('error', () => {
-                finish({ code: null, stdout, error: 'Adapter stdin failed' });
+                finish({ code: null, lines: [], error: 'Adapter stdin failed' });
             });
             child.stdin.end(options.input);
         });

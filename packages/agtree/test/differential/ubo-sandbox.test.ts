@@ -76,10 +76,10 @@ const YEAR_LIST = [
 const PRIVACY_LIST = '||example.com^$removeparam=x\n';
 const LICENSE_TEXT = 'Synthetic test license.\n';
 
-const makeLock = (): UboDifferentialLock => {
+const makeLock = (parser = parserSource): UboDifferentialLock => {
     const files = [
         ['LICENSE.txt', LICENSE_TEXT, CorpusFileRole.UboLicense],
-        [ENTRY_PATH, parserSource, CorpusFileRole.UboModule],
+        [ENTRY_PATH, parser, CorpusFileRole.UboModule],
     ] as const;
     const lists = [
         ['filters/filters.txt', ROOT_LIST, CorpusFileRole.UboList],
@@ -133,11 +133,15 @@ const cachedRepositoryFile = (
     file: string,
 ): string => path.join(cacheDirectory(lock, cacheRoot), 'repositories', repository, file);
 
-const acquireSyntheticCorpus = async (lock: UboDifferentialLock, cacheRoot: string): Promise<void> => {
+const acquireSyntheticCorpus = async (
+    lock: UboDifferentialLock,
+    cacheRoot: string,
+    parser = parserSource,
+): Promise<void> => {
     const files = [...lock.repositories.uBO.files, ...lock.repositories.uAssets.files];
     const bodies = new Map([
         ['LICENSE.txt', LICENSE_TEXT],
-        [ENTRY_PATH, parserSource],
+        [ENTRY_PATH, parser],
         ['filters/filters.txt', ROOT_LIST],
         ['filters/filters-2026.txt', YEAR_LIST],
         ['filters/privacy-removeparam.txt', PRIVACY_LIST],
@@ -273,6 +277,42 @@ describe('uBO sandbox runner', () => {
         const result = await UboSandboxRunner.run({ lock, cacheRoot, suite: UboSuite.Small });
 
         expect(result.records.some((record) => record.type === 42)).toBe(false);
+    });
+
+    itOnDarwin('kills a child that exceeds the per-line output limit', async () => {
+        const parser = `process.stdout.write('x'.repeat(8192) + '\\n');\n${parserSource}`;
+        const lock = makeLock(parser);
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot, parser);
+
+        const result = await UboSandboxRunner.run({
+            lock,
+            cacheRoot,
+            suite: UboSuite.Small,
+            maxOutputLineBytes: 128,
+            maxOutputBytes: 16_384,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.error).toMatch(/line.*limit/i);
+    });
+
+    itOnDarwin('kills a child that exceeds the total output limit', async () => {
+        const parser = `for (let index = 0; index < 10000; index += 1) process.stdout.write('{}\\n');\n${parserSource}`;
+        const lock = makeLock(parser);
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot, parser);
+
+        const result = await UboSandboxRunner.run({
+            lock,
+            cacheRoot,
+            suite: UboSuite.Small,
+            maxOutputLineBytes: 1024,
+            maxOutputBytes: 2048,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.error).toMatch(/total.*limit|output.*limit/i);
     });
 
     itOnDarwin('proves network, writes, children, workers, and eval are refused', async () => {
