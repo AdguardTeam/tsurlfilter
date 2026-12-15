@@ -1,10 +1,25 @@
 export {
+    ADGUARD_SUITE_FILTER_IDS,
+    AdGuardAuthoredProvider,
     AdGuardBaseProvider,
+    AdGuardEnginePlatform,
+    AdGuardEngineProvider,
     AdGuardPlatformResolver,
     AdGuardProviderRegistry,
+    type AdGuardAuthoredInput,
+    type AdGuardEngineGenerateInput,
     type AdGuardFilterMetadata,
     type AdGuardFilterRevision,
     type AdGuardGenerateInput,
     type AdGuardGenerateResult,
+    type AdGuardPlatformPair,
     type AdGuardVerifyResult,
 } from './adguard';
+export {
+    UboProvider,
+    UboSuite,
+    type UboIncludeRecord,
+    type UboLineRecord,
+    type UboLogicalLinesInput,
+    type UboSourceFile,
+} from './ubo-provider';

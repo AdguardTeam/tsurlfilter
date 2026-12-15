@@ -150,6 +150,40 @@ export class AdGuardPlatformResolver {
     }
 
     /**
+     * Resolves conditions and hints while preserving authored text and include directives.
+     *
+     * @param records Source records.
+     * @param configuration Exact platform configuration.
+     *
+     * @returns Active non-empty records without hint lines.
+     */
+    public static resolveAuthored(
+        records: LineRecord[],
+        configuration: PlatformEntry,
+    ): ResolvedLineRecord[] {
+        const active = AdGuardPlatformResolver.resolveConditions(records, configuration.defines);
+        const resolved: ResolvedLineRecord[] = [];
+        for (let index = 0; index < active.length; index += 1) {
+            const record = active[index];
+            if (record.text.trim().startsWith('!+ ') || record.text.trim().length === 0) {
+                continue;
+            }
+            const previous = index > 0 ? active[index - 1] : null;
+            const hint = previous?.text.startsWith('!+ ') ? previous : null;
+            if (!configuration.configuration.ignoreRuleHints
+                && !AdGuardPlatformResolver.hintAllows(hint?.text ?? null, configuration.platform)) {
+                continue;
+            }
+            resolved.push({
+                ...record,
+                out: record.text,
+                appliedHint: hint?.text ?? null,
+            });
+        }
+        return resolved;
+    }
+
+    /**
      * Finds a matching branch directive while tracking nested conditions.
      *
      * @param records Source records.

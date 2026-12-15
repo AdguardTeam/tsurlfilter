@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+
+import { UboProvider, UboSuite } from '../../scripts/shared/providers';
+
+describe('uBO corpus provider', () => {
+    it('strips a BOM and applies uBO line continuation without trimming single lines', () => {
+        const records = UboProvider.logicalLines({
+            file: 'filters/test.txt',
+            text: [
+                '\uFEFF  ||single.example.com^  ',
+                '||continued.example.org^$domain=example.com \\',
+                '    ,script',
+            ].join('\r\n'),
+        });
+
+        expect(records).toHaveLength(2);
+        expect(records[0]).toMatchObject({
+            line: 1,
+            lineEnd: 1,
+            text: '  ||single.example.com^  ',
+            active: null,
+        });
+        expect(records[1]).toMatchObject({
+            line: 2,
+            lineEnd: 3,
+            text: '||continued.example.org^$domain=example.com,script',
+        });
+    });
+
+    it('retains inactive branches and marks activity from preparser offsets', () => {
+        const text = [
+            '!#if env_chromium',
+            '||inactive.example.org^',
+            '!#endif',
+            '||active.example.com^',
+        ].join('\n');
+        const records = UboProvider.logicalLines({
+            file: 'filters/test.txt',
+            text,
+            keptRanges: [text.indexOf('||active'), text.length],
+        });
+
+        expect(records.map((record) => record.active)).toEqual([false, false, false, true]);
+        expect(records[1].cond).toHaveLength(1);
+        expect(records[3].cond).toHaveLength(0);
+    });
+
+    it('records the include graph without expanding targets', () => {
+        const graph = UboProvider.includeGraph([{
+            file: 'filters/filters.txt',
+            text: '!#include filters-general.txt\n||example.com^',
+        }, {
+            file: 'filters/filters-general.txt',
+            text: '||included.example.org^',
+        }]);
+
+        expect(graph).toEqual([{
+            file: 'filters/filters.txt',
+            line: 1,
+            target: 'filters-general.txt',
+            resolvedFile: 'filters/filters-general.txt',
+        }]);
+    });
+
+    it('selects only filter lists and supports deterministic small and full suites', () => {
+        const paths = [
+            'filters/badlists.txt',
+            'filters/filters.txt',
+            'filters/filters-2026.txt',
+            'filters/privacy-removeparam.txt',
+            'filters/privacy.txt',
+            'filters/nested/ignored.txt',
+            'thirdparties/easylist/easylist.txt',
+        ];
+        const small = UboProvider.selectPaths(paths, UboSuite.Small);
+        const full = UboProvider.selectPaths(paths, UboSuite.Full);
+
+        expect(small).toEqual([
+            'filters/filters.txt',
+            'filters/filters-2026.txt',
+            'filters/privacy-removeparam.txt',
+        ]);
+        expect(full).toEqual([
+            'filters/filters-2026.txt',
+            'filters/filters.txt',
+            'filters/privacy-removeparam.txt',
+            'filters/privacy.txt',
+        ]);
+    });
+});

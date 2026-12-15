@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { platformsConfig } from '@adguard/filters-compiler';
+import { type PlatformEntry, platformsConfig } from '@adguard/filters-compiler';
 
 import { LineSplitter, type ResolvedLineRecord } from '../lines';
 import { type CorpusFileRequest, CorpusFileRole, type CorpusLock } from '../lock';
@@ -29,11 +29,40 @@ export interface AdGuardFilterRevision {
  * Input for AdGuard Base generation.
  */
 export interface AdGuardGenerateInput {
+    /**
+     * Intermediate list text.
+     */
     intermediate: string;
+
+    /**
+     * Filter metadata used by the generated header.
+     */
     metadata: AdGuardFilterMetadata;
+
+    /**
+     * Filter revision used by the generated header.
+     */
     revision: AdGuardFilterRevision;
+
+    /**
+     * Complete optional Diff-Path header line.
+     */
     diffPath?: string;
+
+    /**
+     * Locked include sources keyed by repository-relative path.
+     */
     sources?: Readonly<Record<string, string>>;
+
+    /**
+     * Repository-relative intermediate path used for provenance.
+     */
+    sourcePath?: string;
+
+    /**
+     * Exact FiltersCompiler platform configuration.
+     */
+    platformConfiguration?: PlatformEntry;
 }
 
 /**
@@ -114,13 +143,18 @@ export class AdGuardBaseProvider {
      * @returns Generated text and resolved body records.
      */
     public static generate(input: AdGuardGenerateInput): AdGuardGenerateResult {
+        const platformConfiguration = input.platformConfiguration ?? platformsConfig.WINDOWS;
         const records = AdGuardPlatformResolver.resolve(
-            LineSplitter.withProvenance(AdGuardBaseProvider.sourcePath, input.intermediate),
-            platformsConfig.WINDOWS,
+            LineSplitter.withProvenance(input.sourcePath ?? AdGuardBaseProvider.sourcePath, input.intermediate),
+            platformConfiguration,
             input.sources,
         );
         const rules = records.map((record) => record.out);
-        const compilerHeader = AdGuardBaseProvider.makeHeader(input.metadata, input.revision);
+        const compilerHeader = AdGuardBaseProvider.makeHeader(
+            input.metadata,
+            input.revision,
+            platformConfiguration,
+        );
         if (input.diffPath !== undefined && !input.diffPath.startsWith('! Diff-Path: ')) {
             throw new Error('AdGuard Base Diff-Path must be a complete header line');
         }
@@ -170,11 +204,16 @@ export class AdGuardBaseProvider {
      *
      * @param metadata Filter metadata.
      * @param revision Filter revision.
+     * @param configuration Exact FiltersCompiler platform configuration.
      *
      * @returns Header lines without the checksum.
      */
-    private static makeHeader(metadata: AdGuardFilterMetadata, revision: AdGuardFilterRevision): string[] {
-        const expires = platformsConfig.WINDOWS.expires ?? metadata.expires;
+    private static makeHeader(
+        metadata: AdGuardFilterMetadata,
+        revision: AdGuardFilterRevision,
+        configuration: PlatformEntry,
+    ): string[] {
+        const expires = configuration.expires ?? metadata.expires;
         if (!expires) {
             throw new Error('AdGuard Base metadata has no expiration value');
         }

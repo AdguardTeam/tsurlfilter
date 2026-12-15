@@ -8,6 +8,7 @@ import { FiltersDownloader } from '@adguard/filters-downloader';
 import { ConditionBranch, LineSplitter } from '../../scripts/shared/lines';
 import {
     AdGuardBaseProvider,
+    AdGuardEngineProvider,
     type AdGuardFilterMetadata,
     type AdGuardFilterRevision,
     AdGuardPlatformResolver,
@@ -266,7 +267,7 @@ describe('AdGuard Base windows provider', () => {
         expect(resolved.map((record) => record.out)).toEqual(['||example.org^']);
     });
 
-    it('registers only Base and windows in this slice', () => {
+    it('preserves Base requests and registers the generic matrix', () => {
         expect(AdGuardProviderRegistry.get('filter_2_Base', 'windows')).toBe(AdGuardBaseProvider);
         expect(AdGuardBaseProvider.lockRequests.map((request) => request.path)).toEqual([
             'filters/filter_2_Base/filter.txt',
@@ -274,7 +275,8 @@ describe('AdGuard Base windows provider', () => {
             'filters/filter_2_Base/revision.json',
             'platforms/windows/filters/2.txt',
         ]);
+        expect(AdGuardProviderRegistry.get('filter_2_Base', 'firefox')).toBe(AdGuardEngineProvider);
+        expect(AdGuardProviderRegistry.get('filter_14_Annoyances', 'windows')).toBe(AdGuardEngineProvider);
         expect(() => AdGuardProviderRegistry.get('filter_2_Base', 'mac')).toThrow(/not registered/i);
-        expect(() => AdGuardProviderRegistry.get('filter_14_Annoyances', 'windows')).toThrow(/not registered/i);
     });
 });
