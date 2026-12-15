@@ -148,21 +148,37 @@ export class ContentStringFilter implements ContentStringFilterInterface {
         let events: ApplyCosmeticRuleEvent[];
         let html: string | null;
         try {
-            const doc = documentParser.parse(content, mode);
+            // Only genuine references get a marker. A literal &amp;#x2764; must
+            // never be decoded into a heart when the document is serialized.
+            const prefix = mode === HtmlParseMode.NoscriptText && content.includes('&#x')
+                ? `adg-hex-${nanoid()}-`
+                : '';
+            if (prefix && content.includes(prefix)) {
+                return content;
+            }
+            const source = prefix ? EntityHandler.escapeEntities(content, prefix) : content;
+            const doc = documentParser.parse(source, mode);
             if (!doc) {
                 return content;
             }
 
+            const marked = source !== content ? EntityHandler.exposeReferences(doc, prefix) : null;
             events = this.removeHtmlMatches(doc);
             if (!events.length) {
                 return content;
             }
 
+            marked?.forEach((value, node) => {
+                node.nodeValue = value;
+            });
             html = ContentStringFilter.serializeHtml(doc, mode);
             if (html === null) {
                 return content;
             }
-            if (mode === HtmlParseMode.NoscriptText && !ContentStringFilter.isEquivalentHtml(doc, html, mode)) {
+            if (prefix) {
+                html = html.replaceAll(prefix, '&#x');
+            }
+            if (mode === HtmlParseMode.NoscriptText && !ContentStringFilter.isEquivalentHtml(doc, html, prefix)) {
                 return content;
             }
         } catch (error) {
@@ -266,7 +282,7 @@ export class ContentStringFilter implements ContentStringFilterInterface {
         // Keep document comments in order, including those before the doctype.
         const serialize = (): string => Array.from(doc.childNodes, (node) => {
             if (node === root) {
-                return EntityHandler.revertEntities(root.outerHTML);
+                return root.outerHTML;
             }
             if (node === doc.doctype) {
                 return doctype;
@@ -315,12 +331,14 @@ export class ContentStringFilter implements ContentStringFilterInterface {
      *
      * @param doc Filtered document with literal text restored.
      * @param html Final HTML passed to subsequent rules.
-     * @param mode Input parsing mode.
+     * @param prefix Marker used for numeric references in the filtered tree.
      *
      * @returns Whether reparsing preserves the document and its compatibility mode.
      */
-    private static isEquivalentHtml(doc: Document, html: string, mode: HtmlParseMode): boolean {
-        const parsed = documentParser.parse(html, mode);
+    private static isEquivalentHtml(doc: Document, html: string, prefix: string): boolean {
+        // Reuse the same marker so a literal reference rewritten as a numeric one fails the comparison.
+        const source = prefix ? EntityHandler.escapeEntities(html, prefix) : html;
+        const parsed = documentParser.parse(source, HtmlParseMode.NoscriptText);
         return parsed !== null && doc.compatMode === parsed.compatMode && equalTrees(doc, parsed);
     }
 

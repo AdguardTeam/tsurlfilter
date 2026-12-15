@@ -33,47 +33,6 @@ export function getHtmlNoscriptElements(root: Document | DocumentFragment): Elem
 }
 
 /**
- * Walks both trees in lockstep so a literal string can only be copied to the same node.
- * Template contents form separate trees outside the template's child list.
- *
- * @param escaped Tree with legacy entities protected.
- * @param original Tree parsed from the response.
- *
- * @returns Whether every position and literal string matched.
- */
-function restoreLiteralText(escaped: ParentNode, original: ParentNode): boolean {
-    let source = original.firstChild;
-    for (let node = escaped.firstChild; node; node = node.nextSibling) {
-        if (!source || node.nodeName !== source.nodeName || node.nodeType !== source.nodeType) {
-            return false;
-        }
-        if (node.nodeType === node.COMMENT_NODE && escaped instanceof Document) {
-            // Document comments contain literal text, including entity-like sequences.
-            node.nodeValue = source.nodeValue;
-        } else if (node instanceof Element && source instanceof Element) {
-            if (node.namespaceURI !== source.namespaceURI) {
-                return false;
-            }
-            if (node.namespaceURI === HTML_NAMESPACE && node.localName === 'noscript') {
-                const text = source.textContent ?? '';
-                if (EntityHandler.escapeEntities(text) !== node.textContent) {
-                    return false;
-                }
-                node.textContent = text;
-            } else if (node instanceof HTMLTemplateElement && source instanceof HTMLTemplateElement) {
-                if (!restoreLiteralText(node.content, source.content)) {
-                    return false;
-                }
-            } else if (!restoreLiteralText(node, source)) {
-                return false;
-            }
-        }
-        source = source.nextSibling;
-    }
-    return !source;
-}
-
-/**
  * Document parser wrapper.
  */
 export class DocumentParser {
@@ -163,7 +122,7 @@ export class DocumentParser {
     }
 
     /**
-     * Parses HTML with legacy entity protection outside literal noscript text.
+     * Parses HTML. The noscript path receives references protected by the caller.
      *
      * @param html HTML content.
      * @param mode Native parsing mode.
@@ -177,17 +136,7 @@ export class DocumentParser {
         }
 
         try {
-            if (!this.supportsNoscriptText()) {
-                return null;
-            }
-            const escaped = EntityHandler.escapeEntities(html);
-            const doc = this.parseHtmlFragment(escaped);
-            if (!doc || escaped === html) {
-                return doc;
-            }
-
-            const original = this.parseHtmlFragment(html);
-            return original && restoreLiteralText(doc, original) ? doc : null;
+            return this.supportsNoscriptText() ? this.parseHtmlFragment(html) : null;
         } catch {
             return null;
         }

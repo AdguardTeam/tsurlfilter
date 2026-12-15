@@ -97,7 +97,7 @@ describe('Document parser wrapper', () => {
         expect(parser.parse(HTML_WITH_NOSCRIPT)).not.toBeNull();
     });
 
-    it('keeps the original noscript text when escaping legacy entities', () => {
+    it('parses references as text in noscript and as characters in ordinary HTML', () => {
         mockNoscriptText();
 
         const parser = new DocumentParser();
@@ -109,8 +109,6 @@ describe('Document parser wrapper', () => {
         expect(noscript).not.toBeNull();
         expect(noscript!.textContent).toBe('&#x2764; &amp;#x2764; &#10084;');
 
-        // Outside the block the legacy four-digit hex entity keeps its
-        // protected representation.
-        expect(doc!.querySelector('#outside')!.textContent).toBe('&#x2764;');
+        expect(doc!.querySelector('#outside')!.textContent).toBe('❤');
     });
 });

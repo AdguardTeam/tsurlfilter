@@ -205,11 +205,24 @@ describe('HTML filtering with noscript content in Firefox', () => {
         expect(template!.content.querySelector('noscript')!.textContent).toBe('&#x2764; &amp;#x2764;');
     });
 
+    it('preserves literal references alongside numeric references outside noscript', async () => {
+        const text = '&amp;#x2764; &#x2764;';
+        const html = '<body><div class="ad">target</div><noscript>fallback</noscript>'
+            + `<p title="${text}">${text}</p><template><span>${text}</span></template></body>`;
+        const { result, events } = applyRules(html, ['$$div[class="ad"]']);
+        const doc = await loadHtml(result);
+        expect(events).toHaveLength(1);
+        expect(doc.querySelector('.ad')).toBeNull();
+        expect(doc.querySelector('p')?.textContent).toBe('&#x2764; ❤');
+        expect(doc.querySelector('p')?.title).toBe('&#x2764; ❤');
+        expect(doc.querySelector('template')?.content.textContent).toBe('&#x2764; ❤');
+    });
+
     const charsets = [WIN_1251, DEFAULT_CHARSET];
     it.each(charsets)('keeps numeric references through the response stream in %s', async (charset) => {
         const utf8 = charset === DEFAULT_CHARSET;
         const literal = '&#x2764; &amp;#x2764; &#10084;';
-        const outside = utf8 ? 'Пример &#x2764; &#10084;' : 'Пример &#x2764;';
+        const outside = utf8 ? 'Пример &amp;#x2764; &#x2764; &#10084;' : 'Пример &amp;#x2764; &#x2764;';
         const html = `<div class="ad">target</div><p>${outside}</p><noscript>${literal}</noscript>`;
         const context = createContext(`text/html; charset=${charset}`);
         const { filter, log, events } = createFilter(context, ['$$div[class="ad"]']);
@@ -221,13 +234,13 @@ describe('HTML filtering with noscript content in Firefox', () => {
         mockFilter.send(encoder.encode(html));
         const response = new TextDecoder(charset).decode(mockFilter.receive());
 
-        const expected = utf8 ? 'Пример &#x2764; ❤' : outside;
+        const expected = utf8 ? 'Пример &amp;#x2764; &#x2764; ❤' : outside;
         expect(response).toBe(`<html><head></head><body><p>${expected}</p>`
             + `<noscript>${literal}</noscript></body></html>`);
         expect(events).toHaveLength(1);
         expect(events[0].data.element).toBe('target');
         const doc = await loadHtml(response);
-        expect(doc.querySelector('p')?.textContent).toBe(utf8 ? 'Пример ❤ ❤' : 'Пример ❤');
+        expect(doc.querySelector('p')?.textContent).toBe(utf8 ? 'Пример &#x2764; ❤ ❤' : 'Пример &#x2764; ❤');
         expect(getNoscriptTexts(doc)).toEqual([literal]);
     });
 });

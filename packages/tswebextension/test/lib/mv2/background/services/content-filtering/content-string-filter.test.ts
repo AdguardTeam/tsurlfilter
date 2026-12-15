@@ -241,6 +241,39 @@ describe('Content string filter', () => {
             expect(publishEvent).not.toHaveBeenCalled();
         });
 
+        it.each(['&amp;#x2764;', '&#x2764; &amp;#x2764;'])('preserves %s in text and attributes', (value) => {
+            mockNoscriptText();
+            const { filter, publishEvent } = createFilter('text/html');
+            const kept = `<p title="${value}">${value}</p><noscript>${value}</noscript>`;
+            const html = `<html><head></head><body><div class="ad">target</div>${kept}</body></html>`;
+            expect(filter.applyRules(html)).toBe(html.replace('<div class="ad">target</div>', ''));
+            expect(publishEvent).toHaveBeenCalledOnce();
+        });
+
+        it('keeps protected references visible to attribute selectors and the filtering log', () => {
+            mockNoscriptText();
+            const rule = createCosmeticRule('$$div[title="&#x2764;"]');
+            const { filter, publishEvent } = createFilter('text/html', [rule]);
+            const html = '<body><div title="&#x2764;">&#x2764;</div><noscript>fallback</noscript></body>';
+            expect(filter.applyRules(html))
+                .toBe('<html><head></head><body><noscript>fallback</noscript></body></html>');
+            expect(publishEvent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+                data: expect.objectContaining({ element: '&amp;#x2764;' }),
+            }));
+        });
+
+        it.each(['', '&#x2764;'])('rejects a serializer rewrite of literal entity text next to "%s"', (neighbor) => {
+            mockNoscriptText();
+            const serialize = Object.getOwnPropertyDescriptor(Element.prototype, 'outerHTML')!.get!;
+            vi.spyOn(Element.prototype, 'outerHTML', 'get').mockImplementation(function rewrite(this: Element) {
+                return serialize.call(this).replace('&amp;#x2764;', '&#x2764;');
+            });
+            const { filter, publishEvent } = createFilter('text/html');
+            const html = input.replace('<body>', `<body><p>&amp;#x2764;${neighbor}</p>`);
+            expect(filter.applyRules(html)).toBe(html);
+            expect(publishEvent).not.toHaveBeenCalled();
+        });
+
         it('preserves comments outside the root without a doctype', () => {
             mockNoscriptText();
             const html = `<!--&#x2764;--><html><head></head>${input}</html><!--&amp;#x2764;-->`;
