@@ -1,7 +1,7 @@
 import { nanoid } from '../../../../common/utils/nanoid';
 
 /**
- * Serializes a matched document without changing its text or attribute values.
+ * Serializes a matched document for the response charset.
  */
 export class HtmlSerializer {
     /**
@@ -19,7 +19,7 @@ export class HtmlSerializer {
         // eslint-disable-next-line no-undef
         const doctype = doc.doctype ? `${new XMLSerializer().serializeToString(doc.doctype)}\r\n` : '';
         const html = doc.documentElement?.outerHTML || '';
-        if (!canEncode || (!html.includes('\r') && canEncode(doctype + html)) || !doc.documentElement) {
+        if (!doc.documentElement || (!html.includes('\r') && (!canEncode || canEncode(doctype + html)))) {
             return doctype + html;
         }
 
@@ -38,7 +38,7 @@ export class HtmlSerializer {
             if (encodable === undefined) {
                 // Literal CR is normalized to LF by the HTML parser, even in
                 // attributes. Preserve a CR produced by a character reference.
-                encodable = character !== '\r' && canEncode(character);
+                encodable = character !== '\r' && (!canEncode || canEncode(character));
                 supported.set(character, encodable);
             }
             if (encodable) {

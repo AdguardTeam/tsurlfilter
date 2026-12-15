@@ -220,7 +220,7 @@ export class ContentStringFilter implements ContentStringFilterInterface {
             }
         }
 
-        if (canEncode && !canEncode(modifiedContent)) {
+        if (modifiedContent !== content && canEncode && !canEncode(modifiedContent)) {
             logger.warn('[tsweb.ContentStringFilter.applyReplaceRules]: skipping replacement because the result cannot be encoded safely');
             return content;
         }

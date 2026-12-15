@@ -248,7 +248,7 @@ export class ContentStream {
 
         if (!this.charset) {
             try {
-                // The HTTP charset takes precedence over in-document declarations.
+                // A parsed HTTP charset takes precedence over in-document declarations.
                 let charset = parseCharsetFromHeader(this.context.contentTypeHeader);
                 /**
                  * If this.charset is undefined and requestType is Document or Subdocument, we try to detect charset

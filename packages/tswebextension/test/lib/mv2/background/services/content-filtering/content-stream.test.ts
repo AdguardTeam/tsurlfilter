@@ -116,6 +116,35 @@ describe('Content stream', () => {
         expect(new TextDecoder('utf-8').decode(bytes)).not.toContain('Привет');
     });
 
+    it('preserves carriage returns in UTF-8 HTML text and attributes', () => {
+        const html = '<!doctype html><title>a&#13;b</title><div class="ad">ad</div>'
+            + '<p title="a&#13;b">a&#13;b 🔥</p><textarea>a&#13;b</textarea>'
+            + '<template><span title="a&#13;b">a&#13;b</span></template>'
+            + '<svg><text>a&#13;b</text></svg>';
+        const filter = new ContentStringFilter(
+            context,
+            [createCosmeticRule('$$.ad', 1)],
+            null,
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const { mockFilter } = createStreamInstance({ ...context }, filter);
+
+        mockFilter.send(textEncoderUtf8.encode(html));
+
+        const result = textDecoderUtf8.decode(mockFilter.receive());
+        const doc = new DOMParser().parseFromString(result, 'text/html');
+        expect(doc.querySelector('.ad')).toBeNull();
+        expect(doc.querySelector('title')?.textContent).toBe('a\rb');
+        expect(doc.querySelector('p')?.title).toBe('a\rb');
+        expect(doc.querySelector('p')?.textContent).toBe('a\rb 🔥');
+        expect(doc.querySelector('textarea')?.textContent).toBe('a\rb');
+        const templateSpan = doc.querySelector('template')?.content.querySelector('span');
+        expect(templateSpan?.title).toBe('a\rb');
+        expect(templateSpan?.textContent).toBe('a\rb');
+        expect(doc.querySelector('svg text')?.textContent).toBe('a\rb');
+    });
+
     it('reuses the validated encoding when HTML and replace rules leave the same output', () => {
         const html = '<meta charset="windows-1251"><p>Привет</p><div class="ad">ad</div>';
         const input = textEncoderWin1251.encode(html);
@@ -134,6 +163,49 @@ describe('Content stream', () => {
             expect(output).toContain('Привет');
             expect(output).not.toContain('class="ad"');
             expect(encode.mock.calls.filter(([value]) => value === output)).toHaveLength(1);
+        } finally {
+            encode.mockRestore();
+        }
+    });
+
+    it('does not encode unchanged legacy content after a non-matching replacement', () => {
+        const input = textEncoderWin1251.encode('<meta charset="windows-1251"><p>Привет</p>');
+        const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+        try {
+            const filter = new ContentStringFilter(
+                context,
+                null,
+                [createNetworkRule('||example.org^$replace=/absent/replaced/', 1)],
+                defaultFilteringLog,
+                mockEngineApi,
+            );
+            const { mockFilter } = createStreamInstance({ ...context }, filter);
+            mockFilter.send(input);
+            expect(mockFilter.receive()).toBe(input);
+            expect(encode).not.toHaveBeenCalled();
+        } finally {
+            encode.mockRestore();
+        }
+    });
+
+    it('does not encode legacy content when replacements cancel each other out', () => {
+        const input = textEncoderWin1251.encode('<meta charset="windows-1251"><p>Привет</p>');
+        const encode = vi.spyOn(TextEncoder.prototype, 'encode');
+        try {
+            const filter = new ContentStringFilter(
+                context,
+                null,
+                [
+                    createNetworkRule('||example.org^$replace=/Привет/🔥/', 1),
+                    createNetworkRule('||example.org^$replace=/🔥/Привет/', 1),
+                ],
+                defaultFilteringLog,
+                mockEngineApi,
+            );
+            const { mockFilter } = createStreamInstance({ ...context }, filter);
+            mockFilter.send(input);
+            expect(mockFilter.receive()).toBe(input);
+            expect(encode).not.toHaveBeenCalled();
         } finally {
             encode.mockRestore();
         }
@@ -306,6 +378,10 @@ describe('Content stream', () => {
             {
                 input: Uint8Array.from([0xFF, 0xFE]),
                 contentTypeHeader: 'text/html; charset=utf-8',
+            },
+            {
+                input: Uint8Array.from([0xFF, 0xFE, 0x3C, 0x70]),
+                contentTypeHeader: 'text/html; charset=windows-1251',
             },
         ];
         for (const { input, contentTypeHeader } of invalidInputs) {
