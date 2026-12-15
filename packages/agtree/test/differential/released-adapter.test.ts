@@ -67,6 +67,22 @@ describe('released AGTree adapter', () => {
         }
     });
 
+    it.each(adapters)('preserves raw preprocessor and domain whitespace for %#', (adapter) => {
+        const records = adapter.toCanonical([
+            '!#if   adguard   &&   !env_x  ',
+            '||example.com^$domain= example.com | ~example.org ,script',
+        ]);
+
+        expect(records[0][CanonicalField.PreValue]).toBe('adguard   &&   !env_x');
+        expect(records[1][CanonicalField.NetModifiers]).toEqual([
+            ['domain', false, ' example.com | ~example.org '],
+            ['script', false, null],
+        ]);
+        expect(records[1][CanonicalField.NetDomainLists]).toEqual([
+            ['domain', [[' example.com ', false], [' example.org ', true]]],
+        ]);
+    });
+
     it('captures rejection and conversion failures without a thrown adapter call', () => {
         for (const adapter of adapters) {
             const [record] = adapter.toCanonical(['example.com##']);

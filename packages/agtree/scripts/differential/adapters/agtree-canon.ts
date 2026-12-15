@@ -8,7 +8,6 @@ import {
     parseDomainList,
     PIPE_MODIFIER_SEPARATOR,
     RuleCategory,
-    RuleGenerator,
     ValueKind,
 } from '../../../src';
 import {
@@ -25,21 +24,6 @@ import {
 } from '../canon';
 
 /**
- * Operations supplied by the AGTree version that owns the AST.
- */
-export interface AstCanonicalizationTools {
-    /**
-     * Generates rule text from an AST.
-     */
-    readonly generate: (node: unknown) => string;
-
-    /**
-     * Parses one raw domain-list value.
-     */
-    readonly parseDomains: (value: string) => CanonicalDomain[] | string;
-}
-
-/**
  * Source offsets on an AST node.
  */
 interface LocatedNode {
@@ -52,6 +36,61 @@ interface LocatedNode {
      * Source end offset.
      */
     end?: number;
+}
+
+/**
+ * Domain fields needed for raw source extraction.
+ */
+export interface AstDomain extends LocatedNode {
+    /**
+     * Parsed domain value.
+     */
+    value: string;
+
+    /**
+     * Whether the domain is negated.
+     */
+    exception: boolean;
+}
+
+/**
+ * Located text value on an AST node.
+ */
+interface AstValue extends LocatedNode {
+    /**
+     * Parsed text value.
+     */
+    value: string;
+}
+
+/**
+ * Modifier fields needed for raw source extraction.
+ */
+interface AstModifier extends LocatedNode {
+    /**
+     * Modifier name and source offsets.
+     */
+    name: AstValue;
+
+    /**
+     * Modifier value and source offsets.
+     */
+    value?: AstValue;
+
+    /**
+     * Whether the modifier is negated.
+     */
+    exception?: boolean;
+}
+
+/**
+ * Operations supplied by the AGTree version that owns the AST.
+ */
+export interface AstCanonicalizationTools {
+    /**
+     * Parses one raw domain-list value with source locations.
+     */
+    readonly parseDomains: (value: string) => AstDomain[] | string;
 }
 
 /**
@@ -102,13 +141,9 @@ export class AgTreeCanon {
      * Default operations for the current AGTree AST.
      */
     public static readonly currentTools: AstCanonicalizationTools = {
-        generate: (node) => RuleGenerator.generate(node as AnyRule),
         parseDomains: (value) => {
             try {
-                return parseDomainList(value, 0, PIPE_MODIFIER_SEPARATOR).children.map((domain) => [
-                    domain.value,
-                    domain.exception,
-                ]);
+                return parseDomainList(value, 0, PIPE_MODIFIER_SEPARATOR).children;
             } catch (error) {
                 return error instanceof Error ? error.message : String(error);
             }
@@ -146,7 +181,7 @@ export class AgTreeCanon {
             return record;
         }
         if (node.category === RuleCategory.Comment) {
-            AgTreeCanon.fillComment(record, node, line, tools);
+            AgTreeCanon.fillComment(record, node, line);
             return record;
         }
 
@@ -154,11 +189,11 @@ export class AgTreeCanon {
             record.exception = node.exception;
         }
         if (node.category === RuleCategory.Network) {
-            AgTreeCanon.fillNetwork(record, node, tools);
+            AgTreeCanon.fillNetwork(record, node, line, tools);
             return record;
         }
         if (node.category === RuleCategory.Cosmetic) {
-            AgTreeCanon.fillCosmetic(record, node, line);
+            AgTreeCanon.fillCosmetic(record, node, line, tools);
             return record;
         }
 
@@ -189,13 +224,11 @@ export class AgTreeCanon {
      * @param record Canonical record.
      * @param node Comment rule.
      * @param line Original input line.
-     * @param tools Version-specific AST operations.
      */
     private static fillComment(
         record: CanonicalRecord,
         node: Extract<AnyRule, { category: typeof RuleCategory.Comment }>,
         line: string,
-        tools: AstCanonicalizationTools,
     ): void {
         record.cls = CanonicalClass.Comment;
         switch (node.type) {
@@ -205,26 +238,19 @@ export class AgTreeCanon {
             case CommentRuleType.HintCommentRule:
                 record.subtype = CanonicalSubtype.Hint;
                 break;
-            case CommentRuleType.PreProcessorCommentRule: {
+            case CommentRuleType.PreProcessorCommentRule:
                 record.subtype = CanonicalSubtype.Preparser;
                 record[CanonicalField.PreDirective] = node.name.value;
                 if (!node.params) {
                     record[CanonicalField.PreValue] = '';
-                } else if (node.params.type === 'Value') {
-                    record[CanonicalField.PreValue] = node.params.value.trim();
                 } else {
-                    const generated = tools.generate(node);
-                    const directiveEnd = generated.indexOf(node.name.value) + node.name.value.length;
-                    record[CanonicalField.PreValue] = generated.slice(directiveEnd).trim();
+                    record[CanonicalField.PreValue] = AgTreeCanon.sliceNode(node.params, line)
+                        ?? CanonicalSentinel.NotExposed;
                 }
                 break;
-            }
             default:
                 record.subtype = CanonicalSubtype.Comment;
                 break;
-        }
-        if (record[CanonicalField.PreValue] === CanonicalSentinel.NotApplicable && line.startsWith('!#')) {
-            record[CanonicalField.PreValue] = CanonicalSentinel.NotExposed;
         }
     }
 
@@ -233,11 +259,13 @@ export class AgTreeCanon {
      *
      * @param record Canonical record.
      * @param node Network rule.
+     * @param line Original input line.
      * @param tools Version-specific AST operations.
      */
     private static fillNetwork(
         record: CanonicalRecord,
         node: Extract<AnyRule, { category: typeof RuleCategory.Network }>,
+        line: string,
         tools: AstCanonicalizationTools,
     ): void {
         record.cls = CanonicalClass.Network;
@@ -258,11 +286,11 @@ export class AgTreeCanon {
                 && node.pattern.value.endsWith('/');
         record[CanonicalField.NetAnchors] = CanonicalSentinel.NotExposed;
         record[CanonicalField.NetTypes] = CanonicalSentinel.NotExposed;
-        const modifiers: CanonicalModifier[] = (node.modifiers?.children ?? []).map((modifier) => [
-            modifier.name.value,
-            modifier.exception === true,
-            modifier.value ? modifier.value.value : null,
-        ]);
+        const modifiers = AgTreeCanon.rawModifiers(
+            node.modifiers?.children ?? [],
+            line,
+            typeof node.end === 'number' ? node.end : null,
+        );
         record[CanonicalField.NetModifiers] = modifiers;
         record[CanonicalField.NetDomainLists] = AgTreeCanon.domainLists(modifiers, tools);
     }
@@ -282,7 +310,20 @@ export class AgTreeCanon {
         const domainModifiers = new Set(['domain', 'from', 'to', 'denyallow']);
         return modifiers
             .filter(([name, , value]) => value !== null && domainModifiers.has(name.toLowerCase()))
-            .map(([name, , value]) => [name, tools.parseDomains(value!)]);
+            .map(([name, , value]) => {
+                if (value === CanonicalSentinel.NotExposed) {
+                    return [name, CanonicalSentinel.NotExposed];
+                }
+                const parsed = tools.parseDomains(value!);
+                if (typeof parsed === 'string') {
+                    return [name, parsed];
+                }
+                return [
+                    name,
+                    AgTreeCanon.rawDomainItems(value!, PIPE_MODIFIER_SEPARATOR, parsed)
+                        ?? CanonicalSentinel.NotExposed,
+                ];
+            });
     }
 
     /**
@@ -291,18 +332,24 @@ export class AgTreeCanon {
      * @param record Canonical record.
      * @param node Cosmetic rule.
      * @param line Original input line.
+     * @param tools Version-specific AST operations.
      */
     private static fillCosmetic(
         record: CanonicalRecord,
         node: Extract<AnyRule, { category: typeof RuleCategory.Cosmetic }>,
         line: string,
+        tools: AstCanonicalizationTools,
     ): void {
         record.cls = CanonicalClass.Cosmetic;
-        record[CanonicalField.CosDomains] = (node.domains?.children ?? []).map((domain) => [
-            domain.value,
-            domain.exception,
-        ]);
+        record[CanonicalField.CosDomains] = AgTreeCanon.cosmeticDomains(node, line);
         record[CanonicalField.CosSeparator] = node.separator.value;
+
+        if (node.modifiers) {
+            const modifierBoundary = AgTreeCanon.cosmeticModifierBoundary(node, line);
+            const modifiers = AgTreeCanon.rawModifiers(node.modifiers.children, line, modifierBoundary);
+            record[CanonicalField.NetModifiers] = modifiers;
+            record[CanonicalField.NetDomainLists] = AgTreeCanon.domainLists(modifiers, tools);
+        }
 
         switch (node.type) {
             case CosmeticRuleType.ElementHidingRule:
@@ -344,6 +391,167 @@ export class AgTreeCanon {
                 record.subtype = CanonicalSentinel.NotExposed;
                 break;
         }
+    }
+
+    /**
+     * Extracts raw modifier names, values, and negation flags.
+     *
+     * @param modifiers Ordered AST modifiers.
+     * @param line Original input line.
+     * @param lastBoundary End of the last modifier value.
+     *
+     * @returns Ordered canonical modifiers.
+     */
+    private static rawModifiers(
+        modifiers: AstModifier[],
+        line: string,
+        lastBoundary: number | null,
+    ): CanonicalModifier[] {
+        return modifiers.map((modifier, index) => {
+            let value: string | CanonicalSentinel.NotExposed | null = null;
+            if (modifier.value) {
+                value = AgTreeCanon.rawModifierValue(modifiers, index, line, lastBoundary);
+            }
+            return [modifier.name.value, modifier.exception === true, value];
+        });
+    }
+
+    /**
+     * Reads one modifier value between its assignment and its source boundary.
+     *
+     * @param modifiers Ordered AST modifiers.
+     * @param index Modifier index.
+     * @param line Original input line.
+     * @param lastBoundary End of the last modifier value.
+     *
+     * @returns Raw modifier value or not-exposed.
+     */
+    private static rawModifierValue(
+        modifiers: AstModifier[],
+        index: number,
+        line: string,
+        lastBoundary: number | null,
+    ): string | CanonicalSentinel.NotExposed {
+        const modifier = modifiers[index];
+        const nameEnd = modifier.name.end;
+        if (typeof nameEnd !== 'number') {
+            return CanonicalSentinel.NotExposed;
+        }
+        const assignment = line.indexOf('=', nameEnd);
+        if (assignment < 0) {
+            return CanonicalSentinel.NotExposed;
+        }
+        const start = assignment + 1;
+        let end: number | null = lastBoundary;
+        const next = modifiers[index + 1];
+        if (next) {
+            const nextStart = next.name.start ?? next.start;
+            end = typeof nextStart === 'number' ? line.lastIndexOf(',', nextStart) : null;
+        }
+        if (end === null || end < start) {
+            return CanonicalSentinel.NotExposed;
+        }
+        return line.slice(start, end);
+    }
+
+    /**
+     * Finds the closing bracket of a cosmetic modifier list.
+     *
+     * @param node Cosmetic rule.
+     * @param line Original input line.
+     *
+     * @returns Closing bracket offset or null.
+     */
+    private static cosmeticModifierBoundary(
+        node: Extract<AnyRule, { category: typeof RuleCategory.Cosmetic }>,
+        line: string,
+    ): number | null {
+        const anchor = node.domains.start ?? node.separator.start;
+        if (typeof anchor !== 'number') {
+            return null;
+        }
+        const boundary = line.lastIndexOf(']', anchor);
+        return boundary < 0 ? null : boundary;
+    }
+
+    /**
+     * Extracts cosmetic domains from their original source list.
+     *
+     * @param node Cosmetic rule.
+     * @param line Original input line.
+     *
+     * @returns Raw domains or not-exposed.
+     */
+    private static cosmeticDomains(
+        node: Extract<AnyRule, { category: typeof RuleCategory.Cosmetic }>,
+        line: string,
+    ): CanonicalDomain[] | CanonicalSentinel {
+        const listEnd = node.separator.start;
+        if (typeof node.start !== 'number' || typeof listEnd !== 'number') {
+            return CanonicalSentinel.NotExposed;
+        }
+        let listStart = node.start;
+        if (node.modifiers) {
+            const firstDomainStart = node.domains.children[0]?.start ?? listEnd;
+            const modifierBoundary = line.lastIndexOf(']', firstDomainStart);
+            if (modifierBoundary < 0) {
+                return CanonicalSentinel.NotExposed;
+            }
+            listStart = modifierBoundary + 1;
+        }
+        const raw = line.slice(listStart, listEnd);
+        const domains = node.domains.children.map((domain) => ({
+            ...domain,
+            start: typeof domain.start === 'number' ? domain.start - listStart : undefined,
+            end: typeof domain.end === 'number' ? domain.end - listStart : undefined,
+        }));
+        return AgTreeCanon.rawDomainItems(raw, node.domains.separator, domains)
+            ?? CanonicalSentinel.NotExposed;
+    }
+
+    /**
+     * Reads raw domain items and removes only their negation markers.
+     *
+     * @param raw Raw domain-list text.
+     * @param separator Domain-list separator.
+     * @param domains Parsed domains with source offsets.
+     *
+     * @returns Raw domains or null when source spans are unavailable.
+     */
+    private static rawDomainItems(
+        raw: string,
+        separator: string,
+        domains: AstDomain[],
+    ): CanonicalDomain[] | null {
+        if (domains.some((domain) => typeof domain.start !== 'number' || typeof domain.end !== 'number')) {
+            return null;
+        }
+        const separators: number[] = [];
+        for (let index = 1; index < domains.length; index += 1) {
+            const position = raw.indexOf(separator, domains[index - 1].end!);
+            if (position < 0 || position >= domains[index].start!) {
+                return null;
+            }
+            separators.push(position);
+        }
+
+        const output: CanonicalDomain[] = [];
+        for (let index = 0; index < domains.length; index += 1) {
+            const domain = domains[index];
+            const start = index === 0 ? 0 : separators[index - 1] + 1;
+            const end = index === separators.length ? raw.length : separators[index];
+            let text = raw.slice(start, end);
+            if (domain.exception) {
+                const negation = raw.lastIndexOf('~', domain.start!);
+                if (negation < start || negation >= domain.start!) {
+                    return null;
+                }
+                const offset = negation - start;
+                text = text.slice(0, offset) + text.slice(offset + 1);
+            }
+            output.push([text, domain.exception]);
+        }
+        return output;
     }
 
     /**

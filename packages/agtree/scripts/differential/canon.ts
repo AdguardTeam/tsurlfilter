@@ -79,7 +79,11 @@ export type CanonicalDomain = [raw: string, negated: boolean];
 /**
  * One raw modifier and its source spelling.
  */
-export type CanonicalModifier = [name: string, negated: boolean, value: string | null];
+export type CanonicalModifier = [
+    name: string,
+    negated: boolean,
+    value: string | CanonicalSentinel.NotExposed | null,
+];
 
 /**
  * Domain items for one modifier, or a domain parser error.

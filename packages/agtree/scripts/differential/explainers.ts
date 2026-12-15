@@ -1,4 +1,77 @@
-import { CanonicalField, type CanonicalRecord, CanonicalSentinel } from './canon';
+import {
+    CanonicalField,
+    type CanonicalModifier,
+    type CanonicalRecord,
+    CanonicalSentinel,
+} from './canon';
+
+/**
+ * Documented uBO option names and aliases for the pinned reference behavior.
+ *
+ * Derived from the "Static filter syntax" wiki's option list and inline alias
+ * documentation for parser commit 0dced17d5f776279ec0e7084bc657e36099efdb9.
+ * This is documentation data, not a copy of uBO parser source or its tables.
+ */
+const UBO_DOCUMENTED_OPTIONS = new Set([
+    '_',
+    '1p',
+    '3p',
+    'all',
+    'badfilter',
+    'cname',
+    'css',
+    'csp',
+    'denyallow',
+    'doc',
+    'document',
+    'domain',
+    'ehide',
+    'elemhide',
+    'empty',
+    'first-party',
+    'font',
+    'frame',
+    'from',
+    'genericblock',
+    'generichide',
+    'ghide',
+    'header',
+    'image',
+    'important',
+    'inline-font',
+    'inline-script',
+    'ipaddress',
+    'match-case',
+    'media',
+    'method',
+    'mp4',
+    'object',
+    'other',
+    'permissions',
+    'ping',
+    'popunder',
+    'popup',
+    'queryprune',
+    'redirect',
+    'redirect-rule',
+    'removeparam',
+    'replace',
+    'script',
+    'shide',
+    'specifichide',
+    'strict1p',
+    'strict3p',
+    'stylesheet',
+    'subdocument',
+    'third-party',
+    'to',
+    'top',
+    'uritransform',
+    'urlskip',
+    'websocket',
+    'xhr',
+    'xmlhttprequest',
+]);
 
 /**
  * Difference classes assigned to explained discrepancies.
@@ -189,40 +262,70 @@ export class Explainers {
      * @returns Whether the explainer applies.
      */
     private static uboUnescapesComma(context: ExplainerContext): boolean {
-        if (context.reference !== ReferenceKind.Ubo
-            || context.field !== CanonicalField.ScrArgs
-            || /(["'])[^"']*\\,[^"']*\1/u.test(context.input)) {
+        if (context.reference !== ReferenceKind.Ubo || context.field !== CanonicalField.ScrArgs) {
             return false;
         }
-        return Explainers.equalAfterCommaUnescape(context.left, context.right);
+        const quotes = context.rightRecord[CanonicalField.ScrQuotes];
+        const raw = context.rightRecord[CanonicalField.ScrArgsRaw];
+        if (!Array.isArray(quotes) || !Array.isArray(raw)) {
+            return false;
+        }
+        return Explainers.equalAfterCommaUnescape(context.left, context.right, quotes, raw);
     }
 
     /**
-     * Recursively compares scriptlet arguments after removing separator escapes.
+     * Recursively compares scriptlet arguments using per-argument source metadata.
      *
      * @param left Reference value.
      * @param right Candidate value.
+     * @param quotes Candidate quote metadata.
+     * @param raw Candidate raw argument metadata.
      *
-     * @returns Whether at least one escape explains the complete difference.
+     * @returns Whether at least one unquoted escape explains the complete difference.
      */
-    private static equalAfterCommaUnescape(left: unknown, right: unknown): boolean {
-        if (typeof left === 'string' && typeof right === 'string') {
-            return right.includes('\\,') && left === right.replaceAll('\\,', ',');
+    private static equalAfterCommaUnescape(
+        left: unknown,
+        right: unknown,
+        quotes: unknown,
+        raw: unknown,
+    ): boolean {
+        if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) {
+            return false;
         }
-        if (Array.isArray(left) && Array.isArray(right) && left.length === right.length) {
-            let changed = false;
-            for (let index = 0; index < left.length; index += 1) {
-                const a = left[index];
-                const b = right[index];
-                if (Explainers.equalAfterCommaUnescape(a, b)) {
-                    changed = true;
-                } else if (!Explainers.jsonEqual(a, b)) {
+        if (!Array.isArray(quotes) || !Array.isArray(raw)
+            || quotes.length !== left.length || raw.length !== left.length) {
+            return false;
+        }
+        let changed = false;
+        for (let index = 0; index < left.length; index += 1) {
+            const a = left[index];
+            const b = right[index];
+            if (Explainers.jsonEqual(a, b)) {
+                continue;
+            }
+            if (Array.isArray(a) || Array.isArray(b)) {
+                if (!Explainers.equalAfterCommaUnescape(a, b, quotes[index], raw[index])) {
                     return false;
                 }
+                changed = true;
+                continue;
             }
-            return changed;
+            const rawArgument = raw[index];
+            if (typeof a !== 'string'
+                || typeof b !== 'string'
+                || quotes[index] !== ''
+                || typeof rawArgument !== 'string'
+                || rawArgument !== b
+                || rawArgument.startsWith('"')
+                || rawArgument.startsWith("'")
+                || rawArgument.startsWith('`')
+                || !b.includes('\\,')
+                || a !== b.replaceAll('\\,', ',')) {
+                return false;
+            }
+            changed = true;
         }
-        return false;
+        return changed;
     }
 
     /**
@@ -237,11 +340,28 @@ export class Explainers {
             || context.field !== CanonicalField.NetPattern
             || typeof context.left !== 'string'
             || typeof context.right !== 'string'
-            || !/\$(?:script|image|stylesheet|font|media|document|subdocument|xmlhttprequest|third-party)\b/u
-                .test(context.input)) {
+            || (context.left !== `${context.right}$` && context.right !== `${context.left}$`)) {
             return false;
         }
-        return context.left === `${context.right}$` || context.right === `${context.left}$`;
+        const firstModifier = Explainers.firstModifier(context);
+        return firstModifier !== null && UBO_DOCUMENTED_OPTIONS.has(firstModifier[0]);
+    }
+
+    /**
+     * Gets the first ordered modifier without resolving aliases or negation.
+     *
+     * @param context Difference context.
+     *
+     * @returns First modifier or null.
+     */
+    private static firstModifier(context: ExplainerContext): CanonicalModifier | null {
+        for (const record of [context.rightRecord, context.leftRecord]) {
+            const modifiers = record[CanonicalField.NetModifiers];
+            if (Array.isArray(modifiers) && modifiers.length > 0) {
+                return modifiers[0];
+            }
+        }
+        return null;
     }
 
     /**
@@ -269,7 +389,8 @@ export class Explainers {
      */
     private static adguardHtmlFilteringSeparator(context: ExplainerContext): boolean {
         const values = new Set([context.left, context.right]);
-        return context.field === CanonicalField.CosSeparator
+        return context.reference === ReferenceKind.CoreLibs
+            && context.field === CanonicalField.CosSeparator
             && values.has('##')
             && values.has('$$')
             && (context.input.includes('$$') || context.input.includes('##^'));
@@ -283,12 +404,32 @@ export class Explainers {
      * @returns Whether the explainer applies.
      */
     private static domainsAsSet(context: ExplainerContext): boolean {
-        return context.reference === ReferenceKind.CoreLibs
-            && (context.field === CanonicalField.CosDomains || context.field === CanonicalField.NetDomainLists)
-            && Array.isArray(context.left)
-            && Array.isArray(context.right)
-            && Explainers.setKey(context.left) === Explainers.setKey(context.right)
-            && !Explainers.jsonEqual(context.left, context.right);
+        if (context.reference !== ReferenceKind.CoreLibs
+            || !Array.isArray(context.left)
+            || !Array.isArray(context.right)
+            || Explainers.jsonEqual(context.left, context.right)) {
+            return false;
+        }
+        if (context.field === CanonicalField.CosDomains) {
+            return Explainers.setKey(context.left) === Explainers.setKey(context.right);
+        }
+        if (context.field !== CanonicalField.NetDomainLists
+            || context.left.length !== context.right.length) {
+            return false;
+        }
+        const { right } = context;
+        return context.left.every((entry, index) => {
+            const other = right[index];
+            if (!Array.isArray(entry) || !Array.isArray(other)
+                || entry.length !== 2 || other.length !== 2
+                || entry[0] !== other[0]) {
+                return false;
+            }
+            if (Array.isArray(entry[1]) && Array.isArray(other[1])) {
+                return Explainers.setKey(entry[1]) === Explainers.setKey(other[1]);
+            }
+            return Explainers.jsonEqual(entry[1], other[1]);
+        });
     }
 
     /**

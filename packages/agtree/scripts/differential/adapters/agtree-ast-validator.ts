@@ -1,4 +1,10 @@
-import { modifierValidator, type NetworkRule, RuleParserPipeline } from '../../../src';
+import {
+    modifierValidator,
+    type NetworkRule,
+    NetworkRuleType,
+    RuleCategory,
+    RuleParserPipeline,
+} from '../../../src';
 import { Platform } from '../../../src/compatibility-tables';
 import {
     AdapterAspect,
@@ -47,7 +53,7 @@ export class AgTreeAstValidatorAdapter implements CanonicalAdapter {
                 return record;
             }
             const node = this.parser.parse(lines[index]);
-            if (node.category !== 'Network' || node.type !== 'NetworkRule') {
+            if (node.category !== RuleCategory.Network || node.type !== NetworkRuleType.NetworkRule) {
                 return record;
             }
             const output = { ...record };

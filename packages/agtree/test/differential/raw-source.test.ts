@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+
+import { agtreeAstAdapter } from '../../scripts/differential/adapters/agtree-ast';
+import { AgTreeCanon } from '../../scripts/differential/adapters/agtree-canon';
+import { CanonicalField, CanonicalSentinel, CanonicalSubtype } from '../../scripts/differential/canon';
+import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
+
+describe('AGTree canonical raw source spans', () => {
+    it('preserves preprocessor expression whitespace without regenerated text', () => {
+        const [record] = agtreeAstAdapter.toCanonical(['!#if   adguard   &&   !env_x  ']);
+
+        expect(record.subtype).toBe(CanonicalSubtype.Preparser);
+        expect(record[CanonicalField.PreValue]).toBe('adguard   &&   !env_x');
+    });
+
+    it('preserves network modifier values and domain item whitespace', () => {
+        const [record] = agtreeAstAdapter.toCanonical([
+            '||example.com^$domain= example.com | ~example.org ,script',
+        ]);
+
+        expect(record[CanonicalField.NetModifiers]).toEqual([
+            ['domain', false, ' example.com | ~example.org '],
+            ['script', false, null],
+        ]);
+        expect(record[CanonicalField.NetDomainLists]).toEqual([
+            ['domain', [[' example.com ', false], [' example.org ', true]]],
+        ]);
+    });
+
+    it('preserves cosmetic domain whitespace and keeps negation separate', () => {
+        const [record] = agtreeAstAdapter.toCanonical([
+            ' Example.COM , ~example.org ##.advert',
+        ]);
+
+        expect(record[CanonicalField.CosDomains]).toEqual([
+            [' Example.COM ', false],
+            [' example.org ', true],
+        ]);
+    });
+
+    it('exposes raw cosmetic modifiers and their domain lists', () => {
+        const [record] = agtreeAstAdapter.toCanonical([
+            '[$domain= example.org | ~example.net ]example.com##.advert',
+        ]);
+
+        expect(record[CanonicalField.NetModifiers]).toEqual([
+            ['domain', false, ' example.org | ~example.net '],
+        ]);
+        expect(record[CanonicalField.NetDomainLists]).toEqual([
+            ['domain', [[' example.org ', false], [' example.net ', true]]],
+        ]);
+        expect(record[CanonicalField.CosDomains]).toEqual([['example.com', false]]);
+    });
+
+    it('returns not-exposed when raw source spans are unavailable', () => {
+        const parser = new RuleParserPipeline();
+        const preprocessor = '!#if   adguard   &&   !env_x  ';
+        const network = '||example.com^$domain= example.com | ~example.org ';
+        const cosmetic = ' Example.COM , ~example.org ##.advert';
+        const preprocessorRecord = AgTreeCanon.toRecord(
+            parser.parse(preprocessor, { isLocIncluded: false }),
+            preprocessor,
+        );
+        const networkRecord = AgTreeCanon.toRecord(
+            parser.parse(network, { isLocIncluded: false }),
+            network,
+        );
+        const cosmeticRecord = AgTreeCanon.toRecord(
+            parser.parse(cosmetic, { isLocIncluded: false }),
+            cosmetic,
+        );
+
+        expect(preprocessorRecord[CanonicalField.PreValue]).toBe(CanonicalSentinel.NotExposed);
+        expect(networkRecord[CanonicalField.NetModifiers]).toEqual([
+            ['domain', false, CanonicalSentinel.NotExposed],
+        ]);
+        expect(networkRecord[CanonicalField.NetDomainLists]).toEqual([
+            ['domain', CanonicalSentinel.NotExposed],
+        ]);
+        expect(cosmeticRecord[CanonicalField.CosDomains]).toBe(CanonicalSentinel.NotExposed);
+    });
+});
+
+describe('plain-comment preprocessor sentinels', () => {
+    it.each(['! ordinary comment', '# ordinary comment'])(
+        'keeps both preprocessor fields not-applicable for %j',
+        (line) => {
+            const [record] = agtreeAstAdapter.toCanonical([line]);
+
+            expect(record[CanonicalField.PreDirective]).toBe(CanonicalSentinel.NotApplicable);
+            expect(record[CanonicalField.PreValue]).toBe(CanonicalSentinel.NotApplicable);
+            expect(Object.values(record).filter((value) => value === CanonicalSentinel.NotApplicable)).toHaveLength(19);
+        },
+    );
+
+    it('does not infer preprocessor exposure from a source prefix for a plain-comment AST', () => {
+        const node = new RuleParserPipeline().parse('! ordinary comment');
+        const record = AgTreeCanon.toRecord(node, '!# plain comment');
+
+        expect(record[CanonicalField.PreDirective]).toBe(CanonicalSentinel.NotApplicable);
+        expect(record[CanonicalField.PreValue]).toBe(CanonicalSentinel.NotApplicable);
+    });
+});

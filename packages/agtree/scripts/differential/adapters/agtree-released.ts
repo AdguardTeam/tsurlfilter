@@ -3,10 +3,10 @@ import * as AGTreeV5 from 'agtree-v5';
 
 import type { AnyRule } from '../../../src';
 import { AdapterAspect, type AdapterCapabilities, type CanonicalAdapter } from '../adapter';
-import { type CanonicalDomain, type CanonicalRecord, CanonicalSentinel } from '../canon';
+import { type CanonicalRecord, CanonicalSentinel } from '../canon';
 
 import { AgTreeAstAdapter } from './agtree-ast';
-import { AgTreeCanon } from './agtree-canon';
+import { AgTreeCanon, type AstDomain } from './agtree-canon';
 
 /**
  * Exact released AGTree aliases supported by this adapter.
@@ -173,52 +173,239 @@ export interface ReleasedNormalization {
 }
 
 /**
+ * Exact changelog bullet text for the structural AST rewrite.
+ */
+const STRUCTURAL_AST_CHANGE = 'CHANGELOG.md: The parser, generator and converter stack was rewritten around a zero-AST';
+
+/**
  * Intended AST differences erased before released facts are compared.
  */
 export const RELEASED_NORMALIZATIONS: readonly ReleasedNormalization[] = [
     {
         id: 'raw-node-to-value',
         description: 'Maps raw body nodes to the Value nodes used by released AST versions.',
-        changelog: 'CHANGELOG.md [Unreleased]: structural parser and Raw node vocabulary',
+        changelog: STRUCTURAL_AST_CHANGE,
     },
     {
         id: 'parameter-node-to-value',
         description: 'Maps Parameter nodes to Value nodes and removes released outer argument quotes.',
-        changelog: 'CHANGELOG.md [Unreleased]: scriptlet parameter nodes and quote metadata',
+        changelog: STRUCTURAL_AST_CHANGE,
     },
     {
         id: 'drop-locations-and-raws',
         description: 'Drops source locations, raw source caches, and generation-only source spelling fields.',
-        changelog: 'CHANGELOG.md [Unreleased]: source locations and lossless generation metadata',
+        changelog: STRUCTURAL_AST_CHANGE,
     },
     {
         id: 'syntax-as-separate-aspect',
         description: 'Drops syntax from facts because the adapter compares it as its own aspect.',
-        changelog: 'CHANGELOG.md [Unreleased]: numeric SyntaxFlags bitmask',
+        changelog: 'CHANGELOG.md: `syntax` is a numeric `SyntaxFlags` bitmask, not the legacy string',
     },
     {
         id: 'drop-undefined-values',
         description: 'Drops absent optional properties instead of treating them as AST facts.',
-        changelog: 'CHANGELOG.md [Unreleased]: optional AST node properties',
+        changelog: STRUCTURAL_AST_CHANGE,
     },
     {
         id: 'drop-false-remove',
         description: 'Drops the released default remove flag when no removal action is present.',
-        changelog: 'CHANGELOG.md [Unreleased]: CSS removal action representation',
+        changelog: STRUCTURAL_AST_CHANGE,
     },
     {
         id: 'default-modifier-exception',
         description: 'Supplies the false modifier negation default omitted by released AST versions.',
-        changelog: 'CHANGELOG.md [Unreleased]: explicit modifier negation flags',
+        changelog: STRUCTURAL_AST_CHANGE,
     },
     {
         id: 'trim-comment-text',
         description: 'Trims released comment text after dropping separate marker spacing metadata.',
-        changelog: 'CHANGELOG.md [Unreleased]: lossless comment marker spacing',
+        changelog: STRUCTURAL_AST_CHANGE,
     },
 ];
 
-type ReleasedLibrary = typeof AGTreeV5;
+/**
+ * Minimal AST shape shared by released AGTree versions.
+ */
+interface ReleasedRule {
+    /**
+     * Released AST node type.
+     */
+    type: string;
+
+    /**
+     * Released AST node category.
+     */
+    category: string;
+
+    /**
+     * Released syntax value.
+     */
+    syntax?: unknown;
+}
+
+/**
+ * Parser options used by the released-library boundary.
+ */
+interface ReleasedParserOptions {
+    /**
+     * Whether source locations are included.
+     */
+    isLocIncluded?: boolean;
+
+    /**
+     * Whether raw source fields are included.
+     */
+    includeRaws?: boolean;
+
+    /**
+     * Whether invalid rules are returned instead of thrown.
+     */
+    tolerant?: boolean;
+
+    /**
+     * Whether ABP-specific rules are parsed.
+     */
+    parseAbpSpecificRules?: boolean;
+
+    /**
+     * Whether uBO-specific rules are parsed.
+     */
+    parseUboSpecificRules?: boolean;
+
+    /**
+     * Whether comments are ignored.
+     */
+    ignoreComments?: boolean;
+
+    /**
+     * Whether host rules are parsed.
+     */
+    parseHostRules?: boolean;
+
+    /**
+     * Whether HTML filtering bodies are parsed.
+     */
+    parseHtmlFilteringRuleBodies?: boolean;
+
+    /**
+     * Tolerant parser error callback.
+     */
+    onParseError?: (error: unknown) => void;
+}
+
+/**
+ * Released node-conversion result.
+ */
+interface ReleasedNodeConversion {
+    /**
+     * Converted or original nodes.
+     */
+    result: ReleasedRule[];
+
+    /**
+     * Whether conversion changed the node.
+     */
+    isConverted: boolean;
+}
+
+/**
+ * Released domain-list result.
+ */
+interface ReleasedDomainList {
+    /**
+     * Parsed domains with source locations.
+     */
+    children: AstDomain[];
+}
+
+/**
+ * Minimal released-library surface used by the adapter.
+ */
+interface ReleasedLibrary {
+    /**
+     * Default released parser options.
+     */
+    readonly defaultParserOptions: Readonly<ReleasedParserOptions>;
+
+    /**
+     * Network modifier domain-list separator.
+     */
+    readonly PIPE_MODIFIER_SEPARATOR: string;
+
+    /**
+     * Released static rule parser.
+     */
+    readonly RuleParser: {
+        /**
+         * Parses one rule.
+         *
+         * @param raw Raw rule text.
+         * @param options Parser options.
+         *
+         * @returns Released AST.
+         */
+        parse(raw: string, options: ReleasedParserOptions): ReleasedRule;
+    };
+
+    /**
+     * Released rule generator.
+     */
+    readonly RuleGenerator: {
+        /**
+         * Generates one rule.
+         *
+         * @param ast Released AST.
+         *
+         * @returns Generated text.
+         */
+        generate(ast: ReleasedRule): string;
+    };
+
+    /**
+     * Released rule converter.
+     */
+    readonly RuleConverter: {
+        /**
+         * Converts a rule to AdGuard syntax.
+         *
+         * @param rule Released AST.
+         *
+         * @returns Conversion result.
+         */
+        convertToAdg(rule: ReleasedRule): ReleasedNodeConversion;
+
+        /**
+         * Converts a rule to uBO syntax.
+         *
+         * @param rule Released AST.
+         *
+         * @returns Conversion result.
+         */
+        convertToUbo(rule: ReleasedRule): ReleasedNodeConversion;
+    };
+
+    /**
+     * Released domain-list parser.
+     */
+    readonly DomainListParser: {
+        /**
+         * Parses one domain list.
+         *
+         * @param raw Raw domain list.
+         * @param options Parser options.
+         * @param baseOffset Source base offset.
+         * @param separator Domain separator.
+         *
+         * @returns Released domain list.
+         */
+        parse(
+            raw: string,
+            options: ReleasedParserOptions,
+            baseOffset?: number,
+            separator?: string,
+        ): ReleasedDomainList;
+    };
+}
 
 /**
  * Adapter for exact AGTree 5.0.1 and 4.2.1 releases.
@@ -262,9 +449,7 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
      */
     constructor(version: ReleasedVersion) {
         this.version = version;
-        this.library = version === ReleasedVersion.V5
-            ? AGTreeV5
-            : AGTreeV4 as unknown as ReleasedLibrary;
+        this.library = version === ReleasedVersion.V5 ? AGTreeV5 : AGTreeV4;
     }
 
     /**
@@ -286,13 +471,13 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
      * @returns Canonical record with released aspects.
      */
     private convertLine(line: string): ReleasedCanonicalRecord {
-        let node: AnyRule;
+        let node: ReleasedRule;
         try {
             node = this.library.RuleParser.parse(line, {
                 ...this.library.defaultParserOptions,
                 isLocIncluded: true,
                 includeRaws: true,
-            }) as unknown as AnyRule;
+            });
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             return {
@@ -313,18 +498,13 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
             };
         }
 
-        const canonical = AgTreeCanon.toRecord(node, line, {
-            generate: (value) => this.library.RuleGenerator.generate(
-                value as Parameters<ReleasedLibrary['RuleGenerator']['generate']>[0],
-            ),
+        const canonical = AgTreeCanon.toRecord(node as AnyRule, line, {
             parseDomains: (value) => this.parseDomains(value),
         });
         let generated: string | null = null;
         let generationError: string | undefined;
         try {
-            generated = this.library.RuleGenerator.generate(
-                node as unknown as Parameters<ReleasedLibrary['RuleGenerator']['generate']>[0],
-            );
+            generated = this.library.RuleGenerator.generate(node);
         } catch (error) {
             generationError = error instanceof Error ? error.message : String(error);
         }
@@ -353,21 +533,18 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
      *
      * @returns Domain items or a parser error.
      */
-    private parseDomains(value: string): CanonicalDomain[] | string {
+    private parseDomains(value: string): AstDomain[] | string {
         try {
             return this.library.DomainListParser.parse(
                 value,
                 {
                     ...this.library.defaultParserOptions,
-                    isLocIncluded: false,
-                    includeRaws: false,
+                    isLocIncluded: true,
+                    includeRaws: true,
                 },
                 0,
                 this.library.PIPE_MODIFIER_SEPARATOR,
-            ).children.map((domain) => [
-                domain.value,
-                domain.exception,
-            ]);
+            ).children;
         } catch (error) {
             return error instanceof Error ? error.message : String(error);
         }
@@ -381,14 +558,12 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
      *
      * @returns Byte-exact conversion output.
      */
-    private convert(node: AnyRule, target: 'Adg' | 'Ubo'): ReleasedConversion {
+    private convert(node: ReleasedRule, target: 'Adg' | 'Ubo'): ReleasedConversion {
         try {
             const converter = target === 'Adg'
                 ? this.library.RuleConverter.convertToAdg
                 : this.library.RuleConverter.convertToUbo;
-            const result = converter(
-                node as unknown as Parameters<ReleasedLibrary['RuleConverter']['convertToAdg']>[0],
-            );
+            const result = converter(node);
             const forms = result.result.map((form) => this.library.RuleGenerator.generate(form));
             return {
                 status: result.isConverted
@@ -454,8 +629,19 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
      *
      * @returns Stable normalized AST JSON.
      */
-    private static facts(node: AnyRule): string {
-        return JSON.stringify(AgTreeReleasedAdapter.sort(AgTreeReleasedAdapter.normalize(node)));
+    private static facts(node: ReleasedRule): string {
+        return AgTreeReleasedAdapter.normalizeFacts(node);
+    }
+
+    /**
+     * Serializes any AST-shaped value with the documented normalization mappings.
+     *
+     * @param value AST-shaped value.
+     *
+     * @returns Stable normalized JSON.
+     */
+    public static normalizeFacts(value: unknown): string {
+        return JSON.stringify(AgTreeReleasedAdapter.sort(AgTreeReleasedAdapter.normalize(value)));
     }
 
     /**

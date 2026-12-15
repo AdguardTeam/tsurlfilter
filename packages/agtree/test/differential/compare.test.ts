@@ -178,4 +178,37 @@ describe('compare', () => {
         expect(result.accepted).toBe(ComparisonState.NotExposed);
         expect(result[CanonicalField.NetPattern]).toBe(ComparisonState.NotExposed);
     });
+
+    it('keeps subtype non-comparable precedence when rejection and sentinels combine', () => {
+        const result = compare(networkRecord(), networkRecord({
+            subtype: CanonicalSubtype.Host,
+            accepted: false,
+            [CanonicalField.NetPattern]: CanonicalSentinel.NotExposed,
+        }));
+
+        expect(result.subtype).toBe(ComparisonState.Differ);
+        expect(result.accepted).toBe(ComparisonState.Differ);
+        expect(result[CanonicalField.NetPattern]).toBe(ComparisonState.NonComparable);
+        expect(result[CanonicalField.CosBody]).toBe(ComparisonState.NonComparable);
+    });
+
+    it('keeps not-applicable and not-exposed distinct when a side rejects', () => {
+        const result = compare(networkRecord(), networkRecord({
+            accepted: false,
+            [CanonicalField.NetPattern]: CanonicalSentinel.NotExposed,
+        }));
+
+        expect(result[CanonicalField.NetPattern]).toBe(ComparisonState.InvalidForDialect);
+        expect(result[CanonicalField.CosBody]).toBe(ComparisonState.NotApplicable);
+    });
+
+    it('uses rejection before unsupported for values but not for applicable sentinels', () => {
+        const result = compare(networkRecord(), networkRecord({
+            accepted: false,
+            unsupported: true,
+        }));
+
+        expect(result[CanonicalField.NetPattern]).toBe(ComparisonState.InvalidForDialect);
+        expect(result[CanonicalField.CosBody]).toBe(ComparisonState.NotApplicable);
+    });
 });

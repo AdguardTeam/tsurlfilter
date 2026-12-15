@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { CanonicalField, CanonicalRecords } from '../../scripts/differential/canon';
+import { agtreeAstAdapter } from '../../scripts/differential/adapters/agtree-ast';
+import { CanonicalField, type CanonicalRecord, CanonicalRecords } from '../../scripts/differential/canon';
 import {
     DifferenceClass,
     ExplainerName,
@@ -24,6 +25,33 @@ const context = (
     leftRecord: CanonicalRecords.blank(),
     rightRecord: CanonicalRecords.blank(),
 });
+
+const scriptletContext = (input: string, referenceArgs: CanonicalRecord[CanonicalField.ScrArgs]) => {
+    const rightRecord = agtreeAstAdapter.toCanonical([input])[0];
+    return {
+        ...context(
+            CanonicalField.ScrArgs,
+            referenceArgs,
+            rightRecord[CanonicalField.ScrArgs],
+            input,
+        ),
+        rightRecord,
+    };
+};
+
+const knownOptionContext = (option: string) => {
+    const input = `||example.com^$${option}`;
+    const rightRecord = agtreeAstAdapter.toCanonical([input])[0];
+    return {
+        ...context(
+            CanonicalField.NetPattern,
+            '||example.com^',
+            '||example.com^$',
+            input,
+        ),
+        rightRecord,
+    };
+};
 
 describe('reference hierarchy and difference classes', () => {
     it('orders documentation, behavior, and contract references for each syntax', () => {
@@ -51,38 +79,72 @@ describe('reference hierarchy and difference classes', () => {
 });
 
 describe('initial explainers', () => {
-    it('explains uBO comma unescaping only in unquoted scriptlet arguments', () => {
-        const result = Explainers.explain(context(
-            CanonicalField.ScrArgs,
-            ['foo', 'a,b'],
-            ['foo', 'a\\,b'],
+    it('uses per-argument metadata for uBO comma unescaping', () => {
+        const unquoted = scriptletContext(
             String.raw`example.com##+js(foo, a\,b)`,
-        ));
-
-        expect(result).toMatchObject({
+            ['foo', 'a,b'],
+        );
+        expect(Explainers.explain(unquoted)).toMatchObject({
             name: ExplainerName.UboUnescapesCommaInUnquotedArgs,
             class: DifferenceClass.NormalizationDifference,
         });
+
+        const mixed = scriptletContext(
+            String.raw`example.com##+js(foo, "quoted\,value", unquoted\,value)`,
+            ['foo', 'quoted\\,value', 'unquoted,value'],
+        );
+        expect(Explainers.explain(mixed)).toMatchObject({
+            name: ExplainerName.UboUnescapesCommaInUnquotedArgs,
+        });
+
+        const quotedOnly = scriptletContext(
+            String.raw`example.com##+js(foo, "quoted\,value")`,
+            ['foo', 'quoted,value'],
+        );
+        expect(Explainers.explain(quotedOnly)).toBeNull();
+    });
+
+    it('requires scriptlet quote and raw-argument metadata for comma unescaping', () => {
         expect(Explainers.explain(context(
             CanonicalField.ScrArgs,
             ['foo', 'a,b'],
             ['foo', 'a\\,b'],
-            String.raw`example.com##+js(foo, "a\,b")`,
+            String.raw`example.com##+js(foo, a\,b)`,
         ))).toBeNull();
     });
 
     it('explains the uBO known-option dollar anchor heuristic', () => {
-        const result = Explainers.explain(context(
-            CanonicalField.NetPattern,
-            '||example.com^',
-            '||example.com^$',
-            '||example.com^$script',
-        ));
+        const result = Explainers.explain(knownOptionContext('script'));
 
         expect(result).toMatchObject({
             name: ExplainerName.UboKnownOptionDollarAnchor,
             class: DifferenceClass.UboSpecific,
         });
+    });
+
+    it.each([
+        'websocket',
+        'ping',
+        '~websocket',
+        'doc',
+        'frame',
+        'xhr',
+        'first-party',
+        'third-party',
+        'from=example.org',
+        'queryprune=utm_source',
+    ])('recognizes documented option %s and its aliases or negation', (option) => {
+        expect(Explainers.explain(knownOptionContext(option))).toMatchObject({
+            name: ExplainerName.UboKnownOptionDollarAnchor,
+        });
+    });
+
+    it.each([
+        'not-an-option',
+        'scriptish',
+        'not-an-option,script',
+    ])('does not apply the dollar-anchor explainer to non-option %s', (option) => {
+        expect(Explainers.explain(knownOptionContext(option))).toBeNull();
     });
 
     it('explains uBO style actions represented as AGTree CSS rules', () => {
@@ -99,21 +161,34 @@ describe('initial explainers', () => {
         });
     });
 
-    it('explains the AdGuard HTML filtering separator', () => {
-        const result = Explainers.explain(context(
+    it('limits the AdGuard HTML separator explainer to the CoreLibs reference', () => {
+        const matching = (reference: ReferenceKind) => context(
             CanonicalField.CosSeparator,
             '##',
             '$$',
             'example.com$$script[tag-content="example"]',
-        ));
+            reference,
+        );
 
-        expect(result).toMatchObject({
+        expect(Explainers.explain(matching(ReferenceKind.CoreLibs))).toMatchObject({
             name: ExplainerName.AdguardHtmlFilteringSeparator,
             class: DifferenceClass.AdguardSpecific,
         });
+        expect(Explainers.explain(matching(ReferenceKind.Ubo))).toBeNull();
+        expect(Explainers.explain(matching(ReferenceKind.Released))).toBeNull();
     });
 
-    it('explains CoreLibs domain sets only when order is the sole difference', () => {
+    it.each(Object.values(ReferenceKind))('rejects unrelated separators for %s', (reference) => {
+        expect(Explainers.explain(context(
+            CanonicalField.CosSeparator,
+            '##',
+            '#@#',
+            'example.com#@#.advert',
+            reference,
+        ))).toBeNull();
+    });
+
+    it('explains CoreLibs cosmetic domain sets only when order is the sole difference', () => {
         const left = [['example.com', false], ['example.org', true]];
         const right = [['example.org', true], ['example.com', false]];
         const result = Explainers.explain(context(
@@ -135,6 +210,42 @@ describe('initial explainers', () => {
             'example.com,~example.org##.advert',
             ReferenceKind.Ubo,
         ))).toBeNull();
+    });
+
+    it('compares items within each network domain modifier as a multiset', () => {
+        const left = [
+            ['domain', [['example.com', false], ['example.org', true]]],
+            ['from', [['example.net', false]]],
+        ];
+        const reversed = [
+            ['domain', [['example.org', true], ['example.com', false]]],
+            ['from', [['example.net', false]]],
+        ];
+        const explain = (right: unknown) => Explainers.explain(context(
+            CanonicalField.NetDomainLists,
+            left,
+            right,
+            '||example.com^$domain=example.com|~example.org,from=example.net',
+            ReferenceKind.CoreLibs,
+        ));
+
+        expect(explain(reversed)).toMatchObject({ name: ExplainerName.DomainsAsSet });
+        expect(explain([
+            ['domain', [['example.org', false], ['example.com', false]]],
+            ['from', [['example.net', false]]],
+        ])).toBeNull();
+        expect(explain([
+            ['domain', [['example.net', true], ['example.com', false]]],
+            ['from', [['example.net', false]]],
+        ])).toBeNull();
+        expect(explain([
+            ['from', [['example.net', false]]],
+            ['domain', [['example.org', true], ['example.com', false]]],
+        ])).toBeNull();
+        expect(explain([
+            ['to', [['example.org', true], ['example.com', false]]],
+            ['from', [['example.net', false]]],
+        ])).toBeNull();
     });
 
     it('explains content types implied by policy modifiers', () => {
@@ -160,27 +271,27 @@ describe('initial explainers', () => {
         });
     });
 
-    it('explains cosmetic domains merged into a CoreLibs domain modifier', () => {
+    it('explains real cosmetic modifiers merged into CoreLibs cosmetic domains', () => {
+        const input = '[$domain=example.org]example.com##.advert';
+        const rightRecord = agtreeAstAdapter.toCanonical([input])[0];
         const leftRecord = CanonicalRecords.blank();
-        const rightRecord = CanonicalRecords.blank();
-        leftRecord[CanonicalField.CosDomains] = [['example.com', false], ['example.org', true]];
-        rightRecord[CanonicalField.CosDomains] = [['example.com', false]];
-        rightRecord[CanonicalField.NetDomainLists] = [
-            ['domain', [['example.org', true]]],
-        ];
-        const result = Explainers.explain({
+        leftRecord[CanonicalField.CosDomains] = [['example.com', false], ['example.org', false]];
+
+        expect(rightRecord[CanonicalField.NetModifiers]).toEqual([['domain', false, 'example.org']]);
+        expect(rightRecord[CanonicalField.NetDomainLists]).toEqual([
+            ['domain', [['example.org', false]]],
+        ]);
+        expect(Explainers.explain({
             ...context(
                 CanonicalField.CosDomains,
                 leftRecord[CanonicalField.CosDomains],
                 rightRecord[CanonicalField.CosDomains],
-                'example.com##.advert',
+                input,
                 ReferenceKind.CoreLibs,
             ),
             leftRecord,
             rightRecord,
-        });
-
-        expect(result).toMatchObject({
+        })).toMatchObject({
             name: ExplainerName.CosmeticDomainModifierMerged,
             class: DifferenceClass.NormalizationDifference,
         });
