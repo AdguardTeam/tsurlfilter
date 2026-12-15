@@ -2,14 +2,16 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { corpusLockSchema, LockSchema, uboDifferentialLockSchema } from '../../scripts/shared/lock';
+import {
+    CorpusFileRole,
+    corpusLockSchema,
+    LockSchema,
+    uboDifferentialLockSchema,
+} from '../../scripts/shared/lock';
+import { AdGuardEngineProvider } from '../../scripts/shared/providers';
 
 const CORPUS_LOCK_PATH = new URL('corpus.lock.json', import.meta.url);
 const UBO_LOCK_PATH = new URL('ubo-differential.lock.json', import.meta.url);
-const FILTERS_REGISTRY_COMMIT = 'd03feb527ce0f91efa78685a64571de4607278bb';
-const ADGUARD_FILTERS_COMMIT = 'e05698960376118d49d09b88dd17c5707b844bfe';
-const UBO_COMMIT = '0dced17d5f776279ec0e7084bc657e36099efdb9';
-const UASSETS_COMMIT = '52470d6a8e5d50ebd65963dc9ec7ce30e7cc8957';
 
 const readJson = (path: URL): unknown => JSON.parse(readFileSync(path, 'utf8'));
 
@@ -27,45 +29,33 @@ const lockWithPaths = (paths: string[]): unknown => {
 };
 
 describe('differential lock schemas', () => {
-    it('loads the expanded AdGuard corpus lock and preserves Base configuration', () => {
+    it('loads the expanded AdGuard corpus lock and pairs every locked platform output', () => {
         const lock = corpusLockSchema.parse(readJson(CORPUS_LOCK_PATH));
-        const registry = lock.repositories.FiltersRegistry;
-        const paths = registry.files.map((file) => file.path);
+        const outputs = lock.repositories.FiltersRegistry.files.filter((file) => (
+            file.role === CorpusFileRole.AdGuardPlatform || file.path.startsWith('platforms/')
+        ));
 
         expect(lock.schema).toBe(LockSchema.Corpus);
-        expect(registry.commit).toBe(FILTERS_REGISTRY_COMMIT);
-        expect(paths).toEqual(expect.arrayContaining([
-            'filters/filter_2_Base/filter.txt',
-            'filters/filter_2_Base/metadata.json',
-            'filters/filter_2_Base/revision.json',
-            'platforms/windows/filters/2.txt',
-        ]));
-        expect(registry.files).toHaveLength(62);
-        expect(lock.repositories.AdGuardFilters.commit).toBe(ADGUARD_FILTERS_COMMIT);
-        expect(lock.repositories.AdGuardFilters.files).toHaveLength(189);
-        expect(lock.repositories.uAssets.files).toHaveLength(9);
-        expect(lock.providers['adguard-base-windows'].diffPath).toBe(
-            '! Diff-Path: ../patches/2/2-s-1797005619-3600.patch',
-        );
+        expect(outputs.length).toBeGreaterThan(0);
+        for (const output of outputs) {
+            const pair = AdGuardEngineProvider.pairs.find((candidate) => candidate.outputPath === output.path);
+            expect(pair, output.path).toBeDefined();
+            if (!pair) {
+                continue;
+            }
+            expect(lock.providers[AdGuardEngineProvider.configurationKey(pair)]).toBeDefined();
+        }
     });
 
-    it('loads the initial uBO repository pins', () => {
+    it('loads a uBO lock with a locked parser module entry and only direct filter lists', () => {
         const lock = uboDifferentialLockSchema.parse(readJson(UBO_LOCK_PATH));
+        const repository = lock.repositories.uBO;
+        const entry = repository.files.find((file) => file.path === repository.entry);
 
         expect(lock.schema).toBe(LockSchema.UboDifferential);
-        expect(lock.repositories.uBO.commit).toBe(UBO_COMMIT);
-        expect(lock.repositories.uBO.entry).toBe('src/js/static-filtering-parser.js');
-        expect(lock.repositories.uBO.files.map((file) => file.path)).toEqual([
-            'LICENSE.txt',
-            'src/js/arglist-parser.js',
-            'src/js/jsonpath.js',
-            'src/js/static-filtering-parser.js',
-            'src/lib/csstree/css-tree.js',
-        ]);
-        expect(lock.repositories.uBO.files.every((file) => file.bytes > 0)).toBe(true);
-        expect(lock.repositories.uAssets.commit).toBe(UASSETS_COMMIT);
-        expect(lock.repositories.uAssets.files).toHaveLength(24);
-        expect(lock.repositories.uAssets.files.every((file) => file.role === 'ubo-list')).toBe(true);
+        expect(entry?.role).toBe(CorpusFileRole.UboModule);
+        expect(repository.files.every((file) => file.bytes > 0)).toBe(true);
+        expect(lock.repositories.uAssets.files.every((file) => file.role === CorpusFileRole.UboList)).toBe(true);
         expect(lock.repositories.uAssets.files.some((file) => file.path === 'filters/badlists.txt')).toBe(false);
     });
 

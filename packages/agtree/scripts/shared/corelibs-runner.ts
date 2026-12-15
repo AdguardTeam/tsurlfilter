@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 
 import { type CoreLibsCanonicalRecord, coreLibsCanonicalRecordSchema } from './corelibs-schema';
 import { BoundedNdjsonReader } from './ndjson';
@@ -143,7 +143,7 @@ export class CoreLibsRunner {
      */
     public static async run(options: CoreLibsRunOptions): Promise<CoreLibsRunResult> {
         const executable = options.environment[CoreLibsRunner.adapterVariable];
-        if (executable === undefined) {
+        if (!executable) {
             return {
                 status: OperationStatus.Skipped,
                 message: CoreLibsRunner.unavailableMessage,
@@ -229,11 +229,21 @@ export class CoreLibsRunner {
         maxOutputBytes: number;
     }): Promise<AdapterProcessResult> {
         return new Promise((resolve) => {
-            const child = spawn(options.executable, options.args, {
-                env: options.environment,
-                shell: false,
-                stdio: ['pipe', 'pipe', 'pipe'],
-            });
+            let child: ChildProcessWithoutNullStreams;
+            try {
+                child = spawn(options.executable, options.args, {
+                    env: options.environment,
+                    shell: false,
+                    stdio: ['pipe', 'pipe', 'pipe'],
+                });
+            } catch (error) {
+                resolve({
+                    code: null,
+                    lines: [],
+                    error: error instanceof Error ? error.message : String(error),
+                });
+                return;
+            }
             const reader = new BoundedNdjsonReader(options.maxOutputLineBytes, options.maxOutputBytes);
             const lines: string[] = [];
             let settled = false;
@@ -278,6 +288,7 @@ export class CoreLibsRunner {
                 }
             });
             child.stdin.on('error', () => {
+                child.kill('SIGKILL');
                 finish({ code: null, lines: [], error: 'Adapter stdin failed' });
             });
             child.stdin.end(options.input);

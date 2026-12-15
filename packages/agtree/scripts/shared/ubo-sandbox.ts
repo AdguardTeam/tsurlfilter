@@ -13,6 +13,7 @@ import {
     rm,
     writeFile,
 } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +24,9 @@ import { BoundedNdjsonReader } from './ndjson';
 import {
     type UboIncludeRecord,
     type UboLineRecord,
+    type UboProbeName,
     UboProvider,
+    UboRecordKind,
     type UboSuite,
 } from './providers/ubo-provider';
 import { OperationStatus } from './status';
@@ -91,7 +94,7 @@ export interface UboSandboxHeader {
     /**
      * NDJSON record discriminator.
      */
-    kind: 'header';
+    kind: UboRecordKind.Header;
 
     /**
      * Reference side identifier.
@@ -129,7 +132,7 @@ export interface UboSandboxHeader {
  */
 export interface UboSandboxLineRecord extends UboLineRecord {
     /**
-     * Whether every parent include directive is active.
+     * Whether any active include chain reaches the file.
      */
     chainActive: boolean;
 
@@ -216,7 +219,7 @@ export interface UboSandboxFooter {
     /**
      * NDJSON record discriminator.
      */
-    kind: 'footer';
+    kind: UboRecordKind.Footer;
 
     /**
      * Selected file count.
@@ -371,7 +374,7 @@ export interface UboProbeRecord {
     /**
      * Public probe name.
      */
-    name: string;
+    name: UboProbeName;
 
     /**
      * Whether the operation was refused.
@@ -574,45 +577,59 @@ export class UboSandboxRunner {
     }
 
     /**
-     * Proves the filesystem, process, worker, network, and code-generation restrictions.
+     * Proves the filesystem, process, worker, network, code-generation, and SQLite restrictions.
+     *
+     * A parent-owned loopback listener distinguishes a refused connection from an
+     * offline host, so the network probe cannot pass without isolation.
      *
      * @param options Probe process limits.
      *
      * @returns Individual probe outcomes.
      */
     public static async probe(options: UboSandboxProbeOptions = {}): Promise<UboSandboxProbeResult> {
-        const result = await UboSandboxRunner.execute({
-            entry: PROBE_ENTRY,
-            entryArguments: [],
-            readDirectories: [ENTRY_DIRECTORY],
-            nodePath: options.nodePath ?? process.execPath,
-            timeoutMs: options.timeoutMs ?? 15_000,
-            heapSizeMb: options.heapSizeMb ?? 128,
-            maxOutputLineBytes: UboSandboxRunner.maximumOutputLineBytes,
-            maxOutputBytes: UboSandboxRunner.maximumOutputBytes,
-            maxDiagnosticBytes: UboSandboxRunner.maximumDiagnosticBytes,
+        const listener = createServer((socket) => {
+            socket.end('HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n');
         });
-        if (result.error || result.code !== 0) {
+        let port: number;
+        try {
+            port = await new Promise<number>((resolve, reject) => {
+                listener.once('error', reject);
+                listener.listen(0, '127.0.0.1', () => {
+                    const address = listener.address();
+                    if (!address || typeof address === 'string') {
+                        reject(new Error('The sandbox probe listener has no loopback port'));
+                        return;
+                    }
+                    resolve(address.port);
+                });
+            });
+        } catch (error) {
+            listener.close();
             return {
-                status: result.infrastructureUnavailable
-                    ? OperationStatus.InfraUnavailable
-                    : OperationStatus.Failed,
-                error: UboSandboxRunner.processError('Sandbox probe', result),
+                status: OperationStatus.Failed,
+                error: `Sandbox probe listener failed: ${error instanceof Error ? error.message : String(error)}`,
                 probes: [],
             };
         }
+        let result: SandboxProcessResult;
         try {
-            const values = result.lines.map((line) => JSON.parse(line) as unknown);
-            const probes = values.filter((value): value is UboProbeRecord => (
-                typeof value === 'object' && value !== null && 'name' in value && 'refused' in value
-            ));
-            const required = ['network', 'write', 'child-process', 'worker', 'eval', 'environment'];
-            const passed = required.every((name) => probes.some((entry) => entry.name === name && entry.refused));
-            return {
-                status: passed ? OperationStatus.Passed : OperationStatus.Failed,
-                ...(passed ? {} : { error: 'One or more sandbox restrictions were not refused' }),
-                probes,
-            };
+            result = await UboSandboxRunner.execute({
+                entry: PROBE_ENTRY,
+                entryArguments: [String(port)],
+                readDirectories: [ENTRY_DIRECTORY],
+                nodePath: options.nodePath ?? process.execPath,
+                timeoutMs: options.timeoutMs ?? 15_000,
+                heapSizeMb: options.heapSizeMb ?? 128,
+                maxOutputLineBytes: UboSandboxRunner.maximumOutputLineBytes,
+                maxOutputBytes: UboSandboxRunner.maximumOutputBytes,
+                maxDiagnosticBytes: UboSandboxRunner.maximumDiagnosticBytes,
+            });
+        } finally {
+            listener.close();
+        }
+        let parsed: { probes: UboProbeRecord[]; passed?: boolean };
+        try {
+            parsed = UboSandboxRunner.parseProbeOutput(result.lines);
         } catch {
             return {
                 status: OperationStatus.Failed,
@@ -620,6 +637,55 @@ export class UboSandboxRunner {
                 probes: [],
             };
         }
+        if (result.error || result.code !== 0) {
+            return {
+                status: result.infrastructureUnavailable
+                    ? OperationStatus.InfraUnavailable
+                    : OperationStatus.Failed,
+                error: UboSandboxRunner.processError('Sandbox probe', result),
+                probes: parsed.probes,
+            };
+        }
+        if (parsed.passed !== true) {
+            return {
+                status: OperationStatus.Failed,
+                error: 'One or more sandbox restrictions were not refused',
+                probes: parsed.probes,
+            };
+        }
+        return {
+            status: OperationStatus.Passed,
+            probes: parsed.probes,
+        };
+    }
+
+    /**
+     * Parses probe records and the child's own verdict footer.
+     *
+     * @param lines Child NDJSON output lines.
+     *
+     * @returns Probe records and the footer verdict when present.
+     *
+     * @throws If a line is not valid JSON.
+     */
+    private static parseProbeOutput(lines: string[]): {
+        probes: UboProbeRecord[];
+        passed?: boolean;
+    } {
+        const values = lines.map((line) => JSON.parse(line) as {
+            kind?: string;
+            name?: string;
+            refused?: boolean;
+            passed?: boolean;
+        });
+        const footer = values.find((value) => value.kind === UboRecordKind.Footer);
+        const probes = values.filter((value): value is UboProbeRecord => (
+            typeof value === 'object' && value !== null && 'name' in value && 'refused' in value
+        ));
+        return {
+            probes,
+            ...(typeof footer?.passed === 'boolean' ? { passed: footer.passed } : {}),
+        };
     }
 
     /**
@@ -748,9 +814,9 @@ export class UboSandboxRunner {
             const values = lines.map((line) => JSON.parse(line) as {
                 kind?: string;
             });
-            const header = values.find((value) => value.kind === 'header') as UboSandboxHeader | undefined;
-            const footer = values.find((value) => value.kind === 'footer') as UboSandboxFooter | undefined;
-            const records = values.filter((value) => value.kind === 'line') as UboSandboxLineRecord[];
+            const header = values.find((value) => value.kind === UboRecordKind.Header) as UboSandboxHeader | undefined;
+            const footer = values.find((value) => value.kind === UboRecordKind.Footer) as UboSandboxFooter | undefined;
+            const records = values.filter((value) => value.kind === UboRecordKind.Line) as UboSandboxLineRecord[];
             if (!header || !footer || footer.records !== records.length
                 || footer.lines !== records.length + footer.empty) {
                 return {
@@ -804,7 +870,7 @@ export class UboSandboxRunner {
             '--permission',
             ...options.readDirectories.map((directory) => `--allow-fs-read=${directory}`),
             '--disallow-code-generation-from-strings',
-            '--experimental-default-type=module',
+            '--no-experimental-sqlite',
             `--max-old-space-size=${options.heapSizeMb}`,
             options.entry,
             ...options.entryArguments,

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { type AcquisitionResult, CorpusAcquisition } from './acquisition';
 import {
     type CorpusFileRequest,
+    CorpusFileRole,
     type CorpusLock,
     type DifferentialLock,
     LockFile,
@@ -228,8 +229,7 @@ class CorpusCli {
         if (result.status !== OperationStatus.Passed) {
             return { ...result, ...CorpusCli.counts(result) };
         }
-        const outputPaths = new Set(lock.repositories.FiltersRegistry.files.map((file) => file.path));
-        const pairs = AdGuardEngineProvider.pairs.filter((pair) => outputPaths.has(pair.outputPath));
+        const pairs = CorpusCli.pairsForLock(lock);
         if (pairs.length === 0) {
             throw new Error('The corpus lock contains no AdGuard platform outputs');
         }
@@ -258,6 +258,28 @@ class CorpusCli {
             },
             error: failed ? `AdGuard platform output differs: ${failed.platform}/${failed.filterId}` : undefined,
         };
+    }
+
+    /**
+     * Maps every locked AdGuard platform output to a provider pair.
+     *
+     * @param lock Corpus lock.
+     *
+     * @returns Provider pairs in lock order.
+     *
+     * @throws If a locked platform output has no provider pair.
+     */
+    private static pairsForLock(lock: CorpusLock): AdGuardPlatformPair[] {
+        const outputs = lock.repositories.FiltersRegistry.files.filter((file) => (
+            file.role === CorpusFileRole.AdGuardPlatform || file.path.startsWith('platforms/')
+        ));
+        return outputs.map((file) => {
+            const pair = AdGuardEngineProvider.pairs.find((candidate) => candidate.outputPath === file.path);
+            if (!pair) {
+                throw new Error(`The corpus lock has an AdGuard platform output without a provider pair: ${file.path}`);
+            }
+            return pair;
+        });
     }
 
     /**

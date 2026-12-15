@@ -46,6 +46,21 @@ describe('uBO corpus provider', () => {
         expect(records[3].cond).toHaveLength(0);
     });
 
+    it('opens and closes Safari affinity like LineSplitter', () => {
+        const text = [
+            '!#safari_cb_affinity(general)',
+            '||affine.example.com^',
+            '!#safari_cb_affinity',
+            '||plain.example.com^',
+        ].join('\n');
+        const records = UboProvider.logicalLines({ file: 'filters/test.txt', text });
+
+        expect(records.map((record) => record.affinity)).toEqual(
+            LineSplitter.withProvenance('filters/test.txt', text).map((record) => record.affinity),
+        );
+        expect(records.map((record) => record.affinity)).toEqual([null, 'general', null, null]);
+    });
+
     it('rejects lone CR with the LineSplitter contract', () => {
         const inputs = [
             '||example.com^\r||example.org^',

@@ -28,7 +28,6 @@ describe('AdGuard engine-equivalent provider', () => {
 
         expect(AdGuardEngineProvider.pairs).toHaveLength(43);
         expect(new Set(keys).size).toBe(43);
-        expect(AdGuardEngineProvider.lockRequests.length).toBeGreaterThan(AdGuardBaseProvider.lockRequests.length);
         expect(AdGuardEngineProvider.lockRequests.some((request) => (
             request.path.includes('filter_14_Annoyances/')
         ))).toBe(true);

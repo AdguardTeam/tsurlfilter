@@ -11,6 +11,33 @@ export const UboSuite = Object.freeze({
 });
 
 /**
+ * NDJSON record kinds shared by the sandbox entries and the parent parser.
+ *
+ * @enum {string}
+ */
+export const UboRecordKind = Object.freeze({
+    Header: 'header',
+    Line: 'line',
+    Footer: 'footer',
+});
+
+/**
+ * Restriction probe names shared by the child probe and the parent verdict.
+ *
+ * @enum {string}
+ */
+export const UboProbeName = Object.freeze({
+    Network: 'network',
+    Sqlite: 'sqlite',
+    Write: 'write',
+    ChildProcess: 'child-process',
+    Worker: 'worker',
+    Eval: 'eval',
+    OutsideRead: 'outside-read',
+    Environment: 'environment',
+});
+
+/**
  * Shared uBO corpus transformations used by offline tests and the sandbox child.
  */
 export class UboProvider {
@@ -125,7 +152,7 @@ export class UboProvider {
         let affinity = null;
         let offset = 0;
         let line = 0;
-        while (offset < text.length || (offset === 0 && text.length === 0)) {
+        while (offset < text.length) {
             let newline = text.indexOf('\n', offset);
             if (newline === -1) {
                 newline = text.length;
@@ -162,7 +189,7 @@ export class UboProvider {
                 if (match?.[1]) {
                     affinity = match[2];
                 } else if (match) {
-                    record.affinity = affinity;
+                    record.affinity = null;
                     affinity = null;
                 }
             }

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { UboProvider, UboSuite } from './provider.mjs';
+import { UboProvider, UboRecordKind, UboSuite } from './provider.mjs';
 
 const ENV = Object.freeze(['ublock', 'firefox', 'html_filtering', 'native_css_has']);
 const cacheDirectory = path.resolve(process.argv[2] ?? '');
@@ -99,33 +99,45 @@ for (const file of files) {
 const includes = UboProvider.includeGraph(files);
 const includedBy = new Map();
 for (const include of includes) {
-    if (include.resolvedFile && !includedBy.has(include.resolvedFile)) {
-        includedBy.set(include.resolvedFile, include);
+    if (!include.resolvedFile) {
+        continue;
     }
+    const existing = includedBy.get(include.resolvedFile) ?? [];
+    existing.push(include);
+    includedBy.set(include.resolvedFile, existing);
 }
 
 /**
- * Tests include-chain activity without expanding the included file.
+ * Tests whether any active include chain reaches a file without expanding it.
+ *
+ * A file that no selected file includes is active. A file included more than
+ * once is active when any of its include directives is active and that
+ * including file is itself reached by an active chain.
  *
  * @param {string} file File path.
  * @param {Set<string>} ancestors Include ancestors.
- * @returns {boolean} Whether every include directive and ancestor is active.
+ * @returns {boolean} Whether an active include chain reaches the file.
  */
 const chainActive = (file, ancestors = new Set()) => {
     if (ancestors.has(file)) {
         throw new Error('Include cycle refused');
     }
-    const include = includedBy.get(file);
-    if (!include || !linesByFile.has(include.file)) {
+    const edges = includedBy.get(file) ?? [];
+    if (edges.length === 0) {
         return true;
     }
-    const directive = linesByFile.get(include.file).find((record) => record.line === include.line);
     const nextAncestors = new Set(ancestors).add(file);
-    return directive?.active !== false && chainActive(include.file, nextAncestors);
+    return edges.some((include) => {
+        if (!linesByFile.has(include.file)) {
+            return true;
+        }
+        const directive = linesByFile.get(include.file).find((record) => record.line === include.line);
+        return directive?.active !== false && chainActive(include.file, nextAncestors);
+    });
 };
 
 const header = {
-    kind: 'header',
+    kind: UboRecordKind.Header,
     side: 'ubo',
     suite,
     env: [...ENV],
@@ -195,7 +207,7 @@ for (const file of files) {
             };
         }
         process.stdout.write(`${JSON.stringify({
-            kind: 'line',
+            kind: UboRecordKind.Line,
             ...record,
             chainActive: chain,
             active,
@@ -209,7 +221,7 @@ for (const file of files) {
 }
 parser.finish();
 process.stdout.write(`${JSON.stringify({
-    kind: 'footer',
+    kind: UboRecordKind.Footer,
     files: files.length,
     lines,
     records,

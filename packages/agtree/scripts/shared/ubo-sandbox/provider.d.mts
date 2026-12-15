@@ -9,6 +9,29 @@ export declare enum UboSuite {
 }
 
 /**
+ * NDJSON record kinds shared by the sandbox entries and the parent parser.
+ */
+export declare enum UboRecordKind {
+    Header = 'header',
+    Line = 'line',
+    Footer = 'footer',
+}
+
+/**
+ * Restriction probe names shared by the child probe and the parent verdict.
+ */
+export declare enum UboProbeName {
+    Network = 'network',
+    Sqlite = 'sqlite',
+    Write = 'write',
+    ChildProcess = 'child-process',
+    Worker = 'worker',
+    Eval = 'eval',
+    OutsideRead = 'outside-read',
+    Environment = 'environment',
+}
+
+/**
  * One source file used by the uBO provider.
  */
 export interface UboSourceFile {

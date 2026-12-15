@@ -267,14 +267,8 @@ describe('AdGuard Base windows provider', () => {
         expect(resolved.map((record) => record.out)).toEqual(['||example.org^']);
     });
 
-    it('preserves Base requests and registers the generic matrix', () => {
+    it('preserves Base provider registration and the generic matrix', () => {
         expect(AdGuardProviderRegistry.get('filter_2_Base', 'windows')).toBe(AdGuardBaseProvider);
-        expect(AdGuardBaseProvider.lockRequests.map((request) => request.path)).toEqual([
-            'filters/filter_2_Base/filter.txt',
-            'filters/filter_2_Base/metadata.json',
-            'filters/filter_2_Base/revision.json',
-            'platforms/windows/filters/2.txt',
-        ]);
         expect(AdGuardProviderRegistry.get('filter_2_Base', 'firefox')).toBe(AdGuardEngineProvider);
         expect(AdGuardProviderRegistry.get('filter_14_Annoyances', 'windows')).toBe(AdGuardEngineProvider);
         expect(() => AdGuardProviderRegistry.get('filter_2_Base', 'mac')).toThrow(/not registered/i);

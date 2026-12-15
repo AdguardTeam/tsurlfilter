@@ -1,6 +1,5 @@
 import { type PlatformEntry, platformsConfig } from '@adguard/filters-compiler';
 
-import { type ResolvedLineRecord } from '../lines';
 import { type CorpusFileRequest, CorpusFileRole, type CorpusLock } from '../lock';
 
 import {
@@ -117,9 +116,9 @@ const FILTER_DIRECTORIES: Readonly<Record<number, string>> = {
 };
 
 const ALL_FILTER_IDS = Object.keys(FILTER_DIRECTORIES).map(Number).sort((left, right) => left - right);
-const WITHOUT_ANNOYANCE_PARTS = ALL_FILTER_IDS.filter((id) => ![18, 19, 21, 22].includes(id));
+const ANNOYANCE_PART_FILTER_IDS = [18, 19, 21, 22];
+const WITHOUT_ANNOYANCE_PARTS = ALL_FILTER_IDS.filter((id) => !ANNOYANCE_PART_FILTER_IDS.includes(id));
 const WITHOUT_COMBINED_ANNOYANCES = ALL_FILTER_IDS.filter((id) => id !== 14);
-const COMMON_PLATFORM_FILTER_IDS = ALL_FILTER_IDS.filter((id) => ![18, 19, 21, 22].includes(id));
 const PLATFORM_DEFINITIONS: ReadonlyArray<{
     platform: AdGuardEnginePlatform;
     configuration: PlatformEntry;
@@ -142,13 +141,13 @@ const PLATFORM_DEFINITIONS: ReadonlyArray<{
         platform: AdGuardEnginePlatform.ChromiumMv3,
         configuration: platformsConfig.EXTENSION_CHROMIUM_MV3,
         outputDirectory: 'extension/chromium-mv3',
-        filterIds: WITHOUT_COMBINED_ANNOYANCES.filter((id) => ![18, 19, 21, 22].includes(id)),
+        filterIds: WITHOUT_COMBINED_ANNOYANCES.filter((id) => !ANNOYANCE_PART_FILTER_IDS.includes(id)),
     },
     {
         platform: AdGuardEnginePlatform.Firefox,
         configuration: platformsConfig.EXTENSION_FIREFOX,
         outputDirectory: 'extension/firefox',
-        filterIds: COMMON_PLATFORM_FILTER_IDS,
+        filterIds: WITHOUT_ANNOYANCE_PARTS,
     },
 ];
 
@@ -157,15 +156,17 @@ const PLATFORM_DEFINITIONS: ReadonlyArray<{
  */
 export class AdGuardEngineProvider {
     /**
-     * All 43 verified pairs. Suites select either list 14 or lists 18, 19, 21, and 22.
+     * Every platform pair in the matrix. A lock selects either list 14 or the
+     * annoyance parts 18, 19, 21, and 22, never both. The annoyance-part
+     * pairs are not verified by the shipped lock yet.
      */
-    public static readonly pairs: readonly AdGuardPlatformPair[] = AdGuardEngineProvider.makePairs(ALL_FILTER_IDS);
+    public static readonly pairs: readonly AdGuardPlatformPair[] = AdGuardEngineProvider.makePairs();
 
     /**
      * Requests for the default suite, which selects list 14 and no annoyance parts.
      */
     public static readonly lockRequests: CorpusFileRequest[] = AdGuardEngineProvider.requestsForPairs(
-        AdGuardEngineProvider.pairs.filter((pair) => ![18, 19, 21, 22].includes(pair.filterId)),
+        AdGuardEngineProvider.pairs.filter((pair) => !ANNOYANCE_PART_FILTER_IDS.includes(pair.filterId)),
     );
 
     /**
@@ -257,31 +258,14 @@ export class AdGuardEngineProvider {
     }
 
     /**
-     * Returns resolved records for callers that only need the body.
-     *
-     * @param input Pair and generation inputs.
-     *
-     * @returns Resolved body records.
-     */
-    public static records(input: AdGuardEngineGenerateInput): ResolvedLineRecord[] {
-        return AdGuardEngineProvider.generate(input).records;
-    }
-
-    /**
      * Creates matrix entries in platform and filter order.
-     *
-     * @param allowedFilterIds Filters permitted in this matrix.
      *
      * @returns Complete matrix pairs.
      */
-    private static makePairs(allowedFilterIds: number[]): AdGuardPlatformPair[] {
-        const allowed = new Set(allowedFilterIds);
+    private static makePairs(): AdGuardPlatformPair[] {
         const pairs: AdGuardPlatformPair[] = [];
         for (const definition of PLATFORM_DEFINITIONS) {
             for (const filterId of definition.filterIds) {
-                if (!allowed.has(filterId)) {
-                    continue;
-                }
                 const filterDirectory = FILTER_DIRECTORIES[filterId];
                 pairs.push({
                     filterId,
@@ -298,11 +282,3 @@ export class AdGuardEngineProvider {
         return pairs;
     }
 }
-
-/**
- * Filter identifiers available to a suite without overlapping annoyance lists.
- */
-export const ADGUARD_SUITE_FILTER_IDS = {
-    combined: WITHOUT_ANNOYANCE_PARTS,
-    parts: WITHOUT_COMBINED_ANNOYANCES,
-} as const;

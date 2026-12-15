@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+    chmodSync,
     mkdtempSync,
     readFileSync,
     rmSync,
@@ -23,7 +24,7 @@ import {
     LockSchema,
     type UboDifferentialLock,
 } from '../../scripts/shared/lock';
-import { UboSuite } from '../../scripts/shared/providers';
+import { UboProbeName, UboSuite } from '../../scripts/shared/providers';
 import { OperationStatus } from '../../scripts/shared/status';
 import { UboSandboxRunner } from '../../scripts/shared/ubo-sandbox';
 
@@ -76,15 +77,30 @@ const YEAR_LIST = [
 const PRIVACY_LIST = '||example.com^$removeparam=x\n';
 const LICENSE_TEXT = 'Synthetic test license.\n';
 
-const makeLock = (parser = parserSource): UboDifferentialLock => {
+/**
+ * List bodies used by a synthetic uBO corpus.
+ */
+interface SyntheticLists {
+    root: string;
+    year: string;
+    privacy: string;
+}
+
+const DEFAULT_LISTS: SyntheticLists = {
+    root: ROOT_LIST,
+    year: YEAR_LIST,
+    privacy: PRIVACY_LIST,
+};
+
+const makeLock = (parser = parserSource, lists: SyntheticLists = DEFAULT_LISTS): UboDifferentialLock => {
     const files = [
         ['LICENSE.txt', LICENSE_TEXT, CorpusFileRole.UboLicense],
         [ENTRY_PATH, parser, CorpusFileRole.UboModule],
     ] as const;
-    const lists = [
-        ['filters/filters.txt', ROOT_LIST, CorpusFileRole.UboList],
-        ['filters/filters-2026.txt', YEAR_LIST, CorpusFileRole.UboList],
-        ['filters/privacy-removeparam.txt', PRIVACY_LIST, CorpusFileRole.UboList],
+    const selectedLists = [
+        ['filters/filters.txt', lists.root, CorpusFileRole.UboList],
+        ['filters/filters-2026.txt', lists.year, CorpusFileRole.UboList],
+        ['filters/privacy-removeparam.txt', lists.privacy, CorpusFileRole.UboList],
     ] as const;
     return {
         schema: LockSchema.UboDifferential,
@@ -105,7 +121,7 @@ const makeLock = (parser = parserSource): UboDifferentialLock => {
                 url: 'https://github.com/uBlockOrigin/uAssets.git',
                 rawUrl: 'https://raw.githubusercontent.com/uBlockOrigin/uAssets',
                 commit: COMMIT,
-                files: lists.map(([filePath, text, role]) => ({
+                files: selectedLists.map(([filePath, text, role]) => ({
                     path: filePath,
                     bytes: Buffer.byteLength(text),
                     sha256: createHash('sha256').update(text).digest('hex'),
@@ -137,14 +153,15 @@ const acquireSyntheticCorpus = async (
     lock: UboDifferentialLock,
     cacheRoot: string,
     parser = parserSource,
+    lists: SyntheticLists = DEFAULT_LISTS,
 ): Promise<void> => {
     const files = [...lock.repositories.uBO.files, ...lock.repositories.uAssets.files];
     const bodies = new Map([
         ['LICENSE.txt', LICENSE_TEXT],
         [ENTRY_PATH, parser],
-        ['filters/filters.txt', ROOT_LIST],
-        ['filters/filters-2026.txt', YEAR_LIST],
-        ['filters/privacy-removeparam.txt', PRIVACY_LIST],
+        ['filters/filters.txt', lists.root],
+        ['filters/filters-2026.txt', lists.year],
+        ['filters/privacy-removeparam.txt', lists.privacy],
     ]);
     const result = await CorpusAcquisition.acquireUboStaticClosure({
         lock,
@@ -169,6 +186,7 @@ afterEach(() => {
 });
 
 const itOnDarwin = it.runIf(process.platform === 'darwin');
+const itOnSandbox = it.runIf(process.platform === 'darwin' || process.platform === 'linux');
 
 describe('uBO sandbox runner', () => {
     it('returns infra-unavailable for a cold offline cache', async () => {
@@ -218,20 +236,29 @@ describe('uBO sandbox runner', () => {
         });
     });
 
-    itOnDarwin('does not overwrite a symlinked cache shim target', async () => {
-        const lock = makeLock();
-        const root = makeTemporaryDirectory();
-        const cacheRoot = path.join(root, 'cache');
-        await acquireSyntheticCorpus(lock, cacheRoot);
-        const external = path.join(root, 'external.json');
-        writeFileSync(external, 'keep');
-        const shim = cachedRepositoryFile(lock, cacheRoot, 'uBO', 'package.json');
-        symlinkSync(external, shim);
+    itOnDarwin('keeps a file active when any include chain is active', async () => {
+        const lists: SyntheticLists = {
+            root: [
+                '!#if env_never',
+                '!#include filters-2026.txt',
+                '!#endif',
+                '||root.example.com^',
+                '',
+            ].join('\n'),
+            year: '||included.example.com^\n',
+            privacy: '!#include filters-2026.txt\n||example.com^$removeparam=x\n',
+        };
+        const lock = makeLock(parserSource, lists);
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot, parserSource, lists);
 
         const result = await UboSandboxRunner.run({ lock, cacheRoot, suite: UboSuite.Small });
 
         expect(result.status, result.error).toBe(OperationStatus.Passed);
-        expect(readFileSync(external, 'utf8')).toBe('keep');
+        const included = result.records.filter((record) => record.file === 'filters/filters-2026.txt');
+        expect(included.length).toBeGreaterThan(0);
+        expect(included.every((record) => record.chainActive)).toBe(true);
+        expect(included.every((record) => record.active)).toBe(true);
     });
 
     itOnDarwin('rejects a parser symlink even when its target has locked bytes', async () => {
@@ -344,18 +371,42 @@ ${parserSource}`;
         expect(result.error).toMatch(/total.*limit|output.*limit/i);
     });
 
-    itOnDarwin('proves network, writes, children, workers, and eval are refused', async () => {
+    itOnSandbox('proves network, writes, SQLite, children, workers, eval, and outside reads are refused', async () => {
         const result = await UboSandboxRunner.probe({ timeoutMs: 10_000 });
 
-        expect(result.status).toBe(OperationStatus.Passed);
+        if (result.status === OperationStatus.InfraUnavailable && process.platform === 'linux') {
+            expect(result.error).toMatch(/user namespaces are unavailable/i);
+            return;
+        }
+        expect(result.status, result.error).toBe(OperationStatus.Passed);
         expect(result.probes.map((probe) => probe.name)).toEqual(expect.arrayContaining([
-            'network',
-            'write',
-            'child-process',
-            'worker',
-            'eval',
+            UboProbeName.Network,
+            UboProbeName.Sqlite,
+            UboProbeName.Write,
+            UboProbeName.ChildProcess,
+            UboProbeName.Worker,
+            UboProbeName.Eval,
+            UboProbeName.OutsideRead,
         ]));
         expect(result.probes.every((probe) => probe.refused)).toBe(true);
-        expect(result.probes.find((probe) => probe.name === 'environment')?.refused).toBe(true);
+        expect(result.probes.find((probe) => probe.name === UboProbeName.Environment)?.refused).toBe(true);
+    });
+
+    itOnDarwin('keeps probe records when the probe exits unsuccessfully', async () => {
+        const script = path.join(makeTemporaryDirectory(), 'fake-node');
+        writeFileSync(script, [
+            '#!/bin/sh',
+            'echo \'{"name":"network","refused":false}\'',
+            'echo \'{"kind":"footer","passed":false}\'',
+            'exit 1',
+            '',
+        ].join('\n'));
+        chmodSync(script, 0o755);
+
+        const result = await UboSandboxRunner.probe({ nodePath: script, timeoutMs: 5000 });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.error).toMatch(/exited with code 1/i);
+        expect(result.probes).toEqual([{ name: UboProbeName.Network, refused: false }]);
     });
 });

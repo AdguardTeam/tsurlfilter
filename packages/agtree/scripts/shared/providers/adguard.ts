@@ -9,7 +9,6 @@ export {
 export { AdGuardPlatformResolver } from './adguard-platform-resolver';
 export { AdGuardProviderRegistry } from './adguard-provider-registry';
 export {
-    ADGUARD_SUITE_FILTER_IDS,
     AdGuardEnginePlatform,
     AdGuardEngineProvider,
     type AdGuardEngineGenerateInput,

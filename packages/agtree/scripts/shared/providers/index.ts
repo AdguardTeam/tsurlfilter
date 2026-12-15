@@ -1,5 +1,4 @@
 export {
-    ADGUARD_SUITE_FILTER_IDS,
     AdGuardAuthoredProvider,
     AdGuardBaseProvider,
     AdGuardEnginePlatform,
@@ -16,7 +15,9 @@ export {
     type AdGuardVerifyResult,
 } from './adguard';
 export {
+    UboProbeName,
     UboProvider,
+    UboRecordKind,
     UboSuite,
     type UboIncludeRecord,
     type UboLineRecord,

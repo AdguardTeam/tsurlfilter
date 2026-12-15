@@ -2,6 +2,7 @@ import {
     chmodSync,
     existsSync,
     mkdtempSync,
+    readFileSync,
     rmSync,
     writeFileSync,
 } from 'node:fs';
@@ -25,11 +26,19 @@ const makeAdapter = (): string => {
     temporaryDirectories.push(directory);
     const executable = path.join(directory, 'adapter.mjs');
     writeFileSync(executable, `#!/usr/bin/env node
-import { writeFileSync as markLaunch } from 'node:fs';
+import { closeSync, writeFileSync as markLaunch } from 'node:fs';
 if (process.env.SYNTHETIC_ADAPTER_MARKER) markLaunch(process.env.SYNTHETIC_ADAPTER_MARKER, 'launched');
+const behavior = process.env.SYNTHETIC_ADAPTER_BEHAVIOR ?? 'success';
+if (behavior === 'drop-stdin') {
+    if (process.env.SYNTHETIC_ADAPTER_PID_FILE) {
+        markLaunch(process.env.SYNTHETIC_ADAPTER_PID_FILE, String(process.pid));
+    }
+    closeSync(0);
+    await new Promise((resolve) => setTimeout(resolve, 10_000));
+    process.exit(0);
+}
 let input = '';
 for await (const chunk of process.stdin) input += chunk;
-const behavior = process.env.SYNTHETIC_ADAPTER_BEHAVIOR ?? 'success';
 if (behavior === 'flood-line') {
     process.stdout.write('x'.repeat(8192) + '\\n');
     process.exit(0);
@@ -79,6 +88,16 @@ describe('optional CoreLibs runner interface', () => {
         expect(result.status).toBe(OperationStatus.Skipped);
         expect(result.message).toBe('CoreLibs reference unavailable');
         expect(result.records).toEqual([]);
+    });
+
+    it('treats an empty adapter variable as unavailable', async () => {
+        const result = await CoreLibsRunner.run({
+            rules: ['||example.com^'],
+            environment: { AGTREE_CORELIBS_ADAPTER: '' },
+        });
+
+        expect(result.status).toBe(OperationStatus.Skipped);
+        expect(result.message).toBe('CoreLibs reference unavailable');
     });
 
     it('sends one rule per line and reads one canonical record per line', async () => {
@@ -151,6 +170,35 @@ describe('optional CoreLibs runner interface', () => {
         expect(result.status).toBe(OperationStatus.Failed);
         expect(result.message).toMatch(message);
     });
+
+    it('kills an adapter that closes stdin early', async () => {
+        const executable = makeAdapter();
+        const pidFile = path.join(path.dirname(executable), 'pid');
+        const environment = environmentFor(executable, 'drop-stdin');
+        environment.SYNTHETIC_ADAPTER_PID_FILE = pidFile;
+
+        const result = await CoreLibsRunner.run({
+            rules: ['x'.repeat(8_388_608)],
+            environment,
+            timeoutMs: 5000,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.message).toMatch(/stdin/i);
+        const pid = Number(readFileSync(pidFile, 'utf8'));
+        await new Promise((resolve) => {
+            setTimeout(resolve, 500);
+        });
+        try {
+            expect(() => process.kill(pid, 0)).toThrow();
+        } finally {
+            try {
+                process.kill(pid, 'SIGKILL');
+            } catch {
+                // The adapter is already gone.
+            }
+        }
+    }, 15_000);
 
     it('kills an adapter that exceeds the per-line output limit', async () => {
         const result = await CoreLibsRunner.run({
