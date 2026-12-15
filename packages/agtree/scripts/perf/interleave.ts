@@ -66,8 +66,9 @@ export class InterleavedBenchmark {
             now: () => BigInt(Math.round(now() * 1e6)),
             chunkTargetNs: (options.chunkTargetMs ?? 0.4) * 1e6,
         });
-        if (measurements.every((measurement) => measurement.sink === 0)) {
-            throw new Error('Interleaved benchmark produced no observable results');
+        const zeroSink = measurements.find((measurement) => measurement.sink === 0);
+        if (zeroSink) {
+            throw new Error(`Interleaved benchmark variant ${zeroSink.name} produced no observable results`);
         }
         const registrations = measurements.map((measurement) => bench(
             measurement.name,

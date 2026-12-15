@@ -73,4 +73,19 @@ describe('Vitest interleave helper', () => {
         expect(compareOptions).toEqual({ warmup: false, time: 0, iterations: 2 });
         expect(replayed).toEqual([[2, 2], [2, 2]]);
     });
+
+    it('rejects a zero-sink variant even when another variant is live', async () => {
+        let clock = 0;
+        const now = (): number => {
+            const value = clock;
+            clock += 1;
+            return value;
+        };
+        const bench = (() => undefined) as unknown as Bench;
+
+        await expect(InterleavedBenchmark.compare(bench, {
+            noop: { size: 1, run: () => 0 },
+            live: { size: 1, run: () => 1 },
+        }, { rounds: 1, now })).rejects.toThrow(/noop.*observable|observable.*noop/i);
+    });
 });
