@@ -332,9 +332,14 @@ export class ReportMetadata {
                 for (let index = 0; index < item.length; index += 1) {
                     const argument = item[index];
                     if (typeof argument === 'string' && /corelibs/i.test(argument)) {
-                        const assignment = /^[^=]+=(.*)$/.exec(argument);
+                        const assignment = /^([^=]+)=(.*)$/.exec(argument);
                         if (assignment) {
-                            secrets.add(assignment[1]);
+                            const [, option, assignedValue] = assignment;
+                            const booleanLiteral = ReportMetadata.isBooleanCoreLibsOption(option)
+                                && /^(?:true|false)$/i.test(assignedValue);
+                            if (!booleanLiteral) {
+                                secrets.add(assignedValue);
+                            }
                         } else if (!ReportMetadata.isBooleanCoreLibsOption(argument)) {
                             const next = item[index + 1];
                             if (typeof next === 'string' && !next.startsWith('--')) {

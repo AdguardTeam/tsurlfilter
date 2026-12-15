@@ -89,6 +89,23 @@ describe('shared report metadata', () => {
         expect(redacted.nested.corelibsEnabled).toBe(true);
     });
 
+    it('preserves boolean literals for boolean CoreLibs options', () => {
+        const value = {
+            commandLine: [
+                '--corelibs-enabled=true',
+                '--corelibs-enabled=false',
+                'true',
+                'false',
+                'true-story',
+                'falsehood',
+            ],
+        };
+
+        const redacted = ReportMetadata.redact(value);
+
+        expect(redacted.commandLine).toEqual(value.commandLine);
+    });
+
     it('collects revision, artifact, corpus, runtime, and machine metadata', () => {
         const packageRoot = makeTemporaryDirectory();
         const sourceDirectory = path.join(packageRoot, 'src');
