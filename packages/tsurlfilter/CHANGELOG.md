@@ -155,6 +155,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the allowlisted page. A `$removeheader` rule with `$important` still
   applies.
 
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
+  disables the `$urltransform` rules it outranks, so the page URL is no longer
+  rewritten on an allowlisted site. A `$urltransform` rule with `$important`
+  still applies.
+
 ### Security
 
 ## [7.0.1] - 2026-12-11

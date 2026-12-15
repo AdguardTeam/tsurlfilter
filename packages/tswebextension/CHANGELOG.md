@@ -302,6 +302,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   requests on the allowlisted page (via [@adguard/tsurlfilter]). A
   `$removeheader` rule with `$important` still applies.
 
+- In MV2, a document-wide allowlist, e.g. `@@||example.org^$document`, now also
+  keeps the `$urltransform` rules it outranks from rewriting the page URL (via
+  [@adguard/tsurlfilter]). A `$urltransform` rule with `$important` still
+  applies.
+
 - The context of a completed document or subframe request is now removed even
   when the frame has no cosmetic result. In MV3, the context of a request that
   failed for a reason other than blocking, e.g. `net::ERR_ABORTED`, is now
