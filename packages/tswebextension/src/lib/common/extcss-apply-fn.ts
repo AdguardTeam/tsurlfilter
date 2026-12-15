@@ -23,7 +23,8 @@ import { type ExtCssApplySuccess, type ExtCssInjectionResult, type ExtCssProtoco
  * is pinned by the `String(extCssInjectedApply)` unit tests.
  *
  * A call whose rule strings match the ones the retained instance was built
- * from is a no-op: the instance is neither disposed nor rebuilt, so repeated
+ * from is a no-op only when the retained instance belongs to the current
+ * document: the instance is neither disposed nor rebuilt, so repeated
  * injections for the same document keep the engine state and the inline
  * styles the page applied in the meantime.
  *
@@ -51,8 +52,9 @@ import { type ExtCssApplySuccess, type ExtCssInjectionResult, type ExtCssProtoco
  * failures lets the background tell a completed apply from an in-page
  * exception, which Chromium also reports as a `null` result.
  *
- * @throws The error that made the new apply fail, after the previous rule
- * strings have been re-applied so the page stays protected.
+ * @throws The error that made the new apply fail. When the retained instance
+ * belongs to the current document, its rule strings are re-applied so the page
+ * stays protected; nothing is restored for an instance of another document.
  */
 export const extCssInjectedApply = (
     cssRules: string[],
@@ -75,6 +77,16 @@ export const extCssInjectedApply = (
          * when the failed apply arrived without stats collection.
          */
         collectStats?: boolean;
+        /**
+         * Document the instance was applied to.
+         *
+         * A browsing context can keep its `window` object while its document
+         * changes (for example, Firefox reuses the initial `about:blank`
+         * window for the first real document of an iframe). The retained
+         * instance belongs to the previous document then, so the payload must
+         * not treat the new document as already covered.
+         */
+        document?: Document;
     };
 
     const w = window as unknown as Record<string, unknown>;
@@ -82,17 +94,21 @@ export const extCssInjectedApply = (
     // The key arrives via `protocol` — a module-scope const would be an
     // unresolved free identifier in the page's ISOLATED world.
     const previous = w[protocol.instanceKey] as RetainedExtCss | null | undefined;
-    const previousRules = previous?.cssRules;
+    // Instances retained by older versions have no document field; treat them
+    // as belonging to the current document to keep their existing behavior.
+    const isPreviousSameDocument = !previous || previous.document === undefined || previous.document === document;
+    const previousRules = isPreviousSameDocument ? previous?.cssRules : undefined;
 
     // Re-applying the rule strings the retained instance was built from is a
-    // no-op: dispose() + apply() would rebuild an identical instance, revert
-    // the inline styles the page changed since the previous apply, and re-walk
-    // the DOM for nothing. The background records an applied rule set and
-    // skips it, but a frame with no context has no state to record, and the
-    // content script can ask for its data again, so the payload still guards
-    // itself. The rules encode the hits flag (markers are added when
-    // statistics are collected), so an unchanged rule set also means an
-    // unchanged callback registration.
+    // no-op only when that instance belongs to the current document:
+    // dispose() + apply() would rebuild an identical instance, revert the
+    // inline styles the page changed since the previous apply, and re-walk the
+    // DOM for nothing. The background records an applied rule set and skips
+    // it, but a frame with no context has no state to record, and the content
+    // script can ask for its data again, so the payload still guards itself.
+    // The rules encode the hits flag (markers are added when statistics are
+    // collected), so an unchanged rule set also means an unchanged callback
+    // registration.
     //
     // The check runs before the engine is read, so a repeated call
     // stays a pure no-op and never touches the engine state.
@@ -271,7 +287,7 @@ export const extCssInjectedApply = (
     // rule strings are kept aside (`previousRules`) and re-applied if the new
     // apply throws, so a failed apply never leaves the page without ExtendedCss
     // filtering until the next navigation.
-    if (previous) {
+    if (previous && isPreviousSameDocument) {
         try {
             previous.dispose();
         } catch (e) {
@@ -301,6 +317,7 @@ export const extCssInjectedApply = (
             : applyExtendedCss(cssRules);
         next.cssRules = cssRules;
         next.collectStats = collectStats;
+        next.document = document;
         w[protocol.instanceKey] = next;
     } catch (e) {
         // Rebuild the previous instance from its retained rule strings. The
@@ -328,6 +345,7 @@ export const extCssInjectedApply = (
                     : applyExtendedCss(previousRules);
                 restored.cssRules = previousRules;
                 restored.collectStats = restoreCollectStats;
+                restored.document = document;
                 w[protocol.instanceKey] = restored;
                 isRestored = true;
             } catch {
@@ -357,9 +375,10 @@ export const extCssInjectedApply = (
  * `browser.tabs.executeScript({ code })`. It runs when the rule set is empty
  * and disposes the previously retained ExtendedCss instance (if any):
  * disconnects its MutationObserver and reverts its styles, so stale observers
- * and styles do not leak. The disposal is unconditional — a caller cannot tell
- * whether the document still holds an instance — and is a no-op when it does
- * not.
+ * and styles do not leak. Within the current document, the disposal is
+ * unconditional — a caller cannot tell whether the document still holds an
+ * instance — and is a no-op when the document does not hold one. An instance
+ * retained for another document is dropped without disposal.
  *
  * Like {@link extCssInjectedApply}, it MUST NOT reference any outer-scope
  * identifier; the instance key arrives via the `protocol` argument.
@@ -380,22 +399,31 @@ export const extCssInjectedDispose = (protocol: ExtCssProtocol): ExtCssApplySucc
     const w = window as unknown as Record<string, {
         dispose(): void;
         cssRules?: string[];
+        document?: Document;
     } | null | undefined>;
     const previous = w[protocol.instanceKey];
 
     if (previous) {
-        try {
-            // A throwing `dispose()` may have disconnected the observer before
-            // it failed to revert the styles, so the error escapes and the key
-            // is kept: the background reports a failure and a later disposal
-            // still reaches the instance.
-            previous.dispose();
-        } catch (e) {
-            // The instance is not trustworthy any more, so its rule metadata is
-            // dropped: a later apply for the same rules applies for real
-            // instead of taking the equal-rules no-op.
-            delete previous.cssRules;
-            throw e;
+        // A window can outlive its document, e.g. Firefox keeps the initial
+        // about:blank window for the first real iframe document. An instance
+        // of another document does not describe this one, so there is nothing
+        // to dispose here: just drop the reference.
+        const isPreviousSameDocument = previous.document === undefined || previous.document === document;
+
+        if (isPreviousSameDocument) {
+            try {
+                // A throwing `dispose()` may have disconnected the observer before
+                // it failed to revert the styles, so the error escapes and the key
+                // is kept: the background reports a failure and a later disposal
+                // still reaches the instance.
+                previous.dispose();
+            } catch (e) {
+                // The instance is not trustworthy any more, so its rule metadata is
+                // dropped: a later apply for the same rules applies for real
+                // instead of taking the equal-rules no-op.
+                delete previous.cssRules;
+                throw e;
+            }
         }
 
         w[protocol.instanceKey] = null;
