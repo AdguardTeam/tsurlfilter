@@ -5,12 +5,14 @@ import {
     Filter,
     FilterConverter,
     parseCompactRuleset,
+    re2Validator,
     RulesetWithSourceMap,
     RulesHashMap,
     type SerializedSourceMaps,
     SourceMap,
 } from '@adguard/dnr-converter';
 import { extractRulesetId, getRulesetId, RULESET_FILE_EXT } from '@adguard/dnr-converter/cli';
+import { regexValidatorNode } from '@adguard/dnr-converter/node';
 
 import { findFiles } from '../src/utils/find-files';
 
@@ -53,10 +55,14 @@ const canonicalize = (sourceMaps: SerializedSourceMaps): string => {
  * a difference means the rebuild cannot reproduce the conversion, so the
  * shipped rule sets would lose the source data of some rules at runtime.
  *
- * What it covers: both conversions run in Node with the validator that
- * `convertFilters()` installed (`regexValidatorNode`, `@adguard/re2-wasm`), so
- * the guard verifies that the rebuild is deterministic with the same validator
- * as the build: same converter, same options, same text.
+ * What it covers: the guard installs the Node validator (`regexValidatorNode`,
+ * `@adguard/re2-wasm`) on the exported `re2Validator` before converting, as
+ * the build does; `convertFilters()` sets the validator on its own copy
+ * bundled into the CLI, so the library entry used here needs its own call. It
+ * verifies that the rebuild is deterministic with the same validator as the
+ * build: same converter, same options, same text. It also fails when a rule of
+ * the file is left without a source entry after the rebuild, so a rule that
+ * one of the conversions silently dropped cannot pass.
  *
  * What it does not cover: at runtime `@adguard/tswebextension` rebuilds with
  * the browser validator (`chrome.declarativeNetRequest.isRegexSupported`),
@@ -78,6 +84,8 @@ export const verifySourceMapsRebuild = async (
     dir: string,
     resourcesPath: string,
 ): Promise<void> => {
+    re2Validator.setValidator(regexValidatorNode);
+
     const rulesetsPaths = await findFiles(
         dir,
         (filePath: string) => filePath.endsWith(RULESET_FILE_EXT),
@@ -93,6 +101,7 @@ export const verifySourceMapsRebuild = async (
         }
 
         const rulesetId = getRulesetId(filterId);
+        const rulesetLocation = `${rulesetId} at ${path.dirname(rulesetPath)}`;
         const rawRuleset = await fs.readFile(rulesetPath, 'utf8');
         const content = parseCompactRuleset(rulesetId, JSON.parse(rawRuleset));
 
@@ -121,6 +130,22 @@ export const verifySourceMapsRebuild = async (
         if (canonicalize(actual) !== canonicalize(expected)) {
             throw new Error(
                 `Ruleset ${rulesetId} at ${path.dirname(rulesetPath)} cannot rebuild its source tables exactly`,
+            );
+        }
+
+        // Every rule of the file must keep a source entry: a rule that the
+        // rebuild did not convert would otherwise pass unnoticed, with its
+        // log source text and limit report ids missing at runtime.
+        const ownIds = new Set(content.declarativeRules.map((rule) => rule.id));
+        content.metadata.unsafeRules.forEach((rule) => ownIds.add(rule.id));
+        const rebuiltIds = new Set(
+            SourceMap.deserializeSources(actual.sourceMapRaw).map(({ declarativeRuleId }) => declarativeRuleId),
+        );
+        const withoutSource = [...ownIds].filter((id) => !rebuiltIds.has(id));
+
+        if (withoutSource.length > 0) {
+            throw new Error(
+                `Ruleset ${rulesetLocation} leaves ${withoutSource.length} rules without a source entry`,
             );
         }
 

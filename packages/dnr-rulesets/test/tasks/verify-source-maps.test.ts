@@ -113,6 +113,24 @@ describe('verifySourceMapsRebuild', () => {
         expect(content.metadata.rulesetHashMapRaw).toBe('[]');
     });
 
+    it('fails when a rule of the file is left without a source entry', async () => {
+        const dir = await buildRulesets(true);
+        const rulesetPath = getRulesetPath(dir);
+        const parsed = JSON.parse(await fs.readFile(rulesetPath, 'utf8')) as unknown[];
+
+        // A rule the conversion of the filter text does not produce.
+        parsed.push({
+            id: 123456789,
+            action: { type: 'block' },
+            condition: { urlFilter: '||extra.example^' },
+            priority: 1,
+        });
+        await fs.writeFile(rulesetPath, JSON.stringify(parsed));
+
+        await expect(verifySourceMapsRebuild(dir, RESOURCES_DIR))
+            .rejects.toThrow(/without a source entry/);
+    });
+
     it('fails when the rebuilt tables do not match the conversion', async () => {
         const dir = await buildRulesets(true);
         const rulesetPath = getRulesetPath(dir);
