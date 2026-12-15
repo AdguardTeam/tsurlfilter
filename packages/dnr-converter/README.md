@@ -143,6 +143,11 @@ The package requires [`@adguard/re2-wasm`](https://www.npmjs.com/package/@adguar
 as a peer dependency for regex validation. The required version is listed in
 `peerDependencies` of the package.
 
+For conversions in Node.js, `@adguard/dnr-converter/node` exports
+`regexValidatorNode()` together with `re2Validator`: set it as the validator
+before converting, so regexp rules are validated with the same `@adguard/re2-wasm`
+build.
+
 ## API overview
 
 The library uses a single `FilterConverter` class with **two conversion modes**

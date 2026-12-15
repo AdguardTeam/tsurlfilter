@@ -327,7 +327,10 @@ export type SourceMapsOptions = {
 
     /**
      * Reads the rebuilt tables of a previous run, if they are still valid.
-     * Checked once per rule set instance, before the rebuild.
+     * Tried before every rebuild, i.e. on the first use of the tables after
+     * creation and after {@link IRulesetWithSourceMap.unloadContent}. A
+     * rejected call, or tables that cannot be parsed, count as a miss and are
+     * logged.
      *
      * @returns Promise with the serialized tables, or `undefined` on a miss.
      */
@@ -335,7 +338,8 @@ export type SourceMapsOptions = {
 
     /**
      * Stores the rebuilt tables, so the next start reads them instead of
-     * rebuilding again.
+     * rebuilding again. A rejected call is logged and does not fail the load:
+     * the rebuilt tables are still used.
      *
      * @param maps Rebuilt tables.
      *
@@ -555,16 +559,27 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
         this.unsafeRules = unsafeRules;
         this.metadataRulesCount = metadataRulesCount;
         this.sourceMapsLoader = new LazyLoader<void>(async () => {
-            const cachedSourceMaps = await this.sourceMapsOptions.loadFromCache?.();
+            // The cache is an optimization: a failing cache must never fail
+            // the load, so a miss or a cache error falls through to the
+            // rebuild and a failed save is only logged.
+            const cachedSourceMaps = await this.loadCachedSourceMaps();
 
             if (cachedSourceMaps !== undefined) {
-                this.applySerializedSourceMaps(cachedSourceMaps);
-                return;
+                try {
+                    this.applySerializedSourceMaps(cachedSourceMaps);
+                    return;
+                } catch (e) {
+                    logger.warn(`[dnr-converter.RulesetWithSourceMap.constructor]: cannot parse the cached source tables of rule set '${this.id}', rebuilding: ${getErrorMessage(e)}`);
+                }
             }
 
             const rebuiltSourceMaps = await this.rebuildSourceMaps();
 
-            await this.sourceMapsOptions.saveToCache?.(rebuiltSourceMaps);
+            try {
+                await this.sourceMapsOptions.saveToCache?.(rebuiltSourceMaps);
+            } catch (e) {
+                logger.warn(`[dnr-converter.RulesetWithSourceMap.constructor]: cannot cache the rebuilt source tables of rule set '${this.id}': ${getErrorMessage(e)}`);
+            }
         });
         this.contentLoader = new LazyLoader<void>(async () => {
             const {
@@ -676,6 +691,22 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
     }
 
     /**
+     * Reads the cached source tables, treating a rejected cache read as a
+     * miss, so a broken cache falls through to the rebuild.
+     *
+     * @returns Promise with the serialized tables, or `undefined` on a miss or
+     * a cache error.
+     */
+    private async loadCachedSourceMaps(): Promise<SerializedSourceMaps | undefined> {
+        try {
+            return await this.sourceMapsOptions.loadFromCache?.();
+        } catch (e) {
+            logger.warn(`[dnr-converter.RulesetWithSourceMap.loadCachedSourceMaps]: cannot read the cached source tables of rule set '${this.id}': ${getErrorMessage(e)}`);
+            return undefined;
+        }
+    }
+
+    /**
      * Loads the source map of the rule set, rebuilding it from the filter text
      * when the file was written without the source tables.
      *
@@ -699,10 +730,15 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
      * @param sourceMaps Serialized source map and rules hash map.
      */
     private applySerializedSourceMaps(sourceMaps: SerializedSourceMaps): void {
-        this.sourceMap = new SourceMap(SourceMap.deserializeSources(sourceMaps.sourceMapRaw));
-        this.rulesHashMap = new RulesHashMap(
+        // Parse both tables before assigning them, so a malformed cache entry
+        // cannot leave one table replaced and the other stale.
+        const sourceMap = new SourceMap(SourceMap.deserializeSources(sourceMaps.sourceMapRaw));
+        const rulesHashMap = new RulesHashMap(
             RulesHashMap.deserializeSources(sourceMaps.rulesetHashMapRaw),
         );
+
+        this.sourceMap = sourceMap;
+        this.rulesHashMap = rulesHashMap;
         this.rulesHashMapLoaded = true;
     }
 
@@ -713,8 +749,9 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
      * Only entries whose declarative rule id is a rule of this rule set are
      * kept, so a different converter version, different conversion options or
      * a different filter text cannot produce a map that points to missing
-     * rules. Dropped entries are logged, and their rules behave as rules with
-     * an unknown source, as they do today when a source is unavailable.
+     * rules. Both dropped entries and rules of the rule set left without a
+     * source are logged, and a rule without a source behaves as a rule with an
+     * unknown source, as it does today when a source is unavailable.
      *
      * @returns Promise with the serialized rebuilt tables.
      *
@@ -758,11 +795,22 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
             }))
         ));
 
+        // A rebuilt entry whose rule is not in the file points to a rule the
+        // file does not have, and a rule of the file without an entry keeps no
+        // source. Both mean the rebuild and the file disagree, e.g. because
+        // another converter version or another regexp validator ran.
         const droppedSourcesCount = converted.sourceMapValues.length - keptSources.length;
+        const coveredIds = new Set(keptSources.map(({ declarativeRuleId }) => declarativeRuleId));
+        let missingSourcesCount = 0;
+        ownIds.forEach((id) => {
+            if (!coveredIds.has(id)) {
+                missingSourcesCount += 1;
+            }
+        });
 
-        if (droppedSourcesCount > 0) {
+        if (droppedSourcesCount > 0 || missingSourcesCount > 0) {
             // eslint-disable-next-line max-len
-            logger.warn(`[dnr-converter.RulesetWithSourceMap.rebuildSourceMaps]: rebuilt source map of rule set '${this.id}' with converter '${DNR_CONVERTER_VERSION}' does not match its rules, dropped ${droppedSourcesCount} entries; the rule set was likely built by another converter version`);
+            logger.warn(`[dnr-converter.RulesetWithSourceMap.rebuildSourceMaps]: rebuilt source map of rule set '${this.id}' with converter '${DNR_CONVERTER_VERSION}' does not match its rules: dropped ${droppedSourcesCount} entries of other rules and left ${missingSourcesCount} rules without a source (conversion errors: ${converted.errors.length}); the rule set was likely built by another converter version or some regexps were rejected`);
         }
 
         this.sourceMap = new SourceMap(keptSources);
@@ -1033,11 +1081,12 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
      * @param rawData An item of {@link SerializedRulesetData} for instant
      * creating ruleset. It contains counters for regular declarative and regexp
      * declarative rules, a map of hashes for all rules, and a list of rules
-     * with the `$badfilter` modifier.
+     * with the `$badfilter` modifier. In a file written without the source
+     * tables the hash map is the `"[]"` placeholder.
      * @param loadLazyData An item of {@link SerializedRulesetLazyData} for lazy
      * loading ruleset data to find and display source rules when declarative
-     * filtering log is enabled. It includes a map of sources for all rules,
-     * a list of declarative rules, and a list of source filter IDs.
+     * filtering log is enabled: the map of sources and the list of source
+     * filter IDs.
      * @param loadDeclarativeRules Loader for ruleset's declarative rules from
      * raw file as a string.
      * @param filterList List of {@link IFilter}.

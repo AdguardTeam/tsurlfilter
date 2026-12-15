@@ -32,12 +32,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   text on first use, and accepts a cache of previously rebuilt tables.
 - `SourceMap` and `re2Validator` are now exported, so build tools can compare
   serialized source maps and consumers can set their own regexp validator.
+  `regexValidatorNode()` is exported from `@adguard/dnr-converter/node` for
+  conversions in Node.js.
 
 ### Changed
 
 - `computeRulesToDisable()` skips the rules hash map of a rule set whose filter
   text cannot contain a target of a user `$badfilter` rule, and loads no hash
   map at all when there are no such rules.
+- `IRulesetWithSourceMap` gained the required `loadRulesHashMap()`,
+  `isSourceMapsOmitted()`, `getFilterTexts()` and `getSerializedSourceMaps()`
+  methods, and `getRulesHashMap()` throws `UnavailableRulesetSourceError` for
+  a rule set read without the source tables until `loadRulesHashMap()`
+  resolves.
 
 ### Deprecated
 

@@ -316,6 +316,30 @@ describe('RulesetWithSourceMap without source tables', () => {
             expect(loggerMocks.warn).toHaveBeenCalled();
         });
 
+        it('logs a rule of the rule set that the rebuild does not produce', async () => {
+            const ruleset = await convertRuleset();
+            const content = await writeWithoutSourceMaps(ruleset);
+
+            // The rebuild sees the text without the first rule, so that rule
+            // of the file gets no source entry.
+            const restored = readWithoutSourceMaps(
+                content,
+                new Filter(FILTER_ID, RULES.slice(1).join('\n')),
+            );
+
+            await restored.getSerializedSourceMaps();
+
+            expect(loggerMocks.warn).toHaveBeenCalled();
+
+            // The rules the rebuild still produces keep their sources.
+            const declarativeRules = await restored.getDeclarativeRules();
+            const withSource = await Promise.all(declarativeRules.map(async ({ id }) => (
+                (await restored.getSourceRuleIndexes(id)).length > 0
+            )));
+
+            expect(withSource.some(Boolean)).toBe(true);
+        });
+
         it('rebuilds entries for unsafe rules stored in the metadata', async () => {
             const rules = [...RULES, '||unsafe.example.com^$redirect=noop.js'];
             const ruleset = await convertRuleset(rules);
@@ -483,6 +507,77 @@ describe('RulesetWithSourceMap without source tables', () => {
             expect(saved).toHaveLength(1);
             expect(canonicalizeSourceMaps(saved[0])).toBe(canonicalizeSourceMaps(expected));
         });
+
+        it('rebuilds when reading the cache fails', async () => {
+            const ruleset = await convertRuleset();
+            const expected = await ruleset.getSerializedSourceMaps();
+            const content = await writeWithoutSourceMaps(ruleset);
+
+            const restored = RulesetWithSourceMap.fromCompact(
+                RULESET_ID,
+                content,
+                [new Filter(FILTER_ID, RULES.join('\n'))],
+                {
+                    resourcesPath: RESOURCES_PATH,
+                    loadFromCache: async () => {
+                        throw new Error('cache read failed');
+                    },
+                },
+            );
+
+            const actual = await restored.getSerializedSourceMaps();
+
+            expect(canonicalizeSourceMaps(actual)).toBe(canonicalizeSourceMaps(expected));
+            expect(loggerMocks.warn).toHaveBeenCalled();
+        });
+
+        it('rebuilds when the cached tables cannot be parsed', async () => {
+            const ruleset = await convertRuleset();
+            const expected = await ruleset.getSerializedSourceMaps();
+            const content = await writeWithoutSourceMaps(ruleset);
+
+            const restored = RulesetWithSourceMap.fromCompact(
+                RULESET_ID,
+                content,
+                [new Filter(FILTER_ID, RULES.join('\n'))],
+                {
+                    resourcesPath: RESOURCES_PATH,
+                    loadFromCache: async () => ({
+                        sourceMapRaw: '%%not-a-source-map%%',
+                        rulesetHashMapRaw: '[]',
+                    }),
+                },
+            );
+
+            const actual = await restored.getSerializedSourceMaps();
+
+            expect(canonicalizeSourceMaps(actual)).toBe(canonicalizeSourceMaps(expected));
+            expect(loggerMocks.warn).toHaveBeenCalled();
+        });
+
+        it('returns the rebuilt tables when caching them fails', async () => {
+            const ruleset = await convertRuleset();
+            const expected = await ruleset.getSerializedSourceMaps();
+            const content = await writeWithoutSourceMaps(ruleset);
+
+            const restored = RulesetWithSourceMap.fromCompact(
+                RULESET_ID,
+                content,
+                [new Filter(FILTER_ID, RULES.join('\n'))],
+                {
+                    resourcesPath: RESOURCES_PATH,
+                    loadFromCache: async () => undefined,
+                    saveToCache: async () => {
+                        throw new Error('cache write failed');
+                    },
+                },
+            );
+
+            const actual = await restored.getSerializedSourceMaps();
+
+            expect(canonicalizeSourceMaps(actual)).toBe(canonicalizeSourceMaps(expected));
+            expect(loggerMocks.warn).toHaveBeenCalled();
+        });
     });
 
     describe('$badfilter', () => {
@@ -528,6 +623,23 @@ describe('RulesetWithSourceMap without source tables', () => {
 
             expect(result).toStrictEqual([]);
             expect(loadRulesHashMapSpy).not.toHaveBeenCalled();
+        });
+
+        it('does not skip a rule set when a $badfilter rule has no pattern', async () => {
+            const staticRuleset = await createStaticRuleset(['$script,domain=target.example']);
+            const loadRulesHashMapSpy = vi.spyOn(staticRuleset, 'loadRulesHashMap');
+
+            // The second `$badfilter` has a pattern that matches nothing; the
+            // pattern-less one must keep the rule set a candidate.
+            const dynamic = await convertDynamicRuleset([
+                '$script,domain=target.example,badfilter',
+                '||nomatch.example^$badfilter',
+            ]);
+            const result = await new FilterConverter().computeRulesToDisable([dynamic], [staticRuleset]);
+
+            expect(loadRulesHashMapSpy).toHaveBeenCalled();
+            expect(result).toHaveLength(1);
+            expect(result[0].disableRuleIds).toHaveLength(1);
         });
 
         it('cancels a built-in rule from a user $badfilter rule', async () => {

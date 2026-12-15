@@ -796,14 +796,14 @@ export class FilterConverter {
         ruleset: IRulesetWithSourceMap,
         badFilterRules: Rule[],
     ): Promise<boolean> {
-        // An empty pattern, e.g. of a regexp rule, matches everything.
-        const patterns = badFilterRules
-            .map((rule) => rule.pattern)
-            .filter((pattern) => pattern.length > 0);
-
-        if (patterns.length === 0) {
+        // A `$badfilter` rule without a pattern, e.g.
+        // `$script,domain=example.com,badfilter`, can cancel any rule, so
+        // every rule set is a candidate for it.
+        if (badFilterRules.some((rule) => rule.pattern.length === 0)) {
             return true;
         }
+
+        const patterns = badFilterRules.map((rule) => rule.pattern);
 
         const filterTexts = await ruleset.getFilterTexts();
 
