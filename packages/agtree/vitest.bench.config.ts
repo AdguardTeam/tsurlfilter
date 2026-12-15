@@ -8,10 +8,31 @@
  * run `pnpm build` before `pnpm bench` / `pnpm bench:browser`.
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { playwright } from '@vitest/browser-playwright';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { defineConfig, defineProject } from 'vitest/config';
+
+/**
+ * Built entry of the package under test.
+ */
+const BUILT_ENTRY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'dist/index.js');
+
+// Both projects list `@adguard/agtree` in the dependency optimizer, so Vite
+// resolves the built entry before any benchmark module is loaded: without this
+// check a missing build surfaces as Vite's `Failed to resolve entry for package`
+// startup error, and the benchmarks never get to report it themselves.
+if (!fs.existsSync(BUILT_ENTRY)) {
+    throw new Error(
+        `Missing built package entry ${BUILT_ENTRY}. `
+        + 'Build the package first (inject a temporary version, then `pnpm build`) — '
+        + 'see packages/benchmarks/DEVELOPMENT.md.',
+    );
+}
 
 /**
  * SSR dependency-optimizer options for the Node benchmark project.

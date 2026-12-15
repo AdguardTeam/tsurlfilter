@@ -2,6 +2,17 @@
     "extends": "./tsconfig.base.json",
     "compilerOptions": {
         "noEmit": true,
+        // Point each released alias at its concrete type entry, exactly as
+        // `tsconfig.bench.json` does. TypeScript identifies packages by name +
+        // version, so a local version injection that stamps this package with
+        // an alias version conflates the `@adguard/agtree` self-reference with
+        // that alias; the benchmark files import both. A `paths` entry has no
+        // package identity, so the imports stay distinct regardless of the
+        // local stamp. Keep both mappings in sync when adding an alias.
+        "paths": {
+            "agtree-v4": ["./node_modules/agtree-v4/dist/types/index.d.ts"],
+            "agtree-v5": ["./node_modules/agtree-v5/dist/types/index.d.ts"],
+        },
     },
     "include": [
         ".eslintrc.cjs",

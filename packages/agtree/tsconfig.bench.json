@@ -7,7 +7,8 @@
         // that stamps the workspace agtree with an alias version can conflate
         // the self-reference `@adguard/agtree` with that alias. A `paths` entry
         // has no package identity, so the imports stay distinct regardless of
-        // the local stamp.
+        // the local stamp. `tsconfig.json` carries the same mapping for the
+        // benchmark files it type-checks; keep both in sync.
         "paths": {
             "agtree-v4": ["./node_modules/agtree-v4/dist/types/index.d.ts"],
             "agtree-v5": ["./node_modules/agtree-v5/dist/types/index.d.ts"],
