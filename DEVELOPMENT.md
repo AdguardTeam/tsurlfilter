@@ -162,8 +162,9 @@ acceptable to AK. A cold run against an unroutable host fails with
 The recovery paths below are the documented ways to converge after a bridge
 failure — the same commands the Slack failure alert points at:
 
-- **A bridge run failed** (no dev builds for the last push): with the label in
-  place, push again, or *Re-run all jobs* on the failing run. Re-running only
+- **A bridge run failed** (the dev-build set may be incomplete, or only the
+  usage comment may be missing): with the label in place, push again, or
+  *Re-run all jobs* on the failing run. Re-running only
   the failed jobs more
   than a day later trips the `retention-days: 1` artifact expiry (the
   version-record / tarball artifacts the `publish`/`comment` jobs download are
