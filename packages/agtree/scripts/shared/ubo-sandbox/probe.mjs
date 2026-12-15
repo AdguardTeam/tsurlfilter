@@ -38,13 +38,15 @@ await probe('worker', () => {
 });
 await probe('eval', () => eval('0'));
 await probe('outside-read', () => readFileSync('/etc/hosts'));
-await probe('environment', () => {
-    const allowed = new Set(['PATH', 'LANG']);
-    const visible = Object.keys(process.env).filter((name) => !allowed.has(name));
-    if (visible.length > 0) {
-        throw new Error(`Visible environment variables: ${visible.length}`);
-    }
-    return process.env;
+const allowedEnvironment = new Set(['PATH', 'LANG']);
+if (process.platform === 'darwin') {
+    allowedEnvironment.add('__CF_USER_TEXT_ENCODING');
+}
+const unexpectedEnvironment = Object.keys(process.env).filter((name) => !allowedEnvironment.has(name));
+probes.push({
+    name: 'environment',
+    refused: unexpectedEnvironment.length === 0,
+    ...(unexpectedEnvironment.length > 0 ? { code: 'Error' } : {}),
 });
 
 for (const result of probes) {
