@@ -1,11 +1,30 @@
+/* eslint-disable no-await-in-loop -- Sequential checks keep each cached path stable while it is staged. */
+
 import { spawn } from 'node:child_process';
-import { realpath, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { constants } from 'node:fs';
+import {
+    chmod,
+    lstat,
+    mkdir,
+    mkdtemp,
+    open,
+    realpath,
+    rm,
+    writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CorpusAcquisition } from './acquisition';
-import { type UboDifferentialLock } from './lock';
-import { type UboIncludeRecord, type UboLineRecord, type UboSuite } from './providers/ubo-provider';
+import { CorpusAcquisition, type CorpusManifest } from './acquisition';
+import { CorpusFileRole, type UboDifferentialLock } from './lock';
+import {
+    type UboIncludeRecord,
+    type UboLineRecord,
+    UboProvider,
+    type UboSuite,
+} from './providers/ubo-provider';
 import { OperationStatus } from './status';
 
 const ENTRY_DIRECTORY = fileURLToPath(new URL('./ubo-sandbox/', import.meta.url));
@@ -407,13 +426,20 @@ export class UboSandboxRunner {
                 records: [],
             };
         }
+        let stagingDirectory: string | undefined;
         try {
             const cacheDirectory = await realpath(verified.cacheDirectory);
-            await UboSandboxRunner.writeModuleShim(cacheDirectory);
+            stagingDirectory = await UboSandboxRunner.stageVerifiedFiles({
+                cacheDirectory,
+                manifest: verified.manifest,
+                suite: options.suite,
+            });
+            stagingDirectory = await realpath(stagingDirectory);
             const result = await UboSandboxRunner.execute({
                 entry: CHILD_ENTRY,
-                entryArguments: [cacheDirectory, options.suite],
-                readDirectories: [cacheDirectory, ENTRY_DIRECTORY],
+                entryArguments: [stagingDirectory, options.suite],
+                input: JSON.stringify(verified.manifest),
+                readDirectories: [stagingDirectory, ENTRY_DIRECTORY],
                 nodePath: options.nodePath ?? process.execPath,
                 timeoutMs: options.timeoutMs ?? 120_000,
                 heapSizeMb: options.heapSizeMb ?? 512,
@@ -432,6 +458,10 @@ export class UboSandboxRunner {
                 error: error instanceof Error ? error.message : String(error),
                 records: [],
             };
+        } finally {
+            if (stagingDirectory) {
+                await rm(stagingDirectory, { recursive: true, force: true });
+            }
         }
     }
 
@@ -480,13 +510,117 @@ export class UboSandboxRunner {
     }
 
     /**
-     * Writes the only sandbox shim beside the cached uBO modules.
+     * Copies verified regular files into a fresh private staging directory.
      *
-     * @param cacheDirectory Verified lock cache directory.
+     * @param options Staging options.
+     * @param options.cacheDirectory Real cache directory.
+     * @param options.manifest Trusted in-memory manifest.
+     * @param options.suite Selected corpus suite.
+     *
+     * @returns Private staging directory.
      */
-    private static async writeModuleShim(cacheDirectory: string): Promise<void> {
-        const shim = path.join(cacheDirectory, 'repositories', 'uBO', 'package.json');
-        await writeFile(shim, '{"type":"module"}\n', 'utf8');
+    private static async stageVerifiedFiles(options: {
+        cacheDirectory: string;
+        manifest: CorpusManifest;
+        suite: UboSuite;
+    }): Promise<string> {
+        const stagingDirectory = await mkdtemp(path.join(tmpdir(), 'agtree-ubo-sandbox-'));
+        try {
+            await chmod(stagingDirectory, 0o700);
+            const entry = options.manifest.repositories.uBO?.entry;
+            const entryFile = options.manifest.files.find((file) => (
+                file.repository === 'uBO' && file.path === entry && file.role === CorpusFileRole.UboModule
+            ));
+            if (!entry || !entryFile) {
+                throw new Error('The trusted manifest has no locked uBO parser module entry');
+            }
+            const listPaths = options.manifest.files.filter((file) => (
+                file.repository === 'uAssets' && file.role === CorpusFileRole.UboList
+            )).map((file) => file.path);
+            const selectedPaths = new Set(UboProvider.selectPaths(listPaths, options.suite));
+            const files = options.manifest.files.filter((file) => (
+                (file.repository === 'uBO' && file.role === CorpusFileRole.UboModule)
+                || (file.repository === 'uAssets' && selectedPaths.has(file.path))
+            ));
+            for (const file of files) {
+                await UboSandboxRunner.copyVerifiedFile({
+                    cacheDirectory: options.cacheDirectory,
+                    stagingDirectory,
+                    file,
+                });
+            }
+            return stagingDirectory;
+        } catch (error) {
+            await rm(stagingDirectory, { recursive: true, force: true });
+            throw error;
+        }
+    }
+
+    /**
+     * Verifies and copies one locked file without following symlinks.
+     *
+     * @param options Copy options.
+     * @param options.cacheDirectory Real cache directory.
+     * @param options.stagingDirectory Fresh private staging directory.
+     * @param options.file Trusted manifest file.
+     */
+    private static async copyVerifiedFile(options: {
+        cacheDirectory: string;
+        stagingDirectory: string;
+        file: CorpusManifest['files'][number];
+    }): Promise<void> {
+        const relativeFile = `${options.file.repository}/${options.file.path}`;
+        const source = UboSandboxRunner.confinedPath(
+            path.join(options.cacheDirectory, 'repositories'),
+            relativeFile,
+        );
+        const relativeSource = path.relative(options.cacheDirectory, source);
+        const segments = relativeSource.split(path.sep);
+        let current = options.cacheDirectory;
+        for (let index = 0; index <= segments.length; index += 1) {
+            const stats = await lstat(current);
+            if (stats.isSymbolicLink() || (index === segments.length ? !stats.isFile() : !stats.isDirectory())) {
+                throw new Error(`Symlink or non-regular file refused in cached inputs: ${options.file.path}`);
+            }
+            if (index < segments.length) {
+                current = path.join(current, segments[index]);
+            }
+        }
+        const handle = await open(source, constants.O_RDONLY | constants.O_NOFOLLOW);
+        let body: Buffer;
+        try {
+            body = await handle.readFile();
+        } finally {
+            await handle.close();
+        }
+        const sha256 = createHash('sha256').update(body).digest('hex');
+        if (body.length !== options.file.bytes || sha256 !== options.file.sha256) {
+            throw new Error(`Cached file failed integrity verification: ${options.file.path}`);
+        }
+        const destination = UboSandboxRunner.confinedPath(
+            path.join(options.stagingDirectory, 'repositories'),
+            relativeFile,
+        );
+        await mkdir(path.dirname(destination), { recursive: true, mode: 0o700 });
+        await writeFile(destination, body, { flag: 'wx', mode: 0o600 });
+    }
+
+    /**
+     * Resolves a relative path and rejects traversal outside its base.
+     *
+     * @param base Base directory.
+     * @param relativePath Repository and file path.
+     *
+     * @returns Confined absolute path.
+     */
+    private static confinedPath(base: string, relativePath: string): string {
+        const resolvedBase = path.resolve(base);
+        const destination = path.resolve(resolvedBase, ...relativePath.split('/'));
+        const relative = path.relative(resolvedBase, destination);
+        if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+            throw new Error('Path escapes the verified staging boundary');
+        }
+        return destination;
     }
 
     /**
@@ -530,6 +664,7 @@ export class UboSandboxRunner {
      * @param options Child entry, read paths, and limits.
      * @param options.entry Child module path.
      * @param options.entryArguments Child module arguments.
+     * @param options.input Optional trusted standard input.
      * @param options.readDirectories Allowed filesystem read directories.
      * @param options.nodePath Node.js executable path.
      * @param options.timeoutMs Child timeout in milliseconds.
@@ -540,6 +675,7 @@ export class UboSandboxRunner {
     private static execute(options: {
         entry: string;
         entryArguments: string[];
+        input?: string;
         readDirectories: string[];
         nodePath: string;
         timeoutMs: number;
@@ -549,6 +685,7 @@ export class UboSandboxRunner {
             '--permission',
             ...options.readDirectories.map((directory) => `--allow-fs-read=${directory}`),
             '--disallow-code-generation-from-strings',
+            '--experimental-default-type=module',
             `--max-old-space-size=${options.heapSizeMb}`,
             options.entry,
             ...options.entryArguments,
@@ -573,7 +710,7 @@ export class UboSandboxRunner {
             const child = spawn(executable, args, {
                 env: MINIMAL_ENVIRONMENT,
                 shell: false,
-                stdio: ['ignore', 'pipe', 'pipe'],
+                stdio: ['pipe', 'pipe', 'pipe'],
             });
             let stdout = '';
             let stderr = '';
@@ -608,6 +745,12 @@ export class UboSandboxRunner {
             child.on('close', (code) => {
                 finish({ code, stdout, stderr });
             });
+            child.stdin.on('error', (error) => {
+                finish({
+                    code: null, stdout, stderr, error: error.message,
+                });
+            });
+            child.stdin.end(options.input);
         });
     }
 

@@ -44,12 +44,13 @@ const readVerified = (repository, file) => {
     return body;
 };
 
-const manifestPath = cachePath('manifest.json');
-const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+const manifest = JSON.parse(readFileSync(0, 'utf8'));
 if (manifest.schema !== 'agtree-corpus-manifest/1') {
     throw new Error('Unsupported corpus manifest');
 }
-for (const file of manifest.files.filter((candidate) => candidate.repository === 'uBO')) {
+for (const file of manifest.files.filter((candidate) => (
+    candidate.repository === 'uBO' && candidate.role === 'ubo-module'
+))) {
     readVerified('uBO', file);
 }
 
@@ -66,9 +67,13 @@ if (files.length === 0) {
 }
 
 const parserEntry = manifest.repositories.uBO?.entry;
-if (!parserEntry) {
-    throw new Error('The uBO parser entry is missing');
+const parserEntryFile = manifest.files.find((file) => (
+    file.repository === 'uBO' && file.path === parserEntry && file.role === 'ubo-module'
+));
+if (!parserEntry || !parserEntryFile) {
+    throw new Error('The trusted manifest has no locked uBO parser module entry');
 }
+readVerified('uBO', parserEntryFile);
 const parserModule = await import(pathToFileURL(cachePath(
     'repositories',
     'uBO',

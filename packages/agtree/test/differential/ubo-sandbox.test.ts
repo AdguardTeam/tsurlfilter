@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import {
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    symlinkSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -11,7 +17,12 @@ import {
 } from 'vitest';
 
 import { CorpusAcquisition } from '../../scripts/shared/acquisition';
-import { CorpusFileRole, LockSchema, type UboDifferentialLock } from '../../scripts/shared/lock';
+import {
+    CorpusFileRole,
+    LockFile,
+    LockSchema,
+    type UboDifferentialLock,
+} from '../../scripts/shared/lock';
 import { UboSuite } from '../../scripts/shared/providers';
 import { OperationStatus } from '../../scripts/shared/status';
 import { UboSandboxRunner } from '../../scripts/shared/ubo-sandbox';
@@ -111,6 +122,17 @@ const makeTemporaryDirectory = (): string => {
     return directory;
 };
 
+const cacheDirectory = (lock: UboDifferentialLock, cacheRoot: string): string => (
+    path.join(cacheRoot, LockFile.sha256(lock))
+);
+
+const cachedRepositoryFile = (
+    lock: UboDifferentialLock,
+    cacheRoot: string,
+    repository: string,
+    file: string,
+): string => path.join(cacheDirectory(lock, cacheRoot), 'repositories', repository, file);
+
 const acquireSyntheticCorpus = async (lock: UboDifferentialLock, cacheRoot: string): Promise<void> => {
     const files = [...lock.repositories.uBO.files, ...lock.repositories.uAssets.files];
     const bodies = new Map([
@@ -190,6 +212,67 @@ describe('uBO sandbox runner', () => {
             inactive: 3,
             xpathUnvalidated: 1,
         });
+    });
+
+    itOnDarwin('does not overwrite a symlinked cache shim target', async () => {
+        const lock = makeLock();
+        const root = makeTemporaryDirectory();
+        const cacheRoot = path.join(root, 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot);
+        const external = path.join(root, 'external.json');
+        writeFileSync(external, 'keep');
+        const shim = cachedRepositoryFile(lock, cacheRoot, 'uBO', 'package.json');
+        symlinkSync(external, shim);
+
+        const result = await UboSandboxRunner.run({ lock, cacheRoot, suite: UboSuite.Small });
+
+        expect(result.status, result.error).toBe(OperationStatus.Passed);
+        expect(readFileSync(external, 'utf8')).toBe('keep');
+    });
+
+    itOnDarwin('rejects a parser symlink even when its target has locked bytes', async () => {
+        const lock = makeLock();
+        const root = makeTemporaryDirectory();
+        const cacheRoot = path.join(root, 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot);
+        const external = path.join(root, 'external-parser.js');
+        writeFileSync(external, parserSource);
+        const entry = cachedRepositoryFile(lock, cacheRoot, 'uBO', ENTRY_PATH);
+        rmSync(entry);
+        symlinkSync(external, entry);
+
+        const result = await UboSandboxRunner.run({ lock, cacheRoot, suite: UboSuite.Small });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.error).toMatch(/symlink|regular file/i);
+    });
+
+    itOnDarwin('never executes an unlisted entry from a tampered on-disk manifest', async () => {
+        const lock = makeLock();
+        const root = makeTemporaryDirectory();
+        const cacheRoot = path.join(root, 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot);
+        const evilSource = parserSource.replace(
+            "getType() { return this.raw.trim() === '' ? 0 : 1; }",
+            'getType() { return 42; }',
+        );
+        const evilPath = cachedRepositoryFile(lock, cacheRoot, 'uBO', 'evil.mjs');
+        writeFileSync(evilPath, evilSource);
+        const manifestPath = path.join(cacheDirectory(lock, cacheRoot), 'manifest.json');
+        const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+        manifest.repositories.uBO.entry = 'evil.mjs';
+        manifest.files.push({
+            repository: 'uBO',
+            path: 'evil.mjs',
+            bytes: Buffer.byteLength(evilSource),
+            sha256: createHash('sha256').update(evilSource).digest('hex'),
+            role: CorpusFileRole.UboModule,
+        });
+        writeFileSync(manifestPath, JSON.stringify(manifest));
+
+        const result = await UboSandboxRunner.run({ lock, cacheRoot, suite: UboSuite.Small });
+
+        expect(result.records.some((record) => record.type === 42)).toBe(false);
     });
 
     itOnDarwin('proves network, writes, children, workers, and eval are refused', async () => {
