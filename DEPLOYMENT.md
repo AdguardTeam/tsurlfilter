@@ -73,6 +73,11 @@ section instead.
     -f ref=<merge-commit-sha-of-the-release-pr>
   ```
 
+  The workflow file comes from the git ref the run is dispatched from, not
+  from the `ref` input: dispatch from the branch that carries the fix (for
+  example `master` after the fix is merged), and pass the release commit or
+  its tag in the `ref` input.
+
 - **Partial publish** (the version is already on the registry, but a later leg
   failed — e.g. tag or mirror): do **not** re-dispatch — the publish would be
   rejected (409) and the later legs are gated on a successful publish. Re-run
@@ -147,6 +152,33 @@ section instead.
    publish waits for the next weekly round, AG-59859). A manual dispatch with
    `line` set publishes one line; an empty `line` publishes all of them.
    Failures are reported to Slack.
+  - **Release preview**: in the `build` job, after the tarball is built and
+    verified and before the artifact upload and the publish jobs, the shared
+    `AdGuardSoftwareLimited/ext-shared-actions/.github/actions/show-release-contents@master`
+    action prints the `Release contents` / `Release notes` / `Changelog`
+    annotations and a `### Release contents` job summary. The inputs come from
+    the `Stamp stable version` output (`version` = `<line>.<timestamp>`), the
+    per-line dist-tag that `resolve-lines` maps into the workflow's `tag`
+    input (`dist-tag`), the exact published tarball
+    `build-output/artifacts/dnr-rulesets.tgz` (`files`) and the built commit
+    (`changelog-ref`, `HEAD` of the checked out stable branch). This line
+    creates no git tag, so `tag` is not passed and the dist-tag is shown as
+    `dist-tag` only; `changelog-path` is
+    `packages/dnr-rulesets/CHANGELOG.md`. A timestamp version has no released
+    section in that changelog, so `notes` is empty: the action emits a
+    non-failing `No release notes` warning, omits the `Release notes`
+    annotation, writes `_No changelog entries for this version._` in the
+    summary, and keeps the changelog link. The summary rows name the approval
+    state (none — the pipeline is unattended; `publish-ak` has no environment
+    and `npm-stable-dnr-rulesets` only restricts the workflow ref to
+    `master`), the ungated jobs and the coverage (this job's tarball only).
+    The step fails closed: a failed preview stops `build`, so the artifact is
+    not uploaded and neither publish job starts. To recover, merge the fix and
+    dispatch from the branch that carries it (`master`): the workflow file is
+    taken from the git ref the run is dispatched from, not from an input, and
+    the `line` input only selects which `stable/dnr-rulesets-<line>` branch
+    the build checks out; this line has no `ref` input and creates no release
+    tag.
   - **npm metadata budget**: the packument
     (`https://registry.npmjs.org/@adguard%2Fdnr-rulesets`) is ~79 MB of the
     registry's 100 MB limit, from 22 000+ versions at ~4 KB each, and it only

@@ -175,11 +175,16 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   but cannot be fetched fails the round. A manual dispatch with `line`
   publishes one line.
   Each line runs `_publish-stable-dnr-rulesets-line.yml`: checks the branch
-  out, stamps a `<line>.<timestamp>` version, builds the Docker target, and
-  publishes the tarball to the internal Artifact Keeper npm registry (shared
-  `deploy-to-ak-npm.yml`), where the browser-extension auto-build installs
-  rulesets from. The public npm registry gets the `latest` line only, once a
-  week on the Monday round (`resolve-lines` computes the per-line
+  out, stamps a `<line>.<timestamp>` version, builds the Docker target, prints
+  the release preview through the shared `show-release-contents` action
+  (`ext-shared-actions`, pinned at `master`) before the artifact upload and
+  the publish jobs, and publishes the tarball to the internal Artifact Keeper
+  npm registry (shared `deploy-to-ak-npm.yml`), where the browser-extension
+  auto-build installs rulesets from. A stamped version creates no git tag and
+  has no released changelog section, so the preview shows the line's dist-tag
+  without a tag and omits the `Release notes` annotation with a non-failing
+  warning. The public npm registry gets the `latest` line only, once a week
+  on the Monday round (`resolve-lines` computes the per-line
   `publish_npm` flag; a dispatch can force it for the `latest` line); other
   lines stay Artifact-Keeper-only. There is no automatic retry — a failed
   publish waits for the next weekly round — and the version check fails closed,

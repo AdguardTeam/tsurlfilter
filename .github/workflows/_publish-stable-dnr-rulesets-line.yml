@@ -114,6 +114,34 @@ jobs:
             echo "dist-tag=${LINE_DIST_TAG}"
           } >> "$GITHUB_OUTPUT"
 
+      # Show the reviewer what this release contains before the tarball is
+      # uploaded and either publish job starts. The shared action emits the
+      # Release contents / Release notes / Changelog annotations and the
+      # "### Release contents" job summary from already prepared values; it
+      # never reads CHANGELOG.md. This line stamps a `<line>.<timestamp>`
+      # version and creates no git tag, so `tag` is not passed: the line's
+      # dist-tag (mapped by resolve-lines, see Resolve release preview) is
+      # displayed as `dist-tag` only. The built commit is the changelog ref
+      # because no tag exists. A timestamp version has no released section in
+      # the branch changelog, so `notes` stays empty: the action warns, the
+      # summary says there are no entries, and the Release notes annotation is
+      # omitted; the step still succeeds. A real failure stops the release on
+      # purpose: nothing may be published without the preview.
+      - name: Show release contents
+        uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/show-release-contents@master
+        with:
+          version: ${{ steps.stamp.outputs.version }}
+          dist-tag: ${{ steps.preview.outputs.dist-tag }}
+          files: |
+            build-output/artifacts/dnr-rulesets.tgz
+          changelog-path: packages/dnr-rulesets/CHANGELOG.md
+          changelog-ref: ${{ steps.preview.outputs.commit }}
+          product: '@adguard/dnr-rulesets'
+          extra-summary-rows: |
+            | Approval | none — unattended pipeline with no required-reviewer environment: `publish-ak` has no environment, and `publish-npm` uses `npm-stable-dnr-rulesets`, which only restricts the workflow ref to `master` |
+            | Not gated | `resolve-lines`, `build`, `publish-ak`, `check-npm` and `publish-npm` run without a human approval; the preview fails closed, so a failed preview stops `build` before the artifact upload and no publish job starts |
+            | Coverage | this job only: the packed `dnr-rulesets.tgz` verified here and published by `publish-ak` and `publish-npm` from the uploaded artifact |
+
       - name: Upload npm package
         uses: actions/upload-artifact@v7
         with:
