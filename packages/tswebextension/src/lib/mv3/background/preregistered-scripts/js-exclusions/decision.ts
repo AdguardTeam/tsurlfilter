@@ -75,10 +75,11 @@ export const decide = (candidate: Candidate, scope: Scope, requests: HostRequest
         return { kind: DecisionKind.Keeping };
     }
 
-    // A pattern that names no host can still match every URL: `@@$document`
-    // and `@@$jsinject` decide every page of every host, so no registration of
-    // any host is safe there.
-    if (!patternHost) {
+    // Host-less handling also applies to recognized bare single-label or
+    // port-bearing tokens that do not reach this host. A pattern that names no
+    // host can still match every URL: `@@$document` and `@@$jsinject` decide
+    // every page of every host, so no registration of any host is safe there.
+    if (!patternHost || scope === Scope.Hostless) {
         if (rule.getPattern() === '' || rule.getPattern() === '*') {
             return { kind: DecisionKind.Dynamic, reason: `${text}: the exception matches every URL` };
         }

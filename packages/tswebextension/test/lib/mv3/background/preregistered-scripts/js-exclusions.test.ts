@@ -29,6 +29,98 @@ const scan = (
 );
 
 describe('resolveHostExclusions', () => {
+    it('keeps only the affected hosts dynamic for bare authority exceptions', () => {
+        const { dynamicHosts, exclusions } = scan([
+            { filterId: 2, content: '@@localhost/ads$document\n@@example.com:8080/ads$document' },
+        ], ['localhost', 'example.com', 'unrelated.org']);
+
+        expect([...dynamicHosts.keys()]).toEqual(['localhost', 'example.com']);
+        expect(exclusions.size).toBe(0);
+    });
+
+    it.each([
+        '@@ads/track$document,domain=example.com',
+        '@@localhost/ads$document,domain=example.com',
+        '@@localhost:8080/ads$document,domain=example.com',
+        '@@example.org:8080/ads$document,domain=example.com',
+    ])('preserves the host-less $domain fallback for %s', (content) => {
+        const { dynamicHosts, exclusions } = scan([{ filterId: 2, content }], ['example.com', 'unrelated.example']);
+
+        expect([...dynamicHosts.keys()]).toEqual(['example.com']);
+        expect(exclusions.size).toBe(0);
+    });
+
+    it('still reports unscoped bare text that does not name a registered host', () => {
+        const content = '@@ads/track$document';
+        const { dynamicHosts, unanchoredExceptions } = scan([{ filterId: 2, content }], ['example.com']);
+
+        expect(dynamicHosts.size).toBe(0);
+        expect(unanchoredExceptions).toEqual([content]);
+    });
+
+    it.each([
+        '@@ads/track$document,domain=/example\\.com/',
+        '@@ads/track$document,domain=example.*',
+        '@@ads/track$document,domain=~unrelated.example',
+    ])('retains host-less $domain matching for %s', (content) => {
+        const { dynamicHosts } = scan([{ filterId: 2, content }], ['example.com', 'unrelated.example']);
+
+        expect([...dynamicHosts.keys()]).toEqual(['example.com']);
+    });
+
+    it('preserves the host-less root-page fallback for bare text with a colon', () => {
+        const { dynamicHosts } = scan([{
+            filterId: 2,
+            content: '@@https:/$document',
+        }], ['example.com']);
+
+        expect(dynamicHosts.get('example.com')).toContain('names no host but matches the page');
+    });
+
+    it('does not keep a host dynamic when the bare exception is cancelled or its domain excludes it', () => {
+        const content = '@@ads/track$document,domain=example.com';
+        const cancelled = scan([{
+            filterId: 2,
+            content: `${content}\n${content},badfilter`,
+        }], ['example.com']);
+        const restricted = scan([{
+            filterId: 2,
+            content: '@@ads/track$document,domain=~example.com',
+        }], ['example.com']);
+
+        expect(cancelled.dynamicHosts.size).toBe(0);
+        expect(restricted.dynamicHosts.size).toBe(0);
+    });
+
+    it('preserves cross-filter cancellation for the host-less $domain fallback', () => {
+        const content = '@@ads/track$document,domain=example.com';
+        const { dynamicHosts } = scan([
+            { filterId: 2, content },
+            { filterId: 3, content: `${content},badfilter` },
+        ], ['example.com']);
+
+        expect(dynamicHosts.size).toBe(0);
+    });
+
+    it('does not make a host dynamic for a domain-scoped keeping exception alone', () => {
+        const { dynamicHosts } = scan([{
+            filterId: 2,
+            content: '@@ads/track$generichide,domain=example.com',
+        }], ['example.com']);
+
+        expect(dynamicHosts.size).toBe(0);
+    });
+
+    it('uses a domain-scoped bare keeping exception to shield a disabling exception', () => {
+        const { dynamicHosts, exclusions } = scan([{
+            filterId: 2,
+            content: '@@ads/track$elemhide,important,domain=example.com\n@@||example.com/ads/track$jsinject',
+        }], ['example.com']);
+
+        expect(dynamicHosts.has('example.com')).toBe(true);
+        expect(exclusions.size).toBe(0);
+    });
+
     it('turns a path-scoped $document exception into an excludeMatches pattern', () => {
         const { exclusions, dynamicHosts } = scan([{
             filterId: 2,
@@ -334,6 +426,41 @@ describe('resolveHostExclusions', () => {
         expect(truncated.dynamicHosts.has('youtube.com')).toBe(true);
     });
 
+    it('keeps every configured host and alias dynamic for a bare wildcard host', () => {
+        const hosts = ['example.com', 'www.example.com', 'example.org', 'www.example.org'];
+        const { exclusions, dynamicHosts, unanchoredExceptions } = scan([{
+            filterId: 2,
+            content: '@@*/ads$document',
+        }], hosts);
+
+        expect([...dynamicHosts.keys()]).toEqual(hosts);
+        expect(exclusions.size).toBe(0);
+        expect(unanchoredExceptions).toEqual([]);
+    });
+
+    it('resolves a cross-filter $badfilter for a bare wildcard host', () => {
+        const content = '@@*/ads$document';
+        const { exclusions, dynamicHosts, unanchoredExceptions } = scan([
+            { filterId: 2, content },
+            { filterId: 3, content: `${content},badfilter` },
+        ], ['example.com', 'www.example.com', 'example.org']);
+
+        expect([...dynamicHosts.keys()]).toEqual([]);
+        expect(exclusions.size).toBe(0);
+        expect(unanchoredExceptions).toEqual([]);
+    });
+
+    it('limits a bare wildcard host to its $domain scope', () => {
+        const { exclusions, dynamicHosts, unanchoredExceptions } = scan([{
+            filterId: 2,
+            content: '@@*/ads$document,domain=example.com',
+        }], ['example.com', 'www.example.com', 'example.org', 'www.example.org']);
+
+        expect([...dynamicHosts.keys()]).toEqual(['example.com', 'www.example.com']);
+        expect(exclusions.size).toBe(0);
+        expect(unanchoredExceptions).toEqual([]);
+    });
+
     it('keeps a host dynamic when a wildcard host reaches it through a subdomain', () => {
         // A `||` pattern lets the engine prefix any subdomain before the glob.
         for (const content of [
@@ -427,8 +554,8 @@ describe('resolveHostExclusions', () => {
             content: '@@/prison/universal.php$document\n',
         }]);
 
-        // A pattern without a host matches any site, so no single exclusion
-        // can express it; the host keeps its registration.
+        // A pattern without a host may match URLs on different hosts. This one
+        // is reported without an exclusion, and the host keeps its registration.
         expect(exclusions.size).toBe(0);
         expect(dynamicHosts.size).toBe(0);
         expect(unanchoredExceptions).toEqual(['@@/prison/universal.php$document']);
@@ -626,10 +753,9 @@ describe('resolveHostExclusions', () => {
             content: '@@||YouTube.com/ads$document\n',
         }]);
 
-        // Without `$match-case` the engine still keys the pattern by the host
-        // as written, and its hostname table is case-sensitive: the rule
-        // matches no URL, so an exclusion would drop scriptlets the engine
-        // would inject.
+        // In an engine probe, `@@||YouTube.com/ads$document` did not match
+        // `https://youtube.com/ads`, but a lowercased exclusion would exclude
+        // that page and drop scriptlets the engine would inject.
         expect(exclusions.size).toBe(0);
         expect(dynamicHosts.size).toBe(2);
     });

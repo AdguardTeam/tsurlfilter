@@ -1,9 +1,8 @@
 import { type PatternHost } from './types';
 
 /**
- * Characters a match-pattern path can carry. Everything else (a wildcard
- * inside the path, a query, a regexp construct) cannot be expressed as an
- * `excludeMatches` entry.
+ * Path characters the scanner accepts when building an `excludeMatches`
+ * entry. It does not convert wildcards, queries or regexp constructs here.
  */
 const MATCH_PATTERN_PATH = /^\/[\w~%./-]*$/;
 
@@ -14,8 +13,7 @@ const MATCH_PATTERN_PATH = /^\/[\w~%./-]*$/;
  * @param hostname Hostname the registration is for.
  * @param caseSensitive Whether the rule carries `$match-case`.
  *
- * @returns Match pattern, or `undefined` when the pattern cannot be expressed
- * (a wildcard path, a query, a regexp).
+ * @returns Match pattern, or `undefined` when the scanner does not convert it.
  */
 export const toExcludePattern = (
     patternHost: PatternHost,
@@ -27,11 +25,9 @@ export const toExcludePattern = (
         return undefined;
     }
 
-    // The engine keys a `||host` pattern by the host as written, and its
-    // hostname table is case-sensitive, so `||YouTube.com/ads` matches no
-    // real URL and the engine keeps JS on. The exclusion names the lowercased
-    // hostname of the registration, so it would exclude a page the engine
-    // allows — the scriptlets would be lost.
+    // In an engine probe, `@@||YouTube.com/ads$document` did not disable JS
+    // on `https://youtube.com/ads`, but a lowercased exclusion would exclude
+    // that page. Reject an uppercase host at conversion so the host stays dynamic.
     if (patternHost.host !== patternHost.host.toLowerCase()) {
         return undefined;
     }

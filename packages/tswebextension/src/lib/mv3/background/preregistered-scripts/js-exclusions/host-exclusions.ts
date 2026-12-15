@@ -14,9 +14,8 @@ import {
 
 /**
  * Keeps the candidates whose pattern can reach the host. Reach is a lexical
- * question, so it is answered before the modifier passes: a pattern that names
- * another site can never decide this host, and a pattern with no host part can
- * match any URL.
+ * question, so it is answered before the modifier passes. Newly recognized bare
+ * tokens retain the hostless fallback when they do not reach the hostname.
  *
  * @param candidates All parsed candidates.
  * @param hostname Hostname of the registration.
@@ -28,12 +27,15 @@ const selectInScope = (
     hostname: string,
 ): ScopedCandidate[] => (
     candidates
-        .map((candidate) => ({
-            candidate,
-            scope: candidate.patternHost
-                ? resolveScope(candidate.patternHost, hostname)
-                : Scope.Hostless,
-        }))
+        .map((candidate) => {
+            const { patternHost } = candidate;
+            const scope = patternHost ? resolveScope(patternHost, hostname) : Scope.Hostless;
+
+            return {
+                candidate,
+                scope: scope === Scope.Other && patternHost?.hostlessFallback ? Scope.Hostless : scope,
+            };
+        })
         .filter(({ scope }) => scope !== Scope.Other)
 );
 

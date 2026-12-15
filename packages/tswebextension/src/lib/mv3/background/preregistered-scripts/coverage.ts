@@ -39,7 +39,7 @@ const parseHostname = (url: string): string | null => {
  * whose frame id is not zero. A subframe's verdict depends on the main
  * frame's rule and URL (the engine passes those into the subdocument
  * match), and the page cannot read the main-frame URL when the domains
- * differ, so every frame stays on the dynamic path and the engine decides.
+ * differ, so every subframe stays on the dynamic path and the engine decides.
  *
  * @param frameContext Frame context.
  * @param preExistingDocument Whether the document loaded before the current

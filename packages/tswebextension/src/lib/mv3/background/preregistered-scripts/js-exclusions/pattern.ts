@@ -59,10 +59,13 @@ const narrowDocumentScheme = (rawScheme: string): string | undefined => {
 
 /**
  * Reads what a pattern can reach: `||host…`, `|scheme://host…`, `://host…`,
- * `scheme://host…`, `*://host…`, `//host…` or a bare `host` / `.host` token,
- * with or without a path, name a host; a regexp, a bare path or a plain
- * substring name none. Only `||host…` and `|scheme://host…` pin the host;
- * every other host-naming form is a substring search.
+ * `scheme://host…`, `*://host…` and `//host…` are read for a host. A bare
+ * token (optionally preceded by a dot) is read as a host if it has multiple
+ * nonempty labels of `\w`, `*`, `%`, `-`, or is a nonempty token of those
+ * characters followed by `:`, `/`, `^`, `?` or `#`. Only `||host…` and
+ * `|scheme://host…` pin the host; the other forms are substring searches.
+ * Bare single-label tokens and bare tokens followed by `:` retain a hostless
+ * fallback when their scope is `Other`.
  *
  * The scheme of a `|`-anchored pattern is decided here and nowhere else: a
  * document is loaded over http(s) only, so an anchor to another scheme, to a
@@ -80,6 +83,7 @@ export const parsePattern = (pattern: string): PatternParse => {
     let scheme = ANY_SCHEME;
     let rawScheme = ANY_SCHEME;
     let anchored = true;
+    let hostlessFallback = false;
 
     if (pattern.startsWith(SimpleRegex.MASK_START_URL)) {
         rest = pattern.slice(SimpleRegex.MASK_START_URL.length);
@@ -128,13 +132,20 @@ export const parsePattern = (pattern: string): PatternParse => {
         // leading dot is not special in the engine either, it is part of the
         // substring, so it still requires a label before the host part.
         anchored = false;
-        // The leading dot is part of the substring, not an anchor: it is
-        // stripped to read the host token.
+        // A boundary lets a single-label host or a host with a port name the
+        // registration too; a lone word without one stays a host-less pattern.
+        // The leading dot is stripped only to read the host token.
         const bare = pattern.startsWith('.') ? pattern.slice(1) : pattern;
-        const [firstToken = ''] = bare.split(/[/^?#]/);
-        if (!/^[\w*%-]+(\.[\w*%-]+)+$/.test(firstToken)) {
+        const [firstToken = ''] = bare.split(/[:/^?#]/);
+        const boundary = bare[firstToken.length];
+        const multiLabelHost = /^[\w*%-]+(\.[\w*%-]+)+$/.test(firstToken);
+        if (!multiLabelHost && !(boundary && /^[\w*%-]+$/.test(firstToken))) {
             return { kind: PatternReach.Hostless };
         }
+        // Before recognizing these tokens, the scan treated them as hostless.
+        // Keep that fallback for other registered hosts where their text may
+        // still occur in the URL.
+        hostlessFallback = !multiLabelHost || boundary === ':';
         rest = bare;
     }
 
@@ -152,6 +163,7 @@ export const parsePattern = (pattern: string): PatternParse => {
             scheme,
             rawScheme,
             anchored,
+            hostlessFallback,
         },
     };
 };

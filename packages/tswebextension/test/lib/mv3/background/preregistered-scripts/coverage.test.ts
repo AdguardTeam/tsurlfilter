@@ -47,7 +47,7 @@ describe('getCoveredRules', () => {
 
     it('returns undefined for any subframe, so the engine decides there', () => {
         // The frame's verdict depends on the main frame's rule and URL,
-        // which the page cannot read: frames always keep the dynamic path.
+        // which the page cannot read: subframes always keep the dynamic path.
         appContext.preregisteredScriptRules = new Map([['youtube.com', new Set(['abc'])]]);
 
         expect(getCoveredRules(frame(2, 'https://youtube.com/embed', 0))).toBeUndefined();

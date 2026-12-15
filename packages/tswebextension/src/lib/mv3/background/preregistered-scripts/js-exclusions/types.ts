@@ -46,9 +46,10 @@ export interface JsExclusions {
     dynamicHosts: Map<string, string>;
 
     /**
-     * Rule texts of the exceptions that name no host (`@@/path$document`).
-     * They match every site, so no single exclusion can express them; they
-     * are reported and stay unapplied on preregistered pages, never fatal.
+     * Rule texts of exceptions handled as host-less (`@@/path$document`).
+     * They may match URLs on different hosts, depending on the pattern and
+     * modifiers. For a host that stays preregistered, they are reported rather
+     * than applied as exclusions.
      */
     unanchoredExceptions: string[];
 }
@@ -70,8 +71,8 @@ export interface Candidate {
     writtenText: string;
 
     /**
-     * Host part of the rule's pattern, or `undefined` when the pattern names
-     * no host. Parsed once for all hostnames: the reach of a pattern is a
+     * Host part of the rule's pattern, or `undefined` when no host was read.
+     * Parsed once for all hostnames: the reach of a pattern is a
      * lexical question, and the scan asks it for every host.
      */
     patternHost: PatternHost | undefined;
@@ -114,7 +115,7 @@ export interface PatternHost {
     allowSubdomains: boolean;
 
     /**
-     * Text after the host: the path, or a terminator.
+     * Text after the host, which may include a port, path or terminator.
      */
     rest: string;
 
@@ -139,6 +140,11 @@ export interface PatternHost {
      * longer host or the query of another site.
      */
     anchored: boolean;
+
+    /**
+     * Whether to handle the pattern as hostless when its scope is `Other`.
+     */
+    hostlessFallback: boolean;
 }
 
 /**
@@ -146,13 +152,13 @@ export interface PatternHost {
  */
 export enum PatternReach {
     /**
-     * The pattern names a host.
+     * A host was read from the pattern.
      */
     Host = 'host',
 
     /**
-     * The pattern names no host but can match any URL: a regexp, a bare path
-     * or a plain substring.
+     * No host was read from the pattern, as with a bare path or a lone
+     * `localhost` without a boundary.
      */
     Hostless = 'hostless',
 
@@ -190,7 +196,8 @@ export enum Scope {
     Other = 'other',
 
     /**
-     * The pattern names no host at all.
+     * No host was read, or the pattern's `Other` scope uses the hostless
+     * fallback for this hostname.
      */
     Hostless = 'hostless',
 }
@@ -216,8 +223,9 @@ export enum DecisionKind {
     Keeping = 'keeping',
 
     /**
-     * The rule names no host and matches neither root page of this host:
-     * report only.
+     * A non-universal JS-disabling candidate handled as hostless has no
+     * `$domain` list allowing the host and matches neither root page: report
+     * only.
      */
     Unanchored = 'unanchored',
 }

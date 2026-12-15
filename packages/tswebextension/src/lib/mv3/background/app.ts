@@ -513,9 +513,8 @@ export class TsWebExtension implements AppInterface<
             } else {
                 await TsWebExtension.removeAllFilteringRules();
 
-                // Filtering is off: tear preregistration down as soon as the
-                // engine stops, so a page that starts in between cannot
-                // receive the persisted registrations.
+                // Queue preregistration cleanup after stopping the engine and
+                // await it before updating tabs and the request cache.
                 await PreregisteredScriptsService.stop();
             }
 
@@ -535,24 +534,24 @@ export class TsWebExtension implements AppInterface<
 
             documentBlockingService.configure(config);
 
+            if (previousCollectStats !== undefined
+                && previousCollectStats !== this.configuration.settings.collectStats) {
+                CollectHitStatsNotifier.notify(
+                    this.configuration.settings.collectStats,
+                    (tabId, tabUrl) => TsWebExtension.isCollectStatsEnabledForTab(tabId, tabUrl),
+                );
+            }
+
             // Debug needs verbose scriptlets, which only dynamic injection
             // can build: the gate depends on the runtime debug flag. The
-            // disabled branch above already tore preregistration down and
-            // dropped the stored configuration.
+            // disabled branch above dropped the stored configuration and
+            // attempted to clear the registrations.
             if (configuration.settings.filteringEnabled) {
                 const { debugScriptlets } = configuration.settings;
                 appContext.preregisteredScripts = configuration.preregisteredScripts;
                 await PreregisteredScriptsService.init(
                     !debugScriptlets,
                     configuration.preregisteredScripts,
-                );
-            }
-
-            if (previousCollectStats !== undefined
-                && previousCollectStats !== this.configuration.settings.collectStats) {
-                CollectHitStatsNotifier.notify(
-                    this.configuration.settings.collectStats,
-                    (tabId, tabUrl) => TsWebExtension.isCollectStatsEnabledForTab(tabId, tabUrl),
                 );
             }
         });
@@ -1219,8 +1218,8 @@ export class TsWebExtension implements AppInterface<
     /**
      * Sets the debug scriptlets state.
      *
-     * Preregistration is re-evaluated immediately: verbose scriptlets exist
-     * only on the dynamic injection path.
+     * Queues an asynchronous re-evaluation when preregistration is configured:
+     * verbose scriptlets exist only on the dynamic injection path.
      *
      * @param debug Debug filtering state.
      *

@@ -6,7 +6,13 @@ import {
     vi,
 } from 'vitest';
 
-import { CosmeticOption, CosmeticRule } from '@adguard/tsurlfilter';
+import {
+    CosmeticOption,
+    CosmeticResult,
+    CosmeticRule,
+    NetworkRule,
+    RequestType,
+} from '@adguard/tsurlfilter';
 
 import { USER_FILTER_ID } from '../../../../../src/lib/common/constants';
 import { logger } from '../../../../../src/lib/common/utils/logger';
@@ -352,6 +358,7 @@ describe('PreregisteredScriptsService', () => {
             registryState.descriptors = [];
         });
         vi.mocked(DocumentApi.matchFrame).mockReset().mockReturnValue(null);
+        vi.mocked(engineApi.matchCosmetic).mockReset();
         vi.mocked(engineApi.getExceptionSources).mockReturnValue([]);
         manifestGate.current = null;
     });
@@ -1154,6 +1161,52 @@ describe('PreregisteredScriptsService', () => {
             expect(scripts[0].js).not.toContain(`${SCRIPTS_PATH}/${getRuleFilename(cancelledHash)}`);
             expect(scripts[0].js).toContain(`${SCRIPTS_PATH}/${getRuleFilename(keptHash)}`);
             expect(scripts[0].js).not.toContain(`${SCRIPTS_PATH}/${getRuleFilename(secondHash)}`);
+        });
+
+        it('snapshots the frame rule before the manifest is read', async () => {
+            const rule = mockScriptletRule('set-cookie', ['frame']);
+            const hash = await computeRuleHash(rule);
+            const allowlistRule = new NetworkRule('@@||youtube.com^$jsinject', 1);
+            setupEngine({ 'www.youtube.com': [rule] });
+            setupManifest([hash], { 'set-cookie': scriptletFilename('set-cookie') });
+            vi.mocked(DocumentApi.matchFrame).mockReturnValue(null);
+            vi.mocked(engineApi.isCosmeticRuleAllowlisted).mockReturnValue(false);
+            vi.mocked(engineApi.matchCosmetic).mockImplementation(({ frameRule }) => {
+                const result = new CosmeticResult();
+                if (!frameRule) {
+                    result.JS.specific.push(rule);
+                }
+                return result;
+            });
+
+            const gate = installManifestGate();
+            const syncPromise = PreregisteredScriptsService.sync(true, ['www.youtube.com'], SCRIPTS_PATH);
+            try {
+                await gate.entered;
+                expect(DocumentApi.matchFrame).toHaveBeenCalledExactlyOnceWith('https://www.youtube.com/');
+                expect(engineApi.matchCosmetic).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+                    requestUrl: 'https://www.youtube.com/',
+                    frameUrl: 'https://www.youtube.com/',
+                    requestType: RequestType.Document,
+                    frameRule: null,
+                }), expect.objectContaining({
+                    ignorePath: true,
+                    optionMask: CosmeticOption.CosmeticOptionJS,
+                }));
+
+                // Only the frame verdict changes while the manifest read is parked.
+                vi.mocked(DocumentApi.matchFrame).mockReturnValue(allowlistRule);
+            } finally {
+                gate.release();
+                await syncPromise;
+            }
+            const result = await syncPromise;
+
+            expect(DocumentApi.matchFrame).toHaveBeenCalledOnce();
+            expect(engineApi.matchCosmetic).toHaveBeenCalledOnce();
+            expect(result).toEqual(new Map([['www.youtube.com', new Set([hash])]]));
+            const [, scripts] = vi.mocked(ContentScriptManager.sync).mock.calls[0];
+            expect(scripts[0].js).toContain(`${SCRIPTS_PATH}/${getRuleFilename(hash)}`);
         });
     });
 

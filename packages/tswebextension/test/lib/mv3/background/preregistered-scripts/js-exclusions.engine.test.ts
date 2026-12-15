@@ -136,6 +136,121 @@ const matchesExcludePattern = (pattern: string, url: string): boolean => {
 };
 
 describe('resolveHostExclusions against the engine', () => {
+    it.each([
+        {
+            content: '@@*/ads$document',
+            dynamic: ['example.com', 'www.example.com', 'example.org'],
+            disabledHosts: ['example.com', 'www.example.com', 'example.org'],
+        },
+        {
+            content: '@@*/ads$document\n@@*/ads$document,badfilter',
+            dynamic: [],
+            disabledHosts: [],
+        },
+        {
+            content: '@@*/ads$document,domain=example.com',
+            dynamic: ['example.com', 'www.example.com'],
+            disabledHosts: ['example.com', 'www.example.com'],
+        },
+    ])('checks the wildcard host verdict for $content', async ({ content, dynamic, disabledHosts }) => {
+        const hosts = ['example.com', 'www.example.com', 'example.org'];
+        const engine = await Engine.createAsync({ filters: [{ id: 1, content }] });
+        const { exclusions, dynamicHosts, unanchoredExceptions } = resolveHostExclusions(
+            [{ filterId: 1, lines: collectExceptionLines(content) }],
+            hosts,
+        );
+
+        expect([...dynamicHosts.keys()]).toEqual(dynamic);
+        expect(exclusions.size).toBe(0);
+        expect(unanchoredExceptions).toEqual([]);
+
+        for (const host of hosts) {
+            for (const path of ['/ads', '/watch']) {
+                const url = `https://${host}${path}`;
+                const frameRule = engine.matchFrame(url);
+                const option = engine
+                    .matchRequest(new Request(url, url, RequestType.Document), frameRule ?? undefined)
+                    .getCosmeticOption();
+                const engineDisables = (option & CosmeticOption.CosmeticOptionJS) === 0;
+
+                expect(engineDisables, `${content} on ${url}`).toBe(path === '/ads' && disabledHosts.includes(host));
+            }
+        }
+    });
+
+    it('agrees with the engine on an HTTP scheme-anchored path', async () => {
+        const content = '@@|http://youtube.com/ads$document';
+        const engine = await Engine.createAsync({ filters: [{ id: 1, content }] });
+        const { exclusions, dynamicHosts } = resolveHostExclusions(
+            [{ filterId: 1, lines: collectExceptionLines(content) }],
+            ['youtube.com'],
+        );
+
+        expect([...dynamicHosts.keys()]).toEqual([]);
+        const patterns = exclusions.get('youtube.com') ?? [];
+        for (const { url, disables } of [
+            { url: 'http://youtube.com/ads', disables: true },
+            { url: 'http://youtube.com/watch', disables: false },
+            { url: 'https://youtube.com/ads', disables: false },
+        ]) {
+            const frameRule = engine.matchFrame(url);
+            const option = engine
+                .matchRequest(new Request(url, url, RequestType.Document), frameRule ?? undefined)
+                .getCosmeticOption();
+            const engineDisables = (option & CosmeticOption.CosmeticOptionJS) === 0;
+            const scanDisables = patterns.some((pattern) => matchesExcludePattern(pattern, url));
+
+            expect(engineDisables, url).toBe(disables);
+            expect(scanDisables, url).toBe(engineDisables);
+        }
+        expect(patterns).toEqual(['http://youtube.com/ads*']);
+    });
+
+    it.each([
+        { host: 'localhost', content: '@@localhost/ads$document', url: 'https://localhost/ads' },
+        { host: 'localhost', content: '@@localhost:8080/ads$document', url: 'https://localhost:8080/ads' },
+        { host: 'example.com', content: '@@example.com:8080/ads$document', url: 'https://example.com:8080/ads' },
+    ])('keeps $host dynamic for an unanchored authority', async ({ host, content, url }) => {
+        const engine = await Engine.createAsync({ filters: [{ id: 1, content }] });
+        const frameRule = engine.matchFrame(url);
+        const option = engine
+            .matchRequest(new Request(url, url, RequestType.Document), frameRule ?? undefined)
+            .getCosmeticOption();
+        expect(option & CosmeticOption.CosmeticOptionJS).toBe(0);
+
+        const { dynamicHosts } = resolveHostExclusions(
+            [{ filterId: 1, lines: collectExceptionLines(content) }],
+            [host, 'unrelated.example'],
+        );
+        expect([...dynamicHosts.keys()]).toEqual([host]);
+    });
+
+    it.each([
+        { content: '@@ads/track$document,domain=example.com', url: 'https://example.com/ads/track' },
+        { content: '@@localhost/ads$document,domain=example.com', url: 'https://example.com/?u=localhost/ads' },
+        {
+            content: '@@localhost:8080/ads$document,domain=example.com',
+            url: 'https://example.com/?u=localhost:8080/ads',
+        },
+        {
+            content: '@@example.org:8080/ads$document,domain=example.com',
+            url: 'https://example.com/?u=example.org:8080/ads',
+        },
+    ])('keeps the domain-scoped host dynamic for $content', async ({ content, url }) => {
+        const engine = await Engine.createAsync({ filters: [{ id: 1, content }] });
+        const frameRule = engine.matchFrame(url);
+        const option = engine
+            .matchRequest(new Request(url, url, RequestType.Document), frameRule ?? undefined)
+            .getCosmeticOption();
+        expect(option & CosmeticOption.CosmeticOptionJS).toBe(0);
+
+        const { dynamicHosts } = resolveHostExclusions(
+            [{ filterId: 1, lines: collectExceptionLines(content) }],
+            ['example.com', 'unrelated.example'],
+        );
+        expect([...dynamicHosts.keys()]).toEqual(['example.com']);
+    });
+
     it.each(CASES)('agrees with the engine on $name', async ({ content, dynamic }) => {
         const engine = await Engine.createAsync({ filters: [{ id: 1, content }] });
         const { exclusions, dynamicHosts } = resolveHostExclusions(
@@ -156,7 +271,8 @@ describe('resolveHostExclusions against the engine', () => {
                     .getCosmeticOption();
                 const engineDisables = (option & CosmeticOption.CosmeticOptionJS) === 0;
 
-                // A dynamic host is decided by the engine, so it always agrees.
+                // Dynamic hosts are not exclusions; their verdict is delegated
+                // to the engine and is not checked by this comparison.
                 if (dynamicHosts.has(host)) {
                     continue;
                 }

@@ -69,16 +69,17 @@ type CancelledScriptRules = ReadonlyMap<string, ReadonlySet<ScriptRule>>;
  * Only outermost documents are registered, including a prerender whose
  * frame id is not zero: a subframe's verdict depends on the main frame's
  * rule and URL (the engine passes those into the subdocument match), and
- * the page cannot read the main-frame URL when the domains differ. Frames
+ * the page cannot read the main-frame URL when the domains differ. Subframes
  * therefore always keep the dynamic injection path, where the engine
  * decides.
  *
  * Hostnames not in the list keep the standard dynamic injection path.
  *
- * User rules, custom filters and the user allowlist are part of the rule set
- * the exclusions are resolved from, so they become `excludeMatches` like a
- * built-in exception. Only a host whose exceptions the browser cannot express
- * as a pattern falls back to the dynamic path.
+ * The scan uses the engine's exception sources, including user rules and the
+ * user allowlist when present. Remote custom filters are included only when
+ * the userScripts API is enabled and the filters are loaded into the engine.
+ * The scanner sends some hosts to the dynamic path instead; uncovered rules
+ * also remain dynamic.
  *
  * Known timing windows (accepted by design, self-healing on navigation):
  * - Documents are judged against the latest reported coverage, not the
@@ -449,20 +450,19 @@ export class PreregisteredScriptsService {
     /**
      * Resolves what a sync registers for the shipped generation.
      *
-     * The URL exclusions are derived from the live rule set — the filters the
-     * engine was created with, including custom filters and user rules — so
-     * they describe exactly what the engine decides: a `$badfilter` of
-     * another filter resolves against the same enabled-filter set, and a
-     * user's `$document` exception is honored instead of switching the host
-     * off. The pages whose exceptions disable JS become `excludeMatches`, so
-     * the browser does not inject the content script there at all.
+     * The URL exclusions are derived from the filters the engine was created
+     * with, including user rules when present and remote custom filters loaded
+     * when the userScripts API is enabled. A `$badfilter` of another filter
+     * resolves against the same enabled-filter set. Supported disabling
+     * exceptions become `excludeMatches`, so the browser does not inject the
+     * content script on the excluded pages.
      *
-     * A host whose exceptions the browser cannot express keeps the dynamic
-     * path, where the engine decides. Four accepted divergences stay: a page
+     * Some exceptions keep the host on the dynamic path, where the engine
+     * decides. Four accepted divergences stay: a page
      * whose path differs from the excluded one in case only, because
      * `excludeMatches` is matched case-sensitively by the browser; an exclusion
-     * matches every port of the host, because a match pattern has no port
-     * field; a host-less
+     * matches every port of the host because the emitted pattern has no port;
+     * a host-less
      * exception that matches neither the host's root page nor a `$domain` list
      * that allows it, which is only logged and left unapplied; and a bare
      * pattern of another site, whose text the engine matches inside the URL of
@@ -540,9 +540,8 @@ export class PreregisteredScriptsService {
      * generated file for them). A hostname with no surviving rules is not
      * registered.
      *
-     * The pages whose network exceptions disable JS are excluded from the
-     * registration (`excludeMatches`), so the browser never injects the
-     * script there — the same verdict the engine returns for them.
+     * Supported network exceptions produce `excludeMatches`, so the browser
+     * does not inject the script on those excluded pages.
      *
      * @param hostnames Preregistered hostnames (already normalized).
      * @param scriptsPath Extension-relative path to preregistered scripts.
