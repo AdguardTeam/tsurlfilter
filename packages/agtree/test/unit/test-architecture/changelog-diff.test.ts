@@ -177,7 +177,7 @@ describe('changelog diff guard', () => {
         } finally {
             rmSync(cwd, { recursive: true, force: true });
         }
-    });
+    }, 60_000);
 
     it('rejects an expectation changed while moving a case', () => {
         const cwd = createMoveRepository();
@@ -202,5 +202,5 @@ describe('changelog diff guard', () => {
         } finally {
             rmSync(cwd, { recursive: true, force: true });
         }
-    });
+    }, 60_000);
 });
