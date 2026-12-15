@@ -297,6 +297,30 @@ describe('uBO sandbox runner', () => {
         expect(result.error).toMatch(/line.*limit/i);
     });
 
+    itOnDarwin('kills a child that exceeds the independent diagnostic output limit', async () => {
+        const parser = `
+await new Promise((resolve) => {
+    process.stderr.write('x'.repeat(16384), resolve);
+});
+process.exit(0);
+${parserSource}`;
+        const lock = makeLock(parser);
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot, parser);
+
+        const result = await UboSandboxRunner.run({
+            lock,
+            cacheRoot,
+            suite: UboSuite.Small,
+            maxOutputLineBytes: 128,
+            maxOutputBytes: 128,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.error).toBe('uBO sandbox failed: Sandbox diagnostic byte limit exceeded');
+        expect(result.records).toEqual([]);
+    });
+
     itOnDarwin('kills a child that exceeds the total output limit', async () => {
         const parser = `for (let index = 0; index < 10000; index += 1) process.stdout.write('{}\\n');\n${parserSource}`;
         const lock = makeLock(parser);

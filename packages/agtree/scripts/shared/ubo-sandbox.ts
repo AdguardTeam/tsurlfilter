@@ -449,6 +449,11 @@ export class UboSandboxRunner {
     public static readonly maximumOutputBytes = 268_435_456;
 
     /**
+     * Default maximum bytes in the diagnostic stream.
+     */
+    public static readonly maximumDiagnosticBytes = 8192;
+
+    /**
      * Constructs the operating-system isolation command.
      *
      * @param platform Node.js platform.
@@ -540,6 +545,7 @@ export class UboSandboxRunner {
                 heapSizeMb: options.heapSizeMb ?? 512,
                 maxOutputLineBytes: options.maxOutputLineBytes ?? UboSandboxRunner.maximumOutputLineBytes,
                 maxOutputBytes: options.maxOutputBytes ?? UboSandboxRunner.maximumOutputBytes,
+                maxDiagnosticBytes: UboSandboxRunner.maximumDiagnosticBytes,
             });
             if (result.error || result.code !== 0) {
                 return {
@@ -581,6 +587,7 @@ export class UboSandboxRunner {
             heapSizeMb: options.heapSizeMb ?? 128,
             maxOutputLineBytes: UboSandboxRunner.maximumOutputLineBytes,
             maxOutputBytes: UboSandboxRunner.maximumOutputBytes,
+            maxDiagnosticBytes: UboSandboxRunner.maximumDiagnosticBytes,
         });
         if (result.error || result.code !== 0) {
             return {
@@ -774,6 +781,7 @@ export class UboSandboxRunner {
      * @param options.heapSizeMb V8 old-space heap limit in MiB.
      * @param options.maxOutputLineBytes Maximum bytes in one output line.
      * @param options.maxOutputBytes Maximum bytes in the complete output stream.
+     * @param options.maxDiagnosticBytes Maximum bytes in the diagnostic stream.
      *
      * @returns Process exit and output.
      */
@@ -787,6 +795,7 @@ export class UboSandboxRunner {
         heapSizeMb: number;
         maxOutputLineBytes: number;
         maxOutputBytes: number;
+        maxDiagnosticBytes: number;
     }): Promise<SandboxProcessResult> {
         const nodeArguments = [
             '--permission',
@@ -817,9 +826,16 @@ export class UboSandboxRunner {
             });
             const reader = new BoundedNdjsonReader(options.maxOutputLineBytes, options.maxOutputBytes);
             const lines: string[] = [];
-            let stderr = '';
+            const stderrChunks: Buffer[] = [];
+            let stderrBytes = 0;
             let settled = false;
             let timer: NodeJS.Timeout;
+            /**
+             * Converts the bounded diagnostic chunks to display text.
+             *
+             * @returns Diagnostic stream text.
+             */
+            const stderrText = (): string => Buffer.concat(stderrChunks).toString('utf8');
             const finish = (result: SandboxProcessResult): void => {
                 if (!settled) {
                     settled = true;
@@ -830,10 +846,9 @@ export class UboSandboxRunner {
             timer = setTimeout(() => {
                 child.kill('SIGKILL');
                 finish({
-                    code: null, lines: [], stderr, error: 'Sandbox process timed out',
+                    code: null, lines: [], stderr: stderrText(), error: 'Sandbox process timed out',
                 });
             }, options.timeoutMs);
-            child.stderr.setEncoding('utf8');
             child.stdout.on('data', (chunk: Buffer) => {
                 try {
                     lines.push(...reader.push(chunk));
@@ -842,20 +857,31 @@ export class UboSandboxRunner {
                     finish({
                         code: null,
                         lines: [],
-                        stderr,
+                        stderr: stderrText(),
                         error: error instanceof Error ? error.message : String(error),
                     });
                 }
             });
-            child.stderr.on('data', (chunk: string) => {
-                stderr += chunk;
+            child.stderr.on('data', (chunk: Buffer) => {
+                stderrBytes += chunk.length;
+                if (stderrBytes > options.maxDiagnosticBytes) {
+                    child.kill('SIGKILL');
+                    finish({
+                        code: null,
+                        lines: [],
+                        stderr: '',
+                        error: 'Sandbox diagnostic byte limit exceeded',
+                    });
+                    return;
+                }
+                stderrChunks.push(chunk);
             });
             child.on('error', (error) => {
                 const errorCode = (error as NodeJS.ErrnoException).code;
                 finish({
                     code: null,
                     lines: [],
-                    stderr,
+                    stderr: stderrText(),
                     error: error.message,
                     infrastructureUnavailable: UboSandboxRunner.isUserNamespaceUnavailable(
                         process.platform,
@@ -866,6 +892,7 @@ export class UboSandboxRunner {
                 });
             });
             child.on('close', (code) => {
+                const stderr = stderrText();
                 try {
                     lines.push(...reader.finish());
                     finish({
@@ -889,7 +916,7 @@ export class UboSandboxRunner {
             });
             child.stdin.on('error', (error) => {
                 finish({
-                    code: null, lines: [], stderr, error: error.message,
+                    code: null, lines: [], stderr: stderrText(), error: error.message,
                 });
             });
             child.stdin.end(options.input);
