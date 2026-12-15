@@ -31,7 +31,7 @@ class UboCli {
                 }
                 const result = await UboSandboxRunner.probe();
                 process.stdout.write(`${JSON.stringify(result)}\n`);
-                return result.status === OperationStatus.Passed ? 0 : 1;
+                return UboCli.exitCode(result.status);
             }
             if (operation !== 'run') {
                 throw new Error('Use the corpus:ubo or corpus:ubo:probe package command');
@@ -52,10 +52,7 @@ class UboCli {
                 header: result.header,
                 footer: result.footer,
             })}\n`);
-            if (result.status === OperationStatus.Passed) {
-                return 0;
-            }
-            return result.status === OperationStatus.InfraUnavailable ? 2 : 1;
+            return UboCli.exitCode(result.status);
         } catch (error) {
             process.stdout.write(`${JSON.stringify({
                 status: OperationStatus.Failed,
@@ -63,6 +60,20 @@ class UboCli {
             })}\n`);
             return 1;
         }
+    }
+
+    /**
+     * Converts a public status to an exit code.
+     *
+     * @param status Public status.
+     *
+     * @returns Process exit code.
+     */
+    private static exitCode(status: OperationStatus): number {
+        if (status === OperationStatus.Passed) {
+            return 0;
+        }
+        return status === OperationStatus.InfraUnavailable ? 2 : 1;
     }
 
     /**
