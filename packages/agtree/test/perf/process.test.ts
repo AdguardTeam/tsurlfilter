@@ -47,7 +47,7 @@ describe('performance process aggregation', () => {
             },
         };
 
-        const cells = await PerformanceProcesses.aggregate({ processes: 5, transport });
+        const cells = await PerformanceProcesses.aggregate({ processes: 5, rounds: 25, transport });
         const baseCell = cells.find((cell) => cell.impl === 'base');
         const headCell = cells.find((cell) => cell.impl === 'head');
 
@@ -70,6 +70,28 @@ describe('performance process aggregation', () => {
         expect(headCell?.note).toMatch(/no-difference/i);
     });
 
+    it.each([1, 24])('marks a five-process regression inconclusive with %i rounds', async (rounds) => {
+        const headValues = [70, 111, 143, 111, 111];
+        const transport: PerformanceProcessTransport = {
+            run: async (processIndex) => ({
+                cells: [makeCell('base', 100), makeCell('head', headValues[processIndex])],
+            }),
+        };
+
+        const cells = await PerformanceProcesses.aggregate({
+            processes: 5,
+            rounds,
+            transport,
+            againstMergeBase: true,
+        });
+        const headCell = cells.find((cell) => cell.impl === 'head');
+
+        expect(headCell?.status).toBe(PerformanceCellStatus.Partial);
+        expect(headCell?.note).toContain('inconclusive');
+        expect(headCell?.note).not.toContain('flagged');
+        expect(headCell?.ratioTo?.procRatios).toEqual([0.7, 1.11, 1.43, 1.11, 1.11]);
+    });
+
     it('refuses inconsistent workloads between processes', async () => {
         const transport: PerformanceProcessTransport = {
             run: async (processIndex) => ({
@@ -79,7 +101,7 @@ describe('performance process aggregation', () => {
             }),
         };
 
-        await expect(PerformanceProcesses.aggregate({ processes: 2, transport })).rejects.toThrow(/head/i);
+        await expect(PerformanceProcesses.aggregate({ processes: 2, rounds: 25, transport })).rejects.toThrow(/head/i);
     });
 });
 

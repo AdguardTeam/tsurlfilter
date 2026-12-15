@@ -8,6 +8,11 @@ export { RuntimeKind } from '../shared/runtime-kind';
 export const MINIMUM_CLAIM_PROCESSES = 5;
 
 /**
+ * Minimum rotating rounds for a development claim.
+ */
+export const MINIMUM_CLAIM_ROUNDS = 25;
+
+/**
  * Median, minimum, and maximum of per-process ratios.
  */
 export interface RatioSummary {
@@ -35,6 +40,11 @@ export interface RatioVerdictOptions {
      * Number of independent processes.
      */
     processes: number;
+
+    /**
+     * Number of rotating rounds in each process.
+     */
+    rounds: number;
 
     /**
      * Runtime whose validity limit applies.
@@ -211,10 +221,10 @@ export class PerformanceStatistics {
         const limit = options.runtime === RuntimeKind.Node ? 0.05 : 0.10;
         const valid = range <= limit + 1e-12;
         let verdict = PerformanceVerdict.NoDifference;
-        if (!valid) {
-            verdict = PerformanceVerdict.Invalid;
-        } else if (options.processes < MINIMUM_CLAIM_PROCESSES) {
+        if (options.processes < MINIMUM_CLAIM_PROCESSES || options.rounds < MINIMUM_CLAIM_ROUNDS) {
             verdict = PerformanceVerdict.Inconclusive;
+        } else if (!valid) {
+            verdict = PerformanceVerdict.Invalid;
         } else if ((summary.min > 1 || summary.max < 1) && Math.abs(summary.median - 1) > 0.03) {
             verdict = summary.median > 1 ? PerformanceVerdict.Slower : PerformanceVerdict.Faster;
         }

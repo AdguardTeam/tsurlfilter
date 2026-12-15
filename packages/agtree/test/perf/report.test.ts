@@ -7,12 +7,13 @@ import {
     PerformanceReport,
     type PerformanceResult,
 } from '../../scripts/perf/report';
-import { RuntimeKind } from '../../scripts/perf/statistics';
+import { PerformanceStatistics, RuntimeKind } from '../../scripts/perf/statistics';
 import type { ReportMetadata } from '../../scripts/shared/report-metadata';
 
 const SHA256 = 'a'.repeat(64);
 
 const makeMetadata = (): ReportMetadata => ({
+    measurementId: 'measurement-1',
     agtreeRev: 'b'.repeat(40),
     dirty: false,
     distSha256: SHA256,
@@ -52,35 +53,47 @@ const makeMetadata = (): ReportMetadata => ({
 const makeCell = (
     procMin: number[],
     status: PerformanceCellStatus = PerformanceCellStatus.Ok,
-): PerformanceCell => ({
-    family: 'net.plain',
-    list: 'ag-base',
-    workload: 'parse',
-    impl: 'head',
-    linesTotal: 100,
-    linesUsed: 90,
-    nsPerLine: {
-        min: Math.min(...procMin),
-        median: procMin[0],
-        procMin,
-    },
-    status,
-    note: 'test fixture',
-});
+    pairedRatios?: number[],
+): PerformanceCell => {
+    const cell: PerformanceCell = {
+        family: 'net.plain',
+        list: 'ag-base',
+        workload: 'parse',
+        impl: 'head',
+        linesTotal: 100,
+        linesUsed: 90,
+        nsPerLine: {
+            min: Math.min(...procMin),
+            median: PerformanceStatistics.median(procMin),
+            procMin,
+        },
+        status,
+        note: 'test fixture',
+    };
+    if (pairedRatios) {
+        cell.ratioTo = {
+            impl: 'base',
+            ...PerformanceStatistics.summarize(pairedRatios),
+            procRatios: pairedRatios,
+        };
+    }
+    return cell;
+};
 
 const makeReport = (
     procMin: number[],
     status: PerformanceCellStatus = PerformanceCellStatus.Ok,
+    pairedRatios?: number[],
 ): PerformanceResult => PerformanceReport.create(
     makeMetadata(),
-    [makeCell(procMin, status)],
+    [makeCell(procMin, status, pairedRatios)],
 );
 
 describe('performance report comparison', () => {
     it('compares paired process minima and renders Markdown', () => {
         const comparison = PerformanceReport.compare(
             makeReport([100, 110, 120, 130, 140]),
-            makeReport([110, 115.5, 126, 136.5, 147]),
+            makeReport([110, 115.5, 126, 136.5, 147], PerformanceCellStatus.Ok, [1.1, 1.05, 1.05, 1.05, 1.05]),
         );
 
         expect(comparison.rows).toHaveLength(1);
@@ -93,6 +106,87 @@ describe('performance report comparison', () => {
         });
         expect(PerformanceReport.markdown(comparison)).toContain('| net.plain | ag-base | parse | head |');
         expect(PerformanceReport.markdown(comparison)).toContain('1.050 [1.050, 1.100]');
+    });
+
+    it('does not change a verdict when independent absolute samples are reordered', () => {
+        const ratios = [1.1, 1.05, 1.05, 1.05, 1.05];
+        const reference = makeReport([100, 110, 120, 130, 140]);
+        const head = makeReport([110, 115.5, 126, 136.5, 147], PerformanceCellStatus.Ok, ratios);
+        const reordered = structuredClone(head);
+        reordered.cells[0].nsPerLine.procMin = [147, 136.5, 126, 115.5, 110];
+
+        const comparison = PerformanceReport.compare(reference, reordered);
+
+        expect(comparison.rows[0].ratio).toEqual({ median: 1.05, min: 1.05, max: 1.1 });
+        expect(comparison.rows[0].verdict).toBe('slower');
+        expect(comparison.rows[0].ratioSource).toBe('same-process');
+    });
+
+    it('uses absolute values without a claim for independent report processes', () => {
+        const head = makeReport([110, 110, 110, 110, 110], PerformanceCellStatus.Ok, [1.1, 1.1, 1.1, 1.1, 1.1]);
+        head.meta.measurementId = 'independent-measurement';
+        const comparison = PerformanceReport.compare(
+            makeReport([100, 100, 100, 100, 100]),
+            head,
+        );
+
+        expect(comparison.rows[0]).toMatchObject({
+            referenceNsPerLine: 100,
+            headNsPerLine: 110,
+            ratio: { median: 1.1, min: 1.1, max: 1.1 },
+            verdict: 'inconclusive',
+            valid: false,
+            reported: false,
+            flagged: false,
+            ratioSource: 'absolute-unpaired',
+        });
+    });
+
+    it('preserves and renders complete comparison reproducibility metadata', () => {
+        const reference = makeReport([100, 100, 100, 100, 100]);
+        const head = makeReport([110, 110, 110, 110, 110], PerformanceCellStatus.Ok, [1.1, 1.1, 1.1, 1.1, 1.1]);
+        const headHash = 'd'.repeat(64);
+        head.meta.distSha256 = headHash;
+        head.meta.staleSrc = true;
+        head.meta.warnings = ['stale fixture warning'];
+        const commandLine = ['node', 'perf:compare', 'a.json', 'b.json'];
+        const comparison = PerformanceReport.compare(reference, head, {
+            commandLine,
+            now: () => new Date('2026-12-15T02:00:00.000Z'),
+        });
+
+        expect(comparison.meta).toEqual({
+            reference: reference.meta,
+            head: head.meta,
+            commandLine,
+            recordedAt: '2026-12-15T02:00:00.000Z',
+        });
+        const markdown = PerformanceReport.markdown(comparison);
+        const resultMarkdown = PerformanceReport.markdownResult(head);
+        const commonMetadata = [
+            SHA256,
+            headHash,
+            'ag-base',
+            'chunk-minimum',
+            'node perf:ab',
+            'v22.23.5',
+            'Test CPU',
+            'darwin',
+            '1, 1, 1',
+            '2, 2, 2',
+            '2026-12-15T00:00:00.000Z',
+            'stale fixture warning',
+            'Lines total',
+            'Lines rejected',
+            'Lines used',
+        ];
+        for (const expected of commonMetadata) {
+            expect(markdown).toContain(expected);
+            expect(resultMarkdown).toContain(expected);
+        }
+        expect(markdown).toContain('node perf:compare a.json b.json');
+        expect(markdown).toContain('2026-12-15T02:00:00.000Z');
+        expect(comparison.rows[0]).toMatchObject({ linesTotal: 100, linesRejected: 10, linesUsed: 90 });
     });
 
     it('refuses unsupported or different schemas', () => {

@@ -98,7 +98,10 @@ export class CompareCli {
             const comparison = PerformanceReport.compare(
                 JSON.parse(referenceBody),
                 JSON.parse(headBody),
-                { againstMergeBase: options.againstMergeBase },
+                {
+                    againstMergeBase: options.againstMergeBase,
+                    commandLine: process.argv,
+                },
             );
             const output = options.format === ComparisonFormat.Markdown
                 ? PerformanceReport.markdown(comparison)

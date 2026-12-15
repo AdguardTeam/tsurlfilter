@@ -8,6 +8,7 @@ import { RuntimeKind } from '../shared/runtime-kind';
 import { InputPreparation, PerformanceStatistic, ProcessModel } from './method';
 import {
     MINIMUM_CLAIM_PROCESSES,
+    MINIMUM_CLAIM_ROUNDS,
     PerformanceStatistics,
     PerformanceVerdict,
     type RatioSummary,
@@ -58,6 +59,7 @@ export const performanceMethodSchema = z.object({
 export type PerformanceMethod = z.infer<typeof performanceMethodSchema>;
 
 const metadataSchema = z.object({
+    measurementId: z.string().min(1).optional(),
     agtreeRev: z.string().min(1),
     dirty: z.boolean(),
     distSha256: z.string().regex(/^[0-9a-f]{64}$/),
@@ -100,6 +102,7 @@ const ratioSchema = z.object({
     median: z.number().positive(),
     min: z.number().positive(),
     max: z.number().positive(),
+    procRatios: z.array(z.number().positive()).min(1).optional(),
 }).strict();
 
 const cellSchema = z.object({
@@ -143,6 +146,39 @@ export type PerformanceCell = z.infer<typeof cellSchema>;
 export type PerformanceResult = z.infer<typeof performanceResultSchema>;
 
 /**
+ * Ratio evidence available for a comparison row.
+ */
+export enum RatioSource {
+    SameProcess = 'same-process',
+    AbsoluteUnpaired = 'absolute-unpaired',
+}
+
+/**
+ * Source metadata and command for one comparison.
+ */
+export interface PerformanceComparisonMetadata {
+    /**
+     * Metadata from report A.
+     */
+    reference: PerformanceResult['meta'];
+
+    /**
+     * Metadata from report B.
+     */
+    head: PerformanceResult['meta'];
+
+    /**
+     * Exact perf:compare command arguments.
+     */
+    commandLine: string[];
+
+    /**
+     * Comparison creation time in ISO format.
+     */
+    recordedAt: string;
+}
+
+/**
  * One compared workload and implementation.
  */
 export interface PerformanceComparisonRow {
@@ -167,6 +203,21 @@ export interface PerformanceComparisonRow {
     impl: string;
 
     /**
+     * Input lines before common acceptance filtering.
+     */
+    linesTotal: number;
+
+    /**
+     * Lines rejected before timing.
+     */
+    linesRejected: number;
+
+    /**
+     * Lines accepted by both implementations.
+     */
+    linesUsed: number;
+
+    /**
      * Reference median absolute cost.
      */
     referenceNsPerLine: number;
@@ -180,6 +231,11 @@ export interface PerformanceComparisonRow {
      * Per-process ratio summary.
      */
     ratio: RatioSummary;
+
+    /**
+     * Evidence used for the ratio and verdict.
+     */
+    ratioSource: RatioSource;
 
     /**
      * Claim outcome.
@@ -212,6 +268,11 @@ export interface PerformanceComparison {
     schema: 'agtree-performance-comparison/1';
 
     /**
+     * Source metadata and exact comparison command.
+     */
+    meta: PerformanceComparisonMetadata;
+
+    /**
      * Compared rows in source report order.
      */
     rows: PerformanceComparisonRow[];
@@ -225,6 +286,16 @@ export interface ComparisonOptions {
      * Whether report A is the merge-base reference.
      */
     againstMergeBase?: boolean;
+
+    /**
+     * Exact perf:compare command arguments.
+     */
+    commandLine?: string[];
+
+    /**
+     * Clock used for the comparison timestamp.
+     */
+    now?: () => Date;
 }
 
 /**
@@ -267,6 +338,8 @@ export class PerformanceReport {
         const head = performanceResultSchema.parse(headInput);
         PerformanceReport.assertCompatible(reference, head);
         const headCells = new Map(head.cells.map((cell) => [PerformanceReport.cellKey(cell), cell]));
+        const sameMeasurement = reference.meta.measurementId !== undefined
+            && reference.meta.measurementId === head.meta.measurementId;
         const rows: PerformanceComparisonRow[] = [];
         for (const referenceCell of reference.cells) {
             const key = PerformanceReport.cellKey(referenceCell);
@@ -276,44 +349,72 @@ export class PerformanceReport {
             }
             const referenceSamples = referenceCell.nsPerLine.procMin;
             const headSamples = headCell.nsPerLine.procMin;
-            if (referenceSamples.length !== headSamples.length
-                || referenceSamples.length !== reference.meta.method.processes) {
-                throw new Error(`Performance comparison refused: unpaired process samples for ${key}`);
+            if (referenceSamples.length !== reference.meta.method.processes
+                || headSamples.length !== reference.meta.method.processes) {
+                throw new Error(`Performance comparison refused: invalid process samples for ${key}`);
             }
-            const ratios = referenceSamples.map((value, index) => headSamples[index] / value);
-            const decision = PerformanceStatistics.ratioVerdict(ratios, {
-                processes: reference.meta.method.processes,
-                runtime: reference.meta.method.runtime,
-                againstMergeBase: options.againstMergeBase,
-            });
-            let { verdict } = decision;
+            const pairedRatios = sameMeasurement ? headCell.ratioTo?.procRatios : undefined;
+            let ratio: RatioSummary;
+            let ratioSource = RatioSource.AbsoluteUnpaired;
+            let verdict = PerformanceVerdict.Inconclusive;
+            let valid = false;
+            let reported = false;
+            let flagged = false;
+            if (pairedRatios) {
+                if (pairedRatios.length !== reference.meta.method.processes) {
+                    throw new Error(`Performance comparison refused: unpaired process samples for ${key}`);
+                }
+                const decision = PerformanceStatistics.ratioVerdict(pairedRatios, {
+                    processes: reference.meta.method.processes,
+                    rounds: reference.meta.method.rounds,
+                    runtime: reference.meta.method.runtime,
+                    againstMergeBase: options.againstMergeBase,
+                });
+                ratio = { median: decision.median, min: decision.min, max: decision.max };
+                ratioSource = RatioSource.SameProcess;
+                verdict = decision.verdict;
+                valid = decision.valid;
+                reported = decision.reported;
+                flagged = decision.flagged;
+            } else {
+                const absoluteRatio = headCell.nsPerLine.median / referenceCell.nsPerLine.median;
+                ratio = { median: absoluteRatio, min: absoluteRatio, max: absoluteRatio };
+            }
             if (referenceCell.status === PerformanceCellStatus.Invalid
                 || headCell.status === PerformanceCellStatus.Invalid) {
                 verdict = PerformanceVerdict.Invalid;
-            } else if ((referenceCell.status === PerformanceCellStatus.Partial
-                || headCell.status === PerformanceCellStatus.Partial)
-                && verdict !== PerformanceVerdict.Invalid) {
+                valid = false;
+                flagged = false;
+            } else if (referenceCell.status === PerformanceCellStatus.Partial
+                || headCell.status === PerformanceCellStatus.Partial) {
                 verdict = PerformanceVerdict.Inconclusive;
+                flagged = false;
             }
             rows.push({
                 family: referenceCell.family,
                 list: referenceCell.list,
                 workload: referenceCell.workload,
                 impl: referenceCell.impl,
+                linesTotal: referenceCell.linesTotal,
+                linesRejected: referenceCell.linesTotal - referenceCell.linesUsed,
+                linesUsed: referenceCell.linesUsed,
                 referenceNsPerLine: referenceCell.nsPerLine.median,
                 headNsPerLine: headCell.nsPerLine.median,
-                ratio: {
-                    median: decision.median,
-                    min: decision.min,
-                    max: decision.max,
-                },
+                ratio,
+                ratioSource,
                 verdict,
-                valid: decision.valid && verdict !== PerformanceVerdict.Invalid,
-                reported: decision.reported,
-                flagged: decision.flagged && verdict === PerformanceVerdict.Slower,
+                valid,
+                reported,
+                flagged,
             });
         }
-        return { schema: 'agtree-performance-comparison/1', rows };
+        const meta = ReportMetadata.redact({
+            reference: reference.meta,
+            head: head.meta,
+            commandLine: options.commandLine ?? [],
+            recordedAt: (options.now?.() ?? new Date()).toISOString(),
+        });
+        return { schema: 'agtree-performance-comparison/1', meta, rows };
     }
 
     /**
@@ -329,9 +430,13 @@ export class PerformanceReport {
             'List',
             'Workload',
             'Implementation',
+            'Lines total',
+            'Lines rejected',
+            'Lines used',
             'Reference ns/line',
             'Head ns/line',
             'Ratio median [min, max]',
+            'Ratio source',
             'Verdict',
             'Valid',
             'Reported',
@@ -340,8 +445,13 @@ export class PerformanceReport {
         const lines = [
             '# Performance comparison',
             '',
+            `Comparison command: ${comparison.meta.commandLine.join(' ')}`,
+            `Comparison recorded at: ${comparison.meta.recordedAt}`,
+            '',
+            ...PerformanceReport.metadataLines('Reference metadata', comparison.meta.reference),
+            ...PerformanceReport.metadataLines('Head metadata', comparison.meta.head),
             `| ${header.join(' | ')} |`,
-            '| --- | --- | --- | --- | ---: | ---: | ---: | --- | --- | --- | --- |',
+            `| ${header.map(() => '---').join(' | ')} |`,
         ];
         for (const row of comparison.rows) {
             const ratio = `${row.ratio.median.toFixed(3)} [${row.ratio.min.toFixed(3)}, ${row.ratio.max.toFixed(3)}]`;
@@ -350,9 +460,13 @@ export class PerformanceReport {
                 PerformanceReport.escape(row.list),
                 PerformanceReport.escape(row.workload),
                 PerformanceReport.escape(row.impl),
+                String(row.linesTotal),
+                String(row.linesRejected),
+                String(row.linesUsed),
                 row.referenceNsPerLine.toFixed(3),
                 row.headNsPerLine.toFixed(3),
                 ratio,
+                row.ratioSource,
                 row.verdict,
                 String(row.valid),
                 String(row.reported),
@@ -362,8 +476,8 @@ export class PerformanceReport {
         }
         lines.push(
             '',
-            `Claims require at least ${MINIMUM_CLAIM_PROCESSES} processes and a valid range.`,
-            'The median must also exceed the 3% noise threshold.',
+            `Claims require at least ${MINIMUM_CLAIM_PROCESSES} processes and ${MINIMUM_CLAIM_ROUNDS} rounds.`,
+            'A valid range and a median beyond the 3% noise threshold are required.',
             '',
         );
         return lines.join('\n');
@@ -382,6 +496,8 @@ export class PerformanceReport {
             'List',
             'Workload',
             'Implementation',
+            'Lines total',
+            'Lines rejected',
             'Lines used',
             'ns/line min',
             'ns/line median',
@@ -392,13 +508,9 @@ export class PerformanceReport {
         const lines = [
             '# Performance A/B report',
             '',
-            `AGTree revision: ${result.meta.agtreeRev}${result.meta.dirty ? ' (dirty)' : ''}`,
-            `Runtime: ${result.meta.runtime.version}`,
-            `Load before: ${result.meta.load.before.join(', ')}`,
-            `Load after: ${result.meta.load.after.join(', ')}`,
-            '',
+            ...PerformanceReport.metadataLines('Report metadata', result.meta),
             `| ${header.join(' | ')} |`,
-            '| --- | --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |',
+            `| ${header.map(() => '---').join(' | ')} |`,
         ];
         for (const cell of result.cells) {
             const ratio = cell.ratioTo
@@ -409,6 +521,8 @@ export class PerformanceReport {
                 PerformanceReport.escape(cell.list),
                 PerformanceReport.escape(cell.workload),
                 PerformanceReport.escape(cell.impl),
+                String(cell.linesTotal),
+                String(cell.linesTotal - cell.linesUsed),
                 String(cell.linesUsed),
                 cell.nsPerLine.min.toFixed(3),
                 cell.nsPerLine.median.toFixed(3),
@@ -418,8 +532,46 @@ export class PerformanceReport {
             ];
             lines.push(`| ${columns.join(' | ')} |`);
         }
-        lines.push('', ...result.meta.warnings, '');
+        lines.push('');
         return lines.join('\n');
+    }
+
+    /**
+     * Renders all reproducibility metadata for one report.
+     *
+     * @param title Metadata section title.
+     * @param metadata Source report metadata.
+     *
+     * @returns Markdown metadata lines.
+     */
+    private static metadataLines(title: string, metadata: PerformanceResult['meta']): string[] {
+        const runtime = `${metadata.runtime.type} ${metadata.runtime.version}`;
+        const machine = `${metadata.os.platform} ${metadata.os.release} ${metadata.os.arch}; `
+            + `${metadata.cpu.model}; ${metadata.cpu.cores} cores; ${metadata.memGb} GiB`;
+        return [
+            `## ${title}`,
+            '',
+            `- Measurement ID: ${metadata.measurementId ?? 'unavailable'}`,
+            `- AGTree revision: ${metadata.agtreeRev}`,
+            `- Dirty: ${metadata.dirty}`,
+            `- Dist SHA-256: ${metadata.distSha256}`,
+            `- Reference dist SHA-256: ${metadata.referenceDistSha256 ?? 'unavailable'}`,
+            `- Reference revisions: ${JSON.stringify(metadata.refs)}`,
+            `- Stale source: ${metadata.staleSrc}`,
+            '- Corpus:',
+            ...metadata.corpus.map((corpus) => `  - ${corpus.name}: ${corpus.sha256}; ${corpus.lines} lines`),
+            `- Method: ${JSON.stringify(metadata.method)}`,
+            `- Command: ${metadata.commandLine.join(' ')}`,
+            `- Runtime: ${runtime}${metadata.runtime.v8 ? `; V8 ${metadata.runtime.v8}` : ''}`,
+            `- Browser: ${metadata.runtime.browser ?? 'unavailable'}`,
+            `- Playwright revision: ${metadata.runtime.playwrightRevision ?? 'unavailable'}`,
+            `- Machine: ${machine}`,
+            `- Load before: ${metadata.load.before.join(', ')}`,
+            `- Load after: ${metadata.load.after.join(', ')}`,
+            `- Recorded at: ${metadata.recordedAt}`,
+            `- Warnings: ${metadata.warnings.length > 0 ? metadata.warnings.join('; ') : 'none'}`,
+            '',
+        ];
     }
 
     /**

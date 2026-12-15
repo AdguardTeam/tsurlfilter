@@ -34,10 +34,12 @@ describe('performance statistics', () => {
     it('accepts the Node validity boundary and rejects a wider range', () => {
         const valid = PerformanceStatistics.ratioVerdict([0.95, 1], {
             processes: 5,
+            rounds: 25,
             runtime: RuntimeKind.Node,
         });
         const invalid = PerformanceStatistics.ratioVerdict([0.94, 1], {
             processes: 5,
+            rounds: 25,
             runtime: RuntimeKind.Node,
         });
 
@@ -47,7 +49,7 @@ describe('performance statistics', () => {
     });
 
     it('claims a difference only beyond noise and outside 1.00', () => {
-        const options = { processes: 5, runtime: RuntimeKind.Node };
+        const options = { processes: 5, rounds: 25, runtime: RuntimeKind.Node };
         const slower = PerformanceStatistics.ratioVerdict([1.04, 1.06, 1.08], options);
         const faster = PerformanceStatistics.ratioVerdict([0.9, 0.92, 0.94], options);
         const crossing = PerformanceStatistics.ratioVerdict([0.99, 1.02, 1.04], options);
@@ -62,16 +64,19 @@ describe('performance statistics', () => {
     it('requires enough processes and flags only claimed merge-base regressions', () => {
         const insufficient = PerformanceStatistics.ratioVerdict([1.08, 1.1], {
             processes: 2,
+            rounds: 25,
             runtime: RuntimeKind.Node,
             againstMergeBase: true,
         });
         const flagged = PerformanceStatistics.ratioVerdict([1.1, 1.11, 1.12], {
             processes: 5,
+            rounds: 25,
             runtime: RuntimeKind.Node,
             againstMergeBase: true,
         });
         const unflagged = PerformanceStatistics.ratioVerdict([1.1, 1.11, 1.12], {
             processes: 5,
+            rounds: 25,
             runtime: RuntimeKind.Node,
         });
 
@@ -80,9 +85,25 @@ describe('performance statistics', () => {
         expect(unflagged).toMatchObject({ verdict: PerformanceVerdict.Slower, flagged: false });
     });
 
+    it.each([1, 24])('rejects claims and merge-base flags with five processes and %i rounds', (rounds) => {
+        const result = PerformanceStatistics.ratioVerdict([0.7, 1.11, 1.43], {
+            processes: 5,
+            rounds,
+            runtime: RuntimeKind.Node,
+            againstMergeBase: true,
+        });
+
+        expect(result).toMatchObject({
+            verdict: PerformanceVerdict.Inconclusive,
+            valid: false,
+            flagged: false,
+        });
+    });
+
     it('uses the wider browser validity range', () => {
         const result = PerformanceStatistics.ratioVerdict([0.94, 1], {
             processes: 5,
+            rounds: 25,
             runtime: RuntimeKind.Browser,
         });
 

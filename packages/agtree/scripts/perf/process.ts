@@ -77,6 +77,11 @@ export interface AggregateProcessOptions {
     processes: number;
 
     /**
+     * Number of rotating rounds in each process.
+     */
+    rounds: number;
+
+    /**
      * Process execution transport.
      */
     transport: PerformanceProcessTransport;
@@ -127,9 +132,11 @@ export class PerformanceProcesses {
             }
             const baseSamples = pairs.map(([base]) => base.nsPerLine);
             const headSamples = pairs.map(([, head]) => head.nsPerLine);
+            // Each index identifies one child process that measured both artifacts.
             const ratios = baseSamples.map((value, index) => headSamples[index] / value);
             const decision = PerformanceStatistics.ratioVerdict(ratios, {
                 processes: options.processes,
+                rounds: options.rounds,
                 runtime: RuntimeKind.Node,
                 againstMergeBase: options.againstMergeBase,
             });
@@ -163,6 +170,7 @@ export class PerformanceProcesses {
                     median: decision.median,
                     min: decision.min,
                     max: decision.max,
+                    procRatios: ratios,
                 },
                 status,
                 note: `${decision.verdict}; range ${decision.range.toFixed(4)}${flags ? `; ${flags}` : ''}`,

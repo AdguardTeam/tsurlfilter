@@ -151,6 +151,7 @@ export class AbCli {
             const before = loadavg();
             const cells = await PerformanceProcesses.aggregate({
                 processes: options.processes,
+                rounds: options.rounds,
                 transport: new NodePerformanceProcessTransport(configuration),
                 againstMergeBase: options.againstMergeBase,
             });
@@ -178,6 +179,7 @@ export class AbCli {
                 commandLine: process.argv,
                 load: { before, after },
             });
+            metadata.measurementId = `ab-${metadata.recordedAt}-${metadata.distSha256}`;
             const result = PerformanceReport.create(metadata, cells);
             const output = await AbCli.writeResult(result);
             process.stdout.write(`${JSON.stringify(result)}\n`);
