@@ -51,58 +51,252 @@ export enum AcquisitionCacheState {
 }
 
 /**
+ * Repository metadata stored in a corpus manifest.
+ */
+export interface CorpusManifestRepository {
+    /**
+     * Repository Git URL.
+     */
+    url: string;
+
+    /**
+     * Locked commit SHA.
+     */
+    commit: string;
+
+    /**
+     * Parser entry path, if applicable.
+     */
+    entry?: string;
+}
+
+/**
+ * File metadata stored in a corpus manifest.
+ */
+export type CorpusManifestFile = LockedFile & {
+    /**
+     * Repository key for this file.
+     */
+    repository: string;
+};
+
+/**
  * Stable description of acquired bytes.
  */
 export interface CorpusManifest {
+    /**
+     * Manifest format identifier.
+     */
     schema: 'agtree-corpus-manifest/1';
+
+    /**
+     * SHA-256 of the serialized lock.
+     */
     lockSha256: string;
-    repositories: Record<string, {
-        url: string;
-        commit: string;
-        entry?: string;
-    }>;
-    files: Array<LockedFile & { repository: string }>;
+
+    /**
+     * Repository metadata keyed by repository name.
+     */
+    repositories: Record<string, CorpusManifestRepository>;
+
+    /**
+     * Acquired file metadata.
+     */
+    files: CorpusManifestFile[];
 }
 
 /**
  * Acquisition or verification outcome.
  */
 export interface AcquisitionResult {
+    /**
+     * Public operation status.
+     */
     status: OperationStatus;
+
+    /**
+     * Cache use observed during the operation.
+     */
     state: AcquisitionCacheState;
+
+    /**
+     * Lock-specific cache directory.
+     */
     cacheDirectory: string;
+
+    /**
+     * Manifest file path.
+     */
     manifestPath: string;
+
+    /**
+     * Manifest derived from the lock.
+     */
     manifest: CorpusManifest;
+
+    /**
+     * Error detail, if the operation failed.
+     */
     error?: string;
+}
+
+/**
+ * Repository revision added or removed in a candidate lock.
+ */
+export interface CorpusAcquisitionDiffRevision {
+    /**
+     * Repository key.
+     */
+    repository: string;
+
+    /**
+     * Added or removed commit SHA.
+     */
+    commit: string;
+}
+
+/**
+ * Repository revision changed in a candidate lock.
+ */
+export interface CorpusAcquisitionDiffRevisionChange {
+    /**
+     * Repository key.
+     */
+    repository: string;
+
+    /**
+     * Pinned commit SHA.
+     */
+    before: string;
+
+    /**
+     * Candidate commit SHA.
+     */
+    after: string;
+}
+
+/**
+ * Revision differences between two locks.
+ */
+export interface CorpusAcquisitionDiffRevisions {
+    /**
+     * Repositories present only in the candidate lock.
+     */
+    added: CorpusAcquisitionDiffRevision[];
+
+    /**
+     * Repositories present only in the pinned lock.
+     */
+    removed: CorpusAcquisitionDiffRevision[];
+
+    /**
+     * Repositories with different commit SHAs.
+     */
+    changed: CorpusAcquisitionDiffRevisionChange[];
+}
+
+/**
+ * File added or removed in a candidate lock.
+ */
+export type CorpusAcquisitionDiffFile = LockedFile & {
+    /**
+     * Repository key for this file.
+     */
+    repository: string;
+};
+
+/**
+ * File size and content digest.
+ */
+export interface CorpusAcquisitionDiffDigest {
+    /**
+     * File size in bytes.
+     */
+    bytes: number;
+
+    /**
+     * File content SHA-256.
+     */
+    sha256: string;
+}
+
+/**
+ * File content changed in a candidate lock.
+ */
+export interface CorpusAcquisitionDiffFileChange {
+    /**
+     * Repository key.
+     */
+    repository: string;
+
+    /**
+     * Repository-relative file path.
+     */
+    path: string;
+
+    /**
+     * Pinned file digest.
+     */
+    before: CorpusAcquisitionDiffDigest;
+
+    /**
+     * Candidate file digest.
+     */
+    after: CorpusAcquisitionDiffDigest;
+}
+
+/**
+ * File differences between two locks.
+ */
+export interface CorpusAcquisitionDiffFiles {
+    /**
+     * Files present only in the candidate lock.
+     */
+    added: CorpusAcquisitionDiffFile[];
+
+    /**
+     * Files present only in the pinned lock.
+     */
+    removed: CorpusAcquisitionDiffFile[];
+
+    /**
+     * Files with different sizes or content hashes.
+     */
+    changed: CorpusAcquisitionDiffFileChange[];
 }
 
 /**
  * Added, removed, and changed entries between two locks.
  */
 export interface CorpusAcquisitionDiff {
-    revisions: {
-        added: Array<{ repository: string; commit: string }>;
-        removed: Array<{ repository: string; commit: string }>;
-        changed: Array<{ repository: string; before: string; after: string }>;
-    };
-    files: {
-        added: Array<LockedFile & { repository: string }>;
-        removed: Array<LockedFile & { repository: string }>;
-        changed: Array<{
-            repository: string;
-            path: string;
-            before: { bytes: number; sha256: string };
-            after: { bytes: number; sha256: string };
-        }>;
-    };
+    /**
+     * Repository revision differences.
+     */
+    revisions: CorpusAcquisitionDiffRevisions;
+
+    /**
+     * File differences.
+     */
+    files: CorpusAcquisitionDiffFiles;
 }
 
 /**
  * Latest-mode outcome. The source lock is never changed.
  */
 export interface LatestAcquisitionResult extends AcquisitionResult {
+    /**
+     * Validated candidate lock.
+     */
     candidateLock: DifferentialLock;
+
+    /**
+     * Candidate lock file path.
+     */
     candidateLockPath: string;
+
+    /**
+     * Differences between the source and candidate locks.
+     */
     diff: CorpusAcquisitionDiff;
 }
 
@@ -110,10 +304,29 @@ export interface LatestAcquisitionResult extends AcquisitionResult {
  * Shared acquisition options.
  */
 export interface AcquisitionOptions {
+    /**
+     * Validated source lock.
+     */
     lock: DifferentialLock;
+
+    /**
+     * Shared cache root.
+     */
     cacheRoot: string;
+
+    /**
+     * Injected network and Git transport.
+     */
     transport: AcquisitionTransport;
+
+    /**
+     * Optional GitHub access token.
+     */
     githubToken?: string;
+
+    /**
+     * Optional backoff delay function.
+     */
     sleep?: (milliseconds: number) => Promise<void>;
 }
 
@@ -121,8 +334,19 @@ export interface AcquisitionOptions {
  * Latest acquisition options.
  */
 export interface LatestAcquisitionOptions extends AcquisitionOptions {
+    /**
+     * Files requested from each repository.
+     */
     requestedFiles: CorpusFileRequest[];
+
+    /**
+     * Exact revision overrides keyed by repository name.
+     */
     revisions?: Record<string, string>;
+
+    /**
+     * Whether to discover the uBO parser static import closure.
+     */
     discoverUboClosure?: boolean;
 }
 
