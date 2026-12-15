@@ -241,13 +241,22 @@ describe('Content string filter', () => {
             expect(publishEvent).not.toHaveBeenCalled();
         });
 
-        it('keeps the input when the final document differs', () => {
+        it('preserves comments outside the root without a doctype', () => {
             mockNoscriptText();
-            const html = `<!-- Site -->\n<!DOCTYPE html>${input}`;
+            const html = `<!--&#x2764;--><html><head></head>${input}</html><!--&amp;#x2764;-->`;
             const { filter, publishEvent } = createFilter();
+            expect(filter.applyRules(html)).toBe(html.replace('<div class="ad">target</div>', ''));
+            expect(publishEvent).toHaveBeenCalledOnce();
+        });
+
+        it('keeps the input when reparsing restores a removed body', () => {
+            mockNoscriptText();
+            const html = `<!DOCTYPE html>${input}`;
+            const body = createCosmeticRule('$$body');
+            const { filter, publishEvent } = createFilter('text/html', [body]);
             expect(filter.applyRules(html)).toBe(html);
             expect(publishEvent).not.toHaveBeenCalled();
-            const next = createFilter('text/html', [ad], [replace]);
+            const next = createFilter('text/html', [body], [replace]);
             expect(next.filter.applyRules(html)).toBe(html.replace('target', 'replaced'));
             expect(next.publishEvent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
                 type: FilteringEventType.ReplaceRuleApply,

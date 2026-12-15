@@ -23,7 +23,7 @@ import fixtures from './fixtures/content-filtering-noscript.json';
 // The test page has no extension runtime for the URL utility's polyfill.
 vi.mock('webextension-polyfill', () => ({ default: {} }));
 
-const UNCHANGED_FIXTURES = new Set(['outsideComment', 'trailingComment', 'scriptNoMatch', 'scriptInNS']);
+const UNCHANGED_FIXTURES = new Set(['scriptNoMatch', 'scriptInNS']);
 const EXPECTED_IMAGE_COUNTS: Record<string, number> = { jira: 0, responsive: 1 };
 const openFrames: HTMLIFrameElement[] = [];
 
@@ -124,7 +124,7 @@ describe('HTML filtering with noscript content in Firefox', () => {
             if (UNCHANGED_FIXTURES.has(name)) {
                 expect(result).toBe(fixture.html);
                 expect(events).toHaveLength(0);
-                expect(targets).toHaveLength(['outsideComment', 'trailingComment'].includes(name) ? 1 : 0);
+                expect(targets).toHaveLength(0);
             } else {
                 expect(targets).toHaveLength(name === 'cards' ? 2 : 1);
                 expect(events).toHaveLength(targets.length);
@@ -142,6 +142,18 @@ describe('HTML filtering with noscript content in Firefox', () => {
             }
         },
     );
+
+    it('keeps repeated comments around the doctype and root when removing the last noscript', async () => {
+        const html = '<!--same--><!DOCTYPE html><!--before--><!--same--><html><!--same-->'
+            + '<head></head><body><noscript class="ad">target</noscript></body>'
+            + '<!--same--></html><!--same--><!--&amp;#x2764;-->';
+        const { result, events } = applyRules(html, ['$$noscript[class="ad"]']);
+        const control = await loadHtml(html);
+        control.querySelector('noscript')!.remove();
+
+        expect(events).toHaveLength(1);
+        expectSameTree(await loadHtml(result), control);
+    });
 
     it('removes a noscript element or its ancestor without restoring removed text', async () => {
         const html = '<!DOCTYPE html><html><body>'

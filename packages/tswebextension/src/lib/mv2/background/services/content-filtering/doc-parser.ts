@@ -39,15 +39,18 @@ export function getHtmlNoscriptElements(root: Document | DocumentFragment): Elem
  * @param escaped Tree with legacy entities protected.
  * @param original Tree parsed from the response.
  *
- * @returns Whether every position and noscript text matched.
+ * @returns Whether every position and literal string matched.
  */
-function restoreNoscriptText(escaped: ParentNode, original: ParentNode): boolean {
+function restoreLiteralText(escaped: ParentNode, original: ParentNode): boolean {
     let source = original.firstChild;
     for (let node = escaped.firstChild; node; node = node.nextSibling) {
         if (!source || node.nodeName !== source.nodeName || node.nodeType !== source.nodeType) {
             return false;
         }
-        if (node instanceof Element && source instanceof Element) {
+        if (node.nodeType === node.COMMENT_NODE && escaped instanceof Document) {
+            // Document comments contain literal text, including entity-like sequences.
+            node.nodeValue = source.nodeValue;
+        } else if (node instanceof Element && source instanceof Element) {
             if (node.namespaceURI !== source.namespaceURI) {
                 return false;
             }
@@ -58,10 +61,10 @@ function restoreNoscriptText(escaped: ParentNode, original: ParentNode): boolean
                 }
                 node.textContent = text;
             } else if (node instanceof HTMLTemplateElement && source instanceof HTMLTemplateElement) {
-                if (!restoreNoscriptText(node.content, source.content)) {
+                if (!restoreLiteralText(node.content, source.content)) {
                     return false;
                 }
-            } else if (!restoreNoscriptText(node, source)) {
+            } else if (!restoreLiteralText(node, source)) {
                 return false;
             }
         }
@@ -119,7 +122,27 @@ export class DocumentParser {
         if (!doc.documentElement || this.isParseError(doc)) {
             return null;
         }
-        doc.documentElement.innerHTML = html;
+        const root = doc.documentElement;
+        root.innerHTML = html;
+
+        // The fragment parser also inserts document-level comments inside the root.
+        // Remove only matching copies at its edges, keeping the original siblings.
+        for (let node = doc.firstChild; node && node !== root; node = node.nextSibling) {
+            if (node === doc.doctype) {
+                continue;
+            }
+            if (!root.firstChild?.isEqualNode(node)) {
+                return null;
+            }
+            root.firstChild.remove();
+        }
+        for (let node = doc.lastChild; node && node !== root; node = node.previousSibling) {
+            if (!root.lastChild?.isEqualNode(node)) {
+                return null;
+            }
+            root.lastChild.remove();
+        }
+
         return this.isParseError(doc) ? null : doc;
     }
 
@@ -164,7 +187,7 @@ export class DocumentParser {
             }
 
             const original = this.parseHtmlFragment(html);
-            return original && restoreNoscriptText(doc, original) ? doc : null;
+            return original && restoreLiteralText(doc, original) ? doc : null;
         } catch {
             return null;
         }

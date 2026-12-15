@@ -263,9 +263,20 @@ export class ContentStringFilter implements ContentStringFilterInterface {
             return null;
         }
 
+        // Keep document comments in order, including those before the doctype.
+        const serialize = (): string => Array.from(doc.childNodes, (node) => {
+            if (node === root) {
+                return EntityHandler.revertEntities(root.outerHTML);
+            }
+            if (node === doc.doctype) {
+                return doctype;
+            }
+            return `<!--${node.nodeValue}-->`;
+        }).join('');
+
         const elements = getHtmlNoscriptElements(doc);
         if (!elements.length) {
-            return doctype + EntityHandler.revertEntities(root.outerHTML);
+            return serialize();
         }
 
         const texts = elements.map((element) => element.textContent ?? '');
@@ -275,7 +286,7 @@ export class ContentStringFilter implements ContentStringFilterInterface {
             elements.forEach((element, index) => {
                 element.textContent = `${prefix}${index}!`;
             });
-            serialized = doctype + EntityHandler.revertEntities(root.outerHTML);
+            serialized = serialize();
         } finally {
             elements.forEach((element, index) => {
                 element.textContent = texts[index];
