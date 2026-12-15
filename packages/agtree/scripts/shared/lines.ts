@@ -12,7 +12,14 @@ export enum ConditionBranch {
  * One active preprocessor scope.
  */
 export interface LineCondition {
+    /**
+     * AdGuard preprocessor expression.
+     */
     expr: string;
+
+    /**
+     * Branch selected by the directive.
+     */
     branch: ConditionBranch;
 }
 
@@ -20,11 +27,34 @@ export interface LineCondition {
  * A source line and its preprocessing context.
  */
 export interface LineRecord {
+    /**
+     * Repository-relative source file identifier.
+     */
     file: string;
+
+    /**
+     * One-based source line number.
+     */
     line: number;
+
+    /**
+     * Source text without a line terminator or leading BOM.
+     */
     text: string;
+
+    /**
+     * Enclosing preprocessor conditions, ordered from outermost to innermost.
+     */
     cond: LineCondition[];
+
+    /**
+     * Hint on the immediately preceding line, if present.
+     */
     hint: string | null;
+
+    /**
+     * Active Safari content blocker affinity, if present.
+     */
     affinity: string | null;
 }
 
@@ -32,7 +62,14 @@ export interface LineRecord {
  * A line emitted by the AdGuard platform resolver.
  */
 export interface ResolvedLineRecord extends LineRecord {
+    /**
+     * Text emitted by the platform resolver.
+     */
     out: string;
+
+    /**
+     * Hint applied to this rule, if present.
+     */
     appliedHint: string | null;
 }
 

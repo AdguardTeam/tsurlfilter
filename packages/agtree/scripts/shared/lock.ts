@@ -137,8 +137,19 @@ export type LockedFile = LockedRepository['files'][number];
  * A repository file requested by a provider.
  */
 export interface CorpusFileRequest {
+    /**
+     * Repository key in the lock.
+     */
     repository: string;
+
+    /**
+     * Repository-relative file path.
+     */
     path: string;
+
+    /**
+     * File role used by the provider, if specified.
+     */
     role?: CorpusFileRole;
 }
 
