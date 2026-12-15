@@ -10,14 +10,41 @@ const RESULTS_DIR = path.join(path.dirname(new URL(import.meta.url).pathname), '
 const SCRIPTLETS_DIR = path.join(RESULTS_DIR, 'scriptlets');
 
 interface CategoryResults {
+    /**
+     * The not found in table value.
+     */
     notFoundInTable: string[];
+    /**
+     * The param mismatches value.
+     */
     paramMismatches: string[];
+    /**
+     * The alias sync issues value.
+     */
     aliasSyncIssues: string[];
 }
 
 interface ExtractedScriptlet {
+    /**
+     * Item name.
+     */
     name: string;
-    parameters?: Array<{ name: string; required?: boolean }>;
+    /**
+     * The parameters value.
+     */
+    parameters?: Array<{
+        /**
+         * Item name.
+         */
+        name: string;
+        /**
+         * The required value.
+         */
+        required?: boolean;
+    }>;
+    /**
+     * The aliases value.
+     */
     aliases?: string[];
 }
 
@@ -140,7 +167,16 @@ async function validateScriptlets(): Promise<void> {
             // Check all names and collect results
             const allNames = [scriptlet.name, ...(scriptlet.aliases || [])];
             const notFoundNames: string[] = [];
-            const tableEntries: Array<{ name: string; entry: ScriptletDataSchema }> = [];
+            const tableEntries: Array<{
+                /**
+                 * Item name.
+                 */
+                name: string;
+                /**
+                 * The entry value.
+                 */
+                entry: ScriptletDataSchema;
+            }> = [];
 
             // Check all names and aliases
             for (const name of allNames) {

@@ -720,9 +720,19 @@ describe('cloneCssInjectionRule', () => {
             },
         };
         const result = cloneCssInjectionRule(original);
-        (result.body.selectorList as { value: string }).value = 'changed';
+        (result.body.selectorList as {
+            /**
+             * Stored value.
+             */
+            value: string;
+        }).value = 'changed';
 
-        expect((original.body.selectorList as { value: string }).value).toBe('div.ad');
+        expect((original.body.selectorList as {
+            /**
+             * Stored value.
+             */
+            value: string;
+        }).value).toBe('div.ad');
     });
 });
 
@@ -1274,9 +1284,19 @@ describe('cloneCssRule', () => {
             block: { type: NodeType.Raw, value: 'color: red' },
         };
         const result = cloneCssRule(original);
-        (result.block as { value: string }).value = 'changed';
+        (result.block as {
+            /**
+             * Stored value.
+             */
+            value: string;
+        }).value = 'changed';
 
-        expect((original.block as { value: string }).value).toBe('color: red');
+        expect((original.block as {
+            /**
+             * Stored value.
+             */
+            value: string;
+        }).value).toBe('color: red');
     });
 });
 

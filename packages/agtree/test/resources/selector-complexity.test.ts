@@ -93,19 +93,79 @@ describe('selector complexity (F-008)', () => {
         const nested = parser.parse('example.com##div:not(:matches-path(/x/))');
         expect(nested.type).toBe('ElementHidingRule');
         expect(
-            (nested as { modifiers?: { children: { name: { value: string } }[] } }).modifiers?.children
+            (nested as {
+                /**
+                 * Rule modifiers.
+                 */
+                modifiers?: {
+                    /**
+                     * Child nodes.
+                     */
+                    children: {
+                        /**
+                         * Item name.
+                         */
+                        name: {
+                            /**
+                             * Stored value.
+                             */
+                            value: string;
+                        };
+                    }[];
+                };
+            }).modifiers?.children
                 .map((modifier) => modifier.name.value),
         ).toEqual(['matches-path']);
 
         const doubleNested = parser.parse('example.com##div:not(:not(:matches-path(/x/)))');
         expect(
-            (doubleNested as { modifiers?: { children: { name: { value: string } }[] } }).modifiers?.children
+            (doubleNested as {
+                /**
+                 * Rule modifiers.
+                 */
+                modifiers?: {
+                    /**
+                     * Child nodes.
+                     */
+                    children: {
+                        /**
+                         * Item name.
+                         */
+                        name: {
+                            /**
+                             * Stored value.
+                             */
+                            value: string;
+                        };
+                    }[];
+                };
+            }).modifiers?.children
                 .map((modifier) => modifier.name.value),
         ).toEqual(['matches-path']);
 
         const media = parser.parse('example.com##div:not(.a):not(:matches-media((min-width: 1px)))');
         expect(
-            (media as { modifiers?: { children: { name: { value: string } }[] } }).modifiers?.children
+            (media as {
+                /**
+                 * Rule modifiers.
+                 */
+                modifiers?: {
+                    /**
+                     * Child nodes.
+                     */
+                    children: {
+                        /**
+                         * Item name.
+                         */
+                        name: {
+                            /**
+                             * Stored value.
+                             */
+                            value: string;
+                        };
+                    }[];
+                };
+            }).modifiers?.children
                 .map((modifier) => modifier.name.value),
         ).toEqual(['matches-media']);
     });

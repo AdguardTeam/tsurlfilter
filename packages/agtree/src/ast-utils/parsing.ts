@@ -302,7 +302,20 @@ const preparseListRecords = (
     value: string,
     separator: DomainListSeparator,
     allowRegex = false,
-): { data: Int32Array; count: number; recordsOffset: number } => {
+): {
+    /**
+     * The data value.
+     */
+    data: Int32Array;
+    /**
+     * The count value.
+     */
+    count: number;
+    /**
+     * The records offset value.
+     */
+    recordsOffset: number;
+} => {
     validateListSyntax(value, separator, allowRegex);
     tokenizeFully(listTokenizer, value);
 
@@ -518,7 +531,16 @@ export const parseModifier = (value: string, isLocIncluded = false): Modifier =>
  */
 export const parseHtmlFilteringBody = (
     body: Raw,
-    options?: { isLocIncluded?: boolean; parseHtmlFilteringRuleBodies?: boolean },
+    options?: {
+        /**
+         * The is loc included value.
+         */
+        isLocIncluded?: boolean;
+        /**
+         * The parse html filtering rule bodies value.
+         */
+        parseHtmlFilteringRuleBodies?: boolean;
+    },
 ): HtmlFilteringRuleBody => {
     // Wrap body value in a dummy rule so the pipeline can parse it
     // NOTE: Triple dollar signs are intentional — the first `$$` is the literal

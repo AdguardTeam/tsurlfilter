@@ -18,7 +18,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export function withTemporaryVersion(packageDirectory: string, action: () => void): void {
     const manifest = path.join(packageDirectory, 'package.json');
     const original = readFileSync(manifest, 'utf8');
-    const packageJson = JSON.parse(original) as { version?: string };
+    const packageJson = JSON.parse(original) as {
+        /**
+         * The version value.
+         */
+        version?: string;
+    };
     if (packageJson.version) {
         action();
         return;

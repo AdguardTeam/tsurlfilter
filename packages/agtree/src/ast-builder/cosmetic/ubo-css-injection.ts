@@ -96,7 +96,16 @@ let subCtx: ParserContext | undefined;
  *
  * @returns The shared tokenizer and parser context.
  */
-function ensureSubParserContext(): { tokenizer: Tokenizer; ctx: ParserContext } {
+function ensureSubParserContext(): {
+    /**
+     * The tokenizer value.
+     */
+    tokenizer: Tokenizer;
+    /**
+     * The ctx value.
+     */
+    ctx: ParserContext;
+} {
     if (!subTokenizer || !subCtx) {
         subTokenizer = new Tokenizer(SUB_PARSE_TOKEN_CAPACITY);
         // createParserContext sizes ctx.data to at least HF_MIN_DATA_SLOTS
@@ -114,8 +123,17 @@ function ensureSubParserContext(): { tokenizer: Tokenizer; ctx: ParserContext } 
  * rule source, and `length` is the number of characters in the range.
  */
 interface SelectorOffsetSegment {
+    /**
+     * The cleaned start value.
+     */
     cleanedStart: number;
+    /**
+     * The source start value.
+     */
     sourceStart: number;
+    /**
+     * The length value.
+     */
     length: number;
 }
 

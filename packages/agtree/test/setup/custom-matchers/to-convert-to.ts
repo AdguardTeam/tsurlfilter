@@ -26,7 +26,12 @@ function toConvertTo(
     this: MatcherState,
     received: AnyRule,
     expected: string[],
-    options: { target: ConversionTarget },
+    options: {
+        /**
+         * Conversion target.
+         */
+        target: ConversionTarget;
+    },
 ): SyncExpectationResult {
     let conversion: NodeConversionResult<AnyRule>;
     if (options.target === 'adg') {

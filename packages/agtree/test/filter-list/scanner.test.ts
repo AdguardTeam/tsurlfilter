@@ -27,12 +27,24 @@ const toInfo = (
 });
 
 type EmptyLineInfo = {
+    /**
+     * Start offset.
+     */
     start: number;
+    /**
+     * End offset.
+     */
     end: number;
 };
 
 type CollectedRules = {
+    /**
+     * The rules value.
+     */
     rules: ScannedRuleInfo[];
+    /**
+     * The empties value.
+     */
     empties: EmptyLineInfo[];
 };
 

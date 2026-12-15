@@ -51,7 +51,12 @@ interface ProjectConfig {
 
 describe('Vitest projects and Stage A commands', () => {
     it('configures default, serial and complexity projects', () => {
-        const projects = config.test?.projects as Array<{ test: ProjectConfig }>;
+        const projects = config.test?.projects as Array<{
+            /**
+             * The test value.
+             */
+            test: ProjectConfig;
+        }>;
         expect(projects.map((project) => project.test.name)).toEqual(['default', 'serial', 'complexity']);
 
         const [defaultProject, serialProject] = projects;

@@ -245,21 +245,74 @@ interface CaseBase {
  * One dialect-specific result.
  */
 export type DialectExpectation = {
+    /**
+     * Expected source locations.
+     */
     loc?: Record<string, [string, number]>;
+    /**
+     * Round-trip mode.
+     */
     roundTrip?: 'exact' | 'whitespace' | 'none';
+    /**
+     * Expected generated text.
+     */
     roundTripOutput?: string;
+    /**
+     * Known-failure issue key.
+     */
     known?: string;
-} & ({ facts: Facts; error?: never } | { facts?: never; error: ErrorExpectation });
+} & ({
+    /**
+     * Expected behavior facts.
+     */
+    facts: Facts;
+    /**
+     * Expected error.
+     */
+    error?: never;
+} | {
+    /**
+     * Expected behavior facts.
+     */
+    facts?: never;
+    /**
+     * Expected error.
+     */
+    error: ErrorExpectation;
+});
 
 /**
  * Machine-checked syntax case.
  */
-export type Case = CaseBase & ({ facts: Facts; error?: never } | { facts?: never; error: ErrorExpectation });
+export type Case = CaseBase & ({
+    /**
+     * Expected behavior facts.
+     */
+    facts: Facts;
+    /**
+     * Expected error.
+     */
+    error?: never;
+} | {
+    /**
+     * Expected behavior facts.
+     */
+    facts?: never;
+    /**
+     * Expected error.
+     */
+    error: ErrorExpectation;
+});
 
 /**
  * Case after schema defaults are applied.
  */
-export type DefinedCase = Case & { roundTrip: 'exact' | 'whitespace' | 'none' };
+export type DefinedCase = Case & {
+    /**
+     * Round-trip mode.
+     */
+    roundTrip: 'exact' | 'whitespace' | 'none';
+};
 
 /**
  * Optional catalog checks supplied by later stages.

@@ -356,7 +356,13 @@ export function compileFilterList(source: string): string[] {
  * @returns Outer compiled rules and inner one-shot types.
  */
 export function parseInsideScan(source: string, oneShotInput: string): {
+    /**
+     * The compiled value.
+     */
     compiled: string[];
+    /**
+     * The one shot value.
+     */
     oneShot: string[];
 } {
     const compiled: string[] = [];

@@ -24,8 +24,17 @@ const NULL_IP = '0.0.0.0';
 const COMMENT_MARKER = '#';
 
 interface RawPart {
+    /**
+     * Stored value.
+     */
     value: string;
+    /**
+     * Start offset.
+     */
     start: number;
+    /**
+     * End offset.
+     */
     end: number;
 }
 

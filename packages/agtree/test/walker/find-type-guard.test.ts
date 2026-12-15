@@ -33,7 +33,12 @@ const ast = parser.parse('||example.com^$third-party') as AnyRule;
  * @returns True for the network rule node.
  */
 const isNetworkRule = (node: Parameters<typeof find>[0]): node is RawRule => (
-    (node as { type?: string }).type === NetworkRuleType.NetworkRule
+    (node as {
+        /**
+         * Type discriminator.
+         */
+        type?: string;
+    }).type === NetworkRuleType.NetworkRule
 );
 
 describe('walker find utilities narrow with a type guard', () => {
@@ -59,14 +64,24 @@ describe('walker find utilities narrow with a type guard', () => {
     });
 
     test('a boolean predicate still returns the generic node type', () => {
-        const found = find(ast, (node) => (node as { type?: string }).type === NodeType.Value);
+        const found = find(ast, (node) => (node as {
+            /**
+             * Type discriminator.
+             */
+            type?: string;
+        }).type === NodeType.Value);
 
         // No type guard, so no narrowing — the caller keeps the union.
         expectTypeOf(found).toEqualTypeOf<Parameters<typeof find>[0] | undefined>();
     });
 
     test('findLast accepts an explicitly boolean predicate', () => {
-        const found = findLast(ast, (node): boolean => (node as { type?: string }).type === NodeType.Value);
+        const found = findLast(ast, (node): boolean => (node as {
+            /**
+             * Type discriminator.
+             */
+            type?: string;
+        }).type === NodeType.Value);
 
         expectTypeOf(found).toEqualTypeOf<Parameters<typeof findLast>[0] | undefined>();
     });

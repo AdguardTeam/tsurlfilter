@@ -34,7 +34,12 @@ declare module 'vitest' {
         /**
          * Checks conversion to the requested dialect targets.
          */
-        toConvertTo(expected: string[], options: { target: ConversionTarget }): R;
+        toConvertTo(expected: string[], options: {
+            /**
+             * Conversion target.
+             */
+            target: ConversionTarget;
+        }): R;
 
         /**
          * Checks a subset of behavior facts.

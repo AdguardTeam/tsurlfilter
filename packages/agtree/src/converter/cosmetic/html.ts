@@ -285,9 +285,36 @@ enum UboTextConstraintKind {
  * `:contains()` pseudo-class.
  */
 type UboTextConstraint =
-    | { kind: UboTextConstraintKind.Text; value: string }
-    | { kind: UboTextConstraintKind.Regexp; argument: string }
-    | { kind: UboTextConstraintKind.MinLength; value: number };
+    | {
+        /**
+         * The kind value.
+         */
+        kind: UboTextConstraintKind.Text;
+        /**
+         * Stored value.
+         */
+        value: string;
+    }
+    | {
+        /**
+         * The kind value.
+         */
+        kind: UboTextConstraintKind.Regexp;
+        /**
+         * The argument value.
+         */
+        argument: string;
+    }
+    | {
+        /**
+         * The kind value.
+         */
+        kind: UboTextConstraintKind.MinLength;
+        /**
+         * Stored value.
+         */
+        value: number;
+    };
 
 /**
  * Union type of HTML filtering rule body generators:
@@ -973,7 +1000,16 @@ export class HtmlRuleConverter extends RuleConverterBase {
      */
     private static collectLengthConstraints(
         selectors: (SimpleSelector | SelectorCombinator)[],
-    ): { min: number | null; max: number | null } | null {
+    ): {
+        /**
+         * The min value.
+         */
+            min: number | null;
+            /**
+             * The max value.
+             */
+            max: number | null;
+        } | null {
         const minValues: number[] = [];
         const maxValues: number[] = [];
 
@@ -1160,7 +1196,16 @@ export class HtmlRuleConverter extends RuleConverterBase {
             // the same compound selector — see appendSpecialAttributePseudoClasses
             let deferredTagContentValues: string[] = [];
             let deferredWildcardValues: string[] = [];
-            let lengthConstraints: { min: number | null; max: number | null } | null = null;
+            let lengthConstraints: {
+                /**
+                 * The min value.
+                 */
+                min: number | null;
+                /**
+                 * The max value.
+                 */
+                max: number | null;
+            } | null = null;
             let deferredUboTextConstraints: UboTextConstraint[] = [];
 
             // Length constraints and deferred values are scoped to a compound
@@ -1519,7 +1564,16 @@ export class HtmlRuleConverter extends RuleConverterBase {
         convertedSelectors: (SimpleSelector | SelectorCombinator)[],
         tagContentValues: string[],
         wildcardGlobValues: string[],
-        lengthConstraints: { min: number | null; max: number | null } | null,
+        lengthConstraints: {
+            /**
+             * The min value.
+             */
+            min: number | null;
+            /**
+             * The max value.
+             */
+            max: number | null;
+        } | null,
     ): void {
         // Nothing was deferred
         if (

@@ -39,16 +39,40 @@ const enum CodePoint {
 }
 
 interface StructuralPositions {
+    /**
+     * The all value.
+     */
     all: number[];
+    /**
+     * The left parentheses value.
+     */
     leftParentheses: number[];
+    /**
+     * The right parentheses value.
+     */
     rightParentheses: number[];
+    /**
+     * The left square brackets value.
+     */
     leftSquareBrackets: number[];
+    /**
+     * The right square brackets value.
+     */
     rightSquareBrackets: number[];
 }
 
 interface ScannerCache {
+    /**
+     * The source value.
+     */
     source: string;
+    /**
+     * The positions value.
+     */
     positions: StructuralPositions;
+    /**
+     * The literal results value.
+     */
     literalResults: Map<string, number>;
 }
 

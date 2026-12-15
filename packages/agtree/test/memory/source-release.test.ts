@@ -84,7 +84,21 @@ describe('Released sources', () => {
         parser.parse(bigRule);
         parser.reset();
 
-        const { ctx } = parser as unknown as { ctx: { source: string; types: Uint8Array } };
+        const { ctx } = parser as unknown as {
+            /**
+             * The ctx value.
+             */
+            ctx: {
+                /**
+                 * The source value.
+                 */
+                source: string;
+                /**
+                 * The types value.
+                 */
+                types: Uint8Array;
+            };
+        };
         expect(ctx.source).toBe('');
         // The grown token buffers are released, not only the tokenizer's reference to them
         expect(ctx.types.length).toBeLessThan(5000);
