@@ -12,8 +12,19 @@ import { AdGuardPlatformResolver } from './adguard-platform-resolver';
  * FiltersRegistry metadata needed for the generated header.
  */
 export interface AdGuardFilterMetadata {
+    /**
+     * Filter name written to the header.
+     */
     name: string;
+
+    /**
+     * Filter description written to the header.
+     */
     description: string;
+
+    /**
+     * Default update frequency, if the platform does not override it.
+     */
     expires?: string;
 }
 
@@ -21,7 +32,14 @@ export interface AdGuardFilterMetadata {
  * FiltersRegistry revision needed for the generated header.
  */
 export interface AdGuardFilterRevision {
+    /**
+     * Filter version string.
+     */
     version: string;
+
+    /**
+     * Update time in milliseconds since the Unix epoch.
+     */
     timeUpdated: number;
 }
 
@@ -30,27 +48,27 @@ export interface AdGuardFilterRevision {
  */
 export interface AdGuardGenerateInput {
     /**
-     * Intermediate list text.
+     * Intermediate filter text.
      */
     intermediate: string;
 
     /**
-     * Filter metadata used by the generated header.
+     * Filter metadata used for the header.
      */
     metadata: AdGuardFilterMetadata;
 
     /**
-     * Filter revision used by the generated header.
+     * Filter revision used for the header.
      */
     revision: AdGuardFilterRevision;
 
     /**
-     * Complete optional Diff-Path header line.
+     * Complete Diff-Path header line, if required.
      */
     diffPath?: string;
 
     /**
-     * Locked include sources keyed by repository-relative path.
+     * Locked include texts keyed by repository-relative path.
      */
     sources?: Readonly<Record<string, string>>;
 
@@ -69,7 +87,14 @@ export interface AdGuardGenerateInput {
  * Generated AdGuard Base output.
  */
 export interface AdGuardGenerateResult {
+    /**
+     * Complete generated filter text.
+     */
     text: string;
+
+    /**
+     * Resolved body records in output order.
+     */
     records: ResolvedLineRecord[];
 }
 
@@ -77,11 +102,34 @@ export interface AdGuardGenerateResult {
  * Full-output verification result.
  */
 export interface AdGuardVerifyResult extends AdGuardGenerateResult {
+    /**
+     * Full-output comparison status.
+     */
     status: OperationStatus.Passed | OperationStatus.Failed;
+
+    /**
+     * Generated output size in bytes.
+     */
     bytes: number;
+
+    /**
+     * Generated output line count.
+     */
     lines: number;
+
+    /**
+     * Zero-based index of the first differing byte, or null for equality.
+     */
     firstDifference: number | null;
+
+    /**
+     * SHA-256 of the generated output.
+     */
     generatedSha256: string;
+
+    /**
+     * SHA-256 of the reference output.
+     */
     referenceSha256: string;
 }
 
