@@ -5,12 +5,7 @@ import { z } from 'zod';
 import { ReportMetadata, type ReportMetadata as ReportMetadataData } from '../shared/report-metadata';
 import { RuntimeKind } from '../shared/runtime-kind';
 
-import {
-    ImplementationRole,
-    InputPreparation,
-    PerformanceStatistic,
-    ProcessModel,
-} from './method';
+import { InputPreparation, PerformanceStatistic, ProcessModel } from './method';
 import {
     MINIMUM_CLAIM_PROCESSES,
     MINIMUM_CLAIM_ROUNDS,
@@ -371,12 +366,7 @@ export class PerformanceReport {
                 recordedBase,
                 referenceBase,
             );
-            const soleBase = headCell.ratioTo
-                && reference.cells.length === 1
-                && reference.cells[0].impl === ImplementationRole.Base
-                ? reference.cells[0]
-                : undefined;
-            const evidenceCell = pairedRatios ? referenceBase : referenceCell ?? referenceBase ?? soleBase;
+            const evidenceCell = pairedRatios ? referenceBase : referenceCell ?? referenceBase;
             if (!evidenceCell) {
                 throw new Error(`Performance comparison refused: missing cell ${key}`);
             }

@@ -196,12 +196,24 @@ describe('performance report comparison', () => {
             [110, 115.5, 126, 136.5, 147],
             [1.1, 1.05, 1.05, 1.05, 1.05],
         );
-        const reference = makeBaseOnlyReference(head);
+        const reference = structuredClone(head);
         head.cells[1].ratioTo!.impl = 'another-impl';
 
         const comparison = PerformanceReport.compare(reference, head);
 
         expect(comparison.rows[0].ratioSource).toBe('absolute-unpaired');
+    });
+
+    it('refuses a base-only reference from another family', () => {
+        const head = makePairedReport(
+            [100, 110, 120, 130, 140],
+            [110, 115.5, 126, 136.5, 147],
+            [1.1, 1.05, 1.05, 1.05, 1.05],
+        );
+        const reference = makeBaseOnlyReference(head);
+        reference.cells[0].family = 'comment';
+
+        expect(() => PerformanceReport.compare(reference, head)).toThrow(/missing cell/i);
     });
 
     it('falls back when a recorded head cost is modified', () => {
