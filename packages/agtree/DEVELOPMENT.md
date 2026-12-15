@@ -111,6 +111,8 @@ Build output goes to `dist/`:
 - `dist/generator/index.js` — ESM generator entry
 - `dist/converter/index.js` — ESM converter entry
 - `dist/utils/index.js` — ESM utils entry
+- `dist/walker/index.js` — ESM walker entry
+- `dist/compat/index.js` — ESM compat entry
 - `dist/types/` — TypeScript declarations
 
 ## Common Tasks

@@ -332,8 +332,9 @@ You MUST follow the following rules for EVERY task that you perform:
 2. **Smoke tests** are available in several packages to validate that published
    exports resolve correctly (ESM, CJS, TypeScript).
 
-3. **Coverage** is tracked per-package via `@vitest/coverage-v8` where
-   configured.
+3. **Coverage** is tracked per-package: `@adguard/agtree` uses
+   `@vitest/coverage-istanbul`, while the other packages use
+   `@vitest/coverage-v8` where configured.
 
 ### IV. Other
 
