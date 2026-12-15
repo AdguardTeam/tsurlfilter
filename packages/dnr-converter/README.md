@@ -311,11 +311,15 @@ const rulesToDisable = await converter.computeRulesToDisable(
 | `getRulesById(id)` | `Promise<SourceRuleAndFilterId[]>` | Source rules for a DNR rule |
 | `getSourceRuleIndexes(declarativeRuleId)` | `Promise<SourceRuleIdxAndFilterId[]>` | Filter id and source rule index of each source of a DNR rule |
 | `getBadFilterRules()` | `NetworkRule[]` | `$badfilter` rules in this set |
-| `getRulesHashMap()` | `IRulesHashMap` | Hash map for fast `$badfilter` matching |
+| `getRulesHashMap()` | `IRulesHashMap` | Hash map for fast `$badfilter` matching (deprecated: use `loadRulesHashMap()`) |
+| `loadRulesHashMap()` | `Promise<IRulesHashMap>` | Hash map, rebuilt from the filter text when the rule set was read without it |
+| `isSourceMapsOmitted()` | `boolean` | Whether the rule set was read without the source map and the hash map |
+| `getFilterTexts()` | `Promise<string[]>` | Raw text of the filters of the rule set |
+| `getSerializedSourceMaps()` | `Promise<SerializedSourceMaps>` | Serialized source map and hash map, rebuilt when they were omitted |
 | `getMetadataRulesCount()` | `number` | Metadata rules in the ruleset file the rule set was read from (0 if not read from a file) |
-| `serializeCompact(unsafeRules, prettyPrint?)` | `Promise<string>` | Ruleset file in the [compact ruleset file format](#compact-ruleset-file-format) |
+| `serializeCompact(unsafeRules, prettyPrint?, options?)` | `Promise<string>` | Ruleset file in the [compact ruleset file format](#compact-ruleset-file-format); `options.omitSourceMaps` writes it without the source tables |
 | `unloadContent()` | `void` | Release lazy-loaded content |
-| `RulesetWithSourceMap.fromCompact(id, content, filters)` | `RulesetWithSourceMap` | Build a rule set from `parseCompactRuleset()` output |
+| `RulesetWithSourceMap.fromCompact(id, content, filters, options?)` | `RulesetWithSourceMap` | Build a rule set from `parseCompactRuleset()` output |
 | `RulesetWithSourceMap.fromDeserialized(deserialized, metadataRulesCount)` | `RulesetWithSourceMap` | Build a rule set from `RulesetWithSourceMap.deserialize()` output |
 
 ```ts
@@ -429,6 +433,30 @@ parses the result once. It throws `InvalidMetadataChunksError` (with a
 `rulesetId` property) when the input is not an array, has no leading
 metadata rule, has a metadata rule without a string `chunk`, or when the
 joined fragments are not valid JSON.
+
+#### Rule sets without source tables
+
+`serializeCompact(unsafeRules, prettyPrint, { omitSourceMaps: true })` writes
+a rule set without the source map and the rules hash map: the blocking
+behavior of filtering does not read them. `@adguard/dnr-rulesets` uses this
+option, and `@adguard/tswebextension` rebuilds the tables when the
+filtering log, a user `$badfilter` rule or a limit report needs them.
+
+Such a file keeps every other part and replaces the two tables with
+placeholders, so a reader that does not know the markers still loads it:
+
+- `lazyMetadata.sourceMapRaw` is `""`;
+- `metadata.rulesetHashMapRaw` is `"[]"`;
+- the envelope carries `sourceMapsOmitted: true` and the `converterVersion`
+  that wrote the file.
+
+`parseCompactRuleset()` returns both envelope fields as `sourceMapsOmitted`
+and `converterVersion` (`undefined` for a file written with the tables).
+Pass `{ omitted: true, resourcesPath }` to `deserialize()`, or read the
+marker from the parsed content with `fromCompact()`, to let the rule set
+rebuild its tables from the filter text on first use. A rule set read
+without the tables is always written without them, so serialization never
+triggers a rebuild.
 
 ### `MetadataRuleset`
 
@@ -570,6 +598,7 @@ dnr-converter convert \
 | `--debug` | Enable debug logging | `false` |
 | `--prettify-json <bool>` | Pretty-print JSON output files | `true` |
 | `--additional-properties <json>` | Additional properties to include in the metadata ruleset as JSON string | `{}` |
+| `--omit-source-maps <bool>` | Write rulesets without the source map and the rules hash map, see [Rule sets without source tables](#rule-sets-without-source-tables) | `false` |
 
 The `filters.json` metadata file must be an array of filter metadata objects
 each with at minimum `filterId` and `name` fields.

@@ -115,7 +115,7 @@ import { type ConvertedRules } from '../rule-converters';
 import { isCspRule } from '../rule-converters/action-kind';
 import { RulesConverter } from '../rule-converters/rules-converter';
 import { RulesScanner, type ScannedFilter } from '../rules-scanner';
-import { RulesHashMap } from '../ruleset/rules-hash-map';
+import { type IRulesHashMap, RulesHashMap } from '../ruleset/rules-hash-map';
 import { type IRuleset, Ruleset } from '../ruleset/ruleset';
 import {
     type IRulesetWithSourceMap,
@@ -772,6 +772,42 @@ export class FilterConverter {
     }
 
     /**
+     * Tells whether a rule set can hold a target of any of the provided
+     * `$badfilter` rules, by looking for their patterns in the rule set's
+     * filter text.
+     *
+     * A `$badfilter` rule cancels a rule only when both were written the same
+     * way, so a rule set can hold a target only if its text contains the
+     * pattern of the `$badfilter` rule. The check avoids rebuilding the source
+     * tables of a rule set that cannot hold a target.
+     *
+     * @param ruleset Rule set to check.
+     * @param badFilterRules `$badfilter` rules to check against.
+     *
+     * @returns Promise resolving to `true` if the rule set may hold a target.
+     *
+     * @throws Error {@link UnavailableFilterSourceError} if the filter text
+     * cannot be read.
+     */
+    private static async canContainBadfilterTarget(
+        ruleset: IRulesetWithSourceMap,
+        badFilterRules: Rule[],
+    ): Promise<boolean> {
+        // An empty pattern, e.g. of a regexp rule, matches everything.
+        const patterns = badFilterRules
+            .map((rule) => rule.pattern)
+            .filter((pattern) => pattern.length > 0);
+
+        if (patterns.length === 0) {
+            return true;
+        }
+
+        const filterTexts = await ruleset.getFilterTexts();
+
+        return filterTexts.some((text) => patterns.some((pattern) => text.includes(pattern)));
+    }
+
+    /**
      * Applies rules with $badfilter modifier from dynamic rulesets to all rules
      * from static rulesets and returns list of ids of declarative rules to
      * disable them.
@@ -789,14 +825,46 @@ export class FilterConverter {
 
         const errors: Error[] = [];
 
+        // Without dynamic `$badfilter` rules there is nothing to cancel, and a
+        // rule set must not rebuild its source tables for nothing.
+        if (dynamicBadFilterRules.length === 0) {
+            return {
+                errors,
+                declarativeRulesToCancel,
+            };
+        }
+
         for (let i = 0; i < staticRulesets.length; i += 1) {
             const staticRuleset = staticRulesets[i];
 
             const disableRuleIds: number[] = [];
 
+            let hashMap: IRulesHashMap;
+
+            try {
+                // The hash map of a rule set that was read without the source
+                // tables is rebuilt here, so skip rule sets that cannot hold
+                // a target of any dynamic `$badfilter` rule.
+                if (
+                    staticRuleset.isSourceMapsOmitted()
+                    // eslint-disable-next-line no-await-in-loop
+                    && !(await FilterConverter.canContainBadfilterTarget(staticRuleset, dynamicBadFilterRules))
+                ) {
+                    continue;
+                }
+
+                // eslint-disable-next-line no-await-in-loop
+                hashMap = await staticRuleset.loadRulesHashMap();
+            } catch (e) {
+                const id = staticRuleset.getId();
+                // eslint-disable-next-line max-len
+                errors.push(new Error(`Cannot match dynamic $badfilter rules against the rule set "${id}": ${getErrorMessage(e)}`));
+
+                continue;
+            }
+
             for (let j = 0; j < dynamicBadFilterRules.length; j += 1) {
                 const badFilterRule = dynamicBadFilterRules[j];
-                const hashMap = staticRuleset.getRulesHashMap();
                 const fastMatchedRulesByHash = hashMap.findRules(badFilterRule.hash);
 
                 if (fastMatchedRulesByHash.length === 0) {

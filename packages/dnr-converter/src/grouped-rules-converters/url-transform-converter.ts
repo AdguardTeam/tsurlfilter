@@ -139,7 +139,11 @@ export class UrlTransformRulesConverter extends RegularRuleConverter {
 
                 // Validate all stages against DNR constraints
                 // eslint-disable-next-line no-await-in-loop
-                await UrlTransformRulesConverter.validateAllStages(allRules, rule);
+                await UrlTransformRulesConverter.validateAllStages(
+                    allRules,
+                    rule,
+                    this.skipRegexValidation,
+                );
 
                 // Add source map entries for all pipeline stages
                 for (let stageIdx = 0; stageIdx < allRules.length; stageIdx += 1) {
@@ -211,7 +215,11 @@ export class UrlTransformRulesConverter extends RegularRuleConverter {
         UrlTransformRulesConverter.applyMethodDefault(baseRule, rule, urlTransformValue, dnrResults);
         UrlTransformRulesConverter.applyRegexFilter(baseRule, dnrResults);
 
-        await UrlTransformRulesConverter.validateAllStages([baseRule], rule);
+        await UrlTransformRulesConverter.validateAllStages(
+            [baseRule],
+            rule,
+            this.skipRegexValidation,
+        );
 
         return baseRule;
     }
@@ -344,18 +352,22 @@ export class UrlTransformRulesConverter extends RegularRuleConverter {
      *
      * @param allRules All declarative rules to validate.
      * @param rule The original network rule.
+     * @param skipRegexValidation Whether to skip the RE2 validation of regexp
+     * rules, see {@link BaseFilterConverterOptions.skipRegexValidation}.
      *
      * @throws Error if any rule fails validation.
      */
     private static async validateAllStages(
         allRules: DeclarativeRule[],
         rule: Rule,
+        skipRegexValidation = false,
     ): Promise<void> {
         for (const stageRule of allRules) {
             // eslint-disable-next-line no-await-in-loop
             const stageErr = await RegularRuleConverter.checkRuleApplication(
                 rule,
                 stageRule,
+                skipRegexValidation,
             );
             if (stageErr) {
                 throw stageErr;

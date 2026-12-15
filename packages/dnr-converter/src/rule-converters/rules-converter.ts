@@ -373,10 +373,24 @@ export class RulesConverter {
                 return null;
             }
 
-            const Converter = RulesConverter.CONVERTERS[key];
-            const converter = key === RulesGroup.Csp
-                ? new CspConverter(options?.resourcesPath, excludedRequestDomains)
-                : new Converter(options?.resourcesPath);
+            const skipRegexValidation = options?.skipRegexValidation;
+
+            let converter: RegularRuleConverter;
+            if (key === RulesGroup.Csp) {
+                converter = new CspConverter(
+                    options?.resourcesPath,
+                    excludedRequestDomains,
+                    skipRegexValidation,
+                );
+            } else {
+                // The CSP converter is the only one with another constructor
+                // signature, and it is handled above. The map itself is typed
+                // as a union of all converters, so the constructor type is
+                // narrowed here.
+                const Converter = RulesConverter.CONVERTERS[key] as typeof RegularRuleConverter;
+                converter = new Converter(options?.resourcesPath, skipRegexValidation);
+            }
+
             return converter.convert(
                 filterId,
                 rules,

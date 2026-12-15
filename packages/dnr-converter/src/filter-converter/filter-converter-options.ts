@@ -32,6 +32,20 @@ export interface BaseFilterConverterOptions {
      * @default false
      */
     combine?: boolean;
+
+    /**
+     * Skips the browser RE2 validation of regexp rules.
+     *
+     * Intended for internal use only: a rule set that was built earlier is
+     * reconverted to rebuild its source maps, and its regexps were already
+     * validated when it was built. The validator of the running browser may
+     * disagree with the one used at build time, and calling it for every regexp
+     * rule is slow.
+     *
+     * @internal
+     * @default false
+     */
+    skipRegexValidation?: boolean;
 }
 
 /**

@@ -713,7 +713,7 @@ describe('RulesConverter', () => {
             await RulesConverter.convertRules(filterId, groupedRules, usedIds, options);
 
             // Verify converters were instantiated with resourcesPath
-            expect(RegularRuleConverter).toHaveBeenCalledWith(options.resourcesPath);
+            expect(RegularRuleConverter).toHaveBeenCalledWith(options.resourcesPath, undefined);
         });
 
         it('should aggregate errors from all converters', async () => {
@@ -856,7 +856,7 @@ describe('RulesConverter', () => {
             await RulesConverter.convertRules(filterId, groupedRules, usedIds);
 
             // Verify converters were instantiated with undefined resourcesPath
-            expect(RegularRuleConverter).toHaveBeenCalledWith(undefined);
+            expect(RegularRuleConverter).toHaveBeenCalledWith(undefined, undefined);
         });
     });
 

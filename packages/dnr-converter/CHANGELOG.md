@@ -21,10 +21,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with a different `$domain` list, and `Rule.originalPermittedDomains` and
   `Rule.originalRestrictedDomains` keep the `$domain` entries as written in the
   rule text.
+- `serializeCompact()` accepts an `omitSourceMaps` option that writes a rule
+  set without its source map and rules hash map, replacing them with
+  placeholders and the converter version instead. The `convert` CLI command
+  exposes it as `--omit-source-maps`, which makes the shipped rulesets about
+  20% smaller.
+- `IRulesetWithSourceMap` gains `loadRulesHashMap()`, `isSourceMapsOmitted()`,
+  `getFilterTexts()` and `getSerializedSourceMaps()`. A rule set that was read
+  without its source map and rules hash map rebuilds them from its own filter
+  text on first use, and accepts a cache of previously rebuilt tables.
+- `SourceMap` and `re2Validator` are now exported, so build tools can compare
+  serialized source maps and consumers can set their own regexp validator.
 
 ### Changed
 
+- `computeRulesToDisable()` skips the rules hash map of a rule set whose filter
+  text cannot contain a target of a user `$badfilter` rule, and loads no hash
+  map at all when there are no such rules.
+
 ### Deprecated
+
+- `getRulesHashMap()` is deprecated in favour of `loadRulesHashMap()`: for a
+  rule set that was read without its source tables it throws until
+  `loadRulesHashMap()` has resolved.
 
 ### Removed
 

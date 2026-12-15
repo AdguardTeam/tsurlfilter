@@ -10,14 +10,17 @@ import { type DeclarativeRule, DeclarativeRuleValidator } from '../declarative-r
 import { UnavailableFilterSourceError, UnavailableRulesetSourceError } from '../errors/unavailable-sources-errors';
 import { type IFilter } from '../filter/types';
 import { Rule } from '../rule/rule';
+import { RulesConverter } from '../rule-converters/rules-converter';
+import { RulesScanner } from '../rules-scanner';
 import { getErrorMessage } from '../utils/error';
 import { LazyLoader } from '../utils/lazy-loader';
 import { logger } from '../utils/logger';
 import { serializeJson } from '../utils/string';
 import { strictObjectByType } from '../utils/valibot';
+import { DNR_CONVERTER_VERSION } from '../version';
 
 import { MetadataRules } from './metadata-rule';
-import { type IRulesHashMap, RulesHashMap } from './rules-hash-map';
+import { type HashWithSource, type IRulesHashMap, RulesHashMap } from './rules-hash-map';
 import { type ISourceMap, SourceMap, type SourceRuleIdxAndFilterId } from './source-map';
 import { type IBaseRuleset, type SourceRuleAndFilterId } from './types';
 
@@ -63,9 +66,69 @@ export interface IRulesetWithSourceMap extends IBaseRuleset {
     /**
      * Returns dictionary with hashes of all ruleset's source rules.
      *
+     * For a rule set that was read without the source tables, the hash map is
+     * rebuilt from the filter text on the first call of
+     * {@link loadRulesHashMap}, and this method throws before that.
+     *
      * @returns Dictionary with hashes of all ruleset's source rules.
+     *
+     * @throws Error {@link UnavailableRulesetSourceError} if the rule set was
+     * read without the source tables and they have not been loaded yet.
+     *
+     * @deprecated Use {@link loadRulesHashMap} instead: it also works for a
+     * rule set that was read without the source tables.
      */
     getRulesHashMap(): IRulesHashMap;
+
+    /**
+     * Returns dictionary with hashes of all ruleset's source rules.
+     *
+     * When the rule set was read without the source tables, they are rebuilt
+     * from its own filter text on the first call, either from the cache
+     * provided to the reader or by reconverting the text. Subsequent calls
+     * return the same map until {@link unloadContent} is called.
+     *
+     * @returns Dictionary with hashes of all ruleset's source rules.
+     *
+     * @throws Error {@link UnavailableRulesetSourceError} if the source tables
+     * cannot be read or rebuilt.
+     */
+    loadRulesHashMap(): Promise<IRulesHashMap>;
+
+    /**
+     * Tells whether the rule set was read without the source map and the rules
+     * hash map, so both tables are rebuilt from the filter text on demand.
+     *
+     * @returns `true` if the source tables were omitted when the rule set was
+     * written.
+     */
+    isSourceMapsOmitted(): boolean;
+
+    /**
+     * Returns the raw text of the filters of the rule set.
+     *
+     * The filter content is released right after it is read, so the caller
+     * only keeps the returned strings.
+     *
+     * @returns Promise with the filter texts, one per filter.
+     *
+     * @throws Error {@link UnavailableFilterSourceError} if the content of a
+     * filter cannot be read.
+     */
+    getFilterTexts(): Promise<string[]>;
+
+    /**
+     * Returns the source map and the rules hash map of the rule set.
+     *
+     * When the rule set was read without the source tables, they are rebuilt
+     * from its own filter text first.
+     *
+     * @returns Promise with the serialized source tables.
+     *
+     * @throws Error {@link UnavailableRulesetSourceError} if the source tables
+     * cannot be read or rebuilt.
+     */
+    getSerializedSourceMaps(): Promise<SerializedSourceMaps>;
 
     /**
      * Returns the number of metadata rules at the beginning of the ruleset
@@ -122,6 +185,7 @@ export interface IRulesetWithSourceMap extends IBaseRuleset {
      * rules in the serialized metadata.
      * IMPORTANT: currently multiple filters in a single ruleset are not supported.
      * @param prettyPrint Whether to pretty print the output. Default is `true`.
+     * @param options Options of serialization, see {@link SerializeCompactOptions}.
      *
      * @returns Serialized rule set.
      *
@@ -132,6 +196,7 @@ export interface IRulesetWithSourceMap extends IBaseRuleset {
     serializeCompact(
         unsafeRules: DeclarativeRule[],
         prettyPrint?: boolean,
+        options?: SerializeCompactOptions,
     ): Promise<string>;
 }
 
@@ -204,6 +269,96 @@ export type CompactRulesetEnvelope = {
      * Original filter text.
      */
     filterContent: string;
+
+    /**
+     * Set to `true` when the file was written without the source map and the
+     * rules hash map: both tables are then rebuilt from {@link filterContent}
+     * when a feature asks for them. The tables are replaced with placeholders,
+     * so a reader that does not know this flag still loads and filters with the
+     * rule set.
+     *
+     * @see {@link SerializeCompactOptions.omitSourceMaps}
+     */
+    sourceMapsOmitted?: boolean;
+
+    /**
+     * Version of the converter that wrote the file, present when
+     * {@link sourceMapsOmitted} is set. The rebuilt tables are exact only for
+     * this converter version.
+     */
+    converterVersion?: string;
+};
+
+/**
+ * Serialized source tables of a rule set: the lazy source map and the rules
+ * hash map, as they are written to a ruleset file.
+ */
+export type SerializedSourceMaps = {
+    /**
+     * VLQ-encoded source map, see {@link SerializedRulesetLazyData.sourceMapRaw}.
+     */
+    sourceMapRaw: string;
+
+    /**
+     * Serialized rules hash map, see {@link SerializedRulesetData.rulesetHashMapRaw}.
+     */
+    rulesetHashMapRaw: string;
+};
+
+/**
+ * Options of a rule set whose source tables may have been omitted from the
+ * file, so they are rebuilt from the filter text on demand.
+ */
+export type SourceMapsOptions = {
+    /**
+     * Whether the rule set was read without the source map and the rules hash
+     * map, see {@link CompactRulesetEnvelope.sourceMapsOmitted}.
+     *
+     * @default false
+     */
+    omitted?: boolean;
+
+    /**
+     * Path to web-accessible resources used when the rule set was converted.
+     * The rebuild must use the same value to convert redirect rules the same
+     * way, so their ids match the rule set.
+     */
+    resourcesPath?: string;
+
+    /**
+     * Reads the rebuilt tables of a previous run, if they are still valid.
+     * Checked once per rule set instance, before the rebuild.
+     *
+     * @returns Promise with the serialized tables, or `undefined` on a miss.
+     */
+    loadFromCache?: () => Promise<SerializedSourceMaps | undefined>;
+
+    /**
+     * Stores the rebuilt tables, so the next start reads them instead of
+     * rebuilding again.
+     *
+     * @param maps Rebuilt tables.
+     *
+     * @returns Promise resolved when the tables are stored.
+     */
+    saveToCache?: (maps: SerializedSourceMaps) => Promise<void>;
+};
+
+/**
+ * Options of {@link IRulesetWithSourceMap.serializeCompact}.
+ */
+export type SerializeCompactOptions = {
+    /**
+     * Writes the ruleset file without the source map and the rules hash map,
+     * with placeholders, a {@link CompactRulesetEnvelope.sourceMapsOmitted}
+     * marker and the converter version instead.
+     *
+     * A rule set that was itself read without the tables is always written
+     * without them: serialization never triggers a rebuild.
+     *
+     * @default false
+     */
+    omitSourceMaps?: boolean;
 };
 
 /**
@@ -243,6 +398,12 @@ export type DeserializedRuleset = {
      * source rules when declarative filtering log is enabled.
      */
     rulesetContentProvider: RulesetContentProvider;
+
+    /**
+     * Options of rebuilding the source tables, if the file was read without
+     * them, see {@link SourceMapsOptions}.
+     */
+    sourceMapsOptions?: SourceMapsOptions;
 };
 
 /**
@@ -304,6 +465,25 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
     private rulesHashMap: IRulesHashMap;
 
     /**
+     * Whether {@link rulesHashMap} holds the real map: it is `false` until the
+     * map is parsed from the file or rebuilt, when the file was written
+     * without the source tables.
+     */
+    private rulesHashMapLoaded: boolean;
+
+    /**
+     * Options of rebuilding the source tables when the file was written
+     * without them.
+     */
+    private readonly sourceMapsOptions: SourceMapsOptions;
+
+    /**
+     * Whether the source map and the rules hash map were omitted from the file
+     * the rule set was read from, see {@link CompactRulesetEnvelope.sourceMapsOmitted}.
+     */
+    private readonly sourceMapsOmitted: boolean;
+
+    /**
      * List of network rules with $badfilter option.
      */
     private badFilterRules: Rule[];
@@ -327,6 +507,13 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
     private readonly contentLoader: LazyLoader<void>;
 
     /**
+     * Lazy loader rebuilding the source map and the rules hash map of a rule
+     * set that was read without them. Reads the cache provided in
+     * {@link sourceMapsOptions} first.
+     */
+    private readonly sourceMapsLoader: LazyLoader<void>;
+
+    /**
      * Constructor of RulesetWithSourceMap.
      *
      * @param id Id of rule set.
@@ -340,6 +527,8 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
      * @param unsafeRules List of unsafe DNR rules.
      * @param metadataRulesCount Number of metadata rules in the ruleset file
      * the rule set was read from, 0 if it was not read from a file.
+     * @param sourceMapsOptions Options of rebuilding the source tables, if the
+     * file was read without them.
      */
     constructor(
         id: string,
@@ -351,6 +540,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
         rulesHashMap: IRulesHashMap,
         unsafeRules: DeclarativeRule[],
         metadataRulesCount = 0,
+        sourceMapsOptions: SourceMapsOptions = {},
     ) {
         this.id = id;
         this.safeRulesCount = safeRulesCount;
@@ -359,8 +549,23 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
         this.rulesetContentProvider = rulesetContentProvider;
         this.badFilterRules = badFilterRules;
         this.rulesHashMap = rulesHashMap;
+        this.rulesHashMapLoaded = !sourceMapsOptions.omitted;
+        this.sourceMapsOptions = sourceMapsOptions;
+        this.sourceMapsOmitted = sourceMapsOptions.omitted === true;
         this.unsafeRules = unsafeRules;
         this.metadataRulesCount = metadataRulesCount;
+        this.sourceMapsLoader = new LazyLoader<void>(async () => {
+            const cachedSourceMaps = await this.sourceMapsOptions.loadFromCache?.();
+
+            if (cachedSourceMaps !== undefined) {
+                this.applySerializedSourceMaps(cachedSourceMaps);
+                return;
+            }
+
+            const rebuiltSourceMaps = await this.rebuildSourceMaps();
+
+            await this.sourceMapsOptions.saveToCache?.(rebuiltSourceMaps);
+        });
         this.contentLoader = new LazyLoader<void>(async () => {
             const {
                 loadSourceMap,
@@ -368,7 +573,12 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
                 loadDeclarativeRules,
             } = this.rulesetContentProvider;
 
-            this.sourceMap = await loadSourceMap();
+            // A rule set written without the source map has no table to load:
+            // its source map comes from the cache or the rebuild only, so the
+            // loader must not overwrite it with an empty one.
+            if (!this.sourceMapsOmitted) {
+                this.sourceMap = await loadSourceMap();
+            }
             this.declarativeRules = await loadDeclarativeRules();
             // TODO: Find a better method to load filters (AG-42364)
             const filtersList = await loadFilterList();
@@ -465,14 +675,170 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
         return this.contentLoader.get();
     }
 
+    /**
+     * Loads the source map of the rule set, rebuilding it from the filter text
+     * when the file was written without the source tables.
+     *
+     * @returns Promise resolving when the source map is available.
+     *
+     * @throws Error {@link UnavailableRulesetSourceError} if the tables cannot
+     * be read or rebuilt.
+     */
+    private async loadSourceMaps(): Promise<void> {
+        if (!this.sourceMapsOmitted) {
+            await this.loadContent();
+            return;
+        }
+
+        await this.sourceMapsLoader.get();
+    }
+
+    /**
+     * Applies tables that were read from the cache to the rule set.
+     *
+     * @param sourceMaps Serialized source map and rules hash map.
+     */
+    private applySerializedSourceMaps(sourceMaps: SerializedSourceMaps): void {
+        this.sourceMap = new SourceMap(SourceMap.deserializeSources(sourceMaps.sourceMapRaw));
+        this.rulesHashMap = new RulesHashMap(
+            RulesHashMap.deserializeSources(sourceMaps.rulesetHashMapRaw),
+        );
+        this.rulesHashMapLoaded = true;
+    }
+
+    /**
+     * Rebuilds the source map and the rules hash map from the rule set's own
+     * filter text by converting it again with the current converter.
+     *
+     * Only entries whose declarative rule id is a rule of this rule set are
+     * kept, so a different converter version, different conversion options or
+     * a different filter text cannot produce a map that points to missing
+     * rules. Dropped entries are logged, and their rules behave as rules with
+     * an unknown source, as they do today when a source is unavailable.
+     *
+     * @returns Promise with the serialized rebuilt tables.
+     *
+     * @throws Error {@link UnavailableFilterSourceError} if the filter text
+     * cannot be read.
+     */
+    private async rebuildSourceMaps(): Promise<SerializedSourceMaps> {
+        const filters = await this.rulesetContentProvider.loadFilterList();
+
+        if (filters.length === 0) {
+            // eslint-disable-next-line max-len
+            const msg = `Cannot rebuild the source map of rule set '${this.id}' because its filters are not available`;
+            throw new UnavailableRulesetSourceError(msg, this.id);
+        }
+
+        const { filters: scannedFilters } = await RulesScanner.scanFilters(filters);
+
+        const converted = await RulesConverter.convert(scannedFilters, {
+            withSourceMap: true,
+            resourcesPath: this.sourceMapsOptions.resourcesPath,
+            // The regexps of the ruleset were validated when it was built.
+            skipRegexValidation: true,
+        });
+
+        const ownIds = new Set((await this.getDeclarativeRules()).map((rule) => rule.id));
+        this.unsafeRules.forEach((rule) => ownIds.add(rule.id));
+
+        const keptSources = converted.sourceMapValues.filter(
+            ({ declarativeRuleId }) => ownIds.has(declarativeRuleId),
+        );
+
+        const rulesHashMapEntries: HashWithSource[] = scannedFilters.flatMap(({ id, rules }) => (
+            rules.map((rule) => ({
+                hash: rule.hash,
+                source: {
+                    filterId: id,
+                    sourceRuleIndex: rule.index,
+                },
+            }))
+        ));
+
+        const droppedSourcesCount = converted.sourceMapValues.length - keptSources.length;
+
+        if (droppedSourcesCount > 0) {
+            // eslint-disable-next-line max-len
+            logger.warn(`[dnr-converter.RulesetWithSourceMap.rebuildSourceMaps]: rebuilt source map of rule set '${this.id}' with converter '${DNR_CONVERTER_VERSION}' does not match its rules, dropped ${droppedSourcesCount} entries; the rule set was likely built by another converter version`);
+        }
+
+        this.sourceMap = new SourceMap(keptSources);
+        // The hash map keeps every scanned source, as the conversion does: a
+        // rule cancelled by an in-list `$badfilter` has a hash but no source
+        // map entry, and a hash of a source without an entry cancels nothing.
+        this.rulesHashMap = new RulesHashMap(rulesHashMapEntries);
+        this.rulesHashMapLoaded = true;
+
+        return {
+            sourceMapRaw: this.sourceMap.serialize(),
+            rulesetHashMapRaw: this.rulesHashMap.serialize(),
+        };
+    }
+
+    /**
+     * Returns the source map and the rules hash map of the rule set,
+     * rebuilding them from the filter text when the file was written without
+     * them.
+     *
+     * @returns Promise with the serialized source tables.
+     *
+     * @throws Error {@link UnavailableRulesetSourceError} if the source tables
+     * cannot be read or rebuilt.
+     */
+    public async getSerializedSourceMaps(): Promise<SerializedSourceMaps> {
+        await this.loadSourceMaps();
+
+        return {
+            sourceMapRaw: this.sourceMap?.serialize() ?? '',
+            rulesetHashMapRaw: this.rulesHashMap.serialize(),
+        };
+    }
+
+    /**
+     * Releases the tables rebuilt from the filter text, so the next use reads
+     * them from the cache or rebuilds them again.
+     */
+    private resetSourceMaps(): void {
+        if (!this.sourceMapsOmitted) {
+            return;
+        }
+
+        // The rebuilt tables are derived from the content, so they are
+        // released with it. The cache, if any, keeps the next load cheap.
+        this.rulesHashMap = new RulesHashMap([]);
+        this.rulesHashMapLoaded = false;
+        this.sourceMapsLoader.reset();
+    }
+
     /** @inheritdoc */
     public unloadContent(): void {
+        // A rebuild loads the content and writes the tables, so it must settle
+        // before the state is cleared.
+        if (this.sourceMapsOmitted && this.sourceMapsLoader.isLoading()) {
+            this.sourceMapsLoader.get()
+                .finally(() => {
+                    this.unloadContent();
+                })
+                .catch(() => {
+                    // Empty on purpose: the original error is delivered to the
+                    // caller of the rebuild, see `LazyLoader.reset()`.
+                });
+            return;
+        }
+
+        const sourceMapsWereLoaded = this.sourceMapsOmitted && this.sourceMapsLoader.isLoaded();
+
         // Nothing to unload if content was never loaded and no load is pending.
         // Both checks are required: if we only checked `isLoaded()` we would
         // enter the clear branch below while a load is in flight and race
         // with the producer writing to `sourceMap`, `filterList`, and
         // `declarativeRules`.
         if (!this.contentLoader.isLoaded() && !this.contentLoader.isLoading()) {
+            if (sourceMapsWereLoaded) {
+                this.resetSourceMaps();
+            }
+
             return;
         }
 
@@ -516,11 +882,16 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
 
         // Mark the content as unloaded
         this.contentLoader.reset();
+
+        this.resetSourceMaps();
     }
 
     /** @inheritdoc */
     public async getRulesById(declarativeRuleId: number): Promise<SourceRuleAndFilterId[]> {
         try {
+            // The tables may come from the cache, but the source text is read
+            // from the filters, so the content is loaded as well.
+            await this.loadSourceMaps();
             await this.loadContent();
 
             const originalRules = await this.findSourceRules(declarativeRuleId);
@@ -538,7 +909,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
     public async getSourceRuleIndexes(
         declarativeRuleId: number,
     ): Promise<SourceRuleIdxAndFilterId[]> {
-        await this.loadContent();
+        await this.loadSourceMaps();
 
         return this.sourceMap?.getByDeclarativeRuleId(declarativeRuleId) ?? [];
     }
@@ -550,14 +921,45 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
 
     /** @inheritdoc */
     public getRulesHashMap(): IRulesHashMap {
+        if (!this.rulesHashMapLoaded) {
+            // eslint-disable-next-line max-len
+            const msg = `The rules hash map of rule set '${this.getId()}' was omitted from its file and is not loaded yet, use loadRulesHashMap() instead`;
+            throw new UnavailableRulesetSourceError(msg, this.getId());
+        }
+
         return this.rulesHashMap;
+    }
+
+    /** @inheritdoc */
+    public async loadRulesHashMap(): Promise<IRulesHashMap> {
+        await this.loadSourceMaps();
+
+        return this.rulesHashMap;
+    }
+
+    /** @inheritdoc */
+    public isSourceMapsOmitted(): boolean {
+        return this.sourceMapsOmitted;
+    }
+
+    /** @inheritdoc */
+    public async getFilterTexts(): Promise<string[]> {
+        const filters = await this.rulesetContentProvider.loadFilterList();
+
+        return Promise.all(filters.map(async (filter) => {
+            try {
+                return await filter.getContent();
+            } finally {
+                filter.unloadContent();
+            }
+        }));
     }
 
     /** @inheritdoc */
     public async getDeclarativeRulesIdsBySourceRuleIndex(
         source: SourceRuleIdxAndFilterId,
     ): Promise<number[]> {
-        await this.loadContent();
+        await this.loadSourceMaps();
 
         if (!this.sourceMap) {
             const { filterId, sourceRuleIndex } = source;
@@ -628,6 +1030,8 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
      * @param loadDeclarativeRules Loader for ruleset's declarative rules from
      * raw file as a string.
      * @param filterList List of {@link IFilter}.
+     * @param sourceMapsOptions Options of rebuilding the source tables, if the
+     * file was read without them, see {@link SourceMapsOptions}.
      *
      * @returns Deserialized rule set.
      *
@@ -640,6 +1044,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
         loadLazyData: () => Promise<string>,
         loadDeclarativeRules: () => Promise<string>,
         filterList: IFilter[],
+        sourceMapsOptions?: SourceMapsOptions,
     ): Promise<DeserializedRuleset> {
         const data = RulesetWithSourceMap.parseData(id, () => JSON.parse(rawData));
 
@@ -654,6 +1059,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
             id,
             data,
             rulesetContentProvider,
+            sourceMapsOptions,
         };
     }
 
@@ -675,8 +1081,12 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
      * @param rulesetId Id of rule set.
      * @param content Parsed content of the ruleset file: `metadata`,
      * `lazyMetadata`, ordinary `declarativeRules` and `metadataRulesCount`, as
-     * returned by {@link parseCompactRuleset}.
+     * returned by {@link parseCompactRuleset}. Its `sourceMapsOmitted` flag,
+     * when set, tells that the source tables must be rebuilt.
      * @param filterList List of {@link IFilter} the rule set was converted from.
+     * @param sourceMapsOptions Options of rebuilding the source tables, if the
+     * file was read without them, see {@link SourceMapsOptions}. Its `omitted`
+     * option defaults to `content.sourceMapsOmitted`.
      *
      * @returns Rule set ready to use.
      *
@@ -686,11 +1096,15 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
      */
     public static fromCompact(
         rulesetId: string,
-        content: Pick<CompactRulesetEnvelope, 'metadata' | 'lazyMetadata'> & {
+        content: Pick<
+        CompactRulesetEnvelope,
+        'metadata' | 'lazyMetadata' | 'sourceMapsOmitted'
+        > & {
             declarativeRules: DeclarativeRule[];
             metadataRulesCount: number;
         },
         filterList: IFilter[],
+        sourceMapsOptions: SourceMapsOptions = {},
     ): RulesetWithSourceMap {
         const data = RulesetWithSourceMap.parseData(rulesetId, () => content.metadata);
 
@@ -705,6 +1119,10 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
             id: rulesetId,
             data,
             rulesetContentProvider,
+            sourceMapsOptions: {
+                ...sourceMapsOptions,
+                omitted: sourceMapsOptions.omitted ?? content.sourceMapsOmitted === true,
+            },
         }, content.metadataRulesCount);
     }
 
@@ -730,7 +1148,12 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
         deserialized: DeserializedRuleset,
         metadataRulesCount: number,
     ): RulesetWithSourceMap {
-        const { id, data, rulesetContentProvider } = deserialized;
+        const {
+            id,
+            data,
+            rulesetContentProvider,
+            sourceMapsOptions,
+        } = deserialized;
 
         // Rules with `$badfilter` are used only for matching, not for source
         // attribution, so filter id and rule index are not needed.
@@ -754,7 +1177,11 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
             }
         });
 
-        const rulesHashMap = new RulesHashMap(RulesHashMap.deserializeSources(data.rulesetHashMapRaw));
+        // The hash map of a file written without the source tables is a
+        // placeholder, so it is parsed only for a file that has the real one.
+        const rulesHashMap = sourceMapsOptions?.omitted
+            ? new RulesHashMap([])
+            : new RulesHashMap(RulesHashMap.deserializeSources(data.rulesetHashMapRaw));
 
         return new RulesetWithSourceMap(
             id,
@@ -766,6 +1193,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
             rulesHashMap,
             data.unsafeRules,
             metadataRulesCount,
+            sourceMapsOptions,
         );
     }
 
@@ -856,10 +1284,15 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
      * Helper method to get serialized rule set data.
      *
      * @param unsafeRules List of unsafe rules to add to the serialized output.
+     * @param omitSourceMaps Whether the source tables are replaced with
+     * placeholders.
      *
      * @returns Serialized rule set data.
      */
-    private getSerializedRulesetData(unsafeRules: DeclarativeRule[]): SerializedRulesetData {
+    private getSerializedRulesetData(
+        unsafeRules: DeclarativeRule[],
+        omitSourceMaps: boolean,
+    ): SerializedRulesetData {
         return {
             regexpRulesCount: this.regexpRulesCount,
             unsafeRulesCount: this.unsafeRulesCount,
@@ -867,7 +1300,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
             // rules only — unsafe rules are tracked in `unsafeRulesCount`
             // and stored in the `unsafeRules` array (metadata).
             safeRulesCount: this.safeRulesCount,
-            rulesetHashMapRaw: this.rulesHashMap.serialize(),
+            rulesetHashMapRaw: omitSourceMaps ? '[]' : this.rulesHashMap.serialize(),
             badFilterRulesRaw: this.badFilterRules.map((r) => r.originalText),
             unsafeRules,
         };
@@ -876,11 +1309,14 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
     /**
      * Helper method to get serialized rule set lazy data.
      *
+     * @param omitSourceMaps Whether the source map is replaced with an empty
+     * string.
+     *
      * @returns Serialized rule set lazy data.
      */
-    private getSerializedRulesetLazyData(): SerializedRulesetLazyData {
+    private getSerializedRulesetLazyData(omitSourceMaps: boolean): SerializedRulesetLazyData {
         return {
-            sourceMapRaw: this.sourceMap?.serialize() || '',
+            sourceMapRaw: omitSourceMaps ? '' : this.sourceMap?.serialize() || '',
             filterIds: Array.from(this.filterList.keys()),
         };
     }
@@ -889,6 +1325,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
     public async serializeCompact(
         unsafeRules: DeclarativeRule[],
         prettyPrint = true,
+        options: SerializeCompactOptions = {},
     ): Promise<string> {
         try {
             await this.loadContent();
@@ -898,6 +1335,10 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
             const msg = `Cannot serialize ruleset '${id}' because of not available source, got error: ${getErrorMessage(e)}`;
             throw new UnavailableRulesetSourceError(msg, id, e as Error);
         }
+
+        // A rule set written without the source tables stays without them, so
+        // serialization never triggers a rebuild.
+        const omitSourceMaps = options.omitSourceMaps === true || this.sourceMapsOmitted;
 
         // TODO: Improve this code once we introduce multiple filters within a single ruleset.
         // Also, do not forget to change metadata rule's structure to store preprocessed
@@ -935,10 +1376,15 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
         }
 
         const envelope: CompactRulesetEnvelope = {
-            metadata: this.getSerializedRulesetData(unsafeRules),
-            lazyMetadata: this.getSerializedRulesetLazyData(),
+            metadata: this.getSerializedRulesetData(unsafeRules, omitSourceMaps),
+            lazyMetadata: this.getSerializedRulesetLazyData(omitSourceMaps),
             filterContent: content,
         };
+
+        if (omitSourceMaps) {
+            envelope.sourceMapsOmitted = true;
+            envelope.converterVersion = DNR_CONVERTER_VERSION;
+        }
 
         const unsafeIds = new Set(unsafeRules.map((rule) => rule.id));
 

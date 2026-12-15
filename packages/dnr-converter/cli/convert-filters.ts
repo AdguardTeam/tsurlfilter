@@ -48,6 +48,16 @@ export interface ConvertFiltersOptions {
      * inside metadata ruleset.
      */
     additionalProperties?: Record<string, unknown>;
+
+    /**
+     * Writes the rulesets without the source map and the rules hash map, with
+     * placeholders and a marker instead, see
+     * {@link SerializeCompactOptions.omitSourceMaps}. The tables are then
+     * rebuilt by `@adguard/tswebextension` when a feature needs them.
+     *
+     * @default false
+     */
+    omitSourceMaps?: boolean;
 }
 
 /**
@@ -70,6 +80,7 @@ export const convertFilters = async (
         debug = CONVERT_FILTER_DEFAULT_OPTIONS.debug,
         prettifyJson = CONVERT_FILTER_DEFAULT_OPTIONS.prettifyJson,
         additionalProperties,
+        omitSourceMaps = false,
     } = options;
 
     const filtersWithMetadataPath = path.resolve(process.cwd(), filtersAndMetadataDir);
@@ -189,7 +200,7 @@ export const convertFilters = async (
         // post-pass in @adguard/dnr-rulesets performs the exclusion), so the metadata
         // records an empty unsafe-rules set.
         // eslint-disable-next-line no-await-in-loop
-        const result = await ruleset.serializeCompact([], prettifyJson);
+        const result = await ruleset.serializeCompact([], prettifyJson, { omitSourceMaps });
         const rulesetPath = getRulesetPath(id, destRulesetsPath);
         // eslint-disable-next-line no-await-in-loop
         await fs.promises.writeFile(rulesetPath, result);
