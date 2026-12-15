@@ -453,7 +453,6 @@ export class RulesetsLoaderApi {
                     declarativeRules,
                     metadataRulesCount,
                     sourceMapsOmitted,
-                    converterVersion,
                 } = RulesetsLoaderApi.parseRulesetFile(
                     rulesetId,
                     () => parseCompactRuleset(rulesetId, JSON.parse(rawRuleset)),
@@ -516,14 +515,16 @@ export class RulesetsLoaderApi {
                             rulesetId,
                         ),
                     ),
+                    // The cached tables and their converter version belong to
+                    // the previous content of the rule set file, so they are
+                    // dropped together with it; `saveSourceMapsToCache()`
+                    // writes the version of the tables that are rebuilt.
                     store.delete(
                         RulesetsLoaderApi.getKey(
                             RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_CONVERTER_VERSION,
                             rulesetId,
                         ),
                     ),
-                    // The cached tables belong to the previous content of the
-                    // rule set file, so they are dropped together with it.
                     store.delete(
                         RulesetsLoaderApi.getKey(
                             RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAP_RAW,
@@ -537,16 +538,6 @@ export class RulesetsLoaderApi {
                         ),
                     ),
                 ];
-
-                if (converterVersion !== undefined) {
-                    puts.push(store.put(
-                        converterVersion,
-                        RulesetsLoaderApi.getKey(
-                            RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_CONVERTER_VERSION,
-                            rulesetId,
-                        ),
-                    ));
-                }
 
                 await Promise.all([...puts, tx.done]);
 

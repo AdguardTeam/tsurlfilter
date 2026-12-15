@@ -796,7 +796,7 @@ describe('TsWebExtension.loadStaticRulesets', () => {
             };
         };
 
-        it('stores the marker and the converter version with the cached data', async () => {
+        it('stores the marker with the cached data and no tables until a rebuild', async () => {
             serveRulesets({
                 [RULESET_ID]: await buildRulesetFile(FILTER_ID, SMALL_FILTER_RULES, false, true),
             });
@@ -811,8 +811,11 @@ describe('TsWebExtension.loadStaticRulesets', () => {
             expect(content.converterVersion).toBe(DNR_CONVERTER_VERSION);
 
             expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsOmitted'))).toBe(true);
+            // The converter version is written together with cached tables by
+            // the rebuild only, never at sync time.
             expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsConverterVersion')))
-                .toBe(DNR_CONVERTER_VERSION);
+                .toBeUndefined();
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapRaw'))).toBeUndefined();
         });
 
         it('does not rebuild the tables before a feature asks for them', async () => {
