@@ -24,11 +24,34 @@ const ALL_CONFIGURATIONS = [
  * A resolved case expectation for one configuration.
  */
 export interface ResolvedExpectation {
+    /**
+     * Expected behavior facts for a successful parse.
+     */
     facts?: DefinedCase['facts'];
+
+    /**
+     * Expected coded error for an unsuccessful parse.
+     */
     error?: DefinedCase['error'];
+
+    /**
+     * Expected fact source locations.
+     */
     loc?: DefinedCase['loc'];
+
+    /**
+     * Effective round-trip mode.
+     */
     roundTrip: DefinedCase['roundTrip'];
+
+    /**
+     * Exact generated text required for whitespace round trips.
+     */
     roundTripOutput?: DefinedCase['roundTripOutput'];
+
+    /**
+     * Jira key for a known failure.
+     */
     known?: string;
 }
 
@@ -36,12 +59,39 @@ export interface ResolvedExpectation {
  * Mutable details collected while a compliance assertion runs.
  */
 export interface ComplianceRunContext {
+    /**
+     * Case being executed.
+     */
     testCase: DefinedCase;
+
+    /**
+     * Compliance layer being exercised.
+     */
     layer: ComplianceLayer;
+
+    /**
+     * Active dialect configuration.
+     */
     configuration: DialectConfiguration;
+
+    /**
+     * Resolved expectation for this configuration.
+     */
     expected: ResolvedExpectation;
+
+    /**
+     * Observed value included in failure diagnostics.
+     */
     actual: unknown;
+
+    /**
+     * Expected error range, when applicable.
+     */
     expectedRange?: SourceRange;
+
+    /**
+     * Observed error range, when available.
+     */
     actualRange?: SourceRange;
 }
 
@@ -49,7 +99,14 @@ export interface ComplianceRunContext {
  * Minimal test API used to verify registration behavior.
  */
 export interface ComplianceTestApi {
+    /**
+     * Registers an ordinary test.
+     */
     (title: string, run: () => void): void;
+
+    /**
+     * Registers a test expected to fail.
+     */
     fails(title: string, run: () => void): void;
 }
 
@@ -57,9 +114,24 @@ export interface ComplianceTestApi {
  * Parameters for one compliance test registration.
  */
 export interface ComplianceRegistration {
+    /**
+     * Case to register.
+     */
     testCase: DefinedCase;
+
+    /**
+     * Compliance layer to execute.
+     */
     layer: ComplianceLayer;
+
+    /**
+     * Dialect configuration to execute.
+     */
     configuration: DialectConfiguration;
+
+    /**
+     * Assertion callback for the resolved case.
+     */
     run: (context: ComplianceRunContext) => void;
 }
 

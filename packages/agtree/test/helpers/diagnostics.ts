@@ -6,12 +6,39 @@ import type { SourceRange } from './ranges';
  * Context included in every compliance failure.
  */
 export interface CaseDiagnostic {
+    /**
+     * Case identity, input, and specification references.
+     */
     testCase: Pick<Case, 'id' | 'input' | 'spec'>;
+
+    /**
+     * Compliance layer that produced the failure.
+     */
     layer: ComplianceLayer;
+
+    /**
+     * Dialect configuration used for the case.
+     */
     configuration: DialectConfiguration;
+
+    /**
+     * Resolved expected result.
+     */
     expected: unknown;
+
+    /**
+     * Observed result or failure placeholder.
+     */
     actual: unknown;
+
+    /**
+     * Expected source range, when applicable.
+     */
     expectedRange?: SourceRange;
+
+    /**
+     * Observed source range, when available.
+     */
     actualRange?: SourceRange;
 }
 

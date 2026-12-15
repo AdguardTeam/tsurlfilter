@@ -4,14 +4,48 @@ import { describe, expect, it } from 'vitest';
 
 import config from '../../../vitest.config';
 
+/**
+ * Vitest project fields asserted by the architecture tests.
+ */
 interface ProjectConfig {
+    /**
+     * Project name.
+     */
     name?: string;
+
+    /**
+     * Test inclusion globs.
+     */
     include?: string[];
+
+    /**
+     * Test exclusion globs.
+     */
     exclude?: string[];
+
+    /**
+     * Test setup module paths.
+     */
     setupFiles?: string[];
+
+    /**
+     * Vitest worker pool.
+     */
     pool?: string;
+
+    /**
+     * Whether files may run in parallel.
+     */
     fileParallelism?: boolean;
+
+    /**
+     * Maximum worker count.
+     */
     maxWorkers?: number;
+
+    /**
+     * Node arguments passed to workers.
+     */
     execArgv?: string[];
 }
 

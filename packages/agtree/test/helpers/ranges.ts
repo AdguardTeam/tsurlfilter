@@ -10,8 +10,19 @@ import {
  * A range in the original source.
  */
 export interface SourceRange {
+    /**
+     * Inclusive UTF-16 source offset.
+     */
     start: number;
+
+    /**
+     * Exclusive UTF-16 source offset.
+     */
     end: number;
+
+    /**
+     * Exact source text within the range.
+     */
     text: string;
 }
 

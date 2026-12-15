@@ -215,11 +215,30 @@ export function generateList(ast: FilterList): string {
  * A parser call represented in the golden input table.
  */
 export interface GoldenParseInstruction {
+    /**
+     * Unique golden input identifier.
+     */
     id: string;
+
+    /**
+     * Source text to parse.
+     */
     input: string;
+
+    /**
+     * Parser entry point, defaulting to a single rule.
+     */
     kind?: 'rule' | 'list' | 'domainList' | 'appList' | 'methodList'
     | 'stealthOptionList' | 'modifier' | 'atRule' | 'cssRule';
+
+    /**
+     * Planned parser options for the input.
+     */
     options?: CaseOptions;
+
+    /**
+     * Whether list parsing should retain invalid rules.
+     */
     tolerant?: boolean;
 }
 

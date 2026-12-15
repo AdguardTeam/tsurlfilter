@@ -6,8 +6,18 @@ import ts from 'typescript';
 
 type Literal = string | number | boolean | null | Literal[] | { [key: string]: Literal };
 
+/**
+ * Case data extracted from a literal case file.
+ */
 interface ParsedCase {
+    /**
+     * Unique case identifier.
+     */
     id: string;
+
+    /**
+     * Literal expectation data compared between revisions.
+     */
     expectation: Literal;
 }
 

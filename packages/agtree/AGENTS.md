@@ -132,6 +132,7 @@ You MUST follow the following rules for EVERY task that you perform:
 ### II. Code Quality Standards
 
 1. **JSDoc is required** on all exported functions, classes, and types.
+   Interface properties MUST have JSDoc comments.
 
    **Rationale**: Enforced by `eslint-plugin-jsdoc`.
 

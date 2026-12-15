@@ -4,7 +4,14 @@ import type { ParserCapacity } from '../ast-builder/capacity';
  * A numeric buffer accepted by the poisoning helper.
  */
 interface PoisonableBuffer {
+    /**
+     * Number of elements in the buffer.
+     */
     length: number;
+
+    /**
+     * Fills a buffer range with one numeric value.
+     */
     fill(value: number, start?: number, end?: number): unknown;
 }
 

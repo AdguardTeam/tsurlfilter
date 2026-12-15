@@ -4,10 +4,28 @@ import { expect } from 'vitest';
 import type { ErrorExpectation } from '../../cases/_schema';
 import { rangeForSubstring, type SourceRange } from '../../helpers/ranges';
 
+/**
+ * Unknown error fields inspected by the matcher.
+ */
 interface ErrorShape {
+    /**
+     * Potential syntax error code.
+     */
     code?: unknown;
+
+    /**
+     * Potential inclusive error offset.
+     */
     start?: unknown;
+
+    /**
+     * Potential exclusive error offset.
+     */
     end?: unknown;
+
+    /**
+     * Potential human-readable error message.
+     */
     message?: unknown;
 }
 

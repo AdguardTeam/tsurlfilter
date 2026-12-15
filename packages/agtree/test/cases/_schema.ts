@@ -181,17 +181,63 @@ export type ErrorExpectation = z.infer<typeof errorSchema>;
  */
 export type CaseOptions = z.infer<typeof optionsSchema>;
 
+/**
+ * Fields shared by successful and unsuccessful syntax cases.
+ */
 interface CaseBase {
+    /**
+     * Unique case identifier.
+     */
     id: string;
+
+    /**
+     * Rule or list source text.
+     */
     input: string;
+
+    /**
+     * Specification or documentation anchors covered by the case.
+     */
     spec: string[];
+
+    /**
+     * Expected fact source locations.
+     */
     loc?: Record<string, [string, number]>;
+
+    /**
+     * Expected generator round-trip mode.
+     */
     roundTrip?: 'exact' | 'whitespace' | 'none';
+
+    /**
+     * Exact generated text required for whitespace round trips.
+     */
     roundTripOutput?: string;
+
+    /**
+     * Dialect-specific outcome and metadata overrides.
+     */
     dialects?: Partial<Record<Exclude<DialectConfiguration, DialectConfiguration.Default>, DialectExpectation>>;
+
+    /**
+     * Jira key for a known failure.
+     */
     known?: string;
+
+    /**
+     * Planned parser options for the case.
+     */
     options?: CaseOptions;
+
+    /**
+     * Related Jira issue keys.
+     */
     refs?: string[];
+
+    /**
+     * Regression provenance.
+     */
     origin?: string;
 }
 
@@ -219,7 +265,14 @@ export type DefinedCase = Case & { roundTrip: 'exact' | 'whitespace' | 'none' };
  * Optional catalog checks supplied by later stages.
  */
 export interface CatalogOptions {
+    /**
+     * Specification identifiers allowed in case references.
+     */
     specIds?: ReadonlySet<string>;
+
+    /**
+     * Fact keys covered by golden tests instead of two cases.
+     */
     goldenFactKeys?: ReadonlySet<string>;
 }
 

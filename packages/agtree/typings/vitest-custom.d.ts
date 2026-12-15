@@ -21,10 +21,29 @@ declare module 'vitest' {
     // declaration merging, and are otherwise unused by this matcher.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     interface Matchers<R, T> {
+        /**
+         * Checks conversion with the legacy comparison helper.
+         */
         toBeConvertedProperly: RemoveFirstArg<ToBeConvertedProperly>;
+
+        /**
+         * Checks conversion with the current comparison helper.
+         */
         toBeConvertedProperlyNew: RemoveFirstArg<ToBeConvertedProperlyNew>;
+
+        /**
+         * Checks conversion to the requested dialect targets.
+         */
         toConvertTo(expected: string[], options: { target: ConversionTarget }): R;
+
+        /**
+         * Checks a subset of behavior facts.
+         */
         toHaveFacts(expected: Facts): R;
+
+        /**
+         * Checks a coded syntax error and its source range.
+         */
         toThrowSyntaxError(input: string, expected: ErrorExpectation): R;
     }
 }
