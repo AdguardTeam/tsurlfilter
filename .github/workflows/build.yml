@@ -232,6 +232,9 @@ jobs:
       - name: Run finalize-changelog regression tests
         run: bash tests/finalize-changelog.sh
 
+      - name: Run release workflow regression tests
+        run: node --test tests/release-workflows.test.mjs
+
       - name: Run verify-tarball regression tests
         run: bash tests/verify-tarball.test.sh
 

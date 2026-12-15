@@ -37,10 +37,11 @@ derived from the package changelog and injected temporarily by
 1. **Prepare**: dispatch `prepare-release.yml` with the package name and required
    `version` input — a release version **with** the `v` prefix, e.g. `v5.0.4`
    (matching the org-wide `create-release-pr` schema; a bare `5.0.4` is also
-   accepted). It finalizes the package's `CHANGELOG.md`, pushes
-   `release-bump/<package>-v<version>` and opens the release PR. The Actions
-   run list shows the requested package and version, for example
-   `Prepare release tsurlfilter v4.2.0`.
+   accepted). It finalizes the package's `CHANGELOG.md` with an undated
+   `## [<version>]` heading, pushes `release-bump/<package>-v<version>` and
+   opens the release PR. The Actions run list shows the requested package and
+   version, for example `Prepare release tsurlfilter v4.2.0`. The publication
+   date is added after the private release is published.
 2. **Merge**: review and merge the release PR into `master`.
 3. **Publish**: `publish-release.yml` auto-fires on the merged
    `release-bump/<package>-v<version>` PR — Docker test + build → npm publish
@@ -49,7 +50,12 @@ derived from the package changelog and injected temporarily by
    of `publish-stable-dnr-rulesets.yml`, see AG-59859) → tag
    `<package>-v<version>` (created only after the publish
    succeeds) → private GitHub Release in this repository and, in parallel,
-   mirror to `AdguardTeam/tsurlfilter` + public GitHub Release → Slack.
+   mirror to `AdguardTeam/tsurlfilter` + public GitHub Release → changelog
+   publication date → Slack. After the private release of record is
+   published, `stamp-changelog-date` writes its UTC `published_at` date into
+   the undated package changelog in `master`; the private release remains the
+   release of record, the public mirror release is unchanged, and the tag
+   archive stays undated.
 
 There is no version-increment workflow. Start the next release by dispatching
 `prepare-release.yml` with the next version.
@@ -82,6 +88,15 @@ section instead.
   ```bash
   gh run rerun <run-id> --failed
   ```
+
+  The changelog date stamp is part of those failed jobs: a stamp failure does
+  not cancel the release or move the tag, and `Re-run failed jobs` is
+  idempotent on the same date (no second commit). Successful `parse` and
+  `gh-release` jobs are not rerun and keep their `version` and `release-id`
+  outputs for the stamp job. `contents: write` covers the private release
+  `GET` for `AdGuardSoftwareLimited/ext-tsurlfilter`. A future draft flow
+  that calls stamp after manual publication (`release.published`) is a
+  coordination gate only and is not implemented.
 
   If the publish leg itself succeeded but the downstream jobs were *skipped*
   (rather than failed — e.g. the pre-fix skip propagation in AG-59411):

@@ -42,9 +42,38 @@ topological publish order.
    creates the public GitHub Release. Both attach the same changelog and
    package. The private leg is forward-only: versions released before it
    existed are not backfilled.
-6. **Notify** — posts a Slack success message after both release legs
-   succeeded; a separate job alerts the channel when any leg of the unattended
-   release fails.
+6. **Changelog publication date** — after the private release of record
+   exists, the `stamp-changelog-date` job reads its `published_at` from the
+   private repository (`GET /repos/AdGuardSoftwareLimited/ext-tsurlfilter/releases/{id}`),
+   requires a published release (not a draft) with a valid timestamp, and
+   writes the UTC publication date into the undated `## [<version>]` heading of
+   `packages/<package>/CHANGELOG.md` in `master` through `protected-push` with
+   `expected-sha`. The private release remains the release of record; the
+   public mirror release and the tag archive stay unchanged with the undated
+   heading. The prepare workflow's finalizer emits the undated heading.
+7. **Notify** — posts a Slack success message after both release legs and the
+   changelog stamp succeeded; a separate job alerts the channel when any leg
+   of the unattended release fails, including the stamp.
+
+## Changelog publication date and reruns
+
+The package changelog heading stays undated during prepare
+(`## [<version>]`). The release check uses the private GitHub Release of
+record: `stamp-changelog-date` requires `draft == false` and a non-empty,
+parseable `published_at`, and stamps `## [<version>] - YYYY-MM-DD` using its
+UTC date. The public mirror release is unchanged, and the tag archive keeps
+the undated heading.
+
+A stamp failure does not cancel the release or move the tag. Fix the cause and
+use **Re-run failed jobs**: a rerun on the same date is idempotent and creates
+no second commit. Successful `parse` and `gh-release` jobs are not rerun and
+keep their outputs (`version`, `release-id`) for the stamp job. `contents:
+write` includes read and covers the private release `GET` because
+`RELEASE_REPO` is this repository (`AdGuardSoftwareLimited/ext-tsurlfilter`),
+not the public mirror `target_repo`. Releases created with `GITHUB_TOKEN` do
+not emit `release.published`; a future draft flow that calls stamp after
+manual publication is a coordination gate only and is not implemented in this
+workflow.
 
 ## Inputs
 
@@ -124,7 +153,7 @@ Notification failures are non-blocking.
 
 The selected package or one of its workspace dependencies has no normalized
 release heading. Every publishable changelog must use bracket version headings
-(`## [X.Y.Z] - date`). A `v` prefix (`## [v6.0.2]`) is not supported.
+(`## [X.Y.Z]` or `## [X.Y.Z] - date`). A `v` prefix (`## [v6.0.2]`) is not supported.
 
 ### npm publish fails with a 409
 

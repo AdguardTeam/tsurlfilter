@@ -13,14 +13,19 @@ caller — the wrapper would be an untested artifact).
 1. Empties the `[Unreleased]` section, keeping the standard subsection
    template (`Added` / `Changed` / `Deprecated` / `Removed` / `Fixed` /
    `Security`).
-2. Moves the previously-unreleased entries under a new
-   `## [<version>] - <YYYY-MM-DD>` heading, dropping empty subsections.
+2. Moves the previously-unreleased entries under a new undated
+   `## [<version>]` heading, dropping empty subsections. Production prepare
+   emits no date; the publish workflow's `stamp-changelog-date` job adds the
+   UTC publication date (`## [<version>] - YYYY-MM-DD`) after the private
+   release is published.
 3. Exposes the new section as the `release_notes` output (multiline `$GITHUB_OUTPUT`
    heredoc syntax, suitable for a release PR body).
 
 The script fails when the changelog has no `[Unreleased]` section, when the new
 version heading cannot be found after the rewrite, or when the version was
-already released (no duplicate heading).
+already released (no duplicate heading). The duplicate check accepts both an
+undated `## [<version>]` heading and a dated `## [<version>] - YYYY-MM-DD`
+heading from before this change.
 
 ## Environment
 
@@ -29,7 +34,6 @@ already released (no duplicate heading).
 | `CHANGELOG_PATH` | Path to the changelog file (e.g. `packages/agtree/CHANGELOG.md`) |
 | `NEW_VERSION` | Version being released (e.g. `4.2.0`, `4.2.0-beta.1`) |
 | `GITHUB_OUTPUT` | Step output file provided by the runner |
-| `FINALIZE_DATE` | Optional `YYYY-MM-DD` to override "today" (deterministic tests) |
 
 ## Usage
 

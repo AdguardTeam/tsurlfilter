@@ -404,16 +404,92 @@ jobs:
       contents: write
       id-token: write
 
+  stamp-changelog-date:
+    # After the private GitHub Release of record is published, stamp its UTC
+    # publication date into the undated `## [<version>]` heading of the
+    # package changelog on master. The private release stays the release of
+    # record; the public mirror release and the tag archive stay unchanged
+    # with the undated heading. A failure here does not cancel the release:
+    # `Re-run failed jobs` keeps the successful `parse`/`gh-release` outputs
+    # and is idempotent (a matching date is a no-op with no commit).
+    needs: [parse, gh-release]
+    runs-on: team-${{ inputs.team }}
+    timeout-minutes: 10
+    # `contents: write` — push the changelog follow-up and read the private
+    # release (`RELEASE_REPO` is this repository)
+    # `id-token: write` — Octopass OIDC for protected-push
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      RELEASE_REPO: AdGuardSoftwareLimited/ext-tsurlfilter
+    steps:
+      - name: Checkout fresh master
+        uses: actions/checkout@v6
+        with:
+          ref: master
+          persist-credentials: false
+
+      - name: Capture checkout head
+        id: head
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Read private release publication date
+        id: release
+        uses: actions/github-script@v8
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const RELEASE_REPO = process.env.RELEASE_REPO;
+            const releaseId = '${{ needs.gh-release.outputs.release-id }}';
+            if (!releaseId) {
+              core.setFailed('Missing release-id from gh-release');
+              return;
+            }
+            const { data: release } = await github.request(
+              `GET /repos/${RELEASE_REPO}/releases/${{ needs.gh-release.outputs.release-id }}`
+            );
+            if (release.draft !== false) {
+              core.setFailed(`Release ${releaseId} is still a draft`);
+              return;
+            }
+            if (!release.published_at || Number.isNaN(Date.parse(release.published_at))) {
+              core.setFailed(`Release ${releaseId} has no valid published_at`);
+              return;
+            }
+            const date = new Date(release.published_at).toISOString().slice(0, 10);
+            console.log(`Release ${releaseId} published_at=${release.published_at} -> ${date}`);
+            core.setOutput('date', date);
+
+      - name: Stamp changelog date
+        uses: AdGuardSoftwareLimited/actions/actions/stamp-changelog-date@master
+        with:
+          changelog-path: packages/${{ inputs.package }}/CHANGELOG.md
+          version: ${{ needs.parse.outputs.version }}
+          date: ${{ steps.release.outputs.date }}
+
+      - name: Push changelog date
+        uses: AdGuardSoftwareLimited/actions/actions/protected-push@master
+        with:
+          repository: ${{ github.repository }}
+          branch: master
+          commit-message: Set changelog date for ${{ inputs.package }} v${{ needs.parse.outputs.version }}
+          files: packages/${{ inputs.package }}/CHANGELOG.md
+          expected-sha: ${{ steps.head.outputs.sha }}
+
   notify:
     name: Notify
-    needs: [parse, gh-release, mirror-and-release]
+    needs: [parse, gh-release, stamp-changelog-date, mirror-and-release]
     # Same skip-propagation fix as `tag` and `mirror-and-release` — see the
     # full explanation there. `!cancelled()` must stay: without a status-check
     # function the default success() check skips this job whenever any needed
     # job upstream was skipped, and one publish leg is always skipped (the one
     # not selected by publish_target) — so without it `notify` never runs on a
     # successful release.
-    if: ${{ !cancelled() && needs.gh-release.result == 'success' && needs.mirror-and-release.result == 'success' }}
+    if: ${{ !cancelled() && needs.gh-release.result == 'success' && needs.stamp-changelog-date.result == 'success' && needs.mirror-and-release.result == 'success' }}
     runs-on: team-${{ inputs.team }}
     timeout-minutes: 10
     permissions:
@@ -452,7 +528,7 @@ jobs:
 
   notify-failure:
     name: Notify on failure
-    needs: [parse, build, publish, publish-ak, tag, gh-release, mirror-and-release, notify]
+    needs: [parse, build, publish, publish-ak, tag, gh-release, stamp-changelog-date, mirror-and-release, notify]
     # Once the release PR merges the publish is unattended, so a failed release
     # (npm 409, OIDC hiccup, mirror fault) must reach the channel. A cancelled
     # run is not a failure. The message names every leg that did not succeed.
@@ -474,12 +550,13 @@ jobs:
           PUBLISH_AK: ${{ needs.publish-ak.result }}
           TAG: ${{ needs.tag.result }}
           GH_RELEASE: ${{ needs.gh-release.result }}
+          STAMP: ${{ needs.stamp-changelog-date.result }}
           MIRROR: ${{ needs.mirror-and-release.result }}
           NOTIFY: ${{ needs.notify.result }}
         run: |
           set -euo pipefail
           failed=""
-          for entry in "parse:$PARSE" "build:$BUILD" "publish:$PUBLISH" "publish-ak:$PUBLISH_AK" "tag:$TAG" "gh-release:$GH_RELEASE" "mirror-and-release:$MIRROR" "notify:$NOTIFY"; do
+          for entry in "parse:$PARSE" "build:$BUILD" "publish:$PUBLISH" "publish-ak:$PUBLISH_AK" "tag:$TAG" "gh-release:$GH_RELEASE" "stamp-changelog-date:$STAMP" "mirror-and-release:$MIRROR" "notify:$NOTIFY"; do
             name="${entry%%:*}"
             result="${entry##*:}"
             if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then

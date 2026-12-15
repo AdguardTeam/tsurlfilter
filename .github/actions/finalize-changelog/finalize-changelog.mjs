@@ -3,8 +3,10 @@
  * @file Finalizes a keep-a-changelog CHANGELOG.md for a release:
  *   1. Empties the [Unreleased] section, keeping the standard subsection
  *      template (Added/Changed/Deprecated/Removed/Fixed/Security).
- *   2. Moves the previously-unreleased entries under a new
- *      `## [<version>] - <YYYY-MM-DD>` heading, dropping empty subsections.
+ *   2. Moves the previously-unreleased entries under a new undated
+ *      `## [<version>]` heading, dropping empty subsections. The publication
+ *      date is stamped later by the publish workflow after the private release
+ *      is published.
  *   3. Appends the new section to $GITHUB_OUTPUT as `release_notes`
  *      (multiline output syntax).
  *   4. When link-reference definitions are present, emits a `[<version>]: ...`
@@ -37,9 +39,6 @@ const fail = (message) => {
 
 const changelogPath = process.env.CHANGELOG_PATH;
 const newVersion = process.env.NEW_VERSION;
-// FINALIZE_DATE (YYYY-MM-DD) overrides "today" so tests are deterministic and
-// a UTC-midnight boundary between cases cannot flip the produced date.
-const today = process.env.FINALIZE_DATE || new Date().toISOString().slice(0, 10);
 
 if (!/^\d+\.\d+\.\d+(-[a-z]+\.[0-9]+)?$/.test(newVersion || '')) {
     fail(`Invalid NEW_VERSION '${newVersion}'. Expected: <M>.<m>.<p>[-<channel>.<N>]`);
@@ -179,7 +178,7 @@ while (i < lines.length) {
             result.push('');
         }
 
-        result.push(`## [${newVersion}] - ${today}`);
+        result.push(`## [${newVersion}]`);
 
         // Preserve any content that appeared above the first subsection.
         if (preamble.length > 0) {

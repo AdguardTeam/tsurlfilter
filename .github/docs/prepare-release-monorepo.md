@@ -17,8 +17,9 @@ This workflow is consumed by this repository's own `prepare-release.yml`;
 
 1. Validates the required workflow-dispatch `version` input.
 2. Finalizes `packages/<package>/CHANGELOG.md`: moves the `[Unreleased]`
-   entries into a dated `## [<version>] - <date>` heading and resets
-   `[Unreleased]`.
+   entries into an undated `## [<version>]` heading and resets
+   `[Unreleased]`. The publication date is added by the publish workflow after
+   the private release is published.
 3. Pushes branch `release-bump/<package>-v<version>` and opens a PR back to
    the calling branch.
 
