@@ -243,6 +243,20 @@ if grep -Fq '## [6.0.3] - ' <<<"${double_out}" || grep -Fq '## [6.0.4] - ' <<<"$
     echo 'FAIL tsurlfilter-mixed-two-releases: new headings must not have a date suffix' >&2
     exit 1
 fi
+double_notes_603="$(sed -n '2,$p' "${double_dir}/github-output-6.0.3" | sed '$d')"
+double_notes_604="$(sed -n '2,$p' "${double_dir}/github-output-6.0.4" | sed '$d')"
+if ! grep -q '^## \[6\.0\.3\]$' <<<"${double_notes_603}"; then
+    echo 'FAIL tsurlfilter-mixed-two-releases: release_notes for 6.0.3 missing undated ## [6.0.3] heading' >&2
+    exit 1
+fi
+if ! grep -q '^## \[6\.0\.4\]$' <<<"${double_notes_604}"; then
+    echo 'FAIL tsurlfilter-mixed-two-releases: release_notes for 6.0.4 missing undated ## [6.0.4] heading' >&2
+    exit 1
+fi
+if grep -Fq '## [6.0.3] - ' <<<"${double_notes_603}" || grep -Fq '## [6.0.4] - ' <<<"${double_notes_604}"; then
+    echo 'FAIL tsurlfilter-mixed-two-releases: release_notes must not have a date suffix' >&2
+    exit 1
+fi
 if ! grep -q '^\[Unreleased\]: .*compare/tsurlfilter-v6\.0\.4\.\.\.HEAD$' <<<"${double_out}"; then
     echo 'FAIL tsurlfilter-mixed-two-releases: [Unreleased] not re-pointed at the 2nd release tag' >&2
     exit 1
