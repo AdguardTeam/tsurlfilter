@@ -504,7 +504,10 @@ export class UboSandboxRunner {
         if (errorCode === 'ENOENT') {
             return true;
         }
-        return code !== null && code !== 0 && /operation not permitted|permission denied/i.test(stderr);
+        const diagnosticPrefix = /^unshare: (?:unshare failed|unshare\(0x[\da-f]+\)): /i.exec(stderr);
+        const diagnosticError = diagnosticPrefix ? stderr.slice(diagnosticPrefix[0].length) : '';
+        const namespaceError = /^(?:operation not permitted|permission denied)(?:\r?\n|$)/i;
+        return code !== null && code !== 0 && namespaceError.test(diagnosticError);
     }
 
     /**
