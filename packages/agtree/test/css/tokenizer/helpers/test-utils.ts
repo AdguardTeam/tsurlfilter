@@ -11,25 +11,10 @@ import { Tokenizer } from '../../../../src/tokenizer/tokenizer';
  * Result of tokenizing a source string for use in CSS mapping tests.
  */
 export interface TokenizeResult {
-    /**
-     * The types value.
-     */
     types: Uint8Array;
-    /**
-     * The ends value.
-     */
     ends: Uint32Array;
-    /**
-     * The source value.
-     */
     source: string;
-    /**
-     * The token count value.
-     */
     tokenCount: number;
-    /**
-     * The initial offset value.
-     */
     initialOffset: number;
 }
 

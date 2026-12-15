@@ -110,16 +110,7 @@ async function extractFromFile(filePath: string): Promise<Scriptlet[]> {
 
             let description: string | undefined;
             let since: string | undefined;
-            const jsdocParams = new Map<string, {
-                /**
-                 * Type discriminator.
-                 */
-                type?: string;
-                /**
-                 * The description value.
-                 */
-                description?: string;
-            }>();
+            const jsdocParams = new Map<string, { type?: string; description?: string }>();
 
             // Parse JSDoc if found
             if (jsdocComment) {

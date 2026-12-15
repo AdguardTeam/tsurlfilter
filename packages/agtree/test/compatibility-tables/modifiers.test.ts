@@ -56,12 +56,7 @@ describe('Modifiers Compatibility Table', () => {
             expect(data).not.toBeNull();
             expect(Object.isFrozen(data)).toBe(true);
             expect(() => {
-                (data as {
-                    /**
-                     * The block only value.
-                     */
-                    blockOnly: boolean;
-                }).blockOnly = true;
+                (data as { blockOnly: boolean }).blockOnly = true;
             }).toThrow(TypeError);
             expect(modifiersCompatibilityTable.get('important', Platform.AdgOsWindows)?.blockOnly).toBe(false);
         });

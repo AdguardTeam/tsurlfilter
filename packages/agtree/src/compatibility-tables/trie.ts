@@ -186,13 +186,7 @@ export class TrieNode<T> {
      */
     public toJSON(): unknown {
         const result: {
-            /**
-             * The data value.
-             */
             data?: T;
-            /**
-             * Child nodes.
-             */
             children?: Record<string, unknown>;
         } = {};
 
@@ -220,13 +214,7 @@ export class TrieNode<T> {
     public static fromJSON<T>(json: unknown): TrieNode<T> {
         const node = new TrieNode<T>();
         const obj = json as {
-            /**
-             * The data value.
-             */
             data?: T;
-            /**
-             * Child nodes.
-             */
             children?: Record<string, unknown>;
         };
 

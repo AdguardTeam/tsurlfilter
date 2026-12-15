@@ -38,24 +38,7 @@ import { getModifierValueKind } from './modifier-kind';
 import { isRegexLiteral } from './regex-literal';
 import { ValueParser } from './value';
 
-type ModifierBounds = {
-    /**
-     * The name start value.
-     */
-    nameStart: number;
-    /**
-     * The name end value.
-     */
-    nameEnd: number;
-    /**
-     * The value start value.
-     */
-    valueStart: number;
-    /**
-     * The value end value.
-     */
-    valueEnd: number;
-};
+type ModifierBounds = { nameStart: number; nameEnd: number; valueStart: number; valueEnd: number };
 
 /**
  * Parser for a single modifier.

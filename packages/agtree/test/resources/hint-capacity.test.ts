@@ -144,12 +144,7 @@ describe('agent capacity (F-013)', () => {
         const source = `[${'AdGuard; '.repeat(count)}]`;
         const ast = new RuleParserPipeline().parse(source);
 
-        expect((ast as unknown as {
-            /**
-             * Child nodes.
-             */
-            children: unknown[];
-        }).children).toHaveLength(count);
+        expect((ast as unknown as { children: unknown[] }).children).toHaveLength(count);
     });
 
     test.each([481, 600])('n = %i agents gives a capacity error, not "Agent name cannot be empty"', (count) => {

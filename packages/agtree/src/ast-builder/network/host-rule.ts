@@ -25,15 +25,15 @@ const COMMENT_MARKER = '#';
 
 interface RawPart {
     /**
-     * Stored value.
+     * Whitespace-separated text of this part, e.g. the IP or a hostname.
      */
     value: string;
     /**
-     * Start offset.
+     * Offset where the part starts in the rule source.
      */
     start: number;
     /**
-     * End offset.
+     * Offset where the part ends in the rule source.
      */
     end: number;
 }

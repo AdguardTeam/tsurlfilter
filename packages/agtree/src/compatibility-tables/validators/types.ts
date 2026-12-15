@@ -23,11 +23,11 @@ export type ValidatorFn = (value: string, ctx: ValidationContext, platform?: Pla
  */
 export interface Validator {
     /**
-     * Item name.
+     * Name used to look the validator up in compatibility tables.
      */
     name: string;
     /**
-     * The validate value.
+     * Function that validates a value and records issues in the context.
      */
     validate: ValidatorFn;
 }

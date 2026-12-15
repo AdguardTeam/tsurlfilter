@@ -66,33 +66,12 @@ function count(): number {
  * @returns Object exposing each declaration field.
  */
 function decl(i: number): {
-    /**
-     * The property start value.
-     */
     propertyStart: number;
-    /**
-     * The property end value.
-     */
     propertyEnd: number;
-    /**
-     * The value start value.
-     */
     valueStart: number;
-    /**
-     * The value end value.
-     */
     valueEnd: number;
-    /**
-     * The important value.
-     */
     important: number;
-    /**
-     * The property str value.
-     */
     propertyStr: string;
-    /**
-     * The value str value.
-     */
     valueStr: string;
 } {
     const base = DATA_OFFSET + DL_HEADER_SIZE + i * DECL_STRIDE;

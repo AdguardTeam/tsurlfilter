@@ -96,16 +96,7 @@ let subCtx: ParserContext | undefined;
  *
  * @returns The shared tokenizer and parser context.
  */
-function ensureSubParserContext(): {
-    /**
-     * The tokenizer value.
-     */
-    tokenizer: Tokenizer;
-    /**
-     * The ctx value.
-     */
-    ctx: ParserContext;
-} {
+function ensureSubParserContext(): { tokenizer: Tokenizer; ctx: ParserContext } {
     if (!subTokenizer || !subCtx) {
         subTokenizer = new Tokenizer(SUB_PARSE_TOKEN_CAPACITY);
         // createParserContext sizes ctx.data to at least HF_MIN_DATA_SLOTS
@@ -124,15 +115,15 @@ function ensureSubParserContext(): {
  */
 interface SelectorOffsetSegment {
     /**
-     * The cleaned start value.
+     * Offset of the segment start in the cleaned selector text.
      */
     cleanedStart: number;
     /**
-     * The source start value.
+     * Offset of the same character in the original rule source.
      */
     sourceStart: number;
     /**
-     * The length value.
+     * Number of characters in the segment.
      */
     length: number;
 }

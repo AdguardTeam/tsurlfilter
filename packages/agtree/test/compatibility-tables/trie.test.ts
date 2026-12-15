@@ -74,16 +74,7 @@ describe('TrieNode', () => {
             numberTrie.insert(['num'], 123);
             expect(numberTrie.get(['num'])).toBe(123);
 
-            const objectTrie = new TrieNode<{
-                /**
-                 * Identifier.
-                 */
-                id: number;
-                /**
-                 * Item name.
-                 */
-                name: string;
-            }>();
+            const objectTrie = new TrieNode<{ id: number; name: string }>();
             const obj = { id: 1, name: 'test' };
             objectTrie.insert(['obj'], obj);
             expect(objectTrie.get(['obj'])).toBe(obj);
@@ -363,16 +354,7 @@ describe('TrieNode', () => {
         });
 
         it('should handle objects as data', () => {
-            const trie = new TrieNode<{
-                /**
-                 * Item name.
-                 */
-                name: string;
-                /**
-                 * Stored value.
-                 */
-                value: number;
-            }>();
+            const trie = new TrieNode<{ name: string; value: number }>();
 
             const data1 = { name: 'first', value: 100 };
             const data2 = { name: 'second', value: 200 };
@@ -381,16 +363,7 @@ describe('TrieNode', () => {
             trie.insert(['path2'], data2);
 
             const json = trie.toJSON();
-            const restored = TrieNode.fromJSON<{
-                /**
-                 * Item name.
-                 */
-                name: string;
-                /**
-                 * Stored value.
-                 */
-                value: number;
-            }>(json);
+            const restored = TrieNode.fromJSON<{ name: string; value: number }>(json);
 
             expect(restored.get(['path1'])).toEqual(data1);
             expect(restored.get(['path2'])).toEqual(data2);

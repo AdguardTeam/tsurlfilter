@@ -3,13 +3,7 @@
  */
 
 interface Range {
-    /**
-     * Start offset.
-     */
     start: number;
-    /**
-     * End offset.
-     */
     end: number;
 }
 

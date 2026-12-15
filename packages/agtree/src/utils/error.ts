@@ -1,7 +1,4 @@
 type ErrorWithMessage = {
-    /**
-     * Diagnostic message.
-     */
     message: string;
 };
 

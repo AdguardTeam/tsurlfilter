@@ -35,17 +35,8 @@ export type ProductRecords<T> = {
  * @template T Compatibility data schema.
  */
 export type RowByProduct<T> = {
-    /**
-     * The adblock product adg value.
-     */
     [AdblockProduct.Adg]: ProductRecords<T>;
-    /**
-     * The adblock product ubo value.
-     */
     [AdblockProduct.Ubo]: ProductRecords<T>;
-    /**
-     * The adblock product abp value.
-     */
     [AdblockProduct.Abp]: ProductRecords<T>;
 };
 

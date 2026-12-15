@@ -92,16 +92,7 @@ function parseScriptletJSDoc(jsdocComment: string) {
     let description: string | undefined;
     let since: string | undefined;
     const aliases: string[] = [];
-    const params = new Map<string, {
-        /**
-         * Type discriminator.
-         */
-        type?: string;
-        /**
-         * The description value.
-         */
-        description?: string;
-    }>();
+    const params = new Map<string, { type?: string; description?: string }>();
 
     if (parsed.length > 0) {
         const block = parsed[0];
@@ -186,16 +177,7 @@ function mergeAliases(
     aliasesFromArray: string[],
     existingAliases: string[],
     currentScriptletName?: string,
-): {
-    /**
-     * The scriptlet name value.
-     */
-        scriptletName?: string;
-        /**
-         * The aliases value.
-         */
-        aliases: string[];
-    } {
+): { scriptletName?: string; aliases: string[] } {
     const aliases = [...existingAliases];
     let scriptletName = currentScriptletName;
 
@@ -284,16 +266,7 @@ async function extractFromFile(filePath: string, exportedName: string): Promise<
             let description: string | undefined;
             let since: string | undefined;
             let aliases: string[] = [];
-            let jsdocParams = new Map<string, {
-                /**
-                 * Type discriminator.
-                 */
-                type?: string;
-                /**
-                 * The description value.
-                 */
-                description?: string;
-            }>();
+            let jsdocParams = new Map<string, { type?: string; description?: string }>();
 
             // Parse JSDoc if found
             if (jsdocComment) {

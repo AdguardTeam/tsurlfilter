@@ -138,20 +138,7 @@ describe('FilterListPipeline', () => {
 
     test('reports rule errors through onParseError in tolerant mode', () => {
         const source = '||example.com^\n#%#//scriptlet(';
-        const errors: Array<{
-            /**
-             * Expected error.
-             */
-            error: unknown;
-            /**
-             * Start offset.
-             */
-            start: number;
-            /**
-             * End offset.
-             */
-            end: number;
-        }> = [];
+        const errors: Array<{ error: unknown; start: number; end: number }> = [];
 
         const ast = pipeline.parse(source, {
             tolerant: true,
@@ -234,17 +221,7 @@ describe('FilterListPipeline', () => {
 
         expect(ast.children).toHaveLength(1);
         expect(ast.children[0]!.type).toBe(CosmeticRuleType.CssInjectionRule);
-        const { body } = ast.children[0] as {
-            /**
-             * The body value.
-             */
-            body: {
-                /**
-                 * The remove value.
-                 */
-                remove?: boolean;
-            };
-        };
+        const { body } = ast.children[0] as { body: { remove?: boolean } };
         expect(body.remove).toBeUndefined();
     });
 
@@ -431,16 +408,7 @@ describe('FilterListPipeline', () => {
             // fallback must split on it as well — otherwise both rules are
             // reported as a single error.
             const tinyPipeline = new FilterListPipeline({ tokenCapacity: 4, grow: false });
-            const errors: Array<{
-                /**
-                 * Start offset.
-                 */
-                start: number;
-                /**
-                 * End offset.
-                 */
-                end: number;
-            }> = [];
+            const errors: Array<{ start: number; end: number }> = [];
             const source = 'example.com##.ad-banner\f#%#//scriptlet(';
             const ast = tinyPipeline.parse(source, {
                 onParseError: (_error, start, end) => errors.push({ start, end }),
@@ -586,16 +554,7 @@ describe('FilterListPipeline parseHostRules parity (F-010)', () => {
     test('shifts host-rule locations to the rule position in the list', () => {
         const source = '||example.com^\n127.0.0.1 example.com';
         const ast = pipeline.parse(source, { parseHostRules: true, isLocIncluded: true }) as FilterList;
-        const hostRule = ast.children[1] as {
-            /**
-             * Start offset.
-             */
-            start?: number;
-            /**
-             * End offset.
-             */
-            end?: number;
-        };
+        const hostRule = ast.children[1] as { start?: number; end?: number };
 
         expect(hostRule.start).toBe(source.indexOf('127.0.0.1'));
         expect(hostRule.end).toBe(source.length);

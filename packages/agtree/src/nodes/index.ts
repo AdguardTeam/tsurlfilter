@@ -557,7 +557,7 @@ export interface ExpressionVariableNode extends Node {
      */
     type: typeof NodeType.Variable;
     /**
-     * Item name.
+     * Variable name, e.g. `adguard` or `windows` in `!#if (adguard && windows)`.
      */
     name: string;
 }
@@ -571,15 +571,15 @@ export interface ExpressionOperatorNode extends Node {
      */
     type: typeof NodeType.Operator;
     /**
-     * The operator value.
+     * Operator applied to the operands, e.g. `&&`, `||` or `!`.
      */
     operator: OperatorValue;
     /**
-     * The left value.
+     * Left operand, or the only operand of a unary operator.
      */
     left: AnyExpressionNode;
     /**
-     * The right value.
+     * Right operand. Absent for unary operators such as `!`.
      */
     right?: AnyExpressionNode;
 }
@@ -593,7 +593,7 @@ export interface ExpressionParenthesisNode extends Node {
      */
     type: typeof NodeType.Parenthesis;
     /**
-     * The expression value.
+     * Inner expression enclosed by the parentheses.
      */
     expression: AnyExpressionNode;
 }
@@ -723,7 +723,7 @@ export interface EmptyRule extends RuleBase {
  */
 export interface CommentBase extends RuleBase {
     /**
-     * The category value.
+     * Rule category, always `Comment` for comment rules.
      */
     category: typeof RuleCategory.Comment;
     /**
@@ -829,7 +829,7 @@ export interface ConfigNode extends Node {
      */
     type: typeof NodeType.ConfigNode;
     /**
-     * Stored value.
+     * Parsed linter configuration payload, e.g. the parsed config object of `#aglint-disable`.
      */
     value: object;
 }
@@ -846,7 +846,7 @@ export interface ConfigNode extends Node {
  */
 export interface ConfigCommentRule extends CommentBase {
     /**
-     * The category value.
+     * Rule category, always `Comment` for comment rules.
      */
     category: typeof RuleCategory.Comment;
     /**
@@ -906,7 +906,7 @@ export interface ConfigCommentRule extends CommentBase {
  */
 export interface PreProcessorCommentRule extends CommentBase {
     /**
-     * The category value.
+     * Rule category, always `Comment` for comment rules.
      */
     category: typeof RuleCategory.Comment;
     /**
@@ -963,7 +963,7 @@ export interface Agent extends Node {
  */
 export interface AgentCommentRule extends RuleBase {
     /**
-     * The category value.
+     * Rule category, always `Comment` for comment rules.
      */
     category: typeof RuleCategory.Comment;
 
@@ -1024,7 +1024,7 @@ export interface Hint extends Node {
  */
 export interface HintCommentRule extends RuleBase {
     /**
-     * The category value.
+     * Rule category, always `Comment` for comment rules.
      */
     category: typeof RuleCategory.Comment;
 
@@ -1869,7 +1869,7 @@ export interface HtmlFilteringRuleBody extends Node {
  */
 export interface CosmeticRule extends RuleBase {
     /**
-     * The category value.
+     * Rule category, always `Cosmetic` for cosmetic rules.
      */
     category: typeof RuleCategory.Cosmetic;
     /**
@@ -1934,7 +1934,7 @@ export interface ElementHidingRule extends CosmeticRule {
      */
     type: typeof CosmeticRuleType.ElementHidingRule;
     /**
-     * The body value.
+     * Body holding the element hiding selector list.
      */
     body: ElementHidingRuleBody;
 }
@@ -1970,7 +1970,7 @@ export interface CssInjectionRule extends CosmeticRule {
      */
     type: typeof CosmeticRuleType.CssInjectionRule;
     /**
-     * The body value.
+     * Body holding the injected CSS selectors and declarations.
      */
     body: CssInjectionRuleBody;
 }
@@ -2011,7 +2011,7 @@ export interface ScriptletInjectionRule extends CosmeticRule {
      */
     type: typeof CosmeticRuleType.ScriptletInjectionRule;
     /**
-     * The body value.
+     * Body holding the parsed scriptlet calls and their parameters.
      */
     body: ScriptletInjectionRuleBody;
 }

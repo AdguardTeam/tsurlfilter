@@ -40,38 +40,38 @@ const enum CodePoint {
 
 interface StructuralPositions {
     /**
-     * The all value.
+     * Offsets of every unescaped structural character: parentheses, square brackets and solidi.
      */
     all: number[];
     /**
-     * The left parentheses value.
+     * Offsets of unescaped `(` characters.
      */
     leftParentheses: number[];
     /**
-     * The right parentheses value.
+     * Offsets of unescaped `)` characters.
      */
     rightParentheses: number[];
     /**
-     * The left square brackets value.
+     * Offsets of unescaped `[` characters.
      */
     leftSquareBrackets: number[];
     /**
-     * The right square brackets value.
+     * Offsets of unescaped `]` characters.
      */
     rightSquareBrackets: number[];
 }
 
 interface ScannerCache {
     /**
-     * The source value.
+     * Source text the cached positions were collected from.
      */
     source: string;
     /**
-     * The positions value.
+     * Structural character offsets collected for the source.
      */
     positions: StructuralPositions;
     /**
-     * The literal results value.
+     * Memoized literal scan results, keyed by literal text.
      */
     literalResults: Map<string, number>;
 }

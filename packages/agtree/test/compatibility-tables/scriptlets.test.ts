@@ -138,17 +138,8 @@ describe('Scriptlets Compatibility Table', () => {
         // Platform-specific `parameters` replace the `common` list, so every
         // parameter must be listed in the platform entry.
         const cases: Array<{
-            /**
-             * Item name.
-             */
             name: string;
-            /**
-             * The platform value.
-             */
             platform: Platform;
-            /**
-             * The parameters value.
-             */
             parameters: string[];
         }> = [
             {

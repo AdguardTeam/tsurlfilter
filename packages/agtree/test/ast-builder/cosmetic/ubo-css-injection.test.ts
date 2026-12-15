@@ -199,12 +199,7 @@ describe('UboCssInjectionAstBuilder — complex rule', () => {
         // :matches-media() and :style() go to body
         expect(ast.body.mediaQueryList?.value).toBe('(min-width: 1024px) and (max-width: 1920px)');
         expect((ast.body.selectorList as Raw).value).toBe('body > .container:has-text(/ad/)');
-        expect((ast.body.declarationList as {
-            /**
-             * Stored value.
-             */
-            value: string;
-        }).value).toBe('padding: 0 !important;');
+        expect((ast.body.declarationList as { value: string }).value).toBe('padding: 0 !important;');
     });
 });
 
@@ -818,29 +813,11 @@ describe('UboCssInjectionAstBuilder — absolute sub-parsed locations', () => {
     });
 
     test.each<{
-        /**
-         * Item name.
-         */
         name: string;
-        /**
-         * The rule value.
-         */
         rule: string;
-        /**
-         * The selector value.
-         */
         selector: string;
-        /**
-         * The declaration value.
-         */
         declaration: string;
-        /**
-         * Modifier value.
-         */
         modifierValue?: string;
-        /**
-         * The media query value.
-         */
         mediaQuery?: string;
     }>([
         {

@@ -15,17 +15,8 @@ export { type ValidationIssue, ValidationContext } from '../compatibility-tables
  * per-call object allocations.
  */
 export type ValidationResult = {
-    /**
-     * The valid value.
-     */
     valid: boolean;
-    /**
-     * Expected error.
-     */
     error?: string;
-    /**
-     * The warn value.
-     */
     warn?: string;
 };
 

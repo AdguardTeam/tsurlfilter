@@ -64,16 +64,7 @@ export class UboCosmeticRuleModifierConverter {
      */
     public static convertFromAdg(
         modifierList: ModifierList,
-    ): ConversionResult<{
-        /**
-         * The modifier list value.
-         */
-            modifierList: ModifierList;
-            /**
-             * The domains value.
-             */
-            domains?: DomainList;
-        }> {
+    ): ConversionResult<{ modifierList: ModifierList; domains?: DomainList }> {
         const conversionMap = new MultiValueMap<number, Modifier | null>();
         let domainList: DomainList | null = null;
         let regexDomainValue: string | undefined;

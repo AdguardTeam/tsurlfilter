@@ -321,16 +321,7 @@ export class RuleParser {
      *
      * @returns The error source span.
      */
-    private static getErrorSpan(error: Error, fallbackEnd: number): {
-        /**
-         * Start offset.
-         */
-        start: number;
-        /**
-         * End offset.
-         */
-        end: number;
-    } {
+    private static getErrorSpan(error: Error, fallbackEnd: number): { start: number; end: number } {
         if (error instanceof AdblockSyntaxError) {
             return { start: error.start, end: error.end };
         }

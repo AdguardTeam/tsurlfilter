@@ -22,17 +22,8 @@ import {
 const parser = new RuleParserPipeline();
 
 interface SyntaxTestCase {
-    /**
-     * Input text.
-     */
     input: string;
-    /**
-     * The expected value.
-     */
     expected: number;
-    /**
-     * The reason value.
-     */
     reason: string;
 }
 

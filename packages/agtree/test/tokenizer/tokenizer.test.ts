@@ -4,13 +4,7 @@ import { TokenType } from '../../src/tokenizer/token-types';
 import { Tokenizer } from '../../src/tokenizer/tokenizer';
 
 type TokenResult = {
-    /**
-     * Type discriminator.
-     */
     type: TokenType;
-    /**
-     * Stored value.
-     */
     value: string;
 };
 

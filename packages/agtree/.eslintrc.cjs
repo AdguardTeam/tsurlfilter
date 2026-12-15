@@ -119,6 +119,35 @@ const IMPORT_PLUGIN_RULES = {
 };
 
 /**
+ * Selector matching the properties of an `interface` declaration body.
+ */
+const JSDOC_INTERFACE_PROPERTY_CONTEXT = 'TSInterfaceBody > TSPropertySignature';
+
+/**
+ * AST selectors which require a JSDoc block with a description.
+ *
+ * Interface properties are matched through `TSInterfaceBody` so that inline
+ * type literals — casts, return types and test fixtures — stay undocumented
+ * unless they carry real meaning.
+ */
+const JSDOC_CONTEXTS = [
+    'ClassDeclaration',
+    'ClassProperty',
+    'PropertyDefinition',
+    JSDOC_INTERFACE_PROPERTY_CONTEXT,
+    'FunctionDeclaration',
+    'MethodDefinition',
+];
+
+/**
+ * Contexts used by tests and tooling scripts, which document interface
+ * properties only where the description adds information.
+ */
+const JSDOC_TEST_CONTEXTS = JSDOC_CONTEXTS.filter(
+    (context) => context !== JSDOC_INTERFACE_PROPERTY_CONTEXT,
+);
+
+/**
  * JSDoc plugin rules.
  *
  * @see {@link https://github.com/gajus/eslint-plugin-jsdoc?tab=readme-ov-file#user-content-eslint-plugin-jsdoc-rules}
@@ -149,27 +178,13 @@ const JSDOC_PLUGIN_RULES = {
     'jsdoc/require-jsdoc': [
         'error',
         {
-            contexts: [
-                'ClassDeclaration',
-                'ClassProperty',
-                'PropertyDefinition',
-                'TSPropertySignature',
-                'FunctionDeclaration',
-                'MethodDefinition',
-            ],
+            contexts: JSDOC_CONTEXTS,
         },
     ],
     'jsdoc/require-description': [
         'error',
         {
-            contexts: [
-                'ClassDeclaration',
-                'ClassProperty',
-                'PropertyDefinition',
-                'TSPropertySignature',
-                'FunctionDeclaration',
-                'MethodDefinition',
-            ],
+            contexts: JSDOC_CONTEXTS,
         },
     ],
     'jsdoc/require-description-complete-sentence': [
@@ -318,6 +333,17 @@ module.exports = {
         BOUNDARIES_PLUGIN_RULES,
     ),
     overrides: [
+        {
+            files: ['test/**/*.ts', 'scripts/**/*.ts'],
+            rules: {
+                'jsdoc/require-jsdoc': ['error', {
+                    contexts: JSDOC_TEST_CONTEXTS,
+                }],
+                'jsdoc/require-description': ['error', {
+                    contexts: JSDOC_TEST_CONTEXTS,
+                }],
+            },
+        },
         {
             files: ['src/**/*.ts'],
             excludedFiles: ['src/testing/**/*.ts'],

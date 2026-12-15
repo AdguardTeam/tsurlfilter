@@ -52,16 +52,7 @@ function parseDeclarationList(
 
 describe('DeclarationListAstBuilder (parser-new)', () => {
     describe('DeclarationListAstBuilder.parse - valid cases', () => {
-        test.each<{
-            /**
-             * The actual value.
-             */
-            actual: string;
-            /**
-             * The expected value.
-             */
-            expected: NodeExpectFn<CssDeclarationList>;
-        }>([
+        test.each<{ actual: string; expected: NodeExpectFn<CssDeclarationList> }>([
             // single declaration
             {
                 actual: 'display: none',
@@ -147,16 +138,7 @@ describe('DeclarationListAstBuilder (parser-new)', () => {
     });
 
     describe('parseDeclarationList - !important', () => {
-        test.each<{
-            /**
-             * The actual value.
-             */
-            actual: string;
-            /**
-             * The expected value.
-             */
-            expected: NodeExpectFn<CssDeclarationList>;
-        }>([
+        test.each<{ actual: string; expected: NodeExpectFn<CssDeclarationList> }>([
             // !important declaration
             {
                 actual: 'display: none !important',
@@ -252,20 +234,7 @@ describe('DeclarationListAstBuilder (parser-new)', () => {
     });
 
     describe('parseDeclarationList - whitespace trimming', () => {
-        test.each<{
-            /**
-             * The actual value.
-             */
-            actual: string;
-            /**
-             * The expected property value.
-             */
-            expectedProperty: string;
-            /**
-             * Expected value.
-             */
-            expectedValue: string;
-        }>([
+        test.each<{ actual: string; expectedProperty: string; expectedValue: string }>([
             {
                 actual: '  display : none  ',
                 expectedProperty: 'display',
