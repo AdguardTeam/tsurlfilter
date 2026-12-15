@@ -126,6 +126,14 @@ export class MatchingResult {
     private popupRule: NetworkRule | null;
 
     /**
+     * Highest-priority allowlist rule with `$urlblock` among the matched rules
+     * and the source rule. A higher-priority allowlist without `$urlblock` can
+     * take the `basicRule` slot, so this rule is stored separately to keep the
+     * document-wide allowlist reachable.
+     */
+    private urlblockAllowlistRule: NetworkRule | null;
+
+    /**
      * Creates an instance of the MatchingResult struct and fills it with the rules.
      *
      * @param rules A list of network rules that match the request.
@@ -153,12 +161,17 @@ export class MatchingResult {
         this.headerRules = null;
         this.popupRule = null;
         this.cosmeticExceptionRule = null;
+        this.urlblockAllowlistRule = null;
 
         // eslint-disable-next-line no-param-reassign
         rules = MatchingResult.removeBadfilterRules(rules, resolveText);
 
         if (sourceRule) {
             this.documentRule = sourceRule;
+        }
+
+        if (MatchingResult.isUrlblockAllowlistRule(sourceRule)) {
+            this.urlblockAllowlistRule = sourceRule;
         }
 
         // Second - check if blocking rules (generic or all of them) are allowed
@@ -176,6 +189,11 @@ export class MatchingResult {
 
         // Iterate through the list of rules and fill the MatchingResult
         for (const rule of rules) {
+            if (MatchingResult.isUrlblockAllowlistRule(rule)) {
+                this.urlblockAllowlistRule = MatchingResult
+                    .pickWithHigherPriority(this.urlblockAllowlistRule, rule);
+            }
+
             if (rule.hasCosmeticOption()) {
                 this.cosmeticExceptionRule = MatchingResult
                     .pickWithHigherPriority(this.cosmeticExceptionRule, rule);
@@ -266,11 +284,12 @@ export class MatchingResult {
     /**
      * Picks the rule to keep in a single-rule slot.
      *
-     * Three slots keep exactly one rule and therefore compare priorities on
-     * insert: `basicRule`, `cosmeticExceptionRule` and `popupRule`. Without the
-     * comparison the winner would be the last matched rule, i.e. the result
-     * would depend on the order of rules in the filter lists. Slots that keep an
-     * array resolve priorities in their getters.
+     * Four slots keep exactly one rule and therefore compare priorities on
+     * insert: `basicRule`, `cosmeticExceptionRule`, `popupRule` and
+     * `urlblockAllowlistRule`. Without the comparison the winner would be the
+     * last matched rule, i.e. the result would depend on the order of rules in
+     * the filter lists. Slots that keep an array select their rules in the
+     * getters.
      *
      * @param current Rule currently kept in the slot.
      * @param candidate Rule matched for the same request.
@@ -403,6 +422,7 @@ export class MatchingResult {
     /**
      * Returns a single stealth rule, that is corresponding to the given option.
      * If no option is given, returns a rule that disables stealth completely if any.
+     * If several rules match, the first matching rule is returned, regardless of priority.
      *
      * @param stealthOption Stealth option name.
      *
@@ -547,6 +567,8 @@ export class MatchingResult {
     /**
      * Returns an array of urltransform rules.
      *
+     * Rules that a document-wide allowlist rule outranks are excluded.
+     *
      * Note: $urltransform rules should be applied BEFORE $removeparam rules
      * by the consumer (e.g. tswebextension).
      *
@@ -558,7 +580,11 @@ export class MatchingResult {
         }
 
         return MatchingResult.filterAdvancedModifierRules(
-            this.urlTransformRules,
+            MatchingResult.excludeOutrankedByDocumentAllowlist(
+                this.urlTransformRules,
+                this.urlblockAllowlistRule,
+                this.documentRule,
+            ),
             (rule) => ((x): boolean => x.getAdvancedModifierValue() === rule.getAdvancedModifierValue()),
         );
     }
@@ -860,23 +886,26 @@ export class MatchingResult {
     }
 
     /**
-     * Removes the rules that a document-wide allowlist rule outranks. The
-     * allowlist can be either the basic rule or the document rule, for example
-     * when it is passed as a frame rule. A rule with `$important` that outranks
-     * the allowlist still applies.
+     * Removes the rules that a document-wide allowlist rule outranks. A rule
+     * with `$important` that outranks the allowlist still applies.
      *
      * @param rules Rules to filter.
-     * @param basicRule Basic rule of the matching result.
-     * @param documentRule Document rule of the matching result.
+     * @param allowlistCandidate Allowlist candidate of the matching result. Pass
+     * the highest-priority document-wide allowlist here, not necessarily the
+     * basic rule: a higher-priority allowlist without `$urlblock` can occupy
+     * the basic rule slot and hide the document-wide allowlist.
+     * @param documentRule Document rule of the matching result. It may also be
+     * a document-wide allowlist, for example when it is passed as a frame
+     * rule.
      *
      * @returns Rules that are not outranked by a document-wide allowlist rule.
      */
     private static excludeOutrankedByDocumentAllowlist(
         rules: NetworkRule[],
-        basicRule: NetworkRule | null,
+        allowlistCandidate: NetworkRule | null,
         documentRule: NetworkRule | null,
     ): NetworkRule[] {
-        const allowlistRules = [basicRule, documentRule].filter(
+        const allowlistRules = [allowlistCandidate, documentRule].filter(
             MatchingResult.isUrlblockAllowlistRule,
         );
 

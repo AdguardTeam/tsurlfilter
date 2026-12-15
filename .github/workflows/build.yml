@@ -1,8 +1,25 @@
 name: Build
 
-# Lints, tests, and builds affected packages on pull requests and pushes to
-# master and release/browser-extension-v5.6 using per-package Docker test targets with affected-package detection
+# Lints, tests, and builds packages on pull requests, pushes and a nightly
+# schedule using per-package Docker test targets with affected-package detection
 # and workspace dependency closure.
+#
+# Change policy (decision record):
+# - Pull requests diff against the base branch (`origin/<base>...HEAD`).
+# - Pushes to master diff against `github.event.before` and run only the
+#   affected closure (`scripts/ci/compute-affected-packages.mjs`). Trade-offs,
+#   all accepted: a semantic merge conflict between two individually-green
+#   merges is caught by the next nightly full run, not immediately on the push;
+#   push runs never cancel each other (see concurrency below), because each
+#   push run is the only record of its own before..HEAD range; and a *pending*
+#   push run can still be replaced by a newer push (GitHub keeps one pending
+#   run per concurrency group), which defers that range's coverage to the
+#   nightly.
+# - Release branches, `workflow_dispatch` and the nightly schedule test every
+#   target. The nightly runs daily at 03:17 UTC: a non-zero minute, because
+#   GitHub delays top-of-hour schedules, and clear of update-companiesdb.yml's
+#   Tuesday 11:00 UTC master push. Nightly failures are owned by the Extensions
+#   on-call and reported to #adguard-extension-vcs.
 
 on:
   pull_request:
@@ -10,6 +27,9 @@ on:
     branches:
       - master
       - release/browser-extension-v5.6
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
 # Trust boundary (read before enabling): PR CI runs PR-controlled Docker
 # builds — and PR-modified steps of this very workflow, since `pull_request`
@@ -21,11 +41,24 @@ on:
 # PR runs (Settings > Actions > fork pull request workflows) before this lands
 # on the protected master path.
 
-# Cancel superseded runs on the same ref (ext-compiler pattern). Publish jobs
-# must never be cancellable — this group applies to CI only.
+# Cancel superseded runs on the same ref and event (ext-compiler pattern),
+# except push runs: each push run diffs its own before..HEAD range, so
+# cancelling it silently drops those commits from coverage — the successor
+# diffs from THIS run's HEAD. One residual hole is accepted and backstopped:
+# GitHub keeps only one PENDING run per concurrency group and cancels the
+# previously pending one regardless of cancel-in-progress, so in a three-push
+# burst (A running, B pending, C arrives) B's range is never diffed and waits
+# for the next nightly full run — a cancelled run satisfies neither `failure()`
+# nor the nightly gate. The nightly is the coverage backstop for that case
+# (the prepare/publish-release workflows refuse cancellable runs for the same
+# reason). Grouping by event keeps the nightly separate: a push cannot kill
+# the nightly and the nightly cannot kill a push. A manual workflow_dispatch
+# gets its own group too (event_name differs), so it never cancels an
+# in-flight nightly. Publish jobs must never be cancellable — this group
+# applies to CI only.
 concurrency:
-  group: ci-ext-tsurlfilter-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-ext-tsurlfilter-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
   contents: read
@@ -49,6 +82,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: node scripts/ci/compute-affected-packages.mjs
 
   test:
@@ -96,6 +130,14 @@ jobs:
             echo "::error::Test target did not write output/exit-code.txt; refusing to pass"
             exit 1
           fi
+          # The test-tswebextension stage writes the vitest github-actions
+          # reporter summary inside the container (retried-and-passed specs,
+          # AG-63600); surface it in this job's step summary when present.
+          # Appended before the exit below, so a failed run keeps its summary
+          # too — the reporter writes failure counts as well.
+          if [ -f output/.github-step-summary ]; then
+            cat output/.github-step-summary >> "${GITHUB_STEP_SUMMARY}"
+          fi
           CODE=$(cat output/exit-code.txt)
           if [ "$CODE" != "0" ]; then
             echo "::error::Tests failed with exit code ${CODE}"
@@ -122,9 +164,20 @@ jobs:
     # hand-maintained YAML copy of the dependency graph. This skips the ~2.5 min
     # Docker docs build for changes that cannot affect the generated output
     # (e.g. a tswebextension-only PR).
+    # Every event except pushes to master: a master push re-runs the same
+    # content that a green PR already validated, so it only duplicates work.
+    # Expressed via ref_name so the branch list stays only in on.push.branches —
+    # any future push branch keeps the docs check. Release-branch pushes run
+    # this check themselves; the nightly full suite (AG-63599) adds an extra
+    # docs-drift sweep over master: on `schedule` this job runs and the
+    # aggregate gate enforces it, since this job is the only place that runs
+    # the dnr-converter-update-docs-mv3-output target.
     if: >-
-      needs.changes.outputs.root-affected == 'true' ||
-      contains(fromJSON(needs.changes.outputs.matrix).include[*].target, 'dnr-converter')
+      (github.event_name != 'push' || github.ref_name != 'master') &&
+      (
+        needs.changes.outputs.root-affected == 'true' ||
+        contains(fromJSON(needs.changes.outputs.matrix).include[*].target, 'dnr-converter')
+      )
     runs-on: team-extensions
     timeout-minutes: 20
     steps:
@@ -158,16 +211,19 @@ jobs:
           bash -n scripts/ci/resolve-release-inputs.sh
           bash -n scripts/ci/verify-tarball.sh
           bash -n scripts/ci/check-npm-version.sh
+          bash -n scripts/ci/publish-bridge-set.sh
           bash -n tests/verify-tarball.test.sh
           bash -n tests/check-pr-open.test.sh
           bash -n tests/check-npm-version.test.sh
           bash -n tests/compute-affected-packages.test.sh
+          bash -n tests/publish-bridge-set.test.sh
           node --check scripts/ci/check-pr-open.mjs
           node --check .github/actions/finalize-changelog/finalize-changelog.mjs
           node --check scripts/inject-package-versions.mjs
           node --check scripts/ci/compute-affected-packages.mjs
           node --check scripts/ci/affected-classifier.mjs
           node --check scripts/ci/check-package-lists.mjs
+          node --check scripts/ci/verify-bridge-pack-output.mjs
           node --check scripts/ci/std-errors.mjs
 
       - name: Check package list drift
@@ -191,15 +247,26 @@ jobs:
       - name: Run compute-affected-packages regression tests
         run: bash tests/compute-affected-packages.test.sh
 
+      - name: Run all-tests-passed gate regression tests
+        run: node --test tests/all-tests-passed-gate.test.mjs
+
+      - name: Run publish-bridge-set regression tests
+        run: bash tests/publish-bridge-set.test.sh
+
+      - name: Run verify-bridge-pack-output regression tests
+        run: node --test tests/verify-bridge-pack-output.test.mjs
+
   notify-failure:
-    name: Notify master CI failure
+    name: Notify master or nightly CI failure
     needs: [changes, test, docs, workflows]
-    # Only push-to-master runs are unattended (PR failures are visible on the
-    # PR itself); the deleted Bamboo test plan posted failures to Slack, so a
-    # master failure must still reach the channel. Master now also absorbs the
-    # weekly companiesdb push, so a regression there is caught by this too.
-    # `docs` may be skipped (not affected) — skipped is not a failure.
-    if: ${{ github.event_name == 'push' && failure() }}
+    # Only unattended runs report to Slack: pushes to master and the nightly
+    # full suite (PR failures are visible on the PR itself). The deleted Bamboo
+    # test plan posted failures to Slack, so a master failure must still reach
+    # the channel. Master now also absorbs the weekly companiesdb push, so a
+    # regression there is caught by this too. On a master push `docs` always
+    # skips by policy (AG-63602) — skipped is not a failure, and this job's
+    # `failure()` only fires on real failures.
+    if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && failure() }}
     runs-on: team-extensions
     timeout-minutes: 10
     permissions:
@@ -210,7 +277,7 @@ jobs:
         uses: AdGuardSoftwareLimited/actions/actions/slack@master
         with:
           channel: '#adguard-extension-vcs'
-          message: ':x: *build.yml* master CI failed — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
+          message: ':x: *build.yml* ${{ github.event_name == ''schedule'' && ''nightly full suite'' || format(''CI on {0}'', github.ref_name) }} failed (event: ${{ github.event_name }}) — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
           color: danger
 
   # Aggregate gate required by the organization ruleset on the default branch
@@ -220,10 +287,12 @@ jobs:
   #
   # This repository uses affected-package detection, so `test` and `docs` are
   # skipped when there is nothing to run. A skip is accepted only when
-  # `changes` proves it: the test matrix is empty, or docs has no
-  # dnr-converter target and no root-level change. Every other job, and any
-  # job added to `needs` later, must succeed; a `failure`, `cancelled`, or
-  # missing result fails the gate.
+  # `changes` proves it — the test matrix is empty, or docs has no
+  # dnr-converter target and no root-level change — or when the docs skip is
+  # the master-push policy (AG-63602): docs skips every push to master
+  # because the push only duplicates its green PR run. Every other job, and
+  # any job added to `needs` later, must succeed; a `failure`, `cancelled`,
+  # or missing result fails the gate.
   #
   # Decision: 2026-12-09, AG-63619 (folded into AG-63286).
   all-tests-passed:
@@ -236,6 +305,9 @@ jobs:
     steps:
       - name: Verify the required jobs passed
         uses: actions/github-script@v8
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
         with:
           script: |
             const needs = ${{ toJSON(needs) }};
@@ -250,13 +322,22 @@ jobs:
             const nothingToTest = matrix !== null && matrix.length === 0;
             const nothingToDoc = matrix !== null && !rootAffected &&
               !matrix.some((entry) => entry.target === 'dnr-converter');
+            // The docs job skips master pushes by policy (a master push only
+            // duplicates the green PR run of the same commit, and the nightly
+            // full suite adds a plain-cron docs-drift sweep over master —
+            // AG-63602), even when
+            // the push's full matrix includes dnr-converter: treat it as
+            // legitimately skipped there. Explicit env keeps the duplicated
+            // predicate traceable to the docs job's own `if:`.
+            const masterPushDocsSkip = process.env.GITHUB_EVENT_NAME === 'push' &&
+              process.env.GITHUB_REF_NAME === 'master';
 
             const bad = [];
             for (const [name, job] of Object.entries(needs)) {
               const result = job.result ?? '(no result)';
               if (result === 'success') continue;
               if (result === 'skipped' && name === 'test' && nothingToTest) continue;
-              if (result === 'skipped' && name === 'docs' && nothingToDoc) continue;
+              if (result === 'skipped' && name === 'docs' && (nothingToDoc || masterPushDocsSkip)) continue;
               bad.push(`  - ${name}: ${result}`);
             }
             if (bad.length > 0) {

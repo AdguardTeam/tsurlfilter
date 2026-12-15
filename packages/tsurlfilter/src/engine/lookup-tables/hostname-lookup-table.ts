@@ -65,6 +65,10 @@ export class HostnameLookupTable implements ILookupTable {
             hostname = pattern.slice(SimpleRegex.MASK_START_URL.length, end);
         }
 
+        // Host matching is case-insensitive, and request subdomains are already
+        // lower-case, so index the rule host in lower case.
+        hostname = hostname.toLowerCase();
+
         if (!HostnameLookupTable.isValidHostname(hostname)) {
             return false;
         }

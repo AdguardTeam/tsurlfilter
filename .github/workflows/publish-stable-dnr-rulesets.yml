@@ -7,13 +7,15 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && format('Publish DNR ru
 
 # Once daily (00:17 UTC, ahead of the 12:00 and 17:00 UTC extension
 # auto-builds), build and publish @adguard/dnr-rulesets from each of the
-# supported stable/dnr-rulesets-* branches (5.0, 6.0, 6.1).
-# The lines carry incompatible ruleset formats: 6.0 and 6.1 are built with
-# @adguard/dnr-converter 2.x (metadata split into `metadata.chunk` rules) and
-# 5.0 with 1.x; neither reader loads the other format. So each line has its
-# own dist-tag: `latest` stays on LATEST_LINE until consumers migrate, every
-# other line publishes under `stable-<line>` (6.0 under `stable-6.0`, 6.1
-# under `stable-6.1`).
+# supported stable/dnr-rulesets-* branches (5.0, 6.0, 6.1, 7.0).
+# The lines do not share a ruleset format: 5.0 is built with
+# @adguard/dnr-converter 1.x, while 6.0, 6.1 (2.x) and 7.0 (3.x) split the
+# metadata into `metadata.chunk` rules, so a 5.0 reader loads none of them.
+# On top of that, each line has its own dist-tag, so a consumer pins a line and
+# with it the converter major its rulesets were produced with: `latest` stays
+# on LATEST_LINE until consumers migrate, every other line publishes under
+# `stable-<line>` (6.0 under `stable-6.0`, 6.1 under `stable-6.1`, 7.0 under
+# `stable-7.0`).
 # 5.0 introduced the switch to the standalone @adguard/dnr-converter,
 # replacing @adguard/tsurlfilter's DNR APIs; older lines are not published.
 #
@@ -40,7 +42,7 @@ on:
   workflow_dispatch:
     inputs:
       line:
-        description: 'Stable line to publish (5.0, 6.0 or 6.1); empty = all lines'
+        description: 'Stable line to publish (5.0, 6.0, 6.1 or 7.0); empty = all lines'
         required: false
         type: string
       publish_npm:
@@ -83,7 +85,7 @@ jobs:
 
           # Single source of truth for the published stable lines — the
           # check-package-lists.mjs drift guard asserts this assignment.
-          ALL_LINES="5.0 6.0 6.1"
+          ALL_LINES="5.0 6.0 6.1 7.0"
           # The line that owns `latest`. Move it to 6.0 once consumers read
           # the 6.0 format; every other line publishes under stable-<line>.
           # The drift guard asserts it is in ALL_LINES and matches the
@@ -106,9 +108,9 @@ jobs:
 
           # The public npm registry receives the `latest` line only, once a week
           # (the Monday round) or on an explicit dispatch — AG-59859. Every
-          # other line stays AK-only: three lines publishing would triple the
-          # packument growth, and nothing can depend on the npm tags of 6.0 and
-          # 6.1 because those never existed (`stable-5.0`, `stable-4.x` and
+          # other line stays AK-only: four lines publishing would quadruple the
+          # packument growth, and nothing can depend on the npm tags of 6.0, 6.1
+          # and 7.0 because those never existed (`stable-5.0`, `stable-4.x` and
           # `stable-3.3` do).
           if [ "$EVENT_NAME" = "schedule" ]; then
             # The cron string of this round, not the wall clock: a re-run keeps

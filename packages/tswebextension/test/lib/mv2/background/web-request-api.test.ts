@@ -1,4 +1,5 @@
 import {
+    afterEach,
     beforeEach,
     describe,
     expect,
@@ -25,6 +26,7 @@ import { type OnBeforeRequestDetailsType } from '../../../../src/lib/mv2/backgro
 import {
     type RequestContext,
     RequestContextState,
+    requestContextStorage,
 } from '../../../../src/lib/mv2/background/request/request-context-storage';
 import { WebRequestApi } from '../../../../src/lib/mv2/background/web-request-api';
 import { createNetworkRule } from '../../../helpers/rule-creator';
@@ -297,6 +299,73 @@ describe('web request api', () => {
 
             expect(removeHeadersService.onHeadersReceived).not.toHaveBeenCalled();
             expect(response).toBeUndefined();
+        });
+    });
+
+    describe('onCompleted', () => {
+        const createSubDocumentContext = (): RequestContext => ({
+            requestType: RequestType.SubDocument,
+            tabId: 1,
+            frameId: 2,
+            requestUrl: 'https://example.com/frame.html',
+            referrerUrl: 'https://example.com/',
+            eventId: 'event-id',
+            requestId: 'request-id',
+            state: RequestContextState.Completed,
+            contentType: ContentType.Subdocument,
+            timestamp: 123,
+            thirdParty: false,
+            method: HTTPMethod.GET,
+            requestFrameId: 2,
+        } as RequestContext);
+
+        const runOnCompleted = (context: RequestContext): void => {
+            requestContextStorage.set(context.requestId, context);
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onCompleted({
+                context,
+                details: { tabId: 1, frameId: 2 } as WebRequest.OnCompletedDetailsType,
+            });
+        };
+
+        beforeEach(() => {
+            vi.spyOn(CosmeticApi, 'injectCosmetic').mockImplementation(() => {});
+        });
+
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        it('deletes the request context of a subdocument without a cosmetic result', () => {
+            const logScriptRules = vi.spyOn(CosmeticApi, 'logScriptRules').mockImplementation(() => {});
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(undefined);
+
+            const context = createSubDocumentContext();
+            runOnCompleted(context);
+
+            expect(logScriptRules).not.toHaveBeenCalled();
+            expect(requestContextStorage.has(context.requestId)).toBe(false);
+        });
+
+        it('logs script rules and deletes the request context of a subdocument with a cosmetic result', () => {
+            const logScriptRules = vi.spyOn(CosmeticApi, 'logScriptRules').mockImplementation(() => {});
+            const cosmeticResult = {};
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(
+                { cosmeticResult } as ReturnType<typeof tabsApi.getFrameContext>,
+            );
+
+            const context = createSubDocumentContext();
+            runOnCompleted(context);
+
+            expect(logScriptRules).toHaveBeenCalledWith({
+                tabId: 1,
+                cosmeticResult,
+                url: 'https://example.com/frame.html',
+                contentType: ContentType.Subdocument,
+                timestamp: 123,
+            });
+            expect(requestContextStorage.has(context.requestId)).toBe(false);
         });
     });
 });

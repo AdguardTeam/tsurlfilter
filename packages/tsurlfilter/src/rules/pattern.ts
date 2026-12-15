@@ -190,7 +190,10 @@ export class Pattern {
             && this.pattern.endsWith(SimpleRegex.MASK_SEPARATOR)
             && this.pattern.indexOf('*') < 0
             && this.pattern.indexOf('/') < 0) {
-            this.hostname = this.pattern.slice(2, this.pattern.length - 1);
+            // DNS names are case-insensitive, so normalize the hostname before matching.
+            this.hostname = this.pattern
+                .slice(SimpleRegex.MASK_START_URL.length, this.pattern.length - SimpleRegex.MASK_SEPARATOR.length)
+                .toLowerCase();
             return;
         }
 

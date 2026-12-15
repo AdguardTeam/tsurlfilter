@@ -291,9 +291,25 @@ COPY --from=test-dnr-converter /out/ /
 # ============================================================================
 FROM built-tswebextension AS test-tswebextension
 
-# Install both browsers and system dependencies used by the package test projects
-# (Chromium and Firefox e2e specs).
-RUN cd packages/tswebextension && npx playwright install --with-deps chromium firefox && \
+# Install both browsers and system dependencies used by the package test projects.
+# Playwright downloads can hit a transient DNS failure and already retry
+# internally across mirrors; the outer bounded loop covers the install step as
+# a whole (AG-63600). set -e keeps a failed cd fatal, and the attempt counter
+# is logged on every attempt so the retry count is visible on success too.
+RUN set -e; cd packages/tswebextension && \
+    installed=0; \
+    for i in 1 2 3; do \
+      echo "playwright install attempt ${i}/3"; \
+      if npx playwright install --with-deps chromium firefox; then installed=1; break; fi; \
+      if [ "${i}" -lt 3 ]; then \
+        echo "playwright install attempt ${i}/3 failed, retrying in $((i * 10))s"; \
+        sleep $((i * 10)); \
+      fi; \
+    done; \
+    if [ "$installed" -ne 1 ]; then \
+      echo "playwright install failed after 3 attempts"; \
+      exit 1; \
+    fi; \
     apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri && \
     rm -rf /var/lib/apt/lists/*
 # Firefox's headless Linux WebGL tests use Mesa's surfaceless EGL backend.
@@ -307,7 +323,7 @@ RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
     echo "${TEST_RUN_ID}" > /out/.test-run-id && \
     set +e; \
     bash ./scripts/ci/timeout-wrapper.sh 600s sh -c \
-      'cd packages/tswebextension && pnpm test:prod'; \
+      'cd packages/tswebextension && GITHUB_ACTIONS=true GITHUB_STEP_SUMMARY=/out/.github-step-summary pnpm test:prod'; \
     EXIT_CODE=$?; \
     bash ./scripts/ci/copy-test-reports.sh packages/tswebextension; \
     echo ${EXIT_CODE} > /out/exit-code.txt; \
@@ -357,9 +373,11 @@ RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
     bash ./scripts/ci/timeout-wrapper.sh 600s sh -c \
       # Run assets validation last to prevent JUnit XML report missing
       # if the validation fails.
-      # DNR_RULESETS_CI_TEST=true makes validation non-fatal in test CI,
-      # so newly added rulesets (e.g. filter 25) don't break the pipeline
-      # before the baseline validator-data.json is updated on master.
+      # DNR_RULESETS_CI_TEST=true makes the ruleset-ID check non-fatal in
+      # test CI, so newly added rulesets (e.g. filter 25) don't break the
+      # pipeline before the baseline validator-data.json is updated on
+      # master. The metadata-key check has no CI-test downgrade and still
+      # throws, so this stage can still fail on metadata drift.
       'cd packages/dnr-rulesets && pnpm test:prod && DNR_RULESETS_CI_TEST=true pnpm validate:assets'; \
     EXIT_CODE=$?; \
     bash ./scripts/ci/copy-test-reports.sh packages/dnr-rulesets; \
@@ -587,6 +605,13 @@ COPY --from=build-tswebextension /out/ /
 # Stage: build-dnr-rulesets
 # Builds @adguard/dnr-rulesets, validates rulesets, and packs .tgz
 # ============================================================================
+# This stage is shared with the release pipeline
+# (_publish-release-monorepo.yml builds build-<package>-output), so it stays
+# strict: a released ruleset set must always match tasks/validator-data.json,
+# and an upstream ruleset change must fail the release build until the
+# snapshot is updated. The DevEx bridge does not use this stage: it builds
+# dnr-rulesets with the pinned dev-pack policy inside its own
+# build-bridge-packages stage (AG-63600/AG-63601).
 FROM built-tsurlfilter AS build-dnr-rulesets
 
 COPY packages/dnr-rulesets/ ./packages/dnr-rulesets/
@@ -606,6 +631,66 @@ RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
 
 FROM scratch AS build-dnr-rulesets-output
 COPY --from=build-dnr-rulesets /out/ /
+
+# ============================================================================
+# Stage: build-bridge-packages
+# Builds and packs the six DevEx-bridge packages in ONE stage (AG-63601). The
+# dependency chain is already built by the built-tswebextension ancestry, so
+# this stage only adds dnr-rulesets, validates its assets, and packs the six
+# tarballs. It replaces the six per-package build-<pkg> images the bridge used
+# to fan out over; those stay for release/other consumers.
+# ============================================================================
+FROM built-tswebextension AS build-bridge-packages
+
+# dnr-converter source is already present (built-tswebextension ->
+# built-dnr-converter -> source-with-dnr-converter), so only dnr-rulesets is
+# missing. Do NOT recopy dnr-converter: a second COPY would only invalidate the
+# cache without adding anything.
+COPY packages/dnr-rulesets/ ./packages/dnr-rulesets/
+
+# Deliberately unused: the shared docker-build composite always passes
+# TEST_RUN_ID, and an unused ARG does not change the cache key. Do NOT write
+# /out/.test-run-id here — unlike a test stage, this stage has no report output,
+# and the host-side version stamp already busts the layers that matter.
+ARG TEST_RUN_ID
+
+# Version stamping (set-dev-version + the PR-suffix step) happens on the host
+# BEFORE this build, so `pnpm pack` already sees final versions and every
+# workspace:^ rewrite resolves to the same run suffix for all six tarballs.
+# Everything is built here, once:
+#   1. dnr-rulesets (the only package whose dist this ancestry does not have),
+#      with DNR_FILTER_KNOWN_ONLY=true — the explicit dev-pack policy
+#      (AG-63600/AG-63601): the tarballs follow the checked-in
+#      validator-data.json snapshot instead of the live FiltersRegistry
+#      catalog. A PR that adds a new filter therefore gets dev tarballs
+#      without it until the snapshot lands on master — the accepted trade-off
+#      for dev artifacts. The pin covers filter MEMBERSHIP only: rule
+#      contents are still fetched from the live registry;
+#   2. its assets validation with DNR_RULESETS_CI_TEST=true, so the ID-drift
+#      check logs a [WARNING] instead of failing; validate.ts returns after
+#      that check, so a metadata-key drift simultaneous with an ID drift goes
+#      unvalidated in the dev tarballs. With unchanged IDs the metadata-key
+#      check still throws and fails this stage — the dev pack cannot ship a
+#      metadata-only drift, and upstream metadata changes block the bridge
+#      until the checked-in snapshot is updated (the release stage behaves
+#      the same way, strict);
+#   3. the six tarballs. The package list is read from
+#      scripts/ci/bridged-packages.json (copied by source-base) — there is no
+#      second hard-coded list here. Pack order does not matter: the manifests
+#      are already stamped, so each workspace:^ rewrite resolves identically.
+# versions/*.json are written host-side by scripts/ci/verify-bridge-pack-output.mjs
+# into the same --output dest, next to artifacts/.
+RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
+    pnpm config set store-dir /pnpm-store && \
+    mkdir -p /out/artifacts && \
+    DNR_FILTER_KNOWN_ONLY=true npx lerna run build --scope @adguard/dnr-rulesets && \
+    (cd packages/dnr-rulesets && DNR_RULESETS_CI_TEST=true pnpm validate:assets) && \
+    for pkg in $(node -e "process.stdout.write(require('./scripts/ci/bridged-packages.json').join(' '))"); do \
+      (cd "packages/${pkg}" && pnpm pack --out "/out/artifacts/${pkg}.tgz") || exit 1; \
+    done
+
+FROM scratch AS build-bridge-packages-output
+COPY --from=build-bridge-packages /out/ /
 
 # ============================================================================
 # Stage: build-eslint-plugin-logger-context

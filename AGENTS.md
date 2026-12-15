@@ -103,8 +103,8 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
 
 ### GitHub Actions
 
-- `build.yml` — PR/push CI: finds affected packages (workspace dependency
-  closure; benign root paths such as root `*.md`, `LICENSE` and
+- `build.yml` — PR/push/nightly CI: finds affected packages (workspace
+  dependency closure; benign root paths such as root `*.md`, `LICENSE` and
   self-contained `.github/workflows/*` produce an empty matrix on purpose,
   while `build.yml` and `devex-bridge.yml` themselves always force the full
   matrix because they shape the jobs — the rules live
@@ -112,15 +112,21 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   `CHANGELOG.md` files also produces an empty matrix — release PRs carry no
   code, the version is injected at publish time), stamps workspace dev
   versions via the shared `set-dev-version` action, and runs the Docker
-  `test-<package>-output` targets in a matrix.
-  Also runs the `docs` job (verifies the regenerated DNR converter docs,
-  gated on the dnr-converter closure) and a `workflows` validation job
-  (script/Node syntax checks, package-list drift guard, finalize-changelog
-  and affected-packages classifier regression tests); an `all-tests-passed`
-  aggregate job (`needs` all four) is the single required check — `changes` and
-  `workflows` must succeed, while `test` and `docs` may be skipped when
-  `changes` proves nothing was affected. A push-scoped
-  failure-notify job alerts Slack on broken master builds.
+  `test-<package>-output` targets in a matrix. Master pushes run the affected
+  closure against the previous master commit; release branches (currently
+  `release/browser-extension-v5.6`), `workflow_dispatch` and the daily 03:17
+  UTC scheduled run test every target. Also runs the `docs` job everywhere
+  except master pushes (verifies the regenerated DNR converter docs, gated on
+  the dnr-converter closure; a master push only duplicates its green PR run)
+  and a `workflows` validation job (script/Node syntax checks, package-list
+  drift guard, finalize-changelog, affected-packages classifier regression
+  tests, the `all-tests-passed` gate suite, and the shell/Node regression
+  suites under `tests/`); an `all-tests-passed` aggregate job (`needs` all
+  four) is the single required check — `changes` and `workflows` must succeed,
+  while `test` and `docs` may be skipped when `changes` proves nothing was
+  affected, and `docs` additionally skips on master pushes (the aggregate job
+  treats that skip as legitimate there). A failure-notify job alerts Slack on
+  broken master and nightly full-suite runs.
 - `devex-bridge.yml` — on same-repository PRs touching any of the six packages
   consumed by the browser extension, publishes them to the dedicated internal
   Artifact Keeper dev registry (`npm-internal-dev`) as run-scoped
@@ -153,12 +159,15 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   Slack job).
 - `publish-stable-dnr-rulesets.yml` — once-daily scheduled build/publish of
   `@adguard/dnr-rulesets` from the `stable/dnr-rulesets-5.0`,
-  `stable/dnr-rulesets-6.0` and `stable/dnr-rulesets-6.1` branches; older
-  stable lines are no longer published. The lines carry incompatible ruleset
-  formats (6.0 and 6.1 are built with `@adguard/dnr-converter` 2.x, 5.0 with
-  1.x), so each has its own dist-tag: 5.0 publishes under `latest` until
-  consumers migrate (`LATEST_LINE` in the workflow), 6.0 under `stable-6.0`
-  and 6.1 under `stable-6.1`. A `resolve-lines` job holds the line list
+  `stable/dnr-rulesets-6.0`, `stable/dnr-rulesets-6.1` and
+  `stable/dnr-rulesets-7.0` branches; older stable lines are no longer
+  published. The lines do not share a ruleset format (5.0 is built with
+  `@adguard/dnr-converter` 1.x, 6.0, 6.1 and 7.0 split the metadata into
+  `metadata.chunk` rules with 2.x and 3.x), and each is pinned by its own
+  dist-tag so a consumer stays on the converter major its rulesets were
+  produced with: 5.0 publishes under `latest` until consumers migrate
+  (`LATEST_LINE` in the workflow), 6.0 under `stable-6.0`, 6.1 under
+  `stable-6.1` and 7.0 under `stable-7.0`. A `resolve-lines` job holds the line list
   (`ALL_LINES`, asserted by `scripts/ci/check-package-lists.mjs` against this
   file and `DEPLOYMENT.md`) and skips a line whose branch is absent, or whose
   tip lacks the probe files (root `Dockerfile` with

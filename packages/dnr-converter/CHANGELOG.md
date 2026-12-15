@@ -98,6 +98,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+## [3.0.1] - 2026-12-11
+
+### Changed
+
+- Updated [@adguard/scriptlets] to `v3.0.1`.
+
+[3.0.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/dnr-converter-v3.0.1
+
 ## [3.0.0] - 2026-12-10
 
 ### Changed
