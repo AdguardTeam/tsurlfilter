@@ -1,15 +1,12 @@
-import * as AGTreeV2 from 'agtree-v2';
+import * as AGTreeV4 from 'agtree-v4';
+import * as AGTreeV5 from 'agtree-v5';
 import { test } from 'vitest';
 
-// v5 is imported from the BUILT package (`@adguard/agtree` self-reference
-// resolves to `dist/` via the package `exports` map), NOT from `src/`. Vite
-// serves `src/` module-by-module and deoptimizes cross-module calls, which
-// inflates the v5 leg roughly an order of magnitude; the v2 baseline is an
-// optimized published bundle, so v5 must be measured as its bundle too. Build
-// the package before running this benchmark (see
-// `packages/benchmarks/DEVELOPMENT.md`). The dynamic import turns a
-// missing/stale build into a clear error instead of a cryptic
-// module-resolution failure.
+// Import the current implementation from the built package through its
+// `exports` map. Vite would otherwise serve `src/` module-by-module while the
+// references run as published bundles. Build the package before running this
+// benchmark (see `packages/benchmarks/DEVELOPMENT.md`). The dynamic import
+// reports a missing build clearly.
 const AGTREE = await import('@adguard/agtree').catch((error: unknown) => {
     throw new Error(
         'Failed to resolve the built `@adguard/agtree` bundle. '
@@ -32,24 +29,55 @@ const RULES = [
     '||example.org^$removeparam=utm_source',
 ];
 
+// Parse every leg with the same behavior before timing conversion. The current
+// pipeline does not generate the optional raw source fields exposed by the
+// released parsers.
+const CURRENT_PARSE_OPTIONS = {
+    isLocIncluded: false,
+    parseAbpSpecificRules: true,
+    parseUboSpecificRules: true,
+    parseHostRules: false,
+    parseHtmlFilteringRuleBodies: false,
+};
+
+// Released parsers replace their defaults instead of merging them. Spread the
+// defaults before applying the shared options, and disable their raw source
+// fields and locations to match the current pipeline's work.
+const V4_PARSE_OPTIONS = {
+    ...AGTreeV4.defaultParserOptions,
+    ...CURRENT_PARSE_OPTIONS,
+    includeRaws: false,
+};
+const V5_PARSE_OPTIONS = {
+    ...AGTreeV5.defaultParserOptions,
+    ...CURRENT_PARSE_OPTIONS,
+    includeRaws: false,
+};
+
 // Keep the timed work observable: each bench accumulates a cheap checksum here
 // so the engine can't eliminate the closure, and we guard it after the run.
 let resultSink = 0;
 
-test('AGTree convert: current vs v2', async ({ bench }) => {
+test('AGTree convert: current vs v4 and v5', async ({ bench }) => {
     const parser = new RuleParserPipeline();
-    const currentNodes = RULES.map((rule) => parser.parse(rule));
-    const v2Nodes = RULES.map((rule) => AGTreeV2.RuleParser.parse(rule));
+    const currentNodes = RULES.map((rule) => parser.parse(rule, CURRENT_PARSE_OPTIONS));
+    const v4Nodes = RULES.map((rule) => AGTreeV4.RuleParser.parse(rule, V4_PARSE_OPTIONS));
+    const v5Nodes = RULES.map((rule) => AGTreeV5.RuleParser.parse(rule, V5_PARSE_OPTIONS));
 
     await bench.compare(
         bench('current convert', () => {
             for (const node of currentNodes) {
-                resultSink += RuleConverter.convertToAdg(node).result ? 1 : 0;
+                resultSink += RuleConverter.convertToAdg(node).result.length;
             }
         }),
-        bench('v2 convert', () => {
-            for (const node of v2Nodes) {
-                resultSink += AGTreeV2.RuleConverter.convertToAdg(node).result ? 1 : 0;
+        bench('v4 convert', () => {
+            for (const node of v4Nodes) {
+                resultSink += AGTreeV4.RuleConverter.convertToAdg(node).result.length;
+            }
+        }),
+        bench('v5 convert', () => {
+            for (const node of v5Nodes) {
+                resultSink += AGTreeV5.RuleConverter.convertToAdg(node).result.length;
             }
         }),
     );
