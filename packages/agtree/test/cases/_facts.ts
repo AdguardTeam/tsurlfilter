@@ -17,7 +17,15 @@ import type { Facts } from './_schema';
  * Test cursor snapshot read through today's structural adapters.
  */
 export interface CursorSnapshot extends Omit<Facts, 'syntax'> {
+    /**
+     * Current parser syntax flags.
+     */
     syntax: SyntaxFlags;
+
+    /**
+     * Fact keys that the structural cursor cannot provide for this rule.
+     */
+    unsupportedFacts?: (keyof Facts)[];
 }
 
 /**

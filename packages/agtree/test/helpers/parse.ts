@@ -72,7 +72,7 @@ export function parseAst(
     return new RuleParserPipeline().parse(input, mapCaseOptions(options, configuration));
 }
 
-type StructuralFacts = Partial<Omit<CursorSnapshot, 'kind' | 'type' | 'syntax'>>;
+type StructuralFacts = Partial<Omit<CursorSnapshot, 'kind' | 'type' | 'syntax' | 'unsupportedFacts'>>;
 
 /**
  * Decodes syntactic outer quotes and escaped delimiters in a structural parameter.
@@ -120,9 +120,7 @@ function readStructuralFacts(structural: StructuralParseResult): StructuralFacts
             domains: reader.getDomains().map((domain) => `${domain.exception ? '~' : ''}${domain.value}`),
             exception: reader.exception,
             body: reader.getBody(),
-            ...(parameters.length > 0
-                ? { args: parameters.map(scriptletParameterValue) }
-                : {}),
+            args: parameters.map(scriptletParameterValue),
         };
     }
     return {};
@@ -151,9 +149,18 @@ export function parseCursor(
     if (ast.category === RuleCategory.Network && ast.type === NetworkRuleType.NetworkRule) {
         Object.assign(snapshot, structuralFacts);
     } else if (ast.category === RuleCategory.Cosmetic) {
-        Object.assign(snapshot, structuralFacts);
+        const { args: structuralArgs, ...cosmeticFacts } = structuralFacts;
+        Object.assign(snapshot, cosmeticFacts);
         if (ast.type !== CosmeticRuleType.JsInjectionRule) {
             delete snapshot.body;
+        }
+        if (ast.type === CosmeticRuleType.ScriptletInjectionRule) {
+            if (ast.body.children.length > 1) {
+                delete snapshot.args;
+                snapshot.unsupportedFacts = ['args'];
+            } else {
+                snapshot.args = structuralArgs ?? [];
+            }
         }
     }
     return snapshot;

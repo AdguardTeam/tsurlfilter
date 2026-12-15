@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 
+import { CosmeticRuleDataReader } from '../../../src/parser';
 import { fromAst, fromCursor } from '../../cases/_facts';
 import { DialectConfiguration } from '../../cases/_schema';
 import { mapCaseOptions, parseAst, parseCursor } from '../../helpers/parse';
@@ -63,6 +69,28 @@ describe('case facts', () => {
 
         expect(astFacts.args).toEqual(['set-constant', "a'b", 'c  d']);
         expect(fromCursor(parseCursor(input))).toEqual(astFacts);
+    });
+
+    it('reports multi-call scriptlet arguments as unsupported instead of using AST facts', () => {
+        const input = 'example.com#$#foo a; bar b';
+        const astFacts = fromAst(parseAst(input));
+        const cursor = parseCursor(input);
+
+        expect(astFacts.args).toEqual(['foo', 'a', 'bar', 'b']);
+        expect(cursor.args).toBeUndefined();
+        expect(cursor.unsupportedFacts).toEqual(['args']);
+    });
+
+    it('does not replace unexpected empty single-call structural arguments with AST facts', () => {
+        const reader = vi.spyOn(CosmeticRuleDataReader.prototype, 'getScriptletParams').mockReturnValue([]);
+        try {
+            const cursor = parseCursor('example.com##+js(set-constant, a, 1)');
+
+            expect(cursor.args).toEqual([]);
+            expect(cursor.unsupportedFacts).toBeUndefined();
+        } finally {
+            reader.mockRestore();
+        }
     });
 
     it('maps planned options and dialect sets to the current API', () => {
