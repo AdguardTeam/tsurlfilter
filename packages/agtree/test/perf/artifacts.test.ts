@@ -54,6 +54,7 @@ describe('performance artifact resolution', () => {
 
         expect(artifact).toMatchObject({
             kind: PerformanceArtifactKind.Current,
+            revision: 'unverified-dist/unknown',
             entryPath: path.join(dist, 'index.js'),
             distSha256: createHash('sha256').update(body).digest('hex'),
         });

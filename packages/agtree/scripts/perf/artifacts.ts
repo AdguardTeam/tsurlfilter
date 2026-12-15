@@ -36,7 +36,7 @@ export interface PerformanceArtifact {
     kind: PerformanceArtifactKind;
 
     /**
-     * Released or working-tree revision label.
+     * Released or explicit artifact revision label.
      */
     revision: string;
 
@@ -79,7 +79,7 @@ export class PerformanceArtifacts {
                 );
             }
             kind = PerformanceArtifactKind.Current;
-            revision = 'working-tree';
+            revision = 'unverified-dist/unknown';
         }
         return {
             spec,

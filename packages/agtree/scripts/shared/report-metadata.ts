@@ -119,6 +119,11 @@ export interface LoadMetadata {
  */
 export interface ReportMetadata {
     /**
+     * Identity shared only by reports from the same measured run.
+     */
+    measurementId?: string;
+
+    /**
      * Current AGTree Git revision.
      */
     agtreeRev: string;
@@ -325,13 +330,19 @@ export class ReportMetadata {
         const collect = (item: unknown, key = ''): void => {
             if (Array.isArray(item)) {
                 for (let index = 0; index < item.length; index += 1) {
-                    if (typeof item[index] === 'string' && /corelibs/i.test(item[index])) {
-                        const next = item[index + 1];
-                        if (typeof next === 'string') {
-                            secrets.add(next);
+                    const argument = item[index];
+                    if (typeof argument === 'string' && /corelibs/i.test(argument)) {
+                        const assignment = /^[^=]+=(.*)$/.exec(argument);
+                        if (assignment) {
+                            secrets.add(assignment[1]);
+                        } else if (!ReportMetadata.isBooleanCoreLibsOption(argument)) {
+                            const next = item[index + 1];
+                            if (typeof next === 'string' && !next.startsWith('--')) {
+                                secrets.add(next);
+                            }
                         }
                     }
-                    collect(item[index]);
+                    collect(argument);
                 }
                 return;
             }
@@ -349,11 +360,17 @@ export class ReportMetadata {
 
         const orderedSecrets = [...secrets].filter(Boolean).sort((a, b) => b.length - a.length);
         const redactValue = (item: unknown, key = ''): unknown => {
-            if (/corelibs/i.test(key)) {
-                return '[redacted]';
+            if (typeof item === 'boolean') {
+                return item;
             }
             if (typeof item === 'string') {
+                if (/corelibs/i.test(key)) {
+                    return '[redacted]';
+                }
                 return orderedSecrets.reduce((text, secret) => text.replaceAll(secret, '[redacted]'), item);
+            }
+            if (/corelibs/i.test(key) && (item === null || typeof item === 'number')) {
+                return '[redacted]';
             }
             if (Array.isArray(item)) {
                 return item.map((child) => redactValue(child));
@@ -431,6 +448,17 @@ export class ReportMetadata {
             warnings,
         };
         return ReportMetadata.redact(metadata);
+    }
+
+    /**
+     * Tests whether a CoreLibs command option is boolean.
+     *
+     * @param option Command argument without an inline assignment.
+     *
+     * @returns True for flags that do not consume the next argument.
+     */
+    private static isBooleanCoreLibsOption(option: string): boolean {
+        return /(?:enabled|disabled)$/i.test(option) || /^--no[-_]/i.test(option);
     }
 
     /**

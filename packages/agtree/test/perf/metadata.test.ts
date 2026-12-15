@@ -54,6 +54,41 @@ describe('shared report metadata', () => {
         expect(redacted.commandLine).toContain('25');
     });
 
+    it('redacts inline and separate secrets without consuming boolean or unrelated arguments', () => {
+        const value = {
+            corelibsEnabled: false,
+            nested: {
+                corelibsBinarySha256: 'private-hash',
+                corelibsEnabled: true,
+            },
+            commandLine: [
+                '--corelibs-revision=private-inline',
+                '--corelibs-revision',
+                'private-separate',
+                'AGTREE_CORELIBS_ADAPTER=/private/adapter',
+                '--corelibs-enabled',
+                'unrelated-value',
+                '--rounds',
+                '25',
+            ],
+        };
+
+        const redacted = ReportMetadata.redact(value);
+        const serialized = JSON.stringify(redacted);
+
+        expect(serialized).not.toContain('private-inline');
+        expect(serialized).not.toContain('private-separate');
+        expect(serialized).not.toContain('/private/adapter');
+        expect(serialized).not.toContain('private-hash');
+        expect(redacted.commandLine).toContain('--corelibs-revision=[redacted]');
+        expect(redacted.commandLine).toContain('AGTREE_CORELIBS_ADAPTER=[redacted]');
+        expect(redacted.commandLine).toContain('unrelated-value');
+        expect(redacted.commandLine).toContain('--rounds');
+        expect(redacted.commandLine).toContain('25');
+        expect(redacted.corelibsEnabled).toBe(false);
+        expect(redacted.nested.corelibsEnabled).toBe(true);
+    });
+
     it('collects revision, artifact, corpus, runtime, and machine metadata', () => {
         const packageRoot = makeTemporaryDirectory();
         const sourceDirectory = path.join(packageRoot, 'src');

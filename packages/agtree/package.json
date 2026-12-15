@@ -127,6 +127,7 @@
         "agtree-v4": "catalog:",
         "agtree-v5": "catalog:",
         "comment-parser": "^1.4.5",
+        "esbuild": "catalog:",
         "eslint": "catalog:",
         "eslint-config-airbnb-base": "catalog:",
         "eslint-config-airbnb-typescript": "catalog:",

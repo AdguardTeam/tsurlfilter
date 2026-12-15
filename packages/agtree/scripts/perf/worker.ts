@@ -1,10 +1,11 @@
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { type PerformanceArtifact, PerformanceArtifactKind } from './artifacts';
 import { type BenchmarkFamily, type BenchmarkList, PerformanceDatasets } from './datasets';
 import { ChunkMeasurement } from './measurement';
 import { ImplementationRole, PerformanceWorkload } from './method';
+import { ArtifactModuleLoader } from './module-loader';
 import type { WorkerCellResult } from './process';
 import { PerformanceCommandStatus } from './status';
 
@@ -162,9 +163,7 @@ export class PerformanceWorker {
         role: ImplementationRole,
         processIndex: number,
     ): Promise<Record<string, unknown>> {
-        const url = pathToFileURL(artifact.entryPath);
-        url.searchParams.set('agtree-perf', `${role}-${processIndex}`);
-        return import(url.href) as Promise<Record<string, unknown>>;
+        return ArtifactModuleLoader.load(artifact, role, processIndex);
     }
 
     /**
