@@ -82,7 +82,7 @@ test('stamp job uses private release endpoint and parsed package version', () =>
   assert.match(stampJob, /RELEASE_REPO:\s*AdGuardSoftwareLimited\/ext-tsurlfilter/);
   assert.match(stampJob, /id:\s*release/);
   assert.match(stampJob, /uses:\s*actions\/github-script@v8/);
-  assert.match(stampJob, /github\.token/);
+  assert.match(stampJob, /github-token:\s*\$\{\{\s*github\.token\s*\}\}/);
   assert.match(stampJob, /RELEASE_ID:\s*\$\{\{\s*needs\.gh-release\.outputs\.release-id\s*\}\}/);
   assert.match(stampJob, /process\.env\.RELEASE_ID/);
   assert.match(stampJob, /GET \/repos\/\$\{RELEASE_REPO\}\/releases\/\$\{RELEASE_ID\}/);

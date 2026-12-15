@@ -414,10 +414,12 @@ jobs:
     # with the undated heading. A failure here does not cancel the release:
     # `Re-run failed jobs` keeps the successful `parse`/`gh-release` outputs
     # and is idempotent (a matching date is a no-op with no commit). It waits
-    # for `mirror-and-release` so its push to master runs after that job
-    # instead of racing its force-push; the guard below still lets the stamp
-    # run when the mirror leg failed, because the private release of record
-    # is already published.
+    # for `mirror-and-release` so the stamp runs after both release legs have
+    # finished. `mirror-and-release` pushes to the public `target_repo`, while
+    # this job pushes changelog commits to `master` of this repository, so
+    # there is no race on `master`; the dependency only orders the jobs. The
+    # guard below still lets the stamp run when the mirror leg failed, because
+    # the private release of record is already published.
     needs: [parse, gh-release, mirror-and-release]
     # `!cancelled()` keeps the default success() check from skipping the job
     # when another needed leg did not succeed: the stamp only requires a

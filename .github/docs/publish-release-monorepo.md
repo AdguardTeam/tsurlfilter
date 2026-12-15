@@ -71,9 +71,12 @@ A stamp failure does not cancel the release or move the tag. Fix the cause and
 use **Re-run failed jobs**: a rerun on the same date is idempotent and creates
 no second commit. Successful `parse` and `gh-release` jobs are not rerun and
 keep their outputs (`version`, `release-id`) for the stamp job; a successful
-`mirror-and-release` job is not rerun either, so the stamp cannot race its
-force-push. If `mirror-and-release` fails, the stamp still runs after it: the
-guard only requires a successful `gh-release`. `contents:
+`mirror-and-release` job is not rerun either. The stamp waits for
+`mirror-and-release` only to run after both release legs finish:
+`mirror-and-release` pushes to the public `target_repo`, while the stamp
+pushes to `master` of this repository, so there is no race on `master`. If
+`mirror-and-release` fails, the stamp still runs after it: the guard only
+requires a successful `gh-release`. `contents:
 read` covers the private release `GET` because `RELEASE_REPO` is this
 repository (`AdGuardSoftwareLimited/ext-tsurlfilter`), not the public mirror
 `target_repo`; `protected-push` authenticates with Octopass via
