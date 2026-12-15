@@ -10,6 +10,79 @@ import {
 } from '../../scripts/differential/explainers';
 import { REFERENCE_HIERARCHY, ReferenceSyntax } from '../../scripts/differential/reference';
 
+// Observed through the pinned parser's public option-name export at 0dced17d.
+const PINNED_OPTIONS = [
+    '1p',
+    'first-party',
+    'strict1p',
+    'strict-first-party',
+    '3p',
+    'third-party',
+    'strict3p',
+    'strict-third-party',
+    'all',
+    'badfilter',
+    'cname',
+    'csp',
+    'css',
+    'stylesheet',
+    'denyallow',
+    'doc',
+    'document',
+    'ehide',
+    'elemhide',
+    'empty',
+    'font',
+    'frame',
+    'subdocument',
+    'from',
+    'domain',
+    'genericblock',
+    'ghide',
+    'generichide',
+    'image',
+    'important',
+    'inline-font',
+    'inline-script',
+    'ipaddress',
+    'match-case',
+    'media',
+    'method',
+    'mp4',
+    '_',
+    'object',
+    'object-subrequest',
+    'other',
+    'permissions',
+    'ping',
+    'beacon',
+    'popunder',
+    'popup',
+    'reason',
+    'redirect',
+    'rewrite',
+    'redirect-rule',
+    'removeparam',
+    'replace',
+    'queryprune',
+    'requestheader',
+    'responseheader',
+    'header',
+    'script',
+    'shide',
+    'specifichide',
+    'to',
+    'top',
+    'urlskip',
+    'uritransform',
+    'xhr',
+    'xmlhttprequest',
+    'webrtc',
+    'websocket',
+] as const;
+
+const PINNED_OPTIONS_AND_NEGATIONS = PINNED_OPTIONS.flatMap((name) => [name, `~${name}`]);
+
 const context = (
     field: CanonicalField,
     left: unknown,
@@ -104,6 +177,22 @@ describe('initial explainers', () => {
         expect(Explainers.explain(quotedOnly)).toBeNull();
     });
 
+    it('applies null-slot equivalence without counting it as the comma change', () => {
+        const mixed = scriptletContext(
+            String.raw`example.com##+js(foo, a\,b, , c\,d)`,
+            ['foo', 'a,b', '', 'c,d'],
+        );
+        expect(Explainers.explain(mixed)).toMatchObject({
+            name: ExplainerName.UboUnescapesCommaInUnquotedArgs,
+        });
+
+        const emptySlotOnly = scriptletContext(
+            'example.com##+js(foo, , bar)',
+            ['foo', '', 'bar'],
+        );
+        expect(Explainers.explain(emptySlotOnly)).toBeNull();
+    });
+
     it('requires scriptlet quote and raw-argument metadata for comma unescaping', () => {
         expect(Explainers.explain(context(
             CanonicalField.ScrArgs,
@@ -122,18 +211,7 @@ describe('initial explainers', () => {
         });
     });
 
-    it.each([
-        'websocket',
-        'ping',
-        '~websocket',
-        'doc',
-        'frame',
-        'xhr',
-        'first-party',
-        'third-party',
-        'from=example.org',
-        'queryprune=utm_source',
-    ])('recognizes documented option %s and its aliases or negation', (option) => {
+    it.each(PINNED_OPTIONS_AND_NEGATIONS)('recognizes every observed pinned option or alias: %s', (option) => {
         expect(Explainers.explain(knownOptionContext(option))).toMatchObject({
             name: ExplainerName.UboKnownOptionDollarAnchor,
         });
@@ -295,5 +373,50 @@ describe('initial explainers', () => {
             name: ExplainerName.CosmeticDomainModifierMerged,
             class: DifferenceClass.NormalizationDifference,
         });
+    });
+
+    it('recognizes only the raw domain name case-insensitively without changing its spelling', () => {
+        const input = '[$DOMAIN=example.org]example.com##.advert';
+        const rightRecord = agtreeAstAdapter.toCanonical([input])[0];
+        const leftRecord = CanonicalRecords.blank();
+        leftRecord[CanonicalField.CosDomains] = [['example.com', false], ['example.org', false]];
+
+        expect(rightRecord[CanonicalField.NetModifiers]).toEqual([['DOMAIN', false, 'example.org']]);
+        expect(rightRecord[CanonicalField.NetDomainLists]).toEqual([
+            ['DOMAIN', [['example.org', false]]],
+        ]);
+        expect(Explainers.explain({
+            ...context(
+                CanonicalField.CosDomains,
+                leftRecord[CanonicalField.CosDomains],
+                rightRecord[CanonicalField.CosDomains],
+                input,
+                ReferenceKind.CoreLibs,
+            ),
+            leftRecord,
+            rightRecord,
+        })).toMatchObject({ name: ExplainerName.CosmeticDomainModifierMerged });
+    });
+
+    it.each(['from', 'to', 'denyallow'])('does not merge the %s cosmetic modifier', (modifier) => {
+        const input = `[$${modifier}=example.org]example.com##.advert`;
+        const rightRecord = agtreeAstAdapter.toCanonical([input])[0];
+        const leftRecord = CanonicalRecords.blank();
+        leftRecord[CanonicalField.CosDomains] = [['example.com', false], ['example.org', false]];
+
+        expect(rightRecord[CanonicalField.NetDomainLists]).toEqual([
+            [modifier, [['example.org', false]]],
+        ]);
+        expect(Explainers.explain({
+            ...context(
+                CanonicalField.CosDomains,
+                leftRecord[CanonicalField.CosDomains],
+                rightRecord[CanonicalField.CosDomains],
+                input,
+                ReferenceKind.CoreLibs,
+            ),
+            leftRecord,
+            rightRecord,
+        })).toBeNull();
     });
 });

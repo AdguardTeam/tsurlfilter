@@ -79,11 +79,7 @@ export type CanonicalDomain = [raw: string, negated: boolean];
 /**
  * One raw modifier and its source spelling.
  */
-export type CanonicalModifier = [
-    name: string,
-    negated: boolean,
-    value: string | CanonicalSentinel.NotExposed | null,
-];
+export type CanonicalModifier = [name: string, negated: boolean, value: string | null];
 
 /**
  * Domain items for one modifier, or a domain parser error.
@@ -230,7 +226,7 @@ export interface CanonicalRecord {
     [CanonicalField.PreDirective]: string | CanonicalSentinel;
 
     /**
-     * Preprocessor directive value.
+     * Raw bytes after the directive delimiter, including outer whitespace.
      */
     [CanonicalField.PreValue]: string | CanonicalSentinel;
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { agtreeAstAdapter } from '../../scripts/differential/adapters/agtree-ast';
 import { AgTreeCanon } from '../../scripts/differential/adapters/agtree-canon';
 import { CanonicalField, CanonicalSentinel, CanonicalSubtype } from '../../scripts/differential/canon';
+import { compare, ComparisonState } from '../../scripts/differential/compare';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 
 describe('AGTree canonical raw source spans', () => {
@@ -10,7 +11,7 @@ describe('AGTree canonical raw source spans', () => {
         const [record] = agtreeAstAdapter.toCanonical(['!#if   adguard   &&   !env_x  ']);
 
         expect(record.subtype).toBe(CanonicalSubtype.Preparser);
-        expect(record[CanonicalField.PreValue]).toBe('adguard   &&   !env_x');
+        expect(record[CanonicalField.PreValue]).toBe('  adguard   &&   !env_x  ');
     });
 
     it('preserves network modifier values and domain item whitespace', () => {
@@ -71,13 +72,15 @@ describe('AGTree canonical raw source spans', () => {
         );
 
         expect(preprocessorRecord[CanonicalField.PreValue]).toBe(CanonicalSentinel.NotExposed);
-        expect(networkRecord[CanonicalField.NetModifiers]).toEqual([
-            ['domain', false, CanonicalSentinel.NotExposed],
-        ]);
-        expect(networkRecord[CanonicalField.NetDomainLists]).toEqual([
-            ['domain', CanonicalSentinel.NotExposed],
-        ]);
+        expect(networkRecord[CanonicalField.NetModifiers]).toBe(CanonicalSentinel.NotExposed);
+        expect(networkRecord[CanonicalField.NetDomainLists]).toBe(CanonicalSentinel.NotExposed);
         expect(cosmeticRecord[CanonicalField.CosDomains]).toBe(CanonicalSentinel.NotExposed);
+
+        const states = compare(networkRecord, networkRecord);
+        expect(states[CanonicalField.NetModifiers]).toBe(ComparisonState.NotExposed);
+        expect(states[CanonicalField.NetDomainLists]).toBe(ComparisonState.NotExposed);
+        expect(states[CanonicalField.NetModifiers]).not.toBe(ComparisonState.Match);
+        expect(states[CanonicalField.NetDomainLists]).not.toBe(ComparisonState.Match);
     });
 });
 

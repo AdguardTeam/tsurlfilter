@@ -243,9 +243,13 @@ export class AgTreeCanon {
                 record[CanonicalField.PreDirective] = node.name.value;
                 if (!node.params) {
                     record[CanonicalField.PreValue] = '';
+                } else if (typeof node.name.end === 'number' && typeof node.end === 'number') {
+                    const raw = line.slice(node.name.end, node.end);
+                    record[CanonicalField.PreValue] = raw.startsWith(' ') || raw.startsWith('\t')
+                        ? raw.slice(1)
+                        : raw;
                 } else {
-                    record[CanonicalField.PreValue] = AgTreeCanon.sliceNode(node.params, line)
-                        ?? CanonicalSentinel.NotExposed;
+                    record[CanonicalField.PreValue] = CanonicalSentinel.NotExposed;
                 }
                 break;
             default:
@@ -292,7 +296,9 @@ export class AgTreeCanon {
             typeof node.end === 'number' ? node.end : null,
         );
         record[CanonicalField.NetModifiers] = modifiers;
-        record[CanonicalField.NetDomainLists] = AgTreeCanon.domainLists(modifiers, tools);
+        record[CanonicalField.NetDomainLists] = modifiers === CanonicalSentinel.NotExposed
+            ? CanonicalSentinel.NotExposed
+            : AgTreeCanon.domainLists(modifiers, tools);
     }
 
     /**
@@ -306,24 +312,25 @@ export class AgTreeCanon {
     private static domainLists(
         modifiers: CanonicalModifier[],
         tools: AstCanonicalizationTools,
-    ): CanonicalDomainList[] {
+    ): CanonicalDomainList[] | CanonicalSentinel.NotExposed {
         const domainModifiers = new Set(['domain', 'from', 'to', 'denyallow']);
-        return modifiers
-            .filter(([name, , value]) => value !== null && domainModifiers.has(name.toLowerCase()))
-            .map(([name, , value]) => {
-                if (value === CanonicalSentinel.NotExposed) {
-                    return [name, CanonicalSentinel.NotExposed];
-                }
-                const parsed = tools.parseDomains(value!);
-                if (typeof parsed === 'string') {
-                    return [name, parsed];
-                }
-                return [
-                    name,
-                    AgTreeCanon.rawDomainItems(value!, PIPE_MODIFIER_SEPARATOR, parsed)
-                        ?? CanonicalSentinel.NotExposed,
-                ];
-            });
+        const output: CanonicalDomainList[] = [];
+        for (const [name, , value] of modifiers) {
+            if (value === null || !domainModifiers.has(name.toLowerCase())) {
+                continue;
+            }
+            const parsed = tools.parseDomains(value);
+            if (typeof parsed === 'string') {
+                output.push([name, parsed]);
+                continue;
+            }
+            const items = AgTreeCanon.rawDomainItems(value, PIPE_MODIFIER_SEPARATOR, parsed);
+            if (items === null) {
+                return CanonicalSentinel.NotExposed;
+            }
+            output.push([name, items]);
+        }
+        return output;
     }
 
     /**
@@ -348,7 +355,9 @@ export class AgTreeCanon {
             const modifierBoundary = AgTreeCanon.cosmeticModifierBoundary(node, line);
             const modifiers = AgTreeCanon.rawModifiers(node.modifiers.children, line, modifierBoundary);
             record[CanonicalField.NetModifiers] = modifiers;
-            record[CanonicalField.NetDomainLists] = AgTreeCanon.domainLists(modifiers, tools);
+            record[CanonicalField.NetDomainLists] = modifiers === CanonicalSentinel.NotExposed
+                ? CanonicalSentinel.NotExposed
+                : AgTreeCanon.domainLists(modifiers, tools);
         }
 
         switch (node.type) {
@@ -406,14 +415,20 @@ export class AgTreeCanon {
         modifiers: AstModifier[],
         line: string,
         lastBoundary: number | null,
-    ): CanonicalModifier[] {
-        return modifiers.map((modifier, index) => {
+    ): CanonicalModifier[] | CanonicalSentinel.NotExposed {
+        const output: CanonicalModifier[] = [];
+        for (let index = 0; index < modifiers.length; index += 1) {
+            const modifier = modifiers[index];
             let value: string | CanonicalSentinel.NotExposed | null = null;
             if (modifier.value) {
                 value = AgTreeCanon.rawModifierValue(modifiers, index, line, lastBoundary);
+                if (value === CanonicalSentinel.NotExposed) {
+                    return CanonicalSentinel.NotExposed;
+                }
             }
-            return [modifier.name.value, modifier.exception === true, value];
-        });
+            output.push([modifier.name.value, modifier.exception === true, value]);
+        }
+        return output;
     }
 
     /**

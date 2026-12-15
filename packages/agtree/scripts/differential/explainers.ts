@@ -6,36 +6,43 @@ import {
 } from './canon';
 
 /**
- * Documented uBO option names and aliases for the pinned reference behavior.
+ * Observed uBO option names and aliases for the pinned reference behavior.
  *
- * Derived from the "Static filter syntax" wiki's option list and inline alias
- * documentation for parser commit 0dced17d5f776279ec0e7084bc657e36099efdb9.
- * This is documentation data, not a copy of uBO parser source or its tables.
+ * Enumerated from the public nodeTypeFromOptionName export of parser commit
+ * 0dced17d5f776279ec0e7084bc657e36099efdb9. A sandboxed runtime probe checked
+ * all 67 names in plain and negated forms across 268 parsing cases. The empty
+ * export key is excluded because it is not an option name. This is observed
+ * name data, not copied parser source.
  */
-const UBO_DOCUMENTED_OPTIONS = new Set([
-    '_',
+const UBO_PINNED_OPTIONS = new Set([
     '1p',
+    'first-party',
+    'strict1p',
+    'strict-first-party',
     '3p',
+    'third-party',
+    'strict3p',
+    'strict-third-party',
     'all',
     'badfilter',
     'cname',
-    'css',
     'csp',
+    'css',
+    'stylesheet',
     'denyallow',
     'doc',
     'document',
-    'domain',
     'ehide',
     'elemhide',
     'empty',
-    'first-party',
     'font',
     'frame',
+    'subdocument',
     'from',
+    'domain',
     'genericblock',
-    'generichide',
     'ghide',
-    'header',
+    'generichide',
     'image',
     'important',
     'inline-font',
@@ -45,32 +52,36 @@ const UBO_DOCUMENTED_OPTIONS = new Set([
     'media',
     'method',
     'mp4',
+    '_',
     'object',
+    'object-subrequest',
     'other',
     'permissions',
     'ping',
+    'beacon',
     'popunder',
     'popup',
-    'queryprune',
+    'reason',
     'redirect',
+    'rewrite',
     'redirect-rule',
     'removeparam',
     'replace',
+    'queryprune',
+    'requestheader',
+    'responseheader',
+    'header',
     'script',
     'shide',
     'specifichide',
-    'strict1p',
-    'strict3p',
-    'stylesheet',
-    'subdocument',
-    'third-party',
     'to',
     'top',
-    'uritransform',
     'urlskip',
-    'websocket',
+    'uritransform',
     'xhr',
     'xmlhttprequest',
+    'webrtc',
+    'websocket',
 ]);
 
 /**
@@ -300,6 +311,9 @@ export class Explainers {
         for (let index = 0; index < left.length; index += 1) {
             const a = left[index];
             const b = right[index];
+            if ((a === '' && b === null) || (a === null && b === '')) {
+                continue;
+            }
             if (Explainers.jsonEqual(a, b)) {
                 continue;
             }
@@ -344,7 +358,7 @@ export class Explainers {
             return false;
         }
         const firstModifier = Explainers.firstModifier(context);
-        return firstModifier !== null && UBO_DOCUMENTED_OPTIONS.has(firstModifier[0]);
+        return firstModifier !== null && UBO_PINNED_OPTIONS.has(firstModifier[0]);
     }
 
     /**
@@ -484,7 +498,10 @@ export class Explainers {
         }
         const merged = [...context.right];
         for (const entry of domainLists) {
-            if (Array.isArray(entry) && Array.isArray(entry[1])) {
+            if (Array.isArray(entry)
+                && typeof entry[0] === 'string'
+                && entry[0].toLowerCase() === 'domain'
+                && Array.isArray(entry[1])) {
                 merged.push(...entry[1]);
             }
         }

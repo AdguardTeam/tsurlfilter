@@ -73,7 +73,7 @@ describe('released AGTree adapter', () => {
             '||example.com^$domain= example.com | ~example.org ,script',
         ]);
 
-        expect(records[0][CanonicalField.PreValue]).toBe('adguard   &&   !env_x');
+        expect(records[0][CanonicalField.PreValue]).toBe('  adguard   &&   !env_x  ');
         expect(records[1][CanonicalField.NetModifiers]).toEqual([
             ['domain', false, ' example.com | ~example.org '],
             ['script', false, null],
