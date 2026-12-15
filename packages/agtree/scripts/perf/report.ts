@@ -5,7 +5,12 @@ import { z } from 'zod';
 import { ReportMetadata, type ReportMetadata as ReportMetadataData } from '../shared/report-metadata';
 import { RuntimeKind } from '../shared/runtime-kind';
 
-import { InputPreparation, PerformanceStatistic, ProcessModel } from './method';
+import {
+    ImplementationRole,
+    InputPreparation,
+    PerformanceStatistic,
+    ProcessModel,
+} from './method';
 import {
     MINIMUM_CLAIM_PROCESSES,
     MINIMUM_CLAIM_ROUNDS,
@@ -337,33 +342,55 @@ export class PerformanceReport {
         const reference = performanceResultSchema.parse(referenceInput);
         const head = performanceResultSchema.parse(headInput);
         PerformanceReport.assertCompatible(reference, head);
-        const headCells = new Map(head.cells.map((cell) => [PerformanceReport.cellKey(cell), cell]));
-        const sameMeasurement = reference.meta.measurementId !== undefined
-            && reference.meta.measurementId === head.meta.measurementId;
+        const supportingKeys = new Set<string>();
+        for (const cell of head.cells) {
+            if (cell.ratioTo) {
+                const base = PerformanceReport.findImplementationCell(head.cells, cell, cell.ratioTo.impl);
+                if (base) {
+                    supportingKeys.add(PerformanceReport.cellKey(base));
+                }
+            }
+        }
         const rows: PerformanceComparisonRow[] = [];
-        for (const referenceCell of reference.cells) {
-            const key = PerformanceReport.cellKey(referenceCell);
-            const headCell = headCells.get(key);
-            if (!headCell || headCells.size !== reference.cells.length) {
+        for (const headCell of head.cells) {
+            const key = PerformanceReport.cellKey(headCell);
+            if (supportingKeys.has(key)) {
+                continue;
+            }
+            const referenceCell = PerformanceReport.findImplementationCell(reference.cells, headCell, headCell.impl);
+            const recordedBase = headCell.ratioTo
+                ? PerformanceReport.findImplementationCell(head.cells, headCell, headCell.ratioTo.impl)
+                : undefined;
+            const referenceBase = headCell.ratioTo
+                ? PerformanceReport.findImplementationCell(reference.cells, headCell, headCell.ratioTo.impl)
+                : undefined;
+            const pairedRatios = PerformanceReport.getVerifiedPairedRatios(
+                reference,
+                head,
+                headCell,
+                recordedBase,
+                referenceBase,
+            );
+            const soleBase = headCell.ratioTo
+                && reference.cells.length === 1
+                && reference.cells[0].impl === ImplementationRole.Base
+                ? reference.cells[0]
+                : undefined;
+            const evidenceCell = pairedRatios ? referenceBase : referenceCell ?? referenceBase ?? soleBase;
+            if (!evidenceCell) {
                 throw new Error(`Performance comparison refused: missing cell ${key}`);
             }
-            const referenceSamples = referenceCell.nsPerLine.procMin;
-            const headSamples = headCell.nsPerLine.procMin;
-            if (referenceSamples.length !== reference.meta.method.processes
-                || headSamples.length !== reference.meta.method.processes) {
+            if (evidenceCell.nsPerLine.procMin.length !== reference.meta.method.processes
+                || headCell.nsPerLine.procMin.length !== reference.meta.method.processes) {
                 throw new Error(`Performance comparison refused: invalid process samples for ${key}`);
             }
-            const pairedRatios = sameMeasurement ? headCell.ratioTo?.procRatios : undefined;
             let ratio: RatioSummary;
             let ratioSource = RatioSource.AbsoluteUnpaired;
             let verdict = PerformanceVerdict.Inconclusive;
             let valid = false;
             let reported = false;
             let flagged = false;
-            if (pairedRatios) {
-                if (pairedRatios.length !== reference.meta.method.processes) {
-                    throw new Error(`Performance comparison refused: unpaired process samples for ${key}`);
-                }
+            if (pairedRatios && referenceBase) {
                 const decision = PerformanceStatistics.ratioVerdict(pairedRatios, {
                     processes: reference.meta.method.processes,
                     rounds: reference.meta.method.rounds,
@@ -377,28 +404,31 @@ export class PerformanceReport {
                 reported = decision.reported;
                 flagged = decision.flagged;
             } else {
-                const absoluteRatio = headCell.nsPerLine.median / referenceCell.nsPerLine.median;
+                const absoluteRatio = PerformanceReport.calculateRatio(
+                    headCell.nsPerLine.median,
+                    evidenceCell.nsPerLine.median,
+                );
                 ratio = { median: absoluteRatio, min: absoluteRatio, max: absoluteRatio };
             }
-            if (referenceCell.status === PerformanceCellStatus.Invalid
+            if (evidenceCell.status === PerformanceCellStatus.Invalid
                 || headCell.status === PerformanceCellStatus.Invalid) {
                 verdict = PerformanceVerdict.Invalid;
                 valid = false;
                 flagged = false;
-            } else if (referenceCell.status === PerformanceCellStatus.Partial
+            } else if (evidenceCell.status === PerformanceCellStatus.Partial
                 || headCell.status === PerformanceCellStatus.Partial) {
                 verdict = PerformanceVerdict.Inconclusive;
                 flagged = false;
             }
             rows.push({
-                family: referenceCell.family,
-                list: referenceCell.list,
-                workload: referenceCell.workload,
-                impl: referenceCell.impl,
-                linesTotal: referenceCell.linesTotal,
-                linesRejected: referenceCell.linesTotal - referenceCell.linesUsed,
-                linesUsed: referenceCell.linesUsed,
-                referenceNsPerLine: referenceCell.nsPerLine.median,
+                family: headCell.family,
+                list: headCell.list,
+                workload: headCell.workload,
+                impl: headCell.impl,
+                linesTotal: headCell.linesTotal,
+                linesRejected: headCell.linesTotal - headCell.linesUsed,
+                linesUsed: headCell.linesUsed,
+                referenceNsPerLine: evidenceCell.nsPerLine.median,
                 headNsPerLine: headCell.nsPerLine.median,
                 ratio,
                 ratioSource,
@@ -454,7 +484,7 @@ export class PerformanceReport {
             `| ${header.map(() => '---').join(' | ')} |`,
         ];
         for (const row of comparison.rows) {
-            const ratio = `${row.ratio.median.toFixed(3)} [${row.ratio.min.toFixed(3)}, ${row.ratio.max.toFixed(3)}]`;
+            const ratio = PerformanceReport.formatRatio(row.ratio);
             const columns = [
                 PerformanceReport.escape(row.family),
                 PerformanceReport.escape(row.list),
@@ -463,8 +493,8 @@ export class PerformanceReport {
                 String(row.linesTotal),
                 String(row.linesRejected),
                 String(row.linesUsed),
-                row.referenceNsPerLine.toFixed(3),
-                row.headNsPerLine.toFixed(3),
+                PerformanceReport.formatNumber(row.referenceNsPerLine),
+                PerformanceReport.formatNumber(row.headNsPerLine),
                 ratio,
                 row.ratioSource,
                 row.verdict,
@@ -514,7 +544,7 @@ export class PerformanceReport {
         ];
         for (const cell of result.cells) {
             const ratio = cell.ratioTo
-                ? `${cell.ratioTo.median.toFixed(3)} [${cell.ratioTo.min.toFixed(3)}, ${cell.ratioTo.max.toFixed(3)}]`
+                ? PerformanceReport.formatRatio(cell.ratioTo)
                 : 'reference';
             const columns = [
                 PerformanceReport.escape(cell.family),
@@ -524,8 +554,8 @@ export class PerformanceReport {
                 String(cell.linesTotal),
                 String(cell.linesTotal - cell.linesUsed),
                 String(cell.linesUsed),
-                cell.nsPerLine.min.toFixed(3),
-                cell.nsPerLine.median.toFixed(3),
+                PerformanceReport.formatNumber(cell.nsPerLine.min),
+                PerformanceReport.formatNumber(cell.nsPerLine.median),
                 ratio,
                 cell.status,
                 PerformanceReport.escape(cell.note),
@@ -534,6 +564,129 @@ export class PerformanceReport {
         }
         lines.push('');
         return lines.join('\n');
+    }
+
+    /**
+     * Finds a cell with the same workload and a requested implementation.
+     *
+     * @param cells Cells to search.
+     * @param target Target workload.
+     * @param impl Required implementation label.
+     *
+     * @returns Matching cell, if present.
+     */
+    private static findImplementationCell(
+        cells: PerformanceCell[],
+        target: PerformanceCell,
+        impl: string,
+    ): PerformanceCell | undefined {
+        return cells.find((cell) => cell.family === target.family
+            && cell.list === target.list
+            && cell.workload === target.workload
+            && cell.impl === impl);
+    }
+
+    /**
+     * Verifies paired ratios against the exact recorded evidence.
+     *
+     * @param reference Reference report.
+     * @param head Head report.
+     * @param headCell Compared head cell.
+     * @param recordedBase Base cell recorded with the head cell.
+     * @param referenceBase Base evidence from the reference report.
+     *
+     * @returns Verified ratios, or undefined for absolute-only comparison.
+     */
+    private static getVerifiedPairedRatios(
+        reference: PerformanceResult,
+        head: PerformanceResult,
+        headCell: PerformanceCell,
+        recordedBase: PerformanceCell | undefined,
+        referenceBase: PerformanceCell | undefined,
+    ): number[] | undefined {
+        if (!recordedBase || !referenceBase || !headCell.ratioTo?.procRatios) {
+            return undefined;
+        }
+        if (headCell.impl === recordedBase.impl || referenceBase.impl !== recordedBase.impl) {
+            return undefined;
+        }
+        if (reference.meta.measurementId === undefined
+            || reference.meta.measurementId !== head.meta.measurementId
+            || reference.meta.distSha256 !== head.meta.distSha256
+            || reference.meta.referenceDistSha256 === undefined
+            || reference.meta.referenceDistSha256 !== head.meta.referenceDistSha256
+            || !isDeepStrictEqual(reference.meta.refs, head.meta.refs)) {
+            return undefined;
+        }
+        if (!isDeepStrictEqual(referenceBase.nsPerLine, recordedBase.nsPerLine)
+            || referenceBase.linesTotal !== recordedBase.linesTotal
+            || referenceBase.linesUsed !== recordedBase.linesUsed
+            || headCell.linesTotal !== recordedBase.linesTotal
+            || headCell.linesUsed !== recordedBase.linesUsed) {
+            return undefined;
+        }
+        const ratios = headCell.ratioTo.procRatios;
+        const baseCosts = recordedBase.nsPerLine.procMin;
+        const headCosts = headCell.nsPerLine.procMin;
+        if (ratios.length !== reference.meta.method.processes
+            || baseCosts.length !== ratios.length
+            || headCosts.length !== ratios.length) {
+            return undefined;
+        }
+        for (let index = 0; index < ratios.length; index += 1) {
+            const calculated = PerformanceReport.calculateRatio(headCosts[index], baseCosts[index]);
+            if (calculated !== ratios[index]) {
+                return undefined;
+            }
+        }
+        return ratios;
+    }
+
+    /**
+     * Calculates a finite ratio with a positive reference cost.
+     *
+     * @param headCost Head absolute cost.
+     * @param referenceCost Reference absolute cost.
+     *
+     * @returns Finite head-to-reference ratio.
+     */
+    private static calculateRatio(headCost: number, referenceCost: number): number {
+        if (!Number.isFinite(referenceCost) || referenceCost <= 0) {
+            throw new Error('Performance comparison requires a positive reference cost');
+        }
+        const ratio = headCost / referenceCost;
+        if (!Number.isFinite(ratio)) {
+            throw new Error('Performance comparison requires finite calculated ratios');
+        }
+        return ratio;
+    }
+
+    /**
+     * Formats a finite Markdown number.
+     *
+     * @param value Numeric value.
+     *
+     * @returns Number with three decimal places.
+     */
+    private static formatNumber(value: number): string {
+        if (!Number.isFinite(value)) {
+            throw new Error('Markdown numeric values must be finite');
+        }
+        return value.toFixed(3);
+    }
+
+    /**
+     * Formats a ratio summary with finite values.
+     *
+     * @param ratio Ratio summary.
+     *
+     * @returns Formatted median and range.
+     */
+    private static formatRatio(ratio: RatioSummary): string {
+        const median = PerformanceReport.formatNumber(ratio.median);
+        const min = PerformanceReport.formatNumber(ratio.min);
+        const max = PerformanceReport.formatNumber(ratio.max);
+        return `${median} [${min}, ${max}]`;
     }
 
     /**
@@ -597,20 +750,6 @@ export class PerformanceReport {
         const headKeys = head.cells.map(PerformanceReport.cellKey);
         if (new Set(referenceKeys).size !== referenceKeys.length || new Set(headKeys).size !== headKeys.length) {
             throw new Error('Performance comparison refused: duplicate cell');
-        }
-        for (const [index, referenceCell] of reference.cells.entries()) {
-            const headCell = head.cells.find(
-                (cell) => PerformanceReport.cellKey(cell) === PerformanceReport.cellKey(referenceCell),
-            );
-            if (!headCell) {
-                throw new Error(`Performance comparison refused: missing cell ${referenceKeys[index]}`);
-            }
-            if (referenceCell.linesTotal !== headCell.linesTotal || referenceCell.linesUsed !== headCell.linesUsed) {
-                throw new Error(`Performance comparison refused: line counts differ for ${referenceKeys[index]}`);
-            }
-        }
-        if (reference.cells.length !== head.cells.length) {
-            throw new Error('Performance comparison refused: missing cell');
         }
     }
 

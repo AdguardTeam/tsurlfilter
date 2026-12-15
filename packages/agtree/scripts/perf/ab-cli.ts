@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { loadavg } from 'node:os';
 import path from 'node:path';
@@ -179,7 +180,7 @@ export class AbCli {
                 commandLine: process.argv,
                 load: { before, after },
             });
-            metadata.measurementId = `ab-${metadata.recordedAt}-${metadata.distSha256}`;
+            metadata.measurementId = randomUUID();
             const result = PerformanceReport.create(metadata, cells);
             const output = await AbCli.writeResult(result);
             process.stdout.write(`${JSON.stringify(result)}\n`);

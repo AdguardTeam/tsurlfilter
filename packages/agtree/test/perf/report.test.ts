@@ -54,12 +54,13 @@ const makeCell = (
     procMin: number[],
     status: PerformanceCellStatus = PerformanceCellStatus.Ok,
     pairedRatios?: number[],
+    impl = 'head',
 ): PerformanceCell => {
     const cell: PerformanceCell = {
         family: 'net.plain',
         list: 'ag-base',
         workload: 'parse',
-        impl: 'head',
+        impl,
         linesTotal: 100,
         linesUsed: 90,
         nsPerLine: {
@@ -89,12 +90,28 @@ const makeReport = (
     [makeCell(procMin, status, pairedRatios)],
 );
 
+const makePairedReport = (
+    baseCosts: number[],
+    headCosts: number[],
+    ratios: number[],
+): PerformanceResult => PerformanceReport.create(makeMetadata(), [
+    makeCell(baseCosts, PerformanceCellStatus.Ok, undefined, 'base'),
+    makeCell(headCosts, PerformanceCellStatus.Ok, ratios),
+]);
+
+const makeBaseOnlyReference = (report: PerformanceResult): PerformanceResult => PerformanceReport.create(
+    report.meta,
+    report.cells.filter((cell) => cell.impl === 'base'),
+);
+
 describe('performance report comparison', () => {
     it('compares paired process minima and renders Markdown', () => {
-        const comparison = PerformanceReport.compare(
-            makeReport([100, 110, 120, 130, 140]),
-            makeReport([110, 115.5, 126, 136.5, 147], PerformanceCellStatus.Ok, [1.1, 1.05, 1.05, 1.05, 1.05]),
+        const head = makePairedReport(
+            [100, 110, 120, 130, 140],
+            [110, 115.5, 126, 136.5, 147],
+            [1.1, 1.05, 1.05, 1.05, 1.05],
         );
+        const comparison = PerformanceReport.compare(makeBaseOnlyReference(head), head);
 
         expect(comparison.rows).toHaveLength(1);
         expect(comparison.rows[0]).toMatchObject({
@@ -108,18 +125,97 @@ describe('performance report comparison', () => {
         expect(PerformanceReport.markdown(comparison)).toContain('1.050 [1.050, 1.100]');
     });
 
-    it('does not change a verdict when independent absolute samples are reordered', () => {
+    it('falls back when absolute samples are reordered without their paired ratios', () => {
         const ratios = [1.1, 1.05, 1.05, 1.05, 1.05];
-        const reference = makeReport([100, 110, 120, 130, 140]);
-        const head = makeReport([110, 115.5, 126, 136.5, 147], PerformanceCellStatus.Ok, ratios);
-        const reordered = structuredClone(head);
-        reordered.cells[0].nsPerLine.procMin = [147, 136.5, 126, 115.5, 110];
+        const head = makePairedReport(
+            [100, 110, 120, 130, 140],
+            [110, 115.5, 126, 136.5, 147],
+            ratios,
+        );
+        const reference = makeBaseOnlyReference(head);
+        head.cells[1].nsPerLine.procMin = [147, 136.5, 126, 115.5, 110];
 
-        const comparison = PerformanceReport.compare(reference, reordered);
+        const comparison = PerformanceReport.compare(reference, head);
 
-        expect(comparison.rows[0].ratio).toEqual({ median: 1.05, min: 1.05, max: 1.1 });
-        expect(comparison.rows[0].verdict).toBe('slower');
-        expect(comparison.rows[0].ratioSource).toBe('same-process');
+        expect(comparison.rows[0].ratioSource).toBe('absolute-unpaired');
+        expect(comparison.rows[0].verdict).toBe('inconclusive');
+    });
+
+    it('binds self-comparison to the recorded base instead of comparing head with itself', () => {
+        const report = makePairedReport(
+            [100, 110, 120, 130, 140],
+            [110, 115.5, 126, 136.5, 147],
+            [1.1, 1.05, 1.05, 1.05, 1.05],
+        );
+
+        const comparison = PerformanceReport.compare(report, report);
+
+        expect(comparison.rows).toHaveLength(1);
+        expect(comparison.rows[0]).toMatchObject({
+            impl: 'head',
+            referenceNsPerLine: 120,
+            headNsPerLine: 126,
+            ratioSource: 'same-process',
+            verdict: 'slower',
+        });
+    });
+
+    it('falls back for a forged measurement ID and modified reference evidence', () => {
+        const head = makePairedReport(
+            [100, 110, 120, 130, 140],
+            [110, 115.5, 126, 136.5, 147],
+            [1.1, 1.05, 1.05, 1.05, 1.05],
+        );
+        const reference = makeBaseOnlyReference(head);
+        reference.meta.measurementId = head.meta.measurementId;
+        reference.cells[0].nsPerLine.procMin[0] = 200;
+
+        const comparison = PerformanceReport.compare(reference, head);
+
+        expect(comparison.rows[0].ratioSource).toBe('absolute-unpaired');
+        expect(comparison.rows[0].verdict).toBe('inconclusive');
+    });
+
+    it('falls back when the reference artifact identity differs', () => {
+        const head = makePairedReport(
+            [100, 110, 120, 130, 140],
+            [110, 115.5, 126, 136.5, 147],
+            [1.1, 1.05, 1.05, 1.05, 1.05],
+        );
+        const reference = makeBaseOnlyReference(head);
+        reference.meta.referenceDistSha256 = 'c'.repeat(64);
+
+        const comparison = PerformanceReport.compare(reference, head);
+
+        expect(comparison.rows[0].ratioSource).toBe('absolute-unpaired');
+    });
+
+    it('falls back when a ratio targets another implementation', () => {
+        const head = makePairedReport(
+            [100, 110, 120, 130, 140],
+            [110, 115.5, 126, 136.5, 147],
+            [1.1, 1.05, 1.05, 1.05, 1.05],
+        );
+        const reference = makeBaseOnlyReference(head);
+        head.cells[1].ratioTo!.impl = 'another-impl';
+
+        const comparison = PerformanceReport.compare(reference, head);
+
+        expect(comparison.rows[0].ratioSource).toBe('absolute-unpaired');
+    });
+
+    it('falls back when a recorded head cost is modified', () => {
+        const head = makePairedReport(
+            [100, 110, 120, 130, 140],
+            [110, 115.5, 126, 136.5, 147],
+            [1.1, 1.05, 1.05, 1.05, 1.05],
+        );
+        const reference = makeBaseOnlyReference(head);
+        head.cells[1].nsPerLine.procMin[0] += 1;
+
+        const comparison = PerformanceReport.compare(reference, head);
+
+        expect(comparison.rows[0].ratioSource).toBe('absolute-unpaired');
     });
 
     it('uses absolute values without a claim for independent report processes', () => {
@@ -187,6 +283,19 @@ describe('performance report comparison', () => {
         expect(markdown).toContain('node perf:compare a.json b.json');
         expect(markdown).toContain('2026-12-15T02:00:00.000Z');
         expect(comparison.rows[0]).toMatchObject({ linesTotal: 100, linesRejected: 10, linesUsed: 90 });
+    });
+
+    it('refuses zero reference costs and non-finite Markdown ratios', () => {
+        const zero = makeReport([0, 0, 0, 0, 0]);
+        const positive = makeReport([1, 1, 1, 1, 1]);
+
+        expect(zero.cells[0].nsPerLine.median).toBe(0);
+        expect(() => PerformanceReport.compare(zero, positive)).toThrow(/positive reference cost/i);
+
+        const comparison = PerformanceReport.compare(positive, makeReport([2, 2, 2, 2, 2]));
+        comparison.rows[0].referenceNsPerLine = 0;
+        comparison.rows[0].ratio.median = Number.POSITIVE_INFINITY;
+        expect(() => PerformanceReport.markdown(comparison)).toThrow(/finite|positive/i);
     });
 
     it('refuses unsupported or different schemas', () => {
