@@ -255,6 +255,21 @@ export interface UboSandboxFooter {
 }
 
 /**
+ * Operating-system command used to start the sandbox.
+ */
+export interface UboSandboxCommand {
+    /**
+     * Executable path or name.
+     */
+    executable: string;
+
+    /**
+     * Executable arguments, including the Node.js command.
+     */
+    args: string[];
+}
+
+/**
  * Sandboxed uBO execution input.
  */
 export interface UboSandboxOptions {
@@ -412,6 +427,11 @@ interface SandboxProcessResult {
      * Start or timeout error message.
      */
     error?: string;
+
+    /**
+     * Whether required operating-system isolation is unavailable.
+     */
+    infrastructureUnavailable?: boolean;
 }
 
 /**
@@ -427,6 +447,60 @@ export class UboSandboxRunner {
      * Default maximum bytes in the complete output stream.
      */
     public static readonly maximumOutputBytes = 268_435_456;
+
+    /**
+     * Constructs the operating-system isolation command.
+     *
+     * @param platform Node.js platform.
+     * @param nodePath Node.js executable path.
+     * @param nodeArguments Node.js arguments.
+     *
+     * @returns Isolation command and arguments.
+     */
+    public static createCommand(
+        platform: NodeJS.Platform,
+        nodePath: string,
+        nodeArguments: string[],
+    ): UboSandboxCommand {
+        if (platform === 'darwin') {
+            return {
+                executable: '/usr/bin/sandbox-exec',
+                args: ['-p', NETWORK_PROFILE, nodePath, ...nodeArguments],
+            };
+        }
+        if (platform === 'linux') {
+            return {
+                executable: 'unshare',
+                args: ['--user', '--map-root-user', '--net', '--', nodePath, ...nodeArguments],
+            };
+        }
+        throw new Error('The uBO sandbox supports macOS and Linux');
+    }
+
+    /**
+     * Detects unavailable Linux user namespaces without selecting a weaker command.
+     *
+     * @param platform Node.js platform.
+     * @param code Process exit code.
+     * @param stderr Process standard error.
+     * @param errorCode Optional process start error code.
+     *
+     * @returns True when Linux namespace infrastructure is unavailable.
+     */
+    public static isUserNamespaceUnavailable(
+        platform: NodeJS.Platform,
+        code: number | null,
+        stderr: string,
+        errorCode?: string,
+    ): boolean {
+        if (platform !== 'linux') {
+            return false;
+        }
+        if (errorCode === 'ENOENT') {
+            return true;
+        }
+        return code !== null && code !== 0 && /operation not permitted|permission denied/i.test(stderr);
+    }
 
     /**
      * Verifies the pinned cache and executes uBO with no write or network access.
@@ -469,7 +543,9 @@ export class UboSandboxRunner {
             });
             if (result.error || result.code !== 0) {
                 return {
-                    status: OperationStatus.Failed,
+                    status: result.infrastructureUnavailable
+                        ? OperationStatus.InfraUnavailable
+                        : OperationStatus.Failed,
                     error: UboSandboxRunner.processError('uBO sandbox', result),
                     records: [],
                 };
@@ -508,7 +584,9 @@ export class UboSandboxRunner {
         });
         if (result.error || result.code !== 0) {
             return {
-                status: OperationStatus.Failed,
+                status: result.infrastructureUnavailable
+                    ? OperationStatus.InfraUnavailable
+                    : OperationStatus.Failed,
                 error: UboSandboxRunner.processError('Sandbox probe', result),
                 probes: [],
             };
@@ -719,22 +797,18 @@ export class UboSandboxRunner {
             options.entry,
             ...options.entryArguments,
         ];
-        let executable: string;
-        let args: string[];
-        if (process.platform === 'darwin') {
-            executable = '/usr/bin/sandbox-exec';
-            args = ['-p', NETWORK_PROFILE, options.nodePath, ...nodeArguments];
-        } else if (process.platform === 'linux') {
-            executable = 'unshare';
-            args = ['--net', options.nodePath, ...nodeArguments];
-        } else {
+        let command: UboSandboxCommand;
+        try {
+            command = UboSandboxRunner.createCommand(process.platform, options.nodePath, nodeArguments);
+        } catch (error) {
             return Promise.resolve({
                 code: null,
                 lines: [],
                 stderr: '',
-                error: 'The uBO sandbox supports macOS and Linux',
+                error: error instanceof Error ? error.message : String(error),
             });
         }
+        const { executable, args } = command;
         return new Promise((resolve) => {
             const child = spawn(executable, args, {
                 env: MINIMAL_ENVIRONMENT,
@@ -777,14 +851,33 @@ export class UboSandboxRunner {
                 stderr += chunk;
             });
             child.on('error', (error) => {
+                const errorCode = (error as NodeJS.ErrnoException).code;
                 finish({
-                    code: null, lines: [], stderr, error: error.message,
+                    code: null,
+                    lines: [],
+                    stderr,
+                    error: error.message,
+                    infrastructureUnavailable: UboSandboxRunner.isUserNamespaceUnavailable(
+                        process.platform,
+                        null,
+                        '',
+                        errorCode,
+                    ),
                 });
             });
             child.on('close', (code) => {
                 try {
                     lines.push(...reader.finish());
-                    finish({ code, lines, stderr });
+                    finish({
+                        code,
+                        lines,
+                        stderr,
+                        infrastructureUnavailable: UboSandboxRunner.isUserNamespaceUnavailable(
+                            process.platform,
+                            code,
+                            stderr,
+                        ),
+                    });
                 } catch (error) {
                     finish({
                         code: null,
@@ -812,6 +905,9 @@ export class UboSandboxRunner {
      * @returns Error message.
      */
     private static processError(label: string, result: SandboxProcessResult): string {
+        if (result.infrastructureUnavailable) {
+            return `${label} failed: Linux user namespaces are unavailable. Network isolation was not changed`;
+        }
         if (result.error) {
             return `${label} failed: ${result.error}`;
         }
