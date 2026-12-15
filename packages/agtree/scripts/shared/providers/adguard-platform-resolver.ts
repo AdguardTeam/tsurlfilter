@@ -124,15 +124,15 @@ export class AdGuardPlatformResolver {
             joined.push({ ...record, out: rule, appliedHint: hint?.text ?? null });
         }
 
+        // FiltersCompiler restarts this duplicate search at the previous rule, so
+        // the only duplicate it can find is that neighbour or the rule itself.
+        // Comparing the neighbour directly keeps the pass linear over the list.
         const deduplicated = joined.filter((item, position) => {
             const previous = position > 0 ? joined[position - 1] : null;
             if (previous?.out.startsWith('!+')) {
                 return true;
             }
-            const searchStart = position > 0 ? position - 1 : 0;
-            const duplicatePosition = joined.findIndex((candidate, index) => (
-                index >= searchStart && candidate.out === item.out
-            ));
+            const duplicatePosition = previous?.out === item.out ? position - 1 : position;
             if (duplicatePosition !== position && duplicatePosition > 0
                 && joined[duplicatePosition - 1].out.startsWith('!+')) {
                 return true;

@@ -275,6 +275,7 @@ catalogs:
 overrides:
   '@adguard/agtree': workspace:^
   '@adguard/filters-compiler@4.2.0>@adguard/agtree': 4.3.0
+  '@adguard/scriptlets@2.5.1>@adguard/agtree': 4.2.1
   '@adguard/scriptlets@3.0.1>@adguard/agtree': 5.0.1
   '@adguard/tsurlfilter@3>@adguard/agtree': ^3.2.3
   '@adguard/tsurlfilter@6.0.4>@adguard/agtree': 4.3.0
@@ -10051,7 +10052,7 @@ snapshots:
 
   '@adguard/scriptlets@2.5.1':
     dependencies:
-      '@adguard/agtree': link:packages/agtree
+      '@adguard/agtree': 4.2.1
       '@types/trusted-types': 2.0.7
       js-yaml: 3.14.1
 

@@ -1,12 +1,14 @@
 /**
- * Error raised when an offline transport is asked to use infrastructure.
+ * Error raised when acquisition infrastructure is unavailable.
  */
 export class TransportUnavailableError extends Error {
     /**
-     * Creates an offline transport error.
+     * Creates an infrastructure error.
+     *
+     * @param message Optional failure detail for Git transports.
      */
-    constructor() {
-        super('Network access is disabled by --offline');
+    constructor(message = 'Network access is disabled by --offline') {
+        super(message);
         this.name = 'TransportUnavailableError';
     }
 }

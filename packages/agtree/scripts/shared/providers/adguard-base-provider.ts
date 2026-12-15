@@ -128,26 +128,36 @@ export interface AdGuardVerifyResult extends AdGuardGenerateResult {
  */
 export class AdGuardBaseProvider {
     /**
+     * Lock provider configuration key owned by this provider.
+     */
+    public static readonly providerKey = 'adguard-base-windows';
+
+    /**
+     * Lock repository holding the intermediate and its include inputs.
+     */
+    public static readonly sourceRepository = 'FiltersRegistry';
+
+    /**
      * Files needed to generate and verify this provider output.
      */
     public static readonly lockRequests: CorpusFileRequest[] = [
         {
-            repository: 'FiltersRegistry',
+            repository: AdGuardBaseProvider.sourceRepository,
             path: 'filters/filter_2_Base/filter.txt',
             role: CorpusFileRole.AdGuardIntermediate,
         },
         {
-            repository: 'FiltersRegistry',
+            repository: AdGuardBaseProvider.sourceRepository,
             path: 'filters/filter_2_Base/metadata.json',
             role: CorpusFileRole.AdGuardMetadata,
         },
         {
-            repository: 'FiltersRegistry',
+            repository: AdGuardBaseProvider.sourceRepository,
             path: 'filters/filter_2_Base/revision.json',
             role: CorpusFileRole.AdGuardRevision,
         },
         {
-            repository: 'FiltersRegistry',
+            repository: AdGuardBaseProvider.sourceRepository,
             path: 'platforms/windows/filters/2.txt',
             role: CorpusFileRole.AdGuardPlatform,
         },
@@ -166,7 +176,7 @@ export class AdGuardBaseProvider {
      * @returns Provider-owned generation configuration.
      */
     public static getGenerateConfiguration(lock: CorpusLock): Pick<AdGuardGenerateInput, 'diffPath'> {
-        const configuration = lock.providers['adguard-base-windows'];
+        const configuration = lock.providers[AdGuardBaseProvider.providerKey];
         if (!configuration) {
             throw new Error('AdGuard Base windows provider configuration is missing');
         }

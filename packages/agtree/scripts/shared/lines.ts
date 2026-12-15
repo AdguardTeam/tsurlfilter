@@ -165,21 +165,6 @@ export class LineSplitter {
     }
 
     /**
-     * Tests whether a record is active for the supplied platform definitions.
-     *
-     * @param record Source line.
-     * @param defines Platform preprocessor definitions.
-     *
-     * @returns True when every enclosing branch is active.
-     */
-    public static isActive(record: LineRecord, defines: Record<string, boolean | undefined>): boolean {
-        return record.cond.every((condition) => {
-            const value = LineSplitter.evaluateCondition(condition.expr, defines);
-            return (condition.branch === ConditionBranch.If) === value;
-        });
-    }
-
-    /**
      * Evaluates an AdGuard preprocessor expression.
      *
      * @param expression Expression text.

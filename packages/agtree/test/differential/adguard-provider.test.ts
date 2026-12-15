@@ -245,6 +245,22 @@ describe('AdGuard Base windows provider', () => {
         })).toThrow(/include cycle/i);
     });
 
+    it('keeps duplicates that are not adjacent, like FiltersCompiler', () => {
+        const records = LineSplitter.withProvenance('mini.txt', [
+            '||example.com^',
+            '||example.org^',
+            '||example.com^',
+        ].join('\n'));
+
+        const resolved = AdGuardPlatformResolver.resolve(records, platformsConfig.WINDOWS);
+
+        expect(resolved.map((record) => record.out)).toEqual([
+            '||example.com^',
+            '||example.org^',
+            '||example.com^',
+        ]);
+    });
+
     it('applies removals and replacements after adjacent duplicate removal', () => {
         const records = LineSplitter.withProvenance('mini.txt', [
             '||example.com^',

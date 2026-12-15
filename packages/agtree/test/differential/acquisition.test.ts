@@ -27,6 +27,7 @@ import {
     LockSchema,
     type UboDifferentialLock,
 } from '../../scripts/shared/lock';
+import { OfflineAcquisitionTransport } from '../../scripts/shared/offline-transport';
 import { OperationStatus } from '../../scripts/shared/status';
 
 const COMMIT = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -439,6 +440,120 @@ describe('corpus acquisition', () => {
                 }],
             },
         });
+    });
+
+    it('rejects a revision override for a repository outside the lock', async () => {
+        const transport: AcquisitionTransport = {
+            ...successfulTransport(),
+            lsRemote: vi.fn(async () => NEXT_COMMIT),
+        };
+
+        const result = await CorpusAcquisition.acquireLatest({
+            lock: makeLock(),
+            cacheRoot: path.join(makeTemporaryDirectory(), 'cache'),
+            requestedFiles: [{ repository: 'FiltersRegistry', path: FILE_PATH }],
+            revisions: { FiltersRegistryTypo: NEXT_COMMIT },
+            transport,
+            sleep,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.error).toMatch(/unknown revision override/i);
+        expect(transport.lsRemote).not.toHaveBeenCalled();
+        expect(transport.request).not.toHaveBeenCalled();
+    });
+
+    it('refreshes a pinned Diff-Path from the downloaded platform reference', async () => {
+        const referenceBody = Buffer.from([
+            '! Checksum: changed',
+            '! Diff-Path: ../patches/2/2-s-1797005619-3600.patch',
+            '! Title: AdGuard Base',
+            '',
+        ].join('\r\n'));
+        const lock = makeLock();
+        lock.providers = { 'adguard-base-windows': { diffPath: '! Diff-Path: ../patches/2/2-s-1-3600.patch' } };
+        const transport: AcquisitionTransport = {
+            ...successfulTransport(referenceBody),
+            lsRemote: vi.fn(async () => NEXT_COMMIT),
+        };
+
+        const result = await CorpusAcquisition.acquireLatest({
+            lock,
+            cacheRoot: path.join(makeTemporaryDirectory(), 'cache'),
+            requestedFiles: [{
+                repository: 'FiltersRegistry',
+                path: 'platforms/windows/filters/2.txt',
+                role: CorpusFileRole.AdGuardPlatform,
+            }],
+            revisions: { FiltersRegistry: NEXT_COMMIT },
+            transport,
+            sleep,
+        });
+
+        expect(result.status).toBe(OperationStatus.Passed);
+        expect((result.candidateLock as CorpusLock).providers).toEqual({
+            'adguard-base-windows': { diffPath: '! Diff-Path: ../patches/2/2-s-1797005619-3600.patch' },
+        });
+        expect(readFileSync(result.candidateLockPath, 'utf8')).toContain('2-s-1797005619-3600.patch');
+        expect(lock.providers).toEqual({
+            'adguard-base-windows': { diffPath: '! Diff-Path: ../patches/2/2-s-1-3600.patch' },
+        });
+    });
+
+    it('fails a candidate when the pinned Diff-Path is no longer in the reference', async () => {
+        const lock = makeLock();
+        lock.providers = { 'adguard-base-windows': { diffPath: '! Diff-Path: ../patches/2/2-s-1-3600.patch' } };
+
+        const result = await CorpusAcquisition.acquireLatest({
+            lock,
+            cacheRoot: path.join(makeTemporaryDirectory(), 'cache'),
+            requestedFiles: [{
+                repository: 'FiltersRegistry',
+                path: 'platforms/windows/filters/2.txt',
+                role: CorpusFileRole.AdGuardPlatform,
+            }],
+            revisions: { FiltersRegistry: NEXT_COMMIT },
+            transport: successfulTransport(),
+            sleep,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.error).toMatch(/diff-path/i);
+    });
+
+    it('stops immediately when the transport refuses the network', async () => {
+        const sleepSpy = vi.fn(async () => {});
+
+        const result = await CorpusAcquisition.acquire({
+            lock: makeLock(),
+            cacheRoot: path.join(makeTemporaryDirectory(), 'cache'),
+            transport: new OfflineAcquisitionTransport(),
+            sleep: sleepSpy,
+        });
+
+        expect(result.status).toBe(OperationStatus.InfraUnavailable);
+        expect(sleepSpy).not.toHaveBeenCalled();
+    });
+
+    it('verifies the acquisition manifest alongside the cached bytes', async () => {
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        const lock = makeLock();
+        const acquired = await CorpusAcquisition.acquire({
+            lock,
+            cacheRoot,
+            transport: successfulTransport(),
+            sleep,
+        });
+        rmSync(acquired.manifestPath);
+        const missing = await CorpusAcquisition.verify({ lock, cacheRoot });
+        writeFileSync(acquired.manifestPath, '{"schema":"tampered"}\n');
+        const tampered = await CorpusAcquisition.verify({ lock, cacheRoot });
+
+        expect(acquired.status).toBe(OperationStatus.Passed);
+        expect(missing.status).toBe(OperationStatus.InfraUnavailable);
+        expect(missing.error).toMatch(/manifest/i);
+        expect(tampered.status).toBe(OperationStatus.Failed);
+        expect(tampered.error).toMatch(/manifest/i);
     });
 });
 
