@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { LineSplitter } from '../../scripts/shared/lines';
 import { UboProvider, UboSuite } from '../../scripts/shared/providers';
 
 describe('uBO corpus provider', () => {
@@ -43,6 +44,25 @@ describe('uBO corpus provider', () => {
         expect(records.map((record) => record.active)).toEqual([false, false, false, true]);
         expect(records[1].cond).toHaveLength(1);
         expect(records[3].cond).toHaveLength(0);
+    });
+
+    it('rejects lone CR with the LineSplitter contract', () => {
+        const inputs = [
+            '||example.com^\r||example.org^',
+            'first\r\nsecond\rlast',
+        ];
+
+        for (const text of inputs) {
+            expect(() => LineSplitter.split(text)).toThrow(/lone CR/i);
+            expect(() => UboProvider.logicalLines({ file: 'filters/test.txt', text })).toThrow(/lone CR/i);
+        }
+    });
+
+    it('matches LineSplitter empty-input parity', () => {
+        const records = UboProvider.logicalLines({ file: 'filters/empty.txt', text: '' });
+
+        expect(records.map((record) => record.text)).toEqual(LineSplitter.split(''));
+        expect(records).toHaveLength(0);
     });
 
     it('records the include graph without expanding targets', () => {

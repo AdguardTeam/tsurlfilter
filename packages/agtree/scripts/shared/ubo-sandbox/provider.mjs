@@ -111,8 +111,15 @@ export class UboProvider {
      * @param {string} file Stable file identifier.
      * @param {string} text BOM-stripped source text.
      * @returns {object[]} Physical source records.
+     * @throws If a lone CR remains after CRLF handling.
      */
     static physicalLines(file, text) {
+        if (text.replace(/\r\n/g, '').includes('\r')) {
+            throw new Error('Lone CR is not a supported tooling line break');
+        }
+        if (text.length === 0) {
+            return [];
+        }
         const records = [];
         const stack = [];
         let affinity = null;
