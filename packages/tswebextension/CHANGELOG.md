@@ -59,6 +59,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fixed Firefox HTML filtering altering fallback content in `noscript` elements.
+- `$removeparam` rules with an upper-case hostname, such as
+  `||EXAMPLE.COM^$removeparam=x`, now match (via [@adguard/tsurlfilter]).
+- Rules with an upper-case `$domain` value, such as
+  `$domain=EXAMPLE.COM`, now apply (via [@adguard/tsurlfilter]).
 - In MV2, a `$to` rule that lists both permitted and excluded domains, e.g.
   `$to=example.com|~sub.example.com`, now applies only to the permitted
   domains except the excluded ones, as in AdGuard for Windows, Mac, Android
@@ -299,7 +303,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   requests on the allowlisted page (via [@adguard/tsurlfilter]). A
   `$removeheader` rule with `$important` still applies.
 
+- The context of a completed document or subframe request is now removed even
+  when the frame has no cosmetic result. In MV3, the context of a request that
+  failed for a reason other than blocking, e.g. `net::ERR_ABORTED`, is now
+  removed too.
+- In MV3, the filtering log no longer shows the open page's script rules for a
+  page that Chrome prefetched.
+
 ### Security
+
+## [8.0.1] - 2026-12-11
+
+### Changed
+
+- Updated [@adguard/scriptlets] to `v3.0.1`.
+
+[8.0.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tswebextension-v8.0.1
 
 ## [8.0.0] - 2026-12-10
 

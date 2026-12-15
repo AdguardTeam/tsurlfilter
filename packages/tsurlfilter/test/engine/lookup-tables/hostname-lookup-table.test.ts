@@ -57,4 +57,22 @@ describe('Hostname Lookup Table Tests', () => {
             table.matchAll(new Request('http://example.org/path', 'http://example.org', RequestType.Document)),
         ).toHaveLength(1);
     });
+
+    it('matches an upper-case host case-insensitively', () => {
+        const rules = [
+            '||EXAMPLE.ORG^',
+            '||Example.Com/path',
+        ];
+
+        const ruleStorage = createRuleStorage(rules);
+        const table = new HostnameLookupTable(ruleStorage);
+
+        fillLookupTable(table, ruleStorage);
+        expect(table.getRulesCount()).toBe(2);
+
+        expect(table.matchAll(new Request('http://example.org/', '', RequestType.Document))).toHaveLength(1);
+        expect(table.matchAll(new Request('http://sub.example.org/', '', RequestType.Document))).toHaveLength(1);
+        expect(table.matchAll(new Request('http://example.com/path', '', RequestType.Document))).toHaveLength(1);
+        expect(table.matchAll(new Request('http://other.com/path', '', RequestType.Document))).toHaveLength(0);
+    });
 });

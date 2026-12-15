@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Hostname patterns with upper-case letters, such as
+  `||EXAMPLE.COM^$removeparam=x`, now match.
+- Rules with an upper-case `$domain` value, such as
+  `path$domain=EXAMPLE.COM`, now match.
 - Removed stale UMD, IIFE, and CommonJS entry points from `package.json`.
 - Allowlist rules generated for a domain are now anchored to the URL host, so an
   entry for `example.com` no longer disables filtering on hosts that only start
@@ -152,6 +156,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   applies.
 
 ### Security
+
+## [7.0.1] - 2026-12-11
+
+### Changed
+
+- Updated [@adguard/scriptlets] to `v3.0.1`.
+
+[7.0.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tsurlfilter-v7.0.1
 
 ## [7.0.0] - 2026-12-10
 

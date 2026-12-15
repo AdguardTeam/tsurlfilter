@@ -802,18 +802,17 @@ export class WebRequestApi {
 
         if (requestType === RequestType.Document || requestType === RequestType.SubDocument) {
             const frameContext = tabsApi.getFrameContext(tabId, frameId);
-            if (!frameContext?.cosmeticResult) {
+            if (frameContext?.cosmeticResult) {
+                CosmeticApi.logScriptRules({
+                    tabId,
+                    cosmeticResult: frameContext.cosmeticResult,
+                    url: requestUrl,
+                    contentType,
+                    timestamp,
+                });
+            } else {
                 logger.debug(`[tsweb.WebRequestApi.onCompleted]: cannot log script rules due to not having cosmetic result for tabId: ${tabId}, frameId: ${frameId}.`);
-                return;
             }
-
-            CosmeticApi.logScriptRules({
-                tabId,
-                cosmeticResult: frameContext.cosmeticResult,
-                url: requestUrl,
-                contentType,
-                timestamp,
-            });
         }
 
         WebRequestApi.deleteRequestContext(context.requestId);

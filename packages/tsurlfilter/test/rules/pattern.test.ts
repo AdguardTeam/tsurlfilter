@@ -72,6 +72,53 @@ describe('Pattern Tests', () => {
         )).toBeFalsy();
     });
 
+    it('matches hostname case-insensitively', () => {
+        const pattern = new Pattern('||EXAMPLE.COM^');
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://sub.example.com/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.org/', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+
+        expect(pattern.matchPattern(
+            new Request('https://notexample.com/', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+    });
+
+    it('matches mixed-case hostname case-insensitively', () => {
+        const pattern = new Pattern('||Example.Com^');
+
+        expect(pattern.matchPattern(
+            new Request('https://EXAMPLE.com/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+    });
+
+    it('keeps hostname matching case-insensitive with $match-case', () => {
+        const pattern = new Pattern('||EXAMPLE.COM^', true);
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://sub.example.com/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+    });
+
     it('does not match non hostname cases', () => {
         const pattern = new Pattern('||*/te/^');
 
@@ -170,10 +217,7 @@ describe('Pattern.isPathIndependent', () => {
         '||example.com^',
         '||example.com',
         '||sub.example.com^',
-        // The hostname shortcut in `prepare()` compares the hostname as
-        // written, so an uppercase `^`-anchored pattern never matches. The
-        // no-caret form goes through the case-insensitive regexp and does
-        // match, so it is the uppercase shape worth covering here.
+        '||EXAMPLE.COM^',
         '||EXAMPLE.COM',
         '||localhost^',
     ])('returns true for the path-independent pattern %s', (text) => {
