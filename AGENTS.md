@@ -181,10 +181,10 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   the publish jobs, and publishes the tarball to the internal Artifact Keeper
   npm registry (shared `deploy-to-ak-npm.yml`), where the browser-extension
   auto-build installs rulesets from. A stamped version creates no git tag and
-  has no released changelog section, so the preview shows the line's dist-tag
-  without a tag and omits the `Release notes` annotation with a non-failing
-  warning. The public npm registry gets the `latest` line only, once a week
-  on the Monday round (`resolve-lines` computes the per-line
+  the line passes no parsed changelog notes, so the preview shows the line's
+  dist-tag without a tag and omits the `Release notes` annotation with a
+  non-failing warning. The public npm registry gets the `latest` line only,
+  once a week on the Monday round (`resolve-lines` computes the per-line
   `publish_npm` flag; a dispatch can force it for the `latest` line); other
   lines stay Artifact-Keeper-only. There is no automatic retry — a failed
   publish waits for the next weekly round — and the version check fails closed,

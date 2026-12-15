@@ -161,9 +161,9 @@ not leave `ref` empty: the changelog at the current `master` tip may already
 describe a newer version, and an empty `ref` publishes whatever it says. The
 workflow file comes from the git ref the run is dispatched from, not from the
 `ref` input: dispatch from the branch that carries the fix (for example
-`master` after the fix is merged), and pass the release commit or its tag in
-the `ref` input. For failures after something has already been published,
-re-dispatching is not safe — see
+`master` after the fix is merged), and pass the release commit (the merge
+commit SHA of the release PR) in the `ref` input. For failures after something
+has already been published, re-dispatching is not safe — see
 ["Re-running a release manually"](../../DEPLOYMENT.md#re-running-a-release-manually)
 in `DEPLOYMENT.md` for the right recovery path. Optionally set `dry_run: true`
 to validate the pipeline without touching the registry.

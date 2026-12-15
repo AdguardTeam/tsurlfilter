@@ -122,11 +122,12 @@ jobs:
       # version and creates no git tag, so `tag` is not passed: the line's
       # dist-tag (mapped by resolve-lines, see Resolve release preview) is
       # displayed as `dist-tag` only. The built commit is the changelog ref
-      # because no tag exists. A timestamp version has no released section in
-      # the branch changelog, so `notes` stays empty: the action warns, the
-      # summary says there are no entries, and the Release notes annotation is
-      # omitted; the step still succeeds. A real failure stops the release on
-      # purpose: nothing may be published without the preview.
+      # because no tag exists. The stable line parses no changelog section and
+      # passes no `notes` (a timestamp version has no released section in the
+      # branch changelog): with empty notes the action warns, the summary says
+      # there are no entries, and the Release notes annotation is omitted; the
+      # step still succeeds. A real failure stops the release on purpose:
+      # nothing may be published without the preview.
       - name: Show release contents
         uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/show-release-contents@master
         with:
