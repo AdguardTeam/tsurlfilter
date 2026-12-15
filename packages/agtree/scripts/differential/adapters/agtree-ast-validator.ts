@@ -29,7 +29,7 @@ export class AgTreeAstValidatorAdapter implements CanonicalAdapter {
     };
 
     /**
-     * Static adapter capabilities.
+     * Adapter capabilities.
      */
     public readonly capabilities = AgTreeAstValidatorAdapter.capabilities;
 

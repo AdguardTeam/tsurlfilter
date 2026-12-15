@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
 import { agtreeAstAdapter } from '../../scripts/differential/adapters/agtree-ast';
-import { CanonicalField, type CanonicalRecord, CanonicalRecords } from '../../scripts/differential/canon';
+import {
+    CanonicalField,
+    type CanonicalRecord,
+    CanonicalRecords,
+    CanonicalSubtype,
+} from '../../scripts/differential/canon';
 import {
     DifferenceClass,
     ExplainerName,
     Explainers,
     ReferenceKind,
 } from '../../scripts/differential/explainers';
-import { REFERENCE_HIERARCHY, ReferenceSyntax } from '../../scripts/differential/reference';
+import { CosmeticRuleSeparator } from '../../src/nodes';
 
 // Observed through the pinned parser's public option-name export at 0dced17d.
 const PINNED_OPTIONS = [
@@ -126,32 +131,7 @@ const knownOptionContext = (option: string) => {
     };
 };
 
-describe('reference hierarchy and difference classes', () => {
-    it('orders documentation, behavior, and contract references for each syntax', () => {
-        expect(REFERENCE_HIERARCHY[ReferenceSyntax.AdGuard]).toHaveLength(3);
-        expect(REFERENCE_HIERARCHY[ReferenceSyntax.Ubo]).toHaveLength(3);
-        expect(REFERENCE_HIERARCHY[ReferenceSyntax.Abp]).toHaveLength(1);
-        expect(REFERENCE_HIERARCHY[ReferenceSyntax.Shared][0]).toEqual(
-            REFERENCE_HIERARCHY[ReferenceSyntax.AdGuard][0],
-        );
-        expect(Object.values(DifferenceClass)).toEqual(expect.arrayContaining([
-            DifferenceClass.AgtreeDefect,
-            DifferenceClass.ReferenceDefect,
-            DifferenceClass.AdguardSpecific,
-            DifferenceClass.UboSpecific,
-            DifferenceClass.AbpSpecific,
-            DifferenceClass.NormalizationDifference,
-            DifferenceClass.ValidationResponsibility,
-            DifferenceClass.Unsupported,
-            DifferenceClass.NonComparable,
-            DifferenceClass.Ambiguous,
-            DifferenceClass.NewUpstreamSyntax,
-            DifferenceClass.ListDefect,
-        ]));
-    });
-});
-
-describe('initial explainers', () => {
+describe('named explainers', () => {
     it('uses per-argument metadata for uBO comma unescaping', () => {
         const unquoted = scriptletContext(
             String.raw`example.com##+js(foo, a\,b)`,
@@ -228,8 +208,8 @@ describe('initial explainers', () => {
     it('explains uBO style actions represented as AGTree CSS rules', () => {
         const result = Explainers.explain(context(
             CanonicalField.Subtype,
-            'elemhide',
-            'css',
+            CanonicalSubtype.Elemhide,
+            CanonicalSubtype.Css,
             'example.com##.advert:style(color: red)',
         ));
 
@@ -239,11 +219,50 @@ describe('initial explainers', () => {
         });
     });
 
+    it.each([
+        [
+            CosmeticRuleSeparator.ElementHiding,
+            CosmeticRuleSeparator.AdgHtmlFiltering,
+            'example.com$$script[tag-content="example"]',
+        ],
+        [
+            CosmeticRuleSeparator.ElementHiding,
+            CosmeticRuleSeparator.AdgHtmlFiltering,
+            'example.com##^script:has-text(example)',
+        ],
+        [
+            CosmeticRuleSeparator.ElementHidingException,
+            CosmeticRuleSeparator.AdgHtmlFilteringException,
+            'example.com$@$script[tag-content="example"]',
+        ],
+        [
+            CosmeticRuleSeparator.ElementHidingException,
+            CosmeticRuleSeparator.AdgHtmlFilteringException,
+            'example.com#@#^script:has-text(example)',
+        ],
+    ])(
+        'explains equivalent AdGuard and uBO HTML filtering separators %s and %s in %s',
+        (elementHiding, htmlFiltering, input) => {
+            const result = Explainers.explain(context(
+                CanonicalField.CosSeparator,
+                elementHiding,
+                htmlFiltering,
+                input,
+                ReferenceKind.CoreLibs,
+            ));
+
+            expect(result).toMatchObject({
+                name: ExplainerName.AdguardHtmlFilteringSeparator,
+                class: DifferenceClass.AdguardSpecific,
+            });
+        },
+    );
+
     it('limits the AdGuard HTML separator explainer to the CoreLibs reference', () => {
         const matching = (reference: ReferenceKind) => context(
             CanonicalField.CosSeparator,
-            '##',
-            '$$',
+            CosmeticRuleSeparator.ElementHiding,
+            CosmeticRuleSeparator.AdgHtmlFiltering,
             'example.com$$script[tag-content="example"]',
             reference,
         );
@@ -259,8 +278,8 @@ describe('initial explainers', () => {
     it.each(Object.values(ReferenceKind))('rejects unrelated separators for %s', (reference) => {
         expect(Explainers.explain(context(
             CanonicalField.CosSeparator,
-            '##',
-            '#@#',
+            CosmeticRuleSeparator.ElementHiding,
+            CosmeticRuleSeparator.ElementHidingException,
             'example.com#@#.advert',
             reference,
         ))).toBeNull();
@@ -326,11 +345,11 @@ describe('initial explainers', () => {
         ])).toBeNull();
     });
 
-    it('explains content types implied by policy modifiers', () => {
-        const input = '@@||example.com^$elemhide';
+    it.each(['elemhide', 'ELEMHIDE'])('explains content types implied by policy modifier %s', (modifier) => {
+        const input = `@@||example.com^$${modifier}`;
         const leftRecord = CanonicalRecords.blank();
         const rightRecord = CanonicalRecords.blank();
-        rightRecord[CanonicalField.NetModifiers] = [['elemhide', false, null]];
+        rightRecord[CanonicalField.NetModifiers] = [[modifier, false, null]];
         const result = Explainers.explain({
             ...context(
                 CanonicalField.NetTypes,

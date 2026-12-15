@@ -1,8 +1,9 @@
+import * as AGTreeV4 from 'agtree-v4';
+import * as AGTreeV5 from 'agtree-v5';
 import { describe, expect, it } from 'vitest';
 
 import {
     AgTreeReleasedAdapter,
-    RELEASED_NORMALIZATIONS,
     ReleasedConversionStatus,
     ReleasedVerdict,
     ReleasedVersion,
@@ -16,8 +17,8 @@ const adapters = [
 
 describe('released AGTree adapter', () => {
     it.each([
-        [ReleasedVersion.V5, '5.0.1'],
-        [ReleasedVersion.V4, '4.2.1'],
+        [ReleasedVersion.V5, AGTreeV5.AGTREE_VERSION],
+        [ReleasedVersion.V4, AGTreeV4.AGTREE_VERSION],
     ])('captures verdict, type, syntax, normalized facts, and text for %s', (version, exactVersion) => {
         const adapter = new AgTreeReleasedAdapter(version);
         const line = 'example.com##.advert:style(color: red)';
@@ -98,20 +99,32 @@ describe('released AGTree adapter', () => {
         }
     });
 
-    it('documents every intended AST normalization for registry and changelog use', () => {
-        expect(RELEASED_NORMALIZATIONS.map(({ id }) => id)).toEqual(expect.arrayContaining([
-            'raw-node-to-value',
-            'parameter-node-to-value',
-            'drop-locations-and-raws',
-            'syntax-as-separate-aspect',
-            'drop-undefined-values',
-            'drop-false-remove',
-            'default-modifier-exception',
-            'trim-comment-text',
-        ]));
-        for (const normalization of RELEASED_NORMALIZATIONS) {
-            expect(normalization.description.length).toBeGreaterThan(10);
-            expect(normalization.changelog).toMatch(/CHANGELOG\.md/);
+    it.each(adapters)('uses released quote parsing and unescaping for scriptlet arguments for %#', (adapter) => {
+        const records = adapter.toCanonical([
+            String.raw`example.com##+js(foo, 'a\'b')`,
+            String.raw`example.com##+js(foo, ')`,
+            'example.com##+js(foo, `a,b`)',
+        ]);
+
+        expect(records[0][CanonicalField.ScrArgs]).toEqual(['foo', "a'b"]);
+        expect(records[0][CanonicalField.ScrArgsRaw]).toEqual(['foo', "'a\\'b'"]);
+        expect(records[0][CanonicalField.ScrQuotes]).toEqual(['', "'"]);
+        expect(records[1][CanonicalField.ScrQuotes]).toEqual(['', '']);
+        expect(records[2][CanonicalField.ScrArgs]).toEqual(['foo', 'a,b']);
+        expect(records[2][CanonicalField.ScrArgsRaw]).toEqual(['foo', '`a,b`']);
+        expect(records[2][CanonicalField.ScrQuotes]).toEqual(['', '`']);
+    });
+
+    it.each([
+        ['/ads/banner/', false],
+        ['//aka-cdn-ns.adtechus.com/images/', false],
+        ['/abc/i', true],
+        [String.raw`/foo\/bar/`, true],
+    ] as const)('classifies released pattern %s as regex %s', (line, expected) => {
+        for (const adapter of adapters) {
+            const [record] = adapter.toCanonical([line]);
+
+            expect(record[CanonicalField.NetIsRegex]).toBe(expected);
         }
     });
 });

@@ -1,8 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 
 import { agtreeAstAdapter } from '../../scripts/differential/adapters/agtree-ast';
 import { agtreeAstValidatorAdapter } from '../../scripts/differential/adapters/agtree-ast-validator';
-import { agtreeCursorAdapter } from '../../scripts/differential/adapters/agtree-cursor';
+import { AgTreeCanon } from '../../scripts/differential/adapters/agtree-canon';
 import {
     CanonicalClass,
     CanonicalField,
@@ -116,6 +121,17 @@ describe('AGTree AST adapter', () => {
         expect(record.cls).toBe(CanonicalSentinel.NotExposed);
         expect(record.error).toEqual(expect.any(String));
     });
+
+    it('lets canonicalization errors throw instead of turning them into rejections', () => {
+        const spy = vi.spyOn(AgTreeCanon, 'toRecord').mockImplementation(() => {
+            throw new TypeError('canonicalizer failed');
+        });
+        try {
+            expect(() => agtreeAstAdapter.toCanonical(['||example.com^'])).toThrow('canonicalizer failed');
+        } finally {
+            spy.mockRestore();
+        }
+    });
 });
 
 describe('AGTree AST and validator adapter', () => {
@@ -145,17 +161,5 @@ describe('AGTree AST and validator adapter', () => {
         expect(ubo.error).toMatch(/validator/i);
         expect(adg.accepted).toBe(true);
         expect(compare(ast, ubo)[CanonicalField.NetPattern]).toBe(ComparisonState.InvalidForDialect);
-    });
-});
-
-describe('AGTree cursor placeholder', () => {
-    it('is disabled and exposes no values', () => {
-        const [cursor] = agtreeCursorAdapter.toCanonical(['||example.com^']);
-        const [ast] = agtreeAstAdapter.toCanonical(['||example.com^']);
-        const states = compare(ast, cursor);
-
-        expect(agtreeCursorAdapter.capabilities.enabled).toBe(false);
-        expect(agtreeCursorAdapter.capabilities.fields).toEqual([]);
-        expect(new Set(Object.values(states))).toEqual(new Set([ComparisonState.NotExposed]));
     });
 });

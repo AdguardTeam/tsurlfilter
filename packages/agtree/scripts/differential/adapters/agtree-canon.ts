@@ -7,6 +7,8 @@ import {
     NetworkRuleType,
     parseDomainList,
     PIPE_MODIFIER_SEPARATOR,
+    QuoteType,
+    QuoteUtils,
     RuleCategory,
     ValueKind,
 } from '../../../src';
@@ -120,7 +122,7 @@ interface ScriptletParameter extends LocatedNode {
     /**
      * Source quote kind.
      */
-    quoteType?: string;
+    quoteType?: QuoteType;
 }
 
 /**
@@ -137,6 +139,16 @@ interface ScriptletParameterList {
  * Converts current and released AGTree AST shapes to canonical records.
  */
 export class AgTreeCanon {
+    /**
+     * Quote characters for each released scriptlet quote type.
+     */
+    private static readonly QUOTE_CHARACTERS: Record<QuoteType, string> = {
+        [QuoteType.None]: '',
+        [QuoteType.Single]: "'",
+        [QuoteType.Double]: '"',
+        [QuoteType.Backtick]: '`',
+    };
+
     /**
      * Default operations for the current AGTree AST.
      */
@@ -285,9 +297,7 @@ export class AgTreeCanon {
         record[CanonicalField.NetPattern] = node.pattern.value;
         record[CanonicalField.NetIsRegex] = 'kind' in node.pattern
             ? node.pattern.kind === ValueKind.Regex
-            : node.pattern.value.length >= 2
-                && node.pattern.value.startsWith('/')
-                && node.pattern.value.endsWith('/');
+            : AgTreeCanon.isRegexPattern(node.pattern.value);
         record[CanonicalField.NetAnchors] = CanonicalSentinel.NotExposed;
         record[CanonicalField.NetTypes] = CanonicalSentinel.NotExposed;
         const modifiers = AgTreeCanon.rawModifiers(
@@ -364,11 +374,12 @@ export class AgTreeCanon {
             case CosmeticRuleType.ElementHidingRule:
                 record.subtype = CanonicalSubtype.Elemhide;
                 record[CanonicalField.CosBody] = AgTreeCanon.sliceNode(node.body, line)
-                    ?? AgTreeCanon.nodeValue(node.body.selectorList);
+                    ?? CanonicalSentinel.NotExposed;
                 break;
             case CosmeticRuleType.CssInjectionRule: {
                 record.subtype = CanonicalSubtype.Css;
-                record[CanonicalField.CosBody] = AgTreeCanon.sliceNode(node.body, line) ?? '';
+                record[CanonicalField.CosBody] = AgTreeCanon.sliceNode(node.body, line)
+                    ?? CanonicalSentinel.NotExposed;
                 const selector = AgTreeCanon.nodeValue(node.body.selectorList);
                 if (node.body.mediaQueryList) {
                     record[CanonicalField.CosStyle] = CanonicalSentinel.NotExposed;
@@ -390,11 +401,13 @@ export class AgTreeCanon {
                 break;
             case CosmeticRuleType.HtmlFilteringRule:
                 record.subtype = CanonicalSubtype.Html;
-                record[CanonicalField.HtmlBody] = AgTreeCanon.nodeValue(node.body);
+                record[CanonicalField.HtmlBody] = AgTreeCanon.sliceNode(node.body, line)
+                    ?? CanonicalSentinel.NotExposed;
                 break;
             case CosmeticRuleType.JsInjectionRule:
                 record.subtype = CanonicalSubtype.Js;
-                record[CanonicalField.CosBody] = AgTreeCanon.nodeValue(node.body);
+                record[CanonicalField.CosBody] = AgTreeCanon.sliceNode(node.body, line)
+                    ?? CanonicalSentinel.NotExposed;
                 break;
             default:
                 record.subtype = CanonicalSentinel.NotExposed;
@@ -452,21 +465,75 @@ export class AgTreeCanon {
         if (typeof nameEnd !== 'number') {
             return CanonicalSentinel.NotExposed;
         }
-        const assignment = line.indexOf('=', nameEnd);
-        if (assignment < 0) {
+        const next = modifiers[index + 1];
+        const nextStart = next?.name.start ?? next?.start;
+        const searchEnd = modifier.end
+            ?? (typeof nextStart === 'number' ? nextStart : line.length);
+        const afterName = line.slice(nameEnd, searchEnd);
+        const openParenOffset = afterName.indexOf('(');
+        const assignmentOffset = afterName.indexOf('=');
+        if (openParenOffset >= 0 && (assignmentOffset < 0 || openParenOffset < assignmentOffset)) {
+            const openParen = nameEnd + openParenOffset;
+            const closeParen = AgTreeCanon.matchingParenthesis(line, openParen, searchEnd);
+            if (closeParen === null) {
+                return CanonicalSentinel.NotExposed;
+            }
+            return line.slice(openParen + 1, closeParen);
+        }
+        if (assignmentOffset < 0) {
             return CanonicalSentinel.NotExposed;
         }
-        const start = assignment + 1;
+        const start = nameEnd + assignmentOffset + 1;
         let end: number | null = lastBoundary;
-        const next = modifiers[index + 1];
         if (next) {
-            const nextStart = next.name.start ?? next.start;
             end = typeof nextStart === 'number' ? line.lastIndexOf(',', nextStart) : null;
         }
         if (end === null || end < start) {
             return CanonicalSentinel.NotExposed;
         }
         return line.slice(start, end);
+    }
+
+    /**
+     * Finds a modifier value's matching closing parenthesis.
+     *
+     * @param line Original input line.
+     * @param openParen Opening parenthesis offset.
+     * @param limit Exclusive search limit.
+     *
+     * @returns Closing parenthesis offset or null.
+     */
+    private static matchingParenthesis(line: string, openParen: number, limit: number): number | null {
+        let depth = 0;
+        const end = Math.min(line.length, limit);
+        for (let index = openParen; index < end; index += 1) {
+            if (line[index] === '(') {
+                depth += 1;
+            } else if (line[index] === ')') {
+                depth -= 1;
+                if (depth === 0) {
+                    return index;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Checks whether a cosmetic rule starts with a bracketed modifier list.
+     *
+     * @param node Cosmetic rule.
+     *
+     * @returns Whether modifiers precede the rule's domains.
+     */
+    private static hasPrefixModifiers(
+        node: Extract<AnyRule, { category: typeof RuleCategory.Cosmetic }>,
+    ): boolean {
+        const modifierStart = node.modifiers?.start;
+        const anchor = node.domains.children[0]?.start ?? node.domains.start ?? node.separator.start;
+        return typeof modifierStart === 'number'
+            && typeof anchor === 'number'
+            && modifierStart < anchor;
     }
 
     /**
@@ -481,6 +548,9 @@ export class AgTreeCanon {
         node: Extract<AnyRule, { category: typeof RuleCategory.Cosmetic }>,
         line: string,
     ): number | null {
+        if (!AgTreeCanon.hasPrefixModifiers(node)) {
+            return null;
+        }
         const anchor = node.domains.start ?? node.separator.start;
         if (typeof anchor !== 'number') {
             return null;
@@ -506,7 +576,7 @@ export class AgTreeCanon {
             return CanonicalSentinel.NotExposed;
         }
         let listStart = node.start;
-        if (node.modifiers) {
+        if (node.modifiers && AgTreeCanon.hasPrefixModifiers(node)) {
             const firstDomainStart = node.domains.children[0]?.start ?? listEnd;
             const modifierBoundary = line.lastIndexOf(']', firstDomainStart);
             if (modifierBoundary < 0) {
@@ -581,25 +651,41 @@ export class AgTreeCanon {
         lists: ScriptletParameterList[],
         line: string,
     ): void {
-        const rawLists = lists.map((list) => list.children.map((parameter) => {
-            if (parameter === null) {
-                return null;
+        let rawLists: (string | null)[][] | null = [];
+        for (const list of lists) {
+            const rawParameters: (string | null)[] = [];
+            for (const parameter of list.children) {
+                if (parameter === null) {
+                    rawParameters.push(null);
+                    continue;
+                }
+                const raw = AgTreeCanon.sliceNode(parameter, line);
+                if (raw === null) {
+                    rawLists = null;
+                    break;
+                }
+                rawParameters.push(raw);
             }
-            return AgTreeCanon.sliceNode(parameter, line) ?? parameter.value;
-        }));
+            if (rawLists === null) {
+                break;
+            }
+            rawLists.push(rawParameters);
+        }
         const argsLists = lists.map((list) => list.children.map((parameter) => {
             if (parameter === null) {
                 return null;
             }
             return parameter.quoteType === undefined
-                ? AgTreeCanon.unquote(parameter.value)
+                ? QuoteUtils.removeQuotesAndUnescape(parameter.value)
                 : parameter.value;
         }));
         const quotesLists = lists.map((list) => list.children.map((parameter) => (
             parameter === null ? '' : AgTreeCanon.quote(parameter)
         )));
         const multiple = lists.length > 1;
-        record[CanonicalField.ScrArgsRaw] = (multiple ? rawLists : rawLists[0] ?? []) as CanonicalParameters;
+        record[CanonicalField.ScrArgsRaw] = rawLists === null
+            ? CanonicalSentinel.NotExposed
+            : (multiple ? rawLists : rawLists[0] ?? []) as CanonicalParameters;
         record[CanonicalField.ScrArgs] = (multiple ? argsLists : argsLists[0] ?? []) as CanonicalParameters;
         record[CanonicalField.ScrQuotes] = (multiple ? quotesLists : quotesLists[0] ?? []) as CanonicalParameters;
         record[CanonicalField.ScrName] = argsLists[0]?.[0] ?? '';
@@ -642,24 +728,62 @@ export class AgTreeCanon {
      */
     private static quote(parameter: ScriptletParameter): string {
         if (parameter.quoteType !== undefined) {
-            return {
-                none: '', single: "'", double: '"', backtick: '`',
-            }[parameter.quoteType] ?? '';
+            return AgTreeCanon.QUOTE_CHARACTERS[parameter.quoteType] ?? '';
         }
-        const first = parameter.value[0];
-        const last = parameter.value[parameter.value.length - 1];
-        return (first === '"' || first === "'" || first === '`') && last === first ? first : '';
+        return AgTreeCanon.QUOTE_CHARACTERS[QuoteUtils.getStringQuoteType(parameter.value)];
     }
 
     /**
-     * Removes one pair of outer quotes from a released parameter value.
+     * Mirrors the parser's regex-literal classification for released patterns.
      *
-     * @param value Parameter value.
+     * @param value Network pattern.
      *
-     * @returns Unquoted value.
+     * @returns Whether the pattern is a regex literal.
      */
-    private static unquote(value: string): string {
-        const quote = AgTreeCanon.quote({ value });
-        return quote && value.length >= 2 ? value.slice(1, -1) : value;
+    private static isRegexPattern(value: string): boolean {
+        if (value.length < 2 || value[0] !== '/') {
+            return false;
+        }
+        let closing = value.length - 1;
+        while (closing > 0 && AgTreeCanon.isAsciiLetter(value[closing])) {
+            closing -= 1;
+        }
+        if (closing === 0 || value[closing] !== '/' || AgTreeCanon.isEscaped(value, closing)) {
+            return false;
+        }
+        for (let index = 1; index < closing; index += 1) {
+            if (value[index] === '/' && !AgTreeCanon.isEscaped(value, index)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Checks whether a character is an ASCII letter.
+     *
+     * @param character Single character.
+     *
+     * @returns Whether the character is an ASCII letter.
+     */
+    private static isAsciiLetter(character: string): boolean {
+        return (character >= 'a' && character <= 'z')
+            || (character >= 'A' && character <= 'Z');
+    }
+
+    /**
+     * Checks whether a character is escaped by a preceding backslash.
+     *
+     * @param value Input text.
+     * @param index Character offset.
+     *
+     * @returns Whether the character is escaped.
+     */
+    private static isEscaped(value: string, index: number): boolean {
+        let backslashes = 0;
+        for (let scan = index - 1; scan >= 0 && value[scan] === '\\'; scan -= 1) {
+            backslashes += 1;
+        }
+        return backslashes % 2 === 1;
     }
 }

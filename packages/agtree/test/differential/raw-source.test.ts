@@ -53,11 +53,45 @@ describe('AGTree canonical raw source spans', () => {
         expect(record[CanonicalField.CosDomains]).toEqual([['example.com', false]]);
     });
 
+    it('exposes cosmetic modifiers that follow the separator with their raw values', () => {
+        const records = agtreeAstAdapter.toCanonical([
+            'example.com##.ad:matches-path(/foo)',
+            'example.com##.ad:matches-media(min-width: 100px)',
+            'example.com##.ad:matches-path( /foo bar )',
+        ]);
+
+        expect(records[0][CanonicalField.CosDomains]).toEqual([['example.com', false]]);
+        expect(records[0][CanonicalField.NetModifiers]).toEqual([['matches-path', false, '/foo']]);
+        expect(records[0][CanonicalField.NetDomainLists]).toEqual([]);
+        expect(records[1][CanonicalField.NetModifiers]).toEqual([
+            ['matches-media', false, 'min-width: 100px'],
+        ]);
+        expect(records[2][CanonicalField.NetModifiers]).toEqual([['matches-path', false, ' /foo bar ']]);
+    });
+
+    it('reads modifier values after prefix commas without inserting into the value', () => {
+        const [record] = agtreeAstAdapter.toCanonical([
+            '[$domain=example.org,path=/foo]example.com##.advert',
+        ]);
+
+        expect(record[CanonicalField.NetModifiers]).toEqual([
+            ['domain', false, 'example.org'],
+            ['path', false, '/foo'],
+        ]);
+        expect(record[CanonicalField.NetDomainLists]).toEqual([
+            ['domain', [['example.org', false]]],
+        ]);
+        expect(record[CanonicalField.CosDomains]).toEqual([['example.com', false]]);
+    });
+
     it('returns not-exposed when raw source spans are unavailable', () => {
         const parser = new RuleParserPipeline();
         const preprocessor = '!#if   adguard   &&   !env_x  ';
         const network = '||example.com^$domain= example.com | ~example.org ';
         const cosmetic = ' Example.COM , ~example.org ##.advert';
+        const scriptlet = 'example.com##+js(foo, "a,b")';
+        const css = 'example.com#$#.advert { color: red; }';
+        const html = 'example.com##^script:has-text(example)';
         const preprocessorRecord = AgTreeCanon.toRecord(
             parser.parse(preprocessor, { isLocIncluded: false }),
             preprocessor,
@@ -70,11 +104,28 @@ describe('AGTree canonical raw source spans', () => {
             parser.parse(cosmetic, { isLocIncluded: false }),
             cosmetic,
         );
+        const scriptletRecord = AgTreeCanon.toRecord(
+            parser.parse(scriptlet, { isLocIncluded: false }),
+            scriptlet,
+        );
+        const cssRecord = AgTreeCanon.toRecord(
+            parser.parse(css, { isLocIncluded: false }),
+            css,
+        );
+        const htmlRecord = AgTreeCanon.toRecord(
+            parser.parse(html, { isLocIncluded: false }),
+            html,
+        );
 
         expect(preprocessorRecord[CanonicalField.PreValue]).toBe(CanonicalSentinel.NotExposed);
         expect(networkRecord[CanonicalField.NetModifiers]).toBe(CanonicalSentinel.NotExposed);
         expect(networkRecord[CanonicalField.NetDomainLists]).toBe(CanonicalSentinel.NotExposed);
         expect(cosmeticRecord[CanonicalField.CosDomains]).toBe(CanonicalSentinel.NotExposed);
+        expect(cosmeticRecord[CanonicalField.CosBody]).toBe(CanonicalSentinel.NotExposed);
+        expect(scriptletRecord[CanonicalField.ScrArgsRaw]).toBe(CanonicalSentinel.NotExposed);
+        expect(scriptletRecord[CanonicalField.ScrArgs]).toEqual(['foo', 'a,b']);
+        expect(cssRecord[CanonicalField.CosBody]).toBe(CanonicalSentinel.NotExposed);
+        expect(htmlRecord[CanonicalField.HtmlBody]).toBe(CanonicalSentinel.NotExposed);
 
         const states = compare(networkRecord, networkRecord);
         expect(states[CanonicalField.NetModifiers]).toBe(ComparisonState.NotExposed);

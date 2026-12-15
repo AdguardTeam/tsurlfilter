@@ -1,8 +1,11 @@
+import { CosmeticRuleSeparator } from '../../src';
+
 import {
     CanonicalField,
     type CanonicalModifier,
     type CanonicalRecord,
     CanonicalSentinel,
+    CanonicalSubtype,
 } from './canon';
 
 /**
@@ -125,7 +128,7 @@ export enum ExplainerName {
 }
 
 /**
- * Values supplied to the initial explainers.
+ * Comparison context supplied to an explainer.
  */
 export interface ExplainerContext {
     /**
@@ -185,7 +188,7 @@ export interface Explanation {
 }
 
 /**
- * Initial narrow explainers run before later clustering.
+ * Explains individual discrepancies with named explainers.
  */
 export class Explainers {
     /**
@@ -389,8 +392,8 @@ export class Explainers {
         const values = new Set([context.left, context.right]);
         return context.reference === ReferenceKind.Ubo
             && context.field === CanonicalField.Subtype
-            && values.has('elemhide')
-            && values.has('css')
+            && values.has(CanonicalSubtype.Elemhide)
+            && values.has(CanonicalSubtype.Css)
             && /:(?:style|remove)\(/u.test(context.input);
     }
 
@@ -403,11 +406,17 @@ export class Explainers {
      */
     private static adguardHtmlFilteringSeparator(context: ExplainerContext): boolean {
         const values = new Set([context.left, context.right]);
+        const standardPair = values.has(CosmeticRuleSeparator.ElementHiding)
+            && values.has(CosmeticRuleSeparator.AdgHtmlFiltering)
+            && (context.input.includes(CosmeticRuleSeparator.AdgHtmlFiltering)
+                || context.input.includes(`${CosmeticRuleSeparator.ElementHiding}^`));
+        const exceptionPair = values.has(CosmeticRuleSeparator.ElementHidingException)
+            && values.has(CosmeticRuleSeparator.AdgHtmlFilteringException)
+            && (context.input.includes(CosmeticRuleSeparator.AdgHtmlFilteringException)
+                || context.input.includes(`${CosmeticRuleSeparator.ElementHidingException}^`));
         return context.reference === ReferenceKind.CoreLibs
             && context.field === CanonicalField.CosSeparator
-            && values.has('##')
-            && values.has('$$')
-            && (context.input.includes('$$') || context.input.includes('##^'));
+            && (standardPair || exceptionPair);
     }
 
     /**
@@ -467,7 +476,7 @@ export class Explainers {
         const hasPolicyModifier = modifiers.some((value) => Array.isArray(value)
             && value.some((modifier) => Array.isArray(modifier)
                 && ['elemhide', 'generichide', 'genericblock', 'jsinject', 'content', 'urlblock', 'extension']
-                    .includes(String(modifier[0]))));
+                    .includes(String(modifier[0]).toLowerCase())));
         const left = new Set(context.left);
         const right = new Set(context.right);
         const changed = [...left, ...right].filter((value, index, all) => (

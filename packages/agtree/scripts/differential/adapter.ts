@@ -50,7 +50,7 @@ export interface AdapterOptions {
  */
 export interface CanonicalAdapter {
     /**
-     * Static adapter capabilities.
+     * Adapter capabilities.
      */
     readonly capabilities: AdapterCapabilities;
 

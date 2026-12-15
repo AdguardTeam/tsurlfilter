@@ -2,7 +2,6 @@ import {
     CANONICAL_FIELDS,
     CanonicalField,
     type CanonicalRecord,
-    canonicalRecordSchema,
     CanonicalSentinel,
 } from './canon';
 
@@ -37,23 +36,21 @@ export class CanonicalComparator {
      * @returns One comparison state per canonical field.
      */
     public static compare(left: CanonicalRecord, right: CanonicalRecord): ComparisonResult {
-        const a = canonicalRecordSchema.parse(left);
-        const b = canonicalRecordSchema.parse(right);
         const result = {} as ComparisonResult;
-        const unclassifiedRejection = (a.cls === CanonicalSentinel.NotExposed && a.accepted === false)
-            || (b.cls === CanonicalSentinel.NotExposed && b.accepted === false);
+        const unclassifiedRejection = (left.cls === CanonicalSentinel.NotExposed && left.accepted === false)
+            || (right.cls === CanonicalSentinel.NotExposed && right.accepted === false);
 
         if (unclassifiedRejection) {
-            result.cls = CanonicalComparator.state(a.cls, b.cls);
+            result.cls = CanonicalComparator.state(left.cls, right.cls);
             result.subtype = ComparisonState.NonComparable;
-            result.accepted = CanonicalComparator.state(a.accepted, b.accepted);
+            result.accepted = CanonicalComparator.state(left.accepted, right.accepted);
             for (const field of CANONICAL_FIELDS.slice(3)) {
                 result[field] = ComparisonState.InvalidForDialect;
             }
             return result;
         }
 
-        result.cls = CanonicalComparator.state(a.cls, b.cls);
+        result.cls = CanonicalComparator.state(left.cls, right.cls);
         if (result.cls === ComparisonState.Differ) {
             for (const field of CANONICAL_FIELDS.slice(1)) {
                 result[field] = ComparisonState.NonComparable;
@@ -61,24 +58,24 @@ export class CanonicalComparator {
             return result;
         }
 
-        result.subtype = CanonicalComparator.state(a.subtype, b.subtype);
-        result.accepted = CanonicalComparator.state(a.accepted, b.accepted);
+        result.subtype = CanonicalComparator.state(left.subtype, right.subtype);
+        result.accepted = CanonicalComparator.state(left.accepted, right.accepted);
         const subtypeDiffers = result.subtype === ComparisonState.Differ;
-        const rejected = a.accepted === false || b.accepted === false;
-        const unsupported = a.unsupported === true || b.unsupported === true;
+        const rejected = left.accepted === false || right.accepted === false;
+        const unsupported = left.unsupported === true || right.unsupported === true;
 
         for (const field of CANONICAL_FIELDS.slice(3)) {
             if (subtypeDiffers) {
                 result[field] = ComparisonState.NonComparable;
-            } else if (a[field] === CanonicalSentinel.NotApplicable
-                && b[field] === CanonicalSentinel.NotApplicable) {
+            } else if (left[field] === CanonicalSentinel.NotApplicable
+                && right[field] === CanonicalSentinel.NotApplicable) {
                 result[field] = ComparisonState.NotApplicable;
             } else if (rejected) {
                 result[field] = ComparisonState.InvalidForDialect;
             } else if (unsupported) {
                 result[field] = ComparisonState.Unsupported;
             } else {
-                result[field] = CanonicalComparator.state(a[field], b[field], field);
+                result[field] = CanonicalComparator.state(left[field], right[field], field);
             }
         }
         return result;

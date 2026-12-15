@@ -1,7 +1,7 @@
 import * as AGTreeV4 from 'agtree-v4';
 import * as AGTreeV5 from 'agtree-v5';
 
-import type { AnyRule } from '../../../src';
+import { type AnyRule, QuoteUtils } from '../../../src';
 import { AdapterAspect, type AdapterCapabilities, type CanonicalAdapter } from '../adapter';
 import { type CanonicalRecord, CanonicalSentinel } from '../canon';
 
@@ -15,14 +15,6 @@ export enum ReleasedVersion {
     V5 = 'agtree-v5',
     V4 = 'agtree-v4',
 }
-
-/**
- * Exact package versions behind the released aliases.
- */
-export const EXACT_RELEASED_VERSIONS: Record<ReleasedVersion, string> = {
-    [ReleasedVersion.V5]: '5.0.1',
-    [ReleasedVersion.V4]: '4.2.1',
-};
 
 /**
  * Parser verdict captured before other released aspects.
@@ -173,9 +165,10 @@ export interface ReleasedNormalization {
 }
 
 /**
- * Exact changelog bullet text for the structural AST rewrite.
+ * Prefix used to locate the changelog bullet for the structural AST rewrite.
  */
-const STRUCTURAL_AST_CHANGE = 'CHANGELOG.md: The parser, generator and converter stack was rewritten around a zero-AST';
+const STRUCTURAL_AST_CHANGE_PREFIX = 'CHANGELOG.md: The parser, generator and converter stack was '
+    + 'rewritten around a zero-AST';
 
 /**
  * Intended AST differences erased before released facts are compared.
@@ -184,17 +177,22 @@ export const RELEASED_NORMALIZATIONS: readonly ReleasedNormalization[] = [
     {
         id: 'raw-node-to-value',
         description: 'Maps raw body nodes to the Value nodes used by released AST versions.',
-        changelog: STRUCTURAL_AST_CHANGE,
+        changelog: STRUCTURAL_AST_CHANGE_PREFIX,
+    },
+    {
+        id: 'drop-raw-node-source',
+        description: 'Drops the current raw source cache from Raw body nodes after mapping them to Value nodes.',
+        changelog: STRUCTURAL_AST_CHANGE_PREFIX,
     },
     {
         id: 'parameter-node-to-value',
         description: 'Maps Parameter nodes to Value nodes and removes released outer argument quotes.',
-        changelog: STRUCTURAL_AST_CHANGE,
+        changelog: STRUCTURAL_AST_CHANGE_PREFIX,
     },
     {
         id: 'drop-locations-and-raws',
         description: 'Drops source locations, raw source caches, and generation-only source spelling fields.',
-        changelog: STRUCTURAL_AST_CHANGE,
+        changelog: STRUCTURAL_AST_CHANGE_PREFIX,
     },
     {
         id: 'syntax-as-separate-aspect',
@@ -204,22 +202,27 @@ export const RELEASED_NORMALIZATIONS: readonly ReleasedNormalization[] = [
     {
         id: 'drop-undefined-values',
         description: 'Drops absent optional properties instead of treating them as AST facts.',
-        changelog: STRUCTURAL_AST_CHANGE,
+        changelog: STRUCTURAL_AST_CHANGE_PREFIX,
     },
     {
         id: 'drop-false-remove',
         description: 'Drops the released default remove flag when no removal action is present.',
-        changelog: STRUCTURAL_AST_CHANGE,
+        changelog: STRUCTURAL_AST_CHANGE_PREFIX,
+    },
+    {
+        id: 'drop-remove-declaration-list',
+        description: 'Drops the released declaration list that accompanies a remove action.',
+        changelog: STRUCTURAL_AST_CHANGE_PREFIX,
     },
     {
         id: 'default-modifier-exception',
         description: 'Supplies the false modifier negation default omitted by released AST versions.',
-        changelog: STRUCTURAL_AST_CHANGE,
+        changelog: STRUCTURAL_AST_CHANGE_PREFIX,
     },
     {
         id: 'trim-comment-text',
         description: 'Trims released comment text after dropping separate marker spacing metadata.',
-        changelog: STRUCTURAL_AST_CHANGE,
+        changelog: STRUCTURAL_AST_CHANGE_PREFIX,
     },
 ];
 
@@ -323,6 +326,11 @@ interface ReleasedDomainList {
  */
 interface ReleasedLibrary {
     /**
+     * Exact released package version.
+     */
+    readonly AGTREE_VERSION: string;
+
+    /**
      * Default released parser options.
      */
     readonly defaultParserOptions: Readonly<ReleasedParserOptions>;
@@ -408,7 +416,7 @@ interface ReleasedLibrary {
 }
 
 /**
- * Adapter for exact AGTree 5.0.1 and 4.2.1 releases.
+ * Adapter for the exact released AGTree packages behind {@link ReleasedVersion}.
  */
 export class AgTreeReleasedAdapter implements CanonicalAdapter {
     /**
@@ -428,7 +436,7 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
     };
 
     /**
-     * Static capabilities for canonical and released-only aspects.
+     * Adapter capabilities.
      */
     public readonly capabilities = AgTreeReleasedAdapter.capabilities;
 
@@ -483,7 +491,7 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
             return {
                 ...AgTreeCanon.toErrorRecord(error, CanonicalSentinel.NotExposed),
                 released: {
-                    version: EXACT_RELEASED_VERSIONS[this.version],
+                    version: this.library.AGTREE_VERSION,
                     verdict: ReleasedVerdict.Rejected,
                     type: null,
                     syntax: null,
@@ -511,7 +519,7 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
         return {
             ...canonical,
             released: {
-                version: EXACT_RELEASED_VERSIONS[this.version],
+                version: this.library.AGTREE_VERSION,
                 verdict: ReleasedVerdict.Accepted,
                 type: node.type,
                 syntax: AgTreeReleasedAdapter.syntaxName(node.syntax),
@@ -667,7 +675,9 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
             type = 'Value';
         }
         for (const [childKey, child] of Object.entries(source)) {
-            if (['start', 'end', 'kind', 'markerSpacing', 'quoteType', 'raws', 'syntax'].includes(childKey)) {
+            if (['start', 'end', 'kind', 'markerSpacing', 'quoteType', 'raws', 'syntax'].includes(childKey)
+                || (childKey === 'raw' && source.type === 'Raw')
+                || (childKey === 'declarationList' && source.remove === true)) {
                 continue;
             }
             if (child === undefined || (childKey === 'remove' && child === false)) {
@@ -684,7 +694,7 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
         if (source.type === 'Value'
             && parentType === 'ParameterList'
             && typeof output.value === 'string') {
-            output.value = AgTreeReleasedAdapter.unquote(output.value);
+            output.value = QuoteUtils.removeQuotesAndUnescape(output.value);
         }
         if (source.type === 'Value'
             && parentType === 'CommentRule'
@@ -712,20 +722,6 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
                 key,
                 AgTreeReleasedAdapter.sort(source[key]),
             ]));
-        }
-        return value;
-    }
-
-    /**
-     * Removes one pair of outer quotes from released parameter values.
-     *
-     * @param value Parameter value.
-     *
-     * @returns Unquoted value.
-     */
-    private static unquote(value: string): string {
-        if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value[value.length - 1] === value[0]) {
-            return value.slice(1, -1);
         }
         return value;
     }

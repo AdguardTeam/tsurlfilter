@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ConversionStressGenerator } from '../../scripts/differential/conversion-stress';
+import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 
 describe('conversion stress generator', () => {
     it('rewrites element hiding into converter-triggering variants only', () => {
@@ -32,6 +33,25 @@ describe('conversion stress generator', () => {
         expect(generated).toContain('example.org##.banner:style(color: red;)');
         expect(generated).toContain('example.org##.banner:remove()');
         expect(generated).toContain('example.org$$div[tag-content="example"]');
+    });
+
+    it('keeps generated variants parseable for prefixed modifiers and existing uBO modifiers', () => {
+        const generated = ConversionStressGenerator.generate([
+            '[$domain=example.org,path=/foo]example.com##.advert',
+            'example.com##.ad:matches-path(/foo)',
+            'example.com##.ad:remove()',
+        ]);
+        const parser = new RuleParserPipeline();
+
+        for (const line of generated) {
+            expect(() => parser.parse(line)).not.toThrow();
+        }
+        expect(generated).toContain('[$domain=example.org,path=/foo]example.com/path##.advert');
+        expect(generated).toContain('example.com##.ad:style(color: red)');
+        expect(generated).toContain('example.com##.ad:matches-path(/path)');
+        expect(generated).not.toContain('example.com##.ad:matches-path(/foo):matches-path(/path)');
+        expect(generated).not.toContain('example.com##.ad:remove():remove()');
+        expect(generated).not.toContain('[$domain=example.org/path,path=/foo]example.com##.advert');
     });
 
     it('is deterministic across repeated calls', () => {

@@ -1,4 +1,5 @@
 import {
+    CosmeticRuleSeparator,
     CosmeticRuleType,
     type CssInjectionRule,
     type ElementHidingRule,
@@ -65,19 +66,35 @@ export class ConversionStressGenerator {
         line: string,
         node: ElementHidingRule | CssInjectionRule,
     ): string[] {
-        const prefix = line.slice(0, node.separator.start ?? 0);
-        const selector = ConversionStressGenerator.source(line, node.body.selectorList);
+        const separatorStart = node.separator.start ?? line.length;
+        const prefix = line.slice(0, separatorStart);
+        const selector = 'value' in node.body.selectorList
+            ? node.body.selectorList.value
+            : ConversionStressGenerator.source(line, node.body.selectorList);
         const declarations = node.type === CosmeticRuleType.CssInjectionRule && node.body.declarationList
             ? ConversionStressGenerator.source(line, node.body.declarationList)
             : 'color: red';
-        const uboSeparator = node.exception ? '#@#' : '##';
-        const adgHtmlSeparator = node.exception ? '$@$' : '$$';
-        const pathPrefix = prefix ? prefix.replace(/^[^,]+/u, (domain) => `${domain}/path`) : 'example.com';
+        const uboSeparator = node.exception
+            ? CosmeticRuleSeparator.ElementHidingException
+            : CosmeticRuleSeparator.ElementHiding;
+        const adgHtmlSeparator = node.exception
+            ? CosmeticRuleSeparator.AdgHtmlFilteringException
+            : CosmeticRuleSeparator.AdgHtmlFiltering;
+        const firstDomain = node.domains.children[0];
+        const pathPrefix = firstDomain && typeof firstDomain.end === 'number'
+            ? `${line.slice(0, firstDomain.end)}/path${line.slice(firstDomain.end, separatorStart)}`
+            : 'example.com';
+        const hasAdgModifierPrefix = node.modifiers !== undefined
+            && typeof node.modifiers.start === 'number'
+            && typeof node.separator.start === 'number'
+            && node.modifiers.start < node.separator.start;
         return [
-            `${prefix}${uboSeparator}${selector}:style(${declarations})`,
-            `${prefix}${uboSeparator}${selector}:remove()`,
-            `${prefix}${uboSeparator}${selector}:matches-media(min-width: 1024px):style(${declarations})`,
-            `${prefix}${uboSeparator}${selector}:matches-path(/path)`,
+            ...(hasAdgModifierPrefix ? [] : [
+                `${prefix}${uboSeparator}${selector}:style(${declarations})`,
+                `${prefix}${uboSeparator}${selector}:remove()`,
+                `${prefix}${uboSeparator}${selector}:matches-media(min-width: 1024px):style(${declarations})`,
+                `${prefix}${uboSeparator}${selector}:matches-path(/path)`,
+            ]),
             `${prefix}${uboSeparator}${selector}:has-text(example)`,
             `${prefix}${uboSeparator}${selector}[-ext-has=".sponsor"]`,
             `${pathPrefix}${uboSeparator}${selector}`,

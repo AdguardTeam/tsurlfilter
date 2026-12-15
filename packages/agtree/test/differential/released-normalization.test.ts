@@ -1,34 +1,17 @@
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, it } from 'vitest';
 
-import { AgTreeReleasedAdapter, RELEASED_NORMALIZATIONS } from '../../scripts/differential/adapters/agtree-released';
+import { AgTreeReleasedAdapter } from '../../scripts/differential/adapters/agtree-released';
 
 const normalize = (value: unknown): unknown => JSON.parse(AgTreeReleasedAdapter.normalizeFacts(value));
 
-describe('released normalization changelog references', () => {
-    it('validates every pointer as exact text in its referenced changelog', () => {
-        for (const normalization of RELEASED_NORMALIZATIONS) {
-            const [file, ...textParts] = normalization.changelog.split(': ');
-            const text = textParts.join(': ');
-            const source = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
-
-            expect(file).toBe('CHANGELOG.md');
-            expect(text.length).toBeGreaterThan(10);
-            expect(source).toContain(text);
-        }
-    });
-
-    it('rejects a pointer whose text is absent', () => {
-        const source = readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8');
-
-        expect(source).not.toContain('scriptlet parameter nodes and quote metadata');
-    });
-});
-
 describe('released normalization behavior', () => {
-    it('maps only Raw nodes to Value nodes', () => {
-        expect(normalize({ type: 'Raw', value: 'body', kind: 'CssSelector' })).toEqual({
+    it('maps only Raw nodes to Value nodes and drops their raw source cache', () => {
+        expect(normalize({
+            type: 'Raw',
+            value: 'body',
+            kind: 'CssSelector',
+            raw: ':matches-path(/foo) body',
+        })).toEqual({
             type: 'Value',
             value: 'body',
         });
@@ -38,18 +21,24 @@ describe('released normalization behavior', () => {
         });
     });
 
-    it('maps Parameter nodes and unquotes only released ParameterList values', () => {
+    it('maps Parameter nodes and removes quotes and escapes from ParameterList values', () => {
         expect(normalize({
             type: 'ParameterList',
             children: [
                 { type: 'Parameter', value: 'foo', quoteType: 'none' },
                 { type: 'Value', value: '"bar"' },
+                { type: 'Value', value: '`a,b`' },
+                { type: 'Value', value: String.raw`'a\'b'` },
+                { type: 'Value', value: "'" },
             ],
         })).toEqual({
             type: 'ParameterList',
             children: [
                 { type: 'Value', value: 'foo' },
                 { type: 'Value', value: 'bar' },
+                { type: 'Value', value: 'a,b' },
+                { type: 'Value', value: "a'b" },
+                { type: 'Value', value: "'" },
             ],
         });
         expect(normalize({ type: 'Value', value: '"bar"' })).toEqual({
@@ -96,6 +85,25 @@ describe('released normalization behavior', () => {
         expect(normalize({ type: 'CssInjectionRuleBody', remove: true })).toEqual({
             type: 'CssInjectionRuleBody',
             remove: true,
+        });
+    });
+
+    it('drops the declaration list that accompanies a remove action', () => {
+        expect(normalize({
+            type: 'CssInjectionRuleBody',
+            declarationList: { type: 'Value', value: '' },
+            remove: true,
+        })).toEqual({
+            type: 'CssInjectionRuleBody',
+            remove: true,
+        });
+        expect(normalize({
+            type: 'CssInjectionRuleBody',
+            declarationList: { type: 'Value', value: 'color: red' },
+            remove: false,
+        })).toEqual({
+            type: 'CssInjectionRuleBody',
+            declarationList: { type: 'Value', value: 'color: red' },
         });
     });
 

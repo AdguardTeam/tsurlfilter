@@ -1,10 +1,5 @@
 import { RuleKind, RuleParserPipeline } from '../../../src';
-import {
-    AdapterAspect,
-    type AdapterCapabilities,
-    type AdapterOptions,
-    type CanonicalAdapter,
-} from '../adapter';
+import { AdapterAspect, type AdapterCapabilities, type CanonicalAdapter } from '../adapter';
 import {
     CANONICAL_FIELDS,
     CanonicalClass,
@@ -35,7 +30,7 @@ export class AgTreeAstAdapter implements CanonicalAdapter {
     };
 
     /**
-     * Static adapter capabilities.
+     * Adapter capabilities.
      */
     public readonly capabilities = AgTreeAstAdapter.capabilities;
 
@@ -53,12 +48,13 @@ export class AgTreeAstAdapter implements CanonicalAdapter {
      */
     public toCanonical(lines: readonly string[]): CanonicalRecord[] {
         return lines.map((line) => {
+            let node: ReturnType<RuleParserPipeline['parse']>;
             try {
-                const node = this.parser.parse(line, { isLocIncluded: true });
-                return AgTreeCanon.toRecord(node, line);
+                node = this.parser.parse(line, { isLocIncluded: true });
             } catch (error) {
                 return AgTreeCanon.toErrorRecord(error, this.classify(line));
             }
+            return AgTreeCanon.toRecord(node, line);
         });
     }
 
@@ -94,8 +90,3 @@ export class AgTreeAstAdapter implements CanonicalAdapter {
  * Shared current AST adapter.
  */
 export const agtreeAstAdapter = new AgTreeAstAdapter();
-
-/**
- * Options accepted by the current AST adapter.
- */
-export type AgTreeAstOptions = AdapterOptions;
