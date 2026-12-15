@@ -143,8 +143,10 @@ export class FrameMV2 extends FrameCommon {
      * The startup pass creates a context for a page that was already loaded,
      * so that page can hold an instance applied before the current code ran.
      * Such a document needs a dispose even though no apply is recorded for it.
-     * Only the startup pass sets the flag, and a commit clears it: a new
-     * document starts without an instance. `onCommitted` commits regular
+     * The flag is set by the startup pass, by a failed apply, and by a failed
+     * disposal: each failure may leave an instance in the document without
+     * proof that the recorded rule set describes it. A commit clears the flag:
+     * a new document starts without an instance. `onCommitted` commits regular
      * frames, while Firefox subframes commit in `onCompleted` or
      * `onDOMContentLoaded` through `commitExtendedCssDocument`.
      */

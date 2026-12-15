@@ -375,10 +375,10 @@ export const extCssInjectedApply = (
  * `browser.tabs.executeScript({ code })`. It runs when the rule set is empty
  * and disposes the previously retained ExtendedCss instance (if any):
  * disconnects its MutationObserver and reverts its styles, so stale observers
- * and styles do not leak. The disposal is unconditional — a caller cannot tell
- * whether the document still holds an instance — and is a no-op for the
- * current document when it does not hold one. An instance retained for another
- * document is dropped without disposal.
+ * and styles do not leak. Within the current document, the disposal is
+ * unconditional — a caller cannot tell whether the document still holds an
+ * instance — and is a no-op when the document does not hold one. An instance
+ * retained for another document is dropped without disposal.
  *
  * Like {@link extCssInjectedApply}, it MUST NOT reference any outer-scope
  * identifier; the instance key arrives via the `protocol` argument.
