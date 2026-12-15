@@ -95,9 +95,10 @@ section instead.
   `gh-release` jobs are not rerun and keep their `version` and `release-id`
   outputs for the stamp job. `contents: read` covers the private release
   `GET` for `AdGuardSoftwareLimited/ext-tsurlfilter`; `protected-push` uses
-  Octopass via `id-token: write`. A future draft flow
-  that calls stamp after manual publication (`release.published`) is a
-  coordination gate only and is not implemented.
+  Octopass via `id-token: write`. A `GITHUB_TOKEN`-created release emits
+  `release.published`, but events created with `GITHUB_TOKEN` do not start new
+  workflow runs; a future draft flow that calls stamp after manual publication
+  is a coordination gate only and is not implemented.
 
   If the publish leg itself succeeded but the downstream jobs were *skipped*
   (rather than failed — e.g. the pre-fix skip propagation in AG-59411):

@@ -132,6 +132,8 @@ test('documentation states private release of record and draft coordination gate
   assert.match(publishDocs, /Re-run failed jobs/);
   assert.match(publishDocs, /idempotent/i);
   assert.match(publishDocs, /release\.published/);
+  assert.match(allDocs, /do not start new workflow runs/i);
+  assert.doesNotMatch(allDocs, /do not emit `release\.published`/);
   assert.match(publishDocs, /coordination gate/i);
   assert.match(prepareDocs, /undated/i);
   assert.match(prepareDocs, /publication date/i);

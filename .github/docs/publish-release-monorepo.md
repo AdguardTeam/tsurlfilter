@@ -77,10 +77,10 @@ guard only requires a successful `gh-release`. `contents:
 read` covers the private release `GET` because `RELEASE_REPO` is this
 repository (`AdGuardSoftwareLimited/ext-tsurlfilter`), not the public mirror
 `target_repo`; `protected-push` authenticates with Octopass via
-`id-token: write`. Releases created with `GITHUB_TOKEN` do
-not emit `release.published`; a future draft flow that calls stamp after
-manual publication is a coordination gate only and is not implemented in this
-workflow.
+`id-token: write`. A `GITHUB_TOKEN`-created release emits `release.published`,
+but events created with `GITHUB_TOKEN` do not start new workflow runs; a
+future draft flow that calls stamp after manual publication is a
+coordination gate only and is not implemented in this workflow.
 
 ## Inputs
 
