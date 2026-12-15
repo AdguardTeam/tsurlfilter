@@ -155,8 +155,9 @@ export class CoreLibsRunner {
         }
         const mode = options.mode ?? CoreLibsRunMode.Differential;
         const sampleMs = options.timing?.sampleMs ?? CoreLibsRunner.minimumTimingSampleMs;
-        if (mode === CoreLibsRunMode.Timing && sampleMs < CoreLibsRunner.minimumTimingSampleMs) {
-            return CoreLibsRunner.failed('Timing samples must be at least 200 ms');
+        if (mode === CoreLibsRunMode.Timing
+            && (!Number.isFinite(sampleMs) || sampleMs < CoreLibsRunner.minimumTimingSampleMs)) {
+            return CoreLibsRunner.failed('Timing samples must be finite and at least 200 ms');
         }
         const args = mode === CoreLibsRunMode.Timing
             ? ['--timing', '--sample-ms', String(sampleMs)]

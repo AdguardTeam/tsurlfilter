@@ -1,5 +1,6 @@
 import {
     chmodSync,
+    existsSync,
     mkdtempSync,
     rmSync,
     writeFileSync,
@@ -24,6 +25,8 @@ const makeAdapter = (): string => {
     temporaryDirectories.push(directory);
     const executable = path.join(directory, 'adapter.mjs');
     writeFileSync(executable, `#!/usr/bin/env node
+import { writeFileSync as markLaunch } from 'node:fs';
+if (process.env.SYNTHETIC_ADAPTER_MARKER) markLaunch(process.env.SYNTHETIC_ADAPTER_MARKER, 'launched');
 let input = '';
 for await (const chunk of process.stdin) input += chunk;
 const behavior = process.env.SYNTHETIC_ADAPTER_BEHAVIOR ?? 'success';
@@ -113,6 +116,27 @@ describe('optional CoreLibs runner interface', () => {
         expect(result.status).toBe(OperationStatus.Failed);
         expect(result.message).toMatch(/200/);
     });
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+        'rejects non-finite timing sample %s before adapter launch',
+        async (sampleMs) => {
+            const executable = makeAdapter();
+            const marker = path.join(path.dirname(executable), 'launched');
+            const environment = environmentFor(executable);
+            environment.SYNTHETIC_ADAPTER_MARKER = marker;
+
+            const result = await CoreLibsRunner.run({
+                rules: ['||example.com^'],
+                environment,
+                mode: CoreLibsRunMode.Timing,
+                timing: { sampleMs },
+            });
+
+            expect(result.status).toBe(OperationStatus.Failed);
+            expect(result.message).toMatch(/finite|200/);
+            expect(existsSync(marker)).toBe(false);
+        },
+    );
 
     it.each([
         ['mismatch', /line.*count|count.*line/i],
