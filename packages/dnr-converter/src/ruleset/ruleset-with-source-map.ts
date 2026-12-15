@@ -808,6 +808,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
 
         // The rebuilt tables are derived from the content, so they are
         // released with it. The cache, if any, keeps the next load cheap.
+        this.sourceMap = undefined;
         this.rulesHashMap = new RulesHashMap([]);
         this.rulesHashMapLoaded = false;
         this.sourceMapsLoader.reset();
@@ -934,6 +935,14 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
 
     /** @inheritdoc */
     public async loadRulesHashMap(): Promise<IRulesHashMap> {
+        // A rule set that ships its tables, or whose tables are already rebuilt
+        // or read from the cache, answers without loading its content: a
+        // `configure()` that only looks up one hash must not parse the source
+        // map, the declarative rules and the filter text of every rule set.
+        if (this.rulesHashMapLoaded) {
+            return this.rulesHashMap;
+        }
+
         await this.loadSourceMaps();
 
         return this.rulesHashMap;

@@ -57,9 +57,9 @@ const RULES = [
  * Decodes the source tables and returns them in a canonical order.
  *
  * The conversion itself produces the tables in the order the asynchronous
- * rule conversion completes, which depends on the awaits inside it. A rebuild
- * skips the browser regexp validation, so its entries may come in another
- * order; the tables are equal when they hold the same entries.
+ * rule conversion completes, which depends on the awaits inside it, and the
+ * rebuild may run another validator implementation, so its entries may come in
+ * another order; the tables are equal when they hold the same entries.
  *
  * @param sourceMaps Serialized tables.
  *
@@ -372,6 +372,39 @@ describe('RulesetWithSourceMap without source tables', () => {
         });
     });
 
+    describe('hash map loading', () => {
+        it('returns the hash map of a rule set with the tables without loading its content', async () => {
+            const ruleset = await convertRuleset();
+            const text = await ruleset.serializeCompact([], false);
+            const content = parseCompactRuleset(RULESET_ID, JSON.parse(text));
+
+            const getContent = vi.fn(async () => RULES.join('\n'));
+            const filter: IFilter = new Filter(FILTER_ID, getContent);
+            const restored = RulesetWithSourceMap.fromCompact(RULESET_ID, content, [filter]);
+
+            const hashMap = await restored.loadRulesHashMap();
+
+            expect(hashMap).toBeDefined();
+            expect(getContent).not.toHaveBeenCalled();
+        });
+
+        it('does not load the content when the map was already rebuilt', async () => {
+            const ruleset = await convertRuleset();
+            const content = await writeWithoutSourceMaps(ruleset);
+            const getContent = vi.fn(async () => RULES.join('\n'));
+            const filter: IFilter = new Filter(FILTER_ID, getContent);
+            const restored = readWithoutSourceMaps(content, filter);
+
+            await restored.loadRulesHashMap();
+            expect(getContent).toHaveBeenCalledTimes(1);
+
+            getContent.mockClear();
+            await restored.loadRulesHashMap();
+
+            expect(getContent).not.toHaveBeenCalled();
+        });
+    });
+
     describe('cache', () => {
         it('reuses the cached tables instead of rebuilding', async () => {
             const ruleset = await convertRuleset();
@@ -509,6 +542,41 @@ describe('RulesetWithSourceMap without source tables', () => {
             expect(result).toHaveLength(1);
             expect(result[0].rulesetId).toBe(RULESET_ID);
             expect(result[0].disableRuleIds).toHaveLength(1);
+        });
+
+        it('logs a rule set whose filter text cannot be read instead of skipping it silently', async () => {
+            const ruleset = await convertRuleset(['||target.example.com^']);
+            const content = await writeWithoutSourceMaps(ruleset);
+            const unreadable = new Filter(FILTER_ID, async () => {
+                throw new Error('no source');
+            });
+            const restored = readWithoutSourceMaps(content, unreadable);
+            loggerMocks.warn.mockClear();
+
+            const dynamic = await convertDynamicRuleset(['||target.example.com^$badfilter']);
+            const result = await new FilterConverter().computeRulesToDisable([dynamic], [restored]);
+
+            expect(result).toStrictEqual([]);
+            expect(loggerMocks.warn).toHaveBeenCalled();
+        });
+
+        it('logs a rule set with no filter text instead of treating it as no target', async () => {
+            const ruleset = await convertRuleset(['||target.example.com^']);
+            const content = await writeWithoutSourceMaps(ruleset);
+            // The file names the filter, but no filter is provided.
+            const restored = RulesetWithSourceMap.fromCompact(
+                RULESET_ID,
+                content,
+                [],
+                { resourcesPath: RESOURCES_PATH },
+            );
+            loggerMocks.warn.mockClear();
+
+            const dynamic = await convertDynamicRuleset(['||nomatch.example.net^$badfilter']);
+            const result = await new FilterConverter().computeRulesToDisable([dynamic], [restored]);
+
+            expect(result).toStrictEqual([]);
+            expect(loggerMocks.warn).toHaveBeenCalled();
         });
 
         it('does not load anything without dynamic $badfilter rules', async () => {

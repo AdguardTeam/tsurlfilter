@@ -106,7 +106,7 @@ import {
     NegativeNumberOfRulesError,
     ResourcesPathError,
 } from '../errors/converter-options-errors';
-import { UnavailableFilterSourceError } from '../errors/unavailable-sources-errors';
+import { UnavailableFilterSourceError, UnavailableRulesetSourceError } from '../errors/unavailable-sources-errors';
 import { type IFilter } from '../filter/types';
 import { OPTION_NAMES } from '../rule/option-names';
 import { type Rule } from '../rule/rule';
@@ -126,6 +126,7 @@ import { SourceMap, type SourceRuleIdxAndFilterId } from '../ruleset/source-map'
 import { type SourceRuleAndFilterId, type UpdateStaticRulesOptions } from '../ruleset/types';
 import { getErrorMessage } from '../utils/error';
 import { isSafeRule } from '../utils/is-safe-rule';
+import { logger } from '../utils/logger';
 import { getRulesetId } from '../utils/ruleset-utils';
 
 import { type ConversionResult } from './conversion-result';
@@ -788,6 +789,8 @@ export class FilterConverter {
      *
      * @throws Error {@link UnavailableFilterSourceError} if the filter text
      * cannot be read.
+     * @throws Error {@link UnavailableRulesetSourceError} if the rule set has
+     * no filter text to search.
      */
     private static async canContainBadfilterTarget(
         ruleset: IRulesetWithSourceMap,
@@ -803,6 +806,17 @@ export class FilterConverter {
         }
 
         const filterTexts = await ruleset.getFilterTexts();
+
+        if (filterTexts.length === 0) {
+            // The rule set has no text to search, and its rebuild would fail
+            // as well: report it instead of silently skipping a user
+            // `$badfilter` rule that may cancel one of its rules.
+            const id = ruleset.getId();
+            throw new UnavailableRulesetSourceError(
+                `Cannot check the $badfilter targets of rule set "${id}" because its filter texts are not available`,
+                id,
+            );
+        }
 
         return filterTexts.some((text) => patterns.some((pattern) => text.includes(pattern)));
     }
@@ -859,6 +873,8 @@ export class FilterConverter {
                 const id = staticRuleset.getId();
                 // eslint-disable-next-line max-len
                 errors.push(new Error(`Cannot match dynamic $badfilter rules against the rule set "${id}": ${getErrorMessage(e)}`));
+                // eslint-disable-next-line max-len
+                logger.warn(`[dnr-converter.FilterConverter.collectDeclarativeRulesToCancel]: Cannot match dynamic $badfilter rules against the rule set "${id}": ${getErrorMessage(e)}`);
 
                 continue;
             }
@@ -881,7 +897,13 @@ export class FilterConverter {
 
                     disableRuleIds.push(...ids);
                 } catch (e) {
+                    // The errors are returned to `computeRulesToDisable()`,
+                    // which cannot report them to its caller, so the failed
+                    // cancellation is logged here: a user `$badfilter` rule
+                    // that cannot be applied must not disappear silently.
                     errors.push(new Error(`Cannot apply badfilter: ${getErrorMessage(e)}`));
+                    // eslint-disable-next-line max-len
+                    logger.warn(`[dnr-converter.FilterConverter.collectDeclarativeRulesToCancel]: Cannot apply badfilter: ${getErrorMessage(e)}`);
                 }
             }
 
