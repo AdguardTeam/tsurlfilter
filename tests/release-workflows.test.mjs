@@ -41,7 +41,8 @@ test('stamp job waits for parse and private gh-release', () => {
   assert.match(stampJob, /needs:\s*\[parse, gh-release\]/);
   assert.match(stampJob, /runs-on:\s*team-\$\{\{\s*inputs\.team\s*\}\}/);
   assert.match(stampJob, /timeout-minutes:\s*10/);
-  assert.match(stampJob, /contents:\s*write/);
+  assert.match(stampJob, /contents:\s*read/);
+  assert.doesNotMatch(stampJob, /contents:\s*write/);
   assert.match(stampJob, /id-token:\s*write/);
   assert.match(stampJob, /uses:\s*actions\/checkout@v6/);
   assert.match(stampJob, /ref:\s*master/);
@@ -53,8 +54,10 @@ test('stamp job uses private release endpoint and parsed package version', () =>
   assert.match(stampJob, /id:\s*release/);
   assert.match(stampJob, /uses:\s*actions\/github-script@v8/);
   assert.match(stampJob, /github\.token/);
-  assert.match(stampJob, /GET \/repos\/\$\{RELEASE_REPO\}\/releases\//);
-  assert.match(stampJob, /releases\/\$\{\{\s*needs\.gh-release\.outputs\.release-id\s*\}\}/);
+  assert.match(stampJob, /RELEASE_ID:\s*\$\{\{\s*needs\.gh-release\.outputs\.release-id\s*\}\}/);
+  assert.match(stampJob, /process\.env\.RELEASE_ID/);
+  assert.match(stampJob, /GET \/repos\/\$\{RELEASE_REPO\}\/releases\/\$\{RELEASE_ID\}/);
+  assert.doesNotMatch(stampJob, /releases\/\$\{\{/);
   assert.match(stampJob, /release\.draft\s*!==\s*false/);
   assert.match(stampJob, /release\.published_at/);
   assert.match(stampJob, /core\.setOutput\(['"]date['"],/);

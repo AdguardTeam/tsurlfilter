@@ -48,9 +48,11 @@ topological publish order.
    requires a published release (not a draft) with a valid timestamp, and
    writes the UTC publication date into the undated `## [<version>]` heading of
    `packages/<package>/CHANGELOG.md` in `master` through `protected-push` with
-   `expected-sha`. The private release remains the release of record; the
-   public mirror release and the tag archive stay unchanged with the undated
-   heading. The prepare workflow's finalizer emits the undated heading.
+   `expected-sha`. The job requests only `contents: read` (for the private
+   release `GET`) and `id-token: write` (Octopass OIDC for `protected-push`).
+   The private release remains the release of record; the public mirror
+   release and the tag archive stay unchanged with the undated heading. The
+   prepare workflow's finalizer emits the undated heading.
 7. **Notify** — posts a Slack success message after both release legs and the
    changelog stamp succeeded; a separate job alerts the channel when any leg
    of the unattended release fails, including the stamp.
@@ -68,9 +70,10 @@ A stamp failure does not cancel the release or move the tag. Fix the cause and
 use **Re-run failed jobs**: a rerun on the same date is idempotent and creates
 no second commit. Successful `parse` and `gh-release` jobs are not rerun and
 keep their outputs (`version`, `release-id`) for the stamp job. `contents:
-write` includes read and covers the private release `GET` because
-`RELEASE_REPO` is this repository (`AdGuardSoftwareLimited/ext-tsurlfilter`),
-not the public mirror `target_repo`. Releases created with `GITHUB_TOKEN` do
+read` covers the private release `GET` because `RELEASE_REPO` is this
+repository (`AdGuardSoftwareLimited/ext-tsurlfilter`), not the public mirror
+`target_repo`; `protected-push` authenticates with Octopass via
+`id-token: write`. Releases created with `GITHUB_TOKEN` do
 not emit `release.published`; a future draft flow that calls stamp after
 manual publication is a coordination gate only and is not implemented in this
 workflow.

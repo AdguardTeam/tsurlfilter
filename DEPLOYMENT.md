@@ -93,8 +93,9 @@ section instead.
   not cancel the release or move the tag, and `Re-run failed jobs` is
   idempotent on the same date (no second commit). Successful `parse` and
   `gh-release` jobs are not rerun and keep their `version` and `release-id`
-  outputs for the stamp job. `contents: write` covers the private release
-  `GET` for `AdGuardSoftwareLimited/ext-tsurlfilter`. A future draft flow
+  outputs for the stamp job. `contents: read` covers the private release
+  `GET` for `AdGuardSoftwareLimited/ext-tsurlfilter`; `protected-push` uses
+  Octopass via `id-token: write`. A future draft flow
   that calls stamp after manual publication (`release.published`) is a
   coordination gate only and is not implemented.
 

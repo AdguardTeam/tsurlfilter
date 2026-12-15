@@ -318,6 +318,24 @@ if [[ "$(cat "${legacy_dir}/CHANGELOG.md")" != "${legacy_out}" ]]; then
     exit 1
 fi
 
+# Re-releasing a version that already has an undated heading must also be
+# rejected by the duplicate guard.
+if CHANGELOG_PATH="${legacy_dir}/CHANGELOG.md" \
+    NEW_VERSION='4.3.0' \
+    GITHUB_OUTPUT="${legacy_dir}/github-output-dup-undated" \
+    node "${ACTION_SCRIPT}" 2>"${legacy_dir}/dup-undated-err"; then
+    echo 'FAIL legacy-dated-heading: expected an undated duplicate version to fail' >&2
+    exit 1
+fi
+if ! grep -q 'already present as a heading' "${legacy_dir}/dup-undated-err"; then
+    echo "FAIL legacy-dated-heading: unexpected undated duplicate error: $(cat "${legacy_dir}/dup-undated-err")" >&2
+    exit 1
+fi
+if [[ "$(cat "${legacy_dir}/CHANGELOG.md")" != "${legacy_out}" ]]; then
+    echo 'FAIL legacy-dated-heading: undated duplicate rejection must not change the file' >&2
+    exit 1
+fi
+
 # Missing [Unreleased] must fail with a clear error.
 missing_dir="${TEMP_DIR}/missing-unreleased"
 mkdir -p "${missing_dir}"

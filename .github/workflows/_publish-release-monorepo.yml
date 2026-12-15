@@ -415,11 +415,10 @@ jobs:
     needs: [parse, gh-release]
     runs-on: team-${{ inputs.team }}
     timeout-minutes: 10
-    # `contents: write` — push the changelog follow-up and read the private
-    # release (`RELEASE_REPO` is this repository)
+    # `contents: read` — read the private release with github.token
     # `id-token: write` — Octopass OIDC for protected-push
     permissions:
-      contents: write
+      contents: read
       id-token: write
     env:
       RELEASE_REPO: AdGuardSoftwareLimited/ext-tsurlfilter
@@ -439,29 +438,31 @@ jobs:
 
       - name: Read private release publication date
         id: release
+        env:
+          RELEASE_ID: ${{ needs.gh-release.outputs.release-id }}
         uses: actions/github-script@v8
         with:
           github-token: ${{ github.token }}
           script: |
             const RELEASE_REPO = process.env.RELEASE_REPO;
-            const releaseId = '${{ needs.gh-release.outputs.release-id }}';
-            if (!releaseId) {
+            const RELEASE_ID = process.env.RELEASE_ID;
+            if (!RELEASE_ID) {
               core.setFailed('Missing release-id from gh-release');
               return;
             }
             const { data: release } = await github.request(
-              `GET /repos/${RELEASE_REPO}/releases/${{ needs.gh-release.outputs.release-id }}`
+              `GET /repos/${RELEASE_REPO}/releases/${RELEASE_ID}`
             );
             if (release.draft !== false) {
-              core.setFailed(`Release ${releaseId} is still a draft`);
+              core.setFailed(`Release ${RELEASE_ID} is still a draft`);
               return;
             }
             if (!release.published_at || Number.isNaN(Date.parse(release.published_at))) {
-              core.setFailed(`Release ${releaseId} has no valid published_at`);
+              core.setFailed(`Release ${RELEASE_ID} has no valid published_at`);
               return;
             }
             const date = new Date(release.published_at).toISOString().slice(0, 10);
-            console.log(`Release ${releaseId} published_at=${release.published_at} -> ${date}`);
+            console.log(`Release ${RELEASE_ID} published_at=${release.published_at} -> ${date}`);
             core.setOutput('date', date);
 
       - name: Stamp changelog date
