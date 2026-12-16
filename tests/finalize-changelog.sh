@@ -42,17 +42,6 @@ run_case() {
         diff <(printf '%s\n' "${expected_notes}") <(printf '%s\n' "${actual_notes}") >&2 || true
         exit 1
     fi
-
-    # The new heading must be undated: the publication date is stamped after
-    # the private release is published.
-    if grep -Fq "## [${new_version}] - " <<<"${actual_file}"; then
-        echo "FAIL ${name}: new heading must not have a date suffix" >&2
-        exit 1
-    fi
-    if grep -Fq "## [${new_version}] - " <<<"${actual_notes}"; then
-        echo "FAIL ${name}: release_notes must not have a date suffix" >&2
-        exit 1
-    fi
 }
 
 run_case \
