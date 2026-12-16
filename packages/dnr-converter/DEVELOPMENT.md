@@ -5,7 +5,7 @@ This guide covers the development workflow for `@adguard/dnr-converter`.
 ## Prerequisites
 
 - **Node.js**: v22 or later
-- **pnpm**: v10 (managed via the monorepo root)
+- **pnpm**: v12.26.0 (managed via the monorepo root)
 
 ## Getting Started
 

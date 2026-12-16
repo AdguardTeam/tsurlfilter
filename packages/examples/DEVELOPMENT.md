@@ -6,7 +6,7 @@ This guide covers the development workflow for the example extensions in
 ## Prerequisites
 
 - **Node.js**: v22 or later
-- **pnpm**: v10 (managed via the monorepo root)
+- **pnpm**: v12.26.0 (managed via the monorepo root)
 - **Browser**: Chromium-based (for MV3 examples) or Firefox (for MV2 examples)
 
 ## Getting Started
