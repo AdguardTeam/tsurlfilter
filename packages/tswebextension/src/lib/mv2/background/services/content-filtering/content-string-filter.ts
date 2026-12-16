@@ -9,32 +9,11 @@ import { getRuleTexts, type RuleTextProvider } from '../../../../common/utils/ru
 import { getDomain } from '../../../../common/utils/url';
 import { type RequestContext } from '../../request';
 
-import { documentParser, getHtmlNoscriptElements, HtmlParseMode } from './doc-parser';
+import { DocumentParser, documentParser, HtmlParseMode } from './doc-parser';
 import { EntityHandler } from './entity-handler';
 import { HtmlRuleSelector } from './rule/html-rule-selector';
 
 const XHTML_CONTENT_TYPE = 'application/xhtml+xml';
-
-/**
- * Compare normalized trees, including template contents which are not child nodes.
- *
- * @param expected Filtered tree.
- * @param actual Tree parsed from the final string.
- *
- * @returns Whether the two trees and all their template contents agree.
- */
-function equalTrees(expected: Document | DocumentFragment, actual: Document | DocumentFragment): boolean {
-    expected.normalize();
-    actual.normalize();
-    if (!expected.isEqualNode(actual)) {
-        return false;
-    }
-
-    const templates = actual.querySelectorAll('template');
-    return Array.from(expected.querySelectorAll('template')).every((template, index) => (
-        !(template instanceof HTMLTemplateElement) || equalTrees(template.content, templates[index].content)
-    ));
-}
 
 export interface ContentStringFilterInterface {
     /**
@@ -140,9 +119,12 @@ export class ContentStringFilter implements ContentStringFilterInterface {
      * @throws Re-throws errors from default HTML filtering.
      */
     private applyHtmlRules(content: string): string {
-        const mode = /<noscript/i.test(content) ? HtmlParseMode.NoscriptText : HtmlParseMode.Default;
+        let mode = /<noscript/i.test(content) ? HtmlParseMode.NoscriptText : HtmlParseMode.Default;
         if (mode === HtmlParseMode.NoscriptText && this.context.contentTypeHeader?.startsWith(XHTML_CONTENT_TYPE)) {
-            return content;
+            if (!documentParser.canFilterXhtml(content)) {
+                return content;
+            }
+            mode = HtmlParseMode.Default;
         }
 
         let events: ApplyCosmeticRuleEvent[];
@@ -275,9 +257,6 @@ export class ContentStringFilter implements ContentStringFilterInterface {
             // A rule matching the entire document may remove its root.
             return doctype + EntityHandler.revertEntities(root?.outerHTML || '');
         }
-        if (!root) {
-            return null;
-        }
 
         // Keep document comments in order, including those before the doctype.
         const serialize = (): string => Array.from(doc.childNodes, (node) => {
@@ -290,7 +269,7 @@ export class ContentStringFilter implements ContentStringFilterInterface {
             return `<!--${node.nodeValue}-->`;
         }).join('');
 
-        const elements = getHtmlNoscriptElements(doc);
+        const elements = DocumentParser.getHtmlNoscriptElements(doc);
         if (!elements.length) {
             return serialize();
         }
@@ -327,6 +306,28 @@ export class ContentStringFilter implements ContentStringFilterInterface {
     }
 
     /**
+     * Compare normalized trees, including template contents which are not child nodes.
+     *
+     * @param expected Filtered tree.
+     * @param actual Tree parsed from the final string.
+     *
+     * @returns Whether the two trees and all their template contents agree.
+     */
+    private static equalTrees(expected: Document | DocumentFragment, actual: Document | DocumentFragment): boolean {
+        expected.normalize();
+        actual.normalize();
+        if (!expected.isEqualNode(actual)) {
+            return false;
+        }
+
+        const templates = actual.querySelectorAll('template');
+        return Array.from(expected.querySelectorAll('template')).every((template, index) => (
+            !(template instanceof HTMLTemplateElement)
+                || ContentStringFilter.equalTrees(template.content, templates[index].content)
+        ));
+    }
+
+    /**
      * Reparse in the original mode even when the last noscript element was removed.
      *
      * @param doc Filtered document with literal text restored.
@@ -339,7 +340,19 @@ export class ContentStringFilter implements ContentStringFilterInterface {
         // Reuse the same marker so a literal reference rewritten as a numeric one fails the comparison.
         const source = prefix ? EntityHandler.escapeEntities(html, prefix) : html;
         const parsed = documentParser.parse(source, HtmlParseMode.NoscriptText);
-        return parsed !== null && doc.compatMode === parsed.compatMode && equalTrees(doc, parsed);
+        if (!parsed || doc.compatMode !== parsed.compatMode) {
+            return false;
+        }
+
+        // The HTML parser supplies missing document elements. Discard only empty
+        // replacements for elements the rules actually removed, from the inside out.
+        for (const key of ['head', 'body', 'documentElement'] as const) {
+            const element = parsed[key];
+            if (!doc[key] && element && !element.hasAttributes() && !element.hasChildNodes()) {
+                element.remove();
+            }
+        }
+        return ContentStringFilter.equalTrees(doc, parsed);
     }
 
     /**

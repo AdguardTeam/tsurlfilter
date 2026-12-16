@@ -217,6 +217,17 @@ describe('Content string filter', () => {
             expect(publishEvent).toHaveBeenCalledOnce();
         });
 
+        it.each(['<!-- <noscript> -->', '<script><![CDATA["<noscript>"]]></script>'])(
+            'filters XHTML with a literal noscript hint in %s',
+            (literal) => {
+                const { filter, publishEvent } = createFilter('application/xhtml+xml');
+                const html = `<html xmlns="http://www.w3.org/1999/xhtml"><head>${literal}</head>`
+                    + '<body><div class="ad">target</div></body></html>';
+                expect(filter.applyRules(html)).toBe(html.replace('<div class="ad">target</div>', ''));
+                expect(publishEvent).toHaveBeenCalledOnce();
+            },
+        );
+
         it('applies HTML rules with no content type', () => {
             mockNoscriptText();
             const { filter, publishEvent } = createFilter();
@@ -282,23 +293,49 @@ describe('Content string filter', () => {
             expect(publishEvent).toHaveBeenCalledOnce();
         });
 
-        it('keeps the input when reparsing restores a removed body', () => {
+        it('removes the body even though the browser will recreate an empty one', () => {
             mockNoscriptText();
-            const html = `<!DOCTYPE html>${input}`;
-            const body = createCosmeticRule('$$body');
-            const { filter, publishEvent } = createFilter('text/html', [body]);
-            expect(filter.applyRules(html)).toBe(html);
-            expect(publishEvent).not.toHaveBeenCalled();
-            const next = createFilter('text/html', [body], [replace]);
-            expect(next.filter.applyRules(html)).toBe(html.replace('target', 'replaced'));
-            expect(next.publishEvent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-                type: FilteringEventType.ReplaceRuleApply,
+            const { filter, publishEvent } = createFilter('text/html', [createCosmeticRule('$$body')]);
+            expect(filter.applyRules(`<!DOCTYPE html>${input}`)).toBe('<!DOCTYPE html>\r\n<html><head></head></html>');
+            expect(publishEvent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+                type: FilteringEventType.ApplyCosmeticRule,
             }));
         });
 
-        it('keeps the input when the document root is removed', () => {
+        it('preserves only document siblings when removing the root', () => {
             mockNoscriptText();
             const { filter, publishEvent } = createFilter('text/html', [createCosmeticRule('$$:contains(target)')]);
+            expect(filter.applyRules(input)).toBe('');
+            expect(filter.applyRules(`<!--before--><!DOCTYPE html>${input}</html><!--after-->`))
+                .toBe('<!--before--><!DOCTYPE html>\r\n<!--after-->');
+            expect(publishEvent).toHaveBeenCalledTimes(2);
+        });
+
+        it('keeps fallback attributes off the document element', () => {
+            mockNoscriptText();
+            const { filter, publishEvent } = createFilter('text/html');
+            const html = input.replace('<p>Fallback</p>', '<html data-bogus="1">');
+            expect(filter.applyRules(html)).toBe('<html><head></head><body>'
+                + '<noscript><html data-bogus="1"></noscript></body></html>');
+            expect(publishEvent).toHaveBeenCalledOnce();
+        });
+
+        it('keeps the input if a later html tag could contribute page attributes', () => {
+            mockNoscriptText();
+            const { filter, publishEvent } = createFilter('text/html');
+            const html = input.replace('<p>Fallback</p>', '<html data-bogus="1">')
+                .replace('</noscript>', '</noscript><html lang="en">');
+            expect(filter.applyRules(html)).toBe(html);
+            expect(publishEvent).not.toHaveBeenCalled();
+        });
+
+        it('does not ignore attributes on a recreated body', () => {
+            mockNoscriptText();
+            const serialize = Object.getOwnPropertyDescriptor(Element.prototype, 'outerHTML')!.get!;
+            vi.spyOn(Element.prototype, 'outerHTML', 'get').mockImplementation(function rewrite(this: Element) {
+                return serialize.call(this).replace('</html>', '<body class="changed"></body></html>');
+            });
+            const { filter, publishEvent } = createFilter('text/html', [createCosmeticRule('$$body')]);
             expect(filter.applyRules(input)).toBe(input);
             expect(publishEvent).not.toHaveBeenCalled();
         });

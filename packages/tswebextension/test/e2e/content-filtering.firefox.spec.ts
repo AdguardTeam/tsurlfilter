@@ -175,6 +175,33 @@ describe('HTML filtering with noscript content in Firefox', () => {
         expect(doc.body.textContent).not.toContain('Removed block');
     });
 
+    it.each(['html', 'head', 'body', ':contains(target)'])('applies $$%s to the document', async (selector) => {
+        const html = '<html lang="en"><head><title>Title</title></head>'
+            + '<body><noscript>Fallback</noscript><p>target</p></body></html>';
+        const { result, events } = applyRules(html, [`$$${selector}`]);
+        expect(events).toHaveLength(1);
+        if (selector === 'html' || selector === ':contains(target)') {
+            expect(result).toBe('');
+            return;
+        }
+
+        const doc = await loadHtml(result);
+        expect(doc.documentElement.lang).toBe('en');
+        expect(doc.title).toBe(selector === 'head' ? '' : 'Title');
+        expect(doc.body.textContent).toBe(selector === 'body' ? '' : 'Fallbacktarget');
+    });
+
+    it('keeps only the real root attributes when fallback text includes an html tag', async () => {
+        const html = '<!doctype html><html lang="en"><body><noscript><HTML data-bogus="1"></noscript>'
+            + '<div class="ad">target</div></body></html>';
+        const { result, events } = applyRules(html, ['$$html[data-bogus="1"]', '$$div[class="ad"]']);
+        expect(events).toHaveLength(1);
+        expect(events[0].data.element).toBe('target');
+        const control = await loadHtml(html);
+        control.querySelector('.ad')!.remove();
+        expectSameTree(await loadHtml(result), control);
+    });
+
     it('preserves repeated and empty noscript text', async () => {
         const html = '<!DOCTYPE html><html><body><div class="ad">target</div>'
             + '<noscript>same</noscript><noscript>same</noscript><noscript></noscript>'

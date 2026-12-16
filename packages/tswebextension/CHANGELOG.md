@@ -62,8 +62,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `||EXAMPLE.COM^$removeparam=x`, now match (via [@adguard/tsurlfilter]).
 - Rules with an upper-case `$domain` value, such as
   `$domain=EXAMPLE.COM`, now apply (via [@adguard/tsurlfilter]).
-- Fixed Firefox HTML filtering altering fallback content and literal character
-  references on pages with `noscript` elements.
+- Fixed Firefox HTML filtering altering page attributes, fallback content
+  and literal character references on pages with `noscript` elements.
 - In MV2, a `$to` rule that lists both permitted and excluded domains, e.g.
   `$to=example.com|~sub.example.com`, now applies only to the permitted
   domains except the excluded ones, as in AdGuard for Windows, Mac, Android
