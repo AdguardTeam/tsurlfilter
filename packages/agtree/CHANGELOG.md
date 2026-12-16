@@ -19,8 +19,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - The `ubo-chartbeat.js`, `ubo-optimizely.js`, `ubo-piano-analytics.js` and
   `ubo-sensors-analytics.js` aliases are now in the redirect compatibility table [#191].
 - `$redirect` and `$redirect-rule` modifier validation now accepts the primary
-  AdGuard names of these redirects and of the ones added in 5.0.1, and their uBO
-  resource names [#191].
+  AdGuard names of these redirects and of the ones added in 5.0.1, and the five
+  matching uBO resource names [#191].
 
 ### Changed
 
