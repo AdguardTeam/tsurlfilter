@@ -142,9 +142,9 @@ export const parsePattern = (pattern: string): PatternParse => {
         if (!multiLabelHost && !(boundary && /^[\w*%-]+$/.test(firstToken))) {
             return { kind: PatternReach.Hostless };
         }
-        // Before recognizing these tokens, the scan treated them as hostless.
-        // Keep that fallback for other registered hosts where their text may
-        // still occur in the URL.
+        // A bare pattern is a substring search, so its text may occur in another
+        // host's URL. Retain hostless handling for single-label and colon-delimited
+        // tokens when the host token does not reach the hostname.
         hostlessFallback = !multiLabelHost || boundary === ':';
         rest = bare;
     }

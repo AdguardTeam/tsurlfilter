@@ -13,14 +13,14 @@ import {
 } from './types';
 
 /**
- * Keeps the candidates whose pattern can reach the host. Reach is a lexical
- * question, so it is answered before the modifier passes. Newly recognized bare
- * tokens retain the hostless fallback when they do not reach the hostname.
+ * Selects candidates for the host before the modifier passes. A bare pattern
+ * marked for hostless fallback uses that handling when its host token does not
+ * reach the hostname: its text may still occur elsewhere in the URL.
  *
  * @param candidates All parsed candidates.
  * @param hostname Hostname of the registration.
  *
- * @returns Candidates that reach the host, with their scope.
+ * @returns Selected candidates with their scope.
  */
 const selectInScope = (
     candidates: readonly Candidate[],

@@ -52,7 +52,7 @@ type RegistrationPlan = {
     registeredHostnames: readonly string[];
 
     /**
-     * Descriptors to register; empty when the generation is not trusted.
+     * Desired content-script descriptors for this sync.
      */
     scripts: ContentScriptDescriptor[];
 };
@@ -299,11 +299,10 @@ export class PreregisteredScriptsService {
 
     /**
      * Returns the best-known coverage to publish when a sync or the clear
-     * of the registrations failed: the last published coverage (its
-     * registrations are still active), the boot snapshot before the first
-     * sync, or an empty map. A failed post-sync read does NOT use this — it
-     * publishes an empty map, since the registrations were already
-     * replaced.
+     * of the registrations failed: the last published coverage, the boot
+     * snapshot if none was published, or an empty map. A failed post-sync
+     * read publishes an empty map instead, because the active registrations
+     * are unknown.
      *
      * @returns Hostname to covered rule hashes map.
      */
@@ -345,12 +344,10 @@ export class PreregisteredScriptsService {
      * cancelled by runtime `$path`/`$url` exceptions, missing from the
      * manifest, or whose registration failed are absent — they stay on the
      * dynamic injection path. The returned coverage is also published into
-     * {@link appContext}. On sync failure the last published coverage is
-     * republished (a failed sync leaves the previous registrations active,
-     * and this is the set that describes them). On a failed post-sync read
-     * the registrations were already replaced, so empty coverage is
-     * published to avoid suppressing dynamic injection for rules with no
-     * active registration.
+     * {@link appContext}. If syncing throws, the last published coverage or,
+     * if none was published, the boot snapshot or an empty map is returned.
+     * If a partial failure is followed by a failed registration read, empty
+     * coverage is published; old registrations may still be active.
      */
     public static async sync(
         preregistrationEnabled: boolean,
@@ -421,13 +418,11 @@ export class PreregisteredScriptsService {
             return fallback;
         }
 
-        // Report exactly what is registered, not what the sync attempted:
-        // after a partial failure the browser still holds the previous
-        // registration, so the built descriptors may not describe the
-        // active set. A read failure means the registrations were already
-        // replaced, so fail safe to empty coverage: dynamic injection then
-        // re-runs everything instead of suppressing rules that have no
-        // registration.
+        // After a partial failure the built descriptors may not describe
+        // the active set, so read the registrations. On a failed read, report
+        // empty coverage rather than suppress dynamic injection based on an
+        // unknown registration set;
+        // old registrations may still be active.
         try {
             const coveredRules = appContext.preregisteredScriptsKey === undefined
                 ? await readActiveRegistrations(PREREGISTERED_SCRIPTS_NAMESPACE)
@@ -497,7 +492,8 @@ export class PreregisteredScriptsService {
             ]),
         );
 
-        const manifest = await readManifest(scriptsPath);
+        // An all-dynamic plan needs no artifacts and must still clear old registrations.
+        const manifest = staticHostnames.length > 0 ? await readManifest(scriptsPath) : null;
 
         // Rule files are named by hash. `buildDomainScripts` drops rules
         // missing from `manifest.hashes`, and coverage is read from the
@@ -520,14 +516,14 @@ export class PreregisteredScriptsService {
 
         return {
             registeredHostnames: staticHostnames,
-            scripts: await PreregisteredScriptsService.buildDomainScripts(
+            scripts: manifest ? await PreregisteredScriptsService.buildDomainScripts(
                 staticHostnames,
                 scriptsPath,
                 manifest,
                 exclusions,
                 scriptRules,
                 cancelledScriptRules,
-            ),
+            ) : [],
         };
     }
 

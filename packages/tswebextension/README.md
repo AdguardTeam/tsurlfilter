@@ -522,15 +522,21 @@ Path to the preregistered script artifacts directory (contains
 `manifest.json`, the shared bundle, one function file per scriptlet, one file
 per rule, and the cleanup file — see
 `@adguard/tswebextension/mv3/preregistered-scripts/build-contract`).
-Coverage is reported from the registrations actually active after a sync:
-on sync failure the last published coverage is kept (the boot snapshot
-before the first sync), and rules in those sets stay excluded from dynamic
-injection; a rule that cannot be confirmed as covered remains on the
-dynamic path. Outermost documents that loaded before the current service
-worker started are judged against the boot snapshot of the registrations
-that existed then; later outermost documents use the last published
-coverage. Subframes are not part of either: their coverage is always the
-dynamic path.
+If all configured hosts and their `www.` aliases fall back to dynamic
+injection, the manifest is not needed and reconciliation removes old
+preregistrations when it succeeds without errors. While preregistration is
+enabled, a missing or invalid manifest fails the sync if any expanded host
+remains eligible; the previous registrations are kept, including those for
+hosts that have switched to dynamic injection.
+Coverage is derived from the registration plan or, after a partial failure,
+from the active registrations. If syncing throws, the last published coverage
+is kept, or the boot snapshot if none has been published. If the active
+registrations cannot be read after a partial failure, coverage is empty even
+if old registrations remain. Outermost documents that loaded before the
+current service worker started are judged against the boot snapshot; if the
+boot read failed, that snapshot is empty. Later outermost documents use the
+last published coverage. Subframes are not part of either: their coverage is
+always the dynamic path.
 
 Coverage applies to outermost documents only, including a prerendered
 document whose frame id is not zero: a subframe's verdict depends on the

@@ -106,8 +106,8 @@ const fetchManifest = async (scriptsPath: string): Promise<PreregisteredScriptsM
  *
  * The manifest is this package's own build output, but it is still
  * validated: a missing, unreadable, malformed, or version-mismatched
- * manifest is a broken build, and failing the sync keeps the previous
- * registrations instead of silently dropping them.
+ * manifest is a broken build. When a sync needs the manifest, the failure
+ * keeps the previous registrations instead of silently dropping them.
  *
  * @param scriptsPath Extension-relative path to the preregistered scripts
  * directory.

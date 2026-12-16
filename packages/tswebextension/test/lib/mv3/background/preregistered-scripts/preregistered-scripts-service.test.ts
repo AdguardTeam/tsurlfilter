@@ -32,7 +32,10 @@ import {
     SHARED_BUNDLE_FILENAME,
 } from '../../../../../src/lib/mv3/background/preregistered-scripts/hasher';
 import { collectExceptionLines } from '../../../../../src/lib/mv3/background/preregistered-scripts/js-exclusions';
-import { clearManifestCache } from '../../../../../src/lib/mv3/background/preregistered-scripts/manifest-reader';
+import {
+    clearManifestCache,
+    readManifest,
+} from '../../../../../src/lib/mv3/background/preregistered-scripts/manifest-reader';
 import type * as ManifestReaderModule
     from '../../../../../src/lib/mv3/background/preregistered-scripts/manifest-reader';
 import {
@@ -359,7 +362,9 @@ describe('PreregisteredScriptsService', () => {
         });
         vi.mocked(DocumentApi.matchFrame).mockReset().mockReturnValue(null);
         vi.mocked(engineApi.matchCosmetic).mockReset();
-        vi.mocked(engineApi.getExceptionSources).mockReturnValue([]);
+        vi.mocked(engineApi.isLocalFilter).mockReset();
+        vi.mocked(engineApi.isCosmeticRuleAllowlisted).mockReset().mockReturnValue(false);
+        vi.mocked(engineApi.getExceptionSources).mockReset().mockReturnValue([]);
         manifestGate.current = null;
     });
 
@@ -780,7 +785,193 @@ describe('PreregisteredScriptsService', () => {
         });
     });
 
-    describe('sync — manifest required', () => {
+    describe('sync — manifest requirement', () => {
+        it('clears persisted registrations without a manifest when all expanded hosts are dynamic', async () => {
+            const staleHash = '0123456789abcdef';
+            const fallback = new Map([['youtube.com', new Set([staleHash])]]);
+            registryState.descriptors = [
+                { id: 'youtube.com', js: [`${SCRIPTS_PATH}/${getRuleFilename(staleHash)}`] },
+            ];
+            appContext.preregisteredScriptRules = fallback;
+            setupManifest(null);
+            setupExceptionSources([{
+                filterId: USER_FILTER_ID,
+                content: '@@||youtube.com^$document\n',
+            }]);
+            const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+
+            const result = await PreregisteredScriptsService.sync(true, ['youtube.com'], SCRIPTS_PATH);
+
+            expect(ContentScriptManager.sync).toHaveBeenCalledWith('preregistered', []);
+            expect(registryState.descriptors).toEqual([]);
+            expect(result).toEqual(new Map());
+            expect(appContext.preregisteredScriptRules).toEqual(new Map());
+            expect(fetch).not.toHaveBeenCalled();
+            expect(warn.mock.calls.map(([message]) => String(message))
+                .some((message) => message.includes('Keeping hosts on the dynamic path'))).toBe(true);
+            warn.mockRestore();
+        });
+
+        it('keeps fallback coverage when the all-dynamic sync call rejects', async () => {
+            const staleHash = '0123456789abcdef';
+            const fallback = new Map([['youtube.com', new Set([staleHash])]]);
+            registryState.descriptors = [
+                { id: 'youtube.com', js: [`${SCRIPTS_PATH}/${getRuleFilename(staleHash)}`] },
+            ];
+            appContext.preregisteredScriptRules = fallback;
+            setupManifest(null);
+            setupExceptionSources([{
+                filterId: USER_FILTER_ID,
+                content: '@@||youtube.com^$document\n',
+            }]);
+            vi.mocked(ContentScriptManager.sync).mockRejectedValueOnce(new Error('clear failed'));
+
+            const result = await PreregisteredScriptsService.sync(true, ['youtube.com'], SCRIPTS_PATH);
+
+            expect(ContentScriptManager.sync).toHaveBeenCalledWith('preregistered', []);
+            expect(registryState.descriptors).toHaveLength(1);
+            expect(result).toEqual(fallback);
+            expect(appContext.preregisteredScriptRules).toEqual(fallback);
+            expect(fetch).not.toHaveBeenCalled();
+        });
+
+        it('reads stale coverage after a failed all-dynamic unregister and retries it', async () => {
+            const staleHash = '0123456789abcdef';
+            const fallback = new Map([['example.org', new Set(['fedcba9876543210'])]]);
+            const staleCoverage = new Map([['youtube.com', new Set([staleHash])]]);
+            registryState.descriptors = [
+                { id: 'youtube.com', js: [`${SCRIPTS_PATH}/${getRuleFilename(staleHash)}`] },
+            ];
+            appContext.preregisteredScriptRules = fallback;
+            setupManifest(null);
+            setupExceptionSources([{
+                filterId: USER_FILTER_ID,
+                content: '@@||youtube.com^$document\n',
+            }]);
+            vi.mocked(ContentScriptManager.sync).mockResolvedValueOnce({
+                errors: [{ status: 'rejected', reason: new Error('unregister failed') }],
+                failedScriptIds: ['youtube.com'],
+            });
+
+            const result = await PreregisteredScriptsService.sync(true, ['youtube.com'], SCRIPTS_PATH);
+
+            expect(ContentScriptManager.sync).toHaveBeenCalledWith('preregistered', []);
+            expect(ContentScriptManager.getRegistered).toHaveBeenCalledWith('preregistered');
+            expect(registryState.descriptors).toHaveLength(1);
+            expect(result).toEqual(staleCoverage);
+            expect(appContext.preregisteredScriptRules).toEqual(staleCoverage);
+            expect(appContext.preregisteredScriptsKey).toBeUndefined();
+
+            const retry = await PreregisteredScriptsService.sync(true, ['youtube.com'], SCRIPTS_PATH);
+
+            expect(ContentScriptManager.sync).toHaveBeenCalledTimes(2);
+            expect(ContentScriptManager.sync).toHaveBeenLastCalledWith('preregistered', []);
+            expect(registryState.descriptors).toEqual([]);
+            expect(retry).toEqual(new Map());
+            expect(appContext.preregisteredScriptRules).toEqual(new Map());
+            expect(fetch).not.toHaveBeenCalled();
+        });
+
+        it('reports empty coverage when the all-dynamic unregister and readback both fail', async () => {
+            const staleHash = '0123456789abcdef';
+            registryState.descriptors = [
+                { id: 'youtube.com', js: [`${SCRIPTS_PATH}/${getRuleFilename(staleHash)}`] },
+            ];
+            appContext.preregisteredScriptRules = new Map([['youtube.com', new Set([staleHash])]]);
+            setupManifest(null);
+            setupExceptionSources([{
+                filterId: USER_FILTER_ID,
+                content: '@@||youtube.com^$document\n',
+            }]);
+            vi.mocked(ContentScriptManager.sync).mockResolvedValueOnce({
+                errors: [{ status: 'rejected', reason: new Error('unregister failed') }],
+                failedScriptIds: ['youtube.com'],
+            });
+            vi.mocked(ContentScriptManager.getRegistered).mockRejectedValueOnce(new Error('read failed'));
+
+            const result = await PreregisteredScriptsService.sync(true, ['youtube.com'], SCRIPTS_PATH);
+
+            expect(ContentScriptManager.sync).toHaveBeenCalledWith('preregistered', []);
+            expect(ContentScriptManager.getRegistered).toHaveBeenCalledWith('preregistered');
+            expect(registryState.descriptors).toHaveLength(1);
+            expect(result).toEqual(new Map());
+            expect(appContext.preregisteredScriptRules).toEqual(new Map());
+            expect(appContext.preregisteredScriptsKey).toBeUndefined();
+            expect(fetch).not.toHaveBeenCalled();
+
+            const retry = await PreregisteredScriptsService.sync(true, ['youtube.com'], SCRIPTS_PATH);
+
+            expect(ContentScriptManager.sync).toHaveBeenCalledTimes(2);
+            expect(registryState.descriptors).toEqual([]);
+            expect(retry).toEqual(new Map());
+            expect(appContext.preregisteredScriptRules).toEqual(new Map());
+            expect(fetch).not.toHaveBeenCalled();
+        });
+
+        it('clears stale registrations after a cached manifest failure when all hosts become dynamic', async () => {
+            const staleHash = '0123456789abcdef';
+            const fallback = new Map([['youtube.com', new Set([staleHash])]]);
+            registryState.descriptors = [
+                { id: 'youtube.com', js: [`${SCRIPTS_PATH}/${getRuleFilename(staleHash)}`] },
+            ];
+            appContext.preregisteredScriptRules = fallback;
+            setupEngine({ 'youtube.com': [mockScriptletRule('set-cookie', [])] });
+            setupManifest(null);
+
+            const first = await PreregisteredScriptsService.sync(true, ['youtube.com'], SCRIPTS_PATH);
+
+            expect(first).toEqual(fallback);
+            expect(appContext.preregisteredScriptRules).toEqual(fallback);
+            expect(registryState.descriptors).toHaveLength(1);
+            expect(ContentScriptManager.sync).not.toHaveBeenCalled();
+            expect(fetch).toHaveBeenCalledOnce();
+            await expect(readManifest(SCRIPTS_PATH)).rejects.toThrow('status 404');
+            expect(fetch).toHaveBeenCalledOnce();
+
+            setupExceptionSources([{
+                filterId: USER_FILTER_ID,
+                content: '@@||youtube.com^$document\n',
+            }]);
+            const second = await PreregisteredScriptsService.sync(true, ['youtube.com'], SCRIPTS_PATH);
+
+            expect(ContentScriptManager.sync).toHaveBeenCalledOnce();
+            expect(ContentScriptManager.sync).toHaveBeenCalledWith('preregistered', []);
+            expect(registryState.descriptors).toEqual([]);
+            expect(second).toEqual(new Map());
+            expect(appContext.preregisteredScriptRules).toEqual(new Map());
+            expect(fetch).toHaveBeenCalledOnce();
+            expect(readManifest).toHaveBeenCalledTimes(2);
+        });
+
+        it('keeps persisted registrations and coverage if a static host needs a missing manifest', async () => {
+            const staleHash = '0123456789abcdef';
+            const fallback = new Map([['youtube.com', new Set([staleHash])]]);
+            registryState.descriptors = [
+                { id: 'youtube.com', js: [`${SCRIPTS_PATH}/${getRuleFilename(staleHash)}`] },
+            ];
+            appContext.preregisteredScriptRules = fallback;
+            setupEngine({ 'example.org': [new CosmeticRule("example.org#%#//scriptlet('set-cookie', 'x')", 1)] });
+            setupManifest(null);
+            setupExceptionSources([{
+                filterId: USER_FILTER_ID,
+                content: '@@||youtube.com^$document\n',
+            }]);
+            const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+
+            const result = await PreregisteredScriptsService.sync(true, ['youtube.com', 'example.org'], SCRIPTS_PATH);
+
+            expect(fetch).toHaveBeenCalledOnce();
+            expect(ContentScriptManager.sync).not.toHaveBeenCalled();
+            expect(registryState.descriptors).toHaveLength(1);
+            expect(result).toEqual(fallback);
+            expect(appContext.preregisteredScriptRules).toEqual(fallback);
+            expect(error).toHaveBeenCalledWith(
+                '[tsweb.PreregisteredScriptsService.doSync]: Sync failed, keeping the previous coverage',
+                expect.objectContaining({ message: expect.stringContaining('status 404') }),
+            );
+            error.mockRestore();
+        });
+
         it('covers the domain when the manifest contains all computed hashes', async () => {
             const rule = mockScriptletRule('set-cookie', []);
             setupEngine({ 'youtube.com': [rule] });
@@ -1027,11 +1218,10 @@ describe('PreregisteredScriptsService', () => {
             await PreregisteredScriptsService.sync(true, ['youtube.com'], SCRIPTS_PATH);
 
             // Disabling the feature changes the descriptor set, so the sync
-            // runs; it fails partially and the read-back fails too. The
-            // registrations were already replaced, so publishing
-            // last-known coverage would suppress dynamic injection for
-            // rules with no active registration — the service fails safe to
-            // empty coverage.
+            // runs; it fails partially and the read-back fails too. The active
+            // registrations are unknown, so last-known coverage could suppress
+            // dynamic injection for rules with no active registration. The
+            // service reports empty coverage instead.
             vi.mocked(ContentScriptManager.sync).mockResolvedValueOnce({
                 errors: [{ status: 'rejected', reason: new Error('update failed') }],
                 failedScriptIds: ['youtube.com'],
@@ -1054,8 +1244,8 @@ describe('PreregisteredScriptsService', () => {
             await PreregisteredScriptsService.sync(true, ['youtube.com'], SCRIPTS_PATH);
 
             // Second sync (feature disabled — a different descriptor set)
-            // replaces the registrations partially, and reading them back
-            // fails: empty coverage is published.
+            // fails partially, and reading registrations back fails: empty
+            // coverage is published.
             vi.mocked(ContentScriptManager.sync).mockResolvedValueOnce({
                 errors: [{ status: 'rejected', reason: new Error('update failed') }],
                 failedScriptIds: ['youtube.com'],
@@ -1063,9 +1253,8 @@ describe('PreregisteredScriptsService', () => {
             vi.mocked(ContentScriptManager.getRegistered).mockRejectedValueOnce(new Error('read failed'));
             await PreregisteredScriptsService.sync(false, ['youtube.com'], SCRIPTS_PATH);
 
-            // Third sync fails: neither the pre-mutation coverage nor the
-            // boot snapshot describes the active registrations anymore, so
-            // neither may be republished.
+            // Third sync fails: the active registrations are still unknown,
+            // so neither the earlier coverage nor the boot snapshot is used.
             vi.mocked(ContentScriptManager.sync).mockRejectedValueOnce(new Error('invalid namespace'));
             const result = await PreregisteredScriptsService.sync(false, ['youtube.com'], SCRIPTS_PATH);
 
@@ -1141,16 +1330,20 @@ describe('PreregisteredScriptsService', () => {
                 SCRIPTS_PATH,
             );
 
-            await gate.entered;
+            try {
+                await gate.entered;
 
-            // The engine is replaced while the sync waits for the manifest.
-            setupEngine({ 'youtube.com': [secondRule] });
-            vi.mocked(engineApi.isCosmeticRuleAllowlisted).mockReturnValue(false);
-            setupExceptionSources([{
-                filterId: 1,
-                content: '@@||youtube.com/watch$document\n',
-            }]);
-            gate.release();
+                // The engine is replaced while the sync waits for the manifest.
+                setupEngine({ 'youtube.com': [secondRule] });
+                vi.mocked(engineApi.isCosmeticRuleAllowlisted).mockReturnValue(false);
+                setupExceptionSources([{
+                    filterId: 1,
+                    content: '@@||youtube.com/watch$document\n',
+                }]);
+            } finally {
+                gate.release();
+                await syncPromise;
+            }
 
             const result = await syncPromise;
 
@@ -1161,6 +1354,65 @@ describe('PreregisteredScriptsService', () => {
             expect(scripts[0].js).not.toContain(`${SCRIPTS_PATH}/${getRuleFilename(cancelledHash)}`);
             expect(scripts[0].js).toContain(`${SCRIPTS_PATH}/${getRuleFilename(keptHash)}`);
             expect(scripts[0].js).not.toContain(`${SCRIPTS_PATH}/${getRuleFilename(secondHash)}`);
+        });
+
+        it.each([
+            'getExceptionSources',
+            'matchCosmetic',
+            'isLocalFilter',
+            'isCosmeticRuleAllowlisted',
+        ] as const)('snapshots %s independently before the manifest is read', async (source) => {
+            const rule = mockScriptletRule('set-cookie', ['old']);
+            const secondRule = mockScriptletRule('set-cookie', ['new']);
+            const hash = await computeRuleHash(rule);
+            const secondHash = await computeRuleHash(secondRule);
+            setupEngine({ 'youtube.com': [rule] });
+            setupManifest([hash, secondHash], { 'set-cookie': scriptletFilename('set-cookie') });
+            setupExceptionSources([{
+                filterId: 1,
+                content: '@@||youtube.com/feed/trending$document\n',
+            }]);
+
+            const gate = installManifestGate();
+            const syncPromise = PreregisteredScriptsService.sync(true, ['youtube.com'], SCRIPTS_PATH);
+            try {
+                await gate.entered;
+
+                // Change only the source under test while the manifest is parked.
+                if (source === 'getExceptionSources') {
+                    setupExceptionSources([{
+                        filterId: 1,
+                        content: '@@||youtube.com/watch$document\n',
+                    }]);
+                } else if (source === 'matchCosmetic') {
+                    const result = new CosmeticResult();
+                    result.JS.specific.push(secondRule);
+                    vi.mocked(engineApi.matchCosmetic).mockReturnValue(result);
+                } else if (source === 'isLocalFilter') {
+                    vi.mocked(engineApi.isLocalFilter).mockReturnValue(false);
+                } else {
+                    vi.mocked(engineApi.isCosmeticRuleAllowlisted).mockReturnValue(true);
+                }
+            } finally {
+                gate.release();
+                await syncPromise;
+            }
+
+            expect(await syncPromise).toEqual(new Map([['youtube.com', new Set([hash])]]));
+            expect(ContentScriptManager.sync).toHaveBeenCalledOnce();
+            const [, scripts] = vi.mocked(ContentScriptManager.sync).mock.calls[0];
+            expect(scripts).toHaveLength(1);
+            expect(scripts[0]).toMatchObject({
+                id: 'youtube.com',
+                matches: ['*://youtube.com/*'],
+                excludeMatches: ['*://youtube.com/feed/trending*'],
+            });
+            expect(scripts[0].js).toEqual([
+                `${SCRIPTS_PATH}/${SHARED_BUNDLE_FILENAME}`,
+                `${SCRIPTS_PATH}/${scriptletFilename('set-cookie')}`,
+                `${SCRIPTS_PATH}/${getRuleFilename(hash)}`,
+                `${SCRIPTS_PATH}/${CLEANUP_FILENAME}`,
+            ]);
         });
 
         it('snapshots the frame rule before the manifest is read', async () => {
