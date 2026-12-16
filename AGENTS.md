@@ -172,12 +172,18 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   but cannot be fetched fails the round. A manual dispatch with `line`
   publishes that line; an empty `line` publishes all enabled lines (7.0).
   Line 7.0 runs `_publish-stable-dnr-rulesets-line.yml`: checks the branch
-  out, stamps a `<line>.<timestamp>` version, builds the Docker target, and
-  publishes the tarball to the internal Artifact Keeper npm registry (shared
-  `deploy-to-ak-npm.yml`), where the browser-extension auto-build installs
-  rulesets from. The public npm registry gets `latest`, once a week on the
-  Monday round (`resolve-lines` computes the `publish_npm` flag; a dispatch
-  can force it for the `latest` line). There is no automatic retry — a failed
+  out, stamps a `<line>.<timestamp>` version, builds the Docker target, prints
+  the release preview through the shared `show-release-contents` action
+  (`ext-shared-actions`, pinned at `master`) before the artifact upload and
+  the publish jobs, and publishes the tarball to the internal Artifact Keeper
+  npm registry (shared `deploy-to-ak-npm.yml`), where the browser-extension
+  auto-build installs rulesets from. A stamped version creates no git tag and
+  the line passes no parsed changelog notes, so the preview shows the Artifact
+  Keeper dist-tag without a tag (npm `latest` only when `publish_npm` is set)
+  and omits the `Release notes` annotation with a non-failing warning. The
+  public npm registry gets `latest`, once a week on the Monday round
+  (`resolve-lines` computes the `publish_npm` flag; a dispatch can force it
+  for the `latest` line). There is no automatic retry — a failed
   publish waits for the next weekly round — and the version check fails closed,
   so a 429/5xx/timeout skips the publish instead of pushing blindly. The
   cadence is a metadata budget: the packument is ~79 MB of npm's 100 MB limit
