@@ -454,6 +454,12 @@ describe('NetworkRuleConverter', () => {
                 // eslint-disable-next-line max-len
                 expected: ['||ad.example.com^$redirect-rule=noop.txt,important,image,media,subdocument,stylesheet,script,xhr,other'],
             },
+            {
+                // uBO has no redirect resource for prevent-bab, so the rule is left unchanged
+                actual: '||example.org^$redirect=prevent-bab',
+                expected: ['||example.org^$redirect=prevent-bab'],
+                shouldConvert: false,
+            },
         ])('should convert \'$actual\' to \'$expected\'', (testData) => {
             expect(testData).toBeConvertedProperly(NetworkRuleConverter, 'convertToUbo');
         });

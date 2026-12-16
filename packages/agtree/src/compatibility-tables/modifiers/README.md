@@ -80,6 +80,26 @@ The value format describes the format of the modifier value. It can be one of th
             >
         - Example:
         - For validating `domain` modifier, you can use `value_format: pipe_separated_domains`.
+- Redirect value format token:
+    - The value is valid if it is a redirect accepted by the platforms of the token,
+      according to the [redirects compatibility table](../redirects/README.md).
+    - Available tokens:
+        - `@redirect:adg_os_any` — primary names of the AdGuard OS redirects,
+          plus the `googletagmanager-gtm` alias of `google-analytics`
+        - `@redirect:adg_ext_any` — the same for the AdGuard browser extensions
+        - `@redirect:ubo_ext_any` — primary names of the uBlock Origin resources,
+          plus the `noopframe` alias of `noop.html`, the `googletagmanager_gtm.js` alias of
+          `google-analytics_analytics.js` and the reserved `none` value, with an optional `:<priority>` suffix
+        - `@redirect:abp_any` — primary names of the Adblock Plus resources, with the `abp-resource:` prefix
+    - Removed redirects (`removed: true`) are not accepted.
+    - The token describes only the value. Whether the value can be omitted is set by the `value_optional`
+      and `value_optional_exception_only` fields of the modifier, e.g. an AdGuard `$redirect` without a value
+      is valid only in exception rules.
+    - The token should be quoted, because `@` cannot start a plain YAML value.
+    - The token is expanded to a native regular expression when the compatibility tables are loaded,
+      i.e. during build, so the value formats of the built package contain only the expanded regular expressions.
+      The type declarations still list the token names.
+    - Example: `value_format: '@redirect:ubo_ext_any'`
 
 > [!NOTE]
 > In YAML files, you can use XRegExp syntax for regular expressions.

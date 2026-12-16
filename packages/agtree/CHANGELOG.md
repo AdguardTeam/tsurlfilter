@@ -24,11 +24,30 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Changed
 
+- `$redirect` and `$redirect-rule` validation for uBO no longer accepts `addthis_widget.js`,
+  `monkeybroker.js` and `doubleclick_instream_ad_status`, which uBO does not provide [#191].
+- Converting `$redirect=prevent-bab` rules to uBO syntax keeps the `prevent-bab` resource,
+  as uBO has no redirect for it, so uBO may block the matching requests without
+  a redirect [#191].
+
 ### Deprecated
 
 ### Removed
 
 ### Fixed
+
+- The redirect compatibility table no longer lists the `nowebrtc`, `no-topics`
+  and `no-protected-audience` scriptlets as redirects [#191].
+- The redirect compatibility table no longer lists `nobab.js` as a uBO redirect,
+  as uBO now provides it as a scriptlet [#191].
+- Rule conversion keeps redirect values which are not in the redirect compatibility
+  table, e.g. `nowebrtc.js:10`, and their priority as is [#191].
+- `$redirect` and `$redirect-rule` validation for uBO now accepts every uBO resource of
+  the redirect compatibility table, including 12 more, e.g. `noop.json`, `nobab2.js`
+  and `prebid-ads.js` [#191].
+- `$rewrite` validation for ABP now accepts `abp-resource:blank-mp4` [#191].
+- The redirect compatibility table now lists `noopframe` and `googletagmanager_gtm.js`
+  as uBO aliases [#191].
 
 ### Security
 

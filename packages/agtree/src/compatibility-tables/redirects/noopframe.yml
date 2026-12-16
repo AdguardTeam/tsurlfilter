@@ -9,6 +9,8 @@ adg_os_any|adg_ext_any:
 
 ubo_any:
   name: noop.html
+  aliases:
+    - noopframe
   description: Redirects to an empty HTML file.
   resource_types:
     - sub_frame

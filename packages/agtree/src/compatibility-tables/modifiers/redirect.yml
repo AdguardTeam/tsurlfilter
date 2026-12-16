@@ -8,68 +8,8 @@ adg_os_any:
   value_optional_exception_only: true
   # TODO: Add a custom validator, like `adg_redirect_resource` that based on the
   # compatibility table from the ADG Scriptlets repo.
-  value_format: |-
-    (?x)
-      ^(
-        1x1-transparent\.gif|
-        2x2-transparent\.png|
-        3x2-transparent\.png|
-        32x32-transparent\.png|
-        noopframe|
-        noopcss|
-        noopjs|
-        noopjson|
-        nooptext|
-        empty|
-        noopvmap-1\.0|
-        noopvast-2\.0|
-        noopvast-3\.0|
-        noopvast-4\.0|
-        noopmp3-0\.1s|
-        noopmp4-1s|
-        adobe-analytics|
-        adobe-tags|
-        adobe-target|
-        adobe-visitor|
-        amazon-apstag|
-        ati-smarttag|
-        chartbeat|
-        cxense|
-        didomi-loader|
-        fingerprintjs2|
-        fingerprintjs3|
-        freewheel-admanager|
-        gemius|
-        google-analytics-ga|
-        google-analytics|
-        googletagmanager-gtm|
-        google-ima3|
-        google-ima3-dai|
-        googlesyndication-adsbygoogle|
-        googletagservices-gpt|
-        jad|
-        kameleoon|
-        matomo|
-        metrika-yandex-tag|
-        metrika-yandex-watch|
-        naver-wcslog|
-        noeval|
-        optimizely|
-        pardot-1\.0|
-        piano-analytics|
-        prebid-ads|
-        prebid|
-        prevent-bab|
-        prevent-bab2|
-        prevent-fab-3\.2\.0|
-        prevent-popads-net|
-        scorecardresearch-beacon|
-        sensors-analytics|
-        set-popads-dummy|
-        vwo|
-        wurfl|
-        click2load\.html
-      )?$
+  # Expanded from the redirects compatibility table, see modifiers/README.md
+  value_format: '@redirect:adg_os_any'
 
 adg_ext_any:
   name: redirect
@@ -81,68 +21,8 @@ adg_ext_any:
   value_optional_exception_only: true
   # TODO: Add a custom validator, like `adg_redirect_resource` that based on the
   # compatibility table from the ADG Scriptlets repo.
-  value_format: |-
-    (?x)
-      ^(
-        1x1-transparent\.gif|
-        2x2-transparent\.png|
-        3x2-transparent\.png|
-        32x32-transparent\.png|
-        noopframe|
-        noopcss|
-        noopjs|
-        noopjson|
-        nooptext|
-        empty|
-        noopvmap-1\.0|
-        noopvast-2\.0|
-        noopvast-3\.0|
-        noopvast-4\.0|
-        noopmp3-0\.1s|
-        noopmp4-1s|
-        adobe-analytics|
-        adobe-tags|
-        adobe-target|
-        adobe-visitor|
-        amazon-apstag|
-        ati-smarttag|
-        chartbeat|
-        cxense|
-        didomi-loader|
-        fingerprintjs2|
-        fingerprintjs3|
-        freewheel-admanager|
-        gemius|
-        google-analytics-ga|
-        google-analytics|
-        googletagmanager-gtm|
-        google-ima3|
-        google-ima3-dai|
-        googlesyndication-adsbygoogle|
-        googletagservices-gpt|
-        jad|
-        kameleoon|
-        matomo|
-        metrika-yandex-tag|
-        metrika-yandex-watch|
-        naver-wcslog|
-        noeval|
-        optimizely|
-        pardot-1\.0|
-        piano-analytics|
-        prebid-ads|
-        prebid|
-        prevent-bab|
-        prevent-bab2|
-        prevent-fab-3\.2\.0|
-        prevent-popads-net|
-        scorecardresearch-beacon|
-        sensors-analytics|
-        set-popads-dummy|
-        vwo|
-        wurfl|
-        click2load\.html
-      )?$
+  # Expanded from the redirects compatibility table, see modifiers/README.md
+  value_format: '@redirect:adg_ext_any'
 
 ubo_ext_any:
   name: redirect
@@ -153,46 +33,8 @@ ubo_ext_any:
   value_optional: true
   # TODO: Add a custom validator, like `ubo_redirect_resource` that based on the
   # compatibility table from the ADG Scriptlets repo.
-  value_format: |-
-    (?x)
-      ^(
-        1x1\.gif|
-        2x2\.png|
-        3x2\.png|
-        32x32\.png|
-        noop\.css|
-        noop\.html|
-        noopframe|
-        noop\.js|
-        noop\.txt|
-        noop-0\.1s\.mp3|
-        noop-0\.5s\.mp3|
-        noop-1s\.mp4|
-        none|
-        click2load\.html|
-        addthis_widget\.js|
-        amazon_ads\.js|
-        amazon_apstag\.js|
-        chartbeat\.js|
-        monkeybroker\.js|
-        doubleclick_instream_ad_status|
-        google-analytics_ga\.js|
-        google-analytics_analytics\.js|
-        google-analytics_inpage_linkid\.js|
-        google-analytics_cx_api\.js|
-        google-ima\.js|
-        google-ima-dai\.js|
-        googletagservices_gpt\.js|
-        googletagmanager_gtm\.js|
-        googlesyndication_adsbygoogle\.js|
-        scorecardresearch_beacon\.js|
-        sensors-analytics\.js|
-        optimizely\.js|
-        outbrain-widget\.js|
-        piano-analytics\.js|
-        hd-main\.js
-      )
-      (:[0-9]+)?$
+  # Expanded from the redirects compatibility table, see modifiers/README.md
+  value_format: '@redirect:ubo_ext_any'
 
 abp_ext_any:
   name: rewrite
@@ -206,19 +48,5 @@ abp_ext_any:
   negatable: false
   # TODO: Add a custom validator, like `abp_redirect_resource` that based on the
   # compatibility table from the ADG Scriptlets repo.
-  value_format: |-
-    (?x)
-      # ABP resources always starts with the `abp-resource:` prefix
-      ^abp-resource:
-      # Possible resource names
-      (
-        blank-text|
-        blank-css|
-        blank-js|
-        blank-html|
-        blank-mp3|
-        1x1-transparent-gif|
-        2x2-transparent-png|
-        3x2-transparent-png|
-        32x32-transparent-png
-      )$
+  # Expanded from the redirects compatibility table, see modifiers/README.md
+  value_format: '@redirect:abp_any'

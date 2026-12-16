@@ -1,7 +1,14 @@
 import { sprintf } from 'sprintf-js';
 import { describe, expect, test } from 'vitest';
 
-import { GenericPlatform, getHumanReadablePlatformName, SpecificPlatform } from '../../src/compatibility-tables';
+import {
+    type AnyPlatform,
+    GenericPlatform,
+    getHumanReadablePlatformName,
+    redirectsCompatibilityTable,
+    SpecificPlatform,
+} from '../../src/compatibility-tables';
+import { type RedirectDataSchema } from '../../src/compatibility-tables/schemas';
 import { type Modifier } from '../../src/nodes';
 import { LIST_PARSE_ERROR_PREFIX } from '../../src/parser/misc/list-items-parser';
 import { ModifierParser } from '../../src/parser/misc/modifier-parser';
@@ -1547,4 +1554,369 @@ describe('ModifierValidator', () => {
         });
     });
     /* eslint-enable no-bitwise */
+
+    describe('redirect values parity with the redirects compatibility table', () => {
+        /**
+         * Kind of platform, it defines which redirect values the platform accepts.
+         */
+        enum PlatformKind {
+            AdgRedirects = 'AdGuard with redirects',
+            AdgContentBlocker = 'AdGuard content blocker',
+            Ubo = 'uBlock Origin',
+            Abp = 'Adblock Plus',
+        }
+
+        /**
+         * Alias which is accepted next to the primary names, while it is listed on its own active record.
+         */
+        type SelectedAlias = {
+            /**
+             * Accepted alias.
+             */
+            alias: string;
+
+            /**
+             * Name of the record which should list the alias.
+             */
+            recordName: string;
+
+            /**
+             * Kind of the platforms which accept the alias.
+             */
+            kind: PlatformKind;
+        };
+
+        const SELECTED_ALIASES: SelectedAlias[] = [
+            { alias: 'googletagmanager-gtm', recordName: 'google-analytics', kind: PlatformKind.AdgRedirects },
+            { alias: 'noopframe', recordName: 'noop.html', kind: PlatformKind.Ubo },
+            {
+                alias: 'googletagmanager_gtm.js',
+                recordName: 'google-analytics_analytics.js',
+                kind: PlatformKind.Ubo,
+            },
+        ];
+
+        /**
+         * Reserved uBO value which is not a redirect resource.
+         */
+        const UBO_RESERVED_VALUE = 'none';
+
+        /**
+         * Values which uBO does not provide as redirect resources.
+         */
+        const UBO_REJECTED_VALUES = [
+            'addthis_widget.js',
+            'monkeybroker.js',
+            'doubleclick_instream_ad_status',
+            'nobab.js',
+        ];
+
+        /**
+         * Malformed names which must not match because of an unescaped dot in the value format.
+         */
+        const MALFORMED_NAMES = ['click2loadXhtml', 'noop-1sXmp4', '1x1Xgif', 'noopXjson'];
+
+        const ABP_RESOURCE_PREFIX = 'abp-resource:';
+
+        /* eslint-disable no-bitwise */
+        /**
+         * Returns the kind of a specific platform.
+         *
+         * @param platform Specific platform.
+         *
+         * @returns Platform kind.
+         *
+         * @throws If the platform does not belong to any known kind.
+         */
+        const getPlatformKind = (platform: SpecificPlatform): PlatformKind => {
+            if (platform & (GenericPlatform.AdgOsAny | GenericPlatform.AdgExtAny)) {
+                return PlatformKind.AdgRedirects;
+            }
+
+            if (platform & (GenericPlatform.AdgSafariAny | SpecificPlatform.AdgCbAndroid)) {
+                return PlatformKind.AdgContentBlocker;
+            }
+
+            if (platform & GenericPlatform.UboAny) {
+                return PlatformKind.Ubo;
+            }
+
+            if (platform & GenericPlatform.AbpAny) {
+                return PlatformKind.Abp;
+            }
+
+            throw new Error(`Unknown platform: ${platform}`);
+        };
+        /* eslint-enable no-bitwise */
+
+        /**
+         * Returns the redirect records of a platform without duplicates.
+         *
+         * @param platform Specific or generic platform.
+         *
+         * @returns Redirect records.
+         */
+        const getRecords = (platform: AnyPlatform): RedirectDataSchema[] => {
+            return Array.from(new Set(
+                redirectsCompatibilityTable.getAllMultiple(platform).flatMap((records) => Object.values(records)),
+            ));
+        };
+
+        /**
+         * Returns the names and aliases of redirect records.
+         *
+         * @param records Redirect records.
+         *
+         * @returns Names and aliases.
+         */
+        const getSpellings = (records: RedirectDataSchema[]): Set<string> => {
+            return new Set(records.flatMap(({ name, aliases }) => [name, ...(aliases ?? [])]));
+        };
+
+        /**
+         * Every redirect spelling of every product, plus the values which are checked on purpose,
+         * independently of the table.
+         */
+        const ALL_SPELLINGS = Array.from(new Set([
+            ...getSpellings(getRecords(GenericPlatform.Any)),
+            ...SELECTED_ALIASES.map(({ alias }) => alias),
+            UBO_RESERVED_VALUE,
+            ...UBO_REJECTED_VALUES,
+            ...MALFORMED_NAMES,
+        ])).sort();
+
+        /**
+         * Platform under test.
+         */
+        type PlatformCase = {
+            /**
+             * Name of the `SpecificPlatform` member.
+             */
+            name: string;
+
+            /**
+             * Specific platform.
+             */
+            platform: SpecificPlatform;
+
+            /**
+             * Platform kind.
+             */
+            kind: PlatformKind;
+        };
+
+        const PLATFORMS: PlatformCase[] = Object.entries(SpecificPlatform).map(([name, platform]) => ({
+            name,
+            platform,
+            kind: getPlatformKind(platform),
+        }));
+
+        /**
+         * Validates a modifier and returns whether it is valid.
+         *
+         * @param platform Specific platform.
+         * @param rawModifier Modifier text.
+         * @param isException Whether the modifier is used in an exception rule.
+         *
+         * @returns True if the modifier is valid, false otherwise.
+         */
+        const isValid = (platform: SpecificPlatform, rawModifier: string, isException = false): boolean => {
+            return modifierValidator.validate(platform, getModifier(rawModifier), isException).valid;
+        };
+
+        /**
+         * Returns the values which the validator does not handle as expected.
+         *
+         * @param platformCase Platform under test.
+         * @param modifierName Modifier name.
+         * @param values Values to validate.
+         * @param expectedValid Values which should be valid, all other values should be invalid.
+         *
+         * @returns Mismatch descriptions naming the platform, the modifier and the value.
+         */
+        const getMismatches = (
+            platformCase: PlatformCase,
+            modifierName: string,
+            values: string[],
+            expectedValid: Set<string>,
+        ): string[] => {
+            const mismatches: string[] = [];
+
+            for (const value of values) {
+                const rawModifier = `${modifierName}=${value}`;
+                const expected = expectedValid.has(value);
+
+                if (isValid(platformCase.platform, rawModifier) !== expected) {
+                    mismatches.push(
+                        `${platformCase.name}: '$${rawModifier}' should be ${expected ? 'valid' : 'invalid'}`,
+                    );
+                }
+            }
+
+            return mismatches;
+        };
+
+        /**
+         * Returns the expected valid values of a platform: the primary names of the active records,
+         * the selected aliases and the reserved uBO value, unless a removed record lists them.
+         *
+         * @param platform Specific platform.
+         * @param kind Platform kind.
+         *
+         * @returns Expected valid values.
+         */
+        const getExpectedValues = (platform: SpecificPlatform, kind: PlatformKind): Set<string> => {
+            const expected = new Set<string>();
+
+            if (kind === PlatformKind.AdgContentBlocker) {
+                return expected;
+            }
+
+            const records = getRecords(platform);
+            const removedSpellings = getSpellings(records.filter(({ removed }) => removed));
+
+            records.filter(({ removed }) => !removed).forEach(({ name }) => expected.add(name));
+
+            const exceptions = SELECTED_ALIASES
+                .filter((selectedAlias) => selectedAlias.kind === kind)
+                .map(({ alias }) => alias);
+
+            if (kind === PlatformKind.Ubo) {
+                exceptions.push(UBO_RESERVED_VALUE);
+            }
+
+            exceptions
+                .filter((value) => !removedSpellings.has(value))
+                .forEach((value) => expected.add(value));
+
+            return expected;
+        };
+
+        test('covers all 18 specific platforms', () => {
+            expect(PLATFORMS).toHaveLength(18);
+            expect(PLATFORMS.filter(({ kind }) => kind === PlatformKind.AdgRedirects)).toHaveLength(7);
+            expect(PLATFORMS.filter(({ kind }) => kind === PlatformKind.AdgContentBlocker)).toHaveLength(3);
+            expect(PLATFORMS.filter(({ kind }) => kind === PlatformKind.Ubo)).toHaveLength(4);
+            expect(PLATFORMS.filter(({ kind }) => kind === PlatformKind.Abp)).toHaveLength(4);
+        });
+
+        describe.each(SELECTED_ALIASES)('selected alias $alias', ({ alias, recordName, kind }) => {
+            test.each(PLATFORMS.filter((platformCase) => platformCase.kind === kind))(
+                `is listed on the active ${recordName} record on $name`,
+                ({ platform }) => {
+                    expect(redirectsCompatibilityTable.exists(alias, platform)).toBe(true);
+
+                    const record = redirectsCompatibilityTable.getSingle(alias, platform);
+
+                    expect(record?.name).toBe(recordName);
+                    expect(record?.removed).toBe(false);
+                    expect(record?.aliases).toContain(alias);
+                    expect(redirectsCompatibilityTable.getSingle(recordName, platform)).toBe(record);
+                },
+            );
+        });
+
+        describe.each(PLATFORMS)('$name ($kind)', (platformCase) => {
+            const { platform, kind } = platformCase;
+            const expectedValues = getExpectedValues(platform, kind);
+
+            if (kind === PlatformKind.AdgRedirects || kind === PlatformKind.Ubo) {
+                test.each(['redirect', 'redirect-rule'])(
+                    '$%s checks sampled redirect spellings against platform names and selected aliases',
+                    (modifierName) => {
+                        expect(expectedValues.size).toBeGreaterThan(0);
+                        expect(getMismatches(platformCase, modifierName, ALL_SPELLINGS, expectedValues)).toEqual([]);
+                    },
+                );
+
+                test.each(['redirect', 'redirect-rule'])('$%s cannot be negated', (modifierName) => {
+                    expect(isValid(platform, `~${modifierName}=noopjs`)).toBe(false);
+                    expect(isValid(platform, `~${modifierName}=noop.js`)).toBe(false);
+                });
+            }
+
+            if (kind === PlatformKind.AdgRedirects) {
+                test.each(['redirect', 'redirect-rule'])('$%s without a value is valid only in exceptions', (name) => {
+                    expect(isValid(platform, name, false)).toBe(false);
+                    expect(isValid(platform, name, true)).toBe(true);
+                });
+            }
+
+            if (kind === PlatformKind.Ubo) {
+                test.each(['redirect', 'redirect-rule'])('$%s accepts the reserved uBO value none', (modifierName) => {
+                    expect(redirectsCompatibilityTable.existsAny(UBO_RESERVED_VALUE)).toBe(false);
+                    expect(isValid(platform, `${modifierName}=${UBO_RESERVED_VALUE}`)).toBe(true);
+                    expect(isValid(platform, `${modifierName}=${UBO_RESERVED_VALUE}:10`)).toBe(true);
+                });
+
+                test.each(['redirect', 'redirect-rule'])(
+                    '$%s rejects values which uBO does not provide',
+                    (modifierName) => {
+                        UBO_REJECTED_VALUES.forEach((value) => {
+                            expect(isValid(platform, `${modifierName}=${value}`), value).toBe(false);
+                        });
+                    },
+                );
+
+                test.each(['redirect', 'redirect-rule'])('$%s checks AGTree priority syntax for noop.js', (name) => {
+                    expect(isValid(platform, `${name}=noop.js:0`)).toBe(true);
+                    expect(isValid(platform, `${name}=noop.js:99`)).toBe(true);
+                    expect(isValid(platform, `${name}=noop.js:-1`)).toBe(false);
+                    expect(isValid(platform, `${name}=noop.js:+1`)).toBe(false);
+                    expect(isValid(platform, `${name}=noop.js:`)).toBe(false);
+                });
+
+                test.each(['redirect', 'redirect-rule'])('$%s rejects an AdGuard name with a priority', (name) => {
+                    expect(isValid(platform, `${name}=noopjs:99`)).toBe(false);
+                });
+
+                test('$redirect without a value is valid in blocking and exception rules', () => {
+                    expect(isValid(platform, 'redirect', false)).toBe(true);
+                    expect(isValid(platform, 'redirect', true)).toBe(true);
+                });
+
+                test('$redirect-rule without a value is invalid', () => {
+                    expect(isValid(platform, 'redirect-rule', false)).toBe(false);
+                    expect(isValid(platform, 'redirect-rule', true)).toBe(false);
+                });
+            }
+
+            if (kind === PlatformKind.AdgContentBlocker) {
+                test.each(['redirect', 'redirect-rule'])('$%s is not supported', (modifierName) => {
+                    expect(isValid(platform, modifierName, false)).toBe(false);
+                    expect(isValid(platform, modifierName, true)).toBe(false);
+                    expect(getMismatches(platformCase, modifierName, ALL_SPELLINGS, new Set())).toEqual([]);
+                });
+            }
+
+            if (kind === PlatformKind.Abp) {
+                test('$rewrite checks prefixed and bare rewrite candidates', () => {
+                    const prefixedValues = ALL_SPELLINGS.map((name) => `${ABP_RESOURCE_PREFIX}${name}`);
+                    const expectedPrefixed = new Set(
+                        Array.from(expectedValues).map((name) => `${ABP_RESOURCE_PREFIX}${name}`),
+                    );
+
+                    expect(expectedValues.size).toBeGreaterThan(0);
+                    expect(getMismatches(platformCase, 'rewrite', prefixedValues, expectedPrefixed)).toEqual([]);
+                    expect(getMismatches(platformCase, 'rewrite', ALL_SPELLINGS, new Set())).toEqual([]);
+                });
+
+                test('$rewrite accepts the prefixed blank-mp4 resource only', () => {
+                    expect(isValid(platform, `rewrite=${ABP_RESOURCE_PREFIX}blank-mp4`)).toBe(true);
+                    expect(isValid(platform, 'rewrite=blank-mp4')).toBe(false);
+                });
+
+                test('$rewrite requires a value and cannot be negated', () => {
+                    expect(isValid(platform, 'rewrite', false)).toBe(false);
+                    expect(isValid(platform, 'rewrite', true)).toBe(false);
+                    expect(isValid(platform, `~rewrite=${ABP_RESOURCE_PREFIX}blank-js`)).toBe(false);
+                });
+
+                test('$redirect-rule is not supported', () => {
+                    expect(isValid(platform, 'redirect-rule', false)).toBe(false);
+                    expect(getMismatches(platformCase, 'redirect-rule', ALL_SPELLINGS, new Set())).toEqual([]);
+                });
+            }
+        });
+    });
 });

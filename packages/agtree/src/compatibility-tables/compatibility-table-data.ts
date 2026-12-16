@@ -29,6 +29,7 @@ import {
     scriptletDataSchema,
 } from './schemas';
 import { type CompatibilityTable, type CompatibilityTableRow } from './types';
+import { RedirectValueFormat } from './utils/redirect-value-format';
 
 const localDirname = path.dirname(new URL(import.meta.url).pathname);
 
@@ -45,31 +46,6 @@ const getYmlFilesFromDir = (dir: string): string[] => {
     return dirEntries
         .filter((dirent) => dirent.isFile() && dirent.name.endsWith('.yml'))
         .map((dirent) => dirent.name);
-};
-
-/**
- * Gets active bit slots from a number, i.e. positions where bits are 1.
- *
- * @param n Number to get active bit slots from.
- *
- * @returns List of active bit slots.
- *
- * @example
- * ```ts
- * getActiveBitSlots(0b101) // => [1, 4]
- * ```
- */
-const getActiveBitSlots = (n: number): number[] => {
-    const result = [];
-
-    for (let i = 0; i < 32; i += 1) {
-        const p = n & (1 << i);
-        if (p) {
-            result.push(p);
-        }
-    }
-
-    return result;
 };
 
 /**
@@ -122,7 +98,7 @@ const getCompatibilityTableData = <T extends BaseCompatibilityDataSchema>(
                 fileAliases.forEach((alias: string) => aliases.add(alias));
             }
 
-            const activeBits = getActiveBitSlots(Number(platforms));
+            const activeBits = RedirectValueFormat.getActiveBitSlots(Number(platforms));
 
             fileData.shared.push(value as T);
 
@@ -145,10 +121,12 @@ const getCompatibilityTableData = <T extends BaseCompatibilityDataSchema>(
  * Gets compatibility table data for modifiers.
  *
  * @param dir Directory to get the compatibility table data from.
+ * @param redirectsData Redirects compatibility table data, used to expand redirect value format tokens,
+ * e.g. `@redirect:adg_os_any`.
  *
  * @returns Compatibility table data for modifiers.
  */
-const getModifiersCompatibilityTableData = (dir: string) => {
+const getModifiersCompatibilityTableData = (dir: string, redirectsData: CompatibilityTable<RedirectDataSchema>) => {
     const valueFormatPreprocessorSchema = zod.object({
         value_format: zod.optional(zod.string()),
         value_format_flags: zod.optional(zod.string()),
@@ -162,7 +140,8 @@ const getModifiersCompatibilityTableData = (dir: string) => {
             return data;
         }
 
-        const valueFormatTrimmed = valueFormat.trim();
+        // Redirect value format tokens are replaced with a regex built from the redirects compatibility table
+        const valueFormatTrimmed = RedirectValueFormat.expand(valueFormat.trim(), redirectsData);
 
         // If it is a known validator, we don't need to validate it further
         if (!valueFormatTrimmed && KNOWN_VALIDATORS.has(valueFormatTrimmed)) {
@@ -250,4 +229,5 @@ export const redirectsCompatibilityTableData = getRedirectsCompatibilityTableDat
  */
 export const modifiersCompatibilityTableData = getModifiersCompatibilityTableData(
     path.resolve(localDirname, './modifiers'),
+    redirectsCompatibilityTableData,
 );

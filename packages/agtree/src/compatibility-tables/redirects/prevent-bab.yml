@@ -5,9 +5,3 @@ adg_os_any|adg_ext_any:
   aliases:
     - nobab.js
   description: Prevents BlockAdblock script from detecting an ad blocker.
-
-ubo_any:
-  name: nobab.js
-  description: Prevents BlockAdblock script from detecting an ad blocker.
-  resource_types:
-    - script
