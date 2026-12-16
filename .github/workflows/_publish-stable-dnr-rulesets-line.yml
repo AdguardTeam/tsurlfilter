@@ -1,42 +1,45 @@
 name: Publish stable DNR rulesets line
 
-# Builds @adguard/dnr-rulesets from one stable/dnr-rulesets-<line> branch and
-# publishes the tarball under the given dist-tag. Called once per line by
+# Builds @adguard/dnr-rulesets from one stable/dnr-rulesets-<line> branch (line
+# 7.0, branch stable/dnr-rulesets-7.0) and publishes the tarball. Called by
 # publish-stable-dnr-rulesets.yml, which owns the schedule, the list of lines,
-# the dist-tag of each line, the npm publish flag, the concurrency group and
-# the Slack alert.
+# the AK dist-tag of the line (stable-7.0), the npm publish flag, the
+# concurrency group and the Slack alert.
 #
-# Each line gets its own artifact (dnr-rulesets-<line>) and BuildKit cache
+# The line gets its own artifact (dnr-rulesets-<line>) and BuildKit cache
 # suffix (-<line>), and its jobs gate only on its own build, so a broken line
 # fails alone.
 #
+# The caller passes the Artifact Keeper dist-tag in `tag` (`stable-7.0`); the
+# npm leg always publishes under `latest`.
+#
 # npm leg — WEEKLY, `latest` line only (AG-59859). npm lifted the registry-side
-# throttle on 2026-11-19 and asked us to publish less often, so the caller
-# sets publish_npm=true only on the Monday round of the line that owns
-# `latest`; every other line stays Artifact-Keeper-only (its npm tag never
-# existed, so nothing can depend on it). The cadence is a metadata budget, not
-# a freshness knob: the packument is ~79 MB of the registry's 100 MB limit
-# (22 000+ versions at ~4 KB each) and only grows, while the extension
-# auto-build reads AK daily anyway. There is no automatic retry — a retry
-# spends more of the throttle window and re-uploads a ~70 MB tarball, so a
-# failed publish waits for the next weekly round. scripts/ci/check-npm-version.sh
-# fails closed: a 429/5xx/timeout on the idempotency check skips the publish
-# instead of pushing blindly. History: AG-58865/AG-58867 (429, leg disabled),
-# AG-60418 (re-enable attempt with the retry pass).
+# throttle on 2026-11-19 and asked us to publish less often, so the caller sets
+# publish_npm=true only on the Monday round of the line that owns `latest`
+# (line 7.0) or on an explicit dispatch with publish_npm=true for that line. The
+# cadence is a metadata budget, not a freshness knob: the packument is ~79 MB of
+# the registry's 100 MB limit (22 000+ versions at ~4 KB each) and only grows,
+# while the extension auto-build reads AK daily anyway. There is no automatic
+# retry — a retry spends more of the throttle window and re-uploads a ~70 MB
+# tarball, so a failed publish waits for the next weekly round.
+# scripts/ci/check-npm-version.sh fails closed: a 429/5xx/timeout on the
+# idempotency check skips the publish instead of pushing blindly. History:
+# AG-58865/AG-58867 (429, leg disabled), AG-60418 (re-enable attempt with the
+# retry pass).
 
 on:
   workflow_call:
     inputs:
       line:
-        description: 'Stable line (e.g. 6.0): builds stable/dnr-rulesets-<line> and stamps <line>.<UTC timestamp>'
+        description: 'Stable line (e.g. 7.0): builds stable/dnr-rulesets-<line> and stamps <line>.<UTC timestamp>'
         type: string
         required: true
       tag:
-        description: 'Dist-tag to publish under (e.g. latest, stable-6.0)'
+        description: 'AK dist-tag to publish under (e.g. stable-7.0); the npm leg always publishes under latest'
         type: string
         required: true
       publish_npm:
-        description: 'Publish this build to the public npm registry under `tag`. The caller sets it for the weekly round of the `latest` line only.'
+        description: 'Publish this build to the public npm registry under `latest`. The caller sets it on the Monday round or an explicit dispatch, for the `latest` line only.'
         type: boolean
         required: false
         default: false
@@ -163,7 +166,7 @@ jobs:
     with:
       artifact-name: dnr-rulesets-${{ inputs.line }}
       package-file: dnr-rulesets.tgz
-      tag: ${{ inputs.tag }}
+      tag: latest
       # Unattended: this environment has no required reviewers, only a
       # deployment-branch restriction to master. Without it npm accepts a
       # publish from any branch, so a dispatch from a branch could put that

@@ -753,9 +753,8 @@ describe('resolveHostExclusions', () => {
             content: '@@||YouTube.com/ads$document\n',
         }]);
 
-        // In an engine probe, `@@||YouTube.com/ads$document` did not match
-        // `https://youtube.com/ads`, but a lowercased exclusion would exclude
-        // that page and drop scriptlets the engine would inject.
+        // The engine matches this rule case-insensitively, but the scanner
+        // conservatively keeps uppercase hosts dynamic, including with `$match-case`.
         expect(exclusions.size).toBe(0);
         expect(dynamicHosts.size).toBe(2);
     });

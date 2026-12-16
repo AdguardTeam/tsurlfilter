@@ -49,7 +49,8 @@ export class HostnameLookupTable implements ILookupTable {
             return false;
         }
 
-        const hash = fastHash(HostnameLookupTable.extractHostname(pattern));
+        // Request subdomains are lower-case; do not change the rest of the pattern.
+        const hash = fastHash(HostnameLookupTable.extractHostname(pattern).toLowerCase());
         let rulesIndexes = this.hostnameLookupTable.get(hash);
         if (!rulesIndexes) {
             rulesIndexes = [];

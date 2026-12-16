@@ -252,7 +252,7 @@ export class ScriptingApi {
      * @param params.args Optional arguments to pass to the script function.
      * @param params.world The execution world. Defaults to `'MAIN'`.
      *
-     * @returns Promise that resolves when the script is executed.
+     * @returns Promise that resolves with the injected script results.
      */
     public static async executeScriptFunc({
         tabId,
@@ -261,7 +261,7 @@ export class ScriptingApi {
         scriptFunction,
         args,
         world = 'MAIN',
-    }: ExecuteScriptFuncParams): Promise<void> {
+    }: ExecuteScriptFuncParams): Promise<chrome.scripting.InjectionResult[]> {
         /**
          * This is STEP 4.2: Apply JS functions from pre-built filters — via chrome.scripting API.
          *
@@ -310,7 +310,7 @@ export class ScriptingApi {
          *
          * It is possible to follow all places using this logic by searching JS_RULES_EXECUTION.
          */
-        await chrome.scripting.executeScript({
+        return chrome.scripting.executeScript({
             target: ScriptingApi.buildInjectionTarget({ tabId, frameId, documentId }),
             func: scriptFunction,
             args: args ?? [],

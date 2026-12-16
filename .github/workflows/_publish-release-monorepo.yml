@@ -230,6 +230,84 @@ jobs:
           console.log(`All ${floors.length} @adguard/* dependency floors exist on npm`);
           NODE
 
+      # Show the reviewer what the release contains. The `publish` job needs
+      # this one and its environment gate (the `environment` input, `npm` by
+      # default) is what waits for the approval, so the annotations and the job
+      # summary are visible before anyone approves. The shared action emits the
+      # Release contents / Release notes / Changelog annotations and the
+      # "### Release contents" summary from the already parsed changelog
+      # section; the action never reads the file itself. The tag is created
+      # only after a successful publish, so the changelog link uses the release
+      # commit instead. A dry run is marked in the product label and in the
+      # summary: nothing is published, tagged or released. A real failure stops
+      # the release on purpose: an approval must not proceed without the
+      # preview.
+      - name: Resolve release preview
+        id: preview
+        shell: bash
+        env:
+          PRODUCT: ${{ inputs.npm_package_name }}
+          PUBLISH_TARGET: ${{ inputs.publish_target }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          # The checkout is pinned to the release commit and the tag exists
+          # only after a successful publish, so the changelog link and the
+          # preview row use this commit instead of the tag.
+          commit="$(git rev-parse --verify -q HEAD || true)"
+          commit="${commit:-${GITHUB_SHA}}"
+          # Only the npm publish leg carries the environment gate, and only
+          # when a non-empty environment is passed; the Artifact Keeper leg is
+          # intentionally ungated.
+          case "$PUBLISH_TARGET" in
+            ak) approval='none (Artifact Keeper publish is ungated)' ;;
+            npm)
+              if [ -n "$ENVIRONMENT" ]; then
+                approval="${ENVIRONMENT} environment"
+              else
+                approval='none (no environment gate)'
+              fi
+              ;;
+            *) approval="none (unknown publish target: ${PUBLISH_TARGET})" ;;
+          esac
+          product_label="$PRODUCT"
+          dry_run_label='no'
+          if [ "$DRY_RUN" = 'true' ]; then
+            product_label="${PRODUCT} (dry run)"
+            dry_run_label='yes (nothing is published, tagged or released)'
+          fi
+          {
+            echo "commit=${commit}"
+            echo "approval=${approval}"
+            echo "product_label=${product_label}"
+            echo "dry_run_label=${dry_run_label}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Show release contents
+        uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/show-release-contents@master
+        with:
+          version: ${{ needs.parse.outputs.version }}
+          tag: ${{ needs.parse.outputs.tag }}
+          dist-tag: ${{ needs.parse.outputs.dist-tag }}
+          # The compare-link strip (`[label]: https://...` definitions that
+          # `finalize-changelog` writes) lives in the shared show-release-contents
+          # action (ext-shared-actions), not in this workflow. Keep the formats
+          # in sync:
+          # https://github.com/AdGuardSoftwareLimited/ext-shared-actions/blob/master/docs/show-release-contents.md#notes-processing
+          notes: ${{ needs.parse.outputs.changelog }}
+          files: |
+            build-output/artifacts/${{ inputs.package }}.tgz
+          changelog-path: packages/${{ inputs.package }}/CHANGELOG.md
+          changelog-ref: ${{ steps.preview.outputs.commit }}
+          product: ${{ steps.preview.outputs.product_label }}
+          extra-summary-rows: |
+            | Target repo | `${{ inputs.target_repo }}` |
+            | Publish target | `${{ inputs.publish_target }}` |
+            | Approval | `${{ steps.preview.outputs.approval }}` |
+            | Dry run | `${{ steps.preview.outputs.dry_run_label }}` |
+            | Release commit | `${{ steps.preview.outputs.commit }}` |
+
       - name: Upload npm package
         uses: actions/upload-artifact@v7
         with:

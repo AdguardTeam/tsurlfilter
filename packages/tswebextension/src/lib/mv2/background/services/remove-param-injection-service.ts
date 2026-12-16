@@ -1,8 +1,12 @@
 import browser, { type WebNavigation } from 'webextension-polyfill';
 
-import { AbstractRemoveParamInjectionService } from '../../../common/abstract-remove-param-injection-service';
+import {
+    AbstractRemoveParamInjectionService,
+    type RemoveParamInjectionOutcome,
+} from '../../../common/abstract-remove-param-injection-service';
 import { patchHistoryForRemoveParam } from '../../../common/content-script/remove-param-main-world';
 import { type FilteringLogInterface } from '../../../common/filtering-log';
+import { REMOVE_PARAM_READY_MESSAGE_TYPE } from '../../../common/message-constants';
 import { logger } from '../../../common/utils/logger';
 import { type RemoveParamDescriptor } from '../../../common/utils/remove-param-rules';
 import { type EngineApi } from '../engine-api';
@@ -32,6 +36,29 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
     ) => void;
 
     /**
+     * Handles readiness messages forwarded by the isolated-world bridge.
+     *
+     * @param message Runtime message payload.
+     */
+    private readonly onRuntimeMessageHandler = (message: unknown): void => {
+        if (typeof message !== 'object' || message === null) {
+            return;
+        }
+
+        const { type, nonce, appliedInitial } = message as {
+            type?: unknown;
+            nonce?: unknown;
+            appliedInitial?: unknown;
+        };
+
+        if (type !== REMOVE_PARAM_READY_MESSAGE_TYPE || typeof nonce !== 'string') {
+            return;
+        }
+
+        this.confirmInjection(nonce, appliedInitial === true);
+    };
+
+    /**
      * Creates a new RemoveParamInjectionService.
      *
      * @param tabsApi Tabs API for accessing tab context and injecting scripts.
@@ -57,6 +84,7 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
         browser.webNavigation.onHistoryStateUpdated.addListener(this.onUrlUpdatedHandler);
         browser.webNavigation.onReferenceFragmentUpdated.addListener(this.onUrlUpdatedHandler);
         browser.tabs.onRemoved.addListener(this.onTabRemovedHandler);
+        browser.runtime.onMessage.addListener(this.onRuntimeMessageHandler);
     }
 
     /**
@@ -66,18 +94,18 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
         browser.webNavigation.onHistoryStateUpdated.removeListener(this.onUrlUpdatedHandler);
         browser.webNavigation.onReferenceFragmentUpdated.removeListener(this.onUrlUpdatedHandler);
         browser.tabs.onRemoved.removeListener(this.onTabRemovedHandler);
+        browser.runtime.onMessage.removeListener(this.onRuntimeMessageHandler);
     }
 
     /**
      * @inheritdoc
-     * @note Pages with a strict Content-Security-Policy (e.g. `script-src 'none'` or
-     * `script-src 'self'` without `'unsafe-inline'`) will silently block the `<script>`
-     * element bridge. The `browser.tabs.executeScript` call itself succeeds — the
-     * isolated-world code that creates the tag runs fine — so the `.catch()` handler
-     * never fires and no error is surfaced to the extension. A missing injection may
-     * therefore produce no output and go undetected.
+     * @note A page Content-Security-Policy without `'unsafe-inline'` blocks the
+     * `<script>` element bridge, while `browser.tabs.executeScript` still
+     * resolves because the isolated-world code that creates the tag runs fine.
+     * The main-world patch therefore signals readiness with a `postMessage`
+     * event, and the bridge forwards it to the background. Without that event
+     * the injection stays unconfirmed and fails after the timeout.
      */
-    // eslint-disable-next-line class-methods-use-this
     protected executeInjection(
         tabId: number,
         frameId: number,
@@ -85,28 +113,73 @@ export class RemoveParamInjectionService extends AbstractRemoveParamInjectionSer
         nonce: string,
         secret: string,
         url: string,
-    ): void {
-        const json = JSON.stringify(descriptors);
+    ): Promise<RemoveParamInjectionOutcome> {
+        const descriptorsJson = JSON.stringify(descriptors);
         const nonceJson = JSON.stringify(nonce);
         const secretJson = JSON.stringify(secret);
         const urlJson = JSON.stringify(url);
-        const args = `${json}, ${nonceJson}, ${secretJson}, ${urlJson}`;
-        const mainWorldScript = `;(${patchHistoryForRemoveParam.toString()})(${args});`;
+        const readyTypeJson = JSON.stringify(REMOVE_PARAM_READY_MESSAGE_TYPE);
+        const mainWorldScript = `;(${patchHistoryForRemoveParam.toString()})(
+                ${descriptorsJson}, ${nonceJson}, ${secretJson}, ${urlJson}, ${readyTypeJson});`;
+
+        const confirmation = this.createInjectionConfirmation(tabId, nonce);
 
         // Inject via <script> element so the code runs in the main world.
         // browser.tabs.executeScript runs in the isolated world — we need
         // the page's History.prototype, not the content script's copy.
-        // eslint-disable-next-line max-len
-        const code = `(function(){var s=document.createElement('script');s.textContent=${JSON.stringify(mainWorldScript)};(document.head||document.documentElement).appendChild(s);s.remove()})()`;
+        // The bridge listens for the readiness message from the main world
+        // and forwards it to the background, then cleans up its listener.
+        const code = `(function(){
+            var readyType = ${readyTypeJson};
+            var nonce = ${nonceJson};
+            var timeoutId;
+            function cleanup() {
+                window.removeEventListener('message', onMessage);
+                if (timeoutId !== undefined) {
+                    clearTimeout(timeoutId);
+                }
+            }
+            function onMessage(event) {
+                if (!event || !event.data || event.data.type !== readyType || event.data.nonce !== nonce) {
+                    return;
+                }
+                cleanup();
+                try {
+                    chrome.runtime.sendMessage({
+                        type: readyType,
+                        nonce: nonce,
+                        appliedInitial: event.data.appliedInitial === true
+                    });
+                } catch (error) {
+                    // The extension context may be invalidated; ignore it here.
+                }
+            }
+            window.addEventListener('message', onMessage);
+            timeoutId = setTimeout(cleanup, ${RemoveParamInjectionService.INJECTION_CONFIRMATION_TIMEOUT_MS});
+            try {
+                var script = document.createElement('script');
+                script.textContent = ${JSON.stringify(mainWorldScript)};
+                (document.head || document.documentElement).appendChild(script);
+                script.remove();
+            } catch (error) {
+                cleanup();
+            }
+        })()`;
 
         browser.tabs.executeScript(tabId, {
             code,
             frameId,
             runAt: 'document_start',
             matchAboutBlank: true,
-        }).catch((e) => {
-            logger.error('[tsweb.RemoveParamInjectionService.executeInjection]: failed to inject removeparam script:', e);
+        }).then(() => {
+            // The bridge now listens for the readiness signal and has started
+            // its own grace timer, so start the background deadline here.
+            this.armInjectionConfirmationTimeout(nonce);
+        }).catch((e: unknown) => {
+            this.failInjection(nonce, e);
         });
+
+        return confirmation;
     }
 
     /**

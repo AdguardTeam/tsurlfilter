@@ -12,6 +12,17 @@
 export const MESSAGE_HANDLER_NAME = 'tsWebExtension' as const;
 
 /**
+ * Type of the readiness signal the main-world `$removeparam` History API patch
+ * sends after installation, so the isolated-world bridge can forward it to the
+ * background.
+ *
+ * The patch function is serialized with `Function.prototype.toString()` for
+ * MV2 and runs in the page context, so it cannot import this constant: its
+ * callers pass the value in.
+ */
+export const REMOVE_PARAM_READY_MESSAGE_TYPE = 'adguard:removeparam:ready' as const;
+
+/**
  * Message types for communication between background and content scripts.
  */
 export enum MessageType {

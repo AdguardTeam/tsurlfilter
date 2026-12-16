@@ -17,6 +17,7 @@ import { type RemoveParamDescriptor } from '../../../../src/lib/common/utils/rem
 describe('patchHistoryForRemoveParam', () => {
     let TEST_NONCE = 'test-nonce-xyz789';
     const TEST_SECRET = 'test-secret-abc123';
+    const TEST_READY_TYPE = 'test:removeparam:ready';
     const savePushState = History.prototype.pushState;
     const saveReplaceState = History.prototype.replaceState;
     let mockReplaceState: ReturnType<typeof vi.fn>;
@@ -118,6 +119,7 @@ describe('patchHistoryForRemoveParam', () => {
             TEST_NONCE,
             TEST_SECRET,
             window.location.href,
+            TEST_READY_TYPE,
         )).not.toThrow();
         mockReplaceState.mockClear();
         window.history.pushState({}, '', '/page?utm_source=g&safe=1');
@@ -130,7 +132,7 @@ describe('patchHistoryForRemoveParam', () => {
 
     it('patches History API even when descriptors are empty', () => {
         const prePatch = History.prototype.pushState;
-        patchHistoryForRemoveParam([], TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam([], TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         // History API should be patched even with no descriptors,
         // so that the updater property is available for later SPA navigations.
@@ -143,9 +145,69 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('utm_source'),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         expect(History.prototype.pushState).not.toBe(prePatch);
+    });
+
+    it('posts the readiness signal with the passed message type', () => {
+        const postMessageSpy = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+
+        const result = patchHistoryForRemoveParam(
+            [],
+            TEST_NONCE,
+            TEST_SECRET,
+            window.location.href,
+            'custom:ready-type',
+        );
+
+        expect(result).toEqual({ installed: true, appliedInitial: true });
+        expect(postMessageSpy).toHaveBeenCalledWith(
+            {
+                type: 'custom:ready-type',
+                nonce: TEST_NONCE,
+                appliedInitial: true,
+            },
+            '*',
+        );
+    });
+
+    it('posts no readiness signal when no message type is passed', () => {
+        const postMessageSpy = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+
+        // MV3 omits the type and confirms with the return value, so the patch
+        // posts no readiness message.
+        const result = patchHistoryForRemoveParam(
+            [],
+            TEST_NONCE,
+            TEST_SECRET,
+            window.location.href,
+        );
+
+        expect(result).toEqual({ installed: true, appliedInitial: true });
+        expect(postMessageSpy).not.toHaveBeenCalled();
+    });
+
+    it('reports a skipped initial pass when the page left the matched URL', () => {
+        const postMessageSpy = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+
+        const result = patchHistoryForRemoveParam(
+            [descriptor('utm_source')],
+            TEST_NONCE,
+            TEST_SECRET,
+            'https://example.com/another-page',
+            TEST_READY_TYPE,
+        );
+
+        expect(result).toEqual({ installed: true, appliedInitial: false });
+        expect(postMessageSpy).toHaveBeenCalledWith(
+            {
+                type: TEST_READY_TYPE,
+                nonce: TEST_NONCE,
+                appliedInitial: false,
+            },
+            '*',
+        );
     });
 
     it('removes named parameter', () => {
@@ -153,7 +215,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('utm_source'),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?utm_source=google&safe=1');
 
@@ -165,7 +227,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor(''),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?a=1&b=2');
 
@@ -180,7 +242,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('utm_source', { isAllowlist: true, filterId: 2, ruleIndex: 1 }),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?utm_source=google');
 
@@ -195,7 +257,7 @@ describe('patchHistoryForRemoveParam', () => {
 
         window.history.pushState({}, '', '/page');
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         expect(mockReplaceState).not.toHaveBeenCalled();
     });
@@ -205,7 +267,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('~safe'),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?utm=1&safe=keep&fbclid=abc');
 
@@ -222,7 +284,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('/^utm_/'),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?utm_source=g&utm_medium=c&safe=1');
 
@@ -239,7 +301,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('utm_source', { ruleIndex: 1 }),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
         mockReplaceState.mockClear();
 
         window.history.pushState({}, '', '/page?utm_/(a)=x&utm_/a=y&utm_source=z&safe=1');
@@ -272,7 +334,7 @@ describe('patchHistoryForRemoveParam', () => {
         const absoluteUrl = new URL(url, document.baseURI).href;
         const expected = new RemoveParamModifier(value).removeParameters(absoluteUrl);
 
-        patchHistoryForRemoveParam([descriptor(value)], TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam([descriptor(value)], TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
         mockReplaceState.mockClear();
 
         window.history.pushState({}, '', url);
@@ -294,7 +356,13 @@ describe('patchHistoryForRemoveParam', () => {
         ];
 
         expect(
-            () => patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href),
+            () => patchHistoryForRemoveParam(
+                descriptors,
+                TEST_NONCE,
+                TEST_SECRET,
+                window.location.href,
+                TEST_READY_TYPE,
+            ),
         ).not.toThrow();
         mockReplaceState.mockClear();
 
@@ -313,7 +381,7 @@ describe('patchHistoryForRemoveParam', () => {
                 descriptor(`/^utm_.*%2F/${flag}`),
             ];
 
-            patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+            patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
             // Ignore any cleanup of the previous URL performed during patching.
             mockReplaceState.mockClear();
 
@@ -347,7 +415,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('/utm_/y'),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
         // Ignore any cleanup of the previous URL performed during patching.
         mockReplaceState.mockClear();
 
@@ -367,7 +435,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor(`~/^keep_.*%2F/${flag}`),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
         // Ignore any cleanup of the previous URL performed during patching.
         mockReplaceState.mockClear();
 
@@ -387,7 +455,7 @@ describe('patchHistoryForRemoveParam', () => {
 
         window.history.pushState({}, '', '/page?a=1&b=2#section');
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         expect(mockReplaceState).toHaveBeenCalled();
         const calledUrl = mockReplaceState.mock.calls[0][2] as string;
@@ -407,7 +475,7 @@ describe('patchHistoryForRemoveParam', () => {
 
         window.history.pushState({}, '', url);
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         if (expected === null) {
             expect(mockReplaceState).not.toHaveBeenCalled();
@@ -428,7 +496,7 @@ describe('patchHistoryForRemoveParam', () => {
 
         window.history.pushState({}, '', '/page?noval&safe=1');
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         expect(mockReplaceState).toHaveBeenCalled();
         const calledUrl = mockReplaceState.mock.calls[0][2] as string;
@@ -441,7 +509,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('utm_source'),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?utm_source=g&safe=1#anchor');
 
@@ -458,7 +526,7 @@ describe('patchHistoryForRemoveParam', () => {
             descriptor('utm_medium', { ruleIndex: 1 }),
         ];
 
-        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam(descriptors, TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         window.history.pushState({}, '', '/page?utm_source=g&utm_medium=c&safe=1');
 
@@ -470,7 +538,7 @@ describe('patchHistoryForRemoveParam', () => {
     });
 
     it('cleans URL immediately when descriptors are first provided via updater', () => {
-        patchHistoryForRemoveParam([], TEST_NONCE, TEST_SECRET, window.location.href);
+        patchHistoryForRemoveParam([], TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
         // Set up a URL with a tracking param
         window.history.pushState({}, '', '/page?track=1&keep=ok');
@@ -502,7 +570,7 @@ describe('patchHistoryForRemoveParam', () => {
             const descriptors: RemoveParamDescriptor[] = [
                 descriptor('initial_param'),
             ];
-            patchHistoryForRemoveParam(descriptors, NONCE, SECRET, window.location.href);
+            patchHistoryForRemoveParam(descriptors, NONCE, SECRET, window.location.href, TEST_READY_TYPE);
         });
 
         it('updates descriptors when updater is called', () => {
@@ -531,7 +599,7 @@ describe('patchHistoryForRemoveParam', () => {
             // Set up: patch with empty descriptors (simulating initial
             // injection with no matching rules).
             const NONCE2 = 'update-current-url-nonce';
-            patchHistoryForRemoveParam([], NONCE2, SECRET, window.location.href);
+            patchHistoryForRemoveParam([], NONCE2, SECRET, window.location.href, TEST_READY_TYPE);
 
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const updater = (window as any)[NONCE2];
@@ -635,7 +703,13 @@ describe('patchHistoryForRemoveParam', () => {
             History.prototype.replaceState = saveReplaceState;
             window.history.pushState({}, '', '/dir/start');
 
-            patchHistoryForRemoveParam([descriptor('utm_source')], TEST_NONCE, TEST_SECRET, window.location.href);
+            patchHistoryForRemoveParam(
+                [descriptor('utm_source')],
+                TEST_NONCE,
+                TEST_SECRET,
+                window.location.href,
+                TEST_READY_TYPE,
+            );
         });
 
         it('removes a parameter from a path-relative pushState URL', () => {
@@ -679,6 +753,7 @@ describe('patchHistoryForRemoveParam', () => {
                 TEST_NONCE,
                 TEST_SECRET,
                 window.location.href,
+                TEST_READY_TYPE,
             );
         }
 
@@ -765,7 +840,7 @@ describe('patchHistoryForRemoveParam', () => {
             patchHistoryForRemoveParam([
                 descriptor('utm_source'),
                 descriptor('source', { ruleIndex: 1, isPathIndependent: false }),
-            ], TEST_NONCE, TEST_SECRET, window.location.href);
+            ], TEST_NONCE, TEST_SECRET, window.location.href, TEST_READY_TYPE);
 
             window.history.pushState({}, '', '/checkout/?utm_source=a&source=partner&x=1');
 
@@ -790,6 +865,7 @@ describe('patchHistoryForRemoveParam', () => {
                 TEST_NONCE,
                 TEST_SECRET,
                 'https://example.com/suche/?q=1',
+                TEST_READY_TYPE,
             );
 
             expect(window.location.href).toBe('https://example.com/checkout/?source=partner&x=1');
@@ -805,6 +881,7 @@ describe('patchHistoryForRemoveParam', () => {
                 TEST_NONCE,
                 TEST_SECRET,
                 'https://example.com/start?source=partner&x=1#search',
+                TEST_READY_TYPE,
             );
 
             expect(window.location.href).toBe('https://example.com/start?source=partner&x=1#checkout');
@@ -868,7 +945,13 @@ describe('patchHistoryForRemoveParam', () => {
         });
 
         it('keeps the active descriptors when a stale update arrives', () => {
-            patchHistoryForRemoveParam([descriptor('utm_source')], TEST_NONCE, TEST_SECRET, window.location.href);
+            patchHistoryForRemoveParam(
+                [descriptor('utm_source')],
+                TEST_NONCE,
+                TEST_SECRET,
+                window.location.href,
+                TEST_READY_TYPE,
+            );
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const updater = (window as any)[TEST_NONCE];
 

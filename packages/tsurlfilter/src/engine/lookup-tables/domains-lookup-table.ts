@@ -81,6 +81,7 @@ export class DomainsLookupTable implements ILookupTable {
             return false;
         }
 
+        // DomainModifier has already normalized plain domain names to lower case.
         const filteredDomains = domains.filter((domain) => !domain.startsWith('~'));
 
         filteredDomains.forEach((domain) => {

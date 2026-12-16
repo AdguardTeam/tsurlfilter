@@ -1,0 +1,7 @@
+# TODO: add documentation reference
+# Note: content blocking products do not support redirects
+adg_os_any|adg_ext_any:
+  name: sensors-analytics
+  aliases:
+    - sensors-analytics.js
+  description: Mocks the JavaScript SDK of Sensors Analytics.

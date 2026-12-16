@@ -110,6 +110,47 @@ describe('Domains Lookup Table Tests', () => {
         ).toHaveLength(1);
     });
 
+    it('matches an upper-case domain value case-insensitively', () => {
+        const rules = [
+            'path$domain=EXAMPLE.COM',
+        ];
+
+        const ruleStorage = createRuleStorage(rules);
+        const table = new DomainsLookupTable(ruleStorage);
+
+        fillLookupTable(table, ruleStorage);
+        expect(table.getRulesCount()).toBe(1);
+
+        expect(
+            table.matchAll(new Request('http://example.com/path', 'http://example.com', RequestType.Document)),
+        ).toHaveLength(1);
+        expect(
+            table.matchAll(new Request('http://example.org/path', 'http://example.org', RequestType.Document)),
+        ).toHaveLength(0);
+    });
+
+    it('accepts and indexes mixed-case domains with restrictions', () => {
+        const rule = 'path$domain=EXAMPLE.COM|~Blocked.Example.Com';
+        const ruleStorage = createRuleStorage([rule]);
+        const table = new DomainsLookupTable(ruleStorage);
+
+        expect(DomainsLookupTable.accepts(['EXAMPLE.COM', '~Blocked.Example.Com'])).toBe(true);
+        expect(DomainsLookupTable.accepts(['~EXAMPLE.COM'])).toBe(false);
+        expect(DomainsLookupTable.accepts(['EXAMPLE.COM', '/foo|bar/'])).toBe(false);
+        fillLookupTable(table, ruleStorage);
+        expect(table.getRulesCount()).toBe(1);
+
+        expect(
+            table.matchAll(new Request('http://other.com/path', 'http://SUB.Example.Com', RequestType.Document)),
+        ).toHaveLength(1);
+        expect(
+            table.matchAll(new Request('http://other.com/path', 'http://BLOCKED.example.com', RequestType.Document)),
+        ).toHaveLength(0);
+        expect(
+            table.matchAll(new Request('http://other.com/path', 'http://other.org', RequestType.Document)),
+        ).toHaveLength(0);
+    });
+
     it('returns only unique rule', () => {
         const rules = [
             'path$domain=base.com|a.base.com|b.base.com',

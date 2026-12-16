@@ -25,9 +25,9 @@ export const toExcludePattern = (
         return undefined;
     }
 
-    // In an engine probe, `@@||YouTube.com/ads$document` did not disable JS
-    // on `https://youtube.com/ads`, but a lowercased exclusion would exclude
-    // that page. Reject an uppercase host at conversion so the host stays dynamic.
+    // An uppercase host can match a lowercase URL without `$match-case`, but
+    // with `$match-case` it may not. Keep the host dynamic in both cases rather
+    // than converting the host to lowercase for an exclusion.
     if (patternHost.host !== patternHost.host.toLowerCase()) {
         return undefined;
     }

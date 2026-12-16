@@ -31,23 +31,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-## Unreleased
-
-### Added
+## [4.0.0] - 2026-12-15
 
 ### Changed
 
 - **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
   Older Node.js versions are no longer supported.
 
-### Deprecated
-
-### Removed
-
-### Fixed
-
-### Security
-
+[4.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/adguard-api-mv3-v4.0.0
 [tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [3.0.0] - 2026-09-29

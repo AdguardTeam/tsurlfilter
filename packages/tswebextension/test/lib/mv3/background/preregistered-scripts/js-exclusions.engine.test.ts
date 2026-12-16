@@ -137,6 +137,27 @@ const matchesExcludePattern = (pattern: string, url: string): boolean => {
 
 describe('resolveHostExclusions against the engine', () => {
     it.each([
+        { content: '@@||YouTube.com/ads$document', disables: true },
+        { content: '@@||YouTube.com/ads$document,match-case', disables: false },
+    ])('keeps the uppercase host dynamic for $content', async ({ content, disables }) => {
+        const url = 'https://youtube.com/ads';
+        const engine = await Engine.createAsync({ filters: [{ id: 1, content }] });
+        const frameRule = engine.matchFrame(url);
+        const option = engine
+            .matchRequest(new Request(url, url, RequestType.Document), frameRule ?? undefined)
+            .getCosmeticOption();
+
+        expect((option & CosmeticOption.CosmeticOptionJS) === 0).toBe(disables);
+
+        const { exclusions, dynamicHosts } = resolveHostExclusions(
+            [{ filterId: 1, lines: collectExceptionLines(content) }],
+            ['youtube.com'],
+        );
+        expect(exclusions.size).toBe(0);
+        expect([...dynamicHosts.keys()]).toEqual(['youtube.com']);
+    });
+
+    it.each([
         {
             content: '@@*/ads$document',
             dynamic: ['example.com', 'www.example.com', 'example.org'],
