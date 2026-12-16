@@ -407,6 +407,7 @@ jobs:
       id-token: write
 
   stamp-changelog-date:
+    name: Stamp changelog date
     # After the private GitHub Release of record is published, stamp its UTC
     # publication date into the undated `## [<version>]` heading of the
     # package changelog on master. The private release stays the release of

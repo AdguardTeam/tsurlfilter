@@ -27,7 +27,7 @@ Package manifests remain versionless. The publish workflow injects temporary
 versions from package changelogs immediately before testing and packing.
 
 After the PR is merged, the monorepo publish pipeline
-([`publish-release-monorepo.yml`](publish-release-monorepo.md)) takes over.
+([`_publish-release-monorepo.yml`](publish-release-monorepo.md)) takes over.
 
 ## Inputs
 

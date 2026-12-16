@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression tests for the finalize-changelog composite action.
+# Regression tests for the finalize-changelog script.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
