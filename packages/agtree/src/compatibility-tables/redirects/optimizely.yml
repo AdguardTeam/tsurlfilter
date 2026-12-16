@@ -4,4 +4,10 @@ adg_os_any|adg_ext_any:
   name: optimizely
   aliases:
     - optimizely.js
+    - ubo-optimizely.js
   description: Mocks the Optimizely Web Experimentation snippet and the API of Optimizely Classic.
+
+ubo_any:
+  name: optimizely.js
+  resource_types:
+    - script

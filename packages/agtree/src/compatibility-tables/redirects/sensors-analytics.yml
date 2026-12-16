@@ -4,4 +4,10 @@ adg_os_any|adg_ext_any:
   name: sensors-analytics
   aliases:
     - sensors-analytics.js
+    - ubo-sensors-analytics.js
   description: Mocks the JavaScript SDK of Sensors Analytics.
+
+ubo_any:
+  name: sensors-analytics.js
+  resource_types:
+    - script

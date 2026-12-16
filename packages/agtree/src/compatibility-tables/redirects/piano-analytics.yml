@@ -4,4 +4,10 @@ adg_os_any|adg_ext_any:
   name: piano-analytics
   aliases:
     - piano-analytics.js
+    - ubo-piano-analytics.js
   description: Mocks the JavaScript SDK of Piano Analytics.
+
+ubo_any:
+  name: piano-analytics.js
+  resource_types:
+    - script

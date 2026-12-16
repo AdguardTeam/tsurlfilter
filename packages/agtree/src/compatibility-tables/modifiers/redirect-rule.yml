@@ -54,24 +54,36 @@ adg_os_any:
         noopvast-4\.0|
         noopmp3-0\.1s|
         noopmp4-1s|
+        adobe-analytics|
+        adobe-tags|
+        adobe-target|
+        adobe-visitor|
         amazon-apstag|
         ati-smarttag|
+        chartbeat|
+        cxense|
         didomi-loader|
         fingerprintjs2|
         fingerprintjs3|
+        freewheel-admanager|
         gemius|
         google-analytics-ga|
         google-analytics|
         googletagmanager-gtm|
         google-ima3|
+        google-ima3-dai|
         googlesyndication-adsbygoogle|
         googletagservices-gpt|
+        jad|
+        kameleoon|
         matomo|
         metrika-yandex-tag|
         metrika-yandex-watch|
         naver-wcslog|
         noeval|
+        optimizely|
         pardot-1\.0|
+        piano-analytics|
         prebid-ads|
         prebid|
         prevent-bab|
@@ -79,7 +91,10 @@ adg_os_any:
         prevent-fab-3\.2\.0|
         prevent-popads-net|
         scorecardresearch-beacon|
+        sensors-analytics|
         set-popads-dummy|
+        vwo|
+        wurfl|
         click2load\.html|
       )?$
 
@@ -138,24 +153,36 @@ adg_ext_any:
         noopvast-4\.0|
         noopmp3-0\.1s|
         noopmp4-1s|
+        adobe-analytics|
+        adobe-tags|
+        adobe-target|
+        adobe-visitor|
         amazon-apstag|
         ati-smarttag|
+        chartbeat|
+        cxense|
         didomi-loader|
         fingerprintjs2|
         fingerprintjs3|
+        freewheel-admanager|
         gemius|
         google-analytics-ga|
         google-analytics|
         googletagmanager-gtm|
         google-ima3|
+        google-ima3-dai|
         googlesyndication-adsbygoogle|
         googletagservices-gpt|
+        jad|
+        kameleoon|
         matomo|
         metrika-yandex-tag|
         metrika-yandex-watch|
         naver-wcslog|
         noeval|
+        optimizely|
         pardot-1\.0|
+        piano-analytics|
         prebid-ads|
         prebid|
         prevent-bab|
@@ -163,7 +190,10 @@ adg_ext_any:
         prevent-fab-3\.2\.0|
         prevent-popads-net|
         scorecardresearch-beacon|
+        sensors-analytics|
         set-popads-dummy|
+        vwo|
+        wurfl|
         click2load\.html|
       )?$
 
@@ -221,6 +251,7 @@ ubo_ext_any:
         addthis_widget\.js|
         amazon_ads\.js|
         amazon_apstag\.js|
+        chartbeat\.js|
         monkeybroker\.js|
         doubleclick_instream_ad_status|
         google-analytics_ga\.js|
@@ -228,11 +259,15 @@ ubo_ext_any:
         google-analytics_inpage_linkid\.js|
         google-analytics_cx_api\.js|
         google-ima\.js|
+        google-ima-dai\.js|
         googletagservices_gpt\.js|
         googletagmanager_gtm\.js|
         googlesyndication_adsbygoogle\.js|
         scorecardresearch_beacon\.js|
+        sensors-analytics\.js|
+        optimizely\.js|
         outbrain-widget\.js|
+        piano-analytics\.js|
         hd-main\.js
       )
       (:[0-9]+)?$

@@ -4,6 +4,7 @@ adg_os_any|adg_ext_any:
   name: chartbeat
   aliases:
     - chartbeat.js
+    - ubo-chartbeat.js
   description: Mocks the Chartbeat analytics library.
 
 ubo_any:

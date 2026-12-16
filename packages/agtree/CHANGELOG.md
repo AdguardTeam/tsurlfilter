@@ -11,6 +11,17 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Added
 
+- The `freewheel-admanager` and `google-ima3-dai` redirects of `@adguard/scriptlets`
+  are now in the redirect compatibility table [#191].
+- The `google-ima3-dai`, `optimizely`, `piano-analytics` and `sensors-analytics`
+  redirects now convert to the uBO resources `google-ima-dai.js`, `optimizely.js`,
+  `piano-analytics.js` and `sensors-analytics.js`, and back [#191].
+- The `ubo-chartbeat.js`, `ubo-optimizely.js`, `ubo-piano-analytics.js` and
+  `ubo-sensors-analytics.js` aliases are now in the redirect compatibility table [#191].
+- `$redirect` and `$redirect-rule` modifier validation now accepts the primary
+  AdGuard names of these redirects and of the ones added in 5.0.1, and their uBO
+  resource names [#191].
+
 ### Changed
 
 ### Deprecated
@@ -20,6 +31,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 ### Fixed
 
 ### Security
+
+[#191]: https://github.com/AdguardTeam/tsurlfilter/issues/191
 
 ## [5.0.1] - 2026-12-11
 
