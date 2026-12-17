@@ -75,6 +75,7 @@ type RulesetKeyPrefix =
     | 'filterListVersion'
     | 'sourceMapsOmitted'
     | 'sourceMapsConverterVersion'
+    | 'sourceMapsChecksum'
     | 'sourceMapRaw'
     | 'rulesetHashMapRaw';
 
@@ -850,6 +851,8 @@ describe('TsWebExtension.loadStaticRulesets', () => {
             expect(await readIdb(RULESETS_STORE, rulesetKey('rulesetHashMapRaw'))).not.toBe('[]');
             expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsConverterVersion')))
                 .toBe(DNR_CONVERTER_VERSION);
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsChecksum')))
+                .toBe(await readIdb(RULESETS_STORE, rulesetKey('checksum')));
         });
 
         it('reads the cached tables instead of rebuilding after a restart', async () => {
@@ -896,6 +899,28 @@ describe('TsWebExtension.loadStaticRulesets', () => {
             expect(getContent).toHaveBeenCalled();
         });
 
+        it('rebuilds when the cached tables belong to another ruleset checksum', async () => {
+            const { filter, getContent } = await serveMapLessRuleset();
+            const first = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
+                .createRuleset(RULESET_ID, [filter]);
+            const [ruleId] = (await first.getDeclarativeRules()).map((rule) => rule.id);
+
+            await first.getSourceRuleIndexes(ruleId);
+            await writeIdb(RULESETS_STORE, rulesetKey('sourceMapsChecksum'), 'another-checksum');
+
+            getContent.mockClear();
+            filter.unloadContent();
+            useNewRulesetsPath();
+
+            const second = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
+                .createRuleset(RULESET_ID, [filter]);
+            await second.getSourceRuleIndexes(ruleId);
+
+            expect(getContent).toHaveBeenCalled();
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsChecksum')))
+                .toBe(await readIdb(RULESETS_STORE, rulesetKey('checksum')));
+        });
+
         it('drops the cached tables when the ruleset file changes', async () => {
             const { filter } = await serveMapLessRuleset();
             const ruleset = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
@@ -921,6 +946,9 @@ describe('TsWebExtension.loadStaticRulesets', () => {
 
             expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapRaw'))).toBeUndefined();
             expect(await readIdb(RULESETS_STORE, rulesetKey('rulesetHashMapRaw'))).toBeUndefined();
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsChecksum'))).toBeUndefined();
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsConverterVersion')))
+                .toBeUndefined();
         });
 
         it('returns the source text of an unsafe rule stored in the metadata', async () => {

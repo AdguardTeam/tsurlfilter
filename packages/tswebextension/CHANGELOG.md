@@ -29,8 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rule sets built without their source map and rules hash map are supported
   in MV3: the tables are rebuilt from the filter text when the filtering log,
   a user `$badfilter` rule or a limit report needs them, and cached in
-  IndexedDB until the rule set file or the converter changes. Older releases
-  load such rule sets but lose those three features for them.
+  IndexedDB until the rule set file or the converter changes.
 
 ### Changed
 

@@ -125,6 +125,12 @@ export class RulesetsLoaderApi {
     private static readonly KEY_PREFIX_SOURCE_MAPS_CONVERTER_VERSION = 'sourceMapsConverterVersion';
 
     /**
+     * Prefix for the key of the checksum of the rule set file the rebuilt
+     * source tables belong to.
+     */
+    private static readonly KEY_PREFIX_SOURCE_MAPS_CHECKSUM = 'sourceMapsChecksum';
+
+    /**
      * Prefix for the key of the rebuilt source map of a rule set that was
      * written without it.
      */
@@ -515,13 +521,20 @@ export class RulesetsLoaderApi {
                             rulesetId,
                         ),
                     ),
-                    // The cached tables and their converter version belong to
-                    // the previous content of the rule set file, so they are
-                    // dropped together with it; `saveSourceMapsToCache()`
-                    // writes the version of the tables that are rebuilt.
+                    // The cached tables, their converter version and the
+                    // checksum they belong to are all tied to the previous
+                    // content of the rule set file, so they are dropped
+                    // together with it; `saveSourceMapsToCache()` writes them
+                    // again for the rebuilt tables.
                     store.delete(
                         RulesetsLoaderApi.getKey(
                             RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_CONVERTER_VERSION,
+                            rulesetId,
+                        ),
+                    ),
+                    store.delete(
+                        RulesetsLoaderApi.getKey(
+                            RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_CHECKSUM,
                             rulesetId,
                         ),
                     ),
@@ -570,40 +583,61 @@ export class RulesetsLoaderApi {
      *
      * The rebuilt tables are cached in IDB and reused until the rule set file
      * or the converter changes, so a rule set is rebuilt at most once per file
-     * and converter version.
+     * and converter version. The cached tables are tagged with the checksum of
+     * the rule set file they were built from, so a rebuild that finishes after
+     * the file changed cannot be read as the tables of the new file.
      *
      * @param rulesetId Rule set id.
      * @param omitted Whether the rule set was written without the source
      * tables.
+     * @param checksum Checksum of the rule set file the tables belong to; when
+     * it is missing the cache is bypassed.
      *
      * @returns Options for {@link RulesetWithSourceMap.deserialize}.
      */
     private createSourceMapsOptions(
         rulesetId: string,
         omitted: boolean,
+        checksum: string | undefined,
     ): SourceMapsOptions {
-        return {
+        const options: SourceMapsOptions = {
             omitted,
             resourcesPath: this.resourcesPath,
-            loadFromCache: () => RulesetsLoaderApi.loadSourceMapsFromCache(rulesetId),
-            saveToCache: (sourceMaps) => RulesetsLoaderApi.saveSourceMapsToCache(rulesetId, sourceMaps),
         };
+
+        if (checksum === undefined) {
+            return options;
+        }
+
+        options.loadFromCache = (): Promise<SerializedSourceMaps | undefined> => (
+            RulesetsLoaderApi.loadSourceMapsFromCache(rulesetId, checksum)
+        );
+        options.saveToCache = (sourceMaps: SerializedSourceMaps): Promise<void> => (
+            RulesetsLoaderApi.saveSourceMapsToCache(rulesetId, sourceMaps, checksum)
+        );
+
+        return options;
     }
 
     /**
      * Returns the rebuilt source tables of a rule set from the IDB cache.
      *
      * @param rulesetId Rule set id.
+     * @param checksum Checksum of the rule set file the tables must belong to.
      *
      * @returns Cached tables, or `undefined` if they are missing or were
-     * rebuilt by another converter version.
+     * rebuilt by another converter version or from another rule set file.
      */
     private static async loadSourceMapsFromCache(
         rulesetId: string,
+        checksum: string,
     ): Promise<SerializedSourceMaps | undefined> {
-        const [converterVersion, sourceMapRaw, rulesetHashMapRaw] = await Promise.all([
+        const [converterVersion, cachedChecksum, sourceMapRaw, rulesetHashMapRaw] = await Promise.all([
             RulesetsLoaderApi.getValueFromIdb(
                 RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_CONVERTER_VERSION, rulesetId),
+            ),
+            RulesetsLoaderApi.getValueFromIdb(
+                RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_CHECKSUM, rulesetId),
             ),
             RulesetsLoaderApi.getValueFromIdb(
                 RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAP_RAW, rulesetId),
@@ -613,10 +647,12 @@ export class RulesetsLoaderApi {
             ),
         ]);
 
-        // The ids in the tables are produced by the converter, so the tables of
-        // another converter version may point to rules that do not exist.
+        // The ids and source indexes in the tables belong to the rules of the
+        // file they were built from, and another converter version can produce
+        // other ids, so both must match.
         if (
             converterVersion !== DNR_CONVERTER_VERSION
+            || cachedChecksum !== checksum
             || typeof sourceMapRaw !== 'string'
             || typeof rulesetHashMapRaw !== 'string'
         ) {
@@ -634,12 +670,14 @@ export class RulesetsLoaderApi {
      *
      * @param rulesetId Rule set id.
      * @param sourceMaps Rebuilt tables.
+     * @param checksum Checksum of the rule set file the tables belong to.
      *
      * @returns Promise resolved when the tables are stored.
      */
     private static async saveSourceMapsToCache(
         rulesetId: string,
         sourceMaps: SerializedSourceMaps,
+        checksum: string,
     ): Promise<void> {
         const db = await RulesetsLoaderApi.getOpenedDb(RulesetsLoaderApi.DB_STORE_NAME);
         const tx = db.transaction(RulesetsLoaderApi.DB_STORE_NAME, 'readwrite');
@@ -653,6 +691,10 @@ export class RulesetsLoaderApi {
             store.put(
                 sourceMaps.rulesetHashMapRaw,
                 RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_RULESET_HASH_MAP_RAW, rulesetId),
+            ),
+            store.put(
+                checksum,
+                RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_CHECKSUM, rulesetId),
             ),
             store.put(
                 DNR_CONVERTER_VERSION,
@@ -704,7 +746,8 @@ export class RulesetsLoaderApi {
             rawData,
             metadataRulesCount,
             sourceMapsOmitted,
-        ]: [string, number | undefined, boolean | undefined] = await Promise.all([
+            checksum,
+        ]: [string, number | undefined, boolean | undefined, string | undefined] = await Promise.all([
             RulesetsLoaderApi.getValueFromIdb(
                 RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_RULESET_METADATA, rulesetId),
             ),
@@ -713,6 +756,9 @@ export class RulesetsLoaderApi {
             ),
             RulesetsLoaderApi.getValueFromIdb(
                 RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_SOURCE_MAPS_OMITTED, rulesetId),
+            ),
+            RulesetsLoaderApi.getValueFromIdb(
+                RulesetsLoaderApi.getKey(RulesetsLoaderApi.KEY_PREFIX_CHECKSUM, rulesetId),
             ),
         ]);
 
@@ -730,7 +776,7 @@ export class RulesetsLoaderApi {
             loadLazyData,
             loadDeclarativeRules,
             filterList,
-            this.createSourceMapsOptions(rulesetId, sourceMapsOmitted === true),
+            this.createSourceMapsOptions(rulesetId, sourceMapsOmitted === true, checksum),
         );
 
         // The count is written together with the checksum, so a missing count
