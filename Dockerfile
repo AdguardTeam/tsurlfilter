@@ -13,7 +13,9 @@ ENV pnpm_config_store_dir=/pnpm-store
 # socket from a previous stage would cause Nx to hang for 120 s before failing.
 ENV NX_DAEMON=false
 # Treat in-image installs as CI: pnpm then defaults to --frozen-lockfile, so
-# smoke fixtures reuse the root lockfile instead of re-resolving on CI egress.
+# workspace smoke fixtures reuse the root lockfile instead of re-resolving on CI
+# egress. The agtree, dnr-converter, and dnr-rulesets smoke export installs pass
+# --lockfile=false and do not use the root lockfile.
 ENV CI=true
 
 # ============================================================================
