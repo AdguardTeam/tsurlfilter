@@ -8,6 +8,6 @@
     "test": "./test.sh"
   },
   "devDependencies": {
-    "tsx": "catalog:"
+    "tsx": "^4.19.3"
   }
 }
