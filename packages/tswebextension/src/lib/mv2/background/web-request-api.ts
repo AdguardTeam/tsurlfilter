@@ -777,7 +777,7 @@ export class WebRequestApi {
          * Trying to inject cosmetics for sub frames in Firefox as soon as possible
          * because webNavigation events (where we also inject cosmetics) can be fired too late. AG-40169.
          */
-        if (isFirefox || requestType === RequestType.SubDocument) {
+        if (isFirefox && requestType === RequestType.SubDocument) {
             WebRequestApi.injectCosmetic(details);
         }
 

@@ -24,4 +24,14 @@ export class FrameMV2 extends FrameCommon {
      * This data is saved in the frame because it is needed for injecting cosmetic rules into the frames.
      */
     public preparedCosmeticResult?: PreparedCosmeticResultMV2;
+
+    /**
+     * Whether CSS rules were already requested to be injected for this frame document.
+     */
+    public isCssInjected = false;
+
+    /**
+     * Whether JS rules were already requested to be injected for this frame document.
+     */
+    public isJsInjected = false;
 }
