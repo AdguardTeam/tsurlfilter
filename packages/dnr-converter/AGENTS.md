@@ -36,6 +36,7 @@ packages/dnr-converter/
 │   └── utils.ts                # CLI utilities (hashing, etc.)
 ├── src/
 │   ├── index.ts                # Public API entry point
+│   ├── node.ts                 # Node.js-only helpers (regexValidatorNode), @adguard/dnr-converter/node
 │   ├── version.ts              # Library version constant
 │   ├── constants.ts            # Shared constants
 │   ├── constants/             # Domain-specific constants (e.g. popular TLDs)

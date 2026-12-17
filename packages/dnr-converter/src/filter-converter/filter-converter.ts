@@ -136,6 +136,7 @@ import {
     type SimpleConverterOptions,
     type SourceMapConverterOptions,
 } from './filter-converter-options';
+import { scanAndConvertFilters } from './scan-and-convert';
 
 /**
  * Unified filter-to-rules converter. Converts adblock filter lists into
@@ -343,6 +344,9 @@ export class FilterConverter {
             scannedFilters,
             convertedRules,
             badFilterRules,
+            // The CSP pass converts only the lines selected for it, so its
+            // tables cannot be rebuilt from the whole filter text.
+            false,
         );
         result.errors = [...relevantFilters.errors, ...scanErrors, ...result.errors];
 
@@ -584,16 +588,22 @@ export class FilterConverter {
             ? FilterConverter.isCspRelatedText
             : undefined;
 
+        const optionsReplayable = FilterConverter.areConversionOptionsReplayable(options);
+
         if (options?.combine) {
             const {
                 errors: scanErrors,
-                filters: scannedFilters,
-            } = await RulesScanner.scanFilters(filters, {
-                filterFn: filterRule,
-                maxScannedRules: scannedLimit,
-                skipErrorLineSelector,
-            });
-            const convertedRules = await RulesConverter.convert(scannedFilters, options);
+                scannedFilters,
+                convertedRules,
+            } = await scanAndConvertFilters(
+                filters,
+                {
+                    filterFn: filterRule,
+                    maxScannedRules: scannedLimit,
+                    skipErrorLineSelector,
+                },
+                options,
+            );
             const badFilterRules = scannedFilters.flatMap(({ badFilterRules: rules }) => rules);
             const result = FilterConverter.collectConvertedResult(
                 FilterConverter.COMBINED_RULESET_ID,
@@ -601,6 +611,9 @@ export class FilterConverter {
                 scannedFilters,
                 convertedRules,
                 badFilterRules,
+                // A combined rule set of several filters is not a single
+                // filter text that a rebuild could reconvert.
+                optionsReplayable && filters.length === 1,
             );
             result.errors = scanErrors.concat(result.errors);
             return [result];
@@ -609,25 +622,48 @@ export class FilterConverter {
         const results = await Promise.all(filters.map(async (filter) => {
             const {
                 errors: scanErrors,
-                filters: [scannedFilter],
-            } = await RulesScanner.scanFilters([filter], {
-                filterFn: filterRule,
-                maxScannedRules: scannedLimit,
-                skipErrorLineSelector,
-            });
-            const convertedRules = await RulesConverter.convert([scannedFilter], options);
+                scannedFilters: [scannedFilter],
+                convertedRules,
+            } = await scanAndConvertFilters(
+                [filter],
+                {
+                    filterFn: filterRule,
+                    maxScannedRules: scannedLimit,
+                    skipErrorLineSelector,
+                },
+                options,
+            );
             const result = FilterConverter.collectConvertedResult(
                 FilterConverter.getRulesetId(scannedFilter.id),
                 [filter],
                 [scannedFilter],
                 convertedRules,
                 scannedFilter.badFilterRules,
+                optionsReplayable,
             );
             result.errors = scanErrors.concat(result.errors);
             return result;
         }));
 
         return results;
+    }
+
+    /**
+     * Tells whether a conversion with the provided options can be reproduced
+     * by an on-demand rebuild of the source tables, which reconverts the
+     * rule set's own filter text with only the options the reader provides
+     * (`resourcesPath`).
+     *
+     * @param options Options of the source-map conversion.
+     *
+     * @returns `true` if the conversion can be replayed.
+     */
+    private static areConversionOptionsReplayable(options: SourceMapConverterOptions): boolean {
+        return (options.badFilterRules?.length ?? 0) === 0
+            && !options.excludeCspRules
+            && options.maxNumberOfRules === undefined
+            && options.maxNumberOfUnsafeRules === undefined
+            && options.maxNumberOfRegexpRules === undefined;
     }
 
     /**
@@ -644,6 +680,8 @@ export class FilterConverter {
      * @param scannedFilters Already scanned filters.
      * @param convertedRules Converted rules.
      * @param badFilterRules List of rules with $badfilter modifier.
+     * @param sourceMapsRebuildable Whether the source tables can be rebuilt
+     * from the filter text, see {@link RulesetWithSourceMap}.
      *
      * @returns Item of {@link ConversionResult}.
      */
@@ -653,6 +691,7 @@ export class FilterConverter {
         scannedFilters: ScannedFilter[],
         convertedRules: ConvertedRules,
         badFilterRules: Rule[],
+        sourceMapsRebuildable: boolean,
     ): ConversionResult<IRulesetWithSourceMap> {
         const {
             sourceMapValues,
@@ -694,6 +733,9 @@ export class FilterConverter {
             badFilterRules,
             rulesHashMap,
             [],
+            0,
+            {},
+            sourceMapsRebuildable,
         );
 
         return {

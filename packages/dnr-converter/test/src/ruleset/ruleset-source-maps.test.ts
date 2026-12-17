@@ -192,6 +192,63 @@ describe('RulesetWithSourceMap without source tables', () => {
             expect(content.lazyMetadata.sourceMapRaw).not.toBe('');
         });
 
+        it('writes back the converter version of the file it was read from', async () => {
+            const ruleset = await convertRuleset();
+            const content = await writeWithoutSourceMaps(ruleset);
+            const restored = RulesetWithSourceMap.fromCompact(
+                RULESET_ID,
+                { ...content, converterVersion: 'previous-converter' },
+                [new Filter(FILTER_ID, RULES.join('\n'))],
+                { resourcesPath: RESOURCES_PATH },
+            );
+
+            const text = await restored.serializeCompact([], false);
+            const rewritten = parseCompactRuleset(RULESET_ID, JSON.parse(text));
+
+            expect(rewritten.converterVersion).toBe('previous-converter');
+        });
+
+        it('rejects omitting the tables when the conversion used external $badfilter rules', async () => {
+            const [dynamic] = await new FilterConverter().convert(
+                [new Filter(2, '||example.com^$badfilter')],
+                { withSourceMap: true, resourcesPath: RESOURCES_PATH },
+            );
+            const [result] = await new FilterConverter().convert(
+                [new Filter(FILTER_ID, '||example.com^\n||example.org^')],
+                {
+                    withSourceMap: true,
+                    resourcesPath: RESOURCES_PATH,
+                    badFilterRules: dynamic.ruleset.getBadFilterRules(),
+                },
+            );
+
+            await expect(
+                result.ruleset.serializeCompact([], false, { omitSourceMaps: true }),
+            ).rejects.toThrow(/cannot replay/);
+        });
+
+        it('rejects omitting the tables when the conversion used rule limits', async () => {
+            const [result] = await new FilterConverter().convert(
+                [new Filter(FILTER_ID, RULES.join('\n'))],
+                { withSourceMap: true, resourcesPath: RESOURCES_PATH, maxNumberOfRules: 1 },
+            );
+
+            await expect(
+                result.ruleset.serializeCompact([], false, { omitSourceMaps: true }),
+            ).rejects.toThrow(/cannot replay/);
+        });
+
+        it('rejects omitting the tables for the scoped CSP pass', async () => {
+            const cspResult = await new FilterConverter().convertCspRules(
+                [new Filter(FILTER_ID, RULES.join('\n'))],
+                RESOURCES_PATH,
+            );
+
+            await expect(
+                cspResult.ruleset.serializeCompact([], false, { omitSourceMaps: true }),
+            ).rejects.toThrow(/cannot replay/);
+        });
+
         it('never adds the tables back to a rule set written without them', async () => {
             const ruleset = await convertRuleset();
             const content = await writeWithoutSourceMaps(ruleset);
@@ -426,6 +483,21 @@ describe('RulesetWithSourceMap without source tables', () => {
             await restored.loadRulesHashMap();
 
             expect(getContent).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('filter text', () => {
+        it('keeps the content of the provider filters loaded', async () => {
+            const ruleset = await convertRuleset();
+            const content = await writeWithoutSourceMaps(ruleset);
+            const filter = new Filter(FILTER_ID, async () => RULES.join('\n'));
+            const unloadSpy = vi.spyOn(filter, 'unloadContent');
+            const restored = readWithoutSourceMaps(content, filter);
+
+            const texts = await restored.getFilterTexts();
+
+            expect(texts).toStrictEqual([RULES.join('\n')]);
+            expect(unloadSpy).not.toHaveBeenCalled();
         });
     });
 

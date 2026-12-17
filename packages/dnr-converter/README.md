@@ -316,7 +316,7 @@ const rulesToDisable = await converter.computeRulesToDisable(
 | `getRulesById(id)` | `Promise<SourceRuleAndFilterId[]>` | Source rules for a DNR rule |
 | `getSourceRuleIndexes(declarativeRuleId)` | `Promise<SourceRuleIdxAndFilterId[]>` | Filter id and source rule index of each source of a DNR rule |
 | `getBadFilterRules()` | `NetworkRule[]` | `$badfilter` rules in this set |
-| `getRulesHashMap()` | `IRulesHashMap` | Hash map for fast `$badfilter` matching (deprecated: use `loadRulesHashMap()`) |
+| `getRulesHashMap()` | `IRulesHashMap` | Hash map for fast `$badfilter` matching (deprecated: use `loadRulesHashMap()`; for a rule set read without the source tables it throws `UnavailableRulesetSourceError` until the tables are loaded) |
 | `loadRulesHashMap()` | `Promise<IRulesHashMap>` | Hash map, rebuilt from the filter text when the rule set was read without it |
 | `isSourceMapsOmitted()` | `boolean` | Whether the rule set was read without the source map and the hash map |
 | `getFilterTexts()` | `Promise<string[]>` | Raw text of the filters of the rule set |
