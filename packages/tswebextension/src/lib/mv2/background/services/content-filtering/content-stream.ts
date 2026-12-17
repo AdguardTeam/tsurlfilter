@@ -222,6 +222,17 @@ export class ContentStream {
     }
 
     /**
+     * Checks whether the response may be interpreted as HTML.
+     *
+     * @returns True for HTML documents or when no content type is known.
+     */
+    private mayHaveHtmlCharset(): boolean {
+        const { requestType, contentTypeHeader } = this.context;
+        const isDocument = requestType === RequestType.Document || requestType === RequestType.SubDocument;
+        return isDocument && (!contentTypeHeader || /^text\/html(?:\s*;|\s*$)/i.test(contentTypeHeader));
+    }
+
+    /**
      * Handler for response data.
      *
      * @param event Stream filter event.
@@ -250,15 +261,20 @@ export class ContentStream {
             try {
                 // A parsed HTTP charset takes precedence over in-document declarations.
                 let charset = parseCharsetFromHeader(this.context.contentTypeHeader);
-                /**
-                 * If this.charset is undefined and requestType is Document or Subdocument, we try to detect charset
-                 * from page <meta> tags.
-                 */
-                if (!charset && (this.context.requestType === RequestType.SubDocument
-                    || this.context.requestType === RequestType.Document)) {
-                    charset = ContentStream.parseHtmlCharset(data);
+                // Avoid buffering long-lived responses whose first chunk already
+                // declares an unsupported encoding. Supported declarations are
+                // still checked against the complete response on finish.
+                if (!charset && this.mayHaveHtmlCharset()) {
+                    const bytes = new Uint8Array(data);
+                    const hasBom = (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF)
+                        || (bytes[0] === 0xFF && bytes[1] === 0xFE)
+                        || (bytes[0] === 0xFE && bytes[1] === 0xFF);
+                    const detected = hasBom ? null : ContentStream.parseHtmlCharset(data);
+                    if (detected && !SUPPORTED_CHARSETS.includes(detected)) {
+                        this.flushRawAndDisconnect();
+                        return;
+                    }
                 }
-
                 /**
                  * If this.charset is undefined and requestType is Stylesheet, we try to detect charset from css
                  * directive.
@@ -311,8 +327,6 @@ export class ContentStream {
             return;
         }
 
-        this.content += this.decoder.decode(); // finish stream
-
         // For non-200 responses there is no point in applying content
         // filtering.  Flush the original raw bytes to avoid any risk of
         // the decode→re-encode round-trip altering the payload (the
@@ -322,20 +336,6 @@ export class ContentStream {
 
         if (statusCode !== 200) {
             this.flushRawAndDisconnect();
-            return;
-        }
-
-        // Presence of the replacement character indicates the original byte
-        // stream was likely invalid for the determined charset. In this case,
-        // we write the buffered raw chunks back unmodified to avoid corrupting
-        // the response.
-        if (this.content.includes(REPLACEMENT_CHAR)) {
-            logger.debug(`[tsweb.ContentStream.onResponseFinish]: writing raw chunks for request ${this.context.requestId}`);
-            for (const chunk of this.rawChunks) {
-                this.filter.write(chunk);
-            }
-            this.filter.close();
-            this.cleanup();
             return;
         }
 
@@ -356,6 +356,55 @@ export class ContentStream {
         const utf8Bom = byteCount >= 3 && firstBytes[0] === 0xEF && firstBytes[1] === 0xBB && firstBytes[2] === 0xBF;
         const utf16Bom = byteCount >= 2 && ((firstBytes[0] === 0xFF && firstBytes[1] === 0xFE)
             || (firstBytes[0] === 0xFE && firstBytes[1] === 0xFF));
+        // A headerless HTML charset may be split across data events. Recheck
+        // the buffered response before committing the UTF-8 fallback.
+        if (!utf8Bom && !utf16Bom && !parseCharsetFromHeader(this.context.contentTypeHeader)
+            && this.mayHaveHtmlCharset()) {
+            const prefix = new Uint8Array(this.totalRawSize);
+            let offset = 0;
+            for (const chunk of this.rawChunks) {
+                const bytes = new Uint8Array(chunk);
+                const count = Math.min(bytes.length, prefix.length - offset);
+                prefix.set(bytes.subarray(0, count), offset);
+                offset += count;
+                if (offset === prefix.length) {
+                    break;
+                }
+            }
+            const charset = ContentStream.parseHtmlCharset(prefix);
+            if (charset && charset !== this.charset) {
+                if (!SUPPORTED_CHARSETS.includes(charset)) {
+                    this.flushRawAndDisconnect();
+                    return;
+                }
+                try {
+                    this.charset = charset;
+                    this.initEncoders();
+                    this.content = '';
+                    for (const chunk of this.rawChunks) {
+                        this.content += this.decoder!.decode(chunk, { stream: true });
+                    }
+                } catch (error) {
+                    logger.warn('[tsweb.ContentStream.onResponseFinish]: Error decoding buffered content with detected charset. Disconnecting.', error);
+                    this.flushRawAndDisconnect();
+                    return;
+                }
+            }
+        }
+
+        this.content += this.decoder!.decode(); // finish stream
+
+        // A replacement character signals invalid data for the chosen charset.
+        if (this.content.includes(REPLACEMENT_CHAR)) {
+            logger.debug(`[tsweb.ContentStream.onResponseFinish]: writing raw chunks for request ${this.context.requestId}`);
+            for (const chunk of this.rawChunks) {
+                this.filter.write(chunk);
+            }
+            this.filter.close();
+            this.cleanup();
+            return;
+        }
+
         if (utf16Bom || (utf8Bom && this.charset !== DEFAULT_CHARSET)) {
             logger.warn(`[tsweb.ContentStream.onResponseFinish]: skipping request ${this.context.requestId} due to a conflicting byte order mark`);
             this.flushRawAndDisconnect();
@@ -459,14 +508,16 @@ export class ContentStream {
 
     /**
      * Parses charset from html.
+     * Single-byte decoding preserves byte offsets for the 1024-byte meta charset
+     * limit; page content is decoded separately.
      *
      * @param data Data to parse.
      *
      * @returns Parsed charset or null.
      */
     private static parseHtmlCharset(data: BufferSource): string | null {
-        const decoded = new TextDecoder('utf-8').decode(data).toLowerCase();
-        return parseCharsetFromHtml(decoded);
+        const decoded = new TextDecoder('iso-8859-1').decode(data);
+        return parseCharsetFromHtml(decoded, 1024);
     }
 
     /**

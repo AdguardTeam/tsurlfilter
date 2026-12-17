@@ -60,6 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - In MV2, HTML filtering preserves character references on legacy-charset pages,
   including inside `noscript`.
+- In MV2, HTML filtering respects supported page charset declarations even when
+  the declaration contains other attributes or spans multiple response chunks.
 - In MV2, HTML filtering preserves carriage returns from character references
   in UTF-8 page text and attributes.
 - `$removeparam` rules with an upper-case hostname, such as

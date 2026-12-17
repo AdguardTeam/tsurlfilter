@@ -116,6 +116,327 @@ describe('Content stream', () => {
         expect(new TextDecoder('utf-8').decode(bytes)).not.toContain('Привет');
     });
 
+    it.each([
+        ['attributes before charset', '<meta id="encoding" charset="windows-1251">', false],
+        ['split charset declaration', '<meta charset="windows-1251">', true],
+    ])('preserves legacy references with %s', (_label, meta, split) => {
+        const html = `<!doctype html><html><head><!-- Привет -->${meta}<script>ad</script></head>`
+            + '<body><p title="&#x2764;">&#x2764; Привет</p></body></html>';
+        const requestContext = { ...context, contentTypeHeader: 'text/html' };
+        const filter = new ContentStringFilter(
+            requestContext,
+            [createCosmeticRule('$$script', 1)],
+            null,
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const { mockFilter } = createStreamInstance(requestContext, filter);
+        const input = textEncoderWin1251.encode(html);
+
+        if (split) {
+            const offset = textEncoderWin1251.encode(html.slice(0, html.indexOf('windows-1251') + 3)).length;
+            mockFilter.ondata({ data: input.slice(0, offset) });
+            mockFilter.ondata({ data: input.slice(offset) });
+            mockFilter.onstop();
+        } else {
+            mockFilter.send(input);
+        }
+
+        const result = textDecoderWin1251.decode(mockFilter.receive());
+        const doc = new DOMParser().parseFromString(result, 'text/html');
+        expect(doc.querySelector('script')).toBeNull();
+        expect(doc.querySelector('p')?.title).toBe('❤');
+        expect(doc.querySelector('p')?.textContent).toBe('❤ Привет');
+    });
+
+    it('detects a legacy charset declared later in the head', () => {
+        const html = `<!doctype html><html><head><!--${'x'.repeat(1200)}-->`
+            + '<meta charset="windows-1251"><script>ad</script></head>'
+            + '<body><p title="&#x2764;">&#x2764;</p></body></html>';
+        const requestContext = { ...context, contentTypeHeader: 'text/html' };
+        const filter = new ContentStringFilter(
+            requestContext,
+            [createCosmeticRule('$$script', 1)],
+            null,
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const { mockFilter } = createStreamInstance(requestContext, filter);
+        mockFilter.send(textEncoderWin1251.encode(html));
+        const doc = new DOMParser().parseFromString(textDecoderWin1251.decode(mockFilter.receive()), 'text/html');
+        expect(doc.querySelector('script')).toBeNull();
+        expect(doc.querySelector('p')?.title).toBe('❤');
+        expect(doc.querySelector('p')?.textContent).toBe('❤');
+    });
+
+    it.each([
+        ['ASCII single chunk', 'none', false, ''],
+        ['Cyrillic single chunk', 'none', true, ''],
+        ['split template tag', 'template', true, ''],
+        ['split encoding label', 'charset', true, ''],
+        ['conflicting later meta', 'charset', true, '<meta charset="utf-8">'],
+    ])('preserves references for a template charset (%s)', (_label, split, cyrillic, followingMeta) => {
+        const comment = cyrillic ? '<!-- Привет -->' : '';
+        const suffix = cyrillic ? ' Привет' : '';
+        const head = `<!doctype html><html><head>${comment}<template><meta charset="windows-1251"></template>`;
+        const html = `${head}${followingMeta}<script>ad</script></head>`
+            + `<body><p title="&#x2764;">&#x2764;${suffix}</p></body></html>`;
+        const requestContext = { ...context, contentTypeHeader: 'text/html' };
+        const filter = new ContentStringFilter(
+            requestContext,
+            [createCosmeticRule('$$script', 1)],
+            null,
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const { mockFilter } = createStreamInstance(requestContext, filter);
+        const input = textEncoderWin1251.encode(html);
+        if (split === 'none') {
+            mockFilter.send(input);
+        } else {
+            const marker = split === 'template' ? '<template>' : 'windows-1251';
+            const offset = textEncoderWin1251.encode(html.slice(0, html.indexOf(marker) + 4)).length;
+            mockFilter.ondata({ data: input.slice(0, offset).buffer });
+            mockFilter.ondata({ data: input.slice(offset).buffer });
+            mockFilter.onstop();
+        }
+
+        const result = textDecoderWin1251.decode(mockFilter.receive());
+        const doc = new DOMParser().parseFromString(result, 'text/html');
+        expect(doc.querySelector('script')).toBeNull();
+        expect(doc.querySelector('p')?.title).toBe('❤');
+        expect(doc.querySelector('p')?.textContent).toBe(`❤${suffix}`);
+    });
+
+    it('keeps an earlier UTF-8 template charset over a later legacy declaration', () => {
+        const html = '<html><head><template><meta charset="utf-8"></template>'
+            + '<meta charset="windows-1251"></head><body>Привет</body></html>';
+        const applyRules = vi.fn((value: string, canEncode?: (value: string) => boolean) => {
+            expect(value).toBe(html);
+            expect(canEncode).toBeUndefined();
+            return `${value} `;
+        });
+        const { mockFilter } = createStreamInstance({ ...context, contentTypeHeader: 'text/html' }, { applyRules });
+        const input = textEncoderUtf8.encode(html);
+        const offset = html.indexOf('utf-8') + 2;
+        mockFilter.ondata({ data: input.slice(0, offset).buffer });
+        mockFilter.ondata({ data: input.slice(offset).buffer });
+        mockFilter.onstop();
+        expect(applyRules).toHaveBeenCalledOnce();
+        expect(textDecoderUtf8.decode(mockFilter.receive())).toBe(`${html} `);
+    });
+
+    it.each([false, true])('detects late head meta after double-escaped script (split: %s)', (split) => {
+        const prefix = '<head><script><!--<script></script><template></template></script>';
+        const html = `${prefix}${' '.repeat(1100 - prefix.length)}<meta charset="windows-1251"><p>Привет</p>`;
+        const applyRules = vi.fn((value: string, canEncode?: (value: string) => boolean) => {
+            expect(value).toBe(html);
+            expect(canEncode).toEqual(expect.any(Function));
+            return `${value} `;
+        });
+        const { mockFilter } = createStreamInstance({ ...context, contentTypeHeader: 'text/html' }, { applyRules });
+        const input = textEncoderWin1251.encode(html);
+        if (split) {
+            const offset = prefix.indexOf('</script>') + 4;
+            mockFilter.ondata({ data: input.slice(0, offset).buffer });
+            mockFilter.ondata({ data: input.slice(offset).buffer });
+            mockFilter.onstop();
+        } else {
+            mockFilter.send(input);
+        }
+        expect(applyRules).toHaveBeenCalledOnce();
+        expect(textDecoderWin1251.decode(mockFilter.receive())).toBe(`${html} `);
+    });
+
+    it.each([
+        ['windows-1251', false],
+        ['windows-1251', true],
+        ['koi8-r', false],
+        ['koi8-r', true],
+    ])('filters UTF-8 with a false %s meta in an end tag (split: %s)', (charset, split) => {
+        const html = `<html><body><div></div data-x="><meta charset=${charset}>">`
+            + '<p>Привет 🔥</p><div class="ad">ad</div></body></html>';
+        const originalDoc = new DOMParser().parseFromString(html, 'text/html');
+        expect(originalDoc.querySelector('meta')).toBeNull();
+        const requestContext = { ...context, contentTypeHeader: 'text/html' };
+        const filter = new ContentStringFilter(
+            requestContext,
+            [createCosmeticRule('$$.ad', 1)],
+            null,
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const applyRules = vi.spyOn(filter, 'applyRules');
+        const { mockFilter } = createStreamInstance(requestContext, filter);
+        const input = textEncoderUtf8.encode(html);
+        if (split) {
+            const offset = html.indexOf('<meta') + 5;
+            mockFilter.ondata({ data: input.slice(0, offset).buffer });
+            mockFilter.ondata({ data: input.slice(offset).buffer });
+            mockFilter.onstop();
+        } else {
+            mockFilter.send(input);
+        }
+
+        expect(applyRules).toHaveBeenCalledOnce();
+        expect(applyRules).toHaveBeenCalledWith(html, undefined);
+        const result = textDecoderUtf8.decode(mockFilter.receive());
+        const doc = new DOMParser().parseFromString(result, 'text/html');
+        expect(doc.querySelector('.ad')).toBeNull();
+        expect(doc.querySelector('meta')).toBeNull();
+        expect(doc.querySelector('p')?.textContent).toBe('Привет 🔥');
+    });
+
+    it.each([false, true])('filters using a late head charset after a style end tag (split: %s)', (split) => {
+        const prefix = '<html><head><style>x{}</style data=">">';
+        const html = `${prefix}${' '.repeat(1100 - prefix.length)}<meta charset=windows-1251>`
+            + '</head><body><p>Привет</p><div class="ad">ad</div></body></html>';
+        const originalDoc = new DOMParser().parseFromString(html, 'text/html');
+        expect(originalDoc.head.querySelector('meta')?.getAttribute('charset')).toBe(WIN_1251);
+        const requestContext = { ...context, contentTypeHeader: 'text/html' };
+        const filter = new ContentStringFilter(
+            requestContext,
+            [createCosmeticRule('$$.ad', 1)],
+            null,
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const { mockFilter } = createStreamInstance(requestContext, filter);
+        const input = textEncoderWin1251.encode(html);
+        if (split) {
+            const offset = prefix.indexOf('data=') + 7;
+            mockFilter.ondata({ data: input.slice(0, offset).buffer });
+            mockFilter.ondata({ data: input.slice(offset).buffer });
+            mockFilter.onstop();
+        } else {
+            mockFilter.send(input);
+        }
+
+        const doc = new DOMParser().parseFromString(textDecoderWin1251.decode(mockFilter.receive()), 'text/html');
+        expect(doc.querySelector('.ad')).toBeNull();
+        expect(doc.querySelector('p')?.textContent).toBe('Привет');
+    });
+
+    it.each([
+        ['head', '<html><head><!-- Привет -->', 1024, true],
+        ['body', '<html><body><!-- Привет -->', 1023, true],
+        ['body', '<html><body><!-- Привет -->', 1024, false],
+        ['inside template', '<html><head><!-- Привет --><template>', 1023, true],
+        ['inside template', '<html><head><!-- Привет --><template>', 1024, false],
+        ['after template', '<html><head><!-- Привет --><template></template>', 1023, true],
+        ['after template', '<html><head><!-- Привет --><template></template>', 1024, false],
+        ['after template', '<html><head><!-- Привет --><template></template>', 1100, false],
+    ])('uses the byte offset for meta %s after %s at %i', (_label, prefix, offset, legacy) => {
+        const prefixLength = textEncoderUtf8.encode(prefix).length;
+        const html = `${prefix}${' '.repeat(offset - prefixLength)}<meta charset="windows-1251">`;
+        const input = textEncoderUtf8.encode(html);
+        expect(textEncoderUtf8.encode(html.slice(0, html.indexOf('<meta'))).length).toBe(offset);
+        for (const split of [false, true]) {
+            const applyRules = vi.fn((value: string, canEncode?: (value: string) => boolean) => {
+                expect(typeof canEncode === 'function').toBe(legacy);
+                return value;
+            });
+            const { mockFilter } = createStreamInstance({ ...context, contentTypeHeader: 'text/html' }, { applyRules });
+            if (split) {
+                mockFilter.ondata({ data: input.slice(0, offset + 10).buffer });
+                mockFilter.ondata({ data: input.slice(offset + 10).buffer });
+                mockFilter.onstop();
+            } else {
+                mockFilter.send(input);
+            }
+            expect(applyRules).toHaveBeenCalledOnce();
+        }
+    });
+
+    it.each([
+        ['text/plain', RequestType.Document],
+        ['application/json', RequestType.Document],
+        ['application/xml', RequestType.Document],
+        ['application/xhtml+xml', RequestType.SubDocument],
+        ['text/css', RequestType.Document],
+    ])('does not treat meta-like text in %s as an HTML charset declaration', (contentTypeHeader, requestType) => {
+        const data = '<meta id="x" charset="windows-1251"> Привет foo';
+        const requestContext = { ...context, contentTypeHeader, requestType };
+        const filter = new ContentStringFilter(
+            requestContext,
+            null,
+            [createNetworkRule('||example.org^$replace=/foo/Пока/', 1)],
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const { mockFilter } = createStreamInstance(requestContext, filter);
+
+        mockFilter.send(textEncoderUtf8.encode(data));
+
+        expect(textDecoderUtf8.decode(mockFilter.receive())).toBe(data.replace('foo', 'Пока'));
+    });
+
+    it.each(['p', 'h1', 'main'])('does not use a late meta declaration after <%s>', (tag) => {
+        const html = `<html><head><${tag}>${'x'.repeat(1100)}</${tag}><meta charset="windows-1251">`
+            + '<script>ad</script><p>ASCII</p></body></html>';
+        const requestContext = { ...context, contentTypeHeader: 'text/html' };
+        const applyRules = vi.fn((value: string, canEncode?: (value: string) => boolean) => {
+            expect(canEncode).toBeUndefined();
+            return value;
+        });
+        const { mockFilter } = createStreamInstance(requestContext, { applyRules });
+        mockFilter.send(textEncoderUtf8.encode(html));
+        expect(applyRules).toHaveBeenCalledOnce();
+    });
+
+    it('detects a body meta that starts before the byte limit', () => {
+        const before = '<html><body><p>test</p>';
+        const meta = '<meta charset="windows-1251">';
+        const html = `${before}${' '.repeat(1023 - before.length)}${meta}`
+            + '<script>ad</script><p title="&#x2764;">&#x2764;</p></body></html>';
+        const requestContext = { ...context, contentTypeHeader: 'text/html' };
+        const filter = new ContentStringFilter(
+            requestContext,
+            [createCosmeticRule('$$script', 1)],
+            null,
+            defaultFilteringLog,
+            mockEngineApi,
+        );
+        const { mockFilter } = createStreamInstance(requestContext, filter);
+        mockFilter.send(textEncoderWin1251.encode(html));
+        const doc = new DOMParser().parseFromString(textDecoderWin1251.decode(mockFilter.receive()), 'text/html');
+        expect(doc.querySelector('script')).toBeNull();
+        expect(doc.querySelector('p[title]')?.getAttribute('title')).toBe('❤');
+        expect(doc.querySelector('p[title]')?.textContent).toBe('❤');
+    });
+
+    it('does not use a late meta after text closes the head', () => {
+        const html = `${'Я'.repeat(400)}${' '.repeat(230)}<meta charset="windows-1251">`;
+        const applyRules = vi.fn((value: string, canEncode?: (value: string) => boolean) => {
+            expect(canEncode).toBeUndefined();
+            return value;
+        });
+        const { mockFilter } = createStreamInstance({ ...context, contentTypeHeader: 'text/html' }, { applyRules });
+        mockFilter.send(textEncoderUtf8.encode(html));
+        expect(applyRules).toHaveBeenCalledOnce();
+    });
+
+    it('passes unsupported encodings through without waiting for the stream to end', () => {
+        const { mockFilter } = createStreamInstance({ ...context, contentTypeHeader: 'text/html' });
+        const disconnect = vi.spyOn(mockFilter, 'disconnect');
+        const write = vi.spyOn(mockFilter, 'write');
+        const chunk = textEncoderUtf8.encode('<html><head><meta charset="koi8-r">');
+
+        mockFilter.ondata({ data: chunk });
+
+        expect(write).toHaveBeenCalledWith(chunk);
+        expect(disconnect).toHaveBeenCalledOnce();
+    });
+
+    it('does not treat an unfinished encoding label as a complete declaration', () => {
+        const { mockFilter } = createStreamInstance({ ...context, contentTypeHeader: 'text/html' });
+        const disconnect = vi.spyOn(mockFilter, 'disconnect');
+
+        mockFilter.ondata({ data: textEncoderUtf8.encode('<meta charset=koi8-r') });
+
+        expect(disconnect).not.toHaveBeenCalled();
+    });
+
     it('preserves carriage returns in UTF-8 HTML text and attributes', () => {
         const html = '<!doctype html><title>a&#13;b</title><div class="ad">ad</div>'
             + '<p title="a&#13;b">a&#13;b 🔥</p><textarea>a&#13;b</textarea>'
