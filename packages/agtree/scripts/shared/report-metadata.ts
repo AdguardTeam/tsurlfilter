@@ -115,7 +115,7 @@ export interface LoadMetadata {
 }
 
 /**
- * Metadata shared by differential and performance reports.
+ * Metadata recorded in generated reports.
  */
 export interface ReportMetadata {
     /**
@@ -328,10 +328,17 @@ export class ReportMetadata {
     public static redact<T>(value: T): T {
         const secrets = new Set<string>();
         const collect = (item: unknown, key = ''): void => {
+            if (/corelibs/i.test(key)) {
+                ReportMetadata.collectStrings(item, secrets);
+                return;
+            }
             if (Array.isArray(item)) {
-                for (let index = 0; index < item.length; index += 1) {
-                    const argument = item[index];
-                    if (typeof argument === 'string' && /corelibs/i.test(argument)) {
+                if (ReportMetadata.isCommandLineKey(key)) {
+                    for (let index = 0; index < item.length; index += 1) {
+                        const argument = item[index];
+                        if (typeof argument !== 'string' || !/corelibs/i.test(argument)) {
+                            continue;
+                        }
                         const assignment = /^([^=]+)=(.*)$/.exec(argument);
                         if (assignment) {
                             const [, option, assignedValue] = assignment;
@@ -342,17 +349,15 @@ export class ReportMetadata {
                             }
                         } else if (!ReportMetadata.isBooleanCoreLibsOption(argument)) {
                             const next = item[index + 1];
-                            if (typeof next === 'string' && !next.startsWith('--')) {
+                            if (typeof next === 'string') {
                                 secrets.add(next);
                             }
                         }
                     }
+                }
+                for (const argument of item) {
                     collect(argument);
                 }
-                return;
-            }
-            if (/corelibs/i.test(key)) {
-                ReportMetadata.collectStrings(item, secrets);
                 return;
             }
             if (item && typeof item === 'object') {
@@ -368,14 +373,11 @@ export class ReportMetadata {
             if (typeof item === 'boolean') {
                 return item;
             }
-            if (typeof item === 'string') {
-                if (/corelibs/i.test(key)) {
-                    return '[redacted]';
-                }
-                return orderedSecrets.reduce((text, secret) => text.replaceAll(secret, '[redacted]'), item);
-            }
-            if (/corelibs/i.test(key) && (item === null || typeof item === 'number')) {
+            if (/corelibs/i.test(key)) {
                 return '[redacted]';
+            }
+            if (typeof item === 'string') {
+                return orderedSecrets.reduce((text, secret) => text.replaceAll(secret, '[redacted]'), item);
             }
             if (Array.isArray(item)) {
                 return item.map((child) => redactValue(child));
@@ -464,6 +466,17 @@ export class ReportMetadata {
      */
     private static isBooleanCoreLibsOption(option: string): boolean {
         return /(?:enabled|disabled)$/i.test(option) || /^--no[-_]/i.test(option);
+    }
+
+    /**
+     * Tests whether a field contains command-line arguments.
+     *
+     * @param key Field name.
+     *
+     * @returns True for commandLine and argv-like arrays.
+     */
+    private static isCommandLineKey(key: string): boolean {
+        return /(?:commandline|argv)$/i.test(key);
     }
 
     /**

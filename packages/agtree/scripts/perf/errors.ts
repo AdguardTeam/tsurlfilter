@@ -1,18 +1,11 @@
-import { PerformanceCommandStatus } from './status';
-
 /**
- * Error for a revision whose build is not available.
+ * Error for an unavailable performance artifact, dataset, or capability.
  */
 export class PerformanceUnavailableError extends Error {
     /**
-     * Public command status.
-     */
-    public readonly status = PerformanceCommandStatus.Unavailable;
-
-    /**
-     * Creates an unavailable-revision error.
+     * Creates an unavailable-resource error.
      *
-     * @param message Clear unavailable-revision description.
+     * @param message Clear unavailable-resource description.
      */
     constructor(message: string) {
         super(message);

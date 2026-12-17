@@ -7,6 +7,7 @@ import { RuntimeKind } from '../shared/runtime-kind';
 
 import { InputPreparation, PerformanceStatistic, ProcessModel } from './method';
 import {
+    type AbsoluteSummary,
     MINIMUM_CLAIM_PROCESSES,
     MINIMUM_CLAIM_ROUNDS,
     PerformanceStatistics,
@@ -25,6 +26,11 @@ export {
  * Supported performance result schema.
  */
 export const PERFORMANCE_RESULT_SCHEMA = 'agtree-performance/1';
+
+/**
+ * Supported performance comparison schema.
+ */
+export const PERFORMANCE_COMPARISON_SCHEMA = 'agtree-performance-comparison/1';
 
 /**
  * Measurement state for one result cell.
@@ -123,6 +129,13 @@ const cellSchema = z.object({
 }).strict().superRefine((cell, context) => {
     if (cell.linesUsed > cell.linesTotal) {
         context.addIssue({ code: 'custom', message: 'linesUsed cannot exceed linesTotal' });
+    }
+    const summary = PerformanceStatistics.absolute(cell.nsPerLine.procMin);
+    if (cell.nsPerLine.min !== summary.min || cell.nsPerLine.median !== summary.median) {
+        context.addIssue({
+            code: 'custom',
+            message: 'nsPerLine min and median must match procMin',
+        });
     }
 });
 
@@ -265,7 +278,7 @@ export interface PerformanceComparison {
     /**
      * Comparison schema identifier.
      */
-    schema: 'agtree-performance-comparison/1';
+    schema: typeof PERFORMANCE_COMPARISON_SCHEMA;
 
     /**
      * Source metadata and exact comparison command.
@@ -346,6 +359,27 @@ export class PerformanceReport {
                 }
             }
         }
+        const headCellsByKey = new Map(
+            head.cells.map((cell) => [PerformanceReport.cellKey(cell), cell]),
+        );
+        for (const referenceCell of reference.cells) {
+            const referenceKey = PerformanceReport.cellKey(referenceCell);
+            const headCell = headCellsByKey.get(referenceKey);
+            if (headCell) {
+                if (referenceCell.linesTotal !== headCell.linesTotal
+                    || referenceCell.linesUsed !== headCell.linesUsed) {
+                    throw new Error(`Performance comparison refused: line counts differ for ${referenceKey}`);
+                }
+                continue;
+            }
+            const supportedBase = head.cells.some((cell) => cell.ratioTo?.impl === referenceCell.impl
+                && cell.family === referenceCell.family
+                && cell.list === referenceCell.list
+                && cell.workload === referenceCell.workload);
+            if (!supportedBase) {
+                throw new Error(`Performance comparison refused: missing cell ${referenceKey}`);
+            }
+        }
         const rows: PerformanceComparisonRow[] = [];
         for (const headCell of head.cells) {
             const key = PerformanceReport.cellKey(headCell);
@@ -359,6 +393,10 @@ export class PerformanceReport {
             const referenceBase = headCell.ratioTo
                 ? PerformanceReport.findImplementationCell(reference.cells, headCell, headCell.ratioTo.impl)
                 : undefined;
+            if ([headCell, referenceCell, recordedBase, referenceBase]
+                .some((cell) => cell?.status === PerformanceCellStatus.Unavailable)) {
+                throw new Error(`Performance comparison refused: unavailable cell ${key}`);
+            }
             const pairedRatios = PerformanceReport.getVerifiedPairedRatios(
                 reference,
                 head,
@@ -394,6 +432,10 @@ export class PerformanceReport {
                 reported = decision.reported;
                 flagged = decision.flagged;
             } else {
+                if (evidenceCell.linesTotal !== headCell.linesTotal
+                    || evidenceCell.linesUsed !== headCell.linesUsed) {
+                    throw new Error(`Performance comparison refused: line counts differ for ${key}`);
+                }
                 const absoluteRatio = PerformanceReport.calculateRatio(
                     headCell.nsPerLine.median,
                     evidenceCell.nsPerLine.median,
@@ -434,7 +476,7 @@ export class PerformanceReport {
             commandLine: options.commandLine ?? [],
             recordedAt: (options.now?.() ?? new Date()).toISOString(),
         });
-        return { schema: 'agtree-performance-comparison/1', meta, rows };
+        return { schema: PERFORMANCE_COMPARISON_SCHEMA, meta, rows };
     }
 
     /**
@@ -600,6 +642,14 @@ export class PerformanceReport {
         if (headCell.impl === recordedBase.impl || referenceBase.impl !== recordedBase.impl) {
             return undefined;
         }
+        if (recordedBase.status !== referenceBase.status) {
+            return undefined;
+        }
+        if (!PerformanceReport.hasConsistentAbsoluteSummary(headCell.nsPerLine)
+            || !PerformanceReport.hasConsistentAbsoluteSummary(recordedBase.nsPerLine)
+            || !PerformanceReport.hasConsistentAbsoluteSummary(referenceBase.nsPerLine)) {
+            return undefined;
+        }
         if (reference.meta.measurementId === undefined
             || reference.meta.measurementId !== head.meta.measurementId
             || reference.meta.distSha256 !== head.meta.distSha256
@@ -630,6 +680,18 @@ export class PerformanceReport {
             }
         }
         return ratios;
+    }
+
+    /**
+     * Tests whether an absolute summary matches its process samples.
+     *
+     * @param summary Absolute cost summary.
+     *
+     * @returns Whether min and median are derived from procMin.
+     */
+    private static hasConsistentAbsoluteSummary(summary: AbsoluteSummary): boolean {
+        const expected = PerformanceStatistics.absolute(summary.procMin);
+        return summary.min === expected.min && summary.median === expected.median;
     }
 
     /**

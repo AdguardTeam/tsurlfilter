@@ -222,8 +222,14 @@ export class ChunkMeasurement {
                     const from = chunk * item.chunkSize;
                     const to = Math.min(size, from + item.chunkSize);
                     const started = now();
-                    item.sink += item.implementation.run(from, to);
-                    durations.push(Number(now() - started));
+                    let repeats = 0;
+                    let elapsedNs = 0;
+                    do {
+                        item.sink += item.implementation.run(from, to);
+                        repeats += 1;
+                        elapsedNs = Number(now() - started);
+                    } while (elapsedNs < chunkTargetNs);
+                    durations.push(elapsedNs / repeats);
                 }
                 item.samples.push(durations);
             }

@@ -1,6 +1,6 @@
 import { type Bench, type BenchRegistration, type BenchRunOptions } from 'vitest';
 
-import { ChunkMeasurement } from './measurement';
+import { ChunkMeasurement, DEFAULT_ROUNDS, NODE_CHUNK_TARGET_NS } from './measurement';
 
 /**
  * One ranged Vitest benchmark variant.
@@ -56,7 +56,7 @@ export class InterleavedBenchmark {
         options: InterleaveOptions = {},
     ): Promise<unknown> {
         const now = options.now ?? ((): number => performance.now());
-        const rounds = options.rounds ?? 25;
+        const rounds = options.rounds ?? DEFAULT_ROUNDS;
         const measurements = ChunkMeasurement.measure(Object.entries(variants).map(([name, variant]) => ({
             name,
             size: variant.size,
@@ -64,11 +64,21 @@ export class InterleavedBenchmark {
         })), {
             rounds,
             now: () => BigInt(Math.round(now() * 1e6)),
-            chunkTargetNs: (options.chunkTargetMs ?? 0.4) * 1e6,
+            chunkTargetNs: options.chunkTargetMs === undefined
+                ? NODE_CHUNK_TARGET_NS
+                : options.chunkTargetMs * 1e6,
         });
         const zeroSink = measurements.find((measurement) => measurement.sink === 0);
         if (zeroSink) {
             throw new Error(`Interleaved benchmark variant ${zeroSink.name} produced no observable results`);
+        }
+        const nonPositive = measurements.find(
+            (measurement) => !Number.isFinite(measurement.compositeNs) || measurement.compositeNs <= 0,
+        );
+        if (nonPositive) {
+            throw new Error(
+                `Interleaved benchmark variant ${nonPositive.name} produced a non-positive composite duration`,
+            );
         }
         const registrations = measurements.map((measurement) => bench(
             measurement.name,

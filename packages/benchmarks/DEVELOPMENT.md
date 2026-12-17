@@ -151,6 +151,38 @@ performance history; committing a condensed baseline or a reference JSON for
 significant runs is a planned follow-up so future numbers have something to
 compare against.
 
+### Compare AGTree Artifacts and Reports
+
+Run the AGTree A/B command from `packages/agtree`:
+
+```bash
+pnpm perf:ab --base 5.0.1 --head dist/index.js \
+  --families comment,net.plain --lists ag-base
+```
+
+`--base` and `--head` accept `v4` (`agtree-v4`), `5.0.1` (`agtree-v5`), or a
+path to a built dist directory or JavaScript entry point. Both are required.
+`--families` accepts `comment` and `net.plain`, and `--lists` accepts
+`ag-base`. `--processes` and `--rounds` set the sample counts. Use
+`--merge-base` when the base artifact is the merge base.
+
+The command writes untracked JSON and Markdown reports under
+`packages/agtree/.perf/results/` and prints both paths to standard error.
+Build the current AGTree package before you use its `dist` path.
+
+Compare two saved reports from `packages/agtree`:
+
+```bash
+pnpm perf:compare path/to/reference.json path/to/head.json --format md
+```
+
+The command writes JSON to standard output without `--format md`. Use
+`--merge-base` when the reference report is the merge base. The comparison
+preserves both reports' metadata. A `same-process` ratio uses the verified
+paired process samples. An `absolute-unpaired` ratio compares the medians and
+makes no claim. Read `ratio median [min, max]`, `verdict`, `valid`, `reported`,
+and `flagged` for each row.
+
 ## Scope notes
 
 - **Engine startup vs request matching.** The co-located `tsurlfilter` benches

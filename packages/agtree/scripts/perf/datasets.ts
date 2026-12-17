@@ -8,7 +8,7 @@ import type { CorpusMetadata } from '../shared/report-metadata';
 import { PerformanceUnavailableError } from './artifacts';
 
 /**
- * Minimal family set available before the dataset manifest lands.
+ * Rule families supported by the performance commands.
  */
 export enum BenchmarkFamily {
     All = 'all',
@@ -93,7 +93,7 @@ export class PerformanceDatasets {
             return lines.filter((line) => PerformanceDatasets.isOrdinaryComment(line));
         }
         if (family === BenchmarkFamily.NetworkPlain) {
-            return lines.filter((line) => /^\|{1,2}[^\s$#]+$/.test(line) && !line.startsWith('@@'));
+            return lines.filter((line) => /^\|{1,2}[^\s$#]+$/.test(line));
         }
         throw new PerformanceUnavailableError(`Family ${family} is unavailable in the minimal dataset`);
     }

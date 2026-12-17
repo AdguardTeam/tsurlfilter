@@ -63,9 +63,15 @@ export class PerformanceArtifacts {
         let kind: PerformanceArtifactKind;
         let revision: string;
         if (spec === 'v4' || spec === '5.0.1') {
-            entryPath = fileURLToPath(import.meta.resolve(spec === 'v4' ? 'agtree-v4' : 'agtree-v5'));
+            const alias = spec === 'v4' ? 'agtree-v4' : 'agtree-v5';
+            entryPath = fileURLToPath(import.meta.resolve(alias));
             kind = spec === 'v4' ? PerformanceArtifactKind.V4 : PerformanceArtifactKind.V5;
-            revision = spec === 'v4' ? '4.2.1' : '5.0.1';
+            try {
+                revision = PerformanceArtifacts.readPackageVersion(entryPath);
+            } catch (error) {
+                const detail = error instanceof Error ? `: ${error.message}` : '';
+                throw new PerformanceUnavailableError(`Artifact ${spec} has no readable package version${detail}`);
+            }
         } else {
             const resolved = path.resolve(packageRoot, spec);
             try {
@@ -88,5 +94,32 @@ export class PerformanceArtifacts {
             revision,
             distSha256: createHash('sha256').update(readFileSync(entryPath)).digest('hex'),
         };
+    }
+
+    /**
+     * Reads the resolved package version above an artifact entry point.
+     *
+     * @param entryPath Built JavaScript entry point.
+     *
+     * @returns Package version from the nearest package manifest.
+     */
+    private static readPackageVersion(entryPath: string): string {
+        let directory = path.dirname(entryPath);
+        while (true) {
+            const manifestPath = path.join(directory, 'package.json');
+            try {
+                const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { version?: unknown };
+                if (typeof manifest.version === 'string' && manifest.version.length > 0) {
+                    return manifest.version;
+                }
+            } catch {
+                // Continue upward until a readable package manifest is found.
+            }
+            const parent = path.dirname(directory);
+            if (parent === directory) {
+                throw new Error(`No package manifest with a version found for ${entryPath}`);
+            }
+            directory = parent;
+        }
     }
 }

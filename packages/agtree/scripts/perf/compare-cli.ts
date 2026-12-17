@@ -100,7 +100,7 @@ export class CompareCli {
                 JSON.parse(headBody),
                 {
                     againstMergeBase: options.againstMergeBase,
-                    commandLine: process.argv,
+                    commandLine: ['perf:compare', ...argv],
                 },
             );
             const output = options.format === ComparisonFormat.Markdown

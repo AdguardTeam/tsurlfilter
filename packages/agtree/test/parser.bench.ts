@@ -3,6 +3,12 @@ import * as AGTreeV5 from 'agtree-v5';
 import { test } from 'vitest';
 
 import { InterleavedBenchmark } from '../scripts/perf/interleave';
+import {
+    DEFAULT_ROUNDS,
+    MINIMUM_WARMUP_NS,
+    MINIMUM_WARMUP_PASSES,
+    NODE_CHUNK_TARGET_NS,
+} from '../scripts/perf/measurement';
 import { PerformanceStatistic } from '../scripts/perf/method';
 
 declare module 'vitest' {
@@ -75,10 +81,10 @@ test('AGTree parse: current vs v4 and v5', async ({ bench, task }) => {
             runtime: typeof process === 'undefined' ? navigator.userAgent : `Node ${process.version}`,
             method: {
                 statistic: PerformanceStatistic.ChunkMinimum,
-                rounds: 25,
-                warmupPasses: 8,
-                warmupMs: 300,
-                chunkTargetMs: 0.4,
+                rounds: DEFAULT_ROUNDS,
+                warmupPasses: MINIMUM_WARMUP_PASSES,
+                warmupMs: MINIMUM_WARMUP_NS / 1e6,
+                chunkTargetMs: NODE_CHUNK_TARGET_NS / 1e6,
             },
         },
     });

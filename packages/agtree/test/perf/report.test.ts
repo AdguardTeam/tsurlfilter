@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+    PERFORMANCE_COMPARISON_SCHEMA,
     PERFORMANCE_RESULT_SCHEMA,
     type PerformanceCell,
     PerformanceCellStatus,
@@ -113,6 +114,7 @@ describe('performance report comparison', () => {
         );
         const comparison = PerformanceReport.compare(makeBaseOnlyReference(head), head);
 
+        expect(comparison.schema).toBe(PERFORMANCE_COMPARISON_SCHEMA);
         expect(comparison.rows).toHaveLength(1);
         expect(comparison.rows[0]).toMatchObject({
             family: 'net.plain',
@@ -169,6 +171,7 @@ describe('performance report comparison', () => {
         const reference = makeBaseOnlyReference(head);
         reference.meta.measurementId = head.meta.measurementId;
         reference.cells[0].nsPerLine.procMin[0] = 200;
+        reference.cells[0].nsPerLine = PerformanceStatistics.absolute(reference.cells[0].nsPerLine.procMin);
 
         const comparison = PerformanceReport.compare(reference, head);
 
@@ -224,6 +227,7 @@ describe('performance report comparison', () => {
         );
         const reference = makeBaseOnlyReference(head);
         head.cells[1].nsPerLine.procMin[0] += 1;
+        head.cells[1].nsPerLine = PerformanceStatistics.absolute(head.cells[1].nsPerLine.procMin);
 
         const comparison = PerformanceReport.compare(reference, head);
 
@@ -334,17 +338,80 @@ describe('performance report comparison', () => {
         const supported = makeReport([1, 1, 1, 1, 1]);
         const missing = structuredClone(supported);
         missing.cells[0].family = 'comment';
+        const referenceOnly = structuredClone(supported);
+        const extra = makeCell([2, 2, 2, 2, 2]);
+        extra.family = 'comment';
+        referenceOnly.cells.push(extra);
         const unpaired = makeReport([1, 1]);
 
         expect(() => PerformanceReport.compare(supported, missing)).toThrow(/cell/i);
+        expect(() => PerformanceReport.compare(referenceOnly, supported)).toThrow(/missing cell/i);
         expect(() => PerformanceReport.compare(supported, unpaired)).toThrow(/process samples/i);
     });
 
-    it('preserves invalid and insufficient-process outcomes', () => {
+    it('refuses cells whose reference and head line counts differ', () => {
+        const reference = makeReport([1, 1, 1, 1, 1]);
+        const head = structuredClone(reference);
+        head.cells[0].linesUsed = 89;
+
+        expect(() => PerformanceReport.compare(reference, head)).toThrow(/line counts differ/i);
+    });
+
+    it('refuses absolute fallback when base evidence covers different lines', () => {
+        const headCell = makeCell(
+            [110, 115.5, 126, 136.5, 147],
+            PerformanceCellStatus.Ok,
+            [1.1, 1.05, 1.05, 1.05, 1.05],
+        );
+        const baseCell = makeCell([100, 110, 120, 130, 140], PerformanceCellStatus.Ok, undefined, 'base');
+        baseCell.linesUsed = 10;
+        const reference = PerformanceReport.create(makeMetadata(), [baseCell]);
+        const head = PerformanceReport.create(makeMetadata(), [headCell]);
+
+        expect(() => PerformanceReport.compare(reference, head)).toThrow(/line counts differ/i);
+    });
+
+    it('refuses unavailable cells instead of comparing them as okay', () => {
+        const report = makeReport([1, 1, 1, 1, 1], PerformanceCellStatus.Unavailable);
+
+        expect(() => PerformanceReport.compare(report, report)).toThrow(/unavailable cell/i);
+    });
+
+    it('does not verify paired ratios when the recorded base status differs', () => {
+        const head = makePairedReport(
+            [100, 110, 120, 130, 140],
+            [110, 115.5, 126, 136.5, 147],
+            [1.1, 1.05, 1.05, 1.05, 1.05],
+        );
+        const reference = makeBaseOnlyReference(head);
+        head.cells[0].status = PerformanceCellStatus.Invalid;
+
+        const comparison = PerformanceReport.compare(reference, head);
+
+        expect(comparison.rows[0]).toMatchObject({
+            ratioSource: 'absolute-unpaired',
+            verdict: 'inconclusive',
+            valid: false,
+        });
+    });
+
+    it('refuses cells whose nsPerLine summary differs from procMin', () => {
+        const report = makeReport([110, 121, 132, 143, 154]);
+        report.cells[0].nsPerLine.median = 1;
+
+        expect(() => PerformanceReport.compare(report, report)).toThrow(/procMin/i);
+    });
+
+    it('preserves invalid and partial cell outcomes', () => {
         const valid = makeReport([1, 1, 1, 1, 1]);
         const invalid = makeReport([1, 1, 1, 1, 1], PerformanceCellStatus.Invalid);
+        const partial = makeReport([1, 1, 1, 1, 1], PerformanceCellStatus.Partial);
 
         expect(PerformanceReport.compare(valid, invalid).rows[0].verdict).toBe('invalid');
+        expect(PerformanceReport.compare(valid, partial).rows[0]).toMatchObject({
+            verdict: 'inconclusive',
+            flagged: false,
+        });
     });
 
     it('redacts CoreLibs reference values when creating a report', () => {

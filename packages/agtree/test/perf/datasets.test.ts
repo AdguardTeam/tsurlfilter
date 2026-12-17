@@ -20,7 +20,7 @@ describe('minimal performance datasets', () => {
         expect(PerformanceDatasets.select(lines, BenchmarkFamily.All)).toEqual(lines);
     });
 
-    it('refuses families that belong to the later dataset slice', () => {
+    it('refuses unsupported families', () => {
         expect(() => PerformanceDatasets.select([], 'net.mod1' as BenchmarkFamily))
             .toThrow(/unavailable/i);
     });

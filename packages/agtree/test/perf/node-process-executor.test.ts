@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+
+import { NodeProcessExecutor } from '../../scripts/perf/node-process-transport';
+
+describe('bounded Node process execution', () => {
+    it('times out a child with its process index and captured stderr', async () => {
+        await expect(NodeProcessExecutor.execute({
+            cwd: process.cwd(),
+            args: ['-e', "process.stderr.write('hung worker'); setTimeout(() => {}, 2000)"],
+            timeoutMs: 200,
+            maxStdoutBytes: 1024,
+            maxStderrBytes: 1024,
+            processIndex: 2,
+        })).rejects.toThrow(/process 2.*timed out.*hung worker/i);
+    });
+
+    it('reports the terminating signal when a child is killed', async () => {
+        await expect(NodeProcessExecutor.execute({
+            cwd: process.cwd(),
+            args: ['-e', "process.kill(process.pid, 'SIGTERM')"],
+            timeoutMs: 5000,
+            maxStdoutBytes: 1024,
+            maxStderrBytes: 1024,
+            processIndex: 1,
+        })).rejects.toThrow(/process 1.*signal SIGTERM/i);
+    });
+
+    it('returns bounded streams for a successful child', async () => {
+        const result = await NodeProcessExecutor.execute({
+            cwd: process.cwd(),
+            args: ['-e', "process.stdout.write('ok')"],
+            timeoutMs: 5000,
+            maxStdoutBytes: 128,
+            maxStderrBytes: 128,
+        });
+
+        expect(result.stdout).toBe('ok');
+    });
+});

@@ -177,7 +177,7 @@ export class AbCli {
                 refs: { base: base.revision, head: head.revision },
                 corpus: selection.corpus,
                 method,
-                commandLine: process.argv,
+                commandLine: ['perf:ab', ...argv],
                 load: { before, after },
             });
             metadata.measurementId = randomUUID();

@@ -117,6 +117,16 @@ export class PerformanceProcesses {
             throw new Error('Benchmark process returned no cells');
         }
         const workloadKeys = [...new Set(results[0].cells.map((cell) => PerformanceProcesses.workloadKey(cell)))];
+        const expectedWorkloadKeys = [...workloadKeys].sort();
+        for (const [processIndex, result] of results.entries()) {
+            const processKeys = [...new Set(result.cells.map((cell) => PerformanceProcesses.workloadKey(cell)))].sort();
+            if (processKeys.length !== expectedWorkloadKeys.length
+                || processKeys.some((key, index) => key !== expectedWorkloadKeys[index])) {
+                throw new Error(
+                    `Inconsistent workload sets between processes 0 and ${processIndex}`,
+                );
+            }
+        }
         return workloadKeys.flatMap((workloadKey) => {
             const pairs = results.map((result) => PerformanceProcesses.pair(result, workloadKey));
             const firstPair = pairs[0];

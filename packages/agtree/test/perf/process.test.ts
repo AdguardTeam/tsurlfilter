@@ -103,6 +103,20 @@ describe('performance process aggregation', () => {
 
         await expect(PerformanceProcesses.aggregate({ processes: 2, rounds: 25, transport })).rejects.toThrow(/head/i);
     });
+
+    it('refuses extra workloads returned by a later process', async () => {
+        const extra = { ...makeCell('base', 100), family: 'comment' };
+        const transport: PerformanceProcessTransport = {
+            run: async (processIndex) => ({
+                cells: processIndex === 0
+                    ? [makeCell('base', 100), makeCell('head', 100)]
+                    : [makeCell('base', 100), makeCell('head', 100), extra],
+            }),
+        };
+
+        await expect(PerformanceProcesses.aggregate({ processes: 2, rounds: 25, transport }))
+            .rejects.toThrow(/workload sets/i);
+    });
 });
 
 describe('measurement warm-up', () => {

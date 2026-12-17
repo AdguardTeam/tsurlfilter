@@ -106,6 +106,39 @@ describe('shared report metadata', () => {
         expect(redacted.commandLine).toEqual(value.commandLine);
     });
 
+    it('redacts nested CoreLibs values and arrays without leaking their contents', () => {
+        const value = {
+            refs: { corelibs: { token: 12345 } },
+            corelibsDiagnostics: [{ message: 'private-diagnostic' }, ['nested-private']],
+            commandLine: ['node', '--corelibs-revision', '--secret'],
+        };
+
+        const redacted = ReportMetadata.redact(value);
+        const serialized = JSON.stringify(redacted);
+
+        expect(serialized).not.toContain('12345');
+        expect(serialized).not.toContain('private-diagnostic');
+        expect(serialized).not.toContain('nested-private');
+        expect(serialized).not.toContain('--secret');
+        expect(redacted.refs.corelibs).toBe('[redacted]');
+        expect(redacted.corelibsDiagnostics).toBe('[redacted]');
+        expect(redacted.commandLine).toContain('[redacted]');
+    });
+
+    it('parses command-line secrets only in commandLine or argv arrays', () => {
+        const value = {
+            warnings: ['CoreLibs fallback used', 'stale source'],
+            note: 'stale source',
+            argv: ['node', '--corelibs-revision=private-argv'],
+        };
+
+        const redacted = ReportMetadata.redact(value);
+
+        expect(redacted.warnings).toEqual(value.warnings);
+        expect(redacted.note).toBe('stale source');
+        expect(redacted.argv).toContain('--corelibs-revision=[redacted]');
+    });
+
     it('collects revision, artifact, corpus, runtime, and machine metadata', () => {
         const packageRoot = makeTemporaryDirectory();
         const sourceDirectory = path.join(packageRoot, 'src');

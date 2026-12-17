@@ -74,6 +74,38 @@ describe('Vitest interleave helper', () => {
         expect(replayed).toEqual([[2, 2], [2, 2]]);
     });
 
+    it('repeats a tiny chunk until it reaches the target with a coarse clock', async () => {
+        let actualNs = 0;
+        const now = (): number => {
+            const quantizedNs = Math.floor(actualNs / 100_000) * 100_000;
+            return quantizedNs / 1e6;
+        };
+        const registrations: Array<{
+            fn: () => { overriddenDuration: number };
+        }> = [];
+        const benchFunction = (_name: string, _options: unknown, fn: () => { overriddenDuration: number }) => {
+            const registration = { fn };
+            registrations.push(registration);
+            return registration;
+        };
+        const bench = Object.assign(benchFunction, {
+            compare: async () => ({}),
+        }) as unknown as Bench;
+
+        await InterleavedBenchmark.compare(bench, {
+            tiny: {
+                size: 8,
+                run: () => {
+                    actualNs += 10_000;
+                    return 1;
+                },
+            },
+        }, { rounds: 1, now });
+
+        const duration = registrations[0].fn().overriddenDuration;
+        expect(duration).toBeGreaterThan(0);
+    });
+
     it('rejects a zero-sink variant even when another variant is live', async () => {
         let clock = 0;
         const now = (): number => {

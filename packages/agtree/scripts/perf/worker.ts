@@ -85,8 +85,8 @@ export class PerformanceWorker {
      */
     public static async run(configuration: WorkerConfiguration): Promise<WorkerCellResult[]> {
         const [baseModule, headModule] = await Promise.all([
-            PerformanceWorker.importArtifact(configuration.base, ImplementationRole.Base, configuration.processIndex),
-            PerformanceWorker.importArtifact(configuration.head, ImplementationRole.Head, configuration.processIndex),
+            ArtifactModuleLoader.load(configuration.base, ImplementationRole.Base, configuration.processIndex),
+            ArtifactModuleLoader.load(configuration.head, ImplementationRole.Head, configuration.processIndex),
         ]);
         const selection = PerformanceDatasets.createSelection(
             configuration.lists,
@@ -147,23 +147,6 @@ export class PerformanceWorker {
             })}\n`);
             return 1;
         }
-    }
-
-    /**
-     * Imports a separate module instance for one artifact.
-     *
-     * @param artifact Built artifact.
-     * @param role Base or head role.
-     * @param processIndex Independent process index.
-     *
-     * @returns Native ESM module namespace.
-     */
-    private static async importArtifact(
-        artifact: PerformanceArtifact,
-        role: ImplementationRole,
-        processIndex: number,
-    ): Promise<Record<string, unknown>> {
-        return ArtifactModuleLoader.load(artifact, role, processIndex);
     }
 
     /**
