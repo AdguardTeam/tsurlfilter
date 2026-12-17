@@ -1,33 +1,29 @@
 name: Publish stable DNR rulesets
 
 # A scheduled round keeps the workflow name; a dispatch also shows the line it
-# asked for and whether it publishes to npm, so the run list tells the two
-# apart (`inputs` is empty when the run is not a dispatch).
+# asked for (published to AK under `stable-<line>`) and whether npm `latest` is
+# included, so the run list tells the two apart (`inputs` is empty when the run
+# is not a dispatch).
 run-name: ${{ github.event_name == 'workflow_dispatch' && format('Publish DNR rulesets {0}{1}', inputs.line || 'all lines', inputs.publish_npm && ' + npm' || '') || github.workflow }}
 
 # Once daily (00:17 UTC, ahead of the 12:00 and 17:00 UTC extension
-# auto-builds), build and publish @adguard/dnr-rulesets from each of the
-# supported stable/dnr-rulesets-* branches (5.0, 6.0, 6.1, 7.0).
-# The lines do not share a ruleset format: 5.0 is built with
-# @adguard/dnr-converter 1.x, while 6.0, 6.1 (2.x) and 7.0 (3.x) split the
-# metadata into `metadata.chunk` rules, so a 5.0 reader loads none of them.
-# On top of that, each line has its own dist-tag, so a consumer pins a line and
-# with it the converter major its rulesets were produced with: `latest` stays
-# on LATEST_LINE until consumers migrate, every other line publishes under
-# `stable-<line>` (6.0 under `stable-6.0`, 6.1 under `stable-6.1`, 7.0 under
-# `stable-7.0`).
-# 5.0 introduced the switch to the standalone @adguard/dnr-converter,
-# replacing @adguard/tsurlfilter's DNR APIs; older lines are not published.
+# auto-builds), build and publish @adguard/dnr-rulesets from the
+# supported stable/dnr-rulesets-* branches (7.0).
+# Line 7.0 is built with @adguard/dnr-converter 3.x, which splits the
+# metadata into `metadata.chunk` rules.
 #
-# Each line is built and published by _publish-stable-dnr-rulesets-line.yml:
-# the tarball goes to the internal Artifact Keeper (AK) npm registry (shared
-# deploy-to-ak-npm.yml workflow), which the extension auto-build installs
-# rulesets from. The public npm registry gets the line that owns `latest` only,
-# once a week (the Monday round): npm lifted the 429 throttle in AG-59859 but
-# asked for a lower cadence, and the packument is ~79 MB of the registry's
-# 100 MB metadata limit. Every other line stays AK-only. resolve-lines skips a
-# line whose branch is absent or lacks the probe files; a branch that exists
-# but cannot be fetched fails the round.
+# Artifact Keeper always gets `stable-7.0`, so a consumer stays on the
+# converter major its rulesets were produced with; npm `latest` is published
+# only on the Monday round or a dispatch with `publish_npm=true`
+# (LATEST_LINE, 7.0). npm lifted the 429 throttle in AG-59859 but asked for a
+# lower cadence, and the packument is ~79 MB of the registry's 100 MB metadata
+# limit.
+#
+# _publish-stable-dnr-rulesets-line.yml builds and publishes the tarball to the
+# internal Artifact Keeper (AK) npm registry (shared deploy-to-ak-npm.yml
+# workflow), which the extension auto-build installs rulesets from.
+# resolve-lines skips a line whose branch is absent or lacks the probe files; a
+# branch that exists but cannot be fetched fails the round.
 
 on:
   schedule:
@@ -42,7 +38,7 @@ on:
   workflow_dispatch:
     inputs:
       line:
-        description: 'Stable line to publish (5.0, 6.0, 6.1 or 7.0); empty = all lines'
+        description: 'Stable line to publish (7.0); empty = all lines'
         required: false
         type: string
       publish_npm:
@@ -65,7 +61,7 @@ jobs:
     runs-on: team-extensions
     timeout-minutes: 10
     outputs:
-      # {"include":[{"line":"5.0","tag":"latest","publish_npm":true},...]}: one
+      # {"include":[{"line":"7.0","tag":"stable-7.0","publish_npm":true},...]}: one
       # entry per line whose branch is on the current CI.
       matrix: ${{ steps.lines.outputs.matrix }}
     steps:
@@ -85,12 +81,12 @@ jobs:
 
           # Single source of truth for the published stable lines — the
           # check-package-lists.mjs drift guard asserts this assignment.
-          ALL_LINES="5.0 6.0 6.1 7.0"
-          # The line that owns `latest`. Move it to 6.0 once consumers read
-          # the 6.0 format; every other line publishes under stable-<line>.
-          # The drift guard asserts it is in ALL_LINES and matches the
-          # `latest` line in DEPLOYMENT.md and AGENTS.md.
-          LATEST_LINE="5.0"
+          ALL_LINES="7.0"
+          # The line that owns npm `latest`. Artifact Keeper always uses
+          # `stable-<line>`; npm `latest` belongs to LATEST_LINE only. The drift
+          # guard asserts it is in ALL_LINES and matches the `latest` line in
+          # DEPLOYMENT.md and AGENTS.md.
+          LATEST_LINE="7.0"
 
           if [ -n "$REQUESTED_LINE" ]; then
             case " $ALL_LINES " in
@@ -106,12 +102,11 @@ jobs:
             LINES="$ALL_LINES"
           fi
 
-          # The public npm registry receives the `latest` line only, once a week
-          # (the Monday round) or on an explicit dispatch — AG-59859. Every
-          # other line stays AK-only: four lines publishing would quadruple the
-          # packument growth, and nothing can depend on the npm tags of 6.0, 6.1
-          # and 7.0 because those never existed (`stable-5.0`, `stable-4.x` and
-          # `stable-3.3` do).
+          # Artifact Keeper always receives the line under its `stable-<line>`
+          # tag. The public npm registry receives `latest` from LATEST_LINE
+          # (7.0) only, once a week (the Monday round) or on an explicit
+          # dispatch — AG-59859: every line publishing to npm would multiply the
+          # packument growth.
           if [ "$EVENT_NAME" = "schedule" ]; then
             # The cron string of this round, not the wall clock: a re-run keeps
             # `github.event.schedule`, so a re-run of the Monday round still
@@ -158,11 +153,7 @@ jobs:
               && git cat-file -e "FETCH_HEAD:scripts/ci/timeout-wrapper.sh" 2>/dev/null \
               && git cat-file -e "FETCH_HEAD:scripts/ci/copy-test-reports.sh" 2>/dev/null \
               && git show "FETCH_HEAD:Dockerfile" 2>/dev/null | grep -q 'dnr-rulesets-auto-build-output'; then
-              if [ "$line" = "$LATEST_LINE" ]; then
-                tag="latest"
-              else
-                tag="stable-${line}"
-              fi
+              tag="stable-${line}"
               publish_npm=false
               if [ "$NPM_ROUND" = "true" ] && [ "$line" = "$LATEST_LINE" ]; then
                 publish_npm=true
@@ -199,6 +190,9 @@ jobs:
 
           # A schedule round with no ready line stays green: publish-line is
           # gated on include[0] != null.
+          if [ -z "$INCLUDE" ] && [ -z "$REQUESTED_LINE" ]; then
+            echo "::warning::No stable line is publishable this round (ALL_LINES='${ALL_LINES}'); nothing was published"
+          fi
           echo "matrix={\"include\":[${INCLUDE}]}" >> "$GITHUB_OUTPUT"
 
   publish-line:

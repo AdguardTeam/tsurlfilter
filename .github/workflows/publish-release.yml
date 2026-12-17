@@ -48,16 +48,23 @@ on:
         type: boolean
         default: false
 
-# Serialize all publish runs so they cannot race on tags, the npm `latest`
-# dist-tag, and the shared public mirror's actions toggle. Releases are rare
-# enough that a single repo-wide group is sound: a per-package/per-version key
-# lets two back-to-back releases of the same package run in parallel (racing
-# npm publish --tag latest — last finisher wins) and lets a manual re-dispatch
-# race an auto-fired run. GitHub keeps at most one pending run per group;
+# Serialize release runs so they cannot race on tags, the npm `latest`
+# dist-tag, and the shared public mirror's actions toggle. Only release runs
+# (workflow_dispatch or a merged release-bump PR) share the repo-wide
+# `publish-release` group: a per-package/per-version key lets two back-to-back
+# releases of the same package run in parallel (racing npm publish --tag
+# latest — last finisher wins) and lets a manual re-dispatch race an
+# auto-fired run. Every other run gets a unique
+# `publish-release-skipped-<run_id>` group, so it never joins or replaces a
+# release in this queue. GitHub keeps at most one pending run per group;
 # cancel-in-progress: false queues the new run behind the in-flight one instead
 # of cancelling a run mid-publish.
 concurrency:
-  group: publish-release
+  # The group predicate repeats jobs.resolve.if, including the same-repository
+  # check on the release-bump PR head. GitHub evaluates workflow-level
+  # concurrency.group before the job if, so non-release runs get their own
+  # group and cannot replace a pending release run.
+  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release-bump/') && github.event.pull_request.head.repo.full_name == github.repository)) && 'publish-release' || format('publish-release-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 permissions:
@@ -66,6 +73,8 @@ permissions:
 jobs:
   resolve:
     name: Resolve package and ref
+    # Keep this predicate in sync with concurrency.group, which repeats it
+    # to pick the release group.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.merged == true &&
@@ -119,10 +128,10 @@ jobs:
     permissions:
       # Required by the called workflow's publish (npm OIDC), gh-release
       # (contents/id-token), mirror-and-release (actions/contents/id-token),
-      # and tag (contents:write for git-tag.yml) jobs; notify/notify-failure
-      # take contents:read and id-token:write for the Slack action's OIDC
-      # token. parse/build stay scoped to contents:read inside
-      # _publish-release-monorepo.yml.
+      # and tag (contents:write for the create-git-tag action) jobs;
+      # notify/notify-failure take contents:read and id-token:write for the
+      # Slack action's OIDC token. parse/build stay scoped to contents:read
+      # inside _publish-release-monorepo.yml.
       actions: write    # mirror workflow disables/enables actions on the target repo
       contents: write   # create tags and push to the repo
       id-token: write   # OIDC for npm trusted publishing and Octopass
