@@ -23,8 +23,15 @@ describe('cursor compliance', () => {
                     }
                     const cursor = parseCursor(testCase.input, testCase.options, configuration);
                     const facts = fromCursor(cursor);
+                    const unsupported = new Set<string>(facts.unsupportedFacts ?? []);
+                    const expectedFacts = Object.fromEntries(
+                        Object.entries(context.expected.facts!).filter(([key]) => !unsupported.has(key)),
+                    );
                     context.actual = facts;
-                    expect(facts).toMatchObject(context.expected.facts!);
+                    for (const key of unsupported) {
+                        expect(facts, `Unsupported cursor fact "${key}" must not be reported`).not.toHaveProperty(key);
+                    }
+                    expect(facts).toMatchObject(expectedFacts);
                 },
             });
         }

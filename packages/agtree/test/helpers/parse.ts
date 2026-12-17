@@ -106,14 +106,15 @@ function scriptletParameterValue(parameter: string): string {
 function readStructuralFacts(structural: StructuralParseResult): StructuralFacts {
     if (structural.kind === RuleKind.Network) {
         const reader = new NetworkRuleDataReader(structural.ctx);
+        const modifiers = Array.from({ length: reader.modifierCount }, (_, index) => {
+            const name = `${reader.isModifierNegated(index) ? '~' : ''}${reader.getModifierName(index)}`;
+            const value = reader.getModifierValue(index);
+            return value === null ? name : `${name}=${value}`;
+        });
         return {
             pattern: reader.getPattern(),
             exception: reader.exception,
-            modifiers: Array.from({ length: reader.modifierCount }, (_, index) => {
-                const name = `${reader.isModifierNegated(index) ? '~' : ''}${reader.getModifierName(index)}`;
-                const value = reader.getModifierValue(index);
-                return value === null ? name : `${name}=${value}`;
-            }),
+            ...(modifiers.length > 0 ? { modifiers } : {}),
         };
     }
     if (structural.kind === RuleKind.Cosmetic) {
@@ -359,13 +360,7 @@ export function compileFilterList(source: string): string[] {
  * @returns Outer compiled rules and inner one-shot types.
  */
 export function parseInsideScan(source: string, oneShotInput: string): {
-    /**
-     * The compiled value.
-     */
     compiled: string[];
-    /**
-     * The one shot value.
-     */
     oneShot: string[];
 } {
     const compiled: string[] = [];

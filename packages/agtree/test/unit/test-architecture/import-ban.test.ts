@@ -10,9 +10,6 @@ const config = require('../../../.eslintrc.cjs');
 describe('test-only import boundary', () => {
     it('rejects src imports of the testing entry', () => {
         const override = config.overrides.find((entry: {
-            /**
-             * The files value.
-             */
             files: string[];
         }) => (
             entry.files.includes('src/**/*.ts')

@@ -14,6 +14,16 @@ describe('range helpers', () => {
         expect(() => findOccurrence('a', 'a', 0)).toThrow(/non-zero/i);
         expect(() => findOccurrence('a', 'x', 1)).toThrow(/not found/i);
         expect(() => findOccurrence('a', 'a', 2)).toThrow(/not found/i);
+        expect(() => findOccurrence('abcabc', 'abc', -3)).toThrow(/not found/i);
+    });
+
+    it('finds overlapping occurrences', () => {
+        expect(findOccurrence('aaa', 'aa', 2)).toBe(1);
+        expect(rangeForSubstring('aaa', 'aa', 2)).toEqual({
+            start: 1,
+            end: 3,
+            text: 'aa',
+        });
     });
 
     it('returns a source range and its exact substring', () => {

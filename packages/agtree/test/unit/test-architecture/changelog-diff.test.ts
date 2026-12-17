@@ -27,15 +27,27 @@ const tsxBinary = fileURLToPath(new URL('../../../node_modules/.bin/tsx', import
 const guardScript = fileURLToPath(new URL('../../../scripts/check-changelog-diff.ts', import.meta.url));
 
 /**
- * Runs git in a temporary repository. Global signing configuration is
- * ignored so the fixture works without a usable signing key.
+ * Runs git in a temporary repository. Global signing and hooks configuration
+ * are ignored so the fixture works on machines with strict global hooks or no
+ * usable signing key.
  *
  * @param cwd Repository directory.
  * @param args Git arguments.
  */
 function fixtureGit(cwd: string, args: string[]): void {
-    const result = spawnSync('git', ['-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' });
-    expect(result.status, result.stderr).toBe(0);
+    const hooksDirectory = mkdtempSync(path.join(tmpdir(), 'agtree-empty-hooks-'));
+    try {
+        const result = spawnSync('git', [
+            '-c',
+            'commit.gpgsign=false',
+            '-c',
+            `core.hooksPath=${hooksDirectory}`,
+            ...args,
+        ], { cwd, encoding: 'utf8' });
+        expect(result.status, result.stderr).toBe(0);
+    } finally {
+        rmSync(hooksDirectory, { recursive: true, force: true });
+    }
 }
 
 /**
@@ -102,14 +114,15 @@ function createMoveRepository(): string {
 }
 
 /**
- * Runs the real guard against the latest fixture commit.
+ * Runs the real guard against a fixture base.
  *
  * @param cwd Repository directory.
+ * @param base Git base reference.
  *
  * @returns Guard process result.
  */
-function runMoveGuard(cwd: string): ReturnType<typeof spawnSync> {
-    return spawnSync(tsxBinary, [guardScript, '--base', 'HEAD~1'], {
+function runMoveGuard(cwd: string, base = 'HEAD~1'): ReturnType<typeof spawnSync> {
+    return spawnSync(tsxBinary, [guardScript, '--base', base], {
         cwd,
         encoding: 'utf8',
     });
@@ -147,6 +160,19 @@ describe('changelog diff guard', () => {
         expect(compareCaseSources(withMetadata, changedMetadata)).toEqual([]);
     });
 
+    it('ignores reordered fields in an existing case', () => {
+        const reorderedSource = `const cases = [{
+    facts: { pattern: '||example.com^', syntax: 'Common', type: 'NetworkRule', kind: 'Network' },
+    spec: ['NET-1'],
+    input: '||example.com^',
+    id: 'net-basic-001',
+}] satisfies Case[];
+export default defineCases('network/basic', cases);
+`;
+
+        expect(compareCaseSources(baseSource, reorderedSource)).toEqual([]);
+    });
+
     it('resolves the default, explicit and GitHub base refs', () => {
         expect(resolveBase(undefined, {})).toBe('origin/release-wip/agtree-v6');
         expect(resolveBase('HEAD~2', { GITHUB_BASE_REF: 'ignored' })).toBe('HEAD~2');
@@ -180,6 +206,23 @@ describe('changelog diff guard', () => {
 
             const result = runMoveGuard(cwd);
             expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
+        } finally {
+            rmSync(cwd, { recursive: true, force: true });
+        }
+    }, 60_000);
+
+    it('detects an uncommitted expectation change', () => {
+        const cwd = createMoveRepository();
+        try {
+            writeFixture(
+                cwd,
+                'packages/agtree/test/cases/network/first.cases.ts',
+                moveCasesSource([['net-basic-001', 'changed']]),
+            );
+
+            const result = runMoveGuard(cwd, 'HEAD');
+            expect(result.status, `${result.stdout}${result.stderr}`).toBe(1);
+            expect(`${result.stdout}${result.stderr}`).toContain('net-basic-001');
         } finally {
             rmSync(cwd, { recursive: true, force: true });
         }

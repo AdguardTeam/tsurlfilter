@@ -75,10 +75,27 @@ describe('case facts', () => {
         const input = 'example.com#$#foo a; bar b';
         const astFacts = fromAst(parseAst(input));
         const cursor = parseCursor(input);
+        const { args, ...supportedAstFacts } = astFacts;
 
-        expect(astFacts.args).toEqual(['foo', 'a', 'bar', 'b']);
+        expect(args).toEqual(['foo', 'a', 'bar', 'b']);
         expect(cursor.args).toBeUndefined();
         expect(cursor.unsupportedFacts).toEqual(['args']);
+        expect(fromCursor(cursor)).toEqual({
+            ...supportedAstFacts,
+            unsupportedFacts: ['args'],
+        });
+    });
+
+    it('omits empty modifiers for network rules without modifiers', () => {
+        const input = '||example.com^';
+        const astFacts = fromAst(parseAst(input));
+        const cursor = parseCursor(input);
+
+        expect(astFacts).not.toHaveProperty('modifiers');
+        expect(cursor).not.toHaveProperty('modifiers');
+        expect(fromCursor(cursor)).not.toHaveProperty('modifiers');
+        expect(fromCursor(cursor)).toEqual(astFacts);
+        expect(fromCursor({ ...cursor, modifiers: [] })).toEqual(astFacts);
     });
 
     it('does not replace unexpected empty single-call structural arguments with AST facts', () => {

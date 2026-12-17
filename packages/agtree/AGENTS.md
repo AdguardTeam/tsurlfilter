@@ -134,9 +134,13 @@ You MUST follow the following rules for EVERY task that you perform:
 ### II. Code Quality Standards
 
 1. **JSDoc is required** on all exported functions, classes, and types.
-   Interface properties MUST have JSDoc comments.
+   Interface properties in `src/` MUST have JSDoc comments. Tests and tooling
+   scripts document interface properties only where the description adds
+   information.
 
-   **Rationale**: Enforced by `eslint-plugin-jsdoc`.
+   **Rationale**: Enforced for source code by `eslint-plugin-jsdoc`; tests and
+   tooling scripts keep function-level JSDoc requirements without requiring
+   per-property comments.
 
 2. **TypeScript strict mode** is enabled. Code MUST compile cleanly under
    `pnpm lint:types`.

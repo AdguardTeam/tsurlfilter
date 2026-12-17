@@ -116,7 +116,7 @@ The parsing runners run every case under seven configurations:
 | `ast.test.ts` | Facts or coded errors through the AST API. |
 | `cursor.test.ts` | Facts or errors through the structural-reader adapter. |
 | `list.test.ts` | A rule alone and between two list items. |
-| `roundtrip.test.ts` | Exact input or explicit whitespace output, or skipped generation. |
+| `roundtrip.test.ts` | Exact input or explicit whitespace output, or only a string return from generation. |
 | `dialects.test.ts` | Declared overrides differ from the default; unlisted configurations inherit it. |
 | `locations.test.ts` | Root ranges, fact ranges, and unlocated equivalence. |
 
@@ -124,8 +124,15 @@ The current API cannot disable AdGuard. The `ubo` and `ubo+abp` adapters keep
 AdGuard enabled. They disable only the available uBO or ABP options. Target
 differences must use a known failure tied to `AG-63806`.
 
-Titles use `[id] <configuration> <JSON input>`. Regression titles also contain
+Tests registered through `registerComplianceTest` use
+`[id] <configuration> <JSON input>` titles. Regression titles also contain
 `[regression]`. A known title asks to remove the `known` marker.
+
+`dialects.test.ts` is the exception: it registers one contract test per case
+titled `[<id>] declares only overrides that differ from the default`, without a
+configuration, JSON input, or `[regression]` marker. Its failures use plain
+assertion messages instead of the full case diagnostics and reproduction
+command, and `pnpm test:regression` does not select it.
 
 Within the case and compliance code, only `helpers/parse.ts` and
 `helpers/ranges.ts` touch the parser API. The other case helpers and all
@@ -139,9 +146,10 @@ Use these Stage A matchers:
 - `toThrowSyntaxError(input, { code, at })` checks a code and exact range.
 - `toConvertTo(expected, { target })` compares generated conversion results.
 
-A failure prints the case id, layer, configuration, JSON input, and spec
-anchors. Error failures also print expected and actual ranges with their
-substrings. Every failure prints this reproduction command:
+A failure from a test registered through `registerComplianceTest` prints the
+case id, layer, configuration, JSON input, and spec anchors. Error failures
+also print expected and actual ranges with their substrings. Those failures
+print this reproduction command:
 
 ```bash
 pnpm vitest run test/compliance -t <id>

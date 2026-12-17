@@ -13,13 +13,13 @@ import { describe, expect, it } from 'vitest';
 import { withTemporaryVersion } from '../../../scripts/run-smoke';
 
 describe('smoke runner', () => {
-    it('injects and restores a missing package version', () => {
+    it('injects and restores a missing package version', async () => {
         const directory = mkdtempSync(path.join(tmpdir(), 'agtree-smoke-'));
         const manifest = path.join(directory, 'package.json');
         const original = '{\n    "name": "fixture"\n}\n';
         writeFileSync(manifest, original);
         try {
-            withTemporaryVersion(directory, () => {
+            await withTemporaryVersion(directory, () => {
                 expect(JSON.parse(readFileSync(manifest, 'utf8')).version).toBe('0.0.0');
             });
             expect(readFileSync(manifest, 'utf8')).toBe(original);
@@ -28,28 +28,29 @@ describe('smoke runner', () => {
         }
     });
 
-    it('restores the manifest after a failure', () => {
+    it('restores the manifest after an async failure', async () => {
         const directory = mkdtempSync(path.join(tmpdir(), 'agtree-smoke-'));
         const manifest = path.join(directory, 'package.json');
         const original = '{\n    "name": "fixture"\n}\n';
         writeFileSync(manifest, original);
         try {
-            expect(() => withTemporaryVersion(directory, () => {
+            await expect(withTemporaryVersion(directory, async () => {
+                await Promise.resolve();
                 throw new Error('synthetic smoke failure');
-            })).toThrow('synthetic smoke failure');
+            })).rejects.toThrow('synthetic smoke failure');
             expect(readFileSync(manifest, 'utf8')).toBe(original);
         } finally {
             rmSync(directory, { recursive: true, force: true });
         }
     });
 
-    it('preserves an existing package version', () => {
+    it('preserves an existing package version', async () => {
         const directory = mkdtempSync(path.join(tmpdir(), 'agtree-smoke-'));
         const manifest = path.join(directory, 'package.json');
         const original = '{\n    "name": "fixture",\n    "version": "1.2.3"\n}\n';
         writeFileSync(manifest, original);
         try {
-            withTemporaryVersion(directory, () => {
+            await withTemporaryVersion(directory, () => {
                 expect(readFileSync(manifest, 'utf8')).toBe(original);
             });
             expect(readFileSync(manifest, 'utf8')).toBe(original);
@@ -58,7 +59,7 @@ describe('smoke runner', () => {
         }
     });
 
-    it('injects and restores versions for workspace dependencies', () => {
+    it('injects and restores versions for workspace dependencies', async () => {
         const root = mkdtempSync(path.join(tmpdir(), 'agtree-smoke-workspace-'));
         const agtree = path.join(root, 'packages/agtree');
         const dependency = path.join(root, 'packages/dependency');
@@ -80,7 +81,7 @@ describe('smoke runner', () => {
             }
         `);
         try {
-            withTemporaryVersion(agtree, () => {
+            await withTemporaryVersion(agtree, () => {
                 expect(JSON.parse(readFileSync(agtreeManifest, 'utf8')).version).toBe('0.0.0');
                 expect(JSON.parse(readFileSync(dependencyManifest, 'utf8')).version).toBe('0.0.0');
             });

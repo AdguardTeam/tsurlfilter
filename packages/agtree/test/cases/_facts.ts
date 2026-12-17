@@ -88,14 +88,24 @@ export function fromAst(ast: AnyRule): Facts {
 }
 
 /**
+ * Behavior facts projected from a cursor snapshot.
+ */
+export interface CursorFacts extends Facts {
+    /**
+     * Fact keys that the structural cursor cannot provide for this rule.
+     */
+    unsupportedFacts?: (keyof Facts)[];
+}
+
+/**
  * Extracts comparable behavior facts from the cursor adapter.
  *
  * @param cursor Cursor snapshot to read.
  *
- * @returns Behavior facts.
+ * @returns Behavior facts and any fact keys the cursor could not provide.
  */
-export function fromCursor(cursor: CursorSnapshot): Facts {
-    const facts: Facts = {
+export function fromCursor(cursor: CursorSnapshot): CursorFacts {
+    const facts: CursorFacts = {
         kind: cursor.kind,
         type: cursor.type,
         syntax: syntaxName(cursor.syntax),
@@ -103,9 +113,14 @@ export function fromCursor(cursor: CursorSnapshot): Facts {
     if (cursor.pattern !== undefined) { facts.pattern = cursor.pattern; }
     if (cursor.domains !== undefined) { facts.domains = cursor.domains; }
     if (cursor.args !== undefined) { facts.args = cursor.args; }
-    if (cursor.modifiers !== undefined) { facts.modifiers = cursor.modifiers; }
+    if (cursor.modifiers !== undefined && cursor.modifiers.length > 0) {
+        facts.modifiers = cursor.modifiers;
+    }
     if (cursor.body !== undefined) { facts.body = cursor.body; }
     if (cursor.marker !== undefined) { facts.marker = cursor.marker; }
     if (cursor.exception !== undefined) { facts.exception = cursor.exception; }
+    if (cursor.unsupportedFacts !== undefined) {
+        facts.unsupportedFacts = cursor.unsupportedFacts;
+    }
     return facts;
 }
