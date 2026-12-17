@@ -5,6 +5,21 @@ import { RuleConversionError } from '../../../src/errors/rule-conversion-error';
 import { NetworkRuleParser } from '../../../src/parser/network/network-rule-parser';
 
 describe('NetworkRuleConverter', () => {
+    // AdGuard <-> uBO redirect name pairs, written out by hand so a wrong compatibility table entry fails the tests
+    const redirectPairs = [
+        { adg: 'google-ima3-dai', ubo: 'google-ima-dai.js' },
+        { adg: 'optimizely', ubo: 'optimizely.js' },
+        { adg: 'piano-analytics', ubo: 'piano-analytics.js' },
+        { adg: 'sensors-analytics', ubo: 'sensors-analytics.js' },
+    ];
+
+    // Redirect name missing from the compatibility table keeps its priority in both directions
+    const unknownRedirectWithPriority = {
+        actual: '||example.org^$redirect=nowebrtc.js:10',
+        expected: ['||example.org^$redirect=nowebrtc.js:10'],
+        shouldConvert: false,
+    };
+
     describe('convertToAdg', () => {
         test.each([
             // No modifiers
@@ -204,6 +219,7 @@ describe('NetworkRuleConverter', () => {
                 ],
                 shouldConvert: false,
             },
+            unknownRedirectWithPriority,
 
             // Convert modifier but leave redirect name unchanged because it is unknown
             {
@@ -258,6 +274,10 @@ describe('NetworkRuleConverter', () => {
                     '||example.com/resource$script,redirect=prevent-bab',
                 ],
             },
+            ...redirectPairs.map(({ adg, ubo }) => ({
+                actual: `||example.org^$script,redirect=${ubo}`,
+                expected: [`||example.org^$script,redirect=${adg}`],
+            })),
 
             // Just leave valid uBO redirect names unchanged if they aren't supported by ADG
             {
@@ -418,6 +438,11 @@ describe('NetworkRuleConverter', () => {
                 // eslint-disable-next-line max-len
                 expected: ['||imasdk.googleapis.com/js/sdkloader/ima3.js$script,important,redirect=google-ima.js,domain=example.org'],
             },
+            ...redirectPairs.map(({ adg, ubo }) => ({
+                actual: `||example.org^$redirect=${adg}`,
+                expected: [`||example.org^$redirect=${ubo},script`],
+            })),
+            unknownRedirectWithPriority,
             // $redirect-rule
             {
                 actual: '||example.com^$xmlhttprequest,redirect-rule=nooptext',
