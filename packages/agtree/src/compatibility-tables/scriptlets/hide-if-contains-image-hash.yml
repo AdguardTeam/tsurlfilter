@@ -1,0 +1,23 @@
+abp_any:
+  name: hide-if-contains-image-hash
+  version_added: 3.6.2
+  description: Hides any HTML element or one of its ancestors matching a CSS selector if the perceptual hash of the image matches the given hash.
+  docs: https://help.adblockplus.org/hc/en-us/articles/1500002338501-Snippet-filters-tutorial
+  parameters:
+    - name: hashes
+      required: true
+      description: Comma-separated list of perceptual hashes of the images to hide.
+    - name: selector
+      required: false
+      description: CSS selector for the element. Defaults to `img`.
+    - name: maxDistance
+      required: false
+      description: Maximum Hamming distance between hashes to consider a match. Defaults to `0`.
+      default: '0'
+    - name: blockBits
+      required: false
+      description: Block width used to generate the perceptual hash. Defaults to `8`; maximum is `64`.
+      default: '8'
+    - name: selection
+      required: false
+      description: Image coordinates in the format `XxYxWIDTHxHEIGHT` to hash instead of the entire image.

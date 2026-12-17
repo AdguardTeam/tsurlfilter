@@ -1,0 +1,21 @@
+common:
+  description: Prune properties of one or more elements matching a selector. Properties can only be removed.
+
+ubo_any:
+  name: edit-element-object.js
+  aliases:
+    - edit-element-object
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/js/resources/json-edit.js#L740
+  parameters:
+    - name: selector
+      required: false
+      description: Selector used to locate the elements.
+      default: ''
+    - name: jsonq
+      required: false
+      description: A uBO-flavored JSONPath query.
+      default: ''
+    - name: timeout
+      required: false
+      description: Maximum time in milliseconds to wait for matching elements. Defaults to `0` for one lookup attempt.
+      default: '0'

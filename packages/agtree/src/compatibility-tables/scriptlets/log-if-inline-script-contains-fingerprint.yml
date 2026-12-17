@@ -1,0 +1,15 @@
+abp_any:
+  name: log-if-inline-script-contains-fingerprint
+  version_added: 4.28.0
+  description: Detects when an inline script element contains a fingerprint substring, then sends a telemetry event.
+  docs: https://help.adblockplus.org/hc/en-us/articles/1500002338501-Snippet-filters-tutorial
+  parameters:
+    - name: textPattern
+      required: true
+      description: Fingerprint substring matched literally against inline script textContent. Must be at least 8 characters.
+    - name: type
+      required: true
+      description: Detection type label.
+    - name: specifier
+      required: false
+      description: Optional override for the event specifier field.

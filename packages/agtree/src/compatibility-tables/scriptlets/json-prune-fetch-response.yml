@@ -8,6 +8,10 @@ adg_os_any|adg_ext_any|adg_safari_any:
     - json-prune-fetch-response.js
     - ubo-json-prune-fetch-response.js
     - ubo-json-prune-fetch-response
+    - json-edit-fetch-response
+    - json-edit-fetch-response.js
+    - ubo-json-edit-fetch-response.js
+    - ubo-json-edit-fetch-response
   docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#json-prune-fetch-response
   parameters:
     - name: propsToRemove
@@ -25,6 +29,9 @@ adg_os_any|adg_ext_any|adg_safari_any:
     - name: stack
       required: false
       description: String or regular expression that must match the current function call stack trace; if regular expression is invalid it will be skipped.
+    - name: mode
+      required: false
+      description: Optional syntax mode selector (`legacy` or `jsonpath`).
 
 ubo_any:
   name: json-prune-fetch-response.js
@@ -47,4 +54,8 @@ ubo_any:
     - name: stackToMatch
       description: A string or regex that must match the current call stack for pruning to occur. Prepend with `!` to negate.
       value_format: null
+      value_type: string
+    - name: logstack
+      description: Stack trace logging level for stack matching. One of `all`, `match`, or `nomatch`.
+      value_format: ^(all|match|nomatch)$
       value_type: string

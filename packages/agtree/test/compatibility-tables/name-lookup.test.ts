@@ -108,6 +108,28 @@ describe('Name lookups are pinned to the platform entry', () => {
             expect(scriptletsCompatibilityTable.supports('ubo-acs', Platform.UboExtChrome)).toBe(false);
             expect(scriptletsCompatibilityTable.query('ubo-acs', Platform.UboAny)).toBeNull();
         });
+
+        it('resolves a shared alias to the row of the queried product', () => {
+            expect(scriptletsCompatibilityTable.get('json-edit', Platform.AdgExtChrome)?.name)
+                .toBe('json-prune');
+            expect(scriptletsCompatibilityTable.get('json-edit', Platform.UboExtChrome)?.name)
+                .toBe('json-edit.js');
+            expect(scriptletsCompatibilityTable.translate('json-edit', Platform.AdgAny)?.name)
+                .toBe('json-prune');
+            expect(scriptletsCompatibilityTable.translate('json-edit', Platform.UboAny)?.name)
+                .toBe('json-edit.js');
+        });
+
+        it('keeps cookie reload names distinct from the base cookie scriptlets', () => {
+            expect(scriptletsCompatibilityTable.get('set-cookie', Platform.UboExtChrome)?.name)
+                .toBe('set-cookie.js');
+            expect(scriptletsCompatibilityTable.get('set-cookie-reload', Platform.UboExtChrome)?.name)
+                .toBe('set-cookie-reload.js');
+            expect(scriptletsCompatibilityTable.get('trusted-set-cookie', Platform.UboExtChrome)?.name)
+                .toBe('trusted-set-cookie.js');
+            expect(scriptletsCompatibilityTable.get('trusted-set-cookie-reload', Platform.UboExtChrome)?.name)
+                .toBe('trusted-set-cookie-reload.js');
+        });
     });
 
     describe('translate()', () => {

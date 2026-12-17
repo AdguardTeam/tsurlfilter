@@ -273,6 +273,11 @@ export const scriptletDataSchema = zodToCamelCase(
         is_trusted: booleanSchema.default(false),
 
         /**
+         * Describes whether the scriptlet is used only for debugging purposes.
+         */
+        debug: booleanSchema.default(false),
+
+        /**
          * List of parameters that the scriptlet accepts.
          * **Every** parameter should be listed here, because we check that the scriptlet is used correctly
          * (e.g. that the number of parameters is correct).

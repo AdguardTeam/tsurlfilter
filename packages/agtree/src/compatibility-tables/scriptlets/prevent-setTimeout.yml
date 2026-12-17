@@ -27,14 +27,14 @@ adg_os_any|adg_ext_any|adg_safari_any:
       description: Value to match against the delay.
 
 ubo_any:
-  name: no-setTimeout-if.js
+  name: prevent-setTimeout.js
   version_added: 1.23.0
   aliases:
+    - prevent-setTimeout
     - no-setTimeout-if
+    - no-setTimeout-if.js
     - nostif
     - nostif.js
-    - prevent-setTimeout
-    - prevent-setTimeout.js
     - setTimeout-defuser
     - setTimeout-defuser.js
   docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#no-setTimeout-ifjs-

@@ -1,0 +1,18 @@
+common:
+  description: Prevents bypassing scriptlets through an anonymous embedded context.
+  is_trusted: true
+
+ubo_any:
+  name: trusted-prevent-dom-bypass.js
+  aliases:
+    - trusted-prevent-dom-bypass
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/js/resources/scriptlets.js#L2010
+  parameters:
+    - name: methodPath
+      required: false
+      description: Intercepted method path.
+      default: ''
+    - name: targetProps
+      required: false
+      description: Space-separated methods in the embedded context to delegate to the parent context.
+      default: ''

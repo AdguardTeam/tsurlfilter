@@ -18,5 +18,5 @@ import type zod from 'zod';
 export const zodToCamelCase = <T extends zod.ZodTypeAny>(
     zod: T,
 ): zod.ZodEffects<zod.ZodTypeAny, CamelCasedPropertiesDeep<T['_output']>> => {
-    return zod.transform((val) => camelCaseKeys(val) as CamelCasedPropertiesDeep<T>);
+    return zod.transform((val) => camelCaseKeys(val, { deep: true }) as CamelCasedPropertiesDeep<T>);
 };

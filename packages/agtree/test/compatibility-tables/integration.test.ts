@@ -118,6 +118,13 @@ describe('Compatibility Tables - Integration', () => {
             }
         });
 
+        it('should resolve scriptlet names that exist in several products independently', () => {
+            expect(scriptletsCompatibilityTable.get('prevent-navigation', Platform.AdgExtChrome)?.name)
+                .toBe('prevent-navigation');
+            expect(scriptletsCompatibilityTable.get('prevent-navigation', Platform.UboExtChrome)?.name)
+                .toBe('prevent-navigation.js');
+        });
+
         it('should find scriptlets across products with aliases', () => {
             // Some scriptlets have different names across products
             const adgResults = scriptletsCompatibilityTable.queryAll('set-constant', Platform.AdgAny);

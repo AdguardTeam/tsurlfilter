@@ -14,7 +14,11 @@ adg_os_any|adg_ext_any|adg_safari_any:
   docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#prevent-bab
 
 ubo_any:
-  name: nobab.js
+  name: prevent-bab.js
   aliases:
+    - prevent-bab
     - nobab
-  docs: https://github.com/gorhill/ublock/wiki/Resources-Library#nobabjs-
+    - nobab.js
+    - bab-defuser
+    - bab-defuser.js
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#prevent-babjs-

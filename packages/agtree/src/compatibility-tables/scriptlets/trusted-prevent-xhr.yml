@@ -1,0 +1,28 @@
+common:
+  description: Prevents XHR calls if all given parameters match. The trusted version can return arbitrary literal text as the response body.
+  is_trusted: true
+
+adg_os_any|adg_ext_any|adg_safari_any:
+  name: trusted-prevent-xhr
+  version_added: 2.5.0
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-trusted-scriptlets.md#trusted-prevent-xhr
+  parameters:
+    - name: propsToMatch
+      required: false
+      description: String of space-separated properties to match. Possible props are a URL pattern, or colon-separated `name:value` pairs for the option passed to `XMLHttpRequest.open()`.
+    - name: directive
+      required: false
+      description: Optional response body or directive value.
+
+ubo_any:
+  name: trusted-prevent-xhr.js
+  aliases:
+    - trusted-prevent-xhr
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#trusted-prevent-xhrjs-
+  parameters:
+    - name: propsToMatch
+      required: false
+      description: String of space-separated properties to match the XHR call.
+    - name: responseBody
+      required: false
+      description: Optional response body to return when the prevention occurs. The trusted version allows arbitrary response text.

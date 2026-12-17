@@ -1,0 +1,8 @@
+common:
+  description: Starts the Zee Media video player when the player is ready.
+
+ubo_any:
+  name: zee-media-video.js
+  aliases:
+    - zee-media-video
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/js/resources/scriptlets.js#L1482

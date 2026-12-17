@@ -1,0 +1,17 @@
+abp_any:
+  name: log-if-iframe-loads
+  version_added: 4.27.0
+  description: Detects when an iframe whose src URL matches a given pattern is inserted into the DOM, then sends a telemetry event.
+  docs: https://help.adblockplus.org/hc/en-us/articles/1500002338501-Snippet-filters-tutorial
+  deprecated: true
+  deprecation_message: Use `log-if-element-loads` with tag `iframe` instead.
+  parameters:
+    - name: urlPattern
+      required: true
+      description: URL substring or regex matched against iframe src attributes.
+    - name: type
+      required: true
+      description: Detection type label.
+    - name: specifier
+      required: false
+      description: Optional override for the event specifier field. When omitted, the matched iframe src URL is used.

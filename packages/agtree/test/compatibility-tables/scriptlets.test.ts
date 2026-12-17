@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Platform } from '../../src/compatibility-tables';
 import { scriptletsCompatibilityTable } from '../../src/compatibility-tables/scriptlets';
+import { ValidationContext } from '../../src/compatibility-tables/validators/validation-context';
 
 const baseAbortCurrentInlineScriptData = {
     name: 'abort-current-inline-script',
@@ -183,6 +184,266 @@ describe('Scriptlets Compatibility Table', () => {
                 `${testCase.name} on ${testCase.platform}`,
             ).toEqual(testCase.parameters);
         }
+    });
+
+    describe('upstream scriptlet metadata updates', () => {
+        it('preserves the debug flag from YAML data', () => {
+            for (const name of ['debug', 'profile', 'race', 'trace']) {
+                const data = scriptletsCompatibilityTable.get(name, Platform.AbpExtChrome);
+                expect(data, name).not.toBeNull();
+                expect(data!.debug, name).toBe(true);
+            }
+        });
+
+        it('uses the description field instead of a dropped descriptions field', () => {
+            const pardot = scriptletsCompatibilityTable.get('pardot-1.0', Platform.AdgExtChrome);
+            expect(pardot?.description).toContain('Salesforce');
+
+            const clickElement = scriptletsCompatibilityTable.get(
+                'trusted-click-element',
+                Platform.AdgExtChrome,
+            );
+            expect(clickElement?.description).toContain('Clicks selected elements');
+        });
+
+        it('resolves cookie scriptlet names without collisions', () => {
+            expect(scriptletsCompatibilityTable.get('set-cookie', Platform.UboExtChrome)?.name)
+                .toBe('set-cookie.js');
+            expect(scriptletsCompatibilityTable.get('set-cookie-reload', Platform.UboExtChrome)?.name)
+                .toBe('set-cookie-reload.js');
+            expect(scriptletsCompatibilityTable.get('trusted-set-cookie', Platform.UboExtChrome)?.name)
+                .toBe('trusted-set-cookie.js');
+            expect(
+                scriptletsCompatibilityTable.get('trusted-set-cookie-reload', Platform.UboExtChrome)?.name,
+            ).toBe('trusted-set-cookie-reload.js');
+        });
+
+        it('resolves product-specific aliases of json-prune and json-edit independently', () => {
+            expect(scriptletsCompatibilityTable.get('json-edit', Platform.AdgExtChrome)?.name)
+                .toBe('json-prune');
+            expect(scriptletsCompatibilityTable.get('json-edit', Platform.UboExtChrome)?.name)
+                .toBe('json-edit.js');
+            expect(
+                scriptletsCompatibilityTable.get('json-edit-fetch-response', Platform.AdgExtChrome)?.name,
+            ).toBe('json-prune-fetch-response');
+            expect(
+                scriptletsCompatibilityTable.get('json-edit-fetch-response', Platform.UboExtChrome)?.name,
+            ).toBe('json-edit-fetch-response.js');
+        });
+
+        it('uses current upstream canonical names and .js-free aliases', () => {
+            const cases: Array<[string, Platform, string, string]> = [
+                ['set', Platform.UboExtChrome, 'set-constant.js', 'set'],
+                ['prevent-setTimeout', Platform.UboExtChrome, 'prevent-setTimeout.js', 'prevent-setTimeout'],
+                [
+                    'prevent-addEventListener',
+                    Platform.UboExtChrome,
+                    'prevent-addEventListener.js',
+                    'prevent-addEventListener',
+                ],
+                ['prevent-window-open', Platform.UboExtChrome, 'prevent-window-open.js', 'prevent-window-open'],
+                ['prevent-xhr', Platform.UboExtChrome, 'prevent-xhr.js', 'prevent-xhr'],
+                ['prevent-bab', Platform.UboExtChrome, 'prevent-bab.js', 'prevent-bab'],
+                [
+                    'prevent-requestAnimationFrame',
+                    Platform.UboExtChrome,
+                    'prevent-requestAnimationFrame.js',
+                    'prevent-requestAnimationFrame',
+                ],
+                ['trusted-create-html', Platform.UboExtChrome, 'trusted-create-html.js', 'trusted-create-html'],
+            ];
+
+            for (const [query, platform, expectedName, expectedAlias] of cases) {
+                const data = scriptletsCompatibilityTable.get(query, platform);
+                expect(data, query).not.toBeNull();
+                expect(data!.name, query).toBe(expectedName);
+                expect(data!.aliases, query).toContain(expectedAlias);
+            }
+        });
+
+        it('exposes new scriptlets and trusted variants on the supported platforms', () => {
+            const cases: Array<[string, Platform, string]> = [
+                ['remove-request-query-parameter', Platform.AdgExtChrome, 'remove-request-query-parameter'],
+                ['strip-fetch-query-parameter', Platform.AbpExtChrome, 'strip-fetch-query-parameter'],
+                ['trusted-json-set', Platform.AdgExtChrome, 'trusted-json-set'],
+                ['trusted-json-set-fetch-response', Platform.AdgExtChrome, 'trusted-json-set-fetch-response'],
+                ['trusted-json-set-xhr-response', Platform.AdgExtChrome, 'trusted-json-set-xhr-response'],
+                ['prevent-navigation', Platform.AdgExtChrome, 'prevent-navigation'],
+                ['prevent-navigation.js', Platform.UboExtChrome, 'prevent-navigation.js'],
+                ['prevent-clipboard-write.js', Platform.UboExtChrome, 'prevent-clipboard-write.js'],
+                ['trusted-prevent-fetch.js', Platform.UboExtChrome, 'trusted-prevent-fetch.js'],
+                ['trusted-prevent-xhr', Platform.AdgExtChrome, 'trusted-prevent-xhr'],
+                ['trusted-prevent-xhr.js', Platform.UboExtChrome, 'trusted-prevent-xhr.js'],
+                ['replace-argument', Platform.AbpExtChrome, 'replace-argument'],
+                ['replace-fetch-request', Platform.AbpExtChrome, 'replace-fetch-request'],
+                ['replace-xhr-request', Platform.AbpExtChrome, 'replace-xhr-request'],
+                ['timer-override', Platform.AbpExtChrome, 'timer-override'],
+                ['log-if-selector-exists', Platform.AbpExtChrome, 'log-if-selector-exists'],
+                ['hide-if-contains-image-hash', Platform.AbpExtChrome, 'hide-if-contains-image-hash'],
+                ['hide-if-matches-xpath3', Platform.AbpExtChrome, 'hide-if-matches-xpath3'],
+            ];
+
+            for (const [query, platform, expectedName] of cases) {
+                expect(scriptletsCompatibilityTable.get(query, platform)?.name, query).toBe(expectedName);
+            }
+
+            expect(
+                scriptletsCompatibilityTable.get('prevent-clipboard-write.js', Platform.UboExtChrome)?.isTrusted,
+            ).toBe(true);
+            expect(
+                scriptletsCompatibilityTable.get('trusted-prevent-xhr', Platform.AdgExtChrome)?.isTrusted,
+            ).toBe(true);
+        });
+
+        it('maps JSON edit variants for uBO and their AdGuard equivalents', () => {
+            const names = [
+                'json-edit-fetch-request',
+                'json-edit-fetch-response',
+                'json-edit-xhr-request',
+                'json-edit-xhr-response',
+                'jsonl-edit-fetch-response',
+                'jsonl-edit-xhr-response',
+            ];
+            for (const name of names) {
+                expect(scriptletsCompatibilityTable.get(`${name}.js`, Platform.UboExtChrome)?.name, name)
+                    .toBe(`${name}.js`);
+                expect(scriptletsCompatibilityTable.get(name, Platform.UboExtChrome)?.name, name)
+                    .toBe(`${name}.js`);
+            }
+
+            expect(
+                scriptletsCompatibilityTable.get(
+                    'trusted-json-edit-fetch-request.js',
+                    Platform.UboExtChrome,
+                )?.isTrusted,
+            ).toBe(true);
+            expect(
+                scriptletsCompatibilityTable.get(
+                    'trusted-jsonl-edit-xhr-response.js',
+                    Platform.UboExtChrome,
+                )?.isTrusted,
+            ).toBe(true);
+        });
+
+        it('stores uBO key-value token metadata including shared pruning tokens', () => {
+            const tokenNames = (name: string): string[] => {
+                const data = scriptletsCompatibilityTable.get(name, Platform.UboExtChrome);
+                expect(data, name).not.toBeNull();
+                return data!.uboTokens?.map((token) => token.name) ?? [];
+            };
+
+            expect(tokenNames('json-prune.js')).toEqual(['logstack']);
+            expect(tokenNames('json-prune-fetch-response.js')).toEqual([
+                'propsToMatch',
+                'stackToMatch',
+                'logstack',
+            ]);
+            expect(tokenNames('json-prune-xhr-response.js')).toEqual([
+                'propsToMatch',
+                'stackToMatch',
+                'logstack',
+            ]);
+            expect(tokenNames('json-edit.js')).toEqual(['matches']);
+            expect(tokenNames('trusted-json-edit.js')).toEqual(['matches']);
+            expect(tokenNames('json-edit-fetch-request.js')).toEqual(['propsToMatch']);
+            expect(tokenNames('jsonl-edit-fetch-response.js')).toEqual(['propsToMatch', 'jsonExtract']);
+            expect(tokenNames('prevent-clipboard-write.js')).toEqual([
+                'excludeMatches',
+                'domAlert',
+                'selectable',
+            ]);
+        });
+
+        it('keeps abort-current-inline-script positional parameters instead of an obsolete debug token', () => {
+            const data = scriptletsCompatibilityTable.get(
+                'abort-current-script.js',
+                Platform.UboExtChrome,
+            );
+            expect(data).not.toBeNull();
+            expect(data!.parameters?.map((parameter) => parameter.name)).toEqual([
+                'property',
+                'search',
+                'context',
+            ]);
+            expect(data!.uboTokens).toBeUndefined();
+        });
+    });
+
+    describe('scriptletsCompatibilityTable.validate', () => {
+        it('validates required positional parameters', () => {
+            const missingCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                "//scriptlet('set-constant', 'foo')",
+                missingCtx,
+                Platform.AdgExtChrome,
+            );
+            expect(missingCtx.valid).toBe(false);
+            expect(missingCtx.issues?.[0]?.messageId).toBe('SCRIPTLET_MISSING_REQUIRED_PARAMETERS');
+
+            const validCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                "//scriptlet('set-constant', 'foo', 'true')",
+                validCtx,
+                Platform.AdgExtChrome,
+            );
+            expect(validCtx.valid).toBe(true);
+        });
+
+        it('rejects unsupported scriptlets and accepts variadic calls', () => {
+            const unsupportedCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                "//scriptlet('nonexistent', 'x')",
+                unsupportedCtx,
+                Platform.AdgExtChrome,
+            );
+            expect(unsupportedCtx.valid).toBe(false);
+            expect(unsupportedCtx.issues?.[0]?.messageId).toBe('SCRIPTLET_NOT_SUPPORTED');
+
+            const variadicCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                "//scriptlet('log', 'one', 'two', 'three')",
+                variadicCtx,
+                Platform.AdgExtChrome,
+            );
+            expect(variadicCtx.valid).toBe(true);
+        });
+
+        it('validates uBO token pairs', () => {
+            const validCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                '+js(json-prune, a, , , logstack, all)',
+                validCtx,
+                Platform.UboExtChrome,
+            );
+            expect(validCtx.valid).toBe(true);
+
+            const invalidCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                '+js(json-prune, a, , , logstack, invalid)',
+                invalidCtx,
+                Platform.UboExtChrome,
+            );
+            expect(invalidCtx.valid).toBe(false);
+            expect(invalidCtx.issues?.[0]?.messageId).toBe('SCRIPTLET_INVALID_TOKEN_VALUE');
+
+            const unknownCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                '+js(json-edit, foo, unknown, value)',
+                unknownCtx,
+                Platform.UboExtChrome,
+            );
+            expect(unknownCtx.valid).toBe(false);
+            expect(unknownCtx.issues?.[0]?.messageId).toBe('SCRIPTLET_UNKNOWN_TOKEN');
+        });
+
+        it('infers the platform from the scriptlet body string', () => {
+            const ctx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                "+js(trusted-prevent-fetch, '' )",
+                ctx,
+            );
+            expect(ctx.valid).toBe(true);
+        });
     });
 
     // TODO: Add more tests

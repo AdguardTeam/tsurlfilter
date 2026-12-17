@@ -13,17 +13,17 @@ adg_os_any|adg_ext_any|adg_safari_any:
     - name: propsToMatch
       required: false
       description: String of space-separated properties to match.
-    - name: randomize
+    - name: directive
       required: false
-      description: Argument to randomize `responseText` and `response` of matched XMLHttpRequest's response.
+      description: Optional argument to set `responseText` and `response` of matched XMLHttpRequest's response.
 
 ubo_any:
-  name: no-xhr-if.js
+  name: prevent-xhr.js
   version_added: 1.38.0
   aliases:
-    - no-xhr-if
     - prevent-xhr
-    - prevent-xhr.js
+    - no-xhr-if
+    - no-xhr-if.js
   docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#no-xhr-ifjs-
   parameters:
     - name: propsToMatch

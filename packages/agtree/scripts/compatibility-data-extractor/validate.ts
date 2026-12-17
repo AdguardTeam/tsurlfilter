@@ -30,19 +30,23 @@ interface ExtractedScriptlet {
  */
 function getScriptletFromTable(name: string): ScriptletDataSchema | null {
     // Check if name exists as a key in rows Map
-    if (scriptletsCompatibilityTableData.rows.has(name)) {
-        const row = scriptletsCompatibilityTableData.rows.get(name)!;
-        // Get first entry from the shared array
-        if (row.shared.length > 0) {
-            return row.shared[0];
+    const rows = scriptletsCompatibilityTableData.rows.get(name);
+    if (rows) {
+        for (const row of rows) {
+            // Get first entry from the shared array
+            if (row.shared.length > 0) {
+                return row.shared[0];
+            }
         }
     }
 
     // Otherwise, search through all rows for aliases
-    for (const [key, row] of scriptletsCompatibilityTableData.rows.entries()) {
-        for (const entry of row.shared) {
-            if (key === name || entry.aliases?.includes(name)) {
-                return entry;
+    for (const [key, namedRows] of scriptletsCompatibilityTableData.rows.entries()) {
+        for (const row of namedRows) {
+            for (const entry of row.shared) {
+                if (key === name || entry.aliases?.includes(name)) {
+                    return entry;
+                }
             }
         }
     }

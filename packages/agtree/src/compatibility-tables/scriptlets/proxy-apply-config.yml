@@ -1,0 +1,13 @@
+common:
+  description: Applies configuration to the proxy-apply helper.
+
+ubo_any:
+  name: proxy-apply-config.js
+  aliases:
+    - proxy-apply-config
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/js/resources/proxy-apply.js#L157
+  parameters:
+    - name: config
+      required: false
+      description: JSON configuration string.
+      default: ''

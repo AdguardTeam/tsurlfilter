@@ -1,0 +1,21 @@
+common:
+  description: Prevents navigation to URLs matching the specified pattern by intercepting the navigate event.
+
+adg_os_any|adg_ext_any|adg_safari_any:
+  name: prevent-navigation
+  version_added: 2.2.16
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#prevent-navigation
+  parameters:
+    - name: urlPattern
+      required: false
+      description: Optional string, regular expression, or the `location.href` keyword to match URLs.
+
+ubo_any:
+  name: prevent-navigation.js
+  aliases:
+    - prevent-navigation
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#prevent-navigationjs-
+  parameters:
+    - name: pattern
+      required: false
+      description: Optional string or regular expression matched against navigation URLs. Prepend with `!` to reverse the match condition.

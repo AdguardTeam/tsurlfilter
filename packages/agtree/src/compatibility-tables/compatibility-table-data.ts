@@ -118,7 +118,18 @@ const getCompatibilityTableData = <T extends BaseCompatibilityDataSchema>(
 ): CompatibilityTable<T> => {
     const rawFiles = getYmlFilesFromDir(dir);
 
-    const rows = new Map<string, HybridCompatibilityTableRow<T>>();
+    const rows = new Map<string, HybridCompatibilityTableRow<T>[]>();
+
+    const addRow = (name: string, row: HybridCompatibilityTableRow<T>): void => {
+        let list = rows.get(name);
+        if (!list) {
+            list = [];
+            rows.set(name, list);
+        }
+        if (!list.includes(row)) {
+            list.push(row);
+        }
+    };
 
     for (const file of rawFiles) {
         const rawFileContent = readFileSync(`${dir}/${file}`, 'utf8');
@@ -132,18 +143,18 @@ const getCompatibilityTableData = <T extends BaseCompatibilityDataSchema>(
         const row = buildHybridRow(parsedData);
 
         // Store by feature name (filename without .yml)
-        rows.set(featureName, row);
+        addRow(featureName, row);
 
         // Also index by the actual name and aliases from entries
         for (const entry of Object.values(parsedData)) {
             // Index by name field
-            if (entry?.name && entry.name !== featureName) {
-                rows.set(entry.name, row);
+            if (entry?.name) {
+                addRow(entry.name, row);
             }
             // Index by aliases
             if (entry?.aliases) {
                 for (const alias of entry.aliases) {
-                    rows.set(alias, row);
+                    addRow(alias, row);
                 }
             }
         }

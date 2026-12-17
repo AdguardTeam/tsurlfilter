@@ -11,3 +11,7 @@ adg_os_any|adg_ext_any:
     - ubo-addEventListener-logger
     - ubo-aell
   docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#log-addEventListener
+  parameters:
+    - name: noProtect
+      required: false
+      description: If set to `true`, uses simple assignment instead of `Object.defineProperty` with a no-op setter, allowing other scriptlets or tools to override `addEventListener` later.

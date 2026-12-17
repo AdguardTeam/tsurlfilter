@@ -1,0 +1,18 @@
+common:
+  description: Edit properties of an object on write access. Properties can be assigned new values.
+  is_trusted: true
+
+ubo_any:
+  name: trusted-edit-object-on-setter.js
+  aliases:
+    - trusted-edit-object-on-setter
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/js/resources/json-edit.js#L659
+  parameters:
+    - name: propChain
+      required: false
+      description: Property chain of the property to trap.
+      default: ''
+    - name: jsonq
+      required: false
+      description: A uBO-flavored JSONPath query.
+      default: ''

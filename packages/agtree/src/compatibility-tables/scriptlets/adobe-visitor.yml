@@ -1,0 +1,4 @@
+adg_os_any|adg_ext_any|adg_safari_any:
+  name: adobe-visitor
+  description: Mocks the Experience Cloud Identity Service of Adobe, `VisitorAPI.js`.
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#adobe-visitor

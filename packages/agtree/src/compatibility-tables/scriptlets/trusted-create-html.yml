@@ -1,5 +1,5 @@
 ubo_any:
-  name: trusted-create-HTML.js
+  name: trusted-create-html.js
   version_added: 1.63.3b15
   description: Element(s) from a parsed HTML string are added as child element(s) to a specific parent element in the DOM.
   aliases:

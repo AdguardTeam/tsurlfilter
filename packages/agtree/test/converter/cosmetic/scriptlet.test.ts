@@ -388,7 +388,7 @@ describe('Scriptlet conversion', () => {
             {
                 actual: "example.org#%#//scriptlet('prevent-setTimeout', '[native code]', '8000')",
                 expected: [
-                    'example.org##+js(no-setTimeout-if, [native code], 8000)',
+                    'example.org##+js(prevent-setTimeout, [native code], 8000)',
                 ],
                 shouldConvert: true,
             },
@@ -409,7 +409,7 @@ describe('Scriptlet conversion', () => {
             },
             {
                 actual: 'example.org#@%#//scriptlet(\'prevent-setTimeout\', \'[native code]\', \'8000\')',
-                expected: ['example.org#@#+js(no-setTimeout-if, [native code], 8000)'],
+                expected: ['example.org#@#+js(prevent-setTimeout, [native code], 8000)'],
             },
             {
                 actual: 'example.org#%#//scriptlet("ubo-abort-on-property-read.js", "alert")',
