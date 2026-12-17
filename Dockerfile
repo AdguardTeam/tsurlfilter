@@ -49,9 +49,10 @@ COPY packages/examples/adguard-api-mv3/package.json ./packages/examples/adguard-
 COPY packages/examples/tswebextension-mv2/package.json ./packages/examples/tswebextension-mv2/
 COPY packages/examples/tswebextension-mv3/package.json ./packages/examples/tswebextension-mv3/
 
-# --ignore-scripts is safe here: this monorepo has no native / postinstall deps.
-# The flag skips only lifecycle scripts (husky prepare, etc.) which are
-# unnecessary inside Docker and would otherwise require a full git history.
+# --ignore-scripts intentionally skips dependency lifecycle scripts in Docker.
+# Packages with build scripts are recorded in pnpm-workspace.yaml `allowBuilds`
+# (native binaries come from platform-specific optional packages), and the root
+# `prepare` (husky) script is skipped as well.
 RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
     pnpm config set store-dir /pnpm-store && \
     pnpm install --frozen-lockfile --ignore-scripts
