@@ -1908,13 +1908,15 @@ describe('ModifierValidator', () => {
         const UBO_RESERVED_VALUE = 'none';
 
         /**
-         * Values which uBO does not provide as redirect resources.
+         * Values AGTree excludes from uBO redirect validation.
+         * For nobab.js and nowebrtc.js, uBO serves the scriptlet function without calling it.
          */
         const UBO_REJECTED_VALUES = [
             'addthis_widget.js',
             'monkeybroker.js',
             'doubleclick_instream_ad_status',
             'nobab.js',
+            'nowebrtc.js',
         ];
 
         /**
@@ -2175,7 +2177,7 @@ describe('ModifierValidator', () => {
                 });
 
                 test.each(['redirect', 'redirect-rule'])(
-                    '$%s rejects values which uBO does not provide',
+                    '$%s rejects values that AGTree excludes from uBO redirect validation',
                     (modifierName) => {
                         UBO_REJECTED_VALUES.forEach((value) => {
                             expect(isValid(platform, `${modifierName}=${value}`), value).toBe(false);
