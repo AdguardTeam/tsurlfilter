@@ -43,7 +43,7 @@ high-level extension APIs (`adguard-api`, `adguard-api-mv3`).
 │       co-located in packages as test/**/*.bench.ts)
 ├── scripts/                         # Cleanup, version injection, and CI helpers
 ├── package.json                     # Root package config
-├── pnpm-workspace.yaml              # Workspace and catalog definitions
+├── pnpm-workspace.yaml              # Workspace, catalogs, overrides, and allowBuilds
 ├── lerna.json                       # Lerna config (independent versioning)
 ├── nx.json                          # Nx task runner config
 ├── Dockerfile                       # Multi-stage Docker CI build

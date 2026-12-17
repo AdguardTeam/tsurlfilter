@@ -9,6 +9,12 @@ WORKDIR /tsurlfilter
 # this but kept as belt-and-suspenders so the store always lands on the
 # /pnpm-store cache mount regardless of pnpm's env parsing.
 ENV pnpm_config_store_dir=/pnpm-store
+# pnpm 12 defaults verifyDepsBeforeRun to `install`, so every `pnpm run`/`exec`
+# would attempt an implicit install. In Docker the root `prepare` script
+# (husky) cannot run — `.husky` is excluded from the build context — and deps
+# are installed with `--ignore-scripts` in the deps stage anyway, so disable
+# that pre-run install check to avoid failing installs and masking drift.
+ENV pnpm_config_verify_deps_before_run=false
 # Disable Nx daemon in Docker: each RUN step is a fresh process, and the daemon
 # socket from a previous stage would cause Nx to hang for 120 s before failing.
 ENV NX_DAEMON=false
@@ -31,6 +37,8 @@ COPY packages/css-tokenizer/package.json ./packages/css-tokenizer/
 COPY packages/agtree/package.json ./packages/agtree/
 COPY packages/tsurlfilter/package.json ./packages/tsurlfilter/
 COPY packages/tswebextension/package.json ./packages/tswebextension/
+COPY packages/tswebextension/test/builders/rollup-ts/package.json ./packages/tswebextension/test/builders/rollup-ts/
+COPY packages/tswebextension/test/smoke/exports/package.json ./packages/tswebextension/test/smoke/exports/
 COPY packages/dnr-converter/package.json ./packages/dnr-converter/
 COPY packages/dnr-rulesets/package.json ./packages/dnr-rulesets/
 COPY packages/adguard-api/package.json ./packages/adguard-api/

@@ -2,6 +2,8 @@ packages:
   - "packages/*"
   - "packages/examples/*"
   - "packages/tsurlfilter/test/builders/*"
+  - "packages/tswebextension/test/builders/*"
+  - "packages/tswebextension/test/smoke/exports"
 
 # AG-54210
 # minimumReleaseAge is in minutes; 10080 = 7 days.
