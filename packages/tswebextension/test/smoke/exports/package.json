@@ -1,5 +1,7 @@
 {
   "name": "tswebextension-smoke-exports",
+  "version": "0.0.1",
+  "private": true,
   "main": "index.js",
   "license": "MIT",
   "author": "Adguard Software Ltd.",

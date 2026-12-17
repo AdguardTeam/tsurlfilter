@@ -27,7 +27,7 @@ ENV CI=true
 
 # ============================================================================
 # Stage: deps
-# Cached until package.json/pnpm-lock.yaml changes
+# Cached until package manifests, pnpm-lock.yaml, or pnpm-workspace.yaml change
 # ============================================================================
 FROM base AS deps
 
@@ -39,6 +39,7 @@ COPY packages/logger/package.json ./packages/logger/
 COPY packages/css-tokenizer/package.json ./packages/css-tokenizer/
 COPY packages/agtree/package.json ./packages/agtree/
 COPY packages/tsurlfilter/package.json ./packages/tsurlfilter/
+COPY packages/tsurlfilter/test/builders/rollup-ts/package.json ./packages/tsurlfilter/test/builders/rollup-ts/
 COPY packages/tswebextension/package.json ./packages/tswebextension/
 COPY packages/tswebextension/test/builders/rollup-ts/package.json ./packages/tswebextension/test/builders/rollup-ts/
 COPY packages/tswebextension/test/smoke/exports/package.json ./packages/tswebextension/test/smoke/exports/

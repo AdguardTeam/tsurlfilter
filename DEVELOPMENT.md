@@ -380,8 +380,8 @@ docker buildx build --build-arg TEST_RUN_ID=local-$(date +%s) \
 ### How It Works
 
 - **Layer caching**: the `deps` stage is cached until `package.json` /
-  `pnpm-lock.yaml` change; the `source` stage is cached until source code
-  changes.
+  `pnpm-lock.yaml` / `pnpm-workspace.yaml` change; the `source` stage is
+  cached until source code changes.
 - **`TEST_RUN_ID`**: a build arg that busts only test-stage caches so CI always
   re-runs tests while reusing build layers.
 - **`test:ci` scripts**: per-package scripts that produce JUnit XML output for
