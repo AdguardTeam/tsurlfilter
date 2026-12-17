@@ -677,8 +677,10 @@ const validateReferrerPolicy = (modifier: Modifier): ValidationResult => {
 
 /**
  * Map of all available pre-defined validators for modifiers with custom `value_format`.
+ *
+ * Exported for tests only, not part of the public API.
  */
-const CUSTOM_VALUE_FORMAT_MAP = {
+export const CUSTOM_VALUE_FORMAT_MAP = {
     [CustomValueFormatValidatorName.App]: validatePipeSeparatedApps,
     [CustomValueFormatValidatorName.Csp]: validateCspValue,
     [CustomValueFormatValidatorName.DenyAllow]: validatePipeSeparatedDenyAllowDomains,
