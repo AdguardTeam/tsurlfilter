@@ -244,9 +244,11 @@ All tables extend `CompatibilityTableBase` and provide the same core methods:
 | `getAllVariants(name: string): T[]` | Get all platform variants of feature |
 | `groupByProduct(): Map<AdblockProduct, Map<string, T[]>>` | Group all features by product |
 | `translate(name: string, platform: Platform): T \| null` | Map a name or alias of any product onto the platform's entry |
-| `validate(data, ctx, platform?)` | Validate a feature against the compatibility table and collect issues in a `ValidationContext` |
 
 <!-- markdownlint-enable MD013 -->
+
+All tables also implement `validate(data, ctx, ...args)` with table-specific signatures; see Additional methods
+below.
 
 **Name lookups.** `supports`, `get`, `query` and `queryAll` match the name against the entry of the
 platform being asked: a name or alias that only another product declares is not found. For example,
@@ -260,21 +262,25 @@ them throws in strict mode and never affects later queries.
 
 **Additional methods:**
 
-- **`modifiersCompatibilityTable`:** No additional methods
+- **`modifiersCompatibilityTable`:** `validate(modifier, ctx, platform, isExceptionRule?, ruleModifierNames?)` -
+  Validate a modifier node or string. The method requires `platform`, collects issues in a `ValidationContext`, and
+  optionally checks exception-rule and modifier-conflict rules.
 - **`redirectsCompatibilityTable`:** `getResourceTypeModifiers(redirect, platform)` - Get supported resource type
-  modifiers
-- **`scriptletsCompatibilityTable`:** `validate(data, ctx, platform?)` - Validate a scriptlet name and its parameters.
-  The method accepts a scriptlet body string or a `ScriptletInjectionRuleBody` node, a `ValidationContext` for the
-  output issues, and an optional platform. When the platform is omitted, the method infers it from the scriptlet
-  syntax for string input. For node input without a platform, the method checks every supported product variant.
-  Validation covers parameter counts, required parameters, variadic parameters, parameter patterns, and uBlock Origin
-  key-value tokens.
+  modifiers. `validate(name, ctx, platform)` - Validate a redirect name string. The method requires `platform` and
+  collects issues in a `ValidationContext`.
+- **`scriptletsCompatibilityTable`:** `validate(data, ctx, platform?)` - Validate a scriptlet body string or a
+  `ScriptletInjectionRuleBody` node and collect issues in a `ValidationContext`. For string input, an omitted platform
+  or `Platform.Any` uses the platform inferred from the scriptlet syntax when the syntax is recognized. For node
+  input, `Platform.Any` and an omitted platform validate every supported product variant in an isolated context and
+  accept the call when at least one variant is valid; issues are reported only when no variant is valid. Validation
+  covers parameter counts, required parameters, variadic parameters, parameter patterns, and uBlock Origin key-value
+  tokens.
 
 ### Usage Examples
 
-The following examples demonstrate the compatibility tables API using `modifiersCompatibilityTable`. The same methods
-work identically for `redirectsCompatibilityTable` and `scriptletsCompatibilityTable` - just replace the table instance
-and feature names.
+The following examples demonstrate the compatibility tables API using `modifiersCompatibilityTable`. The core query
+methods work identically for `redirectsCompatibilityTable` and `scriptletsCompatibilityTable` - just replace the table
+instance and feature names. Validation methods have table-specific signatures; see Additional methods.
 
 #### Check if a feature exists
 

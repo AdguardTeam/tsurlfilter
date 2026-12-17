@@ -17,7 +17,7 @@ import { CompatibilityTableBase } from './base';
 import { type Platform, Platform as PlatformClass, ProductCode } from './platform';
 import { type ScriptletDataSchema } from './schemas';
 import { scriptletsCompatibilityTableData } from './scriptlets-compatibility-table-data';
-import { type ValidationContext } from './validators/types';
+import { ValidationContext } from './validators/types';
 
 /**
  * Scriptlet syntax type.
@@ -76,6 +76,44 @@ function getParameterValue(parameter: Parameter | null): string {
 }
 
 /**
+ * Checks whether the remaining arguments form a valid uBO token key/value suffix.
+ *
+ * @param args Parsed scriptlet arguments.
+ * @param start Start index of the token suffix.
+ * @param tokenMap Token metadata by name.
+ *
+ * @returns True when the suffix is a valid sequence of token key/value pairs.
+ */
+function isValidTokenSuffix(
+    args: (Parameter | null)[],
+    start: number,
+    tokenMap: Map<string, NonNullable<ScriptletDataSchema['uboTokens']>[number]>,
+): boolean {
+    const remaining = args.length - start;
+    if (remaining < 2 || remaining % 2 !== 0) {
+        return false;
+    }
+
+    for (let i = start; i < args.length; i += 2) {
+        const token = tokenMap.get(getParameterValue(args[i]));
+        if (!token) {
+            return false;
+        }
+        if (token.valueFormat) {
+            try {
+                if (!new RegExp(token.valueFormat).test(getParameterValue(args[i + 1]))) {
+                    return false;
+                }
+            } catch {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+/**
  * Validates a single scriptlet call parameter list.
  *
  * @param parameterList Scriptlet call parameters.
@@ -96,22 +134,19 @@ function validateParameterList(
     const tokens = data.uboTokens ?? [];
     const isUbo = platform.product === ProductCode.Ubo;
 
+    const tokenMap = new Map(tokens.map((token) => [token.name, token]));
     let tokenStart = args.length;
     if (isUbo && tokens.length > 0) {
-        const tokenNames = new Set(tokens.map((token) => token.name));
-        const requiredCountForTokens = parameters.filter((parameter) => parameter.required).length;
-        const searchLimit = Math.min(args.length, parameters.length);
-        for (let i = requiredCountForTokens; i < searchLimit; i += 1) {
-            const remainingArgs = args.length - i;
-            if (remainingArgs >= 2 && remainingArgs % 2 === 0
-                && tokenNames.has(getParameterValue(args[i]))) {
-                tokenStart = i;
-                break;
+        if (variadic) {
+            const minTokenStart = parameters.length + variadic.minCount;
+            for (let i = minTokenStart; i <= args.length; i += 1) {
+                if (isValidTokenSuffix(args, i, tokenMap)) {
+                    tokenStart = i;
+                    break;
+                }
             }
-        }
-        if (tokenStart === args.length && args.length > parameters.length
-            && (args.length - parameters.length) % 2 === 0) {
-            tokenStart = parameters.length;
+        } else {
+            tokenStart = Math.min(args.length, parameters.length);
         }
     }
 
@@ -120,9 +155,7 @@ function validateParameterList(
 
     const requiredCount = parameters.filter((parameter) => parameter.required).length;
     const missingRequired = positionalArgs.length < requiredCount
-        || positionalArgs.slice(0, requiredCount).some((parameter) => (
-            parameter === null || parameter.value.length === 0
-        ));
+        || positionalArgs.slice(0, requiredCount).some((parameter) => parameter === null);
     if (missingRequired) {
         ctx.addError('SCRIPTLET_MISSING_REQUIRED_PARAMETERS', {
             scriptlet: data.name,
@@ -207,7 +240,6 @@ function validateParameterList(
             return;
         }
 
-        const tokenMap = new Map(tokens.map((token) => [token.name, token]));
         for (let i = 0; i < tokenArgs.length; i += 2) {
             const tokenName = getParameterValue(tokenArgs[i]);
             const tokenValue = getParameterValue(tokenArgs[i + 1]);
@@ -302,17 +334,38 @@ class ScriptletsCompatibilityTable extends CompatibilityTableBase<ScriptletDataS
             }
 
             let validated = false;
+            let hasValidVariant = false;
+            const failedContexts: ValidationContext[] = [];
             for (const productPlatform of productPlatforms) {
                 const supported = this.query(name, productPlatform);
                 if (!supported) {
                     continue;
                 }
                 validated = true;
-                validateParameterList(parameterList, supported, productPlatform, ctx);
+                const variantCtx = new ValidationContext(ctx.baseOffset);
+                validateParameterList(parameterList, supported, productPlatform, variantCtx);
+                if (variantCtx.valid) {
+                    hasValidVariant = true;
+                    break;
+                }
+                failedContexts.push(variantCtx);
             }
 
             if (!validated) {
                 ctx.addError('SCRIPTLET_NOT_FOUND', { scriptlet: name });
+                continue;
+            }
+
+            if (!hasValidVariant) {
+                for (const variantCtx of failedContexts) {
+                    for (const issue of variantCtx.issues ?? []) {
+                        if (issue.type === 'error') {
+                            ctx.addError(issue.messageId, issue.data, issue.start, issue.end);
+                        } else {
+                            ctx.addWarning(issue.messageId, issue.data, issue.start, issue.end);
+                        }
+                    }
+                }
             }
         }
     }

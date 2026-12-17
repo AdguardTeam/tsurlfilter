@@ -389,6 +389,14 @@ describe('Scriptlets Compatibility Table', () => {
                 Platform.AdgExtChrome,
             );
             expect(validCtx.valid).toBe(true);
+
+            const emptyStringCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                "//scriptlet('set-constant', 'foo', '')",
+                emptyStringCtx,
+                Platform.AdgExtChrome,
+            );
+            expect(emptyStringCtx.valid).toBe(true);
         });
 
         it('rejects unsupported scriptlets and accepts variadic calls', () => {
@@ -467,7 +475,7 @@ describe('Scriptlets Compatibility Table', () => {
             expect(computedStyleCtx.issues?.[0]?.messageId).toBe('SCRIPTLET_TOO_FEW_PARAMETERS');
         });
 
-        it('keeps an optional positional argument equal to a token name', () => {
+        it('keeps optional positional arguments equal to token names', () => {
             const positionalCtx = new ValidationContext();
             scriptletsCompatibilityTable.validate(
                 '+js(set-cookie, a, b, reload)',
@@ -478,31 +486,61 @@ describe('Scriptlets Compatibility Table', () => {
 
             const tokenCtx = new ValidationContext();
             scriptletsCompatibilityTable.validate(
-                '+js(set-cookie, a, b, reload, 1)',
+                '+js(set-cookie, a, b, , reload, 1)',
                 tokenCtx,
                 Platform.UboExtChrome,
             );
             expect(tokenCtx.valid).toBe(true);
+
+            const multipleOptionalCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                '+js(prevent-addEventListener, runAt, click)',
+                multipleOptionalCtx,
+                Platform.UboExtChrome,
+            );
+            expect(multipleOptionalCtx.valid).toBe(true);
+
+            const threePositionalCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                '+js(json-prune, a, logstack, b)',
+                threePositionalCtx,
+                Platform.UboExtChrome,
+            );
+            expect(threePositionalCtx.valid).toBe(true);
         });
 
         it('validates wildcard and node input without selecting an arbitrary variant', () => {
             const anyCtx = new ValidationContext();
             scriptletsCompatibilityTable.validate(
-                'example.org##+js(set-cookie, a, b, reload, 2)',
+                'example.org##+js(set-cookie, a, b, , reload, 2)',
                 anyCtx,
                 Platform.Any,
             );
             expect(anyCtx.valid).toBe(false);
             expect(anyCtx.issues?.[0]?.messageId).toBe('SCRIPTLET_INVALID_TOKEN_VALUE');
 
-            const rule = new RuleParserPipeline().parse('example.org##+js(set-cookie, a, b, reload, 2)');
-            expect(rule.type).toBe(CosmeticRuleType.ScriptletInjectionRule);
-            if (rule.type === CosmeticRuleType.ScriptletInjectionRule) {
+            const uboRule = new RuleParserPipeline().parse(
+                'example.org##+js(json-prune, a, , , logstack, all)',
+            );
+            expect(uboRule.type).toBe(CosmeticRuleType.ScriptletInjectionRule);
+            if (uboRule.type === CosmeticRuleType.ScriptletInjectionRule) {
                 const nodeCtx = new ValidationContext();
-                scriptletsCompatibilityTable.validate(rule.body, nodeCtx);
-                expect(nodeCtx.valid).toBe(false);
-                expect(nodeCtx.issues?.some((issue) => issue.messageId === 'SCRIPTLET_INVALID_TOKEN_VALUE'))
-                    .toBe(true);
+                scriptletsCompatibilityTable.validate(uboRule.body, nodeCtx);
+                expect(nodeCtx.valid).toBe(true);
+
+                const anyNodeCtx = new ValidationContext();
+                scriptletsCompatibilityTable.validate(uboRule.body, anyNodeCtx, Platform.Any);
+                expect(anyNodeCtx.valid).toBe(true);
+            }
+
+            const adgRule = new RuleParserPipeline().parse(
+                "example.org#%#//scriptlet('set-cookie', 'a', 'b', '/', '.example.org')",
+            );
+            expect(adgRule.type).toBe(CosmeticRuleType.ScriptletInjectionRule);
+            if (adgRule.type === CosmeticRuleType.ScriptletInjectionRule) {
+                const nodeCtx = new ValidationContext();
+                scriptletsCompatibilityTable.validate(adgRule.body, nodeCtx);
+                expect(nodeCtx.valid).toBe(true);
             }
         });
 
