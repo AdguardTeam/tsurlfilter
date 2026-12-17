@@ -898,6 +898,7 @@ export class UboSandboxRunner {
             const stderrChunks: Buffer[] = [];
             let stderrBytes = 0;
             let settled = false;
+            let stdinError: string | undefined;
             let timer: NodeJS.Timeout;
             /**
              * Converts the bounded diagnostic chunks to display text.
@@ -962,31 +963,36 @@ export class UboSandboxRunner {
             });
             child.on('close', (code) => {
                 const stderr = stderrText();
+                const infrastructureUnavailable = UboSandboxRunner.isUserNamespaceUnavailable(
+                    process.platform,
+                    code ?? (stdinError === undefined ? null : 1),
+                    stderr,
+                );
                 try {
                     lines.push(...reader.finish());
                     finish({
                         code,
-                        lines,
+                        lines: stdinError === undefined ? lines : [],
                         stderr,
-                        infrastructureUnavailable: UboSandboxRunner.isUserNamespaceUnavailable(
-                            process.platform,
-                            code,
-                            stderr,
-                        ),
+                        ...(stdinError === undefined ? {} : { error: stdinError }),
+                        ...(infrastructureUnavailable ? { infrastructureUnavailable } : {}),
                     });
                 } catch (error) {
                     finish({
                         code: null,
                         lines: [],
                         stderr,
-                        error: error instanceof Error ? error.message : String(error),
+                        error: stdinError ?? (error instanceof Error ? error.message : String(error)),
+                        ...(infrastructureUnavailable ? { infrastructureUnavailable } : {}),
                     });
                 }
             });
             child.stdin.on('error', (error) => {
-                finish({
-                    code: null, lines: [], stderr: stderrText(), error: error.message,
-                });
+                if (settled) {
+                    return;
+                }
+                stdinError ??= `Sandbox stdin failed: ${error.message}`;
+                child.kill('SIGKILL');
             });
             child.stdin.end(options.input);
         });

@@ -94,7 +94,7 @@ interface PlatformMatrixVerification {
 /**
  * Explicit corpus command line interface.
  */
-class CorpusCli {
+export class CorpusCli {
     /**
      * Runs acquire or verify and returns a process exit code.
      *

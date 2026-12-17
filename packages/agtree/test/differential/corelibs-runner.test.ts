@@ -40,11 +40,15 @@ if (behavior === 'drop-stdin') {
 let input = '';
 for await (const chunk of process.stdin) input += chunk;
 if (behavior === 'flood-line') {
-    process.stdout.write('x'.repeat(8192) + '\\n');
+    await new Promise((resolve) => {
+        process.stdout.write('x'.repeat(8192) + '\\n', resolve);
+    });
     process.exit(0);
 }
 if (behavior === 'flood-total') {
-    for (let index = 0; index < 10000; index += 1) process.stdout.write('{}\\n');
+    await new Promise((resolve) => {
+        process.stdout.write('{}\\n'.repeat(10000), resolve);
+    });
     process.exit(0);
 }
 if (behavior === 'failure') process.exit(3);

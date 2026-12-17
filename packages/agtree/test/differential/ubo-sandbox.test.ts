@@ -15,6 +15,7 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 
 import { CorpusAcquisition } from '../../scripts/shared/acquisition';
@@ -184,6 +185,24 @@ afterEach(() => {
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+const makePaddedLock = (): UboDifferentialLock => {
+    const lock = makeLock();
+    lock.repositories.Padding = {
+        url: `https://example.com/${'a'.repeat(256 * 1024)}`,
+        rawUrl: 'https://example.com',
+        commit: COMMIT,
+        files: [],
+    };
+    return lock;
+};
+
+const writeFakeNode = (source: string): string => {
+    const script = path.join(makeTemporaryDirectory(), 'fake-node');
+    writeFileSync(script, `#!/bin/sh\n${source}\n`);
+    chmodSync(script, 0o755);
+    return script;
+};
 
 const itOnDarwin = it.runIf(process.platform === 'darwin');
 const itOnSandbox = it.runIf(process.platform === 'darwin' || process.platform === 'linux');
@@ -409,4 +428,96 @@ ${parserSource}`;
         expect(result.error).toMatch(/exited with code 1/i);
         expect(result.probes).toEqual([{ name: UboProbeName.Network, refused: false }]);
     });
+
+    it('kills a fake child that closes stdin early', async () => {
+        const lock = makePaddedLock();
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot);
+        const pidFile = path.join(makeTemporaryDirectory(), 'pid');
+        const script = writeFakeNode([
+            `echo $$ > '${pidFile}'`,
+            'exec 0<&-',
+            'exec sleep 30',
+        ].join('\n'));
+        const createCommand = vi.spyOn(UboSandboxRunner, 'createCommand').mockReturnValue({
+            executable: script,
+            args: [],
+        });
+        let pid: number | undefined;
+        try {
+            const result = await UboSandboxRunner.run({
+                lock,
+                cacheRoot,
+                suite: UboSuite.Small,
+                nodePath: script,
+                timeoutMs: 5000,
+            });
+
+            expect(result.status).toBe(OperationStatus.Failed);
+            expect(result.error).toMatch(/stdin/i);
+            pid = Number(readFileSync(pidFile, 'utf8'));
+            await new Promise((resolve) => {
+                setTimeout(resolve, 500);
+            });
+            expect(() => process.kill(pid!, 0)).toThrow();
+        } finally {
+            createCommand.mockRestore();
+            if (pid !== undefined) {
+                try {
+                    process.kill(pid, 'SIGKILL');
+                } catch {
+                    // The fake child is already gone.
+                }
+            }
+        }
+    }, 15_000);
+
+    it('classifies a Linux namespace failure when stdin fails before close', async () => {
+        const lock = makePaddedLock();
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot);
+        const pidFile = path.join(makeTemporaryDirectory(), 'pid');
+        const script = writeFakeNode([
+            `echo $$ > '${pidFile}'`,
+            "echo 'unshare: unshare failed: Operation not permitted' >&2",
+            'exec 0<&-',
+            'i=0',
+            'while [ "$i" -lt 200000 ]; do i=$((i + 1)); done',
+            'exit 1',
+        ].join('\n'));
+        const createCommand = vi.spyOn(UboSandboxRunner, 'createCommand').mockReturnValue({
+            executable: script,
+            args: [],
+        });
+        const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+        Object.defineProperty(process, 'platform', { configurable: true, value: 'linux' });
+        let pid: number | undefined;
+        try {
+            const result = await UboSandboxRunner.run({
+                lock,
+                cacheRoot,
+                suite: UboSuite.Small,
+                nodePath: script,
+                timeoutMs: 5000,
+            });
+
+            expect(result.status).toBe(OperationStatus.InfraUnavailable);
+            expect(result.error).toMatch(/user namespaces are unavailable/i);
+            pid = Number(readFileSync(pidFile, 'utf8'));
+            await new Promise((resolve) => {
+                setTimeout(resolve, 500);
+            });
+            expect(() => process.kill(pid!, 0)).toThrow();
+        } finally {
+            Object.defineProperty(process, 'platform', originalPlatform);
+            createCommand.mockRestore();
+            if (pid !== undefined) {
+                try {
+                    process.kill(pid, 'SIGKILL');
+                } catch {
+                    // The fake child is already gone.
+                }
+            }
+        }
+    }, 15_000);
 });

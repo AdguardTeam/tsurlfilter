@@ -1,19 +1,46 @@
-import { readFileSync } from 'node:fs';
-
-import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import {
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 import {
+    afterEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
+
+import { type AcquisitionTransport, CorpusAcquisition } from '../../scripts/shared/acquisition';
+import { CorpusCli } from '../../scripts/shared/corpus-cli';
+import {
     CorpusFileRole,
+    type CorpusLock,
     corpusLockSchema,
+    LockFile,
     LockSchema,
     uboDifferentialLockSchema,
 } from '../../scripts/shared/lock';
 import { AdGuardEngineProvider } from '../../scripts/shared/providers';
+import { OperationStatus } from '../../scripts/shared/status';
 
 const CORPUS_LOCK_PATH = new URL('corpus.lock.json', import.meta.url);
 const UBO_LOCK_PATH = new URL('ubo-differential.lock.json', import.meta.url);
+const temporaryDirectories: string[] = [];
 
-const readJson = (path: URL): unknown => JSON.parse(readFileSync(path, 'utf8'));
+const readJson = (url: URL): unknown => JSON.parse(readFileSync(url, 'utf8'));
+const readFixture = (name: string): Buffer => readFileSync(new URL(`fixtures/${name}`, import.meta.url));
+
+afterEach(() => {
+    for (const directory of temporaryDirectories.splice(0)) {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
 
 const lockWithPaths = (paths: string[]): unknown => {
     const lock = corpusLockSchema.parse(readJson(CORPUS_LOCK_PATH));
@@ -121,5 +148,78 @@ describe('differential lock schemas', () => {
             'filters/filter_21_Annoyances_Other/filter.txt',
             'platforms/windows/filters/14.txt',
         ]))).toThrow(/14.*21|21.*14/);
+    });
+
+    it('fails verification when a locked platform output has no provider pair', async () => {
+        const directory = mkdtempSync(path.join(tmpdir(), 'agtree-corpus-cli-'));
+        temporaryDirectories.push(directory);
+        const bodies = new Map<string, Buffer>([
+            ['filters/filter_2_Base/filter.txt', readFixture('adguard-base-intermediate.txt')],
+            ['filters/filter_2_Base/metadata.json', readFixture('adguard-base-metadata.json')],
+            ['filters/filter_2_Base/revision.json', readFixture('adguard-base-revision.json')],
+            ['platforms/windows/filters/2.txt', readFixture('adguard-base-windows-diff.txt')],
+            ['platforms/mac/filters/2.txt', Buffer.from('Unknown platform output\n')],
+        ]);
+        const roles = new Map<string, CorpusFileRole>([
+            ['filters/filter_2_Base/filter.txt', CorpusFileRole.AdGuardIntermediate],
+            ['filters/filter_2_Base/metadata.json', CorpusFileRole.AdGuardMetadata],
+            ['filters/filter_2_Base/revision.json', CorpusFileRole.AdGuardRevision],
+            ['platforms/windows/filters/2.txt', CorpusFileRole.AdGuardPlatform],
+            ['platforms/mac/filters/2.txt', CorpusFileRole.AdGuardPlatform],
+        ]);
+        const lock: CorpusLock = {
+            schema: LockSchema.Corpus,
+            providers: {
+                'adguard-base-windows': { diffPath: '! Diff-Path: ../patches/2/2-s-0-3600.patch' },
+            },
+            repositories: {
+                FiltersRegistry: {
+                    url: 'https://github.com/AdguardTeam/FiltersRegistry.git',
+                    rawUrl: 'https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry',
+                    commit: 'cccccccccccccccccccccccccccccccccccccccc',
+                    files: [...bodies].map(([filePath, body]) => ({
+                        path: filePath,
+                        bytes: body.length,
+                        sha256: createHash('sha256').update(body).digest('hex'),
+                        role: roles.get(filePath)!,
+                    })),
+                },
+            },
+        };
+        const lockPath = path.join(directory, 'corpus.lock.json');
+        const cacheRoot = path.join(directory, 'cache');
+        writeFileSync(lockPath, LockFile.stringify(lock));
+        const parsedLock = await LockFile.read(lockPath) as CorpusLock;
+        const transport: AcquisitionTransport = {
+            request: vi.fn(async (url: string) => {
+                const [, body] = [...bodies].find(([filePath]) => url.endsWith(filePath)) ?? [];
+                return { status: body ? 200 : 404, body: body ?? Buffer.alloc(0) };
+            }),
+        };
+        const acquired = await CorpusAcquisition.acquire({ lock: parsedLock, cacheRoot, transport });
+        expect(acquired.status).toBe(OperationStatus.Passed);
+        const output: string[] = [];
+        const write = vi.spyOn(process.stdout, 'write').mockImplementation(((chunk: string) => {
+            output.push(chunk);
+            return true;
+        }) as typeof process.stdout.write);
+        try {
+            const code = await CorpusCli.main([
+                'verify',
+                '--offline',
+                '--lock',
+                lockPath,
+                '--cache-root',
+                cacheRoot,
+            ], {});
+
+            expect(code).toBe(1);
+            expect(JSON.parse(output.join(''))).toMatchObject({
+                status: OperationStatus.Failed,
+                error: expect.stringMatching(/provider pair.*platforms\/mac\/filters\/2\.txt/),
+            });
+        } finally {
+            write.mockRestore();
+        }
     });
 });
