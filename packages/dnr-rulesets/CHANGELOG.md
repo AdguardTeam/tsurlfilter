@@ -14,15 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Built rulesets no longer ship the source map and the rules hash map, which
-  makes them about 20% smaller. They are published as a new 7.x line and
-  require `@adguard/tswebextension` 8.0 or later, which rebuilds the tables
+- **BREAKING:** Built-in MV3 rulesets no longer include the source map and the
+  rules hash map, which makes them about 20% smaller. Reading such rulesets
+  requires `@adguard/tswebextension` 8.0.2 or later, which rebuilds the tables
   from the filter text when the filtering log, a user `$badfilter` rule or a
-  limit report needs them; an older `@adguard/tswebextension` loads such
-  rulesets but loses those three features for them. The build fails if a
-  ruleset cannot rebuild its tables exactly.
-- `watch` keeps writing the tables, so the declarative filtering log answers
-  immediately for the filters under development.
+  limit report needs them.
 
 ### Deprecated
 
