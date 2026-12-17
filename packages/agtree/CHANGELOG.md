@@ -163,9 +163,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   case sensitivity or capturing groups are rejected; tolerant whole-list
   conversion keeps the original rule and records the degradation.
 - Scriptlet compatibility data uses current upstream canonical names and
-  `.js`-free uBlock Origin aliases. uBlock Origin token metadata for
-  `json-prune`, `json-edit`, `prevent-fetch`, `set-constant`, `set-attr` and
-  related scriptlets includes the actual key-value arguments.
+  `.js`-free uBlock Origin aliases. uBlock Origin token metadata includes the
+  actual key-value arguments for `json-prune`, `json-edit`, `prevent-fetch`,
+  `set-constant`, `set-attr`, node-text and other scriptlets.
 - Scriptlet entries keep nested metadata in camelCase, so parameters,
   variadic arguments and uBO tokens expose the documented fields.
 

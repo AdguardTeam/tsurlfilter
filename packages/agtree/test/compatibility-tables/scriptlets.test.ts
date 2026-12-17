@@ -584,6 +584,24 @@ describe('Scriptlets Compatibility Table', () => {
             expect(inferredCtx.valid).toBe(true);
         });
 
+        it('validates the condition token for node text scriptlets', () => {
+            const replaceCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                '+js(rpnt, script, a, b, condition, c)',
+                replaceCtx,
+                Platform.UboExtChrome,
+            );
+            expect(replaceCtx.valid).toBe(true);
+
+            const removeCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                '+js(rmnt, script, a, condition, c)',
+                removeCtx,
+                Platform.UboExtChrome,
+            );
+            expect(removeCtx.valid).toBe(true);
+        });
+
         it('validates uBO scriptlets backed by redirect resources', () => {
             const calls = [
                 '+js(popads-dummy)',
