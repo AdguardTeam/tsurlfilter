@@ -7,7 +7,7 @@ for contributing to the `tsurlfilter` monorepo.
 
 - **Node.js**: `^22.23.5 || ^24.22.1 || >=26.12.1` (the root `engines.node`
   range; use [nvm](https://github.com/nvm-sh/nvm) to manage versions)
-- **pnpm**: v10.33.4 (see [pnpm installation](https://pnpm.io/installation))
+- **pnpm**: v12.26.0 (see [pnpm installation](https://pnpm.io/installation))
 - **Git**: latest stable version
 - **OS**: macOS or Linux (some commands may not work on Windows without WSL)
 
