@@ -22,6 +22,8 @@ import {
     createPackageIndex,
     examplesWatched,
     isBenignRootPath,
+    masterRef,
+    resolveChangedFilesPlan,
     targets,
 } from '../scripts/ci/affected-classifier.mjs';
 
@@ -173,7 +175,7 @@ test('unattributed packages/ path forces the full matrix', () => {
     assert.equal(rootAffected, true);
 });
 
-test('null change list (push or other event) forces the full matrix', () => {
+test('null change list (full run) forces the full matrix', () => {
     const { include, rootAffected } = classify(null);
 
     assert.deepEqual(include.map(({ target }) => target), allTargets);
@@ -350,5 +352,148 @@ test('a non-ASCII path inside a package attributes the package', () => {
         assert.equal(outputs['root-affected'], 'false');
     } finally {
         fs.rmSync(fixture.root, { recursive: true, force: true });
+    }
+});
+
+test('a master push diffs its own before..HEAD range', () => {
+    // Three commits touch different packages and `before` points at the first
+    // one, so before..HEAD covers exactly the middle and last commits. Both
+    // substitutions a careless CLI could make yield a different matrix —
+    // HEAD~1..HEAD drops the middle commit and origin/master...HEAD adds the
+    // first one — so ignoring BEFORE_SHA fails here either way (a single
+    // commit on top of the clone cannot tell those diffs apart).
+    const fixture = createGitFixture();
+
+    try {
+        const commitFile = (dir, name) => {
+            fs.writeFileSync(path.join(fixture.clone, 'packages', dir, name), 'export {};\n');
+            execFileSync('git', [...fixture.gitArgs, 'add', '.'], { cwd: fixture.clone, env: fixture.gitEnv });
+            execFileSync('git', [...fixture.gitArgs, 'commit', '-m', `touch ${dir}`], { cwd: fixture.clone, env: fixture.gitEnv });
+        };
+
+        commitFile('logger', 'first.ts');
+        commitFile('css-tokenizer', 'second.ts');
+        commitFile('agtree', 'third.ts');
+        const beforeSha = execFileSync('git', [...fixture.gitArgs, 'rev-parse', 'HEAD~2'], { cwd: fixture.clone, encoding: 'utf8' }).trim();
+
+        const { status, stderr, outputs } = runCli(fixture, {
+            EVENT_NAME: 'push',
+            GITHUB_REF: 'refs/heads/master',
+            BEFORE_SHA: beforeSha,
+        });
+        assert.equal(status, 0, `CLI failed: ${stderr}`);
+        const { include } = JSON.parse(outputs.matrix.replace(/^matrix=/, ''));
+
+        // Exactly the two commits after `before`: the logger commit sits at
+        // `before` itself and must NOT be in the diff.
+        assert.deepEqual(include.map(({ target }) => target), ['css-tokenizer', 'agtree']);
+        assert.equal(outputs['root-affected'], 'false');
+    } finally {
+        fs.rmSync(fixture.root, { recursive: true, force: true });
+    }
+});
+
+test('an unreachable previous commit falls back to the full matrix', () => {
+    const fixture = createGitFixture();
+
+    try {
+        fs.writeFileSync(path.join(fixture.clone, 'packages', 'agtree', 'changed.ts'), 'export {};\n');
+        execFileSync('git', [...fixture.gitArgs, 'add', '.'], { cwd: fixture.clone, env: fixture.gitEnv });
+        execFileSync('git', [...fixture.gitArgs, 'commit', '-m', 'change agtree'], { cwd: fixture.clone, env: fixture.gitEnv });
+
+        // Well-formed 40-hex but never fetched: the force-push case. The CLI
+        // must probe reachability and overstate to a full run instead of
+        // failing.
+        const { status, stderr, outputs } = runCli(fixture, {
+            EVENT_NAME: 'push',
+            GITHUB_REF: 'refs/heads/master',
+            BEFORE_SHA: '1234567890abcdef1234567890abcdef12345678',
+        });
+        assert.equal(status, 0, `CLI failed: ${stderr}`);
+        const { include } = JSON.parse(outputs.matrix.replace(/^matrix=/, ''));
+        assert.equal(include.length, targets.length);
+        assert.equal(outputs['root-affected'], 'true');
+    } finally {
+        fs.rmSync(fixture.root, { recursive: true, force: true });
+    }
+});
+
+const realSha = '97adc0ad9e95dcf3c4dd1cf2f6ee6a3f4d7f4c8e';
+const zeroSha = '0'.repeat(40);
+
+test('planner diffs pull requests against the base branch', () => {
+    const plan = resolveChangedFilesPlan({
+        eventName: 'pull_request',
+        ref: 'refs/pull/42/merge',
+        baseRef: 'master',
+        beforeSha: undefined,
+    });
+
+    assert.deepEqual(plan, { mode: 'diff-base' });
+});
+
+test('planner requires a base branch for pull requests', () => {
+    assert.throws(
+        () => resolveChangedFilesPlan({
+            eventName: 'pull_request',
+            ref: 'refs/pull/42/merge',
+            baseRef: '',
+            beforeSha: undefined,
+        }),
+        /Missing BASE_REF/,
+    );
+});
+
+test('planner diffs master pushes against the previous commit', () => {
+    // Pins the constant: GITHUB_REF carries the literal ref, so a renamed
+    // masterRef must fail here instead of silently degrading to full runs.
+    assert.equal(masterRef, 'refs/heads/master');
+
+    const plan = resolveChangedFilesPlan({
+        eventName: 'push',
+        ref: masterRef,
+        beforeSha: realSha,
+    });
+
+    assert.deepEqual(plan, { mode: 'diff-before' });
+});
+
+test('planner runs the full suite for a master push without a usable previous commit', () => {
+    for (const beforeSha of [undefined, '', zeroSha]) {
+        const plan = resolveChangedFilesPlan({
+            eventName: 'push',
+            ref: masterRef,
+            beforeSha,
+        });
+
+        assert.deepEqual(plan, { mode: 'full' }, `beforeSha=${String(beforeSha)}`);
+    }
+});
+
+test('planner runs the full suite for pushes to other branches', () => {
+    for (const ref of [
+        'refs/heads/release/browser-extension-v5.6',
+        'refs/heads/some-feature',
+        'refs/tags/v1.0.0',
+    ]) {
+        const plan = resolveChangedFilesPlan({
+            eventName: 'push',
+            ref,
+            beforeSha: realSha,
+        });
+
+        assert.deepEqual(plan, { mode: 'full' }, ref);
+    }
+});
+
+test('planner runs the full suite for schedule and workflow_dispatch', () => {
+    for (const eventName of ['schedule', 'workflow_dispatch', 'repository_dispatch']) {
+        const plan = resolveChangedFilesPlan({
+            eventName,
+            ref: masterRef,
+            beforeSha: zeroSha,
+        });
+
+        assert.deepEqual(plan, { mode: 'full' }, eventName);
     }
 });
