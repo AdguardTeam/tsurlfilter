@@ -144,7 +144,7 @@ const getModifiersCompatibilityTableData = (dir: string, redirectsData: Compatib
         const valueFormatTrimmed = RedirectValueFormat.expand(valueFormat.trim(), redirectsData);
 
         // If it is a known validator, we don't need to validate it further
-        if (!valueFormatTrimmed && KNOWN_VALIDATORS.has(valueFormatTrimmed)) {
+        if (KNOWN_VALIDATORS.has(valueFormatTrimmed)) {
             return data;
         }
 
