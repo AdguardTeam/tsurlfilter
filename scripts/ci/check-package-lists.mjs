@@ -264,6 +264,70 @@ if (/Compute dev version suffix/.test(bridgeWorkflowInstructions)) {
 }
 console.log('bridge single pack/publish: OK (one docker-build step, one VERSION_SUFFIX with github.run_number)');
 
+// 4e. The opt-in `dev-builds` gate must stay effective. `labeled` must be in
+//     the pull_request trigger types, the `changes` gate must carry the open
+//     state, the label literal and the action/label.name clause, and the
+//     concurrency group must embed the gate predicate verbatim.
+//
+//     The group and the gate are two copies of one condition: `concurrency`
+//     cannot read job state, and a workflow cannot share a scalar between the
+//     two. If the gate becomes stricter alone, a run that skips every job still
+//     joins the real group and can cancel (push-style events) or displace
+//     (label events) a publishing run; if the group drifts, a publishing run
+//     stops serializing. Both failures are silent — the symptom is only "the
+//     dev builds did not update" — so the duplication is pinned here instead
+//     of by the "Keep this condition in sync" comment.
+//
+//     Folded scalars (`>-`) are read with YAML line folding (single newlines
+//     become spaces), so the comparison sees the expression the runner sees.
+/**
+ * Reads a folded YAML scalar (`key: >-`) that starts at the matching line and
+ * returns it as one whitespace-normalized string.
+ *
+ * @param {string[]} lines Workflow lines to scan.
+ * @param {RegExp} pattern Matches the scalar's key line.
+ * @returns {string | null} The folded value, or null when the key is absent.
+ */
+const readFoldedScalar = (lines, pattern) => {
+    const start = lines.findIndex((line) => pattern.test(line));
+    if (start === -1) return null;
+    const indent = lines[start].match(/^(\s*)/)[1].length;
+    const parts = [];
+    for (let i = start + 1; i < lines.length; i += 1) {
+        const line = lines[i];
+        if (line.trim() === '') continue;
+        if (line.match(/^(\s*)/)[1].length <= indent) break;
+        parts.push(line.trim());
+    }
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
+};
+
+const groupPredicate = readFoldedScalar(bridgeWorkflow.split(/\r?\n/), /^\s*group:\s*>-\s*$/);
+const changesGate = readFoldedScalar(
+    bridgeJobBlock('changes').split(/\r?\n/),
+    /^\s*if:\s*>-\s*$/,
+);
+if (!groupPredicate || !changesGate) {
+    fail('devex-bridge.yml: could not read the concurrency group / changes gate folded scalars (format changed?)');
+}
+if (!/^\s*types:\s*\[[^\]]*\blabeled\b[^\]]*\]/m.test(bridgeWorkflowInstructions)) {
+    fail('devex-bridge.yml: pull_request types must include `labeled` — adding the dev-builds label must start a run without a push (format changed?)');
+}
+const gateFragments = [
+    "github.event.pull_request.state == 'open'",
+    "contains(github.event.pull_request.labels.*.name, 'dev-builds')",
+    "(github.event.action != 'labeled' || github.event.label.name == 'dev-builds')",
+];
+for (const fragment of gateFragments) {
+    if (!changesGate.includes(fragment)) {
+        fail(`devex-bridge.yml: the changes gate is missing '${fragment}' (format changed?)`);
+    }
+}
+if (!groupPredicate.includes(changesGate)) {
+    fail(`devex-bridge.yml: the concurrency group does not embed the changes gate verbatim — a skipped run could cancel or displace a publishing run, or a publishing run could stop serializing.\n  gate:  ${changesGate}\n  group: ${groupPredicate}`);
+}
+console.log('bridge opt-in gate: OK (labeled trigger, gate clauses, group embeds the gate)');
+
 console.log('package list drift check passed');
 
 // 5. The supported stable DNR ruleset lines have a single source of truth — the

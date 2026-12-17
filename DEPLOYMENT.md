@@ -47,9 +47,13 @@ derived from the package changelog and injected temporarily by
    (`@adguard/dnr-rulesets` releases publish to the internal Artifact Keeper
    instead of npm; its npm package is fed by the weekly `latest`-line snapshot
    of `publish-stable-dnr-rulesets.yml`, see AG-59859) → tag
-   `<package>-v<version>` (created only after the publish
-   succeeds) → private GitHub Release in this repository and, in parallel,
-   mirror to `AdguardTeam/tsurlfilter` + public GitHub Release → Slack.
+   `<package>-v<version>` (created only after the publish succeeds, through the
+   shared
+   `AdGuardSoftwareLimited/ext-shared-actions/.github/actions/create-git-tag@master`
+   action as an annotated tag; `tag after build, never move a tag`: an existing
+   tag is never deleted or moved) → private GitHub Release in this repository
+   and, in parallel, mirror to `AdguardTeam/tsurlfilter` + public GitHub Release
+   → Slack.
 
 There is no version-increment workflow. Start the next release by dispatching
 `prepare-release.yml` with the next version.
@@ -73,6 +77,11 @@ section instead.
     -f ref=<merge-commit-sha-of-the-release-pr>
   ```
 
+  The workflow file comes from the git ref the run is dispatched from, not
+  from the `ref` input: dispatch from the branch that carries the fix (for
+  example `master` after the fix is merged), and pass the release commit (the
+  merge commit SHA of the release PR) in the `ref` input.
+
 - **Partial publish** (the version is already on the registry, but a later leg
   failed — e.g. tag or mirror): do **not** re-dispatch — the publish would be
   rejected (409) and the later legs are gated on a successful publish. Re-run
@@ -92,6 +101,23 @@ section instead.
   leg would hit the 409 anyway. Re-dispatch with the pinned `ref` above only
   if the version is not yet on the registry, otherwise complete the
   tag, private-release, and mirror legs manually.
+
+- **Existing tag on the same commit**: do not retry with a fresh dispatch
+  pinned to the merge commit SHA — when the version is already on the
+  registry, the dispatch fails at the publish leg with 409 and the tag job is
+  skipped. Re-run the failed jobs of the original run instead (including after
+  a partial publish), so the tag job keeps the existing `<package>-v<version>`
+  tag without a push and the remaining release legs complete.
+- **Existing tag on another commit**: if the tag already points at a different
+  commit, the tag job fails without moving it. Do not rewrite or delete the
+  tag — release a new patch (new version) instead. The publish workflow
+  releases only the prepared `<package>-v<version>` version; its dispatch
+  takes `package`, `ref` and `dry_run`.
+
+The tag is created through the shared
+`AdGuardSoftwareLimited/ext-shared-actions/.github/actions/create-git-tag@master`
+action only after the publish leg succeeds (`tag after build, never move a
+tag`).
 
 ## Scheduled automation
 
@@ -142,6 +168,34 @@ section instead.
    next weekly round, AG-59859). A manual dispatch with `line` set publishes
    that line; an empty `line` publishes all enabled lines (7.0). Failures are
    reported to Slack.
+  - **Release preview**: in the `build` job, after the tarball is built and
+    verified and before the artifact upload and the publish jobs, the shared
+    `AdGuardSoftwareLimited/ext-shared-actions/.github/actions/show-release-contents@master`
+    action prints the `Release contents` and `Changelog` annotations and a
+    `### Release contents` job summary. The inputs come from the `Stamp stable
+    version` output (`version` = `<line>.<timestamp>`), the exact published
+    tarball `build-output/artifacts/dnr-rulesets.tgz` (`files`), the built
+    commit (`changelog-ref`, `HEAD` of the checked out stable branch) and
+    `changelog-path: packages/dnr-rulesets/CHANGELOG.md`. `notes` is not
+    passed: the line parses no changelog section (a timestamp version has no
+    released section in that changelog). With empty notes the action emits a
+    non-failing `No release notes` warning, omits the `Release notes`
+    annotation, writes `_No changelog entries for this version._` in the
+    summary, and keeps the changelog link. This line creates no git tag, so
+    `tag` is not passed; the summary's dist-tag rows name the registry: the
+    Artifact Keeper dist-tag comes from the workflow's `tag` input
+    (`stable-<line>`), and the npm dist-tag row states `latest` only when
+    `publish_npm` is set. The summary rows also name the approval state
+    (none — the pipeline is unattended; `publish-ak` has no environment and
+    `npm-stable-dnr-rulesets` only restricts the workflow ref to `master`),
+    the ungated jobs and the coverage (this job's tarball only). The step
+    fails closed: a failed preview stops `build`, so the artifact is not
+    uploaded and neither publish job starts. To recover, merge the fix and
+    dispatch from the branch that carries it (`master`): the workflow file is
+    taken from the git ref the run is dispatched from, not from an input, and
+    the `line` input only selects which `stable/dnr-rulesets-<line>` branch
+    the build checks out; this line has no `ref` input and creates no release
+    tag.
   - **npm metadata budget**: the packument
     (`https://registry.npmjs.org/@adguard%2Fdnr-rulesets`) is ~79 MB of the
     registry's 100 MB limit, from 22 000+ versions at ~4 KB each, and it only

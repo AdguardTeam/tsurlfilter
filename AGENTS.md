@@ -127,19 +127,21 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   affected, and `docs` additionally skips on master pushes (the aggregate job
   treats that skip as legitimate there). A failure-notify job alerts Slack on
   broken master and nightly full-suite runs.
-- `devex-bridge.yml` — on same-repository PRs touching any of the six packages
-  consumed by the browser extension, publishes them to the dedicated internal
-  Artifact Keeper dev registry (`npm-internal-dev`) as run-scoped
-  `<next-patch>-dev.pr<N>.<run_number>` versions (AK is immutable; each
-  workflow run gets a new run number, so every run yields fresh builds for all
-  six) and posts a usage comment on the PR. Same-repo PRs only (publishes use
-  the org AK secret). Requires the org variable `ARTIFACT_KEEPER_URL` and
-  secret `ARTIFACT_KEEPER_API_KEY`. See DEVELOPMENT.md for the developer
-  workflow.
+- `devex-bridge.yml` — opt-in: on same-repository PRs carrying the `dev-builds`
+  label and touching any of the six packages consumed by the browser extension,
+  publishes them to the dedicated internal Artifact Keeper dev registry
+  (`npm-internal-dev`) as run-scoped `<next-patch>-dev.pr<N>.<run_number>`
+  versions (AK is immutable; each workflow run gets a new run number, so every
+  run yields fresh builds for all six) and posts a usage comment on the PR.
+  Without the label no job runs; adding the label starts a run without a push.
+  Same-repo PRs only (publishes use the org AK secret). Requires the org
+  variable `ARTIFACT_KEEPER_URL` and secret `ARTIFACT_KEEPER_API_KEY`. See
+  DEVELOPMENT.md for the developer workflow.
   Cleanup is delegated to AK rather than CI: `npm-internal-dev` carries a
   lifecycle policy `max_age_days=7`, so every dev build expires 7 days after
   publish. A PR idle for more than 7 days loses its dev builds and needs a
-  re-push to republish them.
+  re-push (or a remove-and-re-add of the `dev-builds` label) to republish
+  them.
 - `prepare-release.yml` — opens a per-package release PR (thin caller of
   `_prepare-release-monorepo.yml`).
 - `_prepare-release-monorepo.yml` — reusable monorepo prepare engine: finalizes
@@ -173,12 +175,18 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   but cannot be fetched fails the round. A manual dispatch with `line`
   publishes that line; an empty `line` publishes all enabled lines (7.0).
   Line 7.0 runs `_publish-stable-dnr-rulesets-line.yml`: checks the branch
-  out, stamps a `<line>.<timestamp>` version, builds the Docker target, and
-  publishes the tarball to the internal Artifact Keeper npm registry (shared
-  `deploy-to-ak-npm.yml`), where the browser-extension auto-build installs
-  rulesets from. The public npm registry gets `latest`, once a week on the
-  Monday round (`resolve-lines` computes the `publish_npm` flag; a dispatch
-  can force it for the `latest` line). There is no automatic retry — a failed
+  out, stamps a `<line>.<timestamp>` version, builds the Docker target, prints
+  the release preview through the shared `show-release-contents` action
+  (`ext-shared-actions`, pinned at `master`) before the artifact upload and
+  the publish jobs, and publishes the tarball to the internal Artifact Keeper
+  npm registry (shared `deploy-to-ak-npm.yml`), where the browser-extension
+  auto-build installs rulesets from. A stamped version creates no git tag and
+  the line passes no parsed changelog notes, so the preview shows the Artifact
+  Keeper dist-tag without a tag (npm `latest` only when `publish_npm` is set)
+  and omits the `Release notes` annotation with a non-failing warning. The
+  public npm registry gets `latest`, once a week on the Monday round
+  (`resolve-lines` computes the `publish_npm` flag; a dispatch can force it
+  for the `latest` line). There is no automatic retry — a failed
   publish waits for the next weekly round — and the version check fails closed,
   so a 429/5xx/timeout skips the publish instead of pushing blindly. The
   cadence is a metadata budget: the packument is ~79 MB of npm's 100 MB limit
