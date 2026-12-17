@@ -129,12 +129,18 @@ describe('Scriptlets Compatibility Table', () => {
     });
 
     it('scriptletsCompatibilityTable.get - isTrusted is true for trusted scriptlets', () => {
-        const data = scriptletsCompatibilityTable.get(
-            'trusted-click-element',
-            Platform.AdgExtChrome,
-        );
-        expect(data).not.toBeNull();
-        expect(data!.isTrusted).toBe(true);
+        const cases: Array<[string, Platform]> = [
+            ['trusted-click-element', Platform.AdgExtChrome],
+            ['trusted-set-local-storage-item', Platform.AdgExtChrome],
+            ['trusted-set-session-storage-item', Platform.AdgExtChrome],
+            ['trusted-set-session-storage-item.js', Platform.UboExtChrome],
+        ];
+
+        for (const [name, platform] of cases) {
+            const data = scriptletsCompatibilityTable.get(name, platform);
+            expect(data, `${name} on ${platform}`).not.toBeNull();
+            expect(data!.isTrusted, `${name} on ${platform}`).toBe(true);
+        }
     });
 
     it('scriptletsCompatibilityTable.get - platform entries keep common parameters', () => {

@@ -199,6 +199,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   in the uBlock Origin compatibility data.
 - Scriptlet descriptions and `debug` metadata are no longer dropped when
   loading compatibility data.
+- `trusted-set-session-storage-item` is marked as a trusted scriptlet in the
+  compatibility data for AdGuard and uBlock Origin.
 - `findLast()` accepts an ordinary boolean predicate again, like `find()` and
   `findAll()`, while retaining type-guard narrowing.
 - A pathologically nested preprocessor expression (e.g. `!#if` with 5,000
