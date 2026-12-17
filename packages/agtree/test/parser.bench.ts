@@ -17,6 +17,8 @@ const {
 } = BENCH_SUPPORT;
 
 const { RuleParserPipeline } = AGTREE;
+const { RuleParser: V4RuleParser } = AGTreeV4;
+const { RuleParser: V5RuleParser } = AGTreeV5;
 
 // Keep the timed work observable: each bench accumulates a cheap checksum here
 // so the engine can't eliminate the closure, and we guard it after the run.
@@ -32,12 +34,12 @@ test('AGTree parse: current vs v4 and v5', async ({ bench }) => {
         }),
         bench('v4 parse', () => {
             for (const rule of RULES) {
-                resultSink += AGTreeV4.RuleParser.parse(rule, V4_PARSE_OPTIONS) ? 1 : 0;
+                resultSink += V4RuleParser.parse(rule, V4_PARSE_OPTIONS) ? 1 : 0;
             }
         }),
         bench('v5 parse', () => {
             for (const rule of RULES) {
-                resultSink += AGTreeV5.RuleParser.parse(rule, V5_PARSE_OPTIONS) ? 1 : 0;
+                resultSink += V5RuleParser.parse(rule, V5_PARSE_OPTIONS) ? 1 : 0;
             }
         }),
     );

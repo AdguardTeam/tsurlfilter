@@ -17,6 +17,8 @@ const {
 } = BENCH_SUPPORT;
 
 const { RuleConverter, RuleParserPipeline } = AGTREE;
+const { RuleConverter: V4RuleConverter, RuleParser: V4RuleParser } = AGTreeV4;
+const { RuleConverter: V5RuleConverter, RuleParser: V5RuleParser } = AGTreeV5;
 
 // Keep the timed work observable: each bench accumulates a cheap checksum here
 // so the engine can't eliminate the closure, and we guard it after the run.
@@ -25,8 +27,8 @@ let resultSink = 0;
 test('AGTree convert: current vs v4 and v5', async ({ bench }) => {
     const parser = new RuleParserPipeline();
     const currentNodes = RULES.map((rule) => parser.parse(rule, CURRENT_PARSE_OPTIONS));
-    const v4Nodes = RULES.map((rule) => AGTreeV4.RuleParser.parse(rule, V4_PARSE_OPTIONS));
-    const v5Nodes = RULES.map((rule) => AGTreeV5.RuleParser.parse(rule, V5_PARSE_OPTIONS));
+    const v4Nodes = RULES.map((rule) => V4RuleParser.parse(rule, V4_PARSE_OPTIONS));
+    const v5Nodes = RULES.map((rule) => V5RuleParser.parse(rule, V5_PARSE_OPTIONS));
 
     await bench.compare(
         bench('current convert', () => {
@@ -36,12 +38,12 @@ test('AGTree convert: current vs v4 and v5', async ({ bench }) => {
         }),
         bench('v4 convert', () => {
             for (const node of v4Nodes) {
-                resultSink += AGTreeV4.RuleConverter.convertToAdg(node).result.length;
+                resultSink += V4RuleConverter.convertToAdg(node).result.length;
             }
         }),
         bench('v5 convert', () => {
             for (const node of v5Nodes) {
-                resultSink += AGTreeV5.RuleConverter.convertToAdg(node).result.length;
+                resultSink += V5RuleConverter.convertToAdg(node).result.length;
             }
         }),
     );
