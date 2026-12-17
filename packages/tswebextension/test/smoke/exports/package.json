@@ -1,4 +1,5 @@
 {
+  "name": "tswebextension-smoke-exports",
   "main": "index.js",
   "license": "MIT",
   "author": "Adguard Software Ltd.",
@@ -8,6 +9,6 @@
     "test": "./test.sh"
   },
   "devDependencies": {
-    "tsx": "^4.19.3"
+    "tsx": "catalog:"
   }
 }

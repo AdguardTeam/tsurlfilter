@@ -2,6 +2,8 @@ packages:
   - "packages/*"
   - "packages/examples/*"
   - "packages/tsurlfilter/test/builders/*"
+  - "packages/tswebextension/test/builders/*"
+  - "packages/tswebextension/test/smoke/exports"
 
 # Keep workspace packages linked to their local versions instead of the
 # published @adguard/agtree 3.x release.
