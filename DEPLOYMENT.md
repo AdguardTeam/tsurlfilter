@@ -47,9 +47,13 @@ derived from the package changelog and injected temporarily by
    (`@adguard/dnr-rulesets` releases publish to the internal Artifact Keeper
    instead of npm; its npm package is fed by the weekly `latest`-line snapshot
    of `publish-stable-dnr-rulesets.yml`, see AG-59859) → tag
-   `<package>-v<version>` (created only after the publish
-   succeeds) → private GitHub Release in this repository and, in parallel,
-   mirror to `AdguardTeam/tsurlfilter` + public GitHub Release → Slack.
+   `<package>-v<version>` (created only after the publish succeeds, through the
+   shared
+   `AdGuardSoftwareLimited/ext-shared-actions/.github/actions/create-git-tag@master`
+   action as an annotated tag; `tag after build, never move a tag`: an existing
+   tag is never deleted or moved) → private GitHub Release in this repository
+   and, in parallel, mirror to `AdguardTeam/tsurlfilter` + public GitHub Release
+   → Slack.
 
 There is no version-increment workflow. Start the next release by dispatching
 `prepare-release.yml` with the next version.
@@ -97,6 +101,23 @@ section instead.
   leg would hit the 409 anyway. Re-dispatch with the pinned `ref` above only
   if the version is not yet on the registry, otherwise complete the
   tag, private-release, and mirror legs manually.
+
+- **Existing tag on the same commit**: do not retry with a fresh dispatch
+  pinned to the merge commit SHA — when the version is already on the
+  registry, the dispatch fails at the publish leg with 409 and the tag job is
+  skipped. Re-run the failed jobs of the original run instead (including after
+  a partial publish), so the tag job keeps the existing `<package>-v<version>`
+  tag without a push and the remaining release legs complete.
+- **Existing tag on another commit**: if the tag already points at a different
+  commit, the tag job fails without moving it. Do not rewrite or delete the
+  tag — release a new patch (new version) instead. The publish workflow
+  releases only the prepared `<package>-v<version>` version; its dispatch
+  takes `package`, `ref` and `dry_run`.
+
+The tag is created through the shared
+`AdGuardSoftwareLimited/ext-shared-actions/.github/actions/create-git-tag@master`
+action only after the publish leg succeeds (`tag after build, never move a
+tag`).
 
 ## Scheduled automation
 
