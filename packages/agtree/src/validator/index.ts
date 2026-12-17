@@ -6,9 +6,11 @@ import { sprintf } from 'sprintf-js';
 
 import {
     type AnyPlatform,
+    GenericPlatform,
     getHumanReadablePlatformName,
     hasPlatformMultipleProducts,
     isGenericPlatform,
+    stringifyPlatforms,
 } from '../compatibility-tables';
 import { modifiersCompatibilityTable } from '../compatibility-tables/modifiers';
 import { type Modifier } from '../nodes';
@@ -56,11 +58,16 @@ const validateForSpecificProduct = (
         ? modifiersCompatibilityTable.getFirst(modifierName, platform)
         : modifiersCompatibilityTable.getSingle(modifierName, platform);
 
-    // if no specific blocker data is found
-    if (!specificBlockerData) {
-        return getInvalidValidationResult(
-            sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, getHumanReadablePlatformName(platform)),
-        );
+    // The lookups above find the row by any name or alias of any product,
+    // e.g. 'redirect' finds the ABP 'rewrite' record of the same row,
+    // so the name itself must also be native to the requested platform
+    if (!specificBlockerData || !modifiersCompatibilityTable.exists(modifierName, platform)) {
+        // a union of platforms of one product may have no predefined name, e.g. 'adg_os_windows|adg_ext_chrome'
+        const platformName = isGeneric && !Object.values<number>(GenericPlatform).includes(platform)
+            ? stringifyPlatforms(platform)
+            : getHumanReadablePlatformName(platform);
+
+        return getInvalidValidationResult(sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, platformName));
     }
 
     // e.g. 'object-subrequest'
@@ -174,7 +181,10 @@ class ModifierValidator {
      * @returns Result of modifier validation.
      *
      * @note For single product: specific platforms use exact lookup, generic platforms use first match.
-     * If multiple products are specified (e.g., AdgAny | UboAny), validation is skipped and returns valid.
+     * The modifier name or alias must be native to the product, e.g. `$redirect` is not valid for Adblock Plus.
+     * ABP `$rewrite` rules have to be converted to AdGuard syntax before AdGuard validation.
+     * If multiple products are specified (e.g., AdgAny | UboAny), only the noop syntax and the existence
+     * of the modifier in any product are checked, product-specific checks are skipped.
      */
     public validate = (platforms: AnyPlatform, modifier: Modifier, isException = false): ValidationResult => {
         // special case: handle noop modifier which may be used as multiple underscores (not just one)

@@ -5,6 +5,7 @@ import {
     type AnyPlatform,
     GenericPlatform,
     getHumanReadablePlatformName,
+    modifiersCompatibilityTable,
     redirectsCompatibilityTable,
     SpecificPlatform,
 } from '../../src/compatibility-tables';
@@ -1554,6 +1555,311 @@ describe('ModifierValidator', () => {
         });
     });
     /* eslint-enable no-bitwise */
+
+    describe('modifier names supported by the platform', () => {
+        /**
+         * Validation case.
+         */
+        type MembershipCase = {
+            /**
+             * Platform to validate the modifier for.
+             */
+            platform: AnyPlatform;
+
+            /**
+             * Raw modifier.
+             */
+            actual: string;
+
+            /**
+             * Whether the modifier is used in an exception rule.
+             */
+            isException?: boolean;
+        };
+
+        /**
+         * Returns the expected error for a modifier which is not supported by the platform.
+         *
+         * @param platformName Platform name in the error message.
+         *
+         * @returns Expected error message.
+         */
+        const getNotSupportedError = (platformName: string): string => {
+            return sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, platformName);
+        };
+
+        /**
+         * Adds the rule kind to a case, so that test titles of blocking and exception rules differ.
+         *
+         * @param item Case with an optional `isException` flag.
+         *
+         * @returns Case with the `kind` of the rule: 'blocking' or 'exception'.
+         */
+        const withRuleKind = <T extends { isException?: boolean }>(item: T): T & { kind: string } => ({
+            ...item,
+            kind: item.isException ? 'exception' : 'blocking',
+        });
+
+        // eslint-disable-next-line no-bitwise
+        const ADG_WINDOWS_AND_CHROME = SpecificPlatform.AdgOsWindows | SpecificPlatform.AdgExtChrome;
+
+        // eslint-disable-next-line no-bitwise
+        const ADG_CB_ANDROID_AND_IOS = SpecificPlatform.AdgCbAndroid | SpecificPlatform.AdgCbIos;
+
+        const ABP_PLATFORMS: AnyPlatform[] = [
+            SpecificPlatform.AbpExtChrome,
+            SpecificPlatform.AbpExtFirefox,
+            GenericPlatform.AbpExtChromium,
+            GenericPlatform.AbpExtAny,
+            GenericPlatform.AbpAny,
+        ];
+
+        const UBO_PLATFORMS: AnyPlatform[] = [
+            SpecificPlatform.UboExtChrome,
+            SpecificPlatform.UboExtFirefox,
+            GenericPlatform.UboExtChromium,
+            GenericPlatform.UboExtAny,
+            GenericPlatform.UboAny,
+        ];
+
+        const ADG_REDIRECT_PLATFORMS: AnyPlatform[] = [
+            SpecificPlatform.AdgOsWindows,
+            SpecificPlatform.AdgOsAndroid,
+            SpecificPlatform.AdgExtChrome,
+            GenericPlatform.AdgOsAny,
+            GenericPlatform.AdgExtChromium,
+            GenericPlatform.AdgExtAny,
+            GenericPlatform.AdgAny,
+        ];
+
+        /**
+         * Short names which ABP does not support, while they share a row with an ABP modifier.
+         * AdGuard and uBO support all of them.
+         */
+        const SHORT_NAMES_UNSUPPORTED_BY_ABP: MembershipCase[] = [
+            { platform: 0, actual: 'doc' },
+            { platform: 0, actual: 'css' },
+            { platform: 0, actual: 'frame' },
+            { platform: 0, actual: 'from=example.org' },
+            { platform: 0, actual: '3p' },
+            { platform: 0, actual: 'xhr' },
+            { platform: 0, actual: 'ghide', isException: true },
+        ];
+
+        describe('rejects names absent from the selected platform', () => {
+            const cases: MembershipCase[] = [
+                // ABP name of the AdGuard $redirect
+                ...ADG_REDIRECT_PLATFORMS.flatMap((platform) => [
+                    { platform, actual: 'rewrite=noopjs' },
+                    { platform, actual: 'rewrite=abp-resource:blank-js' },
+                    // the support error comes before the value checks
+                    { platform, actual: 'rewrite=unknown-resource-36.js' },
+                    { platform, actual: 'rewrite' },
+                    { platform, actual: 'rewrite', isException: true },
+                ]),
+                // AdGuard and uBO name of the ABP $rewrite
+                ...ABP_PLATFORMS.flatMap((platform) => [
+                    { platform, actual: 'redirect=abp-resource:blank-js' },
+                    { platform, actual: 'redirect=noopjs' },
+                    { platform, actual: 'redirect' },
+                    { platform, actual: 'redirect', isException: true },
+                ]),
+                // AdGuard and uBO short names
+                ...ABP_PLATFORMS.flatMap(
+                    (platform) => SHORT_NAMES_UNSUPPORTED_BY_ABP.map((item) => ({ ...item, platform })),
+                ),
+                // AdGuard for Safari has no $redirect record
+                { platform: GenericPlatform.AdgSafariAny, actual: 'rewrite=noopjs' },
+                { platform: GenericPlatform.AdgSafariAny, actual: 'redirect=noopjs' },
+            ];
+
+            test.each(cases.map(withRuleKind))('$actual on $platform ($kind rule)', ({
+                platform,
+                actual,
+                isException,
+            }) => {
+                expect(modifierValidator.validate(platform, getModifier(actual), isException)).toEqual({
+                    valid: false,
+                    error: getNotSupportedError(getHumanReadablePlatformName(platform)),
+                });
+            });
+
+            test('error names the platforms of an unnamed union of one product', () => {
+                const expected = {
+                    valid: false,
+                    error: getNotSupportedError('adg_os_windows|adg_ext_chrome'),
+                };
+
+                expect(modifierValidator.validate(ADG_WINDOWS_AND_CHROME, getModifier('rewrite=noopjs')))
+                    .toEqual(expected);
+                // the union has no record of the row
+                expect(modifierValidator.validate(ADG_WINDOWS_AND_CHROME, getModifier('popunder')))
+                    .toEqual(expected);
+                expect(modifierValidator.validate(ADG_WINDOWS_AND_CHROME, getModifier('redirect=noopjs')))
+                    .toEqual({ valid: true });
+            });
+        });
+
+        describe('names of the platform are supported', () => {
+            const validCases: MembershipCase[] = [
+                ...UBO_PLATFORMS.flatMap((platform) => [
+                    { platform, actual: 'rewrite=noop.js' },
+                    { platform, actual: 'redirect=noop.js' },
+                    ...SHORT_NAMES_UNSUPPORTED_BY_ABP.map((item) => ({ ...item, platform })),
+                    { platform, actual: 'document' },
+                    { platform, actual: 'stylesheet' },
+                    { platform, actual: 'subdocument' },
+                    { platform, actual: 'domain=example.org' },
+                    { platform, actual: 'third-party' },
+                    { platform, actual: 'xmlhttprequest' },
+                    { platform, actual: 'generichide', isException: true },
+                ]),
+                ...ABP_PLATFORMS.flatMap((platform) => [
+                    { platform, actual: 'rewrite=abp-resource:blank-js' },
+                    { platform, actual: 'document', isException: true },
+                    { platform, actual: 'stylesheet' },
+                    { platform, actual: 'subdocument' },
+                    { platform, actual: 'domain=example.org' },
+                    { platform, actual: 'third-party' },
+                    // parsed as the negated 'third-party'
+                    { platform, actual: '~third-party' },
+                    { platform, actual: 'xmlhttprequest' },
+                    { platform, actual: 'generichide', isException: true },
+                ]),
+                ...ADG_REDIRECT_PLATFORMS.flatMap((platform) => [
+                    { platform, actual: 'redirect=noopjs' },
+                    { platform, actual: 'doc' },
+                    { platform, actual: 'css' },
+                    { platform, actual: 'frame' },
+                    { platform, actual: 'from=example.org' },
+                    { platform, actual: '3p' },
+                    { platform, actual: 'xhr' },
+                    { platform, actual: 'ghide', isException: true },
+                ]),
+                ...SHORT_NAMES_UNSUPPORTED_BY_ABP.map((item) => ({ ...item, platform: GenericPlatform.AdgSafariAny })),
+            ];
+
+            test.each(validCases)('$actual on $platform', ({ platform, actual, isException }) => {
+                expect(modifierValidator.validate(platform, getModifier(actual), isException)).toEqual({ valid: true });
+            });
+
+            test('~third-party is parsed as the negated third-party', () => {
+                const modifier = getModifier('~third-party');
+                expect(modifier.name.value).toBe('third-party');
+                expect(modifier.exception).toBe(true);
+            });
+
+            test.each(UBO_PLATFORMS)('uBO $rewrite still validates the value on %i', (platform) => {
+                const result = modifierValidator.validate(platform, getModifier('rewrite=unknown-resource-36.js'));
+                expect(result.valid).toBe(false);
+                expect(result.error?.startsWith(`${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'rewrite'`)).toBe(true);
+            });
+        });
+
+        describe('$subdocument and $frame on AdGuard Content Blocker for Android and AdGuard for Android', () => {
+            test.each([
+                { actual: 'subdocument', isException: false },
+                { actual: 'subdocument', isException: true },
+                { actual: 'frame', isException: false },
+                { actual: 'frame', isException: true },
+            ].map(withRuleKind))('$actual ($kind rule) is not supported by AdGuard Content Blocker for Android', ({
+                actual,
+                isException,
+            }) => {
+                const platform = SpecificPlatform.AdgCbAndroid;
+                expect(modifierValidator.validate(platform, getModifier(actual), isException)).toEqual({
+                    valid: false,
+                    error: getNotSupportedError(getHumanReadablePlatformName(platform)),
+                });
+            });
+
+            test.each([
+                SpecificPlatform.AdgOsAndroid,
+                GenericPlatform.AdgAny,
+                ADG_CB_ANDROID_AND_IOS,
+            ])('$subdocument and $frame are supported by %i', (platform) => {
+                [false, true].forEach((isException) => {
+                    ['subdocument', 'frame'].forEach((actual) => {
+                        expect(modifierValidator.validate(platform, getModifier(actual), isException))
+                            .toEqual({ valid: true });
+                    });
+                });
+            });
+
+            test('$css is supported by AdGuard Content Blocker for Android, $doc is not', () => {
+                const platform = SpecificPlatform.AdgCbAndroid;
+                expect(modifierValidator.validate(platform, getModifier('css'))).toEqual({ valid: true });
+                expect(modifierValidator.validate(platform, getModifier('doc'))).toEqual({
+                    valid: false,
+                    error: getNotSupportedError(getHumanReadablePlatformName(platform)),
+                });
+            });
+        });
+
+        describe('other checks keep their results', () => {
+            test.each([
+                { actual: 'object-subrequest', expected: `${VALIDATION_ERROR_PREFIX.REMOVED}: 'object-subrequest'` },
+                { actual: 'webrtc', expected: `${VALIDATION_ERROR_PREFIX.REMOVED}: 'webrtc'` },
+                { actual: '__x', expected: `${VALIDATION_ERROR_PREFIX.INVALID_NOOP}: '__x'` },
+                { actual: 'INVALID', expected: `${VALIDATION_ERROR_PREFIX.NOT_EXISTENT}: 'INVALID'` },
+            ])('$actual', ({ actual, expected }) => {
+                [SpecificPlatform.AdgOsWindows, GenericPlatform.AdgAny].forEach((platform) => {
+                    expect(modifierValidator.validate(platform, getModifier(actual))).toEqual({
+                        valid: false,
+                        error: expected,
+                    });
+                });
+            });
+
+            test.each(['mp4', 'empty'])('deprecated $%s is valid with a warning', (actual) => {
+                const result = modifierValidator.validate(GenericPlatform.AdgAny, getModifier(actual));
+                expect(result.valid).toBe(true);
+                expect(result.warn).toBeDefined();
+            });
+
+            test('noop modifier is valid', () => {
+                expect(modifierValidator.validate(GenericPlatform.AdgAny, getModifier('___'))).toEqual({ valid: true });
+            });
+
+            test('removed and deprecated names belong to their platforms', () => {
+                ['object-subrequest', 'webrtc', 'mp4', 'empty'].forEach((name) => {
+                    expect(modifiersCompatibilityTable.exists(name, SpecificPlatform.AdgOsWindows)).toBe(true);
+                    expect(modifiersCompatibilityTable.exists(name, GenericPlatform.AdgAny)).toBe(true);
+                });
+            });
+
+            test('exists() checks all products', () => {
+                ['rewrite=noopjs', 'redirect=noopjs', 'frame', 'doc', '3p'].forEach((actual) => {
+                    expect(modifierValidator.exists(getModifier(actual))).toBe(true);
+                });
+            });
+
+            test('throws when no platform is specified', () => {
+                expect(() => modifierValidator.validate(0, getModifier('redirect=noopjs')))
+                    .toThrow('No platforms specified');
+            });
+
+            test.each([
+                GenericPlatform.Any,
+                // eslint-disable-next-line no-bitwise
+                GenericPlatform.AdgAny | GenericPlatform.AbpAny,
+                // eslint-disable-next-line no-bitwise
+                SpecificPlatform.AdgOsWindows | SpecificPlatform.AbpExtChrome,
+            ])('multiple products %i check noop syntax and existence, then skip product checks', (platform) => {
+                expect(modifierValidator.validate(platform, getModifier('rewrite=noopjs'))).toEqual({ valid: true });
+                expect(modifierValidator.validate(platform, getModifier('redirect=abp-resource:blank-js')))
+                    .toEqual({ valid: true });
+                expect(modifierValidator.validate(platform, getModifier('INVALID'))).toEqual({
+                    valid: false,
+                    error: `${VALIDATION_ERROR_PREFIX.NOT_EXISTENT}: 'INVALID'`,
+                });
+                expect(modifierValidator.validate(platform, getModifier('__x'))).toEqual({
+                    valid: false,
+                    error: `${VALIDATION_ERROR_PREFIX.INVALID_NOOP}: '__x'`,
+                });
+            });
+        });
+    });
 
     describe('redirect values parity with the redirects compatibility table', () => {
         /**

@@ -298,24 +298,28 @@ This table is generated from the compatibility data.
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier"
           >document</a
         >
+        (doc)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier"
           >document</a
         >
+        (doc)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier"
           >document</a
         >
+        (doc)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier"
           >document</a
         >
+        (doc)
       </td>
       <td></td>
       <td>
@@ -1511,12 +1515,14 @@ This table is generated from the compatibility data.
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect"
           >redirect</a
         >
+        (rewrite)
       </td>
       <td>
         <a
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect"
           >redirect</a
         >
+        (rewrite)
       </td>
       <td>
         <a
@@ -1812,30 +1818,35 @@ This table is generated from the compatibility data.
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#stylesheet-modifier"
           >stylesheet</a
         >
+        (css)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#stylesheet-modifier"
           >stylesheet</a
         >
+        (css)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#stylesheet-modifier"
           >stylesheet</a
         >
+        (css)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#stylesheet-modifier"
           >stylesheet</a
         >
+        (css)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#stylesheet-modifier"
           >stylesheet</a
         >
+        (css)
       </td>
       <td>
         <a
@@ -1870,31 +1881,30 @@ This table is generated from the compatibility data.
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#subdocument-modifier"
           >subdocument</a
         >
+        (frame)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#subdocument-modifier"
           >subdocument</a
         >
+        (frame)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#subdocument-modifier"
           >subdocument</a
         >
+        (frame)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#subdocument-modifier"
           >subdocument</a
         >
+        (frame)
       </td>
-      <td>
-        <a
-          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#subdocument-modifier"
-          >subdocument</a
-        >
-      </td>
+      <td></td>
       <td>
         <a
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#frame"

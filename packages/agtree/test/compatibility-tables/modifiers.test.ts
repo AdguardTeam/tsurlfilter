@@ -4,12 +4,14 @@ import { redirectsCompatibilityTableData } from '../../src/compatibility-tables/
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
 import { GenericPlatform, SpecificPlatform } from '../../src/compatibility-tables/platforms';
 import { KNOWN_VALIDATORS, type RedirectDataSchema, redirectDataSchema } from '../../src/compatibility-tables/schemas';
+import { ResourceType } from '../../src/compatibility-tables/schemas/resource-type';
 import { type CompatibilityTable, type CompatibilityTableRow } from '../../src/compatibility-tables/types';
 import { getActiveBitSlots } from '../../src/compatibility-tables/utils/platform-helpers';
 import {
     RedirectValueFormat,
     RedirectValueFormatToken,
 } from '../../src/compatibility-tables/utils/redirect-value-format';
+import { getResourceTypeModifier } from '../../src/compatibility-tables/utils/resource-type-helpers';
 import { type Modifier } from '../../src/nodes';
 import { validateValue } from '../../src/validator/value';
 
@@ -60,6 +62,154 @@ describe('Modifiers Compatibility Table', () => {
         });
 
         expect(modifiersCompatibilityTable.getMultiple('nonexistent', GenericPlatform.AdgExtAny)).toBeNull();
+    });
+
+    describe('names which share a row with other products', () => {
+        const ADG_PLATFORMS_WITH_DOC = [
+            SpecificPlatform.AdgOsWindows,
+            SpecificPlatform.AdgOsAndroid,
+            SpecificPlatform.AdgExtChrome,
+            SpecificPlatform.AdgExtFirefox,
+            SpecificPlatform.AdgCbIos,
+            SpecificPlatform.AdgCbSafari,
+            GenericPlatform.AdgOsAny,
+            GenericPlatform.AdgExtAny,
+            GenericPlatform.AdgSafariAny,
+            GenericPlatform.AdgAny,
+        ];
+
+        it.each(ADG_PLATFORMS_WITH_DOC)('AdGuard $doc and $document belong to platform %i', (platform) => {
+            expect(modifiersCompatibilityTable.exists('doc', platform)).toBe(true);
+            expect(modifiersCompatibilityTable.exists('document', platform)).toBe(true);
+            expect(modifiersCompatibilityTable.getFirst('doc', platform)?.name).toBe('document');
+        });
+
+        it('AdGuard Content Blocker for Android supports neither $doc nor $document', () => {
+            expect(modifiersCompatibilityTable.exists('doc', SpecificPlatform.AdgCbAndroid)).toBe(false);
+            expect(modifiersCompatibilityTable.exists('document', SpecificPlatform.AdgCbAndroid)).toBe(false);
+            expect(modifiersCompatibilityTable.getSingle('doc', SpecificPlatform.AdgCbAndroid)).toBeNull();
+        });
+
+        it.each([
+            ...ADG_PLATFORMS_WITH_DOC,
+            SpecificPlatform.AdgCbAndroid,
+        ])('AdGuard $css and $stylesheet belong to platform %i', (platform) => {
+            expect(modifiersCompatibilityTable.exists('css', platform)).toBe(true);
+            expect(modifiersCompatibilityTable.exists('stylesheet', platform)).toBe(true);
+            expect(modifiersCompatibilityTable.getFirst('css', platform)?.name).toBe('stylesheet');
+        });
+
+        it.each([
+            SpecificPlatform.UboExtChrome,
+            SpecificPlatform.UboExtFirefox,
+            GenericPlatform.UboExtChromium,
+            GenericPlatform.UboAny,
+        ])('uBO $rewrite and $redirect belong to platform %i', (platform) => {
+            expect(modifiersCompatibilityTable.exists('rewrite', platform)).toBe(true);
+            expect(modifiersCompatibilityTable.exists('redirect', platform)).toBe(true);
+            expect(modifiersCompatibilityTable.getFirst('rewrite', platform)?.name).toBe('redirect');
+        });
+
+        it.each([
+            SpecificPlatform.AdgOsWindows,
+            SpecificPlatform.AdgExtChrome,
+            GenericPlatform.AdgAny,
+        ])('ABP $rewrite does not belong to AdGuard platform %i', (platform) => {
+            expect(modifiersCompatibilityTable.exists('rewrite', platform)).toBe(false);
+            expect(modifiersCompatibilityTable.exists('redirect', platform)).toBe(true);
+        });
+
+        it.each([
+            'redirect',
+            'doc',
+            'from',
+            'ghide',
+            'css',
+            'frame',
+            '3p',
+            'xhr',
+        ])('$%s does not belong to ABP', (name) => {
+            expect(modifiersCompatibilityTable.existsAny(name)).toBe(true);
+            expect(modifiersCompatibilityTable.exists(name, SpecificPlatform.AbpExtChrome)).toBe(false);
+            expect(modifiersCompatibilityTable.exists(name, GenericPlatform.AbpAny)).toBe(false);
+            // the row lookup still finds the ABP record of the same row
+            expect(modifiersCompatibilityTable.getFirst(name, GenericPlatform.AbpAny)).not.toBeNull();
+        });
+
+        it('row lookups still return the counterpart record of another product', () => {
+            expect(modifiersCompatibilityTable.getSingle('rewrite', SpecificPlatform.AdgOsWindows)?.name)
+                .toBe('redirect');
+            expect(modifiersCompatibilityTable.getFirst('rewrite', GenericPlatform.AdgAny)?.name).toBe('redirect');
+            expect(modifiersCompatibilityTable.getSingle('redirect', SpecificPlatform.AbpExtChrome)?.name)
+                .toBe('rewrite');
+            expect(modifiersCompatibilityTable.getFirst('redirect', GenericPlatform.AbpAny)?.name).toBe('rewrite');
+            expect(modifiersCompatibilityTable.getFirst('frame', GenericPlatform.AbpAny)?.name).toBe('subdocument');
+            expect(modifiersCompatibilityTable.getFirst('xhr', GenericPlatform.AbpAny)?.name)
+                .toBe('xmlhttprequest');
+        });
+
+        describe('$subdocument and $frame on Android', () => {
+            it.each(['subdocument', 'frame'])('$%s is not supported by AdGuard Content Blocker for Android', (name) => {
+                expect(modifiersCompatibilityTable.exists(name, SpecificPlatform.AdgCbAndroid)).toBe(false);
+                expect(modifiersCompatibilityTable.getSingle(name, SpecificPlatform.AdgCbAndroid)).toBeNull();
+                expect(modifiersCompatibilityTable.getFirst(name, SpecificPlatform.AdgCbAndroid)).toBeNull();
+            });
+
+            it('SubFrame has no modifier on AdGuard Content Blocker for Android', () => {
+                expect(getResourceTypeModifier(ResourceType.SubFrame, SpecificPlatform.AdgCbAndroid)).toBeNull();
+            });
+
+            it.each([
+                SpecificPlatform.AdgOsAndroid,
+                GenericPlatform.AdgAny,
+                // eslint-disable-next-line no-bitwise
+                SpecificPlatform.AdgCbAndroid | SpecificPlatform.AdgCbIos,
+            ])('$subdocument and $frame belong to platform %i', (platform) => {
+                ['subdocument', 'frame'].forEach((name) => {
+                    expect(modifiersCompatibilityTable.exists(name, platform)).toBe(true);
+                    expect(modifiersCompatibilityTable.getFirst(name, platform)?.name).toBe('subdocument');
+                });
+                expect(getResourceTypeModifier(ResourceType.SubFrame, platform)).toBe('subdocument');
+            });
+
+            it('AdGuard for Android still has the $subdocument record', () => {
+                expect(modifiersCompatibilityTable.getSingle('frame', SpecificPlatform.AdgOsAndroid)?.name)
+                    .toBe('subdocument');
+            });
+        });
+
+        it('first record of a single-product platform union has every name which the union supports', () => {
+            const names = new Set<string>();
+            modifiersCompatibilityTable.getRowsByProduct().forEach((row) => {
+                Object.values(row).forEach((records) => {
+                    Object.values(records).forEach((record) => {
+                        names.add(record.name);
+                        record.aliases?.forEach((alias) => names.add(alias));
+                    });
+                });
+            });
+
+            const mismatches: string[] = [];
+
+            [GenericPlatform.AdgAny, GenericPlatform.UboAny, GenericPlatform.AbpAny].forEach((product) => {
+                // iterate over every non-empty subset of the product platforms
+                // eslint-disable-next-line no-bitwise
+                for (let mask: number = product; mask > 0; mask = (mask - 1) & product) {
+                    names.forEach((name) => {
+                        if (!modifiersCompatibilityTable.exists(name, mask)) {
+                            return;
+                        }
+                        const record = modifiersCompatibilityTable.getFirst(name, mask);
+                        if (!record || (record.name !== name && !record.aliases?.includes(name))) {
+                            mismatches.push(`${name} @ ${mask}`);
+                        }
+                    });
+                }
+            });
+
+            expect(names.size).toBeGreaterThan(0);
+            expect(mismatches).toEqual([]);
+        });
     });
 
     // TODO: Add more tests

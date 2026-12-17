@@ -1,5 +1,7 @@
 adg_os_any:
   name: document
+  aliases:
+    - doc
   description: |-
     The rule corresponds to the main frame document requests,
     i.e. HTML documents that are loaded in the browser tab.
@@ -10,6 +12,8 @@ adg_os_any:
 
 adg_ext_any:
   name: document
+  aliases:
+    - doc
   description: |-
     The rule corresponds to the main frame document requests,
     i.e. HTML documents that are loaded in the browser tab.
@@ -18,6 +22,8 @@ adg_ext_any:
 
 adg_cb_ios:
   name: document
+  aliases:
+    - doc
   description: |-
     The rule corresponds to the main frame document requests,
     i.e. HTML documents that are loaded in the browser tab.
@@ -26,6 +32,8 @@ adg_cb_ios:
 
 adg_cb_safari:
   name: document
+  aliases:
+    - doc
   description: |-
     The rule corresponds to the main frame document requests,
     i.e. HTML documents that are loaded in the browser tab.

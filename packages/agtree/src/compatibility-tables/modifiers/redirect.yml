@@ -26,6 +26,8 @@ adg_ext_any:
 
 ubo_ext_any:
   name: redirect
+  aliases:
+    - rewrite
   description: Used to redirect web requests to a local "resource".
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect
   assignable: true

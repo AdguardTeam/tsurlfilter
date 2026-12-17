@@ -1,5 +1,7 @@
 adg_any:
   name: stylesheet
+  aliases:
+    - css
   description: The rule corresponds to CSS files requests.
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#stylesheet-modifier
 

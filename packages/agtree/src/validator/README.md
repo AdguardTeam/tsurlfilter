@@ -36,6 +36,9 @@ exists(modifier: Modifier): boolean;
 
 where `Modifier` is a [common parser type][parser-modifier-type].
 
+`exists()` checks names and aliases of all products. Use `validate()` to check whether the name is supported
+by a specific product.
+
 <a name="modifier-validator-api--exists--examples"></a>
 
 [**Examples of `exists()` usage:**](#modifier-validator-api--exists--examples)
@@ -66,7 +69,11 @@ modifierValidator.exists(ModifierParser.parse('non-existent-modifier=value'));
  * Needed to check whether the modifier is allowed only in blocking or exception rules.
  *
  * @note For single product: specific platforms use exact lookup, generic platforms use first match.
- * If multiple products are specified (e.g., AdgAny | UboAny), validation is skipped and returns valid.
+ * The modifier name or alias must be native to the product, e.g. `$redirect` is not valid for Adblock Plus
+ * even though the compatibility table lists it next to the ABP `$rewrite`.
+ * ABP `$rewrite` rules have to be converted to AdGuard syntax before AdGuard validation.
+ * If multiple products are specified (e.g., AdgAny | UboAny), only the noop syntax and the existence
+ * of the modifier in any product are checked, product-specific checks are skipped.
  *
  * @returns Result of modifier validation.
  */
@@ -78,9 +85,11 @@ where
 - `platforms` is any compatibility table platform - can be:
     - A specific platform (e.g., `SpecificPlatform.AdgExtChrome`)
     - A generic platform for a single product (e.g., `GenericPlatform.AdgAny`,
-      `GenericPlatform.UboExtChromium`)
+      `GenericPlatform.UboExtChromium`), or a union of platforms of one product
+      (e.g., `SpecificPlatform.AdgOsWindows | SpecificPlatform.AdgExtChrome`)
     - A combination of multiple products (e.g., `GenericPlatform.AdgAny | GenericPlatform.UboAny`) -
-      in this case validation is skipped and returns `{ valid: true }`
+      in this case only the noop syntax and the existence of the modifier in any product are checked,
+      product-specific checks are skipped, so a known modifier returns `{ valid: true }`
 
 - `Modifier` is a [common parser type][parser-modifier-type]
 

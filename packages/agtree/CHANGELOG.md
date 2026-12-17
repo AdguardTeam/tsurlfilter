@@ -48,6 +48,15 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `$rewrite` validation for ABP now accepts `abp-resource:blank-mp4` [#191].
 - The redirect compatibility table now lists `noopframe` and `googletagmanager_gtm.js`
   as uBO aliases [#191].
+- Modifier validation now rejects names not native to the selected product,
+  such as `$redirect` for Adblock Plus and `$rewrite` for AdGuard,
+  while ABP `$rewrite` rules remain supported via conversion.
+- The modifier compatibility table now recognizes AdGuard's `$doc`, `$css` and `$frame`
+  aliases where supported and uBlock Origin's `$rewrite` alias.
+- AGTree now reports `$subdocument` and `$frame` as unsupported on AdGuard Mini for Android
+  (Android Content Blocker).
+- When you combine platforms for one product, modifier validation now returns a validation
+  error for unsupported modifiers even if the combination has no predefined name.
 
 ### Security
 
