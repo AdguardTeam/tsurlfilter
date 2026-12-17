@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { type AcquisitionResult, CorpusAcquisition } from './acquisition';
 import { AcquisitionError } from './acquisition-error';
 import {
+    type CorpusFileRequest,
     CorpusFileRole,
     type CorpusLock,
     type DifferentialLock,
@@ -102,9 +103,7 @@ export class CorpusCli {
             ...common,
             lock,
             revisions,
-            requestedFiles: lock.schema === LockSchema.Corpus
-                ? AdGuardProviderRegistry.forLock(lock).lockRequests
-                : [],
+            requestedFiles: CorpusCli.requestsFromLock(lock),
             discoverUboClosure: lock.schema === LockSchema.UboDifferential,
         });
         return {
@@ -112,6 +111,26 @@ export class CorpusCli {
             ...CorpusCli.counts(result),
             candidateLockPath: result.candidateLockPath,
         };
+    }
+
+    /**
+     * Returns currently locked non-module paths for candidate acquisition.
+     *
+     * @param lock Source lock.
+     *
+     * @returns File requests in lock order.
+     */
+    private static requestsFromLock(lock: DifferentialLock): CorpusFileRequest[] {
+        return Object.entries(lock.repositories).flatMap(([repositoryName, repository]) => {
+            if (lock.schema === LockSchema.UboDifferential && repositoryName === 'uBO') {
+                return [];
+            }
+            return repository.files.map((file) => ({
+                repository: repositoryName,
+                path: file.path,
+                role: file.role,
+            }));
+        });
     }
 
     /**

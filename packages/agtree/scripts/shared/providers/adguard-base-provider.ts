@@ -26,6 +26,11 @@ export interface AdGuardFilterMetadata {
      * Default update frequency, if the platform does not override it.
      */
     expires?: string;
+
+    /**
+     * Filter trust level used for include exclusions. Defaults to low.
+     */
+    trustLevel?: string;
 }
 
 /**
@@ -195,6 +200,10 @@ export class AdGuardBaseProvider {
             LineSplitter.withProvenance(AdGuardBaseProvider.sourcePath, input.intermediate),
             platformsConfig.WINDOWS,
             input.sources,
+            {
+                trustLevel: input.metadata.trustLevel,
+                filterName: input.metadata.name,
+            },
         );
         const rules = records.map((record) => record.out);
         const compilerHeader = AdGuardBaseProvider.makeHeader(input.metadata, input.revision);

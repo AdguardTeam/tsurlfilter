@@ -4,12 +4,30 @@ import { type PlatformEntry } from '@adguard/filters-compiler';
 
 import { type LineRecord, LineSplitter, type ResolvedLineRecord } from '../lines';
 
+import { AdGuardCompilerNormalizer } from './adguard-compiler-normalizer';
+
+/**
+ * Options for compile-stage normalization of deferred includes.
+ */
+export interface AdGuardPlatformResolveOptions {
+    /**
+     * Filter trust level from metadata. Defaults to low.
+     */
+    trustLevel?: string;
+
+    /**
+     * Filter name used in validation errors.
+     */
+    filterName?: string;
+}
+
 /**
  * AdGuard generate-stage implementation with source provenance.
  */
 export class AdGuardPlatformResolver {
     /**
-     * Resolves preprocessor branches and removes their directive lines.
+     * Resolves preprocessor branches and removes their directive lines like
+     * the pinned compiler's `filters-downloader` dependency.
      *
      * @param records Source records.
      * @param defines Platform definitions.
@@ -20,52 +38,47 @@ export class AdGuardPlatformResolver {
         records: LineRecord[],
         defines: Record<string, boolean | undefined>,
     ): LineRecord[] {
-        let result: LineRecord[] = [];
+        const result: LineRecord[] = [];
         for (let index = 0; index < records.length; index += 1) {
             const { [index]: record } = records;
             if (record.text.startsWith('!#if')) {
-                const endSearch = AdGuardPlatformResolver.findConditionBlockEnd(
+                const endIndex = AdGuardPlatformResolver.findConditionBlockEnd(
                     records,
                     '!#endif',
                     index + 1,
                     records.length,
                 );
-                const { endIndex } = endSearch;
                 if (endIndex === -1) {
-                    throw new Error(`Condition end not found: ${record.text}`);
+                    throw new Error(`Invalid directives: Condition end not found '${record.text}'`);
                 }
-                const elseSearch = AdGuardPlatformResolver.findConditionBlockEnd(
+                const elseIndex = AdGuardPlatformResolver.findConditionBlockEnd(
                     records,
                     '!#else',
                     index + 1,
                     endIndex,
                 );
-                if (elseSearch.duplicateElseIndex !== -1) {
-                    throw new Error(`Duplicate condition else branch: ${records[elseSearch.duplicateElseIndex].text}`);
-                }
-                const elseIndex = elseSearch.endIndex;
                 const matched = LineSplitter.evaluateCondition(record.text.slice(4).trim(), defines);
                 if (elseIndex === -1) {
                     if (matched) {
-                        result = result.concat(AdGuardPlatformResolver.resolveConditions(
+                        result.push(...AdGuardPlatformResolver.resolveConditions(
                             records.slice(index + 1, endIndex),
                             defines,
                         ));
                     }
                 } else {
                     if (records[elseIndex].text.trim().length !== '!#else'.length) {
-                        throw new Error(`Invalid directive !#else: ${records[elseIndex].text}`);
+                        throw new Error(`Found invalid directive !#else '${record.text}'`);
                     }
                     const branch = matched
                         ? records.slice(index + 1, elseIndex)
                         : records.slice(elseIndex + 1, endIndex);
-                    result = result.concat(AdGuardPlatformResolver.resolveConditions(branch, defines));
+                    result.push(...AdGuardPlatformResolver.resolveConditions(branch, defines));
                 }
                 index = endIndex;
             } else if (record.text.startsWith('!#else')) {
-                throw new Error(`Unexpected condition else branch: ${record.text}`);
+                throw new Error(`Found unexpected condition else branch: '${record.text}'`);
             } else if (record.text.startsWith('!#endif')) {
-                throw new Error(`Unexpected condition end: ${record.text}`);
+                throw new Error(`Found unexpected condition end: '${record.text}'`);
             } else {
                 result.push(record);
             }
@@ -79,6 +92,7 @@ export class AdGuardPlatformResolver {
      * @param records Source records.
      * @param configuration Exact platform configuration.
      * @param sources Locked include inputs keyed by repository-relative path.
+     * @param options Compile-stage normalization options for deferred includes.
      *
      * @returns Resolved records in output order.
      */
@@ -86,8 +100,14 @@ export class AdGuardPlatformResolver {
         records: LineRecord[],
         configuration: PlatformEntry,
         sources: Readonly<Record<string, string>> = {},
+        options: AdGuardPlatformResolveOptions = {},
     ): ResolvedLineRecord[] {
-        const active = AdGuardPlatformResolver.resolveIncludes(records, configuration.defines, sources, new Set());
+        const active = AdGuardPlatformResolver.resolveRootIncludes(
+            records,
+            configuration,
+            sources,
+            options,
+        );
         const removePatterns = (configuration.configuration.removeRulePatterns ?? [])
             .map((pattern) => new RegExp(pattern));
         const joined: ResolvedLineRecord[] = [];
@@ -150,79 +170,121 @@ export class AdGuardPlatformResolver {
     }
 
     /**
-     * Finds a matching branch directive while tracking nested conditions.
+     * Finds a matching branch directive like `filters-downloader` 3.1.0.
      *
      * @param records Source records.
      * @param endDirective Directive to find.
      * @param startIndex First index to inspect.
      * @param endIndex Exclusive search limit.
      *
-     * @returns Matching branch and duplicate else indexes.
+     * @returns Matching directive index, or -1.
      */
     private static findConditionBlockEnd(
         records: LineRecord[],
         endDirective: '!#else' | '!#endif',
         startIndex: number,
         endIndex: number,
-    ): { endIndex: number; duplicateElseIndex: number } {
-        const isElseSearch = endDirective === '!#else';
-        const stack: boolean[] = [];
-        let elseIndex = -1;
-        let duplicateElseIndex = -1;
+    ): number {
+        const stack: '!#if'[] = [];
         for (let index = startIndex; index < endIndex; index += 1) {
             const { text } = records[index];
             if (text.startsWith('!#if')) {
-                stack.push(false);
-                continue;
-            }
-            if (isElseSearch && text.startsWith('!#endif')) {
-                if (stack.length > 0) {
-                    stack.pop();
-                }
-                continue;
-            }
-            if (!text.startsWith(endDirective)) {
-                continue;
-            }
-            if (!isElseSearch) {
+                stack.push('!#if');
+            } else if (text.startsWith(endDirective)) {
                 if (stack.length > 0) {
                     stack.pop();
                 } else {
-                    return { endIndex: index, duplicateElseIndex: -1 };
+                    return index;
                 }
-                continue;
-            }
-            if (stack.length > 0) {
-                const nestedIndex = stack.length - 1;
-                if (stack[nestedIndex]) {
-                    if (duplicateElseIndex === -1) {
-                        duplicateElseIndex = index;
-                    }
-                } else {
-                    stack[nestedIndex] = true;
-                }
-                continue;
-            }
-            if (elseIndex === -1) {
-                elseIndex = index;
-            } else if (duplicateElseIndex === -1) {
-                duplicateElseIndex = index;
             }
         }
-        return { endIndex: elseIndex, duplicateElseIndex };
+        return -1;
     }
 
     /**
-     * Resolves active includes recursively from locked text inputs.
+     * Resolves root conditions and normalizes each deferred include fragment.
      *
-     * @param records Source records.
+     * @param records Root source records.
+     * @param configuration Exact platform configuration.
+     * @param sources Locked include inputs.
+     * @param options Compile-stage normalization options.
+     *
+     * @returns Active root records with normalized includes expanded.
+     */
+    private static resolveRootIncludes(
+        records: LineRecord[],
+        configuration: PlatformEntry,
+        sources: Readonly<Record<string, string>>,
+        options: AdGuardPlatformResolveOptions,
+    ): LineRecord[] {
+        const active = AdGuardPlatformResolver.resolveConditions(records, configuration.defines);
+        const result: LineRecord[] = [];
+        for (const record of active) {
+            const trimmed = record.text.trim();
+            if (!trimmed.startsWith('!#include')) {
+                result.push(record);
+                continue;
+            }
+            const includePath = AdGuardPlatformResolver.resolveIncludePath(
+                record.file,
+                trimmed.slice('!#include'.length).trim(),
+            );
+            if (!Object.hasOwn(sources, includePath)) {
+                throw new Error(`Include input is not locked: ${includePath}`);
+            }
+            const included = AdGuardPlatformResolver.readIncludeRecords(
+                includePath,
+                sources,
+                record,
+            );
+            const nestedAncestors = new Set<string>().add(record.file).add(includePath);
+            const expanded = AdGuardPlatformResolver.expandIncludedRecords(
+                included,
+                configuration.defines,
+                sources,
+                nestedAncestors,
+            );
+            result.push(...AdGuardCompilerNormalizer.normalize(expanded, {
+                filterDirectory: path.posix.dirname(record.file),
+                sources,
+                trustLevel: options.trustLevel,
+                filterName: options.filterName,
+            }));
+        }
+        return result;
+    }
+
+    /**
+     * Creates source records for one locked include file.
+     *
+     * @param includePath Repository-relative include path.
+     * @param sources Locked sources.
+     * @param includingRecord Include directive record.
+     *
+     * @returns Include records with enclosing condition provenance.
+     */
+    private static readIncludeRecords(
+        includePath: string,
+        sources: Readonly<Record<string, string>>,
+        includingRecord: LineRecord,
+    ): LineRecord[] {
+        return LineSplitter.withProvenance(includePath, sources[includePath]).map((line) => ({
+            ...line,
+            cond: [...includingRecord.cond, ...line.cond],
+        }));
+    }
+
+    /**
+     * Expands nested includes inside one deferred include fragment.
+     *
+     * @param records Include fragment records.
      * @param defines Platform definitions.
      * @param sources Locked include inputs.
      * @param ancestors Include files in the current recursion path.
      *
-     * @returns Active records with includes expanded.
+     * @returns Active records with nested includes expanded.
      */
-    private static resolveIncludes(
+    private static expandIncludedRecords(
         records: LineRecord[],
         defines: Record<string, boolean | undefined>,
         sources: Readonly<Record<string, string>>,
@@ -247,11 +309,12 @@ export class AdGuardPlatformResolver {
                 throw new Error(`Include input is not locked: ${includePath}`);
             }
             const nestedAncestors = new Set(ancestors).add(record.file).add(includePath);
-            const included = LineSplitter.withProvenance(includePath, sources[includePath]).map((line) => ({
-                ...line,
-                cond: [...record.cond, ...line.cond],
-            }));
-            result.push(...AdGuardPlatformResolver.resolveIncludes(
+            const included = AdGuardPlatformResolver.readIncludeRecords(
+                includePath,
+                sources,
+                record,
+            );
+            result.push(...AdGuardPlatformResolver.expandIncludedRecords(
                 included,
                 defines,
                 sources,

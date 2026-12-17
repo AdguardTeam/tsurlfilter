@@ -145,9 +145,11 @@ Flags (all of them are optional):
   `packages/agtree/node_modules/.cache/agtree-differential` when
   `XDG_CACHE_HOME` is unset. The cache holds one directory per lock, named after
   the SHA-256 of the serialized lock, with the verified files under
-  `repositories/` and the acquisition manifest in `manifest.json`.
+  `repositories/`, the acquisition manifest in `manifest.json`, and for a
+  candidate lock produced by `--latest` its lock file in `candidate.lock.json`.
 - `--latest` — `acquire` only. Resolve each repository `HEAD` and write a
-  separate candidate lock next to the pinned one instead of changing the pinned
+  separate candidate lock in that candidate lock's cache directory
+  (`--cache-root/<sha256>/candidate.lock.json`) instead of changing the pinned
   lock. The candidate keeps the pinned files and takes the current
   `! Diff-Path:` header from the downloaded platform reference. Review the
   printed candidate path and diff before promoting it.
@@ -165,7 +167,9 @@ and compares it byte-for-byte with the pinned reference; a uBO lock re-checks
 the cached modules and their static import closure. If an intermediate activates
 `!#include`, lock the included file under the same repository without a `role`;
 `corpus:verify` passes every roleless file of that repository to the provider as
-include text.
+include text. Included fragments pass through the pinned compiler's conversion,
+trust-level and `exclude.txt` exclusions, and validation before platform
+cleanup; lock a filter's `exclude.txt` as another roleless file.
 
 ### Downstream Impact
 

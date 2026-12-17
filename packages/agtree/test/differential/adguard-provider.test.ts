@@ -15,6 +15,8 @@ import {
 } from '../../scripts/shared/providers';
 import { OperationStatus } from '../../scripts/shared/status';
 
+import { generateWithPinnedCompiler } from './fixtures/adguard-compiler-oracle';
+
 const readFixture = (name: string): string => readFileSync(
     new URL(`fixtures/${name}`, import.meta.url),
     'utf8',
@@ -169,6 +171,59 @@ describe('AdGuard Base windows provider', () => {
         ]);
         expect(resolved[1]).toMatchObject({ file: firstPath, line: 2 });
         expect(resolved[3]).toMatchObject({ file: secondPath, line: 2 });
+    });
+
+    it('matches pinned compiler normalization for include-bearing outputs', async () => {
+        const includeIntermediate = [
+            '!#include parts/extra.txt',
+            '||root.example.com^',
+        ].join('\r\n');
+        const fragment = [
+            '!+PLATFORM(windows)',
+            '||conversion.example.com^$third-party',
+            'example.org##+js(set-constant, foo, bar)',
+            'example.net##.ad > div:has-text(ad)',
+            "example.org#%#//scriptlet('trusted-set-cookie', 'x', 'y')",
+            '#%#//scriptlet(\'set-constant\', \'x\', \'y\')',
+            '||trusted.example.org^$replace=/foo/bar/',
+            '||excluded.example.org^',
+            'example.org##[',
+            '||invalid-regex.example.com^$regex=/[/',
+        ].join('\n');
+        const includeMetadata = { ...metadata, trustLevel: 'low' };
+        const sources = {
+            'filters/filter_2_Base/parts/extra.txt': fragment,
+            'filters/filter_2_Base/exclude.txt': 'excluded.example.org\n',
+        };
+        const oracle = await generateWithPinnedCompiler({
+            intermediate: includeIntermediate,
+            metadata: includeMetadata,
+            revision,
+            sources,
+        });
+
+        const generated = AdGuardBaseProvider.generate({
+            intermediate: includeIntermediate,
+            metadata: includeMetadata,
+            revision: oracle.revision,
+            sources,
+        });
+
+        expect(generated.text).toBe(oracle.text);
+        expect(generated.records.map((record) => record.out)).toEqual([
+            '!+ PLATFORM(windows)',
+            '||conversion.example.com^$third-party',
+            'example.net#?#.ad > div:contains(ad)',
+            '||root.example.com^',
+        ]);
+        expect(generated.text).not.toContain('trusted.example.org');
+        expect(generated.text).not.toContain('excluded.example.org');
+        expect(generated.text).not.toContain('invalid-regex.example.com');
+        expect(generated.text).not.toContain('example.org##[');
+        expect(generated.records[2]).toMatchObject({
+            file: 'filters/filter_2_Base/parts/extra.txt',
+            line: 4,
+        });
     });
 
     it('refuses an active include that has no locked input', () => {

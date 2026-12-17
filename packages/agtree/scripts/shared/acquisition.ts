@@ -595,6 +595,17 @@ export class CorpusAcquisition {
      */
     public static async acquireLatest(options: LatestAcquisitionOptions): Promise<LatestAcquisitionResult> {
         const candidateLock = JSON.parse(JSON.stringify(options.lock)) as DifferentialLock;
+        const rolelessRequests: CorpusFileRequest[] = [];
+        for (const [name, repository] of Object.entries(options.lock.repositories)) {
+            for (const file of repository.files) {
+                if (!file.role) {
+                    rolelessRequests.push({
+                        repository: name,
+                        path: file.path,
+                    });
+                }
+            }
+        }
         for (const repository of Object.values(candidateLock.repositories)) {
             repository.files = [];
         }
@@ -645,8 +656,18 @@ export class CorpusAcquisition {
                 );
                 lock.repositories.uBO.files.push(...files);
             }
-            const platformReferences: Buffer[] = [];
+            const requests = new Map<string, CorpusFileRequest>();
             for (const request of options.requestedFiles) {
+                requests.set(`${request.repository}\0${request.path}`, request);
+            }
+            for (const request of rolelessRequests) {
+                const key = `${request.repository}\0${request.path}`;
+                if (!requests.has(key)) {
+                    requests.set(key, request);
+                }
+            }
+            const platformReferences: Buffer[] = [];
+            for (const request of requests.values()) {
                 const repository = candidateLock.repositories[request.repository];
                 if (!repository) {
                     throw new AcquisitionError(

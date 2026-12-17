@@ -385,6 +385,7 @@ describe('corpus acquisition', () => {
             path: 'removed.txt',
             bytes: removedBody.length,
             sha256: createHash('sha256').update(removedBody).digest('hex'),
+            role: CorpusFileRole.AdGuardMetadata,
         };
         lock.repositories.FiltersRegistry.files.push(removedFile);
         const nextBody = Buffer.from('||changed.example.com^\n');
@@ -440,6 +441,63 @@ describe('corpus acquisition', () => {
                 }],
             },
         });
+    });
+
+    it('downloads pinned roleless include inputs into a candidate at the candidate commit', async () => {
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        const lock = makeLock();
+        const partsPath = 'filters/filter_2_Base/parts/extra.txt';
+        const oldParts = Buffer.from('||old.example.org^\n');
+        const newParts = Buffer.from('||new.example.org^\n');
+        lock.repositories.FiltersRegistry.files.push({
+            path: partsPath,
+            bytes: oldParts.length,
+            sha256: createHash('sha256').update(oldParts).digest('hex'),
+        });
+        const transport: AcquisitionTransport = {
+            request: vi.fn(async (url) => {
+                if (url.includes(NEXT_COMMIT) && url.endsWith(partsPath)) {
+                    return { status: 200, body: newParts };
+                }
+                if (url.endsWith(FILE_PATH)) {
+                    return { status: 200, body: FILE_BODY };
+                }
+                return { status: 404, body: Buffer.alloc(0) };
+            }),
+        };
+
+        const result = await CorpusAcquisition.acquireLatest({
+            lock,
+            cacheRoot,
+            requestedFiles: [{
+                repository: 'FiltersRegistry',
+                path: FILE_PATH,
+                role: CorpusFileRole.AdGuardIntermediate,
+            }],
+            revisions: { FiltersRegistry: NEXT_COMMIT },
+            transport,
+            sleep,
+        });
+        const offline = await CorpusAcquisition.verify({ lock: result.candidateLock, cacheRoot });
+
+        expect(result.status).toBe(OperationStatus.Passed);
+        expect(result.candidateLock.repositories.FiltersRegistry.files).toEqual(expect.arrayContaining([
+            expect.objectContaining({
+                path: partsPath,
+                bytes: newParts.length,
+                sha256: createHash('sha256').update(newParts).digest('hex'),
+            }),
+        ]));
+        expect(result.candidateLock.repositories.FiltersRegistry.files
+            .find((file) => file.path === partsPath)).not.toHaveProperty('role');
+        expect(lock.repositories.FiltersRegistry.files
+            .find((file) => file.path === partsPath)?.sha256)
+            .toBe(createHash('sha256').update(oldParts).digest('hex'));
+        expect(transport.request).toHaveBeenCalledWith(
+            expect.stringContaining(`${NEXT_COMMIT}/${partsPath}`),
+            expect.anything(),
+        );
+        expect(offline.status).toBe(OperationStatus.Passed);
     });
 
     it('rejects a revision override for a repository outside the lock', async () => {
