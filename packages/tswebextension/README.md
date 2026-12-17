@@ -522,12 +522,15 @@ Path to the preregistered script artifacts directory (contains
 `manifest.json`, the shared bundle, one function file per scriptlet, one file
 per rule, and the cleanup file — see
 `@adguard/tswebextension/mv3/preregistered-scripts/build-contract`).
-If all configured hosts and their `www.` aliases fall back to dynamic
-injection, the manifest is not needed and reconciliation removes old
-preregistrations when it succeeds without errors. While preregistration is
-enabled, a missing or invalid manifest fails the sync if any expanded host
-remains eligible; the previous registrations are kept, including those for
-hosts that have switched to dynamic injection.
+If none of the configured hosts or their `www.` aliases has a surviving local
+JS or scriptlet rule, the manifest is not needed and reconciliation removes
+old preregistrations when it succeeds without errors. Hosts kept on the dynamic
+path, `$url`-modified rules and rules cancelled by runtime cosmetic exceptions
+do not count. While preregistration is enabled, if any expanded host still has
+such a rule, a missing or invalid manifest fails the entire sync, even if that
+rule would later prove to lack a generated file. Previous registrations and
+coverage are kept, including those for hosts that have switched to dynamic
+injection or have no surviving rules.
 Coverage is derived from the registration plan or, after a partial failure,
 from the active registrations. If syncing throws, the last published coverage
 is kept, or the boot snapshot if none has been published. If the active

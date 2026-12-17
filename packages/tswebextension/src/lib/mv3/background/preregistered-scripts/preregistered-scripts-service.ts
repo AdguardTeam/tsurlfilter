@@ -328,9 +328,10 @@ export class PreregisteredScriptsService {
      * Synchronizes preregistered content scripts with the current engine state.
      *
      * Unregisters everything when preregistration is disabled, when no domains
-     * are given, or when every configured hostname falls back to the dynamic
-     * path. Safe to call repeatedly — diffs against current browser
-     * registrations. Concurrent calls are serialized internally.
+     * are given, when every configured hostname falls back to the dynamic
+     * path, or when no local script rules survive cancellation. Safe to call
+     * repeatedly — diffs against current browser registrations. Concurrent
+     * calls are serialized internally.
      *
      * @param preregistrationEnabled Whether preregistration should be active.
      * @param domains Configured preregistered domains: each is looked up
@@ -421,8 +422,7 @@ export class PreregisteredScriptsService {
         // After a partial failure the built descriptors may not describe
         // the active set, so read the registrations. On a failed read, report
         // empty coverage rather than suppress dynamic injection based on an
-        // unknown registration set;
-        // old registrations may still be active.
+        // unknown registration set. Old registrations may still be active.
         try {
             const coveredRules = appContext.preregisteredScriptsKey === undefined
                 ? await readActiveRegistrations(PREREGISTERED_SCRIPTS_NAMESPACE)
@@ -492,8 +492,12 @@ export class PreregisteredScriptsService {
             ]),
         );
 
-        // An all-dynamic plan needs no artifacts and must still clear old registrations.
-        const manifest = staticHostnames.length > 0 ? await readManifest(scriptsPath) : null;
+        // A plan with no surviving local rules needs no artifacts and must still clear old registrations.
+        const hasRulesToRegister = staticHostnames.some((hostname) => {
+            const cancelled = cancelledScriptRules.get(hostname);
+            return (scriptRules.get(hostname) ?? []).some((rule) => !cancelled?.has(rule));
+        });
+        const manifest = hasRulesToRegister ? await readManifest(scriptsPath) : null;
 
         // Rule files are named by hash. `buildDomainScripts` drops rules
         // missing from `manifest.hashes`, and coverage is read from the
