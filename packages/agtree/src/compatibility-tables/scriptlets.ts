@@ -29,7 +29,7 @@ export type ScriptletSyntax = 'adg' | 'ubo' | 'abp';
  *
  * @param data Scriptlet call body string or full cosmetic rule.
  *
- * @returns Parsed scriptlet body node.
+ * @returns Parsed scriptlet body node and the inferred platform.
  */
 function parseScriptletBody(data: string): {
     body: ScriptletInjectionRuleBody;
