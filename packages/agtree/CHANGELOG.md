@@ -76,6 +76,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   required parameters, variadic arguments, uBO key-value tokens and
   parameter patterns. uBlock Origin scriptlet names without the `.js`
   suffix resolve to the suffixed entries.
+- `ValidationContext` and `ValidationIssue` are exported from the package
+  for compatibility table validators.
 
 ### Changed
 

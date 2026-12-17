@@ -262,6 +262,8 @@ them throws in strict mode and never affects later queries.
 
 **Additional methods:**
 
+`ValidationContext` and `ValidationIssue` are exported from `@adguard/agtree` for the validation methods below.
+
 - **`modifiersCompatibilityTable`:** `validate(modifier, ctx, platform, isExceptionRule?, ruleModifierNames?)` -
   Validate a modifier node or string. The method requires `platform`, collects issues in a `ValidationContext`, and
   optionally checks exception-rule and modifier-conflict rules.
