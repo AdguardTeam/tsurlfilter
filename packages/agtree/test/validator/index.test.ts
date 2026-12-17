@@ -1612,6 +1612,15 @@ describe('ModifierValidator', () => {
         ];
 
         /**
+         * AdGuard Scriptlets which are not redirect resources and must not be listed in the redirects table.
+         */
+        const ADG_REJECTED_VALUES = [
+            'nowebrtc',
+            'no-topics',
+            'no-protected-audience',
+        ];
+
+        /**
          * Malformed names which must not match because of an unescaped dot in the value format.
          */
         const MALFORMED_NAMES = ['click2loadXhtml', 'noop-1sXmp4', '1x1Xgif', 'noopXjson'];
@@ -1682,6 +1691,7 @@ describe('ModifierValidator', () => {
             ...SELECTED_ALIASES.map(({ alias }) => alias),
             UBO_RESERVED_VALUE,
             ...UBO_REJECTED_VALUES,
+            ...ADG_REJECTED_VALUES,
             ...MALFORMED_NAMES,
         ])).sort();
 
@@ -1840,6 +1850,15 @@ describe('ModifierValidator', () => {
                     expect(isValid(platform, name, false)).toBe(false);
                     expect(isValid(platform, name, true)).toBe(true);
                 });
+
+                test.each(['redirect', 'redirect-rule'])(
+                    '$%s rejects AdGuard Scriptlets which are not redirect resources',
+                    (modifierName) => {
+                        ADG_REJECTED_VALUES.forEach((value) => {
+                            expect(isValid(platform, `${modifierName}=${value}`), value).toBe(false);
+                        });
+                    },
+                );
             }
 
             if (kind === PlatformKind.Ubo) {
