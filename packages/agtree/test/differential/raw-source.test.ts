@@ -69,6 +69,20 @@ describe('AGTree canonical raw source spans', () => {
         expect(records[2][CanonicalField.NetModifiers]).toEqual([['matches-path', false, ' /foo bar ']]);
     });
 
+    it('reads parenthesized modifier values with escaped or bracketed parentheses', () => {
+        const records = agtreeAstAdapter.toCanonical([
+            String.raw`example.com##.ad:matches-path(/foo\)/)`,
+            'example.com##.ad:matches-path(/foo[)]/)',
+        ]);
+
+        expect(records[0][CanonicalField.NetModifiers]).toEqual([
+            ['matches-path', false, String.raw`/foo\)/`],
+        ]);
+        expect(records[1][CanonicalField.NetModifiers]).toEqual([
+            ['matches-path', false, '/foo[)]/'],
+        ]);
+    });
+
     it('reads modifier values after prefix commas without inserting into the value', () => {
         const [record] = agtreeAstAdapter.toCanonical([
             '[$domain=example.org,path=/foo]example.com##.advert',
@@ -82,6 +96,31 @@ describe('AGTree canonical raw source spans', () => {
             ['domain', [['example.org', false]]],
         ]);
         expect(record[CanonicalField.CosDomains]).toEqual([['example.com', false]]);
+    });
+
+    it('returns not-exposed for parsed CSS selector and declaration lists without raw text', () => {
+        const parser = new RuleParserPipeline();
+        const styleLine = 'example.com##.ad:style(color: red)';
+        const declarationLine = 'example.com#$#.advert { color: red; }';
+        const selectorRecord = AgTreeCanon.toRecord(
+            parser.parse(styleLine, { parseCssSelectorList: true }),
+            styleLine,
+        );
+        const declarationRecord = AgTreeCanon.toRecord(
+            parser.parse(styleLine, { parseCssDeclarationList: true }),
+            styleLine,
+        );
+        const bothRecord = AgTreeCanon.toRecord(
+            parser.parse(declarationLine, {
+                parseCssSelectorList: true,
+                parseCssDeclarationList: true,
+            }),
+            declarationLine,
+        );
+
+        expect(selectorRecord[CanonicalField.CosStyle]).toBe(CanonicalSentinel.NotExposed);
+        expect(declarationRecord[CanonicalField.CosStyle]).toBe(CanonicalSentinel.NotExposed);
+        expect(bothRecord[CanonicalField.CosStyle]).toBe(CanonicalSentinel.NotExposed);
     });
 
     it('returns not-exposed when raw source spans are unavailable', () => {

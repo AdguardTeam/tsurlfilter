@@ -54,6 +54,19 @@ describe('conversion stress generator', () => {
         expect(generated).not.toContain('[$domain=example.org/path,path=/foo]example.com##.advert');
     });
 
+    it('skips the path variant when the first domain is a regex', () => {
+        const generated = ConversionStressGenerator.generate([
+            String.raw`/example\.(com|org)/,example.org##.ad`,
+        ]);
+        const parser = new RuleParserPipeline();
+
+        for (const line of generated) {
+            expect(() => parser.parse(line)).not.toThrow();
+        }
+        expect(generated.some((line) => line.includes('//path'))).toBe(false);
+        expect(generated).toContain(String.raw`/example\.(com|org)/,example.org##.ad:style(color: red)`);
+    });
+
     it('is deterministic across repeated calls', () => {
         const lines = [
             'example.com##.advert',

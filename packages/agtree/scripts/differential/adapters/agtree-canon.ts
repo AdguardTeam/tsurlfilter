@@ -381,7 +381,7 @@ export class AgTreeCanon {
                 record[CanonicalField.CosBody] = AgTreeCanon.sliceNode(node.body, line)
                     ?? CanonicalSentinel.NotExposed;
                 const selector = AgTreeCanon.nodeValue(node.body.selectorList);
-                if (node.body.mediaQueryList) {
+                if (node.body.mediaQueryList || selector === CanonicalSentinel.NotExposed) {
                     record[CanonicalField.CosStyle] = CanonicalSentinel.NotExposed;
                 } else if (node.body.remove) {
                     record[CanonicalField.CosStyle] = [selector, 'remove', ''];
@@ -474,11 +474,12 @@ export class AgTreeCanon {
         const assignmentOffset = afterName.indexOf('=');
         if (openParenOffset >= 0 && (assignmentOffset < 0 || openParenOffset < assignmentOffset)) {
             const openParen = nameEnd + openParenOffset;
-            const closeParen = AgTreeCanon.matchingParenthesis(line, openParen, searchEnd);
-            if (closeParen === null) {
+            if (typeof modifier.end !== 'number'
+                || modifier.end <= openParen + 1
+                || line[modifier.end - 1] !== ')') {
                 return CanonicalSentinel.NotExposed;
             }
-            return line.slice(openParen + 1, closeParen);
+            return line.slice(openParen + 1, modifier.end - 1);
         }
         if (assignmentOffset < 0) {
             return CanonicalSentinel.NotExposed;
@@ -492,31 +493,6 @@ export class AgTreeCanon {
             return CanonicalSentinel.NotExposed;
         }
         return line.slice(start, end);
-    }
-
-    /**
-     * Finds a modifier value's matching closing parenthesis.
-     *
-     * @param line Original input line.
-     * @param openParen Opening parenthesis offset.
-     * @param limit Exclusive search limit.
-     *
-     * @returns Closing parenthesis offset or null.
-     */
-    private static matchingParenthesis(line: string, openParen: number, limit: number): number | null {
-        let depth = 0;
-        const end = Math.min(line.length, limit);
-        for (let index = openParen; index < end; index += 1) {
-            if (line[index] === '(') {
-                depth += 1;
-            } else if (line[index] === ')') {
-                depth -= 1;
-                if (depth === 0) {
-                    return index;
-                }
-            }
-        }
-        return null;
     }
 
     /**
@@ -710,13 +686,16 @@ export class AgTreeCanon {
      *
      * @param node AST value.
      *
-     * @returns Node text.
+     * @returns Node text or not-exposed when only child nodes are present.
      */
-    private static nodeValue(node: TextNode): string {
+    private static nodeValue(node: TextNode): string | CanonicalSentinel.NotExposed {
         if (typeof node.raw === 'string') {
             return node.raw;
         }
-        return typeof node.value === 'string' ? node.value : '';
+        if (typeof node.value === 'string') {
+            return node.value;
+        }
+        return CanonicalSentinel.NotExposed;
     }
 
     /**

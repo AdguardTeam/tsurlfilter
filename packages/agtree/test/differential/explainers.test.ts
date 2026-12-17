@@ -191,6 +191,16 @@ describe('named explainers', () => {
         });
     });
 
+    it.each(['SCRIPT', 'Script'])('explains the uBO dollar-anchor heuristic for uppercase %s', (option) => {
+        const inputContext = knownOptionContext(option);
+
+        expect(inputContext.rightRecord[CanonicalField.NetModifiers]).toEqual([[option, false, null]]);
+        expect(Explainers.explain(inputContext)).toMatchObject({
+            name: ExplainerName.UboKnownOptionDollarAnchor,
+            class: DifferenceClass.UboSpecific,
+        });
+    });
+
     it.each(PINNED_OPTIONS_AND_NEGATIONS)('recognizes every observed pinned option or alias: %s', (option) => {
         expect(Explainers.explain(knownOptionContext(option))).toMatchObject({
             name: ExplainerName.UboKnownOptionDollarAnchor,

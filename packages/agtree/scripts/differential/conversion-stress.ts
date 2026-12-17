@@ -81,9 +81,12 @@ export class ConversionStressGenerator {
             ? CosmeticRuleSeparator.AdgHtmlFilteringException
             : CosmeticRuleSeparator.AdgHtmlFiltering;
         const firstDomain = node.domains.children[0];
-        const pathPrefix = firstDomain && typeof firstDomain.end === 'number'
-            ? `${line.slice(0, firstDomain.end)}/path${line.slice(firstDomain.end, separatorStart)}`
-            : 'example.com';
+        let pathPrefix: string | null = null;
+        if (firstDomain?.value.startsWith('/') !== true) {
+            pathPrefix = firstDomain && typeof firstDomain.end === 'number'
+                ? `${line.slice(0, firstDomain.end)}/path${line.slice(firstDomain.end, separatorStart)}`
+                : 'example.com';
+        }
         const hasAdgModifierPrefix = node.modifiers !== undefined
             && typeof node.modifiers.start === 'number'
             && typeof node.separator.start === 'number'
@@ -97,7 +100,7 @@ export class ConversionStressGenerator {
             ]),
             `${prefix}${uboSeparator}${selector}:has-text(example)`,
             `${prefix}${uboSeparator}${selector}[-ext-has=".sponsor"]`,
-            `${pathPrefix}${uboSeparator}${selector}`,
+            ...(pathPrefix === null ? [] : [`${pathPrefix}${uboSeparator}${selector}`]),
             `${prefix}${uboSeparator}^div:has-text(example)`,
             `${prefix}${adgHtmlSeparator}div[tag-content="example"]`,
         ];

@@ -361,7 +361,7 @@ export class Explainers {
             return false;
         }
         const firstModifier = Explainers.firstModifier(context);
-        return firstModifier !== null && UBO_PINNED_OPTIONS.has(firstModifier[0]);
+        return firstModifier !== null && UBO_PINNED_OPTIONS.has(firstModifier[0].toLowerCase());
     }
 
     /**
