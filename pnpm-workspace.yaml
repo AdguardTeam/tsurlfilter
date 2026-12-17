@@ -23,6 +23,8 @@ allowBuilds:
   core-js-pure: false
   # Native DTrace provider; DTrace is not available on Linux CI.
   dtrace-provider: false
+  # The macOS package ships a prebuilt fsevents.node; its install script is not needed.
+  fsevents: false
   # Copies the MSW worker only when package.json sets msw.workerDirectory.
   msw: false
   # Builds the Nx project-graph cache; Nx rebuilds it on first use.
