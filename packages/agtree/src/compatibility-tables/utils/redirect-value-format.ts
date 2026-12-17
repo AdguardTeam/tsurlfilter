@@ -1,14 +1,15 @@
 /**
  * @file Builds the `value_format` of redirect modifiers from the redirects compatibility table.
  *
- * Only the compatibility table data loader uses it, when it reads the modifier YAML files,
- * so it is never part of the bundle: the build inlines the already expanded data.
+ * The loader calls `expand` when preprocessing modifier YAML. Rollup inlines the expanded table data.
  */
 
 import { RegExpUtils } from '../../utils/regexp';
 import { GenericPlatform } from '../platforms';
 import { type RedirectDataSchema } from '../schemas';
 import { type CompatibilityTable } from '../types';
+
+import { getActiveBitSlots } from './platform-helpers';
 
 /**
  * Prefix of the redirect value format tokens.
@@ -112,32 +113,6 @@ const REDIRECT_VALUE_FORMAT_CONFIGS: Readonly<Record<RedirectValueFormatToken, R
  */
 export class RedirectValueFormat {
     /**
-     * Gets active bit slots from a number, i.e. positions where bits are 1.
-     *
-     * @param n Number to get active bit slots from.
-     *
-     * @returns List of active bit slots.
-     *
-     * @example
-     * ```ts
-     * RedirectValueFormat.getActiveBitSlots(0b101) // => [1, 4]
-     * ```
-     */
-    public static getActiveBitSlots(n: number): number[] {
-        const result = [];
-
-        for (let i = 0; i < 32; i += 1) {
-            // eslint-disable-next-line no-bitwise
-            const p = n & (1 << i);
-            if (p) {
-                result.push(p);
-            }
-        }
-
-        return result;
-    }
-
-    /**
      * Checks whether the value format is a redirect value format token, known or not.
      *
      * @param valueFormat Trimmed value format.
@@ -234,7 +209,7 @@ export class RedirectValueFormat {
         const config = REDIRECT_VALUE_FORMAT_CONFIGS[token];
         let result: string[] | null = null;
 
-        for (const platform of RedirectValueFormat.getActiveBitSlots(config.platforms)) {
+        for (const platform of getActiveBitSlots(config.platforms)) {
             const values = Array.from(RedirectValueFormat.getPlatformValues(data, platform, config)).sort();
 
             if (values.length === 0) {

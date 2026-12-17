@@ -29,6 +29,7 @@ import {
     scriptletDataSchema,
 } from './schemas';
 import { type CompatibilityTable, type CompatibilityTableRow } from './types';
+import { getActiveBitSlots } from './utils/platform-helpers';
 import { RedirectValueFormat } from './utils/redirect-value-format';
 
 const localDirname = path.dirname(new URL(import.meta.url).pathname);
@@ -98,7 +99,7 @@ const getCompatibilityTableData = <T extends BaseCompatibilityDataSchema>(
                 fileAliases.forEach((alias: string) => aliases.add(alias));
             }
 
-            const activeBits = RedirectValueFormat.getActiveBitSlots(Number(platforms));
+            const activeBits = getActiveBitSlots(Number(platforms));
 
             fileData.shared.push(value as T);
 

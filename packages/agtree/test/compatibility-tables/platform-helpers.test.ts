@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type AnyPlatform, GenericPlatform, SpecificPlatform } from '../../src/compatibility-tables/platforms';
 import {
+    getActiveBitSlots,
     getAllPlatformNames,
     getHumanReadablePlatformName,
     getPlatformId,
@@ -45,6 +46,24 @@ describe('Platform Helpers', () => {
             expect(isGenericPlatform(combined1)).toBe(true);
             expect(isGenericPlatform(combined2)).toBe(true);
             expect(isGenericPlatform(combined3)).toBe(true);
+        });
+    });
+
+    describe('getActiveBitSlots', () => {
+        it('should return an empty list when no bit is set', () => {
+            expect(getActiveBitSlots(0)).toEqual([]);
+        });
+
+        it('should return one-bit masks from the lowest bit to the highest', () => {
+            expect(getActiveBitSlots(0b101)).toEqual([1, 4]);
+        });
+
+        it('should return the platform itself for a specific platform', () => {
+            expect(getActiveBitSlots(SpecificPlatform.AbpExtFirefox)).toEqual([131072]);
+        });
+
+        it('should return the signed mask for the highest bit', () => {
+            expect(getActiveBitSlots(0x80000001)).toEqual([1, -2147483648]);
         });
     });
 

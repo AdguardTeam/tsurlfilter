@@ -5,6 +5,7 @@ import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modi
 import { GenericPlatform, SpecificPlatform } from '../../src/compatibility-tables/platforms';
 import { KNOWN_VALIDATORS, type RedirectDataSchema, redirectDataSchema } from '../../src/compatibility-tables/schemas';
 import { type CompatibilityTable, type CompatibilityTableRow } from '../../src/compatibility-tables/types';
+import { getActiveBitSlots } from '../../src/compatibility-tables/utils/platform-helpers';
 import {
     RedirectValueFormat,
     RedirectValueFormatToken,
@@ -100,7 +101,7 @@ const buildRedirectsTable = (rows: SyntheticRow[]): CompatibilityTable<RedirectD
         Object.entries(row).forEach(([platforms, record]) => {
             tableRow.shared.push(redirectDataSchema.parse(record));
 
-            RedirectValueFormat.getActiveBitSlots(Number(platforms)).forEach((bit) => {
+            getActiveBitSlots(Number(platforms)).forEach((bit) => {
                 tableRow.map[bit] = tableRow.shared.length - 1;
             });
 

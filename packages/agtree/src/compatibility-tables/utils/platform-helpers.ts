@@ -190,6 +190,31 @@ export const isGenericPlatform = (platform: AnyPlatform): platform is GenericPla
 };
 
 /**
+ * Splits a platform bit mask into its individual one-bit masks, from the lowest bit to the highest.
+ *
+ * @param n Platform bit mask to split.
+ *
+ * @returns List of one-bit masks, one for each bit set in the input, e.g. `[1, 4]` for `0b101`.
+ *
+ * @example
+ * ```ts
+ * getActiveBitSlots(0b101) // => [1, 4]
+ * ```
+ */
+export const getActiveBitSlots = (n: number): number[] => {
+    const result = [];
+
+    for (let i = 0; i < 32; i += 1) {
+        const p = n & (1 << i);
+        if (p) {
+            result.push(p);
+        }
+    }
+
+    return result;
+};
+
+/**
  * Check if the platform has multiple products specified.
  * Multiple products means at least 2 of: AdgAny, AbpAny, UboAny.
  *
