@@ -528,6 +528,22 @@ describe('Ruleset', () => {
 
             expect(badfilterRule.negatesBadfilter(targetRule)).toBe(true);
         });
+
+        it('reads back a rule combining a negated $to list with $denyallow', () => {
+            // The previous parser accepted this combination, so a ruleset built
+            // by an older converter may contain it.
+            const sourceRule = '||ads^$to=~example.com,denyallow=example.org';
+
+            const rules = RulesetWithSourceMap.getRuleBySourceRule({
+                sourceRule,
+                filterId: 1,
+            });
+
+            expect(rules).toHaveLength(1);
+            expect(rules[0].originalText).toBe(sourceRule);
+            expect(rules[0].restrictedToDomains).toEqual(['example.com']);
+            expect(rules[0].denyAllowDomains).toEqual(['example.org']);
+        });
     });
 
     describe('deserialize', () => {
@@ -847,6 +863,18 @@ describe('Ruleset', () => {
                 '@@||evil.com^$badfilter',
                 '@@||other.com^$badfilter',
                 '@@||evil.com^$badfilter,domain=*.example.com',
+            ]);
+        });
+
+        it('keeps a $badfilter rule combining a negated $to list with $denyallow', async () => {
+            const actual = await restoreWithBadFilterRules([
+                '@@||evil.com^$badfilter,to=~example.com,denyallow=example.org',
+            ]);
+
+            expect(actual.getBadFilterRules().map((r) => r.originalText)).toEqual([
+                '@@||evil.com^$badfilter',
+                '@@||other.com^$badfilter',
+                '@@||evil.com^$badfilter,to=~example.com,denyallow=example.org',
             ]);
         });
 

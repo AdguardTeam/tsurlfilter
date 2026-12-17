@@ -82,6 +82,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   errors. A permitted bare `*` still means "no restriction". A negated bare
   `*` is still dropped, so such a rule can apply where MV2 does not.
 
+- A negated `$to` value combined with `$denyallow`, e.g.
+  `||ads^$to=~example.com,denyallow=example.org`, is now rejected.
+
 - Rules with an unclosed regexp literal that is followed by another list
   item in a `$domain`, `$denyallow` or `$to` value are now rejected during
   parsing instead of producing an invalid DNR domain, e.g.

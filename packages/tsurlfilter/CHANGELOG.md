@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `$to` rule combined with `$denyallow` is now rejected even when it also
+  uses `$urltransform`, `$removeparam`, `$removeheader`, `$permissions` or
+  `$header`, e.g.
+  `||ads^$urltransform=/a/b/,to=~example.com,denyallow=example.org`.
 - Hostname patterns with upper-case letters, such as
   `||EXAMPLE.COM^$removeparam=x`, now match.
 - Rules with an upper-case `$domain` value, such as

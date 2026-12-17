@@ -606,6 +606,23 @@ describe('NetworkRule constructor', () => {
         }).toThrow(new SyntaxError('modifier $to is not compatible with $denyallow modifier'));
     });
 
+    it.each([
+        '||ads^$urltransform=/a/b/,to=~example.com,denyallow=example.org',
+        '||ads^$removeparam=p,to=~example.com,denyallow=example.org',
+        '||ads^$removeheader=header-name,to=~example.com,denyallow=example.org',
+        '||ads^$permissions=geolocation=(self),to=~example.com,denyallow=example.org',
+        '||ads^$header=h1,to=~example.com,denyallow=example.org',
+    ])('rejects $to with $denyallow when another modifier owns validation: %s', (text) => {
+        expect(() => {
+            createNetworkRule(text, 0);
+        }).toThrow(new SyntaxError('modifier $to is not compatible with $denyallow modifier'));
+    });
+
+    it('keeps $to or $denyallow alone with $urltransform', () => {
+        expect(createNetworkRule('||ads^$urltransform=/a/b/,to=~example.com', 0)).toBeTruthy();
+        expect(createNetworkRule('||ads^$urltransform=/a/b/,denyallow=example.org', 0)).toBeTruthy();
+    });
+
     it('works when it handles wide rules with $domain properly', () => {
         const rule = createNetworkRule('$domain=ya.ru', 0);
         expect(rule.getFilterListId()).toEqual(0);

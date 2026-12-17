@@ -397,9 +397,9 @@ export class RegularRuleConverter {
      *
      * {@link RegularRuleConverter.getCondition} stores one inclusion list per
      * field, so a rule which combines an inclusion with an exclusion in the
-     * same field loses the inclusion: `$csp,script,~image` keeps only `~image`,
-     * and `$to=~a.com,denyallow=b.com` keeps only `$denyallow`. A CSP exception
-     * would then cancel more than written, so it must not be applied.
+     * same field loses the inclusion: `$csp,script,~image` keeps only `~image`.
+     * A CSP exception would then cancel more than written, so it must not be
+     * applied.
      *
      * @param rule Source rule.
      *
@@ -408,11 +408,8 @@ export class RegularRuleConverter {
     public static areConditionRestrictionsRepresentable(rule: Rule): boolean {
         const hasPermittedResourceTypes = rule.permittedResourceTypes.length !== 0;
         const hasRestrictedResourceTypes = rule.restrictedResourceTypes.length !== 0;
-        const hasRestrictedToDomains = (rule.restrictedToDomains?.length ?? 0) !== 0;
-        const hasDenyAllowDomains = (rule.denyAllowDomains?.length ?? 0) !== 0;
 
-        return !(hasPermittedResourceTypes && hasRestrictedResourceTypes)
-            && !(hasRestrictedToDomains && hasDenyAllowDomains);
+        return !(hasPermittedResourceTypes && hasRestrictedResourceTypes);
     }
 
     /**

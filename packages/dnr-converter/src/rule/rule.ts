@@ -87,7 +87,8 @@ export interface RuleParseOptions {
     /**
      * Skips the checks that a domain value must pass to be converted to DNR:
      * wildcard placement, `$denyallow` wildcards, a value that starts with
-     * `/` but is not a regexp literal, and regexp compilation.
+     * `/` but is not a regexp literal, regexp compilation, and the combination
+     * of `$denyallow` with `$to`.
      *
      * Use this option only for a rule that is read back from a serialized
      * ruleset. The converter that built the ruleset could accept a value that
@@ -967,7 +968,16 @@ export class Rule {
             }
         }
 
-        if (this.denyAllowDomains !== null && this.permittedToDomains !== null) {
+        // `$denyallow` conflicts with either `$to` list. A negated `$to` list
+        // and `$denyallow` both become `excludedRequestDomains`, and
+        // `getCondition()` keeps only one list per field: it uses `$denyallow`
+        // and drops the `$to` exclusion, which over-blocks. Reject the
+        // combination instead of converting a wrong condition. A stale rule
+        // read back from a serialized ruleset may have this combination, so
+        // skip the check for it.
+        if (!(options.skipDomainValueValidation ?? false)
+            && this.denyAllowDomains !== null
+            && (this.permittedToDomains !== null || this.restrictedToDomains !== null)) {
             throw new SyntaxError(
                 'Modifiers $denyallow and $to cannot be used together',
             );

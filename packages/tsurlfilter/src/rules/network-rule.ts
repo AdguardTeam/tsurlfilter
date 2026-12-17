@@ -2351,6 +2351,12 @@ export class NetworkRule implements IRule {
             throw new SyntaxError('$reason modifier is only allowed with $document modifier');
         }
 
+        // `$to` and `$denyallow` cannot be used together, even when another
+        // modifier owns one of the validation branches below.
+        if (this.toModifier !== null && this.denyAllowDomains !== null) {
+            throw new SyntaxError('modifier $to is not compatible with $denyallow modifier');
+        }
+
         if (this.advancedModifier instanceof RemoveParamModifier) {
             this.validateRemoveParamRule();
         } else if (this.advancedModifier instanceof UrlTransformModifier) {
@@ -2361,10 +2367,6 @@ export class NetworkRule implements IRule {
             this.validatePermissionsRule();
         } else if (this.headerModifier instanceof HeaderModifier) {
             this.validateHeaderRule();
-        } else if (this.toModifier !== null) {
-            this.validateToRule();
-        } else if (this.denyAllowDomains !== null) {
-            this.validateDenyallowRule();
         }
     }
 
@@ -2462,26 +2464,6 @@ export class NetworkRule implements IRule {
                 const message = 'Request headers removal of $removeheaders is not compatible with $header rules.';
                 throw new SyntaxError(message);
             }
-        }
-    }
-
-    /**
-     * $to rules are not compatible $denyallow - these rules considered invalid
-     * and will be discarded.
-     */
-    private validateToRule(): void {
-        if (this.denyAllowDomains) {
-            throw new SyntaxError('modifier $to is not compatible with $denyallow modifier');
-        }
-    }
-
-    /**
-     * $denyallow rules are not compatible $to - these rules considered invalid
-     * and will be discarded.
-     */
-    private validateDenyallowRule(): void {
-        if (this.toModifier) {
-            throw new SyntaxError('modifier $to is not compatible with $denyallow modifier');
         }
     }
 
