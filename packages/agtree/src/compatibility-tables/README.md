@@ -244,6 +244,7 @@ All tables extend `CompatibilityTableBase` and provide the same core methods:
 | `getAllVariants(name: string): T[]` | Get all platform variants of feature |
 | `groupByProduct(): Map<AdblockProduct, Map<string, T[]>>` | Group all features by product |
 | `translate(name: string, platform: Platform): T \| null` | Map a name or alias of any product onto the platform's entry |
+| `validate(data, ctx, platform?)` | Validate a feature against the compatibility table and collect issues in a `ValidationContext` |
 
 <!-- markdownlint-enable MD013 -->
 
@@ -262,7 +263,12 @@ them throws in strict mode and never affects later queries.
 - **`modifiersCompatibilityTable`:** No additional methods
 - **`redirectsCompatibilityTable`:** `getResourceTypeModifiers(redirect, platform)` - Get supported resource type
   modifiers
-- **`scriptletsCompatibilityTable`:** No additional methods
+- **`scriptletsCompatibilityTable`:** `validate(data, ctx, platform?)` - Validate a scriptlet name and its parameters.
+  The method accepts a scriptlet body string or a `ScriptletInjectionRuleBody` node, a `ValidationContext` for the
+  output issues, and an optional platform. When the platform is omitted, the method infers it from the scriptlet
+  syntax for string input. For node input without a platform, the method checks every supported product variant.
+  Validation covers parameter counts, required parameters, variadic parameters, parameter patterns, and uBlock Origin
+  key-value tokens.
 
 ### Usage Examples
 

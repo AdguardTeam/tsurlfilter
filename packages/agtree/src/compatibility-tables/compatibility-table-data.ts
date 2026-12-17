@@ -45,7 +45,8 @@ const getYmlFilesFromDir = (dir: string): string[] => {
 
     return dirEntries
         .filter((dirent) => dirent.isFile() && dirent.name.endsWith('.yml'))
-        .map((dirent) => dirent.name);
+        .map((dirent) => dirent.name)
+        .sort();
 };
 
 /**

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { Platform } from '../../src/compatibility-tables';
 import { scriptletsCompatibilityTable } from '../../src/compatibility-tables/scriptlets';
 import { ValidationContext } from '../../src/compatibility-tables/validators/validation-context';
+import { CosmeticRuleType } from '../../src/nodes';
 
 const baseAbortCurrentInlineScriptData = {
     name: 'abort-current-inline-script',
@@ -443,6 +445,76 @@ describe('Scriptlets Compatibility Table', () => {
                 ctx,
             );
             expect(ctx.valid).toBe(true);
+        });
+
+        it('enforces required variadic arguments when no variadic values are supplied', () => {
+            const iframeCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                'example.org#$#abort-on-iframe-property-read',
+                iframeCtx,
+                Platform.AbpExtChrome,
+            );
+            expect(iframeCtx.valid).toBe(false);
+            expect(iframeCtx.issues?.[0]?.messageId).toBe('SCRIPTLET_TOO_FEW_PARAMETERS');
+
+            const computedStyleCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                'example.org#$#log-if-computed-style-matches type specifier',
+                computedStyleCtx,
+                Platform.AbpExtChrome,
+            );
+            expect(computedStyleCtx.valid).toBe(false);
+            expect(computedStyleCtx.issues?.[0]?.messageId).toBe('SCRIPTLET_TOO_FEW_PARAMETERS');
+        });
+
+        it('keeps an optional positional argument equal to a token name', () => {
+            const positionalCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                '+js(set-cookie, a, b, reload)',
+                positionalCtx,
+                Platform.UboExtChrome,
+            );
+            expect(positionalCtx.valid).toBe(true);
+
+            const tokenCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                '+js(set-cookie, a, b, reload, 1)',
+                tokenCtx,
+                Platform.UboExtChrome,
+            );
+            expect(tokenCtx.valid).toBe(true);
+        });
+
+        it('validates wildcard and node input without selecting an arbitrary variant', () => {
+            const anyCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                'example.org##+js(set-cookie, a, b, reload, 2)',
+                anyCtx,
+                Platform.Any,
+            );
+            expect(anyCtx.valid).toBe(false);
+            expect(anyCtx.issues?.[0]?.messageId).toBe('SCRIPTLET_INVALID_TOKEN_VALUE');
+
+            const rule = new RuleParserPipeline().parse('example.org##+js(set-cookie, a, b, reload, 2)');
+            expect(rule.type).toBe(CosmeticRuleType.ScriptletInjectionRule);
+            if (rule.type === CosmeticRuleType.ScriptletInjectionRule) {
+                const nodeCtx = new ValidationContext();
+                scriptletsCompatibilityTable.validate(rule.body, nodeCtx);
+                expect(nodeCtx.valid).toBe(false);
+                expect(nodeCtx.issues?.some((issue) => issue.messageId === 'SCRIPTLET_INVALID_TOKEN_VALUE'))
+                    .toBe(true);
+            }
+        });
+
+        it('treats empty required parameter slots as missing', () => {
+            const ctx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(
+                '+js(set-constant, , true)',
+                ctx,
+                Platform.UboExtChrome,
+            );
+            expect(ctx.valid).toBe(false);
+            expect(ctx.issues?.[0]?.messageId).toBe('SCRIPTLET_MISSING_REQUIRED_PARAMETERS');
         });
     });
 

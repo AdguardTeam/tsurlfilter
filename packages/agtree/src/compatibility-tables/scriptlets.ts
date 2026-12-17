@@ -102,7 +102,9 @@ function validateParameterList(
         const requiredCountForTokens = parameters.filter((parameter) => parameter.required).length;
         const searchLimit = Math.min(args.length, parameters.length);
         for (let i = requiredCountForTokens; i < searchLimit; i += 1) {
-            if (tokenNames.has(getParameterValue(args[i]))) {
+            const remainingArgs = args.length - i;
+            if (remainingArgs >= 2 && remainingArgs % 2 === 0
+                && tokenNames.has(getParameterValue(args[i]))) {
                 tokenStart = i;
                 break;
             }
@@ -117,7 +119,11 @@ function validateParameterList(
     const tokenArgs = args.slice(tokenStart);
 
     const requiredCount = parameters.filter((parameter) => parameter.required).length;
-    if (positionalArgs.length < requiredCount) {
+    const missingRequired = positionalArgs.length < requiredCount
+        || positionalArgs.slice(0, requiredCount).some((parameter) => (
+            parameter === null || parameter.value.length === 0
+        ));
+    if (missingRequired) {
         ctx.addError('SCRIPTLET_MISSING_REQUIRED_PARAMETERS', {
             scriptlet: data.name,
             expected: requiredCount,
@@ -156,7 +162,7 @@ function validateParameterList(
         }
     }
 
-    if (variadic && positionalArgs.length > maxFixed) {
+    if (variadic) {
         const variadicArgs = positionalArgs.slice(maxFixed);
         if (variadicArgs.length < variadic.minCount) {
             ctx.addError('SCRIPTLET_TOO_FEW_PARAMETERS', {
@@ -256,7 +262,10 @@ class ScriptletsCompatibilityTable extends CompatibilityTableBase<ScriptletDataS
             try {
                 const parsed = parseScriptletBody(data);
                 body = parsed.body;
-                resolvedPlatform ??= parsed.inferredPlatform;
+                if (parsed.inferredPlatform.product !== ProductCode.Any
+                    && (platform === undefined || platform.product === ProductCode.Any)) {
+                    resolvedPlatform = parsed.inferredPlatform;
+                }
             } catch (error) {
                 ctx.addError(getErrorMessage(error));
                 return;
@@ -264,6 +273,12 @@ class ScriptletsCompatibilityTable extends CompatibilityTableBase<ScriptletDataS
         } else {
             body = data;
         }
+
+        const productPlatforms = [
+            PlatformClass.AdgAny,
+            PlatformClass.UboAny,
+            PlatformClass.AbpAny,
+        ];
 
         for (const parameterList of body.children) {
             const nameNode = parameterList.children[0];
@@ -283,19 +298,21 @@ class ScriptletsCompatibilityTable extends CompatibilityTableBase<ScriptletDataS
                     continue;
                 }
                 validateParameterList(parameterList, supported, resolvedPlatform, ctx);
-            } else {
-                const variants = this.getAllVariants(name);
-                if (variants.length === 0) {
-                    ctx.addError('SCRIPTLET_NOT_FOUND', { scriptlet: name });
+                continue;
+            }
+
+            let validated = false;
+            for (const productPlatform of productPlatforms) {
+                const supported = this.query(name, productPlatform);
+                if (!supported) {
                     continue;
                 }
-                const variant = variants[0];
-                validateParameterList(
-                    parameterList,
-                    variant,
-                    resolvedPlatform ?? PlatformClass.Any,
-                    ctx,
-                );
+                validated = true;
+                validateParameterList(parameterList, supported, productPlatform, ctx);
+            }
+
+            if (!validated) {
+                ctx.addError('SCRIPTLET_NOT_FOUND', { scriptlet: name });
             }
         }
     }

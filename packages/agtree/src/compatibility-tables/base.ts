@@ -423,7 +423,17 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns First matching data of the platform or null.
      */
     public translate(name: string, platform: Platform): T | null {
-        for (const row of this.getRows(name)) {
+        const normalizedName = this.normalizeName(name);
+        const rows = this.getRows(name);
+
+        for (const row of rows) {
+            const data = CompatibilityTableBase.collectDeclared(row, normalizedName, platform)[0];
+            if (data) {
+                return data;
+            }
+        }
+
+        for (const row of rows) {
             const data = CompatibilityTableBase.collect(row, platform)[0];
             if (data) {
                 return data;
