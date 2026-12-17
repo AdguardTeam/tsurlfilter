@@ -7,7 +7,8 @@ for contributing to the `tsurlfilter` monorepo.
 
 - **Node.js**: `^22.23.5 || ^24.22.1 || >=26.12.1` (the root `engines.node`
   range; use [nvm](https://github.com/nvm-sh/nvm) to manage versions)
-- **pnpm**: v10.33.4 (see [pnpm installation](https://pnpm.io/installation))
+- **pnpm**: `>=12.26.0 <13` (install with `npm install -g pnpm@12.26.0`;
+  see [pnpm installation](https://pnpm.io/installation))
 - **Git**: latest stable version
 - **OS**: macOS or Linux (some commands may not work on Windows without WSL)
 
@@ -376,8 +377,8 @@ docker buildx build --build-arg TEST_RUN_ID=local-$(date +%s) \
 ### How It Works
 
 - **Layer caching**: the `deps` stage is cached until `package.json` /
-  `pnpm-lock.yaml` change; the `source` stage is cached until source code
-  changes.
+  `pnpm-lock.yaml` / `pnpm-workspace.yaml` change; the `source` stage is
+  cached until source code changes.
 - **`TEST_RUN_ID`**: a build arg that busts only test-stage caches so CI always
   re-runs tests while reusing build layers.
 - **`test:ci` scripts**: per-package scripts that produce JUnit XML output for
