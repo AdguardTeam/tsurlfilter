@@ -274,7 +274,7 @@ them throws in strict mode and never affects later queries.
   input, `Platform.Any` and an omitted platform validate every supported product variant in an isolated context and
   accept the call when at least one variant is valid; issues are reported only when no variant is valid. Validation
   covers parameter counts, required parameters, variadic parameters, parameter patterns, and uBlock Origin key-value
-  tokens.
+  tokens. For uBlock Origin, a scriptlet name without the `.js` suffix resolves to the suffixed uBO entry.
 
 ### Usage Examples
 

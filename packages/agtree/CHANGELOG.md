@@ -74,7 +74,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   resources exposed as scriptlets.
 - `ScriptletsCompatibilityTable.validate()` validates scriptlet names,
   required parameters, variadic arguments, uBO key-value tokens and
-  parameter patterns.
+  parameter patterns. uBlock Origin scriptlet names without the `.js`
+  suffix resolve to the suffixed entries.
 
 ### Changed
 

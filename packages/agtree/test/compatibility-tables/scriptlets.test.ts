@@ -560,6 +560,46 @@ describe('Scriptlets Compatibility Table', () => {
             expect(ctx.valid).toBe(false);
             expect(ctx.issues?.[0]?.messageId).toBe('SCRIPTLET_MISSING_REQUIRED_PARAMETERS');
         });
+
+        it('accepts uBO scriptlets without the .js suffix', () => {
+            const calls = [
+                '+js(close-window)',
+                '+js(disable-newtab-links)',
+                '+js(google-ima)',
+                '+js(googletagservices_gpt)',
+                '+js(nofab)',
+                '+js(prevent-refresh)',
+                '+js(spoof-css, div, color, red)',
+                '+js(trusted-replace-node-text, div, a, b)',
+            ];
+
+            for (const call of calls) {
+                const ctx = new ValidationContext();
+                scriptletsCompatibilityTable.validate(call, ctx, Platform.UboExtChrome);
+                expect(ctx.valid, call).toBe(true);
+            }
+
+            const inferredCtx = new ValidationContext();
+            scriptletsCompatibilityTable.validate('+js(close-window)', inferredCtx);
+            expect(inferredCtx.valid).toBe(true);
+        });
+
+        it('validates uBO scriptlets backed by redirect resources', () => {
+            const calls = [
+                '+js(popads-dummy)',
+                '+js(popads-dummy.js)',
+                '+js(popads.net)',
+                '+js(popads.net.js)',
+                '+js(popads)',
+                '+js(prevent-popads-net)',
+            ];
+
+            for (const call of calls) {
+                const ctx = new ValidationContext();
+                scriptletsCompatibilityTable.validate(call, ctx, Platform.UboExtChrome);
+                expect(ctx.valid, call).toBe(true);
+            }
+        });
     });
 
     // TODO: Add more tests

@@ -276,6 +276,26 @@ function validateParameterList(
  */
 class ScriptletsCompatibilityTable extends CompatibilityTableBase<ScriptletDataSchema> {
     /**
+     * Queries scriptlet data for validation.
+     *
+     * The lookup adds the `.js` suffix that uBlock Origin appends to scriptlet
+     * names when the plain name does not resolve.
+     *
+     * @param name Scriptlet name as written in the rule.
+     * @param platform Platform to validate against.
+     *
+     * @returns Compatibility data for the scriptlet or null.
+     */
+    private queryForValidation(name: string, platform: Platform): ScriptletDataSchema | null {
+        const data = this.query(name, platform);
+        if (data || platform.product !== ProductCode.Ubo || name.endsWith('.js')) {
+            return data;
+        }
+
+        return this.query(`${name}.js`, platform);
+    }
+
+    /**
      * Validates a scriptlet against the compatibility table.
      *
      * @param data Scriptlet as string (to be parsed) or already parsed ScriptletInjectionRuleBody node.
@@ -321,7 +341,7 @@ class ScriptletsCompatibilityTable extends CompatibilityTableBase<ScriptletDataS
             }
 
             if (resolvedPlatform !== undefined && resolvedPlatform.product !== ProductCode.Any) {
-                const supported = this.query(name, resolvedPlatform);
+                const supported = this.queryForValidation(name, resolvedPlatform);
                 if (!supported) {
                     ctx.addError('SCRIPTLET_NOT_SUPPORTED', {
                         scriptlet: name,
@@ -337,7 +357,7 @@ class ScriptletsCompatibilityTable extends CompatibilityTableBase<ScriptletDataS
             let hasValidVariant = false;
             const failedContexts: ValidationContext[] = [];
             for (const productPlatform of productPlatforms) {
-                const supported = this.query(name, productPlatform);
+                const supported = this.queryForValidation(name, productPlatform);
                 if (!supported) {
                     continue;
                 }

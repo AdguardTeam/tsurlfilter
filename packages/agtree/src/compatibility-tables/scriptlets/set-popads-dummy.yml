@@ -8,3 +8,8 @@ adg_os_any|adg_ext_any:
     - ubo-popads-dummy.js
     - ubo-popads-dummy
   docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#set-popads-dummy
+
+ubo_any:
+  name: popads-dummy.js
+  aliases:
+    - popads-dummy
