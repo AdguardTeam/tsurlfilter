@@ -11,7 +11,7 @@ high-level extension APIs (`adguard-api`, `adguard-api-mv3`).
 ## Technical Context
 
 - **Language/Version**: TypeScript, Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`
-- **Package Manager**: pnpm v10.33.4 with workspaces and
+- **Package Manager**: pnpm v12.26.0 with workspaces and
   [catalogs](https://pnpm.io/catalogs) (`pnpm-workspace.yaml`)
 - **Orchestration**: Lerna 8 (independent versioning) + Nx (cacheable builds)
 - **Testing**: Vitest (root config delegates to per-package configs)
@@ -153,6 +153,9 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   `_publish-release-monorepo.yml`. dnr-rulesets releases skip npm and publish
   to the internal Artifact Keeper instead; its npm package is fed by the weekly
   `latest`-line snapshot of the stable workflow below (AG-59859).
+- `publish-release-cancelled.yml` — `workflow_run` observer on `Publish
+  release`: sends a Slack alert to `#adguard-extension-vcs` when a run is
+  cancelled; non-cancelled runs skip the job.
 - `_publish-release-monorepo.yml` — reusable monorepo publish engine
   (Docker test/build → npm or Artifact Keeper (`publish_target` input; the AK
   leg is ungated, like the stable line) → tag after publish → private GitHub
