@@ -14,11 +14,6 @@ export interface AdGuardPlatformResolveOptions {
      * Filter trust level from metadata. Defaults to low.
      */
     trustLevel?: string;
-
-    /**
-     * Filter name used in validation errors.
-     */
-    filterName?: string;
 }
 
 /**
@@ -67,7 +62,7 @@ export class AdGuardPlatformResolver {
                     }
                 } else {
                     if (records[elseIndex].text.trim().length !== '!#else'.length) {
-                        throw new Error(`Found invalid directive !#else '${record.text}'`);
+                        throw new Error(`Found invalid directive !#else '${records[elseIndex].text}'`);
                     }
                     const branch = matched
                         ? records.slice(index + 1, elseIndex)
@@ -248,7 +243,6 @@ export class AdGuardPlatformResolver {
                 filterDirectory: path.posix.dirname(record.file),
                 sources,
                 trustLevel: options.trustLevel,
-                filterName: options.filterName,
             }));
         }
         return result;
@@ -268,10 +262,65 @@ export class AdGuardPlatformResolver {
         sources: Readonly<Record<string, string>>,
         includingRecord: LineRecord,
     ): LineRecord[] {
-        return LineSplitter.withProvenance(includePath, sources[includePath]).map((line) => ({
-            ...line,
-            cond: [...includingRecord.cond, ...line.cond],
+        const lines = AdGuardPlatformResolver.splitIncludeSource(sources[includePath]);
+        if (lines.length === 0) {
+            return [];
+        }
+        const records = LineSplitter.withProvenance(
+            includePath,
+            lines.map((line) => line.text).join('\n'),
+        );
+        return records.map((record, index) => ({
+            ...record,
+            line: lines[index].line,
+            cond: [...includingRecord.cond, ...record.cond],
         }));
+    }
+
+    /**
+     * Applies the downloader's include preprocessing while tracking original source lines.
+     *
+     * Mirrors `splitFilter` in `@adguard/filters-downloader` 3.1.0:
+     * trims the fragment ends and splits on newline runs, dropping empty lines.
+     *
+     * @param source Raw locked include text.
+     *
+     * @returns Preprocessed line texts with original one-based source line numbers.
+     */
+    private static splitIncludeSource(source: string): Array<{ text: string; line: number }> {
+        const trimmed = source.trim();
+        if (trimmed.length === 0) {
+            return [];
+        }
+        const start = source.length - source.trimStart().length;
+        const lineStarts = [0];
+        for (let index = 0; index < source.length; index += 1) {
+            if (source[index] === '\r') {
+                if (source[index + 1] === '\n') {
+                    index += 1;
+                }
+                lineStarts.push(index + 1);
+            } else if (source[index] === '\n') {
+                lineStarts.push(index + 1);
+            }
+        }
+        const separator = /[\r\n]+/g;
+        const offsets = [0];
+        let match = separator.exec(trimmed);
+        while (match !== null) {
+            offsets.push(match.index + match[0].length);
+            match = separator.exec(trimmed);
+        }
+        const lines = trimmed.split(/[\r\n]+/);
+        let linePointer = 0;
+        return lines.map((text, index) => {
+            const absoluteOffset = start + offsets[index];
+            while (linePointer + 1 < lineStarts.length
+                && lineStarts[linePointer + 1] <= absoluteOffset) {
+                linePointer += 1;
+            }
+            return { text, line: linePointer + 1 };
+        });
     }
 
     /**
@@ -320,6 +369,27 @@ export class AdGuardPlatformResolver {
                 sources,
                 nestedAncestors,
             ));
+        }
+        return AdGuardPlatformResolver.stripDiffPathRecords(result);
+    }
+
+    /**
+     * Removes Diff-Path records among the first 50 resolved include lines.
+     *
+     * Mirrors `resolveInclude` in `@adguard/filters-downloader` 3.1.0,
+     * including its forward scan after each removal.
+     *
+     * @param records Resolved include records.
+     *
+     * @returns Records without matching Diff-Path lines near the fragment start.
+     */
+    private static stripDiffPathRecords(records: LineRecord[]): LineRecord[] {
+        const result = [...records];
+        const maxLinesToScan = 50;
+        for (let index = 0; index < Math.min(maxLinesToScan, result.length); index += 1) {
+            if (result[index].text.trim().startsWith('! Diff-Path:')) {
+                result.splice(index, 1);
+            }
         }
         return result;
     }

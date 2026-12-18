@@ -522,11 +522,6 @@ export interface AdGuardIncludeNormalizationOptions {
      * Filter trust level from metadata. Defaults to low.
      */
     trustLevel?: string;
-
-    /**
-     * Filter name used in validation errors.
-     */
-    filterName?: string;
 }
 
 /**

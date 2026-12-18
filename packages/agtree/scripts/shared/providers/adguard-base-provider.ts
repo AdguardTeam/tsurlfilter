@@ -202,7 +202,6 @@ export class AdGuardBaseProvider {
             input.sources,
             {
                 trustLevel: input.metadata.trustLevel,
-                filterName: input.metadata.name,
             },
         );
         const rules = records.map((record) => record.out);

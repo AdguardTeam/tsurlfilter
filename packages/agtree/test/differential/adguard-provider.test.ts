@@ -226,6 +226,117 @@ describe('AdGuard Base windows provider', () => {
         });
     });
 
+    it('matches pinned compiler preprocessing for a Diff-Path include line', async () => {
+        const includeIntermediate = [
+            '!#include parts/extra.txt',
+            '||root.example.com^',
+        ].join('\r\n');
+        const includePath = 'filters/filter_2_Base/parts/extra.txt';
+        const includeMetadata = { ...metadata, trustLevel: 'low' };
+        const sources = {
+            [includePath]: [
+                '! Diff-Path: ../patches/2/2-s-1.patch',
+                '||one.example.org^',
+            ].join('\n'),
+        };
+        const oracle = await generateWithPinnedCompiler({
+            intermediate: includeIntermediate,
+            metadata: includeMetadata,
+            revision,
+            sources,
+        });
+
+        const generated = AdGuardBaseProvider.generate({
+            intermediate: includeIntermediate,
+            metadata: includeMetadata,
+            revision: oracle.revision,
+            sources,
+        });
+
+        expect(generated.text).toBe(oracle.text);
+        expect(generated.text).not.toContain('! Diff-Path:');
+        expect(generated.records.map((record) => record.out)).toEqual([
+            '||one.example.org^',
+            '||root.example.com^',
+        ]);
+        expect(generated.records[0]).toMatchObject({ file: includePath, line: 2 });
+    });
+
+    it('matches pinned compiler preprocessing for a blank line between hint and rule', async () => {
+        const includeIntermediate = [
+            '!#include parts/extra.txt',
+            '||root.example.com^',
+        ].join('\r\n');
+        const includePath = 'filters/filter_2_Base/parts/extra.txt';
+        const includeMetadata = { ...metadata, trustLevel: 'low' };
+        const sources = {
+            [includePath]: [
+                '!+ NOT_CONVERT',
+                '',
+                '||example.org^',
+            ].join('\n'),
+        };
+        const oracle = await generateWithPinnedCompiler({
+            intermediate: includeIntermediate,
+            metadata: includeMetadata,
+            revision,
+            sources,
+        });
+
+        const generated = AdGuardBaseProvider.generate({
+            intermediate: includeIntermediate,
+            metadata: includeMetadata,
+            revision: oracle.revision,
+            sources,
+        });
+
+        expect(generated.text).toBe(oracle.text);
+        expect(generated.records.map((record) => record.out)).toEqual([
+            '!+ NOT_CONVERT',
+            '||example.org^',
+            '||root.example.com^',
+        ]);
+        expect(generated.records[0]).toMatchObject({ file: includePath, line: 1 });
+        expect(generated.records[1]).toMatchObject({ file: includePath, line: 3 });
+    });
+
+    it('matches pinned compiler preprocessing for a leading-space condition', async () => {
+        const includeIntermediate = [
+            '!#include parts/extra.txt',
+            '||root.example.com^',
+        ].join('\r\n');
+        const includePath = 'filters/filter_2_Base/parts/extra.txt';
+        const includeMetadata = { ...metadata, trustLevel: 'low' };
+        const sources = {
+            [includePath]: [
+                '  !#if false',
+                '||hidden.example.org^',
+                '!#endif',
+                '||kept.example.org^',
+            ].join('\n'),
+        };
+        const oracle = await generateWithPinnedCompiler({
+            intermediate: includeIntermediate,
+            metadata: includeMetadata,
+            revision,
+            sources,
+        });
+
+        const generated = AdGuardBaseProvider.generate({
+            intermediate: includeIntermediate,
+            metadata: includeMetadata,
+            revision: oracle.revision,
+            sources,
+        });
+
+        expect(generated.text).toBe(oracle.text);
+        expect(generated.records.map((record) => record.out)).toEqual([
+            '||kept.example.org^',
+            '||root.example.com^',
+        ]);
+        expect(generated.records[0]).toMatchObject({ file: includePath, line: 4 });
+    });
+
     it('refuses an active include that has no locked input', () => {
         const records = LineSplitter.withProvenance(
             'filters/filter_2_Base/filter.txt',
