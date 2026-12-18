@@ -1,3 +1,5 @@
+import browser from 'webextension-polyfill';
+
 import { type CosmeticResult, type CosmeticRule } from '@adguard/tsurlfilter';
 
 import { USER_FILTER_ID } from '../../common/constants';
@@ -10,6 +12,7 @@ import { engineApi, tabsApi } from './api';
 import { appContext } from './app-context';
 import { buildScriptText, InjectionGuard } from './injection-helper';
 import { localScriptRulesService } from './services/local-script-rules-service';
+import { type FrameMV2 } from './tabs/frame';
 import { TabsApi } from './tabs/tabs-api';
 
 /**
@@ -275,23 +278,36 @@ export class CosmeticApi extends CosmeticApiCommon {
      */
     public static async applyJs(tabId: number, frameId: number, tries = 0): Promise<void> {
         const frameContext = tabsApi.getFrameContext(tabId, frameId);
-
-        const scriptText = frameContext?.preparedCosmeticResult?.scriptText;
-
-        if (!scriptText) {
+        if (!frameContext) {
             return;
+        }
+
+        const scriptText = frameContext.preparedCosmeticResult?.scriptText;
+
+        if (!scriptText || (tries === 0 && frameContext.isJsInjected)) {
+            return;
+        }
+
+        if (tries === 0) {
+            frameContext.isJsInjected = true;
         }
 
         try {
             await CosmeticApi.injectScript(tabId, frameId, scriptText);
         } catch (e) {
-            // Retry injection if it fails
-            if (tries < CosmeticApi.INJECTION_MAX_TRIES) {
-                setTimeout(() => {
-                    CosmeticApi.applyJs(tabId, frameId, tries + 1);
-                }, CosmeticApi.INJECTION_RETRY_TIMEOUT_MS);
-            } else {
-                logger.debug('[tsweb.CosmeticApi.applyJs]: error occurred during injection', e);
+            const shouldRetry = await CosmeticApi.retryOrLogInjectionError(
+                e,
+                tabId,
+                frameId,
+                tries,
+                'applyJs',
+                CosmeticApi.guardRetryWithFrameContext(
+                    frameContext,
+                    () => CosmeticApi.applyJs(tabId, frameId, tries + 1),
+                ),
+            );
+            if (!shouldRetry) {
+                frameContext.isJsInjected = false;
             }
         }
     }
@@ -354,23 +370,116 @@ export class CosmeticApi extends CosmeticApiCommon {
      */
     public static async applyCss(tabId: number, frameId: number, tries = 0): Promise<void> {
         const frameContext = tabsApi.getFrameContext(tabId, frameId);
-
-        const cssText = frameContext?.preparedCosmeticResult?.cssText;
-        if (!cssText) {
+        if (!frameContext) {
             return;
+        }
+
+        const cssText = frameContext.preparedCosmeticResult?.cssText;
+        if (!cssText || (tries === 0 && frameContext.isCssInjected)) {
+            return;
+        }
+
+        if (tries === 0) {
+            frameContext.isCssInjected = true;
         }
 
         try {
             await CosmeticApi.injectCss(tabId, frameId, cssText);
         } catch (e) {
-            // Retry injection if it fails
-            if (tries < CosmeticApi.INJECTION_MAX_TRIES) {
-                setTimeout(() => {
-                    CosmeticApi.applyCss(tabId, frameId, tries + 1);
-                }, CosmeticApi.INJECTION_RETRY_TIMEOUT_MS);
-            } else {
-                logger.debug('[tsweb.CosmeticApi.applyCss]: error occurred during injection', e);
+            const shouldRetry = await CosmeticApi.retryOrLogInjectionError(
+                e,
+                tabId,
+                frameId,
+                tries,
+                'applyCss',
+                CosmeticApi.guardRetryWithFrameContext(
+                    frameContext,
+                    () => CosmeticApi.applyCss(tabId, frameId, tries + 1),
+                ),
+            );
+            if (!shouldRetry) {
+                frameContext.isCssInjected = false;
             }
+        }
+    }
+
+    /**
+     * Creates a retry callback that stops if the frame context was replaced.
+     *
+     * @param frameContext Frame context of the failed injection.
+     * @param retry Retry callback.
+     *
+     * @returns Guarded retry callback.
+     */
+    private static guardRetryWithFrameContext(
+        frameContext: FrameMV2,
+        retry: () => Promise<void>,
+    ): () => Promise<void> {
+        return () => {
+            if (tabsApi.getFrameContext(frameContext.tabId, frameContext.frameId) !== frameContext) {
+                return Promise.resolve();
+            }
+            return retry();
+        };
+    }
+
+    /**
+     * Retries cosmetic injection if the retry limit is not reached and the frame still exists.
+     *
+     * @param error Injection error.
+     * @param tabId Tab id.
+     * @param frameId Frame id.
+     * @param tries Number of tries already made.
+     * @param methodName Name of the calling method for logging.
+     * @param retry Retry callback.
+     *
+     * @returns True if a retry is scheduled.
+     */
+    private static async retryOrLogInjectionError(
+        error: unknown,
+        tabId: number,
+        frameId: number,
+        tries: number,
+        methodName: string,
+        retry: () => Promise<void>,
+    ): Promise<boolean> {
+        if (tries >= CosmeticApi.INJECTION_MAX_TRIES) {
+            logger.debug(`[tsweb.CosmeticApi.retryOrLogInjectionError]: ${methodName} error occurred during injection`, error);
+            return false;
+        }
+
+        if (!await CosmeticApi.isFrameAlive(tabId, frameId)) {
+            logger.debug(`[tsweb.CosmeticApi.retryOrLogInjectionError]: ${methodName} frame is no longer available, stop injection retries`, error);
+            return false;
+        }
+
+        setTimeout(() => {
+            retry();
+        }, CosmeticApi.INJECTION_RETRY_TIMEOUT_MS);
+
+        return true;
+    }
+
+    /**
+     * Checks whether the frame still exists in the tab.
+     *
+     * Returns `true` if the browser API is unavailable or fails, to preserve the retry behavior.
+     *
+     * @param tabId Tab id.
+     * @param frameId Frame id.
+     *
+     * @returns True if the frame exists or its state cannot be checked.
+     */
+    private static async isFrameAlive(tabId: number, frameId: number): Promise<boolean> {
+        try {
+            const frames = await browser.webNavigation.getAllFrames({ tabId });
+            if (!Array.isArray(frames)) {
+                return true;
+            }
+
+            return frames.some((frame) => frame.frameId === frameId);
+        } catch {
+            return true;
         }
     }
 }

@@ -394,6 +394,12 @@ export class WebRequestApi {
                     documentId,
                     parentDocumentId,
                 }));
+            } else {
+                cosmeticFrameProcessor.resetInjectionFlagsIfDocumentChanged(
+                    tabId,
+                    frameId,
+                    documentId,
+                );
             }
         }
 
@@ -776,8 +782,9 @@ export class WebRequestApi {
         /**
          * Trying to inject cosmetics for sub frames in Firefox as soon as possible
          * because webNavigation events (where we also inject cosmetics) can be fired too late. AG-40169.
+         * In Chromium MV2, sub frame cosmetics are injected by webNavigation events only.
          */
-        if (isFirefox || requestType === RequestType.SubDocument) {
+        if (isFirefox && requestType === RequestType.SubDocument) {
             WebRequestApi.injectCosmetic(details);
         }
 
@@ -892,6 +899,7 @@ export class WebRequestApi {
         }
 
         if (cosmeticFrameProcessor.shouldSkipRecalculation(tabId, frameId, url, timeStamp)) {
+            cosmeticFrameProcessor.resetInjectionFlagsIfDocumentChanged(tabId, frameId, documentId);
             return;
         }
 
