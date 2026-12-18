@@ -7,7 +7,6 @@ import { RuntimeKind } from '../shared/runtime-kind';
 
 import { InputPreparation, PerformanceStatistic, ProcessModel } from './method';
 import {
-    type AbsoluteSummary,
     MINIMUM_CLAIM_PROCESSES,
     MINIMUM_CLAIM_ROUNDS,
     PerformanceStatistics,
@@ -121,7 +120,7 @@ const cellSchema = z.object({
     nsPerLine: z.object({
         min: z.number().nonnegative(),
         median: z.number().nonnegative(),
-        procMin: z.array(z.number().nonnegative()).min(1),
+        procMin: z.array(z.number().nonnegative().finite()).min(1),
     }).strict(),
     ratioTo: ratioSchema.extend({ impl: z.string().min(1) }).optional(),
     status: z.nativeEnum(PerformanceCellStatus),
@@ -130,12 +129,15 @@ const cellSchema = z.object({
     if (cell.linesUsed > cell.linesTotal) {
         context.addIssue({ code: 'custom', message: 'linesUsed cannot exceed linesTotal' });
     }
-    const summary = PerformanceStatistics.absolute(cell.nsPerLine.procMin);
-    if (cell.nsPerLine.min !== summary.min || cell.nsPerLine.median !== summary.median) {
-        context.addIssue({
-            code: 'custom',
-            message: 'nsPerLine min and median must match procMin',
-        });
+    const { procMin } = cell.nsPerLine;
+    if (procMin.length > 0 && procMin.every((value) => Number.isFinite(value) && value >= 0)) {
+        const summary = PerformanceStatistics.absolute(procMin);
+        if (cell.nsPerLine.min !== summary.min || cell.nsPerLine.median !== summary.median) {
+            context.addIssue({
+                code: 'custom',
+                message: 'nsPerLine min and median must match procMin',
+            });
+        }
     }
 });
 
@@ -645,11 +647,6 @@ export class PerformanceReport {
         if (recordedBase.status !== referenceBase.status) {
             return undefined;
         }
-        if (!PerformanceReport.hasConsistentAbsoluteSummary(headCell.nsPerLine)
-            || !PerformanceReport.hasConsistentAbsoluteSummary(recordedBase.nsPerLine)
-            || !PerformanceReport.hasConsistentAbsoluteSummary(referenceBase.nsPerLine)) {
-            return undefined;
-        }
         if (reference.meta.measurementId === undefined
             || reference.meta.measurementId !== head.meta.measurementId
             || reference.meta.distSha256 !== head.meta.distSha256
@@ -680,18 +677,6 @@ export class PerformanceReport {
             }
         }
         return ratios;
-    }
-
-    /**
-     * Tests whether an absolute summary matches its process samples.
-     *
-     * @param summary Absolute cost summary.
-     *
-     * @returns Whether min and median are derived from procMin.
-     */
-    private static hasConsistentAbsoluteSummary(summary: AbsoluteSummary): boolean {
-        const expected = PerformanceStatistics.absolute(summary.procMin);
-        return summary.min === expected.min && summary.median === expected.median;
     }
 
     /**

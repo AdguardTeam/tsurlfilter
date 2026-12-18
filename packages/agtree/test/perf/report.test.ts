@@ -1,5 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
+import { ZodError } from 'zod';
+
+import { CompareCli } from '../../scripts/perf/compare-cli';
 import {
     PERFORMANCE_COMPARISON_SCHEMA,
     PERFORMANCE_RESULT_SCHEMA,
@@ -7,6 +18,7 @@ import {
     PerformanceCellStatus,
     PerformanceReport,
     type PerformanceResult,
+    performanceResultSchema,
 } from '../../scripts/perf/report';
 import { PerformanceStatistics, RuntimeKind } from '../../scripts/perf/statistics';
 import type { ReportMetadata } from '../../scripts/shared/report-metadata';
@@ -400,6 +412,51 @@ describe('performance report comparison', () => {
         report.cells[0].nsPerLine.median = 1;
 
         expect(() => PerformanceReport.compare(report, report)).toThrow(/procMin/i);
+    });
+
+    it.each([
+        ['empty', []],
+        ['negative', [-1]],
+        ['non-finite', [Infinity]],
+    ])('reports invalid procMin samples (%s) as ZodError', (_label, procMin) => {
+        const report = makeReport([1, 1, 1, 1, 1]);
+        report.cells[0].nsPerLine.procMin = procMin;
+
+        expect(() => performanceResultSchema.parse(report)).toThrow(ZodError);
+        expect(() => performanceResultSchema.parse(report)).toThrow(/procMin/);
+        expect(() => PerformanceReport.compare(report, report)).toThrow(ZodError);
+        expect(() => PerformanceReport.compare(report, report)).toThrow(/procMin/);
+        expect(() => PerformanceReport.compare(report, report))
+            .not.toThrow(/Expected at least one sample|Expected finite, non-negative samples/);
+    });
+
+    it.each([
+        ['empty', '[]'],
+        ['negative', '[-1]'],
+        ['non-finite', '[1e999]'],
+    ])('refuses invalid procMin samples (%s) through perf:compare', async (_label, rawProcMin) => {
+        const directory = mkdtempSync(path.join(tmpdir(), 'agtree-perf-compare-'));
+        const referencePath = path.join(directory, 'reference.json');
+        const headPath = path.join(directory, 'head.json');
+        const validBody = JSON.stringify(makeReport([1, 1, 1, 1, 1]));
+        const invalidBody = validBody.replace('"procMin":[1,1,1,1,1]', `"procMin":${rawProcMin}`);
+        writeFileSync(referencePath, validBody);
+        writeFileSync(headPath, invalidBody);
+        const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+        try {
+            const exitCode = await CompareCli.main([referencePath, headPath]);
+            const output = stderr.mock.calls.map(([chunk]) => String(chunk)).join('');
+            const result = JSON.parse(output) as { status: string; error: string };
+
+            expect(invalidBody).not.toBe(validBody);
+            expect(exitCode).toBe(1);
+            expect(result.status).toBe('refused');
+            expect(result.error).toMatch(/procMin/);
+            expect(result.error).not.toMatch(/Expected at least one sample|Expected finite, non-negative samples/);
+        } finally {
+            stderr.mockRestore();
+            rmSync(directory, { recursive: true, force: true });
+        }
     });
 
     it('preserves invalid and partial cell outcomes', () => {

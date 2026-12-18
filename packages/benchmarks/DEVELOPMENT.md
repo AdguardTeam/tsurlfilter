@@ -39,8 +39,10 @@ pnpm install
 | `css-tokenizer` | `test/tokenizer.bench.ts` | Tokenizer vs `css-tree`, `@csstools/*`, `parse-css`, `csslex` |
 | `tsurlfilter` | `test/engine/*.bench.ts` | Engine startup (network/cosmetic/engine) vs `tsurlfilter-v3`, engine init vs `tsurlfilter-v6`; request matching over the committed request corpus |
 
-All benchmarks use Vitest 5's `test(({ bench }) => …)` context-fixture API and
-`bench.compare()` for A/B comparisons.
+All benchmarks use Vitest 5's `test(({ bench }) => …)` context-fixture API.
+`packages/agtree/test/parser.bench.ts` uses `InterleavedBenchmark.compare` and
+`task.meta.env` for its A/B comparison and method metadata. The other
+benchmarks use `bench.compare()` until they are revised.
 
 ## Running Benchmarks
 
@@ -61,6 +63,8 @@ npx lerna run bench
 ```
 
 Results are printed to the console and written as JSON under `.vitest/bench/`.
+The AGTree A/B command writes separate JSON and Markdown reports under
+`packages/agtree/.perf/results/`.
 
 ### Build Before Benchmarking
 
@@ -140,11 +144,18 @@ dependency updates.
    Serving the current code from `src` while the baseline runs as an optimized
    published bundle deoptimizes cross-module calls and inflates the current
    timings by roughly 10x. Build before benching: `pnpm build`.
+5. Use `InterleavedBenchmark.compare` from
+   `packages/agtree/scripts/perf/interleave.ts` for new AGTree A/B benchmarks.
+   Record the runtime and method metadata in `task.meta.env` as
+   `packages/agtree/test/parser.bench.ts` does. Legacy benchmarks can continue
+   to use `bench.compare` until they are revised.
 
 ### Updating Results
 
-There is no committed results file. Benchmark output comes from Vitest's
-built-in reporters (console + JSON under `.vitest/bench/`).
+There is no committed results file. Ordinary benchmark output comes from
+Vitest's built-in reporters: the console and JSON under `.vitest/bench/`.
+The AGTree A/B command writes untracked JSON and Markdown reports under
+`packages/agtree/.perf/results/`.
 
 The old standalone packages' `RESULTS.md` files were the repo's only recorded
 performance history; committing a condensed baseline or a reference JSON for

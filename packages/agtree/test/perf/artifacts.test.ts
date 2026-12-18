@@ -72,4 +72,17 @@ describe('performance artifact resolution', () => {
         expect(() => PerformanceArtifacts.resolve('18c18314ce76', PACKAGE_ROOT))
             .toThrow(/unavailable/i);
     });
+
+    it('reports an unresolvable released alias as unavailable', () => {
+        const dependencies = {
+            resolveAlias: (): string => {
+                throw new Error('Cannot find package agtree-v4');
+            },
+        };
+
+        expect(() => PerformanceArtifacts.resolve('v4', PACKAGE_ROOT, dependencies))
+            .toThrow(PerformanceUnavailableError);
+        expect(() => PerformanceArtifacts.resolve('v4', PACKAGE_ROOT, dependencies))
+            .toThrow(/Artifact v4 is unavailable: Cannot find package agtree-v4/);
+    });
 });

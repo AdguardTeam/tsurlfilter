@@ -11,8 +11,10 @@ benchmark packages; it only holds the benchmark development guide
 
 - **Language/Version**: TypeScript, Node.js (see the root `engines.node`)
 - **Benchmark Framework**: Vitest 5 (`test(({ bench }) => …)` context fixture,
-  Tinybench provider) — the only benchmark toolchain in the repository
-- **Runner**: `vitest bench` (per-package `pnpm bench` script)
+  Tinybench provider). AGTree also has the `InterleavedBenchmark` helper and
+  the `perf:ab` and `perf:compare` commands for A/B measurements.
+- **Runner**: `vitest bench` (per-package `pnpm bench` script), plus
+  `pnpm perf:ab` and `pnpm perf:compare` in `packages/agtree`
 - **Linting**: ESLint (airbnb-typescript base), markdownlint
 - **Target Platform**: Node.js; browser numbers via a Vitest `browser` project
   (`pnpm bench:browser`, Chromium and Firefox via the Playwright provider)
@@ -37,7 +39,9 @@ Key files:
 
 - `packages/agtree/test/parser.bench.ts`, `test/converter.bench.ts` — AGTree
   parse/convert vs `agtree-v4` and `agtree-v5`, importing the current
-  implementation from the **built** `@adguard/agtree` bundle
+  implementation from the **built** `@adguard/agtree` bundle.
+  `parser.bench.ts` uses `InterleavedBenchmark.compare` and writes its method
+  metadata through `task.meta.env`.
 - `packages/agtree/test/parse-fixture.bench.ts` — full filter-list parse vs
   `agtree-v4` over the committed `ag-base` corpus, importing the **built**
   `@adguard/agtree` bundle
@@ -59,9 +63,15 @@ See `DEVELOPMENT.md` for how to run them and the full workflow.
   benchmark before and after to quantify the impact.
 
 - A/B comparisons use npm-alias dev dependencies (`agtree-v4`, `agtree-v5`,
-  `tsurlfilter-v3`, `tsurlfilter-v6`) driven through `bench.compare`. Keep
-  alias versions up to date and pin the published baselines exactly for
-  stable A/B runs.
+  `tsurlfilter-v3`, `tsurlfilter-v6`). New AGTree A/B benchmarks use the
+  shared `InterleavedBenchmark.compare` helper and record runtime and method
+  metadata in `task.meta.env`. Legacy benchmarks use `bench.compare` until
+  they are revised. Keep alias versions up to date and pin the published
+  baselines exactly for stable A/B runs.
+
+- `pnpm bench` writes Vitest JSON output under `.vitest/bench/`. The AGTree
+  `pnpm perf:ab` command writes JSON and Markdown reports under
+  `packages/agtree/.perf/results/`.
 
 - The AGTree and tsurlfilter benchmarks import the current package from its
   **built** `dist/` bundle (via the package `exports` map) so it competes as an

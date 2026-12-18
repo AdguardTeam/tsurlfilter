@@ -47,6 +47,20 @@ export interface PerformanceArtifact {
 }
 
 /**
+ * Injectable dependencies for artifact resolution.
+ */
+export interface PerformanceArtifactResolutionDependencies {
+    /**
+     * Resolves a released alias to its built entry point path.
+     *
+     * @param alias Alias package name.
+     *
+     * @returns Resolved built entry point path.
+     */
+    resolveAlias?: (alias: string) => string;
+}
+
+/**
  * Resolves released aliases and explicit built artifacts.
  */
 export class PerformanceArtifacts {
@@ -55,23 +69,30 @@ export class PerformanceArtifacts {
      *
      * @param spec Alias, revision, dist directory, or built entry point.
      * @param packageRoot AGTree package root.
+     * @param dependencies Injectable alias resolver.
      *
      * @returns Resolved and hashed built artifact.
      */
-    public static resolve(spec: string, packageRoot: string): PerformanceArtifact {
+    public static resolve(
+        spec: string,
+        packageRoot: string,
+        dependencies: PerformanceArtifactResolutionDependencies = {},
+    ): PerformanceArtifact {
         let entryPath: string;
         let kind: PerformanceArtifactKind;
         let revision: string;
         if (spec === 'v4' || spec === '5.0.1') {
             const alias = spec === 'v4' ? 'agtree-v4' : 'agtree-v5';
-            entryPath = fileURLToPath(import.meta.resolve(alias));
-            kind = spec === 'v4' ? PerformanceArtifactKind.V4 : PerformanceArtifactKind.V5;
             try {
+                const resolveAlias = dependencies.resolveAlias
+                    ?? ((name: string): string => fileURLToPath(import.meta.resolve(name)));
+                entryPath = resolveAlias(alias);
                 revision = PerformanceArtifacts.readPackageVersion(entryPath);
             } catch (error) {
                 const detail = error instanceof Error ? `: ${error.message}` : '';
-                throw new PerformanceUnavailableError(`Artifact ${spec} has no readable package version${detail}`);
+                throw new PerformanceUnavailableError(`Artifact ${spec} is unavailable${detail}`);
             }
+            kind = spec === 'v4' ? PerformanceArtifactKind.V4 : PerformanceArtifactKind.V5;
         } else {
             const resolved = path.resolve(packageRoot, spec);
             try {

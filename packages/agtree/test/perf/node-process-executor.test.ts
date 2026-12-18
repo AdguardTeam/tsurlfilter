@@ -6,12 +6,12 @@ describe('bounded Node process execution', () => {
     it('times out a child with its process index and captured stderr', async () => {
         await expect(NodeProcessExecutor.execute({
             cwd: process.cwd(),
-            args: ['-e', "process.stderr.write('hung worker'); setTimeout(() => {}, 2000)"],
-            timeoutMs: 200,
+            args: ['-e', "process.stderr.write('hung worker'); setTimeout(() => {}, 10000)"],
+            timeoutMs: 2000,
             maxStdoutBytes: 1024,
             maxStderrBytes: 1024,
             processIndex: 2,
-        })).rejects.toThrow(/process 2.*timed out.*hung worker/i);
+        })).rejects.toThrow(/process 2.*timed out after 2000 ms.*hung worker/i);
     });
 
     it('reports the terminating signal when a child is killed', async () => {

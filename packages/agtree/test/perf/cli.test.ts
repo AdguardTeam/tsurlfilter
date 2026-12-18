@@ -1,8 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import {
+    afterEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 
 import { AbCli } from '../../scripts/perf/ab-cli';
+import { PerformanceArtifacts } from '../../scripts/perf/artifacts';
 import { CompareCli } from '../../scripts/perf/compare-cli';
 import { BenchmarkFamily, BenchmarkList } from '../../scripts/perf/datasets';
+
+const originalResolve = PerformanceArtifacts.resolve;
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
 
 describe('performance command arguments', () => {
     it('uses development defaults and accepts explicit smoke settings', () => {
@@ -45,5 +58,24 @@ describe('performance command arguments', () => {
             format: 'md',
             againstMergeBase: false,
         });
+    });
+
+    it('maps a missing released alias to unavailable status and exit code 2', async () => {
+        const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+        vi.spyOn(PerformanceArtifacts, 'resolve').mockImplementation((spec, packageRoot) => (
+            originalResolve(spec, packageRoot, {
+                resolveAlias: (): string => {
+                    throw new Error('Cannot find package agtree-v4');
+                },
+            })
+        ));
+
+        const exitCode = await AbCli.main(['--base', 'v4', '--head', 'dist/index.js']);
+        const output = stderr.mock.calls.map(([chunk]) => String(chunk)).join('');
+        const result = JSON.parse(output) as { status: string; error: string };
+
+        expect(exitCode).toBe(2);
+        expect(result.status).toBe('unavailable');
+        expect(result.error).toMatch(/Artifact v4 is unavailable/);
     });
 });
