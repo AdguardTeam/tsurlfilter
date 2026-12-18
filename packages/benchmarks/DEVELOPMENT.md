@@ -6,7 +6,7 @@ This guide covers the development workflow for benchmarks, which are now
 ## Prerequisites
 
 - **Node.js**: see the root `engines.node`
-- **pnpm**: v10 (managed via the monorepo root)
+- **pnpm**: `>=12.26.0 <13` (managed via the monorepo root)
 - **Playwright**: required for browser benchmarks (`pnpm bench:browser`),
   Chromium only for now
 
@@ -118,9 +118,10 @@ compare against.
   `packages/tsurlfilter/test/engine/start-engine.test.ts`.
 
 - **Prior-version A/B aliases.** `tsurlfilter-v3` resolves against the published
-  `@adguard/agtree` 3.x (via the root `pnpm.overrides` entry
-  `"@adguard/tsurlfilter@3>@adguard/agtree"`), not the workspace agtree v5, so
-  its `./serializer`/`./deserializer` imports keep working.
+  `@adguard/agtree` 3.x (via the root `overrides` entry
+  `"@adguard/tsurlfilter@3>@adguard/agtree"` in `pnpm-workspace.yaml`), not the
+  workspace agtree v5, so its `./serializer`/`./deserializer` imports keep
+  working.
 
 - **Node-only benches and the browser project.** The Node benches import the
   current implementation from source (`../src/...`) while comparators run as

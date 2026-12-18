@@ -1,23 +1,26 @@
-FROM adguard/node-ssh:22.23--0 AS base
+FROM docker.io/adguard/node-ssh:22.23--1 AS base
 SHELL ["/bin/bash", "-lc"]
 
 WORKDIR /tsurlfilter
 
 # pnpm's store-dir config expressed as the env var pnpm actually consumes
-# (npm_config_store_dir). The per-RUN `pnpm config set store-dir /pnpm-store`
-# below is redundant with this but kept as belt-and-suspenders so the store
-# always lands on the /pnpm-store cache mount regardless of pnpm's env parsing.
-ENV npm_config_store_dir=/pnpm-store
+# (pnpm_config_store_dir). pnpm 11+ no longer reads npm_config_* store settings.
+# The per-RUN `pnpm config set store-dir /pnpm-store` below is redundant with
+# this but kept as belt-and-suspenders so the store always lands on the
+# /pnpm-store cache mount regardless of pnpm's env parsing.
+ENV pnpm_config_store_dir=/pnpm-store
 # Disable Nx daemon in Docker: each RUN step is a fresh process, and the daemon
 # socket from a previous stage would cause Nx to hang for 120 s before failing.
 ENV NX_DAEMON=false
 # Treat in-image installs as CI: pnpm then defaults to --frozen-lockfile, so
-# smoke fixtures reuse the root lockfile instead of re-resolving on CI egress.
+# workspace smoke fixtures reuse the root lockfile instead of re-resolving on CI
+# egress. The agtree, dnr-converter, and dnr-rulesets smoke export installs pass
+# --lockfile=false and do not use the root lockfile.
 ENV CI=true
 
 # ============================================================================
 # Stage: deps
-# Cached until package.json/pnpm-lock.yaml changes
+# Cached until package manifests, pnpm-lock.yaml, or pnpm-workspace.yaml change
 # ============================================================================
 FROM base AS deps
 
@@ -29,7 +32,10 @@ COPY packages/logger/package.json ./packages/logger/
 COPY packages/css-tokenizer/package.json ./packages/css-tokenizer/
 COPY packages/agtree/package.json ./packages/agtree/
 COPY packages/tsurlfilter/package.json ./packages/tsurlfilter/
+COPY packages/tsurlfilter/test/builders/rollup-ts/package.json ./packages/tsurlfilter/test/builders/rollup-ts/
 COPY packages/tswebextension/package.json ./packages/tswebextension/
+COPY packages/tswebextension/test/builders/rollup-ts/package.json ./packages/tswebextension/test/builders/rollup-ts/
+COPY packages/tswebextension/test/smoke/exports/package.json ./packages/tswebextension/test/smoke/exports/
 COPY packages/dnr-converter/package.json ./packages/dnr-converter/
 COPY packages/dnr-rulesets/package.json ./packages/dnr-rulesets/
 COPY packages/adguard-api/package.json ./packages/adguard-api/
@@ -40,9 +46,11 @@ COPY packages/examples/adguard-api-mv3/package.json ./packages/examples/adguard-
 COPY packages/examples/tswebextension-mv2/package.json ./packages/examples/tswebextension-mv2/
 COPY packages/examples/tswebextension-mv3/package.json ./packages/examples/tswebextension-mv3/
 
-# --ignore-scripts is safe here: this monorepo has no native / postinstall deps.
-# The flag skips only lifecycle scripts (husky prepare, etc.) which are
-# unnecessary inside Docker and would otherwise require a full git history.
+# --ignore-scripts intentionally skips dependency lifecycle scripts in Docker.
+# Packages with build scripts are recorded in pnpm-workspace.yaml `allowBuilds`.
+# Native binaries come from platform optional packages.
+# The root `prepare` script (husky) is also skipped, and it would otherwise
+# require a full git history.
 RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
     pnpm config set store-dir /pnpm-store && \
     pnpm install --frozen-lockfile --ignore-scripts
