@@ -270,24 +270,50 @@ describe('Cookie utils - SameSite attribute', () => {
         };
     };
 
-    it.each([
-        ['None ', 'None', 'SameSite=None'],
-        [' None', 'None', 'SameSite=None'],
-        ['None\r', 'None', 'SameSite=None'],
-        [' lax', 'lax', 'SameSite=Lax'],
-        ['\tSTRICT\t', 'STRICT', 'SameSite=Strict'],
-    ])('ignores whitespace around the value %j', (raw, sameSite, attribute) => {
-        expect(roundTrip(`name=value; Path=/; SameSite=${raw}; Secure`)).toStrictEqual({
-            sameSite,
-            serialized: `name=value; Path=/; Secure; ${attribute}`,
+    it('ignores a trailing space after the value', () => {
+        expect(roundTrip('name=value; Path=/; SameSite=None ; Secure')).toStrictEqual({
+            sameSite: 'None',
+            serialized: 'name=value; Path=/; Secure; SameSite=None',
         });
     });
 
-    it.each([
-        'Foo',
-        '"None"',
-    ])('treats the unrecognized value %j as a missing attribute', (raw) => {
-        expect(roundTrip(`name=value; Path=/; SameSite=${raw}; Secure`)).toStrictEqual({
+    it('ignores a leading space before the value', () => {
+        expect(roundTrip('name=value; Path=/; SameSite= None; Secure')).toStrictEqual({
+            sameSite: 'None',
+            serialized: 'name=value; Path=/; Secure; SameSite=None',
+        });
+    });
+
+    it('ignores a trailing carriage return after the value', () => {
+        expect(roundTrip('name=value; Path=/; SameSite=None\r; Secure')).toStrictEqual({
+            sameSite: 'None',
+            serialized: 'name=value; Path=/; Secure; SameSite=None',
+        });
+    });
+
+    it('ignores a leading space before a lowercase value', () => {
+        expect(roundTrip('name=value; Path=/; SameSite= lax; Secure')).toStrictEqual({
+            sameSite: 'lax',
+            serialized: 'name=value; Path=/; Secure; SameSite=Lax',
+        });
+    });
+
+    it('ignores tabs around an uppercase value', () => {
+        expect(roundTrip('name=value; Path=/; SameSite=\tSTRICT\t; Secure')).toStrictEqual({
+            sameSite: 'STRICT',
+            serialized: 'name=value; Path=/; Secure; SameSite=Strict',
+        });
+    });
+
+    it('treats an unrecognized value as a missing attribute', () => {
+        expect(roundTrip('name=value; Path=/; SameSite=Foo; Secure')).toStrictEqual({
+            sameSite: undefined,
+            serialized: 'name=value; Path=/; Secure',
+        });
+    });
+
+    it('treats a quoted value as a missing attribute', () => {
+        expect(roundTrip('name=value; Path=/; SameSite="None"; Secure')).toStrictEqual({
             sameSite: undefined,
             serialized: 'name=value; Path=/; Secure',
         });
