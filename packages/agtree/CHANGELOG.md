@@ -82,10 +82,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   Redirects that are scriptlets, not redirect resources (`nowebrtc`,
   `no-topics`, `no-protected-audience`), are removed from the redirects table,
   and `nobab.js` removed in uBlock Origin 1.73.0 is marked as removed.
-- A name or alias can now resolve to different rows for different platforms:
-  `silent-noeval.js` maps to `noeval` on AdGuard and to `noeval-silent.js` on
-  uBlock Origin. When several rows declare one name for the same platform, the
-  base feature wins and `queryAll()` returns all matching entries.
+- A name or alias can now resolve to different entries per platform: `get()`
+  and `translate()` return `noeval` for `silent-noeval.js` on AdGuard and
+  `noeval-silent.js` on uBlock Origin. When several entries match one name,
+  `get()` and `translate()` return the base entry, such as `set-cookie` rather
+  than `set-cookie-reload`, and `queryAll()` returns all of them.
 - **BREAKING:** bitwise `GenericPlatform`/`SpecificPlatform` platforms are
   replaced by the `Platform` class with `ProductCode`/`PlatformType`,
   `ModifierValidator.validate()` takes `Platform[]` instead of a bitwise
