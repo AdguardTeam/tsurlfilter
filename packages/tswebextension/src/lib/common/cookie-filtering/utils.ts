@@ -7,6 +7,15 @@ import { ParsedCookie } from './parsed-cookie';
 import HttpHeadersItemType = browser.WebRequest.HttpHeadersItemType;
 
 /**
+ * Values of the `SameSite` attribute of the `Set-Cookie` header, in lower case.
+ */
+enum SameSite {
+    Lax = 'lax',
+    Strict = 'strict',
+    None = 'none',
+}
+
+/**
  * Splits multiline set-cookie headers into separate headers.
  *
  * @param responseHeaders HTTP response headers.
@@ -175,7 +184,7 @@ export class CookieUtils {
             } else if (key === 'httponly') {
                 cookie.httpOnly = true;
             } else if (key === 'samesite') {
-                cookie.sameSite = optionValue;
+                cookie.sameSite = CookieUtils.parseSameSite(optionValue);
             } else if (key === 'path') {
                 cookie.path = optionValue;
             } else if (key === 'domain') {
@@ -184,6 +193,21 @@ export class CookieUtils {
         });
 
         return cookie;
+    }
+
+    /**
+     * Reads the `SameSite` attribute value the way browsers do: ignores
+     * surrounding whitespace and letter case.
+     *
+     * @param value Raw attribute value.
+     *
+     * @returns Value without surrounding whitespace, or undefined for a value
+     * that browsers do not recognize and handle as a missing attribute.
+     */
+    private static parseSameSite(value: string): string | undefined {
+        const sameSite = value.trim();
+
+        return Object.values<string>(SameSite).includes(sameSite.toLowerCase()) ? sameSite : undefined;
     }
 
     /**
@@ -273,13 +297,13 @@ export class CookieUtils {
             const sameSite = cookie.sameSite.toLowerCase();
 
             switch (sameSite) {
-                case 'lax':
+                case SameSite.Lax:
                     setCookieValue += '; SameSite=Lax';
                     break;
-                case 'strict':
+                case SameSite.Strict:
                     setCookieValue += '; SameSite=Strict';
                     break;
-                case 'none':
+                case SameSite.None:
                     setCookieValue += '; SameSite=None';
                     break;
                 default:

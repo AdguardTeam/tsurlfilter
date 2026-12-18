@@ -253,11 +253,18 @@ export class CookieFiltering {
             if (mRules.length > 0 && mRules.some((r) => !r.isAllowlist())) {
                 const appliedRules = CookieFiltering.applyRuleToBrowserCookie(cookie, mRules);
                 if (appliedRules.length > 0) {
+                    let value: string;
+                    try {
+                        value = CookieUtils.serializeCookieToResponseHeader(cookie);
+                    } catch (e) {
+                        // The header stays as the server sent it, so that
+                        // the changes to the other headers are not lost.
+                        logger.debug('[tsweb.CookieFiltering.applyRulesToResponseCookieHeaders]: cannot serialize modified cookie, its header is left unchanged: ', e);
+                        continue;
+                    }
+
                     headersModified = true;
-                    responseHeaders[i] = {
-                        name: 'set-cookie',
-                        value: CookieUtils.serializeCookieToResponseHeader(cookie),
-                    };
+                    responseHeaders[i] = { name: 'set-cookie', value };
                     appliedRules.forEach((r) => {
                         this.recordCookieEvent(tabId, cookie, requestUrl, r, true, thirdParty);
                     });

@@ -253,6 +253,52 @@ describe('Cookie utils - serialize cookie', () => {
     });
 });
 
+describe('Cookie utils - SameSite attribute', () => {
+    /**
+     * Parses a `Set-Cookie` header value and serializes the result back.
+     *
+     * @param setCookieValue `Set-Cookie` header value.
+     *
+     * @returns Parsed `sameSite` and the serialized header value.
+     */
+    const roundTrip = (setCookieValue: string): { sameSite: string | undefined; serialized: string } => {
+        const cookie = CookieUtils.parseSetCookie(setCookieValue, TEST_URL);
+
+        return {
+            sameSite: cookie!.sameSite,
+            serialized: CookieUtils.serializeCookieToResponseHeader(cookie!),
+        };
+    };
+
+    it.each([
+        ['None ', 'None', 'SameSite=None'],
+        [' None', 'None', 'SameSite=None'],
+        ['None\r', 'None', 'SameSite=None'],
+        [' lax', 'lax', 'SameSite=Lax'],
+        ['\tSTRICT\t', 'STRICT', 'SameSite=Strict'],
+    ])('ignores whitespace around the value %j', (raw, sameSite, attribute) => {
+        expect(roundTrip(`name=value; Path=/; SameSite=${raw}; Secure`)).toStrictEqual({
+            sameSite,
+            serialized: `name=value; Path=/; Secure; ${attribute}`,
+        });
+    });
+
+    it.each([
+        'Foo',
+        '"None"',
+    ])('treats the unrecognized value %j as a missing attribute', (raw) => {
+        expect(roundTrip(`name=value; Path=/; SameSite=${raw}; Secure`)).toStrictEqual({
+            sameSite: undefined,
+            serialized: 'name=value; Path=/; Secure',
+        });
+    });
+
+    it('uses the last attribute when it is repeated', () => {
+        expect(roundTrip('name=value; Path=/; SameSite=None; SameSite=Foo').sameSite).toBeUndefined();
+        expect(roundTrip('name=value; Path=/; SameSite=Foo; SameSite=Lax').sameSite).toBe('Lax');
+    });
+});
+
 describe('Cookie utils - splitMultilineCookies', () => {
     const MULTILINE_COOKIE_HEADER = {
         name: 'set-cookie',

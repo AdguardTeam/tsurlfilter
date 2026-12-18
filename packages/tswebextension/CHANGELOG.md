@@ -320,8 +320,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which caused high CPU load on pages with dynamic frames.
 - Removed redundant subframe cosmetic injection on completed requests in
   Chromium MV2; subframe cosmetics are now injected by webNavigation events.
+- Fixed the `Cookie sameSite is invalid` error in MV2: `$cookie` rules now
+  apply to a cookie whose `SameSite` value has surrounding whitespace, and an
+  unrecognized `SameSite` value is ignored, as in browsers
+  [AdguardBrowserExtension#2791].
+- In MV2, a cookie that a `$cookie` rule cannot rewrite in the `Set-Cookie`
+  header, e.g. a cookie with a non-Latin value, no longer discards the other
+  header changes of the response.
 
 ### Security
+
+[AdguardBrowserExtension#2791]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/2791
 
 ## [8.0.1] - 2026-12-11
 
