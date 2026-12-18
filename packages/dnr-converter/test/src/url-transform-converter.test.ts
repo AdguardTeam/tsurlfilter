@@ -366,29 +366,31 @@ describe('convertUrlTransformToDnr', () => {
         expect(results[0].regexSubstitution).toBe('\\1/status/200');
     });
 
-    it.each([
-        {
-            name: 'a path-only transform',
-            value: String.raw`/\/id-\d{2\,4}\//\/a\,b\//`,
+    it('unescapes commas in a path-only transform', () => {
+        const results = convertUrlTransformToDnr(String.raw`/\/id-\d{2\,4}\//\/a\,b\//`);
+        expect(results).toEqual([{
             regexFilter: String.raw`^(https?://[^/]+)/id-\d{2,4}/(.*)`,
             regexSubstitution: String.raw`\1/a,b/\2`,
-        },
-        {
-            name: 'a path-only transform with group references and an end anchor',
-            value: String.raw`/^\/(\w+)\,(\w+)\$/\/\$2\,\$1/`,
+            isUrlFilterCaseSensitive: undefined,
+        }]);
+    });
+
+    it('unescapes commas in a path-only transform with group references and an end anchor', () => {
+        const results = convertUrlTransformToDnr(String.raw`/^\/(\w+)\,(\w+)\$/\/\$2\,\$1/`);
+        expect(results).toEqual([{
             regexFilter: String.raw`^(https?://[^/]+)/(\w+),(\w+)$`,
             regexSubstitution: String.raw`\1/\3,\2`,
-        },
-        {
-            name: 'a full-URL transform',
-            value: String.raw`/^https:\/\/example\.org\/a\,b(.*)/https:\/\/example.com\/c\,d\$1/`,
+            isUrlFilterCaseSensitive: undefined,
+        }]);
+    });
+
+    it('unescapes commas in a full-URL transform', () => {
+        const results = convertUrlTransformToDnr(
+            String.raw`/^https:\/\/example\.org\/a\,b(.*)/https:\/\/example.com\/c\,d\$1/`,
+        );
+        expect(results).toEqual([{
             regexFilter: String.raw`^https://example\.org/a,b(.*)`,
             regexSubstitution: String.raw`https://example.com/c,d\1`,
-        },
-    ])('unescapes commas in $name', ({ value, regexFilter, regexSubstitution }) => {
-        expect(convertUrlTransformToDnr(value)).toEqual([{
-            regexFilter,
-            regexSubstitution,
             isUrlFilterCaseSensitive: undefined,
         }]);
     });

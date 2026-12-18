@@ -179,56 +179,67 @@ describe('NetworkRule - replace rules apply', () => {
 });
 
 describe('NetworkRule - replace rules with an escaped comma', () => {
-    it.each([
-        {
-            name: 'inserts a comma written in the replacement',
-            value: String.raw`/Example Domain/Example\, Domain/`,
-            input: '<h1>Example Domain</h1>',
-            expected: '<h1>Example, Domain</h1>',
-        },
-        {
-            name: 'reads a comma inside a quantifier',
-            value: String.raw`/Example \w{4\,6}/Fix Me!/`,
-            input: '<h1>Example Domain</h1>',
-            expected: '<h1>Fix Me!</h1>',
-        },
-        {
-            name: 'matches a literal comma in the regexp',
-            value: String.raw`/Example\, Domain/Fix Me!/`,
-            input: '<h1>Example, Domain</h1>',
-            expected: '<h1>Fix Me!</h1>',
-        },
-        {
-            name: 'matches a literal comma in a regexp with the unicode flag',
-            value: String.raw`/Example\, Domain/Fix Me!/u`,
-            input: '<h1>Example, Domain</h1>',
-            expected: '<h1>Fix Me!</h1>',
-        },
-        {
-            name: 'keeps group references and flags',
-            value: String.raw`/(example)\, (domain)/\$2\, \$1/i`,
-            input: '<h1>Example, Domain</h1>',
-            expected: '<h1>Domain, Example</h1>',
-        },
-        {
-            name: 'keeps escaped slashes and dollar signs',
-            value: String.raw`/(a)\/(b)\, /\$2\/\$1\, \$/`,
-            input: 'a/b, c',
-            expected: 'b/a, $c',
-        },
-        {
-            name: 'keeps an escaped backslash before an escaped comma in the regexp',
-            value: String.raw`/a\\\,b/X/`,
-            input: String.raw`a\,b a,b`,
-            expected: 'X a,b',
-        },
-    ])('$name', ({ value, input, expected }) => {
-        const rule = createNetworkRule(`||example.org^$replace=${value}`, 0);
+    it('inserts a comma written in the replacement', () => {
+        const rule = createNetworkRule(String.raw`||example.org^$replace=/Example Domain/Example\, Domain/`, 0);
 
         const modifier = rule.getAdvancedModifier() as ReplaceModifier;
 
         expect(modifier).toBeInstanceOf(ReplaceModifier);
-        expect(modifier.getApplyFunc()(input)).toBe(expected);
+        expect(modifier.getApplyFunc()('<h1>Example Domain</h1>')).toBe('<h1>Example, Domain</h1>');
+    });
+
+    it('reads a comma inside a quantifier', () => {
+        const rule = createNetworkRule(String.raw`||example.org^$replace=/Example \w{4\,6}/Fix Me!/`, 0);
+
+        const modifier = rule.getAdvancedModifier() as ReplaceModifier;
+
+        expect(modifier).toBeInstanceOf(ReplaceModifier);
+        expect(modifier.getApplyFunc()('<h1>Example Domain</h1>')).toBe('<h1>Fix Me!</h1>');
+    });
+
+    it('matches a literal comma in the regexp', () => {
+        const rule = createNetworkRule(String.raw`||example.org^$replace=/Example\, Domain/Fix Me!/`, 0);
+
+        const modifier = rule.getAdvancedModifier() as ReplaceModifier;
+
+        expect(modifier).toBeInstanceOf(ReplaceModifier);
+        expect(modifier.getApplyFunc()('<h1>Example, Domain</h1>')).toBe('<h1>Fix Me!</h1>');
+    });
+
+    it('matches a literal comma in a regexp with the unicode flag', () => {
+        const rule = createNetworkRule(String.raw`||example.org^$replace=/Example\, Domain/Fix Me!/u`, 0);
+
+        const modifier = rule.getAdvancedModifier() as ReplaceModifier;
+
+        expect(modifier).toBeInstanceOf(ReplaceModifier);
+        expect(modifier.getApplyFunc()('<h1>Example, Domain</h1>')).toBe('<h1>Fix Me!</h1>');
+    });
+
+    it('keeps group references and flags', () => {
+        const rule = createNetworkRule(String.raw`||example.org^$replace=/(example)\, (domain)/\$2\, \$1/i`, 0);
+
+        const modifier = rule.getAdvancedModifier() as ReplaceModifier;
+
+        expect(modifier).toBeInstanceOf(ReplaceModifier);
+        expect(modifier.getApplyFunc()('<h1>Example, Domain</h1>')).toBe('<h1>Domain, Example</h1>');
+    });
+
+    it('keeps escaped slashes and dollar signs', () => {
+        const rule = createNetworkRule(String.raw`||example.org^$replace=/(a)\/(b)\, /\$2\/\$1\, \$/`, 0);
+
+        const modifier = rule.getAdvancedModifier() as ReplaceModifier;
+
+        expect(modifier).toBeInstanceOf(ReplaceModifier);
+        expect(modifier.getApplyFunc()('a/b, c')).toBe('b/a, $c');
+    });
+
+    it('keeps an escaped backslash before an escaped comma in the regexp', () => {
+        const rule = createNetworkRule(String.raw`||example.org^$replace=/a\\\,b/X/`, 0);
+
+        const modifier = rule.getAdvancedModifier() as ReplaceModifier;
+
+        expect(modifier).toBeInstanceOf(ReplaceModifier);
+        expect(modifier.getApplyFunc()(String.raw`a\,b a,b`)).toBe('X a,b');
     });
 
     it('applies the rule when other modifiers follow the value', () => {
