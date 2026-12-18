@@ -18,14 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the `--adguard-hit` custom property that encode CSS hits.
 - `TsWebExtension.syncContentScripts()` static method (MV3-only) for dynamic
   content script synchronization via `chrome.scripting` API.
-- Optional `preregisteredScripts` MV3 configuration for synchronizing
-  persistent content-script registrations and excluding covered local rules from
-  dynamic injection. Rules that are not covered remain on the dynamic path.
-- Public utilities for hashing preregistered rules and resolving stable
-  script filenames. They are exported from
-  `@adguard/tswebextension/mv3/preregistered-scripts/build-contract`.
-  The `manifest.json` format and filename contract are shared by the build and
-  runtime.
+- Added optional MV3 `preregisteredScripts` configuration to run scriptlets
+  and JavaScript rules earlier on selected sites, including restored tabs.
 
 ### Changed
 
@@ -87,6 +81,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   set and the applied record so a later request applies or disposes again
   instead of taking the equal-rules no-op, and a cleanup failure after a
   partial apply is reported together with the apply error.
+- Fixed matching of `$domain` lists containing regular expressions, escaped
+  separators or uppercase names (via [@adguard/tsurlfilter]).
+- Fixed case-sensitive matching for `$match-case` rules with wildcard patterns
+  (via [@adguard/tsurlfilter]).
 - In MV3, ad slots could stay hidden forever on pages that Chrome loaded via
   prerendering while the site was disabled from filtering. Cosmetic and cookie
   rules for such documents are now matched by the document's own URL instead

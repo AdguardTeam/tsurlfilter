@@ -75,4 +75,22 @@ describe('Hostname Lookup Table Tests', () => {
         expect(table.matchAll(new Request('http://example.com/path', '', RequestType.Document))).toHaveLength(1);
         expect(table.matchAll(new Request('http://other.com/path', '', RequestType.Document))).toHaveLength(0);
     });
+
+    it('accepts mixed-case hostname patterns and indexes only the hostname', () => {
+        const ruleStorage = createRuleStorage([
+            '||ExAmPlE.CoM/PaTh',
+            '||example.org/PaTh$match-case',
+        ]);
+        const table = new HostnameLookupTable(ruleStorage);
+
+        expect(HostnameLookupTable.accepts('||EXAMPLE.ORG^')).toBe(true);
+        expect(HostnameLookupTable.accepts('||ExAmPlE.CoM/PaTh')).toBe(true);
+        expect(HostnameLookupTable.accepts('||*ExAmPlE.CoM^')).toBe(false);
+        fillLookupTable(table, ruleStorage);
+        expect(table.getRulesCount()).toBe(2);
+
+        expect(table.matchAll(new Request('http://SUB.example.com/path', '', RequestType.Document))).toHaveLength(1);
+        expect(table.matchAll(new Request('http://example.org/PaTh', '', RequestType.Document))).toHaveLength(1);
+        expect(table.matchAll(new Request('http://example.org/path', '', RequestType.Document))).toHaveLength(0);
+    });
 });

@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it describes: lower case, without the scheme, the credentials, the port, the path,
   the query or the fragment that an imported or an old entry may carry, and without
   the `www.` prefix and the root label dot the generated rule covers anyway.
+- Added APIs to support preregistration of scriptlets and JavaScript rules.
 
 ### Changed
 
@@ -62,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `image()`, `cross-fade()` and their `-webkit-*` variants) now match
   case-insensitively, so mixed-case function names such as `URL("...")` or
   `Image-Set("..." 1x)` can no longer be used to load external resources.
+- Fixed matching of `$domain` lists containing regular expressions, escaped
+  separators or uppercase names.
+- Fixed case-sensitive matching for `$match-case` rules with wildcard patterns.
 - `$popup` rules now follow rule priority instead of the filter list order,
   so `@@||example.com^$popup,important` overrides `||example.com^$popup`.
 - Cosmetic exceptions (`$elemhide`, `$generichide`, `$specifichide`,
@@ -205,13 +209,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support of uBlock Origin `:remove-attr()` and `:remove-class()` pseudo-classes:
   rules with them are recognized as Extended CSS and passed to the Extended CSS
   engine [AdguardBrowserExtension#3538].
-- `Engine.isCosmeticRuleAllowlisted()` — a new method checking whether a
-  JS/scriptlet cosmetic rule is cancelled by an exception, with an
-  `ignoreExceptionUrlConditions` option skipping the `$path`/`$url` checks
-  of exceptions (build-time preregistration discovery).
-- `Engine.getCosmeticResult()` accepts an `ignorePath` option, and
-  `CosmeticRule.match()` — a new `ignorePath` parameter, both skipping the
-  `$path` modifier check.
 
 ### Changed
 
