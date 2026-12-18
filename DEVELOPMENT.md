@@ -73,7 +73,11 @@ pnpm build
 
 ## Testing Unmerged Changes in the Browser Extension
 
-Publishing is opt-in. A **same-repository** PR that touches one of the six
+Publishing is opt-in. A failed `devex-bridge` run on a `release-wip/*` PR posts
+one alert to `#adguard-extension-vcs` mentioning the run starter, while other
+PR runs do not alert.
+
+A **same-repository** PR that touches one of the six
 browser-extension-consumed packages (the same `BRIDGED_PACKAGES` set the bridge
 workflows publish, see `devex-bridge.yml`) is published to the internal
 Artifact Keeper npm registry by the `devex-bridge.yml` workflow only when the PR
@@ -160,7 +164,9 @@ acceptable to AK. A cold run against an unroutable host fails with
 ### If Something Goes Wrong
 
 The recovery paths below are the documented ways to converge after a bridge
-failure — the same commands the Slack failure alert points at:
+failure. The Slack failure alert names the failed job and step and links the
+run; these are the documented commands (the alert message no longer carries
+the retry hint):
 
 - **A bridge run failed** (the dev-build set may be incomplete, or only the
   usage comment may be missing): with the label in place, push again, or

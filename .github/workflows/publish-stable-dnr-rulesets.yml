@@ -163,7 +163,7 @@ jobs:
             else
               # A failed fetch reads the same as a branch that is not on the
               # current CI: a scheduled round would skip that line, stay
-              # green, and notify-failure would not fire. Tell them apart and
+              # green, and notify would not fire. Tell them apart and
               # fail the round when the branch exists but the fetch failed.
               if [ "$FETCH_OK" = false ]; then
                 if git ls-remote --exit-code --heads origin "${ref}" >/dev/null 2>&1; then
@@ -218,19 +218,30 @@ jobs:
       contents: read
       id-token: write
 
-  notify-failure:
-    name: Notify on failure
+  notify:
+    name: Notify
     needs: [resolve-lines, publish-line]
-    if: ${{ failure() }}
+    # An empty scheduled round resolves no line and skips `publish-line`, so
+    # it stays silent; a failed `resolve-lines` or any non-skipped publish
+    # round reports through the shared alert action. Schedule runs mention the
+    # duty group, dispatch runs mention the starter; a failed publish repeats
+    # in the alert thread and the first green run recovers there. Cancelled
+    # runs stay silent.
+    if: ${{ always() && !cancelled() && (needs.resolve-lines.result == 'failure' || needs.publish-line.result != 'skipped') }}
     runs-on: team-extensions
     timeout-minutes: 10
     permissions:
-      contents: read
+      actions: read
+      checks: read
       id-token: write
+      pull-requests: read
     steps:
-      - name: Send Slack notification
-        uses: AdGuardSoftwareLimited/actions/actions/slack@master
+      - name: Send alert
+        uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/alert@master
         with:
           channel: '#adguard-extension-vcs'
-          message: ':x: *publish-stable-dnr-rulesets* failed — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
-          color: danger
+          status: ${{ contains(needs.*.result, 'failure') && 'failed' || 'recovered' }}
+          workflow: ${{ github.workflow }}
+          run_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          mention_slack: ${{ github.event_name == 'schedule' && 'extensions-duty' || '' }}
+          mention_github: ${{ github.event_name == 'workflow_dispatch' && github.triggering_actor || '' }}

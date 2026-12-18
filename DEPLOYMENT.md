@@ -52,8 +52,14 @@ derived from the package changelog and injected temporarily by
    `AdGuardSoftwareLimited/ext-shared-actions/.github/actions/create-git-tag@master`
    action as an annotated tag; `tag after build, never move a tag`: an existing
    tag is never deleted or moved) → private GitHub Release in this repository
-   and, in parallel, mirror to `AdguardTeam/tsurlfilter` + public GitHub Release
-   → Slack.
+   and, in parallel, mirror to `AdguardTeam/tsurlfilter` + public GitHub Release.
+   A `notify` job on `publish-release.yml` then posts one release summary (or
+   one failure alert) per run through the shared
+   `AdGuardSoftwareLimited/ext-shared-actions/.github/actions/alert@master`
+   action. A merged release PR mentions its merger or actor, and a dispatch
+   mentions the run starter; repeats post in the alert thread and a successful
+   release summary resolves the alert state. A cancelled run stays silent
+   there and is reported by the `publish-release-cancelled.yml` observer.
 
 There is no version-increment workflow. Start the next release by dispatching
 `prepare-release.yml` with the next version.
@@ -63,8 +69,14 @@ For a dry-run of the publish pipeline without touching the registry, dispatch
 
 ### Re-running a release manually
 
-The Slack notification intentionally carries no re-run command — see this
-section instead.
+The Slack release summary and failure alert intentionally carry no re-run
+command — see this section instead.
+
+Re-running the original failed run (`gh run rerun`) keeps the event, run id and
+state key, so the successful rerun resolves the original failure alert's state.
+A new `workflow_dispatch` from `master` has a different run id and a different
+state key (`master` vs `pr/<number>`), so it posts its own top-level summary
+and does not resolve the release PR's failure state.
 
 - **Transient failure before anything was published** (e.g. the npm 429
   throttle or a registry hiccup): re-dispatch the publish pinned to the release
@@ -127,13 +139,19 @@ tag`).
    backstopped by the nightly: a semantic merge conflict between two
    individually-green merges, and a *pending* push run replaced by a newer
    push (GitHub keeps one pending run per concurrency group), whose range
-   waits for the nightly. Nightly failures are
-   reported to Slack (`#adguard-extension-vcs`) and are owned by the
-   Extensions on-call.
+   waits for the nightly. The `notify` job reports failures and recoveries to
+   `#adguard-extension-vcs` through the shared alert action: schedule runs
+   mention `@extensions-duty`, push and dispatch runs mention the run starter,
+   and the first green run recovers in the alert thread; PR runs stay silent.
+   Nightly failures are owned by the Extensions on-call.
 - `update-companiesdb.yml` regenerates the tswebextension companies database
    every Tuesday at 11:00 UTC and pushes meaningful changes to `master` through
    Octopass `protected-push` (the commit avoids `[skip ci]` so `mirror.yml`
-   still syncs the update to the public repo). Failures are reported to Slack.
+   still syncs the update to the public repo). The `notify` job reports
+   failures and recoveries to `#adguard-extension-vcs` through the shared
+   alert action: schedule runs mention `@extensions-duty`, dispatch runs
+   mention the run starter, the first green run recovers in the alert thread,
+   and a non-master dispatch stays silent.
 - `publish-stable-dnr-rulesets.yml` builds and publishes `@adguard/dnr-rulesets`
    once daily (00:17 UTC) for line 7.0 from the `stable/dnr-rulesets-7.0`
    branch. The lines do not share a ruleset format: 7.0 is built with
@@ -166,8 +184,11 @@ tag`).
    closed, so a 429, 5xx or timeout skips the publish instead of pushing
    blindly, and there is no automatic retry (a failed publish waits for the
    next weekly round, AG-59859). A manual dispatch with `line` set publishes
-   that line; an empty `line` publishes all enabled lines (7.0). Failures are
-   reported to Slack.
+   that line; an empty `line` publishes all enabled lines (7.0). The `notify`
+   job reports failures and recoveries to `#adguard-extension-vcs` through the
+   shared alert action: schedule runs mention `@extensions-duty`, dispatch
+   runs mention the run starter, the first green run recovers in the alert
+   thread, and empty rounds, skipped runs and cancelled runs stay silent.
   - **Release preview**: in the `build` job, after the tarball is built and
     verified and before the artifact upload and the publish jobs, the shared
     `AdGuardSoftwareLimited/ext-shared-actions/.github/actions/show-release-contents@master`
@@ -221,7 +242,7 @@ tag`).
     `scripts/inject-package-versions.mjs`, `.github/actions/docker-build`
     and the `scripts/ci` helpers in the branch tip). The `resolve-lines`
     job skips a scheduled line whose branch is absent, or whose tip lacks
-    these files, so the runs neither fail nor spam Slack during a backport
+    these files, so the runs neither fail nor post an alert during a backport
     window; a manual dispatch of such a line fails. A branch that exists
     but cannot be fetched fails the round instead of being skipped.
   - **Adding a line**: create `stable/dnr-rulesets-<line>` from the

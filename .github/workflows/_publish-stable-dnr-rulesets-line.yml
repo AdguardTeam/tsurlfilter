@@ -4,7 +4,7 @@ name: Publish stable DNR rulesets line
 # 7.0, branch stable/dnr-rulesets-7.0) and publishes the tarball. Called by
 # publish-stable-dnr-rulesets.yml, which owns the schedule, the list of lines,
 # the AK dist-tag of the line (stable-7.0), the npm publish flag, the
-# concurrency group and the Slack alert.
+# concurrency group and the notify job.
 #
 # The line gets its own artifact (dnr-rulesets-<line>) and BuildKit cache
 # suffix (-<line>), and its jobs gate only on its own build, so a broken line

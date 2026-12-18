@@ -27,15 +27,17 @@ name: DevEx bridge
 # Opt-in: the workflow publishes only while the PR carries the `dev-builds`
 # label. The gate is the job-level `if` on the FIRST job (`changes`), so an
 # unlabeled pull request starts no job on a runner — pack, publish and comment
-# are skipped through their `needs` gate, and the failure notifier does not
-# fire on skips. `labeled` is in the trigger types, so adding the label starts
+# are skipped through their `needs` gate, and the `notify` job does not fire on
+# skips. `notify` posts failures and recoveries through the shared alert action
+# only for runs whose head branch is a `release-wip/*` integration PR; other PR
+# runs stay silent. `labeled` is in the trigger types, so adding the label starts
 # a run without a push; a `labeled` event for any other label is a no-op, and
 # label-triggered runs queue behind an in-flight run instead of cancelling it
 # (see concurrency). Every later push of a labeled PR publishes as before. The
 # label is read when a run is created, so removing it stops later runs and does
 # not interrupt a queued or in-flight one.
 #
-# Jobs (the "<=4" convention counts everything except notify-failure): changes
+# Jobs (the "<=4" convention counts everything except notify): changes
 # -> pack -> publish -> comment. AG-63601 collapsed the six-way pack and publish
 # matrices into ONE job each: a single pack builds the dependency chain once and
 # packs all six tarballs, then a single publish uploads all six and fails fast on
@@ -509,22 +511,29 @@ jobs:
                 });
             }
 
-  notify-failure:
-    name: Notify bridge failure
+  notify:
+    name: Notify
     needs: [changes, pack, publish, comment]
-    # Bridge failures would otherwise only be visible on the PR checks.
-    if: >-
-      failure() &&
-      github.event.pull_request.head.repo.full_name == github.repository
+    # Bridge failures would otherwise only be visible on the PR checks. The
+    # 16 Dec policy keeps ordinary PR runs silent: only the long-lived
+    # `release-wip/*` integration PRs (#126, #279) tag the channel, and the
+    # run starter gets the mention. Runs whose `changes` gate skips the bridge,
+    # and runs that stay green without publishing anything, stay silent too.
+    if: ${{ always() && !cancelled() && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release-wip/') && (needs.changes.result == 'failure' || (needs.changes.result == 'success' && needs.changes.outputs.bridge-needed == 'true')) }}
     runs-on: team-extensions
     timeout-minutes: 10
     permissions:
-      contents: read
+      actions: read
+      checks: read
       id-token: write
+      pull-requests: read
     steps:
-      - name: Send Slack notification
-        uses: AdGuardSoftwareLimited/actions/actions/slack@master
+      - name: Send alert
+        uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/alert@master
         with:
           channel: '#adguard-extension-vcs'
-          message: ':x: *devex-bridge* failed for PR #${{ github.event.pull_request.number }} — check the failed job: the dev-build set may be incomplete, or only the usage comment may be missing. Retry with the `dev-builds` label present: push again, or *Re-run all jobs* on the failing run (a re-run of only the failed jobs more than a day later trips the `retention-days: 1` artifact expiry). <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
-          color: danger
+          status: ${{ contains(needs.*.result, 'failure') && 'failed' || 'recovered' }}
+          workflow: ${{ github.workflow }}
+          run_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          pr: ${{ github.event.pull_request.number }}
+          mention_github: ${{ github.triggering_actor }}
