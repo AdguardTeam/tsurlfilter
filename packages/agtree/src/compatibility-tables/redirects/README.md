@@ -46,7 +46,9 @@ Aliases in a platform entry must come from that product's redirect manifest.
 Cross-product conversion uses `translate()`, so another product's aliases do
 not need to be copied into the target platform entry. uBlock Origin aliases
 with the `abp-resource:` prefix are stored without the prefix because
-`redirectNameNormalizer` strips it before lookup.
+`redirectNameNormalizer` strips it before lookup. Legacy exception:
+`googlesyndication-adsbygoogle.yml` keeps two domain-form aliases on the
+AdGuard entry for backward compatibility with AG-48910.
 
 Each platform-specific entry is an object with the following fields:
 
