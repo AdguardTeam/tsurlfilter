@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import {
     existsSync,
     readdirSync,
@@ -9,6 +9,68 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
+ * Active child processes started by the runner that may still write manifests.
+ */
+const activeChildren = new Map<ChildProcess, Promise<void>>();
+
+/**
+ * Sends a signal to a child process group and ignores groups that already
+ * exited.
+ *
+ * @param child Child process whose group receives the signal.
+ * @param signal Signal to send.
+ */
+function killProcessGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+    if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) {
+        return;
+    }
+    try {
+        if (process.platform === 'win32') {
+            child.kill(signal);
+        } else {
+            process.kill(-child.pid, signal);
+        }
+    } catch (error: unknown) {
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
+            throw error;
+        }
+    }
+}
+
+/**
+ * Terminates active child process groups and waits until they exit.
+ *
+ * @returns Resolves after all active child processes exit.
+ */
+async function terminateActiveChildren(): Promise<void> {
+    const children = Array.from(activeChildren.entries());
+    if (children.length === 0) {
+        return;
+    }
+    for (const [child] of children) {
+        killProcessGroup(child, 'SIGTERM');
+    }
+    let timer: NodeJS.Timeout | undefined;
+    const forceKill = new Promise<void>((resolve) => {
+        timer = setTimeout(() => {
+            for (const [child] of children) {
+                killProcessGroup(child, 'SIGKILL');
+            }
+            resolve();
+        }, 1000);
+    });
+    const exits = Promise.all(children.map(([, exited]) => exited));
+    await Promise.race([exits, forceKill]);
+    if (timer) {
+        clearTimeout(timer);
+    }
+    await exits;
+    for (const [child] of children) {
+        activeChildren.delete(child);
+    }
+}
+
+/**
  * Runs a subprocess and resolves after a successful exit.
  *
  * @param command Executable to run.
@@ -16,6 +78,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * @param options Process options.
  * @param options.cwd Working directory.
  * @param options.stdio Standard IO mode.
+ *
+ * @returns Resolves after the command exits successfully.
  */
 function runCommand(
     command: string,
@@ -23,15 +87,34 @@ function runCommand(
     options: { cwd: string; stdio: 'inherit' },
 ): Promise<void> {
     return new Promise((resolve, reject) => {
-        const child = spawn(command, args, options);
-        child.once('error', reject);
+        const child = spawn(command, args, {
+            ...options,
+            detached: process.platform !== 'win32',
+        });
+        const exited = new Promise<void>((exitResolve) => {
+            child.once('exit', () => exitResolve());
+            child.once('error', () => exitResolve());
+        });
+        activeChildren.set(child, exited);
+        let settled = false;
+        const settle = (callback: () => void): void => {
+            if (settled) {
+                return;
+            }
+            settled = true;
+            activeChildren.delete(child);
+            callback();
+        };
+        child.once('error', (error) => {
+            settle(() => reject(error));
+        });
         child.once('exit', (code, signal) => {
             if (code === 0) {
-                resolve();
+                settle(resolve);
             } else if (signal) {
-                reject(new Error(`Command terminated by signal ${signal}`));
+                settle(() => reject(new Error(`Command terminated by signal ${signal}`)));
             } else {
-                reject(new Error(`Command failed with exit code ${code}`));
+                settle(() => reject(new Error(`Command failed with exit code ${code}`)));
             }
         });
     });
@@ -60,20 +143,41 @@ async function withRestoredManifests(
             writeFileSync(file, originals[index]);
         }
     };
-    const onSignal = (signal: NodeJS.Signals): void => {
-        restore();
-        // Re-raising the signal with no listener restores the default action,
-        // which terminates the process after the manifests are restored.
-        process.off('SIGINT', onSignal);
-        process.off('SIGTERM', onSignal);
-        process.kill(process.pid, signal);
+    let cleanupPromise: Promise<void> | undefined;
+    const cleanup = (): Promise<void> => {
+        if (!cleanupPromise) {
+            cleanupPromise = (async () => {
+                await terminateActiveChildren();
+                restore();
+            })();
+        }
+        return cleanupPromise;
     };
-    process.once('SIGINT', onSignal);
-    process.once('SIGTERM', onSignal);
+    const onSignal = (signal: NodeJS.Signals): void => {
+        cleanup()
+            .catch((error: unknown) => {
+                console.error(error);
+            })
+            .finally(async () => {
+                // Re-raising the signal with no listener restores the default
+                // action, which terminates the process after the manifests are
+                // restored and child processes have exited.
+                process.off('SIGINT', onSignal);
+                process.off('SIGTERM', onSignal);
+                process.kill(process.pid, signal);
+                // Keep the event loop alive until the queued signal terminates
+                // the process with its default action.
+                await new Promise<void>((resolve) => {
+                    setTimeout(resolve, 1000);
+                });
+            });
+    };
+    process.on('SIGINT', onSignal);
+    process.on('SIGTERM', onSignal);
     try {
         await action();
     } finally {
-        restore();
+        await cleanup();
         process.off('SIGINT', onSignal);
         process.off('SIGTERM', onSignal);
     }

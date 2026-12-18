@@ -139,8 +139,8 @@ You MUST follow the following rules for EVERY task that you perform:
    information.
 
    **Rationale**: Enforced for source code by `eslint-plugin-jsdoc`; tests and
-   tooling scripts keep function-level JSDoc requirements without requiring
-   per-property comments.
+   tooling scripts keep the same JSDoc requirements except for interface
+   properties.
 
 2. **TypeScript strict mode** is enabled. Code MUST compile cleanly under
    `pnpm lint:types`.
