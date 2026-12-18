@@ -84,6 +84,10 @@ describe('ModifiersCompatibilityTable.validate — value validation', () => {
                 ['redirect=noopjs', Platform.AdgOsWindows],
                 ['redirect=noop.js', Platform.AdgOsWindows],
                 ['redirect=noop.js:99', Platform.UboExtChrome],
+                ['redirect=noopjs', Platform.UboExtChrome],
+                ['redirect=noopvmap-1.0', Platform.AdgOsWindows],
+                ['redirect=noopvmap-1.0', Platform.UboExtChrome],
+                ['redirect=noop-vast2.xml', Platform.UboExtChrome],
                 ['redirect-rule=noopjs', Platform.AdgOsWindows],
                 ['redirect-rule=noopmp4-1s', Platform.AdgOsWindows],
             ] as const)('%s is valid for platform', (raw, platform) => {
@@ -98,9 +102,12 @@ describe('ModifiersCompatibilityTable.validate — value validation', () => {
                 ['redirect=hd-main.js', Platform.AdgOsWindows],
                 ['redirect-rule=nonexistent', Platform.AdgOsWindows],
                 // A redirect name is checked against the entry of the platform itself:
-                // `noopjs` is the AdGuard name, uBO calls it `noop.js` (F-025).
-                ['redirect=noopjs', Platform.UboExtChrome],
-                ['redirect=blank-js', Platform.UboExtChrome],
+                // `chartbeat` is the AdGuard name, uBO calls it `chartbeat.js` (F-025).
+                ['redirect=chartbeat', Platform.UboExtChrome],
+                ['redirect=1x1-transparent-gif', Platform.UboExtChrome],
+                // Domain-form aliases are declared by the uBO entry only.
+                ['redirect=google-analytics.com/analytics.js', Platform.AdgOsWindows],
+                ['redirect=static.chartbeat.com/chartbeat.js', Platform.AdgOsWindows],
                 // `blank-js` is the ABP name only.
                 ['rewrite=abp-resource:noopjs', Platform.AbpExtChrome],
             ] as const)('%s is invalid for platform', (raw, platform) => {

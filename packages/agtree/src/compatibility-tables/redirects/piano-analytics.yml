@@ -1,7 +1,16 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
+common:
+  description: Mocks the JavaScript SDK of Piano Analytics.
+
 adg_os_any|adg_ext_any:
   name: piano-analytics
   aliases:
+    - ubo-piano-analytics.js
     - piano-analytics.js
-  description: Mocks the JavaScript SDK of Piano Analytics.
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/src/redirects/piano-analytics.ts
+
+ubo_any:
+  name: piano-analytics.js
+  resource_types:
+    - script
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/web_accessible_resources/piano-analytics.js

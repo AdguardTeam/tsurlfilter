@@ -5,6 +5,7 @@ import * as path from 'node:path';
 
 import type { ScriptletDataSchema } from '../../src/compatibility-tables/schemas';
 import { scriptletsCompatibilityTableData } from '../../src/compatibility-tables/scriptlets-compatibility-table-data';
+import type { HybridCompatibilityTableRow } from '../../src/compatibility-tables/types';
 
 const RESULTS_DIR = path.join(path.dirname(new URL(import.meta.url).pathname), 'results');
 const SCRIPTLETS_DIR = path.join(RESULTS_DIR, 'scriptlets');
@@ -29,21 +30,32 @@ interface ExtractedScriptlet {
  * @returns Scriptlet data or null if not found.
  */
 function getScriptletFromTable(name: string): ScriptletDataSchema | null {
-    // Check if name exists as a key in rows Map
-    if (scriptletsCompatibilityTableData.rows.has(name)) {
-        const row = scriptletsCompatibilityTableData.rows.get(name)!;
-        // Get first entry from the shared array
-        if (row.shared.length > 0) {
-            return row.shared[0];
+    const findEntry = (
+        rows: HybridCompatibilityTableRow<ScriptletDataSchema>[],
+    ): ScriptletDataSchema | null => {
+        for (const row of rows) {
+            const entry = row.shared.find(
+                (item) => item.name === name || item.aliases?.includes(name),
+            );
+            if (entry) {
+                return entry;
+            }
+        }
+        return null;
+    };
+
+    const rowsForName = scriptletsCompatibilityTableData.rows.get(name);
+    if (rowsForName) {
+        const entry = findEntry(rowsForName);
+        if (entry) {
+            return entry;
         }
     }
 
-    // Otherwise, search through all rows for aliases
-    for (const [key, row] of scriptletsCompatibilityTableData.rows.entries()) {
-        for (const entry of row.shared) {
-            if (key === name || entry.aliases?.includes(name)) {
-                return entry;
-            }
+    for (const rows of scriptletsCompatibilityTableData.rows.values()) {
+        const entry = findEntry(rows);
+        if (entry) {
+            return entry;
         }
     }
 

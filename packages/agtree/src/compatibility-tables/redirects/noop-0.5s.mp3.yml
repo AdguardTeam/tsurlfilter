@@ -1,6 +1,6 @@
-# TODO: add description and documentation reference
 ubo_any:
   name: noop-0.5s.mp3
   description: Redirects to an empty MP3 file with a duration of 0.5 seconds.
   resource_types:
     - media
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources

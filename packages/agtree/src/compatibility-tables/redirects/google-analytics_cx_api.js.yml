@@ -1,6 +1,8 @@
-# TODO: add description and documentation reference
 ubo_any:
   name: google-analytics_cx_api.js
   resource_types:
     - script
-
+  aliases:
+    - google-analytics.com/cx/api.js
+  description: Mocks the `cxApi` API of Google Analytics Content Experiments.
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#google-analytics_cx_apijs-

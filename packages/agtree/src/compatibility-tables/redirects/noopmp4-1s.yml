@@ -1,18 +1,26 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Redirects to an empty MP4 file with a duration of 1 second.
 
 adg_os_any|adg_ext_any:
   name: noopmp4-1s
+  version_added: 1.0.4
   aliases:
     - noop-1s.mp4
     - blank-mp4
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#noopmp4-1s
 
 ubo_any:
   name: noop-1s.mp4
   resource_types:
     - media
+  aliases:
+    - noopmp4-1s
+    - blank-mp4
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources
 
 abp_any:
   name: blank-mp4
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource
+  version_added: "3.5"
+  description: Redirects to a blank MP4 video (a single black frame, 0.04 s).

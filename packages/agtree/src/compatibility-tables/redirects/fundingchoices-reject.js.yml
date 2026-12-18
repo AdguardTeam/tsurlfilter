@@ -1,0 +1,6 @@
+ubo_any:
+  name: fundingchoices-reject.js
+  description: Mocks the Google Funding Choices consent manager and rejects consent requests.
+  resource_types:
+    - script
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/web_accessible_resources/fundingchoices-reject.js

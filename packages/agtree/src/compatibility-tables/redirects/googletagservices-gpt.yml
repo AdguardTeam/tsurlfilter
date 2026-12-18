@@ -1,15 +1,20 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Mocks Google Publisher Tag API.
 
 adg_os_any|adg_ext_any:
   name: googletagservices-gpt
+  version_added: 1.0.10
   aliases:
     - ubo-googletagservices_gpt.js
     - googletagservices_gpt.js
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#googletagservices-gpt
 
 ubo_any:
   name: googletagservices_gpt.js
   resource_types:
     - script
+  aliases:
+    - googletagservices.com/gpt.js
+    - googletagservices-gpt
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#googletagservices_gptjs-

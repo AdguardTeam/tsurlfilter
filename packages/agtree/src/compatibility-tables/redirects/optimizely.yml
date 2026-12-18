@@ -1,7 +1,16 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
+common:
+  description: Mocks the Optimizely Web Experimentation snippet and the API of Optimizely Classic.
+
 adg_os_any|adg_ext_any:
   name: optimizely
   aliases:
+    - ubo-optimizely.js
     - optimizely.js
-  description: Mocks the Optimizely Web Experimentation snippet and the API of Optimizely Classic.
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/src/redirects/optimizely.ts
+
+ubo_any:
+  name: optimizely.js
+  resource_types:
+    - script
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/web_accessible_resources/optimizely.js

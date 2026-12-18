@@ -67,9 +67,25 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `AttributeSelectorWithValue` has an optional `quoteType: QuoteType`.
   Parsing records `QuoteType.Single` for a single-quoted value; generation
   uses the recorded quote style and falls back to double quotes.
+- The redirect compatibility table now includes the `freewheel-admanager` and
+  `google-ima3-dai` AdGuard redirects, and the newer uBlock Origin redirects
+  such as `adthrive_abd.js`, `optimizely.js`, `piano-analytics.js`,
+  `sensors-analytics.js`, `noop-vast2.xml`, `noop-vast3.xml`,
+  `noop-vast4.xml`, and `noeval-silent.js`, together with their aliases and
+  resource types.
 
 ### Changed
 
+- The redirect compatibility table now matches the AdGuard Scriptlets,
+  uBlock Origin, and Adblock Plus redirect manifests: aliases, product
+  mappings, `docs`, `version_added`, and `resource_types` are corrected.
+  Redirects that are scriptlets, not redirect resources (`nowebrtc`,
+  `no-topics`, `no-protected-audience`), are removed from the redirects table,
+  and `nobab.js` removed in uBlock Origin 1.73.0 is marked as removed.
+- A name or alias can now resolve to different rows for different platforms:
+  `silent-noeval.js` maps to `noeval` on AdGuard and to `noeval-silent.js` on
+  uBlock Origin. When several rows declare one name for the same platform, the
+  base feature wins and `queryAll()` returns all matching entries.
 - **BREAKING:** bitwise `GenericPlatform`/`SpecificPlatform` platforms are
   replaced by the `Platform` class with `ProductCode`/`PlatformType`,
   `ModifierValidator.validate()` takes `Platform[]` instead of a bitwise

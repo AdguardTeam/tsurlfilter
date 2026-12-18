@@ -185,5 +185,11 @@ describe('Scriptlets Compatibility Table', () => {
         }
     });
 
+    it('resolves a name shared by several rows deterministically to the base feature', () => {
+        const data = scriptletsCompatibilityTable.get('set-cookie.js', Platform.UboExtChrome);
+        expect(data?.description).toBe('Sets a cookie with the specified name, value, path, and domain.');
+        expect(scriptletsCompatibilityTable.queryAll('set-cookie.js', Platform.UboAny)).toHaveLength(2);
+    });
+
     // TODO: Add more tests
 });

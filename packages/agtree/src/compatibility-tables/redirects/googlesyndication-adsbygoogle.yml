@@ -1,19 +1,23 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
+# Note: domain-form aliases below are kept for backward compatibility with AG-48910.
 common:
   description: Mocks Google AdSense API.
 
 adg_os_any|adg_ext_any:
   name: googlesyndication-adsbygoogle
+  version_added: 1.0.10
   aliases:
     - ubo-googlesyndication_adsbygoogle.js
     - ubo-googlesyndication.com/adsbygoogle.js
     - googlesyndication_adsbygoogle.js
     - googlesyndication.com/adsbygoogle.js
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#googlesyndication-adsbygoogle
 
 ubo_any:
   name: googlesyndication_adsbygoogle.js
   aliases:
     - googlesyndication.com/adsbygoogle.js
+    - googlesyndication-adsbygoogle
   resource_types:
     - script
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#googlesyndication_adsbygooglejs-

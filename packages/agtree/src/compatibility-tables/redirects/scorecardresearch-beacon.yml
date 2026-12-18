@@ -1,14 +1,19 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Mocks Scorecard Research API.
 
 adg_os_any|adg_ext_any:
   name: scorecardresearch-beacon
+  version_added: 1.0.10
   aliases:
+    - ubo-scorecardresearch_beacon.js
     - scorecardresearch_beacon.js
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#scorecardresearch-beacon
 
 ubo_any:
   name: scorecardresearch_beacon.js
   resource_types:
     - script
+  aliases:
+    - scorecardresearch.com/beacon.js
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#scorecardresearch_beaconjs-

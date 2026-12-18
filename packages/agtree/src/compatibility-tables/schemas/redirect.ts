@@ -11,6 +11,10 @@ import { resourceTypeSchema } from './resource-type';
 
 /**
  * Zod schema for redirect data.
+ *
+ * The schema does not describe resource-specific parameters. For example,
+ * uBlock Origin accepts `aliasURL` and `url` parameters for `click2load.html`,
+ * but the compatibility table has no field for them.
  */
 export const redirectDataSchema = zodToCamelCase(baseCompatibilityDataSchema.extend({
     /**
