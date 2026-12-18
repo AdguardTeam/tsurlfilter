@@ -11,6 +11,37 @@ const B64_KEYWORD = 'b64';
 const PCT_KEYWORD = 'pct';
 
 /**
+ * Comma, the separator of modifiers in a rule.
+ */
+const COMMA = ',';
+
+/**
+ * Escaped comma as it is written in a modifier value.
+ */
+const ESCAPED_COMMA = `\\${COMMA}`;
+
+/**
+ * Matches a backslash together with the character that it escapes.
+ */
+const ESCAPE_PAIR_REGEXP = /\\[\s\S]/g;
+
+/**
+ * Replaces every escaped comma `\,` with a comma. A comma separates
+ * modifiers, so inside a modifier value it is always written escaped.
+ *
+ * The string is read as a sequence of escape pairs, and every other pair is
+ * kept as written, so an escaped backslash followed by a comma (`\\,`) is
+ * left unchanged.
+ *
+ * @param str Part of a modifier value.
+ *
+ * @returns The string with unescaped commas.
+ */
+function unescapeCommas(str: string): string {
+    return str.replace(ESCAPE_PAIR_REGEXP, (pair) => (pair === ESCAPED_COMMA ? COMMA : pair));
+}
+
+/**
  * Parsed parts of a `/pattern/replacement/flags` substitution string.
  */
 export interface UrlTransformParts {
@@ -29,9 +60,11 @@ export interface UrlTransformParts {
 }
 
 /**
- * Parses a `/pattern/replacement/flags` string into its raw components.
+ * Parses a `/pattern/replacement/flags` string into its components.
  * Uses the same delimiter-splitting logic as parseRegexSubstitution
- * but returns raw strings rather than a compiled RegExp.
+ * but returns strings rather than a compiled RegExp. An escaped comma `\,`
+ * in the pattern and in the replacement is unescaped to `,`, other escapes
+ * are kept as written.
  *
  * @param value The raw substitution value (e.g. `/regex/repl/flags`).
  *
@@ -41,8 +74,8 @@ export function parseUrlTransformParts(value: string): UrlTransformParts {
     const parts = splitByDelimiterWithEscapeCharacter(value, '/', '\\', true, false);
 
     return {
-        pattern: parts[0] || '',
-        replacement: parts[1] || '',
+        pattern: unescapeCommas(parts[0] || ''),
+        replacement: unescapeCommas(parts[1] || ''),
         flags: parts[2] || '',
     };
 }

@@ -49,6 +49,20 @@ describe('parseUrlTransformParts', () => {
             flags: '',
         });
     });
+
+    it('unescapes commas in pattern and replacement and keeps other escapes', () => {
+        const result = parseUrlTransformParts(String.raw`/\/a\,b\.\d{2\,4}\$/\/c\,d\$1/i`);
+        expect(result).toEqual({
+            pattern: String.raw`\/a,b\.\d{2,4}\$`,
+            replacement: String.raw`\/c,d\$1`,
+            flags: 'i',
+        });
+    });
+
+    it('keeps an escaped backslash before a comma', () => {
+        const result = parseUrlTransformParts(String.raw`/a\\,b\\\,c/X/`);
+        expect(result.pattern).toBe(String.raw`a\\,b\\,c`);
+    });
 });
 
 describe('convertReplacementToDnr', () => {
@@ -350,6 +364,42 @@ describe('convertUrlTransformToDnr', () => {
         expect(results).toHaveLength(1);
         expect(results[0].regexFilter).toBe('^(https?://[^/]+)/status/502$');
         expect(results[0].regexSubstitution).toBe('\\1/status/200');
+    });
+
+    it.each([
+        {
+            name: 'a path-only transform',
+            value: String.raw`/\/id-\d{2\,4}\//\/a\,b\//`,
+            regexFilter: String.raw`^(https?://[^/]+)/id-\d{2,4}/(.*)`,
+            regexSubstitution: String.raw`\1/a,b/\2`,
+        },
+        {
+            name: 'a path-only transform with group references and an end anchor',
+            value: String.raw`/^\/(\w+)\,(\w+)\$/\/\$2\,\$1/`,
+            regexFilter: String.raw`^(https?://[^/]+)/(\w+),(\w+)$`,
+            regexSubstitution: String.raw`\1/\3,\2`,
+        },
+        {
+            name: 'a full-URL transform',
+            value: String.raw`/^https:\/\/example\.org\/a\,b(.*)/https:\/\/example.com\/c\,d\$1/`,
+            regexFilter: String.raw`^https://example\.org/a,b(.*)`,
+            regexSubstitution: String.raw`https://example.com/c,d\1`,
+        },
+    ])('unescapes commas in $name', ({ value, regexFilter, regexSubstitution }) => {
+        expect(convertUrlTransformToDnr(value)).toEqual([{
+            regexFilter,
+            regexSubstitution,
+            isUrlFilterCaseSensitive: undefined,
+        }]);
+    });
+
+    it('unescapes commas in every pipeline stage', () => {
+        const results = convertUrlTransformToDnr(String.raw`/\/a\,b\//\/c\//|/\/c\//\/d\,e\//`);
+        expect(results).toHaveLength(2);
+        expect(results[0].regexFilter).toBe('^(https?://[^/]+)/a,b/(.*)');
+        expect(results[0].regexSubstitution).toBe(String.raw`\1/c/\2`);
+        expect(results[1].regexFilter).toBe('^(https?://[^/]+)/c/(.*)');
+        expect(results[1].regexSubstitution).toBe(String.raw`\1/d,e/\2`);
     });
 
     it('converts Case 6: path-only with unescaped trailing $ anchor (image)', () => {

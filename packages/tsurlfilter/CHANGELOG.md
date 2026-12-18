@@ -168,7 +168,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rewritten on an allowlisted site. A `$urltransform` rule with `$important`
   still applies.
 
+- An escaped comma in a `$replace` or `$urltransform` value is now a literal
+  comma in the regexp and in the replacement, e.g.
+  `||example.org^$replace=/Example \w{4\,6}/Example\, Domain/` reads the
+  `{4,6}` quantifier and inserts `Example, Domain` instead of
+  `Example\, Domain` [AdguardBrowserExtension#3019].
+
 ### Security
+
+[AdguardBrowserExtension#3019]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3019
 
 ## [7.0.1] - 2026-12-11
 

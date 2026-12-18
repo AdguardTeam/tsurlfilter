@@ -152,6 +152,61 @@ describe('UrlTransformModifier', () => {
         });
     });
 
+    describe('escaped comma', () => {
+        it.each([
+            {
+                name: 'inserts a comma written in the replacement',
+                value: String.raw`/\/old\//\/a\,b\//`,
+                url: 'https://example.org/old/page',
+                expected: 'https://example.org/a,b/page',
+            },
+            {
+                name: 'reads a comma inside a quantifier',
+                value: String.raw`/\/id-\d{2\,4}\//\/id\//`,
+                url: 'https://example.org/id-123/page',
+                expected: 'https://example.org/id/page',
+            },
+            {
+                name: 'matches a literal comma in the regexp',
+                value: String.raw`/\/a\,b\//\/c\//`,
+                url: 'https://example.org/a,b/page',
+                expected: 'https://example.org/c/page',
+            },
+            {
+                name: 'keeps group references, anchors and flags',
+                value: String.raw`/^\/(\w+)\,(\w+)\$/\/\$2\,\$1/i`,
+                url: 'https://example.org/A,B',
+                expected: 'https://example.org/B,A',
+            },
+            {
+                name: 'applies to every pipeline stage',
+                value: String.raw`/\/a\,b\//\/c\//|/\/c\//\/d\,e\//`,
+                url: 'https://example.org/a,b/page',
+                expected: 'https://example.org/d,e/page',
+            },
+            {
+                name: 'applies in full-URL mode',
+                value: String.raw`/^https:\/\/example\.org\/a\,b/https:\/\/example.com\/c\,d/`,
+                url: 'https://example.org/a,b/page',
+                expected: 'https://example.com/c,d/page',
+            },
+        ])('$name', ({ value, url, expected }) => {
+            const modifier = new UrlTransformModifier(value, false);
+
+            expect(modifier.getValue()).toBe(value);
+            expect(modifier.applyToUrl(url)).toBe(expected);
+        });
+
+        it.each([
+            { name: 'a comma', value: String.raw`/a\\,b/X/` },
+            { name: 'an escaped comma', value: String.raw`/a\\\,b/X/` },
+        ])('keeps an escaped backslash before $name in the regexp', ({ value }) => {
+            const apply = new UrlTransformModifier(value, false).getApplyFunc();
+
+            expect(apply(String.raw`a\,b a,b`)).toBe('X a,b');
+        });
+    });
+
     describe('applyToUrl - invalid URL', () => {
         it('returns original string for unparseable URL', () => {
             const modifier = new UrlTransformModifier('/x/y/', false);

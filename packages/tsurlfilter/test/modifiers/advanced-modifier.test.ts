@@ -178,6 +178,84 @@ describe('NetworkRule - replace rules apply', () => {
     });
 });
 
+describe('NetworkRule - replace rules with an escaped comma', () => {
+    it.each([
+        {
+            name: 'inserts a comma written in the replacement',
+            value: String.raw`/Example Domain/Example\, Domain/`,
+            input: '<h1>Example Domain</h1>',
+            expected: '<h1>Example, Domain</h1>',
+        },
+        {
+            name: 'reads a comma inside a quantifier',
+            value: String.raw`/Example \w{4\,6}/Fix Me!/`,
+            input: '<h1>Example Domain</h1>',
+            expected: '<h1>Fix Me!</h1>',
+        },
+        {
+            name: 'matches a literal comma in the regexp',
+            value: String.raw`/Example\, Domain/Fix Me!/`,
+            input: '<h1>Example, Domain</h1>',
+            expected: '<h1>Fix Me!</h1>',
+        },
+        {
+            name: 'matches a literal comma in a regexp with the unicode flag',
+            value: String.raw`/Example\, Domain/Fix Me!/u`,
+            input: '<h1>Example, Domain</h1>',
+            expected: '<h1>Fix Me!</h1>',
+        },
+        {
+            name: 'keeps group references and flags',
+            value: String.raw`/(example)\, (domain)/\$2\, \$1/i`,
+            input: '<h1>Example, Domain</h1>',
+            expected: '<h1>Domain, Example</h1>',
+        },
+        {
+            name: 'keeps escaped slashes and dollar signs',
+            value: String.raw`/(a)\/(b)\, /\$2\/\$1\, \$/`,
+            input: 'a/b, c',
+            expected: 'b/a, $c',
+        },
+        {
+            name: 'keeps an escaped backslash before an escaped comma in the regexp',
+            value: String.raw`/a\\\,b/X/`,
+            input: String.raw`a\,b a,b`,
+            expected: 'X a,b',
+        },
+    ])('$name', ({ value, input, expected }) => {
+        const rule = createNetworkRule(`||example.org^$replace=${value}`, 0);
+
+        const modifier = rule.getAdvancedModifier() as ReplaceModifier;
+
+        expect(modifier).toBeInstanceOf(ReplaceModifier);
+        expect(modifier.getApplyFunc()(input)).toBe(expected);
+    });
+
+    it('applies the rule when other modifiers follow the value', () => {
+        const value = String.raw`/"enabled": true\,/"enabled": false\,/i`;
+        const rule = createNetworkRule(`||example.org^$replace=${value},~third-party,xmlhttprequest`, 0);
+
+        const modifier = rule.getAdvancedModifier() as ReplaceModifier;
+
+        expect(rule.getAdvancedModifierValue()).toBe(value);
+        expect(rule.isOptionDisabled(NetworkRuleOption.ThirdParty)).toBe(true);
+        expect(rule.getPermittedRequestTypes()).toBe(RequestType.XmlHttpRequest);
+        expect(modifier.getApplyFunc()('{ "enabled": true, "id": 1 }')).toBe('{ "enabled": false, "id": 1 }');
+    });
+
+    it('keeps a comma that follows an escaped backslash in a value passed to the modifier', () => {
+        const modifier = new ReplaceModifier(String.raw`/a\\,b/X/`);
+
+        expect(modifier.getApplyFunc()(String.raw`a\,b a,b`)).toBe('X a,b');
+    });
+
+    it('rejects a rule with an unescaped comma in the value', () => {
+        expect(() => {
+            createNetworkRule(String.raw`||example.org^$replace=/Example \w{4,6}/Fix Me!/`, 0);
+        }).toThrow();
+    });
+});
+
 describe('NetworkRule - cookie rules', () => {
     it('works if cookie modifier is correctly parsed', () => {
         const cookieOptionText = 'c_user';
@@ -643,5 +721,16 @@ describe('NetworkRule - urltransform rules', () => {
 
         expect(rule.match(getReq)).toBe(true);
         expect(rule.match(postReq)).toBe(false);
+    });
+
+    it('applies urltransform with an escaped comma when other modifiers follow the value', () => {
+        const optionText = String.raw`/\/list\/(\d{1\,3})\,(\d+)/\/list\/\$2\,\$1/`;
+        const rule = createNetworkRule(`||example.org^$urltransform=${optionText},important`, 0);
+        const modifier = rule.getAdvancedModifier() as UrlTransformModifier;
+
+        expect(modifier).toBeInstanceOf(UrlTransformModifier);
+        expect(rule.getAdvancedModifierValue()).toBe(optionText);
+        expect(rule.isOptionEnabled(NetworkRuleOption.Important)).toBe(true);
+        expect(modifier.applyToUrl('https://example.org/list/12,3456')).toBe('https://example.org/list/3456,12');
     });
 });
