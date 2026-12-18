@@ -478,6 +478,12 @@ describe('NetworkRuleConverter', () => {
                 actual: '||example.com^$redirect=google-ima3-dai',
                 expected: ['||example.com^$redirect=google-ima-dai.js,script'],
             },
+            {
+                // A removed target is not emitted; the modifier stays unchanged.
+                actual: '||example.com^$redirect=prevent-bab',
+                expected: ['||example.com^$redirect=prevent-bab'],
+                shouldConvert: false,
+            },
             // $redirect-rule
             {
                 actual: '||example.com^$xmlhttprequest,redirect-rule=nooptext',
