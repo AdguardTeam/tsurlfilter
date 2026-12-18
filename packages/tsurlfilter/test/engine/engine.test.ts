@@ -1336,39 +1336,66 @@ describe('$badfilter modifier', () => {
         expect(result.getRemoveParamRules()[0].getAdvancedModifierValue()).toBe('foo');
     });
 
-    it.each([
-        '@@||example.com^$removeparam=p1',
-        '@@||example.com^$removeparam=p1,domain=example.com',
-    ])('keeps %s when a value-less $removeparam exception from another list is disabled', (parameterException) => {
+    describe('value-less $removeparam exception from another list is disabled', () => {
         const removeFirstParameter = '$removeparam=p1';
         const removeSecondParameter = '$removeparam=p2';
         const genericException = '@@||example.com^$removeparam';
 
-        const engine = Engine.createSync({
-            filters: [
-                {
-                    id: 1,
-                    content: [removeFirstParameter, removeSecondParameter, genericException].join('\n'),
-                },
-                {
-                    id: 2,
-                    content: [`${genericException},badfilter`, parameterException].join('\n'),
-                },
-            ],
+        /**
+         * Matches a request with both parameters against a filter list with
+         * generic `$removeparam` rules and its own generic exception, and user
+         * rules that disable that exception and add the given one.
+         *
+         * @param parameterException Exception rule for the first parameter.
+         *
+         * @returns Texts of the applied `$removeparam` rules.
+         */
+        const getAppliedRemoveParamRules = (parameterException: string): (string | null)[] => {
+            const engine = Engine.createSync({
+                filters: [
+                    {
+                        id: 1,
+                        content: [removeFirstParameter, removeSecondParameter, genericException].join('\n'),
+                    },
+                    {
+                        id: 2,
+                        content: [`${genericException},badfilter`, parameterException].join('\n'),
+                    },
+                ],
+            });
+
+            const request = new Request(
+                'https://example.com/?p1=1&p2=2',
+                'https://example.com/',
+                RequestType.Document,
+            );
+
+            return engine.matchRequest(request)
+                .getRemoveParamRules()
+                .map((rule) => engine.retrieveRuleText(rule.getFilterListId(), rule.getIndex()));
+        };
+
+        it('keeps an exception for one parameter', () => {
+            const appliedRules = getAppliedRemoveParamRules('@@||example.com^$removeparam=p1');
+
+            // The first parameter stays allowlisted, the second one is removed.
+            expect(appliedRules).toHaveLength(2);
+            expect(appliedRules).toEqual(expect.arrayContaining([
+                '@@||example.com^$removeparam=p1',
+                removeSecondParameter,
+            ]));
         });
 
-        const request = new Request(
-            'https://example.com/?p1=1&p2=2',
-            'https://example.com/',
-            RequestType.Document,
-        );
-        const appliedRules = engine.matchRequest(request)
-            .getRemoveParamRules()
-            .map((rule) => engine.retrieveRuleText(rule.getFilterListId(), rule.getIndex()));
+        it('keeps an exception for one parameter limited by $domain', () => {
+            const appliedRules = getAppliedRemoveParamRules('@@||example.com^$removeparam=p1,domain=example.com');
 
-        // The first parameter stays allowlisted, the second one is removed.
-        expect(appliedRules).toHaveLength(2);
-        expect(appliedRules).toEqual(expect.arrayContaining([parameterException, removeSecondParameter]));
+            // The first parameter stays allowlisted, the second one is removed.
+            expect(appliedRules).toHaveLength(2);
+            expect(appliedRules).toEqual(expect.arrayContaining([
+                '@@||example.com^$removeparam=p1,domain=example.com',
+                removeSecondParameter,
+            ]));
+        });
     });
 });
 
