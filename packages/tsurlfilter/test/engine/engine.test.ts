@@ -1335,6 +1335,41 @@ describe('$badfilter modifier', () => {
         expect(result.getRemoveParamRules()).toHaveLength(1);
         expect(result.getRemoveParamRules()[0].getAdvancedModifierValue()).toBe('foo');
     });
+
+    it.each([
+        '@@||example.com^$removeparam=p1',
+        '@@||example.com^$removeparam=p1,domain=example.com',
+    ])('keeps %s when a value-less $removeparam exception from another list is disabled', (parameterException) => {
+        const removeFirstParameter = '$removeparam=p1';
+        const removeSecondParameter = '$removeparam=p2';
+        const genericException = '@@||example.com^$removeparam';
+
+        const engine = Engine.createSync({
+            filters: [
+                {
+                    id: 1,
+                    content: [removeFirstParameter, removeSecondParameter, genericException].join('\n'),
+                },
+                {
+                    id: 2,
+                    content: [`${genericException},badfilter`, parameterException].join('\n'),
+                },
+            ],
+        });
+
+        const request = new Request(
+            'https://example.com/?p1=1&p2=2',
+            'https://example.com/',
+            RequestType.Document,
+        );
+        const appliedRules = engine.matchRequest(request)
+            .getRemoveParamRules()
+            .map((rule) => engine.retrieveRuleText(rule.getFilterListId(), rule.getIndex()));
+
+        // The first parameter stays allowlisted, the second one is removed.
+        expect(appliedRules).toHaveLength(2);
+        expect(appliedRules).toEqual(expect.arrayContaining([parameterException, removeSecondParameter]));
+    });
 });
 
 describe('$genericblock modifier', () => {
