@@ -83,6 +83,32 @@ describe('AGTree canonical raw source spans', () => {
         ]);
     });
 
+    it('reads negated uBO modifier values inside :not() wrappers', () => {
+        const records = agtreeAstAdapter.toCanonical([
+            'example.com##.ad:not(:matches-path(/foo))',
+            'example.com##.ad:not(:matches-media(min-width: 1px))',
+            String.raw`example.com##.ad:not(:matches-path(/foo\)/))`,
+            'example.com##.ad:not(:matches-path(/foo[)]/))',
+            'example.com##.ad:not(:matches-path( /foo bar ))',
+        ]);
+
+        expect(records[0][CanonicalField.NetModifiers]).toEqual([
+            ['matches-path', true, '/foo'],
+        ]);
+        expect(records[1][CanonicalField.NetModifiers]).toEqual([
+            ['matches-media', true, 'min-width: 1px'],
+        ]);
+        expect(records[2][CanonicalField.NetModifiers]).toEqual([
+            ['matches-path', true, String.raw`/foo\)/`],
+        ]);
+        expect(records[3][CanonicalField.NetModifiers]).toEqual([
+            ['matches-path', true, '/foo[)]/'],
+        ]);
+        expect(records[4][CanonicalField.NetModifiers]).toEqual([
+            ['matches-path', true, ' /foo bar '],
+        ]);
+    });
+
     it('reads modifier values after prefix commas without inserting into the value', () => {
         const [record] = agtreeAstAdapter.toCanonical([
             '[$domain=example.org,path=/foo]example.com##.advert',

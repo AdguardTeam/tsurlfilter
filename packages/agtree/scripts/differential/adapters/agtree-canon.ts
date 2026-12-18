@@ -474,12 +474,14 @@ export class AgTreeCanon {
         const assignmentOffset = afterName.indexOf('=');
         if (openParenOffset >= 0 && (assignmentOffset < 0 || openParenOffset < assignmentOffset)) {
             const openParen = nameEnd + openParenOffset;
-            if (typeof modifier.end !== 'number'
-                || modifier.end <= openParen + 1
-                || line[modifier.end - 1] !== ')') {
+            if (typeof modifier.end !== 'number' || modifier.end <= openParen + 1) {
                 return CanonicalSentinel.NotExposed;
             }
-            return line.slice(openParen + 1, modifier.end - 1);
+            const closeParen = AgTreeCanon.parenthesizedValueEnd(line, modifier.value, openParen, modifier.end);
+            if (closeParen < 0) {
+                return CanonicalSentinel.NotExposed;
+            }
+            return line.slice(openParen + 1, closeParen);
         }
         if (assignmentOffset < 0) {
             return CanonicalSentinel.NotExposed;
@@ -493,6 +495,62 @@ export class AgTreeCanon {
             return CanonicalSentinel.NotExposed;
         }
         return line.slice(start, end);
+    }
+
+    /**
+     * Finds the closing parenthesis of a parenthesized modifier value.
+     *
+     * Negated uBO modifiers end at the outer `:not(...)` wrapper, so the
+     * modifier's own value location is used to anchor the inner closing
+     * parenthesis. When value locations are unavailable, a balanced scan
+     * skips escaped characters, character classes, and nested parentheses.
+     *
+     * @param line Original input line.
+     * @param value Parsed modifier value, if located.
+     * @param openParen Offset of the modifier value's opening parenthesis.
+     * @param searchEnd End of the modifier source range.
+     *
+     * @returns Offset of the value's closing parenthesis, or -1.
+     */
+    private static parenthesizedValueEnd(
+        line: string,
+        value: AstValue | undefined,
+        openParen: number,
+        searchEnd: number,
+    ): number {
+        const valueEnd = value?.end;
+        if (typeof valueEnd === 'number' && valueEnd > openParen && valueEnd <= searchEnd) {
+            let closeParen = valueEnd;
+            while (closeParen < searchEnd && /\s/u.test(line[closeParen])) {
+                closeParen += 1;
+            }
+            if (line[closeParen] === ')') {
+                return closeParen;
+            }
+        }
+
+        let depth = 0;
+        let inClass = false;
+        for (let index = openParen + 1; index < searchEnd; index += 1) {
+            const character = line[index];
+            if (character === '\\') {
+                index += 1;
+            } else if (inClass) {
+                if (character === ']') {
+                    inClass = false;
+                }
+            } else if (character === '[') {
+                inClass = true;
+            } else if (character === '(') {
+                depth += 1;
+            } else if (character === ')') {
+                if (depth === 0) {
+                    return index;
+                }
+                depth -= 1;
+            }
+        }
+        return -1;
     }
 
     /**
