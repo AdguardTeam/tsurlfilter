@@ -16,6 +16,7 @@ import { DocumentLifecycle } from '../../../../src/lib/common/interfaces';
 import { ContentType } from '../../../../src/lib/common/request-type';
 import {
     canvasInjection,
+    cosmeticFrameProcessor,
     engineApi,
     removeHeadersService,
     removeParamInjectionService,
@@ -28,6 +29,7 @@ import {
     RequestContextState,
     requestContextStorage,
 } from '../../../../src/lib/mv2/background/request/request-context-storage';
+import { FrameMV2 } from '../../../../src/lib/mv2/background/tabs/frame';
 import { browserDetectorMV2 } from '../../../../src/lib/mv2/background/utils/browser-detector';
 import { WebRequestApi } from '../../../../src/lib/mv2/background/web-request-api';
 import { createNetworkRule } from '../../../helpers/rule-creator';
@@ -369,6 +371,148 @@ describe('web request api', () => {
 
             expect(tabsApi.getTabContext).not.toHaveBeenCalled();
             expect(engineApi.matchRequest).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('onCompleted', () => {
+        it('injects cosmetics in Firefox only for subdocument requests', () => {
+            const isFirefoxSpy = vi.spyOn(browserDetectorMV2, 'isFirefox').mockReturnValue(true);
+            const injectCosmeticSpy = vi.spyOn(CosmeticApi, 'injectCosmetic').mockImplementation(() => {});
+
+            const details = {
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                url: 'https://example.org/image.png',
+            };
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onCompleted({
+                context: {
+                    requestType: RequestType.Image,
+                    tabId: 1,
+                    frameId: MAIN_FRAME_ID,
+                    requestUrl: details.url,
+                    timestamp: Date.now(),
+                    contentType: 'image',
+                    requestId: 'image-request',
+                } as unknown as RequestContext,
+                details: details as unknown as WebRequest.OnCompletedDetailsType,
+            });
+
+            expect(injectCosmeticSpy).not.toHaveBeenCalled();
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onCompleted({
+                context: {
+                    requestType: RequestType.SubDocument,
+                    tabId: 1,
+                    frameId: 2,
+                    requestUrl: 'https://example.org/frame.html',
+                    timestamp: Date.now(),
+                    contentType: 'sub_frame',
+                    requestId: 'subdocument-request',
+                } as unknown as RequestContext,
+                details: {
+                    tabId: 1,
+                    frameId: 2,
+                    url: 'https://example.org/frame.html',
+                } as unknown as WebRequest.OnCompletedDetailsType,
+            });
+
+            expect(injectCosmeticSpy).toHaveBeenCalledOnce();
+
+            injectCosmeticSpy.mockRestore();
+            isFirefoxSpy.mockRestore();
+        });
+
+        it('does not inject cosmetics for subdocument requests outside Firefox', () => {
+            const isFirefoxSpy = vi.spyOn(browserDetectorMV2, 'isFirefox').mockReturnValue(false);
+            const injectCosmeticSpy = vi.spyOn(CosmeticApi, 'injectCosmetic').mockImplementation(() => {});
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onCompleted({
+                context: {
+                    requestType: RequestType.SubDocument,
+                    tabId: 1,
+                    frameId: 2,
+                    requestUrl: 'https://example.org/frame.html',
+                    timestamp: Date.now(),
+                    contentType: 'sub_frame',
+                    requestId: 'subdocument-request',
+                } as unknown as RequestContext,
+                details: {
+                    tabId: 1,
+                    frameId: 2,
+                    url: 'https://example.org/frame.html',
+                } as unknown as WebRequest.OnCompletedDetailsType,
+            });
+
+            expect(injectCosmeticSpy).not.toHaveBeenCalled();
+
+            injectCosmeticSpy.mockRestore();
+            isFirefoxSpy.mockRestore();
+        });
+    });
+
+    describe('onBeforeRequest', () => {
+        it('resets injection flags when precalculation is skipped for a reused frame', () => {
+            vi.mocked(cosmeticFrameProcessor.shouldSkipRecalculation).mockReturnValueOnce(true);
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onBeforeRequest({
+                context: {
+                    requestType: RequestType.SubDocument,
+                    tabId: 1,
+                    frameId: 2,
+                    requestUrl: 'https://example.org/frame.html',
+                    referrerUrl: 'https://example.org/',
+                    eventId: 1,
+                    requestId: 'request-1',
+                    contentType: 'sub_frame',
+                    timestamp: 1050,
+                    thirdParty: false,
+                    method: 'GET',
+                    requestFrameId: MAIN_FRAME_ID,
+                } as unknown as RequestContext,
+                details: {
+                    parentFrameId: MAIN_FRAME_ID,
+                } as unknown as WebRequest.OnBeforeRequestDetailsType,
+            });
+
+            expect(cosmeticFrameProcessor.shouldSkipRecalculation)
+                .toHaveBeenCalledWith(1, 2, 'https://example.org/frame.html', 1050);
+            expect(cosmeticFrameProcessor.resetInjectionFlagsIfDocumentChanged)
+                .toHaveBeenCalledWith(1, 2, undefined);
+        });
+    });
+
+    describe('onBeforeNavigate', () => {
+        it('resets injection flags when recalculation is skipped for a reused frame', () => {
+            const timeStamp = 1000;
+            const frame = new FrameMV2({
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                parentFrameId: -1,
+                url: 'https://example.org/',
+                timeStamp,
+            });
+
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(frame);
+            vi.mocked(cosmeticFrameProcessor.shouldSkipRecalculation).mockReturnValueOnce(true);
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onBeforeNavigate({
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                parentFrameId: -1,
+                url: 'https://example.org/',
+                timeStamp: timeStamp + 50,
+            });
+
+            expect(cosmeticFrameProcessor.shouldSkipRecalculation)
+                .toHaveBeenCalledWith(1, MAIN_FRAME_ID, 'https://example.org/', timeStamp + 50);
+            expect(cosmeticFrameProcessor.resetInjectionFlagsIfDocumentChanged)
+                .toHaveBeenCalledWith(1, MAIN_FRAME_ID, undefined);
         });
     });
 

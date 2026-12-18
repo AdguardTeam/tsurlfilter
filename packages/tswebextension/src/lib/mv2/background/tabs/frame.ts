@@ -186,4 +186,14 @@ export class FrameMV2 extends FrameCommon {
      * displayed.
      */
     public extCssInjectionChain?: ExtCssInjectionChain;
+
+    /**
+     * Whether CSS rules were already requested to be injected for this frame document.
+     */
+    public isCssInjected = false;
+
+    /**
+     * Whether JS rules were already requested to be injected for this frame document.
+     */
+    public isJsInjected = false;
 }

@@ -13,6 +13,7 @@ import { documentApi } from '../../../../src/lib/mv2/background/api';
 import { appContext } from '../../../../src/lib/mv2/background/app-context';
 import { CosmeticApi } from '../../../../src/lib/mv2/background/cosmetic-api';
 import { CosmeticFrameProcessor } from '../../../../src/lib/mv2/background/cosmetic-frame-processor';
+import { FrameMV2 } from '../../../../src/lib/mv2/background/tabs/frame';
 
 vi.mock('../../../../src/lib/mv2/background/api', () => ({
     documentApi: {
@@ -360,6 +361,52 @@ describe('CosmeticFrameProcessor', () => {
             // The prefetch early-return only applies to main frames,
             // so sub-frames should be processed regardless of the flag.
             expect(mockEngineApi.matchRequest).toHaveBeenCalled();
+        });
+    });
+
+    describe('resetInjectionFlagsIfDocumentChanged', () => {
+        const createFrame = (documentId?: string): FrameMV2 => {
+            const frame = new FrameMV2({
+                url: 'https://example.com/',
+                tabId: 1,
+                frameId: 1,
+                parentFrameId: MAIN_FRAME_ID,
+                timeStamp: 1000,
+                documentId,
+            });
+            frame.isCssInjected = true;
+            frame.isJsInjected = true;
+            return frame;
+        };
+
+        it('should reset injection flags when the document id has changed', () => {
+            const frame = createFrame('document-1');
+            mockTabsApi.getFrameContext.mockReturnValue(frame);
+
+            cosmeticFrameProcessor.resetInjectionFlagsIfDocumentChanged(1, 1, 'document-2');
+
+            expect(frame.isCssInjected).toBe(false);
+            expect(frame.isJsInjected).toBe(false);
+        });
+
+        it('should reset injection flags when document ids are unavailable', () => {
+            const frame = createFrame();
+            mockTabsApi.getFrameContext.mockReturnValue(frame);
+
+            cosmeticFrameProcessor.resetInjectionFlagsIfDocumentChanged(1, 1);
+
+            expect(frame.isCssInjected).toBe(false);
+            expect(frame.isJsInjected).toBe(false);
+        });
+
+        it('should keep injection flags when the document id matches', () => {
+            const frame = createFrame('document-1');
+            mockTabsApi.getFrameContext.mockReturnValue(frame);
+
+            cosmeticFrameProcessor.resetInjectionFlagsIfDocumentChanged(1, 1, 'document-1');
+
+            expect(frame.isCssInjected).toBe(true);
+            expect(frame.isJsInjected).toBe(true);
         });
     });
 });
