@@ -1,0 +1,17 @@
+common:
+  description: Prune properties from an object on write access. Properties can only be removed.
+
+ubo_any:
+  name: edit-object-on-setter.js
+  aliases:
+    - edit-object-on-setter
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/js/resources/json-edit.js#L633
+  parameters:
+    - name: propChain
+      required: false
+      description: Property chain of the property to trap.
+      default: ''
+    - name: jsonq
+      required: false
+      description: A uBO-flavored JSONPath query.
+      default: ''

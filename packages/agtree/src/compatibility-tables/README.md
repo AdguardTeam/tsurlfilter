@@ -247,6 +247,9 @@ All tables extend `CompatibilityTableBase` and provide the same core methods:
 
 <!-- markdownlint-enable MD013 -->
 
+All tables also implement `validate(data, ctx, ...args)` with table-specific signatures; see Additional methods
+below.
+
 **Name lookups.** `supports`, `get`, `query` and `queryAll` match the name against the entry of the
 platform being asked: a name or alias that only another product declares is not found. For example,
 `rewrite` is an Adblock Plus modifier, so `modifiersCompatibilityTable.supports('rewrite', Platform.AdgExtChrome)`
@@ -259,16 +262,27 @@ them throws in strict mode and never affects later queries.
 
 **Additional methods:**
 
-- **`modifiersCompatibilityTable`:** No additional methods
+`ValidationContext` and `ValidationIssue` are exported from `@adguard/agtree` for the validation methods below.
+
+- **`modifiersCompatibilityTable`:** `validate(modifier, ctx, platform, isExceptionRule?, ruleModifierNames?)` -
+  Validate a modifier node or string. The method requires `platform`, collects issues in a `ValidationContext`, and
+  optionally checks exception-rule and modifier-conflict rules.
 - **`redirectsCompatibilityTable`:** `getResourceTypeModifiers(redirect, platform)` - Get supported resource type
-  modifiers
-- **`scriptletsCompatibilityTable`:** No additional methods
+  modifiers. `validate(name, ctx, platform)` - Validate a redirect name string. The method requires `platform` and
+  collects issues in a `ValidationContext`.
+- **`scriptletsCompatibilityTable`:** `validate(data, ctx, platform?)` - Validate a scriptlet body string or a
+  `ScriptletInjectionRuleBody` node and collect issues in a `ValidationContext`. For string input, an omitted platform
+  or `Platform.Any` uses the platform inferred from the scriptlet syntax when the syntax is recognized. For node
+  input, `Platform.Any` and an omitted platform validate every supported product variant in an isolated context and
+  accept the call when at least one variant is valid; issues are reported only when no variant is valid. Validation
+  covers parameter counts, required parameters, variadic parameters, parameter patterns, and uBlock Origin key-value
+  tokens. For uBlock Origin, a scriptlet name without the `.js` suffix resolves to the suffixed uBO entry.
 
 ### Usage Examples
 
-The following examples demonstrate the compatibility tables API using `modifiersCompatibilityTable`. The same methods
-work identically for `redirectsCompatibilityTable` and `scriptletsCompatibilityTable` - just replace the table instance
-and feature names.
+The following examples demonstrate the compatibility tables API using `modifiersCompatibilityTable`. The core query
+methods work identically for `redirectsCompatibilityTable` and `scriptletsCompatibilityTable` - just replace the table
+instance and feature names. Validation methods have table-specific signatures; see Additional methods.
 
 #### Check if a feature exists
 

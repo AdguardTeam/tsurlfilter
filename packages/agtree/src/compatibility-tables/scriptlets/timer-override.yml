@@ -1,0 +1,25 @@
+abp_any:
+  name: timer-override
+  version_added: 4.36.2
+  description: Overrides setTimeout and/or setInterval to change their delay duration or replace their callback with a no-op.
+  docs: https://help.adblockplus.org/hc/en-us/articles/1500002338501-Snippet-filters-tutorial
+  parameters:
+    - name: timerValue
+      required: true
+      description: New timer delay duration in milliseconds.
+    - name: needle
+      required: false
+      description: Override only happens if this text or regex is found in the callback function or the original delay value.
+      default: ''
+    - name: callbackFunc
+      required: false
+      description: If set to `noop`, replaces the callback with an empty function.
+      default: ''
+    - name: mode
+      required: false
+      description: Which timer API to override. Accepts `timeout`, `interval`, or `both`.
+      default: both
+    - name: stackNeedle
+      required: false
+      description: Space-separated list of strings or regexes that must be present in the call stack for the override to occur.
+      default: ''

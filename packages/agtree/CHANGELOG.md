@@ -67,6 +67,17 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `AttributeSelectorWithValue` has an optional `quoteType: QuoteType`.
   Parsing records `QuoteType.Single` for a single-quoted value; generation
   uses the recorded quote style and falls back to double quotes.
+- Scriptlet compatibility data now covers the current AdGuard Scriptlets,
+  uBlock Origin and AdBlock Plus registries, including trusted variants,
+  JSON-edit and JSONL-edit request and response scriptlets, navigation and
+  clipboard protections, Eyeo monitoring snippets, and AdGuard redirect
+  resources exposed as scriptlets.
+- `ScriptletsCompatibilityTable.validate()` validates scriptlet names,
+  required parameters, variadic arguments, uBO key-value tokens and
+  parameter patterns. uBlock Origin scriptlet names without the `.js`
+  suffix resolve to the suffixed entries.
+- `ValidationContext` and `ValidationIssue` are exported from the package
+  for compatibility table validators.
 
 ### Changed
 
@@ -153,6 +164,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `:min-text-length()` collapse to the largest one. Constraints with mixed
   case sensitivity or capturing groups are rejected; tolerant whole-list
   conversion keeps the original rule and records the degradation.
+- Scriptlet compatibility data uses current upstream canonical names and
+  `.js`-free uBlock Origin aliases. uBlock Origin token metadata includes the
+  actual key-value arguments for `json-prune`, `json-edit`, `prevent-fetch`,
+  `set-constant`, `set-attr`, node-text and other scriptlets.
+- Scriptlet entries keep nested metadata in camelCase, so parameters,
+  variadic arguments and uBO tokens expose the documented fields.
 
 ### Deprecated
 
@@ -178,6 +195,15 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - HTML filtering conversion rejects element-hiding-only Extended CSS
   pseudo-classes, such as `:matches-css()`, with an error that names the
   pseudo-class.
+- Scriptlet compatibility lookups resolve product-specific aliases to the
+  correct product row, including `json-edit` aliases shared by AdGuard and
+  uBlock Origin, without dropping entries.
+- Cookie reload scriptlets no longer collide with their base cookie entries
+  in the uBlock Origin compatibility data.
+- Scriptlet descriptions and `debug` metadata are no longer dropped when
+  loading compatibility data.
+- `trusted-set-session-storage-item` is marked as a trusted scriptlet in the
+  compatibility data for AdGuard and uBlock Origin.
 - `findLast()` accepts an ordinary boolean predicate again, like `find()` and
   `findAll()`, while retaining type-guard narrowing.
 - A pathologically nested preprocessor expression (e.g. `!#if` with 5,000

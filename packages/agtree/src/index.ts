@@ -249,10 +249,12 @@ export {
     Platform,
     PlatformExpressionEvaluator,
     ProductCode,
+    ValidationContext,
     modifiersCompatibilityTable,
     redirectsCompatibilityTable,
     scriptletsCompatibilityTable,
 } from './compatibility-tables';
+export type { ValidationIssue } from './compatibility-tables';
 
 // Backwards-compatible platform bitmask enums (consumed by @adguard/scriptlets
 // v2.x). Deprecated in favour of the Platform class above.

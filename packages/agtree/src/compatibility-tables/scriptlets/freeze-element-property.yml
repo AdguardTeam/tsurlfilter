@@ -1,0 +1,21 @@
+common:
+  description: Conditionally prevents assignment to an element property.
+
+ubo_any:
+  name: freeze-element-property.js
+  aliases:
+    - freeze-element-property
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library
+  parameters:
+    - name: property
+      required: false
+      description: Name of the property to freeze.
+      default: ''
+    - name: selector
+      required: false
+      description: Optional element selector the element must match.
+      default: ''
+    - name: pattern
+      required: false
+      description: Optional pattern matched against the stringified assigned value.
+      default: ''

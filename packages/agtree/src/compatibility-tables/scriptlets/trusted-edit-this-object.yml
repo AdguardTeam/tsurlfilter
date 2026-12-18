@@ -1,0 +1,22 @@
+common:
+  description: Edit properties of an object through one of the object's own methods. Properties can be assigned new values.
+  is_trusted: true
+
+ubo_any:
+  name: trusted-edit-this-object.js
+  aliases:
+    - trusted-edit-this-object
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/js/resources/json-edit.js#L456
+  parameters:
+    - name: propChain
+      required: false
+      description: Property chain of the method to trap.
+      default: ''
+    - name: jsonq
+      required: false
+      description: A uBO-flavored JSONPath query.
+      default: ''
+    - name: order
+      required: false
+      description: If set to `after`, edits `this` after the trapped method runs. By default edits before the call.
+      default: ''

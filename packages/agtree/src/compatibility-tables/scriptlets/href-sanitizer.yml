@@ -33,6 +33,8 @@ ubo_any:
   version_added: 1.47.5b4
   aliases:
     - href-sanitizer
+    - urlskip
+    - urlskip.js
   description: Set the `href` attribute to a value found in the DOM at, or below the targeted `a` element, and optionally with transformation steps.
   docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#href-sanitizerjs-
   parameters:

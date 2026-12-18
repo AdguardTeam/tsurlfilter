@@ -1,0 +1,24 @@
+common:
+  description: Prevents fetch calls if all given parameters match. The trusted version allows arbitrary response bodies.
+  is_trusted: true
+
+ubo_any:
+  name: trusted-prevent-fetch.js
+  aliases:
+    - trusted-prevent-fetch
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#trusted-prevent-fetchjs-
+  parameters:
+    - name: propsToMatch
+      required: false
+      description: String of space-separated properties to match the URL or colon-separated pairs `name:value` to match the value of the option passed to fetch call.
+    - name: responseBody
+      required: false
+      description: String for defining response body value.
+    - name: responseType
+      required: false
+      description: String for defining response type, original response type is used if not specified.
+  ubo_tokens:
+    - name: throttle
+      description: Number of milliseconds to wait before resolving the dummy response. Useful to simulate slow network responses.
+      value_format: ^\d+$
+      value_type: integer

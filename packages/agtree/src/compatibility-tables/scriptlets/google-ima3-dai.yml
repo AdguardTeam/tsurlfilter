@@ -1,0 +1,5 @@
+adg_os_any|adg_ext_any|adg_safari_any:
+  name: google-ima3-dai
+  version_added: 2.4.2
+  description: Mocks the IMA DAI SDK of Google.
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#google-ima3-dai

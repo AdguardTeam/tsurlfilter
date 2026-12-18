@@ -5,6 +5,7 @@ import * as path from 'node:path';
 
 import type { ScriptletDataSchema } from '../../src/compatibility-tables/schemas';
 import { scriptletsCompatibilityTableData } from '../../src/compatibility-tables/scriptlets-compatibility-table-data';
+import type { HybridCompatibilityTableRow } from '../../src/compatibility-tables/types';
 
 const RESULTS_DIR = path.join(path.dirname(new URL(import.meta.url).pathname), 'results');
 const SCRIPTLETS_DIR = path.join(RESULTS_DIR, 'scriptlets');
@@ -22,26 +23,68 @@ interface ExtractedScriptlet {
 }
 
 /**
- * Gets a scriptlet from the compatibility table by name or alias.
+ * Checks whether a platform string belongs to a product.
+ *
+ * @param platform Platform string from the compatibility table.
+ * @param product Product code (`adg`, `ubo`, or `abp`).
+ *
+ * @returns True when the platform belongs to the product.
+ */
+function isPlatformOfProduct(platform: string, product: string): boolean {
+    return platform.startsWith(`${product}_`);
+}
+
+/**
+ * Finds the entry of a row that declares the name for a product.
+ *
+ * @param row Compatibility table row.
+ * @param name Scriptlet name to search for.
+ * @param product Product code (`adg`, `ubo`, or `abp`).
+ *
+ * @returns Matching entry or null.
+ */
+function getRowEntryForProduct(
+    row: HybridCompatibilityTableRow<ScriptletDataSchema>,
+    name: string,
+    product: string,
+): ScriptletDataSchema | null {
+    for (const [platform, entry] of row.flatMap.entries()) {
+        if (!isPlatformOfProduct(platform, product)) {
+            continue;
+        }
+        if (entry.name === name || entry.aliases?.includes(name)) {
+            return entry;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Gets a scriptlet from the compatibility table by name or alias for a product.
  *
  * @param name Scriptlet name to search for.
+ * @param product Product code (`adg`, `ubo`, or `abp`).
  *
  * @returns Scriptlet data or null if not found.
  */
-function getScriptletFromTable(name: string): ScriptletDataSchema | null {
+function getScriptletFromTable(name: string, product: string): ScriptletDataSchema | null {
     // Check if name exists as a key in rows Map
-    if (scriptletsCompatibilityTableData.rows.has(name)) {
-        const row = scriptletsCompatibilityTableData.rows.get(name)!;
-        // Get first entry from the shared array
-        if (row.shared.length > 0) {
-            return row.shared[0];
+    const rows = scriptletsCompatibilityTableData.rows.get(name);
+    if (rows) {
+        for (const row of rows) {
+            const entry = getRowEntryForProduct(row, name, product);
+            if (entry) {
+                return entry;
+            }
         }
     }
 
     // Otherwise, search through all rows for aliases
-    for (const [key, row] of scriptletsCompatibilityTableData.rows.entries()) {
-        for (const entry of row.shared) {
-            if (key === name || entry.aliases?.includes(name)) {
+    for (const namedRows of scriptletsCompatibilityTableData.rows.values()) {
+        for (const row of namedRows) {
+            const entry = getRowEntryForProduct(row, name, product);
+            if (entry) {
                 return entry;
             }
         }
@@ -113,6 +156,7 @@ async function validateScriptlets(): Promise<void> {
     // First pass: check extracted JSON files against table
     for (const file of files) {
         const category = getCategoryName(file);
+        const product = file.replace('.json', '');
         console.log(`=== Checking ${category} (${file}) ===`);
 
         const filePath = path.join(SCRIPTLETS_DIR, file);
@@ -144,7 +188,7 @@ async function validateScriptlets(): Promise<void> {
 
             // Check all names and aliases
             for (const name of allNames) {
-                const entry = getScriptletFromTable(name);
+                const entry = getScriptletFromTable(name, product);
                 if (!entry) {
                     notFoundNames.push(name);
                 } else {

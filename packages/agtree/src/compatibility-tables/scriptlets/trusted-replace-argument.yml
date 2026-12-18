@@ -57,3 +57,25 @@ ubo_any:
       description: Wraps the replacement value. `function` returns `() => value`, `callback` returns `() => () => value`, `resolved` returns `Promise.resolve(value)`, `rejected` returns `Promise.reject(value)`.
       value_format: ^(function|callback|resolved|rejected)$
       value_type: string
+
+abp_any:
+  name: replace-argument
+  version_added: 4.42.0
+  description: Wraps a native method and rewrites one of its call arguments before the method runs.
+  docs: https://help.adblockplus.org/hc/en-us/articles/1500002338501-Snippet-filters-tutorial
+  parameters:
+    - name: methodPath
+      required: true
+      description: Dotted path to the native method. Must resolve to a function.
+    - name: argPosition
+      required: true
+      description: 0-based index of the argument to rewrite.
+    - name: pattern
+      required: false
+      description: Regex or literal text matched against the stringified argument. An empty string selects whole-value mode.
+    - name: replacement
+      required: false
+      description: Replacement text in substitution mode, or a value token in whole-value mode.
+    - name: stackNeedle
+      required: false
+      description: Comma-separated list of strings or regexes that must be present in the call stack for the rule to apply.

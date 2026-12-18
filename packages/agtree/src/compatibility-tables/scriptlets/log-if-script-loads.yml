@@ -1,0 +1,17 @@
+abp_any:
+  name: log-if-script-loads
+  version_added: 4.27.0
+  description: Detects when a script whose src URL matches a given pattern is inserted into the DOM, then sends a telemetry event.
+  docs: https://help.adblockplus.org/hc/en-us/articles/1500002338501-Snippet-filters-tutorial
+  deprecated: true
+  deprecation_message: Use `log-if-element-loads` with tag `script` instead.
+  parameters:
+    - name: urlPattern
+      required: true
+      description: URL substring or regex matched against script src attributes.
+    - name: type
+      required: true
+      description: Detection type label.
+    - name: specifier
+      required: false
+      description: Optional override for the event specifier field. When omitted, the matched script src URL is used.

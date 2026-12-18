@@ -1,0 +1,20 @@
+abp_any:
+  name: replace-xhr-request
+  version_added: 4.36.2
+  description: Replaces the request body of XMLHttpRequest calls before they are sent if the body matches a given string or JSONPath query.
+  docs: https://help.adblockplus.org/hc/en-us/articles/1500002338501-Snippet-filters-tutorial
+  parameters:
+    - name: search
+      required: true
+      description: String or regex pattern to match in the request body, or a `jsonpath(...)` query.
+    - name: replacement
+      required: false
+      description: String to replace the matched pattern with. In JSONPath mode the value is parsed as JSON.
+      default: ''
+    - name: needle
+      required: false
+      description: Optional space-separated tokens that must all match before the replacement is applied.
+    - name: mode
+      required: false
+      description: JSONPath operation mode (`replace`, `append`, or `remove`). Defaults to `replace`.
+      default: replace

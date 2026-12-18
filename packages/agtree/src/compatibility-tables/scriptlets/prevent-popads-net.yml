@@ -8,3 +8,12 @@ adg_os_any|adg_ext_any:
     - ubo-popads.net.js
     - ubo-popads.net
   docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#prevent-popads-net
+
+ubo_any:
+  name: popads.js
+  aliases:
+    - popads
+    - popads.net
+    - popads.net.js
+    - prevent-popads-net
+    - prevent-popads-net.js

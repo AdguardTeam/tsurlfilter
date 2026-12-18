@@ -1,0 +1,27 @@
+common:
+  description: Prevents the clipboard from being overwritten.
+  is_trusted: true
+
+ubo_any:
+  name: prevent-clipboard-write.js
+  aliases:
+    - prevent-clipboard-write
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#prevent-clipboard-writejs-
+  parameters:
+    - name: matches
+      required: false
+      description: A pattern or regex matched against the text for the prevention to occur.
+  ubo_tokens:
+    - name: excludeMatches
+      description: A pattern or regex matched against the text for the prevention not to occur.
+      value_format: null
+      value_type: string
+    - name: domAlert
+      description: Warning text or HTML template used to alert the user when a clipboard write is prevented.
+      value_format: null
+      value_type: string
+    - name: selectable
+      description: When set to `0`, disables text selection in the alert dialog. Defaults to enabled.
+      value_format: ^\d+$
+      value_type: boolean
+      default: '1'

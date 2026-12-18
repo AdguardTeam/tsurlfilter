@@ -4,7 +4,7 @@ common:
 adg_os_any|adg_ext_any|adg_safari_any:
   name: trusted-click-element
   version_added: 1.7.3
-  descriptions: |-
+  description: |-
     Clicks selected elements in a strict sequence, ordered by selectors passed, and waiting for them to render in the DOM first.
     First matched element is clicked unless containsText is specified.
     If containsText is specified, then it searches for all given selectors and clicks the first element containing the specified text.
@@ -41,7 +41,7 @@ ubo_any:
     - name: selectors
       required: true
       description: A list of css selector(s). Multiple selectors must be quoted. Use >>> to select elements inside shadow root.
-    - name: Extramatch
+    - name: extraMatch
       required: false
       description: |-
         Conditions for the clicking to occur, cookies and localStorage are matched using the format name:key[=value] where the value is optional.
