@@ -85,4 +85,60 @@ describe('CosmeticApi injection', () => {
 
         expect(injectCssSpy).toHaveBeenCalledOnce();
     });
+
+    it('does not retry injection in a replaced frame context', async () => {
+        const injectCssSpy = vi.spyOn(CosmeticApi, 'injectCss')
+            .mockRejectedValue(new Error(`Invalid frame IDs: [${frameId}].`));
+        // @ts-ignore - sinon-chrome stub
+        browser.webNavigation.getAllFrames.resolves([
+            { frameId, url: 'https://example.org/' },
+        ]);
+
+        const oldFrame = frame;
+        const newFrame = new FrameMV2({
+            url: oldFrame.url,
+            tabId,
+            frameId,
+            parentFrameId: MAIN_FRAME_ID,
+            timeStamp: oldFrame.timeStamp + 50,
+            documentId: 'new-document-id',
+        });
+        newFrame.preparedCosmeticResult = oldFrame.preparedCosmeticResult;
+        vi.mocked(tabsApi.getFrameContext)
+            .mockReturnValueOnce(oldFrame)
+            .mockReturnValue(newFrame);
+
+        await CosmeticApi.applyCss(tabId, frameId);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(injectCssSpy).toHaveBeenCalledOnce();
+    });
+
+    it('retries injection while the frame context is unchanged', async () => {
+        const injectCssSpy = vi.spyOn(CosmeticApi, 'injectCss')
+            .mockRejectedValueOnce(new Error('Temporary injection error.'))
+            .mockResolvedValueOnce(undefined);
+        // @ts-ignore - sinon-chrome stub
+        browser.webNavigation.getAllFrames.resolves([
+            { frameId, url: 'https://example.org/' },
+        ]);
+
+        await CosmeticApi.applyCss(tabId, frameId);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(injectCssSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('retries injection when getAllFrames fails', async () => {
+        const injectCssSpy = vi.spyOn(CosmeticApi, 'injectCss')
+            .mockRejectedValueOnce(new Error('Temporary injection error.'))
+            .mockResolvedValueOnce(undefined);
+        // @ts-ignore - sinon-chrome stub
+        browser.webNavigation.getAllFrames.rejects(new Error('No tab with id'));
+
+        await CosmeticApi.applyCss(tabId, frameId);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(injectCssSpy).toHaveBeenCalledTimes(2);
+    });
 });

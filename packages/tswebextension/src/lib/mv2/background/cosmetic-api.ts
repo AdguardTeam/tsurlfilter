@@ -12,6 +12,7 @@ import { engineApi, tabsApi } from './api';
 import { appContext } from './app-context';
 import { buildScriptText, InjectionGuard } from './injection-helper';
 import { localScriptRulesService } from './services/local-script-rules-service';
+import { type FrameMV2 } from './tabs/frame';
 import { TabsApi } from './tabs/tabs-api';
 
 /**
@@ -300,7 +301,10 @@ export class CosmeticApi extends CosmeticApiCommon {
                 frameId,
                 tries,
                 'applyJs',
-                () => CosmeticApi.applyJs(tabId, frameId, tries + 1),
+                CosmeticApi.guardRetryWithFrameContext(
+                    frameContext,
+                    () => CosmeticApi.applyJs(tabId, frameId, tries + 1),
+                ),
             );
             if (!shouldRetry) {
                 frameContext.isJsInjected = false;
@@ -388,12 +392,35 @@ export class CosmeticApi extends CosmeticApiCommon {
                 frameId,
                 tries,
                 'applyCss',
-                () => CosmeticApi.applyCss(tabId, frameId, tries + 1),
+                CosmeticApi.guardRetryWithFrameContext(
+                    frameContext,
+                    () => CosmeticApi.applyCss(tabId, frameId, tries + 1),
+                ),
             );
             if (!shouldRetry) {
                 frameContext.isCssInjected = false;
             }
         }
+    }
+
+    /**
+     * Creates a retry callback that stops if the frame context was replaced.
+     *
+     * @param frameContext Frame context of the failed injection.
+     * @param retry Retry callback.
+     *
+     * @returns Guarded retry callback.
+     */
+    private static guardRetryWithFrameContext(
+        frameContext: FrameMV2,
+        retry: () => Promise<void>,
+    ): () => Promise<void> {
+        return () => {
+            if (tabsApi.getFrameContext(frameContext.tabId, frameContext.frameId) !== frameContext) {
+                return Promise.resolve();
+            }
+            return retry();
+        };
     }
 
     /**
@@ -444,10 +471,6 @@ export class CosmeticApi extends CosmeticApiCommon {
      * @returns True if the frame exists or its state cannot be checked.
      */
     private static async isFrameAlive(tabId: number, frameId: number): Promise<boolean> {
-        if (typeof browser.webNavigation?.getAllFrames !== 'function') {
-            return true;
-        }
-
         try {
             const frames = await browser.webNavigation.getAllFrames({ tabId });
             if (!Array.isArray(frames)) {
