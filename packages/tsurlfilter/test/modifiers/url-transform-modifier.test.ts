@@ -153,38 +153,39 @@ describe('UrlTransformModifier', () => {
     });
 
     describe('escaped comma', () => {
+        it('keeps the value as written', () => {
+            const value = String.raw`/\/id-\d{2\,4}\//\/a\,b\//`;
+
+            expect(new UrlTransformModifier(value, false).getValue()).toBe(value);
+        });
+
         it('inserts a comma written in the replacement', () => {
             const modifier = new UrlTransformModifier(String.raw`/\/old\//\/a\,b\//`, false);
 
-            expect(modifier.getValue()).toBe(String.raw`/\/old\//\/a\,b\//`);
             expect(modifier.applyToUrl('https://example.org/old/page')).toBe('https://example.org/a,b/page');
         });
 
         it('reads a comma inside a quantifier', () => {
             const modifier = new UrlTransformModifier(String.raw`/\/id-\d{2\,4}\//\/id\//`, false);
 
-            expect(modifier.getValue()).toBe(String.raw`/\/id-\d{2\,4}\//\/id\//`);
             expect(modifier.applyToUrl('https://example.org/id-123/page')).toBe('https://example.org/id/page');
         });
 
         it('matches a literal comma in the regexp', () => {
             const modifier = new UrlTransformModifier(String.raw`/\/a\,b\//\/c\//`, false);
 
-            expect(modifier.getValue()).toBe(String.raw`/\/a\,b\//\/c\//`);
             expect(modifier.applyToUrl('https://example.org/a,b/page')).toBe('https://example.org/c/page');
         });
 
         it('keeps group references, anchors and flags', () => {
-            const modifier = new UrlTransformModifier(String.raw`/^\/(\w+)\,(\w+)\$/\/\$2\,\$1/i`, false);
+            const modifier = new UrlTransformModifier(String.raw`/^\/list-(\w+)\,(\w+)\$/\/\$2\,\$1/i`, false);
 
-            expect(modifier.getValue()).toBe(String.raw`/^\/(\w+)\,(\w+)\$/\/\$2\,\$1/i`);
-            expect(modifier.applyToUrl('https://example.org/A,B')).toBe('https://example.org/B,A');
+            expect(modifier.applyToUrl('https://example.org/LIST-A,B')).toBe('https://example.org/B,A');
         });
 
         it('applies to every pipeline stage', () => {
             const modifier = new UrlTransformModifier(String.raw`/\/a\,b\//\/c\//|/\/c\//\/d\,e\//`, false);
 
-            expect(modifier.getValue()).toBe(String.raw`/\/a\,b\//\/c\//|/\/c\//\/d\,e\//`);
             expect(modifier.applyToUrl('https://example.org/a,b/page')).toBe('https://example.org/d,e/page');
         });
 
@@ -194,7 +195,6 @@ describe('UrlTransformModifier', () => {
                 false,
             );
 
-            expect(modifier.getValue()).toBe(String.raw`/^https:\/\/example\.org\/a\,b/https:\/\/example.com\/c\,d/`);
             expect(modifier.applyToUrl('https://example.org/a,b/page')).toBe('https://example.com/c,d/page');
         });
 

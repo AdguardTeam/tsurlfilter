@@ -1,3 +1,5 @@
+import { COMMA } from '@adguard/agtree/utils';
+
 import { splitByDelimiterWithEscapeCharacter } from './utils/string';
 
 /**
@@ -9,11 +11,6 @@ const B64_KEYWORD = 'b64';
  * Keyword for percent-decode transform.
  */
 const PCT_KEYWORD = 'pct';
-
-/**
- * Comma, the separator of modifiers in a rule.
- */
-const COMMA = ',';
 
 /**
  * Escaped comma as it is written in a modifier value.
@@ -32,6 +29,10 @@ const ESCAPE_PAIR_REGEXP = /\\[\s\S]/g;
  * The string is read as a sequence of escape pairs, and every other pair is
  * kept as written, so an escaped backslash followed by a comma (`\\,`) is
  * left unchanged.
+ *
+ * This function mirrors `unescapeCommas()` in `@adguard/tsurlfilter` and must
+ * stay in sync with it, so that Manifest V2 and Manifest V3 treat the same
+ * rule the same way.
  *
  * @param str Part of a modifier value.
  *

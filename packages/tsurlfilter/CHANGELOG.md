@@ -170,9 +170,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An escaped comma in a `$replace` or `$urltransform` value is now a literal
   comma in the regexp and in the replacement, e.g.
-  `||example.org^$replace=/Example \w{4\,6}/Example\, Domain/` reads the
-  `{4,6}` quantifier and inserts `Example, Domain` instead of
-  `Example\, Domain` [AdguardBrowserExtension#3019].
+  `||example.org^$replace=/Example Domain/Example\, Domain/` inserts
+  `Example, Domain` instead of `Example\, Domain`
+  [AdguardBrowserExtension#3019].
 
 ### Security
 

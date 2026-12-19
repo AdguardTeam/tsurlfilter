@@ -20,6 +20,10 @@ const ESCAPED_COMMA = `\\${COMMA}`;
  * kept as written, so an escaped backslash followed by a comma (`\\,`) is
  * left unchanged.
  *
+ * This function mirrors `unescapeCommas()` in `@adguard/dnr-converter` and must
+ * stay in sync with it, so that Manifest V2 and Manifest V3 treat the same
+ * rule the same way.
+ *
  * @param str Part of a modifier value.
  *
  * @returns The string with unescaped commas.
