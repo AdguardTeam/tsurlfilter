@@ -1339,12 +1339,12 @@ describe('$badfilter modifier', () => {
     describe('value-less $removeparam exception from another list is disabled', () => {
         const removeFirstParameter = '$removeparam=p1';
         const removeSecondParameter = '$removeparam=p2';
-        const genericException = '@@||example.com^$removeparam';
+        const valueLessException = '@@||example.com^$removeparam';
 
         /**
          * Matches a request with both parameters against a filter list with
-         * generic `$removeparam` rules and its own generic exception, and user
-         * rules that disable that exception and add the given one.
+         * generic `$removeparam` rules and its own value-less exception, and
+         * user rules that disable that exception and add the given one.
          *
          * @param parameterException Exception rule for the first parameter.
          *
@@ -1355,11 +1355,11 @@ describe('$badfilter modifier', () => {
                 filters: [
                     {
                         id: 1,
-                        content: [removeFirstParameter, removeSecondParameter, genericException].join('\n'),
+                        content: [removeFirstParameter, removeSecondParameter, valueLessException].join('\n'),
                     },
                     {
                         id: 2,
-                        content: [`${genericException},badfilter`, parameterException].join('\n'),
+                        content: [`${valueLessException},badfilter`, parameterException].join('\n'),
                     },
                 ],
             });
@@ -1376,23 +1376,27 @@ describe('$badfilter modifier', () => {
         };
 
         it('keeps an exception for one parameter', () => {
-            const appliedRules = getAppliedRemoveParamRules('@@||example.com^$removeparam=p1');
+            const parameterException = '@@||example.com^$removeparam=p1';
+
+            const appliedRules = getAppliedRemoveParamRules(parameterException);
 
             // The first parameter stays allowlisted, the second one is removed.
             expect(appliedRules).toHaveLength(2);
             expect(appliedRules).toEqual(expect.arrayContaining([
-                '@@||example.com^$removeparam=p1',
+                parameterException,
                 removeSecondParameter,
             ]));
         });
 
         it('keeps an exception for one parameter limited by $domain', () => {
-            const appliedRules = getAppliedRemoveParamRules('@@||example.com^$removeparam=p1,domain=example.com');
+            const parameterException = '@@||example.com^$removeparam=p1,domain=example.com';
+
+            const appliedRules = getAppliedRemoveParamRules(parameterException);
 
             // The first parameter stays allowlisted, the second one is removed.
             expect(appliedRules).toHaveLength(2);
             expect(appliedRules).toEqual(expect.arrayContaining([
-                '@@||example.com^$removeparam=p1,domain=example.com',
+                parameterException,
                 removeSecondParameter,
             ]));
         });
