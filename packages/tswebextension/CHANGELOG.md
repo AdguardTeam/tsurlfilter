@@ -326,9 +326,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [AdguardBrowserExtension#2791].
 - Fixed `$cookie` rules dropping a cookie attribute, e.g. `Secure` or
   `HttpOnly`, whose name is followed by a space or a tab.
-- In MV2, a cookie that a `$cookie` rule cannot rewrite in the `Set-Cookie`
-  header, e.g. a cookie with a non-Latin value, no longer discards the other
-  header changes of the response.
+- Fixed the loss of the other response header changes in MV2 when a `$cookie`
+  rule cannot rewrite a cookie in the `Set-Cookie` header, e.g. a cookie with
+  a non-Latin value.
 
 ### Security
 
