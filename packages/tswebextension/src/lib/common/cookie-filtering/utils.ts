@@ -55,9 +55,10 @@ export class CookieUtils {
     static FIELD_CONTENT_REGEX = /^[\u0009\u0020-\u007e\u0080-\u00ff]+$/;
 
     /**
-     * RegExp to match spaces and tabs at the start and at the end of a string.
+     * Characters that are trimmed around a name or a value of a cookie
+     * attribute: a space and a tab.
      */
-    private static SURROUNDING_SPACES_AND_TABS_REGEX = /^[ \t]+|[ \t]+$/g;
+    private static SPACE_AND_TAB = ' \t';
 
     /**
      * Parses set-cookie header from http response header.
@@ -199,15 +200,26 @@ export class CookieUtils {
 
     /**
      * Removes spaces and tabs around a name or a value of a cookie attribute.
-     * Browsers ignore only these two characters there, so any other whitespace
-     * stays a part of the string.
+     * Browsers trim only these two characters there. The string comes from
+     * a server, so it is scanned from both ends in linear time.
      *
      * @param value Raw name or value of a cookie attribute.
      *
      * @returns String without surrounding spaces and tabs.
      */
     private static trimSpacesAndTabs(value: string): string {
-        return value.replace(CookieUtils.SURROUNDING_SPACES_AND_TABS_REGEX, '');
+        let start = 0;
+        let end = value.length;
+
+        while (start < end && CookieUtils.SPACE_AND_TAB.includes(value[start])) {
+            start += 1;
+        }
+
+        while (end > start && CookieUtils.SPACE_AND_TAB.includes(value[end - 1])) {
+            end -= 1;
+        }
+
+        return value.slice(start, end);
     }
 
     /**
