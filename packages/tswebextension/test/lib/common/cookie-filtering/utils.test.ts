@@ -8,7 +8,8 @@ import {
 
 import { ParsedCookie } from '../../../../src/lib/common/cookie-filtering/parsed-cookie';
 import { CookieUtils, splitMultilineCookies } from '../../../../src/lib/common/cookie-filtering/utils';
-import { getResponseHeaders } from '../../mv2/background/fixtures/response-headers';
+
+import { getResponseHeaders } from './fixtures/response-headers';
 
 const TEST_URL = 'https://test.com/url';
 
@@ -329,6 +330,13 @@ describe('Cookie utils - SameSite attribute', () => {
         });
     });
 
+    it('ignores several spaces and tabs on both sides of the value', () => {
+        expect(roundTrip('name=value; Path=/; SameSite= \t Lax \t ; Secure')).toStrictEqual({
+            sameSite: 'Lax',
+            serialized: 'name=value; Path=/; Secure; SameSite=Lax',
+        });
+    });
+
     it('treats a value with a leading non-breaking space as a missing attribute', () => {
         expect(roundTrip('name=value; Path=/; SameSite=\u00a0None; Secure')).toStrictEqual({
             sameSite: undefined,
@@ -336,8 +344,8 @@ describe('Cookie utils - SameSite attribute', () => {
         });
     });
 
-    it('treats a value with a trailing carriage return as a missing attribute', () => {
-        expect(roundTrip('name=value; Path=/; SameSite=None\r; Secure')).toStrictEqual({
+    it('treats a value with a trailing non-breaking space as a missing attribute', () => {
+        expect(roundTrip('name=value; Path=/; SameSite=None\u00a0; Secure')).toStrictEqual({
             sameSite: undefined,
             serialized: 'name=value; Path=/; Secure',
         });
