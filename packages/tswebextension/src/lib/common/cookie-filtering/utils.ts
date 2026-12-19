@@ -55,6 +55,11 @@ export class CookieUtils {
     static FIELD_CONTENT_REGEX = /^[\u0009\u0020-\u007e\u0080-\u00ff]+$/;
 
     /**
+     * RegExp to match spaces and tabs at the start and at the end of a string.
+     */
+    private static SURROUNDING_SPACES_AND_TABS_REGEX = /^[ \t]+|[ \t]+$/g;
+
+    /**
      * Parses set-cookie header from http response header.
      *
      * @param header HTTP response header.
@@ -170,10 +175,7 @@ export class CookieUtils {
 
         parts.forEach((part) => {
             const sides = part.split('=');
-            const key = sides
-                .shift()!
-                .trimStart()
-                .toLowerCase();
+            const key = CookieUtils.trimSpacesAndTabs(sides.shift()!).toLowerCase();
             const optionValue = sides.join('=');
             if (key === 'expires') {
                 cookie.expires = new Date(optionValue);
@@ -196,16 +198,29 @@ export class CookieUtils {
     }
 
     /**
+     * Removes spaces and tabs around a name or a value of a cookie attribute.
+     * Browsers ignore only these two characters there, so any other whitespace
+     * stays a part of the string.
+     *
+     * @param value Raw name or value of a cookie attribute.
+     *
+     * @returns String without surrounding spaces and tabs.
+     */
+    private static trimSpacesAndTabs(value: string): string {
+        return value.replace(CookieUtils.SURROUNDING_SPACES_AND_TABS_REGEX, '');
+    }
+
+    /**
      * Reads the `SameSite` attribute value the way browsers do: ignores
-     * surrounding whitespace and letter case.
+     * surrounding spaces and tabs and letter case.
      *
      * @param value Raw attribute value.
      *
-     * @returns Value without surrounding whitespace, or undefined for a value
-     * that browsers do not recognize and handle as a missing attribute.
+     * @returns Value without surrounding spaces and tabs, or undefined for
+     * a value that browsers do not recognize and handle as a missing attribute.
      */
     private static parseSameSite(value: string): string | undefined {
-        const sameSite = value.trim();
+        const sameSite = CookieUtils.trimSpacesAndTabs(value);
 
         return Object.values<string>(SameSite).includes(sameSite.toLowerCase()) ? sameSite : undefined;
     }
@@ -246,7 +261,7 @@ export class CookieUtils {
      *
      * @param cookie A cookie object.
      *
-     * @returns Set-Cookie string or null if it failed to serialize object.
+     * @returns Set-Cookie string.
      *
      * @throws `TypeError` if input data is invalid.
      */
@@ -325,7 +340,7 @@ export class CookieUtils {
      *
      * @param cookies Array with {@link ParsedCookie}.
      *
-     * @returns Cookie string or null if it failed to serialize object.
+     * @returns Cookie string.
      */
     static serializeCookieToRequestHeader(cookies: ParsedCookie[]): string {
         return cookies

@@ -304,7 +304,7 @@ describe('Cookie filtering', () => {
         });
     });
 
-    it('applies a modifying rule to a cookie with whitespace around its SameSite value', async () => {
+    it('applies a modifying rule to a cookie with a space after its SameSite value', async () => {
         const rules = [
             createNetworkRule('||example.org^$cookie=c_user;maxAge=15', 1),
         ];
@@ -322,6 +322,28 @@ describe('Cookie filtering', () => {
         expect(responseHeaders[1].value!.split('; ')).toStrictEqual(expect.arrayContaining([
             'c_user=new_value',
             'Max-Age=15',
+            'Secure',
+            'SameSite=None',
+        ]));
+    });
+
+    it('keeps the attributes followed by a space when a rule modifies the cookie', async () => {
+        const rules = [
+            createNetworkRule('||example.org^$cookie=c_user;maxAge=15', 1),
+        ];
+
+        const responseHeaders = createTestHeaders([{
+            name: 'Set-Cookie',
+            value: 'c_user=new_value ; Path=/ ; HttpOnly ; Secure ; SameSite=None',
+        }]);
+
+        const responseHeadersModified = await runCase(rules, createTestHeaders([]), responseHeaders);
+
+        expect(responseHeadersModified).toBe(true);
+        expect(responseHeaders).toHaveLength(2);
+        expect(responseHeaders[1].value!.split('; ')).toStrictEqual(expect.arrayContaining([
+            'Max-Age=15',
+            'HttpOnly',
             'Secure',
             'SameSite=None',
         ]));
