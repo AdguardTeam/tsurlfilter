@@ -52,9 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   basic pattern instead of an unsupported regexp (via
   `@adguard/dnr-converter`).
 
-- An escaped comma in a `$urltransform` value, e.g.
-  `$urltransform=/\/id-\d{2\,4}\//\/a\,b\//`, is now a literal comma in
-  `regexFilter` and `regexSubstitution` of the built rulesets
+- Fixed `$urltransform` rules with an escaped comma in the built rulesets: `\,`
+  is now a literal comma in `regexFilter` and `regexSubstitution`
   [AdguardBrowserExtension#3019] (via `@adguard/dnr-converter`).
 
 ### Security

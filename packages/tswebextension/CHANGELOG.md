@@ -321,12 +321,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed redundant subframe cosmetic injection on completed requests in
   Chromium MV2; subframe cosmetics are now injected by webNavigation events.
 
-- An escaped comma in a `$replace` or `$urltransform` value is now a literal
-  comma in the regexp and in the replacement, e.g.
+- Fixed `$replace` and `$urltransform` rules with an escaped comma: `\,` is now
+  a literal comma in the regexp and in the replacement, e.g.
   `||example.org^$replace=/Example Domain/Example\, Domain/` inserts
-  `Example, Domain` instead of `Example\, Domain`
-  [AdguardBrowserExtension#3019] (via [@adguard/tsurlfilter] in MV2 and
-  [@adguard/dnr-converter] in MV3).
+  `Example, Domain` [AdguardBrowserExtension#3019] (via [@adguard/tsurlfilter]
+  in MV2 and [@adguard/dnr-converter] in MV3).
 
 ### Security
 
