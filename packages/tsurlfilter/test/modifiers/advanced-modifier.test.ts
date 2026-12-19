@@ -242,6 +242,15 @@ describe('NetworkRule - replace rules with an escaped comma', () => {
         expect(modifier.getApplyFunc()(String.raw`a\,b a,b`)).toBe('X a,b');
     });
 
+    it('keeps an escaped backslash before an escaped comma in the replacement', () => {
+        const rule = createNetworkRule(String.raw`||example.org^$replace=/a/b\\\,c/`, 0);
+
+        const modifier = rule.getAdvancedModifier() as ReplaceModifier;
+
+        expect(modifier).toBeInstanceOf(ReplaceModifier);
+        expect(modifier.getApplyFunc()('a')).toBe(String.raw`b\\,c`);
+    });
+
     it('applies the rule when other modifiers follow the value', () => {
         const value = String.raw`/"enabled": true\,/"enabled": false\,/i`;
         const rule = createNetworkRule(`||example.org^$replace=${value},~third-party,xmlhttprequest`, 0);
@@ -258,6 +267,12 @@ describe('NetworkRule - replace rules with an escaped comma', () => {
         const modifier = new ReplaceModifier(String.raw`/a\\,b/X/`);
 
         expect(modifier.getApplyFunc()(String.raw`a\,b a,b`)).toBe('X a,b');
+    });
+
+    it('keeps a comma that follows an escaped backslash in the replacement of a value passed to the modifier', () => {
+        const modifier = new ReplaceModifier(String.raw`/a/b\\,c/`);
+
+        expect(modifier.getApplyFunc()('a')).toBe(String.raw`b\\,c`);
     });
 
     it('rejects a rule with an unescaped comma in the value', () => {

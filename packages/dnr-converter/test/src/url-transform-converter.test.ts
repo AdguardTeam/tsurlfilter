@@ -63,6 +63,11 @@ describe('parseUrlTransformParts', () => {
         const result = parseUrlTransformParts(String.raw`/a\\,b\\\,c/X/`);
         expect(result.pattern).toBe(String.raw`a\\,b\\,c`);
     });
+
+    it('keeps an escaped backslash before a comma in the replacement', () => {
+        const result = parseUrlTransformParts(String.raw`/X/a\\,b\\\,c/`);
+        expect(result.replacement).toBe(String.raw`a\\,b\\,c`);
+    });
 });
 
 describe('convertReplacementToDnr', () => {
@@ -402,6 +407,15 @@ describe('convertUrlTransformToDnr', () => {
         expect(results[0].regexSubstitution).toBe(String.raw`\1/c/\2`);
         expect(results[1].regexFilter).toBe('^(https?://[^/]+)/c/(.*)');
         expect(results[1].regexSubstitution).toBe(String.raw`\1/d,e/\2`);
+    });
+
+    it('keeps an escaped backslash before an escaped comma in the replacement', () => {
+        const results = convertUrlTransformToDnr(String.raw`/\/a\//\/b\\\,c\//`);
+        expect(results).toEqual([{
+            regexFilter: '^(https?://[^/]+)/a/(.*)',
+            regexSubstitution: String.raw`\1/b\\,c/\2`,
+            isUrlFilterCaseSensitive: undefined,
+        }]);
     });
 
     it('converts Case 6: path-only with unescaped trailing $ anchor (image)', () => {

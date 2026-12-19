@@ -209,6 +209,18 @@ describe('UrlTransformModifier', () => {
 
             expect(apply(String.raw`a\,b a,b`)).toBe('X a,b');
         });
+
+        it('keeps an escaped backslash before a comma in the replacement', () => {
+            const apply = new UrlTransformModifier(String.raw`/a/b\\,c/`, false).getApplyFunc();
+
+            expect(apply('a')).toBe(String.raw`b\\,c`);
+        });
+
+        it('keeps an escaped backslash before an escaped comma in the replacement', () => {
+            const apply = new UrlTransformModifier(String.raw`/a/b\\\,c/`, false).getApplyFunc();
+
+            expect(apply('a')).toBe(String.raw`b\\,c`);
+        });
     });
 
     describe('applyToUrl - invalid URL', () => {
