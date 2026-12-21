@@ -1,12 +1,16 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 adg_os_any|adg_ext_any:
   name: chartbeat
   aliases:
+    - ubo-chartbeat.js
     - chartbeat.js
   description: Mocks the Chartbeat analytics library.
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/src/redirects/chartbeat.ts
 
 ubo_any:
   name: chartbeat.js
   resource_types:
     - script
+  aliases:
+    - static.chartbeat.com/chartbeat.js
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#chartbeatjs-

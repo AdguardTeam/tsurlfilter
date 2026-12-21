@@ -1,14 +1,20 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Redirects to an empty VMAP 1.0 XML file.
 
 adg_os_any|adg_ext_any:
   name: noopvmap-1.0
+  version_added: 1.1.5
   aliases:
+    - noop-vmap1.xml
     - noop-vmap1.0.xml
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#noopvmap-1.0
 
 ubo_any:
-  name: noop-vmap1.0.xml
+  name: noop-vmap1.xml
   resource_types:
-    - media
+    - xmlhttprequest
+  aliases:
+    - noop-vmap1.0.xml
+    - noopvmap-1.0
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources

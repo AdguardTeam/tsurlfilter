@@ -1,5 +1,6 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 adg_os_any|adg_ext_any:
   name: gemius
+  version_added: 1.5.0
   description: Mocks Gemius Analytics.
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#gemius

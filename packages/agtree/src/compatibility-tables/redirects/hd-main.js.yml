@@ -1,5 +1,6 @@
-# TODO: add description and documentation reference
 ubo_any:
   name: hd-main.js
   resource_types:
     - script
+  description: Mocks the `window.L` and `window.J` APIs of the `hd-main.js` script.
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#hd-mainjs-

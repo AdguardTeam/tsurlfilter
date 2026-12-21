@@ -417,6 +417,10 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * and the data of the requested platform is returned. This is what
      * converters need to map a name of one product onto another.
      *
+     * When several features declare the same name for different products, the
+     * entry that declares the name on the requested platform wins. This allows
+     * one name to mean different features in different products.
+     *
      * @param name Feature name of any product.
      * @param platform Platform whose entry is wanted (can be wildcard).
      *

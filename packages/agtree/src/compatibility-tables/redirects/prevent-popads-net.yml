@@ -1,14 +1,21 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Aborts on property write (PopAds, popns), throws reference error with random id.
 
 adg_os_any|adg_ext_any:
   name: prevent-popads-net
+  version_added: 1.0.4
   aliases:
-    - popads.js
+    - popads.net.js
+    - ubo-popads.net.js
+    - ubo-popads.net
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#prevent-popads-net
 
 ubo_any:
   name: popads.js
   resource_types:
     - script
+  aliases:
+    - popads.net.js
+    - prevent-popads-net.js
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#popadsjs-

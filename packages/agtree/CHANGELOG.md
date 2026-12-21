@@ -78,9 +78,25 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   suffix resolve to the suffixed entries.
 - `ValidationContext` and `ValidationIssue` are exported from the package
   for compatibility table validators.
+- The redirect compatibility table now includes the `freewheel-admanager` and
+  `google-ima3-dai` AdGuard redirects, and the newer uBlock Origin redirects
+  such as `adthrive_abd.js`, `optimizely.js`, `piano-analytics.js`,
+  `sensors-analytics.js`, `noop-vast2.xml`, `noop-vast3.xml`,
+  `noop-vast4.xml`, and `noeval-silent.js`, together with their aliases and
+  resource types.
 
 ### Changed
 
+- The redirect compatibility table now matches the AdGuard Scriptlets,
+  uBlock Origin, and Adblock Plus redirect manifests: aliases, product
+  mappings, `docs`, `version_added`, and `resource_types` are corrected.
+  Redirects that are scriptlets, not redirect resources (`nowebrtc`,
+  `no-topics`, `no-protected-audience`), are removed from the redirects table,
+  and `nobab.js` removed in uBlock Origin 1.73.0 is marked as removed.
+- A name or alias can now resolve to different entries per platform: `get()`
+  and `translate()` return `noeval` for `silent-noeval.js` on AdGuard and
+  `noeval-silent.js` on uBlock Origin, and `queryAll()` returns all matching
+  entries.
 - **BREAKING:** bitwise `GenericPlatform`/`SpecificPlatform` platforms are
   replaced by the `Platform` class with `ProductCode`/`PlatformType`,
   `ModifierValidator.validate()` takes `Platform[]` instead of a bitwise

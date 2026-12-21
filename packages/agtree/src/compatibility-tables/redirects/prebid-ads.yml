@@ -1,14 +1,17 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Mocks prebid-ads.js script.
 
 adg_os_any|adg_ext_any:
   name: prebid-ads
+  version_added: 1.6.2
   aliases:
+    - ubo-prebid-ads.js
     - prebid-ads.js
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#prebid-ads
 
 ubo_any:
   name: prebid-ads.js
   resource_types:
     - script
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#prebid-adsjs-

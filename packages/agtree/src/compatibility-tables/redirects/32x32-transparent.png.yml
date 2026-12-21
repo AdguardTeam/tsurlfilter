@@ -4,6 +4,7 @@ common:
 
 adg_os_any|adg_ext_any:
   name: 32x32-transparent.png
+  version_added: 1.0.4
   aliases:
     - 32x32.png
     - 32x32-transparent-png
@@ -14,7 +15,10 @@ ubo_any:
   docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources
   resource_types:
     - image
+  aliases:
+    - 32x32-transparent.png
 
 abp_any:
   name: 32x32-transparent-png
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293#rewrite
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource
+  version_added: "3.5"

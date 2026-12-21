@@ -28,7 +28,7 @@ abp_ext_any:
     resource in order to deactivate it without causing an error. Indicate the internal resource
     by name and prefix `abp-resource:` in order to be recognized. For example
     `$rewrite=abp-resource:blank-js` sends an empty JavaScript.
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293#rewrite
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource
   assignable: true
   negatable: false
   value_format: redirect_resource

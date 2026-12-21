@@ -1,5 +1,8 @@
-# TODO: add description and documentation reference
 ubo_any:
   name: outbrain-widget.js
   resource_types:
     - script
+  aliases:
+    - widgets.outbrain.com/outbrain.js
+  description: Mocks the Outbrain widget API.
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#outbrain-widgetjs-

@@ -1,0 +1,8 @@
+ubo_any:
+  name: noeval-silent.js
+  description: Prevents page to use `eval` without logging attempts.
+  resource_types:
+    - script
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#noeval-silentjs-
+  aliases:
+    - silent-noeval.js

@@ -1520,13 +1520,13 @@ This table is generated from the compatibility data.
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#rewrite"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource"
           >rewrite</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#rewrite"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource"
           >rewrite</a
         >
       </td>

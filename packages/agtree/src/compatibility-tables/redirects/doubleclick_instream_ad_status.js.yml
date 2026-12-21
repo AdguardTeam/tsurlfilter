@@ -1,0 +1,8 @@
+ubo_any:
+  name: doubleclick_instream_ad_status.js
+  aliases:
+    - doubleclick.net/instream/ad_status.js
+  description: Mocks the DoubleClick instream ad status script by setting `window.google_ad_status` to `1`.
+  resource_types:
+    - script
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#doubleclick_instream_ad_statusjs-

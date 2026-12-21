@@ -78,10 +78,16 @@ describe('Name lookups are pinned to the platform entry', () => {
             expect(redirectsCompatibilityTable.supports('noopjs', Platform.AdgExtChrome)).toBe(true);
             expect(redirectsCompatibilityTable.supports('noop.js', Platform.AdgExtChrome)).toBe(true);
 
-            // uBO calls it `noop.js`, ABP calls it `blank-js`
+            // uBO calls it `noop.js` and declares `noopjs` and the ABP alias as its own aliases
             expect(redirectsCompatibilityTable.supports('noop.js', Platform.UboExtChrome)).toBe(true);
-            expect(redirectsCompatibilityTable.supports('noopjs', Platform.UboExtChrome)).toBe(false);
-            expect(redirectsCompatibilityTable.supports('blank-js', Platform.UboAny)).toBe(false);
+            expect(redirectsCompatibilityTable.supports('noopjs', Platform.UboExtChrome)).toBe(true);
+            expect(redirectsCompatibilityTable.supports('abp-resource:blank-js', Platform.UboExtChrome)).toBe(true);
+
+            // `chartbeat.js` is a uBO name, AdGuard calls it `chartbeat`
+            expect(redirectsCompatibilityTable.supports('chartbeat', Platform.UboExtChrome)).toBe(false);
+            expect(redirectsCompatibilityTable.supports('chartbeat.js', Platform.AdgExtChrome)).toBe(true);
+
+            // `blank-js` is the ABP name only
             expect(redirectsCompatibilityTable.supports('blank-js', Platform.AbpExtChrome)).toBe(true);
             expect(redirectsCompatibilityTable.supports('noop.js', Platform.AbpExtChrome)).toBe(false);
         });
@@ -139,6 +145,9 @@ describe('Name lookups are pinned to the platform entry', () => {
             expect(scriptletsCompatibilityTable.translate('abort-current-inline-script', Platform.UboAny)?.name)
                 .toBe('abort-current-script.js');
             expect(redirectsCompatibilityTable.translate('noopjs', Platform.UboAny)?.name).toBe('noop.js');
+            expect(redirectsCompatibilityTable.translate('silent-noeval.js', Platform.AdgAny)?.name).toBe('noeval');
+            expect(redirectsCompatibilityTable.translate('silent-noeval.js', Platform.UboAny)?.name)
+                .toBe('noeval-silent.js');
             expect(modifiersCompatibilityTable.translate('rewrite', Platform.AdgAny)?.name).toBe('redirect');
         });
 

@@ -1,4 +1,3 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Redirects resource and replaces supposed content by decoy frame with button for original content recovering.
@@ -6,9 +5,13 @@ common:
 
 adg_os_any|adg_ext_any:
   name: click2load.html
+  version_added: 1.5.0
   aliases:
-    - click2load.html
     - ubo-click2load.html
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#click2load.html
 
 ubo_any:
   name: click2load.html
+  resource_types:
+    - sub_frame
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources

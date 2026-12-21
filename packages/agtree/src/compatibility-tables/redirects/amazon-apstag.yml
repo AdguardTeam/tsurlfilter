@@ -4,6 +4,7 @@ common:
 
 adg_os_any|adg_ext_any:
   name: amazon-apstag
+  version_added: 1.2.3
   aliases:
     - ubo-amazon_apstag.js
     - amazon_apstag.js

@@ -1,0 +1,6 @@
+ubo_any:
+  name: nitropay_ads.js
+  description: Mocks the `nitroAds` API of NitroPay.
+  resource_types:
+    - script
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/web_accessible_resources/nitropay_ads.js

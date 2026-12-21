@@ -269,6 +269,50 @@ describe('NetworkRuleConverter', () => {
                 shouldConvert: false,
             },
 
+            // Should convert uBO aliases and canonical names added by the audit
+            {
+                actual: '||example.com/resource$xhr,redirect=noop-vmap1.xml',
+                expected: [
+                    '||example.com/resource$xmlhttprequest,redirect=noopvmap-1.0',
+                ],
+            },
+            {
+                actual: '||example.com/resource$xhr,redirect=noop-vast2.xml',
+                expected: [
+                    '||example.com/resource$xmlhttprequest,redirect=noopvast-2.0',
+                ],
+            },
+            {
+                actual: '||example.com/resource$script,redirect=google-ima-dai.js',
+                expected: [
+                    '||example.com/resource$script,redirect=google-ima3-dai',
+                ],
+            },
+            {
+                actual: '||example.com/resource$script,redirect=google-analytics.com/analytics.js',
+                expected: [
+                    '||example.com/resource$script,redirect=google-analytics',
+                ],
+            },
+            {
+                actual: '||example.com/resource$script,redirect=google-analytics.com/ga.js',
+                expected: [
+                    '||example.com/resource$script,redirect=google-analytics-ga',
+                ],
+            },
+            {
+                actual: '||example.com/resource$script,redirect=static.chartbeat.com/chartbeat.js',
+                expected: [
+                    '||example.com/resource$script,redirect=chartbeat',
+                ],
+            },
+            {
+                actual: '||example.com/resource$script,redirect=scorecardresearch.com/beacon.js',
+                expected: [
+                    '||example.com/resource$script,redirect=scorecardresearch-beacon',
+                ],
+            },
+
             // Should convert ABP -> ADG
             {
                 actual: '||example.com/resource$rewrite=1x1-transparent-gif',
@@ -421,6 +465,24 @@ describe('NetworkRuleConverter', () => {
                 actual: '||imasdk.googleapis.com/js/sdkloader/ima3.js$script,important,redirect=google-ima3,domain=example.org',
                 // eslint-disable-next-line max-len
                 expected: ['||imasdk.googleapis.com/js/sdkloader/ima3.js$script,important,redirect=google-ima.js,domain=example.org'],
+            },
+            {
+                actual: '||example.com^$redirect=noopvast-2.0',
+                expected: ['||example.com^$redirect=noop-vast2.xml,xhr'],
+            },
+            {
+                actual: '||example.com^$redirect=noopvmap-1.0',
+                expected: ['||example.com^$redirect=noop-vmap1.xml,xhr'],
+            },
+            {
+                actual: '||example.com^$redirect=google-ima3-dai',
+                expected: ['||example.com^$redirect=google-ima-dai.js,script'],
+            },
+            {
+                // A removed target is not emitted; the modifier stays unchanged.
+                actual: '||example.com^$redirect=prevent-bab',
+                expected: ['||example.com^$redirect=prevent-bab'],
+                shouldConvert: false,
             },
             // $redirect-rule
             {

@@ -1,12 +1,18 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Redirects to an empty JSON file.
 
 adg_os_any|adg_ext_any:
   name: noopjson
+  version_added: 1.6.2
   aliases:
     - noop.json
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#noopjson
 
 ubo_any:
   name: noop.json
+  aliases:
+    - noopjson
+  resource_types:
+    - xmlhttprequest
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources

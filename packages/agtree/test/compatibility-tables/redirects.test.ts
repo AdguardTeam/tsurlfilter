@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { Platform, redirectsCompatibilityTable } from '../../src/compatibility-tables';
+import { Platform, redirectsCompatibilityTable, scriptletsCompatibilityTable } from '../../src/compatibility-tables';
 import { ValidationContext } from '../../src/compatibility-tables/validators/validation-context';
 
 const baseNoopJsData = {
@@ -90,6 +90,11 @@ describe('Redirects Compatibility Table', () => {
             const ctx = new ValidationContext();
             expect(() => redirectsCompatibilityTable.validate('noopjs', ctx)).toThrow(/platform/i);
         });
+
+        it('rejects get() with a wildcard platform', () => {
+            expect(() => redirectsCompatibilityTable.get('nonexistent', Platform.AdgAny))
+                .toThrow(/specific platform/i);
+        });
     });
 
     describe('googlesyndication-adsbygoogle redirect', () => {
@@ -137,6 +142,148 @@ describe('Redirects Compatibility Table', () => {
             );
             expect(adgData).not.toBeNull();
             expect(adgData?.name).toBe(EXPECTED_ADG_NAME);
+        });
+    });
+
+    describe('newly audited redirect mappings', () => {
+        it.each([
+            ['freewheel-admanager', Platform.AdgAny],
+            ['google-ima3-dai', Platform.AdgAny],
+            ['adthrive_abd.js', Platform.UboAny],
+            ['doubleclick_instream_ad_status.js', Platform.UboAny],
+            ['freestar_pubfig.js', Platform.UboAny],
+            ['fundingchoices-reject.js', Platform.UboAny],
+            ['nitropay_ads.js', Platform.UboAny],
+            ['transcend-reject.js', Platform.UboAny],
+            ['noeval-silent.js', Platform.UboAny],
+        ])('supports the %s redirect', (name, platform) => {
+            expect(redirectsCompatibilityTable.supports(name, platform)).toBe(true);
+        });
+
+        it('resolves the uBO google-ima-dai.js mapping', () => {
+            expect(redirectsCompatibilityTable.supports('google-ima3-dai', Platform.AdgAny)).toBe(true);
+            expect(redirectsCompatibilityTable.supports('google-ima-dai.js', Platform.UboAny)).toBe(true);
+            expect(
+                redirectsCompatibilityTable.get('google-ima-dai.js', Platform.UboExtChrome)?.resourceTypes,
+            ).toEqual(['script']);
+        });
+
+        it('maps noopvmap and noopvast redirects for both products', () => {
+            expect(redirectsCompatibilityTable.supports('noop-vmap1.xml', Platform.AdgAny)).toBe(true);
+            expect(redirectsCompatibilityTable.supports('noop-vmap1.0.xml', Platform.UboAny)).toBe(true);
+            expect(
+                redirectsCompatibilityTable.get('noop-vmap1.xml', Platform.UboExtChrome)?.resourceTypes,
+            ).toEqual(['xmlhttprequest']);
+
+            for (const version of ['2.0', '3.0', '4.0']) {
+                expect(redirectsCompatibilityTable.supports(`noopvast-${version}`, Platform.UboAny)).toBe(true);
+                expect(redirectsCompatibilityTable.supports(`noop-vast${version.charAt(0)}.xml`, Platform.UboAny))
+                    .toBe(true);
+                expect(
+                    redirectsCompatibilityTable.get(`noop-vast${version.charAt(0)}.xml`, Platform.UboExtChrome)
+                        ?.resourceTypes,
+                ).toEqual(['xmlhttprequest']);
+            }
+        });
+
+        it('adds uBO mappings to the scriptlets 3.0.0 redirects', () => {
+            for (const [adgName, uboName] of [
+                ['optimizely', 'optimizely.js'],
+                ['piano-analytics', 'piano-analytics.js'],
+                ['sensors-analytics', 'sensors-analytics.js'],
+            ]) {
+                expect(redirectsCompatibilityTable.supports(adgName, Platform.AdgAny)).toBe(true);
+                expect(redirectsCompatibilityTable.supports(`ubo-${uboName}`, Platform.AdgAny)).toBe(true);
+                expect(redirectsCompatibilityTable.supports(uboName, Platform.UboAny)).toBe(true);
+            }
+        });
+
+        it('resolves domain-form uBO aliases', () => {
+            for (const [alias, platform] of [
+                ['amazon-adsystem.com/aax2/amzn_ads.js', Platform.UboAny],
+                ['ampproject.org/v0.js', Platform.UboAny],
+                ['widgets.outbrain.com/outbrain.js', Platform.UboAny],
+                ['google-analytics.com/cx/api.js', Platform.UboAny],
+                ['google-analytics.com/inpage_linkid.js', Platform.UboAny],
+                ['google-analytics.com/ga.js', Platform.UboAny],
+                ['google-analytics.com/analytics.js', Platform.UboAny],
+                ['googletagmanager.com/gtm.js', Platform.UboAny],
+                ['static.chartbeat.com/chartbeat.js', Platform.UboAny],
+                ['scorecardresearch.com/beacon.js', Platform.UboAny],
+            ] as const) {
+                expect(redirectsCompatibilityTable.supports(alias, platform)).toBe(true);
+                expect(redirectsCompatibilityTable.supports(alias, Platform.AdgAny)).toBe(false);
+            }
+        });
+
+        it('resolves the same alias to different features per product', () => {
+            expect(redirectsCompatibilityTable.supports('silent-noeval.js', Platform.AdgAny)).toBe(true);
+            expect(redirectsCompatibilityTable.supports('silent-noeval.js', Platform.UboAny)).toBe(true);
+            expect(redirectsCompatibilityTable.supports('noeval-silent.js', Platform.UboAny)).toBe(true);
+            expect(redirectsCompatibilityTable.supports('noeval-silent.js', Platform.AdgAny)).toBe(false);
+
+            expect(redirectsCompatibilityTable.get('silent-noeval.js', Platform.AdgExtChrome)?.name)
+                .toBe('noeval');
+            expect(redirectsCompatibilityTable.get('silent-noeval.js', Platform.UboExtChrome)?.name)
+                .toBe('noeval-silent.js');
+            expect(redirectsCompatibilityTable.translate('silent-noeval.js', Platform.AdgAny)?.name)
+                .toBe('noeval');
+            expect(redirectsCompatibilityTable.translate('silent-noeval.js', Platform.UboAny)?.name)
+                .toBe('noeval-silent.js');
+        });
+
+        it('resolves Scriptlets alias updates', () => {
+            for (const [alias, platform] of [
+                ['ubo-chartbeat.js', Platform.AdgAny],
+                ['ubo-fingerprint2.js', Platform.AdgAny],
+                ['ubo-fingerprint3.js', Platform.AdgAny],
+                ['ubo-prebid-ads.js', Platform.AdgAny],
+                ['popads.net.js', Platform.AdgAny],
+                ['ubo-popads.net.js', Platform.AdgAny],
+                ['ubo-popads-dummy.js', Platform.AdgAny],
+                ['ubo-nofab.js', Platform.AdgAny],
+                ['fuckadblock.js-3.2.0', Platform.AdgAny],
+                ['ubo-scorecardresearch_beacon.js', Platform.AdgAny],
+            ] as const) {
+                expect(redirectsCompatibilityTable.supports(alias, platform)).toBe(true);
+            }
+
+            expect(redirectsCompatibilityTable.supports('popads.js', Platform.AdgAny)).toBe(false);
+            expect(redirectsCompatibilityTable.supports('adobe-analytics.js', Platform.AdgAny)).toBe(false);
+        });
+
+        it('does not contain scriptlet-only names', () => {
+            for (const name of ['nowebrtc', 'no-topics', 'no-protected-audience']) {
+                expect(redirectsCompatibilityTable.has(name)).toBe(false);
+                expect(redirectsCompatibilityTable.supports(name, Platform.AdgAny)).toBe(false);
+                expect(scriptletsCompatibilityTable.supports(name, Platform.AdgAny)).toBe(true);
+            }
+        });
+
+        it('marks the removed uBO redirect as removed', () => {
+            const ctx = new ValidationContext();
+            redirectsCompatibilityTable.validate('nobab.js', ctx, Platform.UboAny);
+            expect(ctx.valid).toBe(false);
+            expect(ctx.issues?.[0]?.messageId).toContain('Removed');
+        });
+    });
+
+    describe('click2load.html redirect', () => {
+        it('is blocking and resolves on both products', () => {
+            const adg = redirectsCompatibilityTable.get('click2load.html', Platform.AdgExtChrome);
+            expect(adg).toMatchObject({
+                name: 'click2load.html',
+                aliases: ['ubo-click2load.html'],
+                isBlocking: true,
+            });
+            expect(redirectsCompatibilityTable.supports('ubo-click2load.html', Platform.AdgAny)).toBe(true);
+
+            const ubo = redirectsCompatibilityTable.get('click2load.html', Platform.UboExtChrome);
+            expect(ubo).toMatchObject({
+                name: 'click2load.html',
+                isBlocking: true,
+                resourceTypes: ['sub_frame'],
+            });
         });
     });
 

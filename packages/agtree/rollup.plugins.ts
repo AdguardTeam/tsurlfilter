@@ -34,7 +34,8 @@ interface CompactTable<T> {
      */
     rows: Array<CompactRow<T>>;
     /**
-     * Name → index into rows array.
+     * Name → index into rows array. A name may repeat when several rows
+     * declare it for different products.
      */
     names: Array<[string, number]>;
 }
@@ -51,7 +52,7 @@ interface CompactTable<T> {
  *
  * @returns Compact serializable table.
  */
-function serializeCompact<T>(table: CompatibilityTable<T>): CompactTable<T> {
+export function serializeCompact<T>(table: CompatibilityTable<T>): CompactTable<T> {
     const rowMap = new Map<HybridCompatibilityTableRow<T>, number>();
     const rows: Array<CompactRow<T>> = [];
     const names: Array<[string, number]> = [];
@@ -106,7 +107,7 @@ function serializeCompact<T>(table: CompatibilityTable<T>): CompactTable<T> {
  *
  * @returns Transformed module code string.
  */
-function generateDataModuleCode<T>(varName: string, jsonData: CompactTable<T>): string {
+export function generateDataModuleCode<T>(varName: string, jsonData: CompactTable<T>): string {
     // Double-stringify: inner stringify creates the JSON string,
     // outer stringify creates a valid JS string literal for it.
     // This makes V8 use its fast JSON parser instead of the JS parser.
@@ -192,15 +193,18 @@ function deserialize(json) {
     // Rebuild name → rows mapping (aliases share the same row object)
     const rows = new Map();
     for (const [name, rowIdx] of json.names) {
-        let rowList = rows.get(name);
-        if (rowList === undefined) {
-            rowList = [];
-            rows.set(name, rowList);
-        }
         const row = deserializedRows[rowIdx];
-        if (!rowList.includes(row)) {
-            rowList.push(row);
+        const list = rows.get(name);
+        if (list) {
+            if (!list.includes(row)) {
+                list.push(row);
+            }
+        } else {
+            rows.set(name, [row]);
         }
+    }
+    for (const [name, list] of rows.entries()) {
+        rows.set(name, Object.freeze(list));
     }
 
     return Object.freeze({ rows });
