@@ -1,10 +1,11 @@
 import { getPublicSuffix } from 'tldts';
 
-import { type DomainList } from '@adguard/agtree';
+import { type DomainList, DomainUtils } from '@adguard/agtree';
 import { defaultParserOptions, DomainListParser } from '@adguard/agtree/parser';
 
 import { WILDCARD } from '../common/constants';
 import { SimpleRegex } from '../rules/simple-regex';
+import { Idn } from '../utils/idn';
 import { logger } from '../utils/logger';
 import { isString, unescapeChar } from '../utils/string-utils';
 
@@ -31,6 +32,10 @@ export interface ProcessedDomainList {
     restrictedDomains: string[];
     permittedDomains: string[];
 }
+
+type DomainEntries = { written: string; hostname: string }[];
+type CompiledDomains = Partial<Record<keyof ProcessedDomainList, DomainEntries>>;
+type CompiledDomainList = ProcessedDomainList & { compiled?: CompiledDomains };
 
 /**
  * This is a helper class that is used specifically to work
@@ -72,6 +77,12 @@ export class DomainModifier {
     public readonly restrictedDomains: string[] | null;
 
     /**
+     * Only store converted entries, by position in their own list. Check the
+     * current spelling before using an entry because the getters expose live arrays.
+     */
+    private readonly compiled?: CompiledDomains;
+
+    /**
      * Processes domain list node, which means extracting permitted and restricted
      * domains from it and normalizing their values.
      *
@@ -89,8 +100,8 @@ export class DomainModifier {
         domainListNode: DomainList,
         nonBasicModifier = false,
         validateWildcards = true,
-    ): ProcessedDomainList {
-        const result: ProcessedDomainList = {
+    ): CompiledDomainList {
+        const result: CompiledDomainList = {
             permittedDomains: [],
             restrictedDomains: [],
         };
@@ -98,20 +109,27 @@ export class DomainModifier {
         const { children: domains, separator } = domainListNode;
 
         for (const { exception, value: domain } of domains) {
-            const normalized = DomainModifier.normalizeDomain(domain, separator, nonBasicModifier);
+            const value = DomainModifier.normalizeDomain(domain, separator, nonBasicModifier);
+            const regex = SimpleRegex.isRegexPattern(value);
+            const normalized = regex ? value : DomainUtils.lowercaseDomain(value);
 
             if (validateWildcards
-                && !SimpleRegex.isRegexPattern(normalized)
+                && !regex
                 && normalized.includes(WILDCARD)
                 && !normalized.endsWith(WILDCARD)) {
                 throw new SyntaxError(`Wildcards are only supported for top-level domains: "${normalized}"`);
             }
 
-            if (exception) {
-                result.restrictedDomains.push(normalized);
-            } else {
-                result.permittedDomains.push(normalized);
+            const key = exception ? 'restrictedDomains' : 'permittedDomains';
+            const matching = regex
+                ? value
+                : DomainUtils.lowercaseDomain(DomainModifier.normalizeMatchingHostname(value, validateWildcards));
+            if (matching !== normalized) {
+                result.compiled ??= {};
+                result.compiled[key] ??= [];
+                result.compiled[key][result[key].length] = { written: normalized, hostname: matching };
             }
+            result[key].push(normalized);
         }
 
         return result;
@@ -134,7 +152,7 @@ export class DomainModifier {
         nonBasicModifier = false,
         validateWildcards = true,
     ) {
-        let processed: ProcessedDomainList;
+        let processed: CompiledDomainList;
 
         if (isString(domains)) {
             const node = DomainListParser.parse(
@@ -160,33 +178,97 @@ export class DomainModifier {
 
         this.restrictedDomains = processed.restrictedDomains.length > 0 ? processed.restrictedDomains : null;
         this.permittedDomains = processed.permittedDomains.length > 0 ? processed.permittedDomains : null;
+        this.compiled = processed.compiled;
     }
 
     /**
      * Checks if the filtering rule is allowed on this domain.
      *
      * @param domain Domain to check.
+     * @param asciiDomain Browser form for literal comparisons.
      *
      * @returns True if the filtering rule is allowed on this domain.
      */
-    public matchDomain(domain: string): boolean {
-        if (this.hasRestrictedDomains()) {
-            if (DomainModifier.isDomainOrSubdomainOfAny(domain, this.restrictedDomains!)) {
-                // Domain or host is restricted
-                // i.e. $domain=~example.org
-                return false;
-            }
+    public matchDomain(domain: string, asciiDomain = Idn.normalizeHostname(domain)): boolean {
+        const { restrictedDomains, permittedDomains, compiled } = this;
+        const matches = DomainModifier.isDomainOrSubdomainOfAny;
+        if (restrictedDomains?.length && matches(domain, restrictedDomains, asciiDomain, compiled?.restrictedDomains)) {
+            return false;
         }
 
-        if (this.hasPermittedDomains()) {
-            if (!DomainModifier.isDomainOrSubdomainOfAny(domain, this.permittedDomains!)) {
-                // Domain is not among permitted
-                // i.e. $domain=example.org and we're checking example.com
-                return false;
-            }
+        return !permittedDomains?.length
+            || matches(domain, permittedDomains, asciiDomain, compiled?.permittedDomains);
+    }
+
+    /**
+     * Gets permitted domains in browser form for matching and indexing.
+     *
+     * @returns Permitted domains in browser form.
+     */
+    public getMatchingPermittedDomains(): string[] | null {
+        const entries = this.compiled?.permittedDomains;
+        return entries && this.permittedDomains
+            ? this.permittedDomains.map((domain, index) => DomainModifier.matchingValue(domain, entries[index]))
+            : this.permittedDomains;
+    }
+
+    /**
+     * Gets restricted domains in browser form.
+     *
+     * @returns Restricted domains in browser form.
+     */
+    public getMatchingRestrictedDomains(): string[] | null {
+        const entries = this.compiled?.restrictedDomains;
+        return entries && this.restrictedDomains
+            ? this.restrictedDomains.map((domain, index) => DomainModifier.matchingValue(domain, entries[index]))
+            : this.restrictedDomains;
+    }
+
+    /**
+     * Converts $to wildcard fragments without interpreting wildcard syntax as a hostname.
+     * $domain and cosmetic wildcard values retain their written form.
+     *
+     * @param value Original domain value.
+     * @param validateWildcards Whether the value uses $domain wildcard restrictions.
+     *
+     * @returns Browser hostname or wildcard pattern.
+     */
+    private static normalizeMatchingHostname(value: string, validateWildcards: boolean): string {
+        if (validateWildcards || !value.includes(WILDCARD)) {
+            return Idn.normalizeHostname(value);
         }
 
-        return true;
+        const parts: string[] = [];
+        for (const label of value.split(/([*.\u3002\uff0e\uff61])/u)) {
+            if (label === WILDCARD) {
+                parts.push(label);
+            } else if (/^[.\u3002\uff0e\uff61]$/u.test(label)) {
+                parts.push('.');
+            } else {
+                // A label is not a complete hostname: prevent the URL
+                // parser from treating a numeric label as an IPv4 address.
+                const suffix = '.invalid';
+                const ascii = DomainUtils.toAsciiHostname(`${label}${suffix}`).slice(0, -suffix.length);
+                // Do not mix converted and unconvertible fragments.
+                if (/[^\p{ASCII}]/u.test(ascii)) {
+                    return value;
+                }
+                parts.push(ascii);
+            }
+        }
+        return parts.join('');
+    }
+
+    /**
+     * Gets the browser form, including values added through a public getter.
+     *
+     * @param value Current list entry.
+     * @param entry Precomputed IDN at the same position, if any.
+     *
+     * @returns The hostname or unchanged pattern.
+     */
+    private static matchingValue(value: string, entry?: DomainEntries[number]): string {
+        return entry?.written === value ? entry.hostname : Idn.normalizeHostname(value);
     }
 
     /**
@@ -231,19 +313,31 @@ export class DomainModifier {
      *
      * @param domain Domain to check.
      * @param domains Domains list to check against.
+     * @param asciiDomain Browser form for literal comparisons.
+     * @param entries Literal hostnames converted when parsing the rule.
+     * @param asciiWildcards Whether wildcard patterns use the browser hostname.
      *
      * @returns True if `domain` is the same or a subdomain of any of `domains`.
      */
-    public static isDomainOrSubdomainOfAny(domain: string, domains: string[]): boolean {
+    public static isDomainOrSubdomainOfAny(
+        domain: string,
+        domains: string[],
+        asciiDomain?: string,
+        entries?: DomainEntries,
+        asciiWildcards = false,
+    ): boolean {
+        // Direct callers can supply an uncompiled list, e.g. RuleSyntaxUtils.
+        const host = asciiDomain ?? Idn.normalizeHostname(domain);
         for (let i = 0; i < domains.length; i += 1) {
-            const d = domains[i];
+            const d = DomainModifier.matchingValue(domains[i], entries?.[i]);
             if (DomainModifier.isWildcardDomain(d)) {
-                if (DomainModifier.matchAsWildcard(d, domain)) {
+                if (DomainModifier.matchAsWildcard(d, domain)
+                    || (asciiWildcards && host !== domain && DomainModifier.matchAsWildcard(d, host))) {
                     return true;
                 }
             }
 
-            if (domain === d || (domain.endsWith(d) && domain.endsWith(`.${d}`))) {
+            if (host === d || (host?.endsWith(d) && host.endsWith(`.${d}`))) {
                 return true;
             }
 
@@ -344,14 +438,13 @@ export class DomainModifier {
      * @returns Domain entry to compare.
      */
     private static normalizeForComparison(domain: string): string {
-        return SimpleRegex.isRegexPattern(domain) ? domain : domain.toLowerCase();
+        return SimpleRegex.isRegexPattern(domain) ? domain : DomainUtils.lowercaseDomain(domain);
     }
 
     /**
      * Normalizes a single domain value after parsing.
      *
-     * The separator escape is resolved in every value. Plain domains are
-     * lower-cased; regexp sources retain their case and match with the `i` flag.
+     * Resolve escapes before case folding so IDNA receives the written hostname.
      * Only non-basic modifier values have an additional escape layer for
      * brackets, commas and backslashes. Basic rules and classic domain lists
      * retain their regexp escapes.
@@ -384,7 +477,7 @@ export class DomainModifier {
                 throw new SyntaxError(`Invalid regular expression as domain pattern: "${unescaped}"`);
             }
 
-            return unescaped.toLowerCase();
+            return unescaped;
         }
 
         const pattern = nonBasicModifier ? SimpleRegex.unescapeModifierPatternValue(unescaped) : unescaped;

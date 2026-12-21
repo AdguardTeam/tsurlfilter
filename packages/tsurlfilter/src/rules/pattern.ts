@@ -90,18 +90,20 @@ export class Pattern {
         this.prepare();
 
         if (this.patternShortcut) {
-            return shortcutMatched || this.matchShortcut(request.urlLowercase);
+            return shortcutMatched || this.matchShortcut(request.urlLowercase)
+                || Boolean(request.idn?.urlLowercase && this.matchShortcut(request.idn.urlLowercase));
         }
 
         if (this.hostname) {
             // If we have a `||example.org^` rule, it's easier to match
             // against the request's hostname only without matching
             // a regular expression.
-            return request.hostname === this.hostname
+            const hostname = request.idn?.hostname ?? request.hostname;
+            return hostname === this.hostname
                 || (// First light check without new string memory allocation
-                    request.hostname.endsWith(this.hostname)
+                    hostname.endsWith(this.hostname)
                     // Strict check
-                    && request.hostname.endsWith(`.${this.hostname}`));
+                    && hostname.endsWith(`.${this.hostname}`));
         }
 
         // If the regular expression is invalid, just return false right away.
@@ -111,13 +113,31 @@ export class Pattern {
 
         // This is needed for DNS filtering only, not used in browser blocking.
         if (this.shouldMatchHostname(request)) {
-            return this.regex.test(request.hostname);
+            return this.regex.test(request.hostname)
+                || (!!request.idn?.hostname && !SimpleRegex.isRegexPattern(this.pattern)
+                    && this.regex.test(request.idn.hostname));
         }
 
-        // The engine matches the whole URL: a cut at a fixed length would let
-        // an end-anchored pattern match at the cut and hide a match that sits
-        // past it.
-        return this.regex.test(request.url);
+        // Match the full, untruncated URL, not the shortcut's compacted URL.
+        return this.regex.test(this.matchingUrl(request.url))
+            || (!!request.idn?.url && !SimpleRegex.isRegexPattern(this.pattern)
+                && this.regex.test(this.matchingUrl(request.idn.url)));
+    }
+
+    /**
+     * A domain anchor starts after userinfo. Otherwise a separator after
+     * the hostname could consume the @ in host@another.example.
+     *
+     * @param url Request URL.
+     *
+     * @returns URL to test against the pattern.
+     */
+    private matchingUrl(url: string): string {
+        return url.includes('@')
+            && this.pattern.includes('xn--')
+            && /^\|\|[^*^:/?#@|]+(?:[/:^?#|]|$)/.test(this.pattern)
+            ? url.replace(/^([a-z]+:\/\/)[^/?#\\]*@/i, '$1')
+            : url;
     }
 
     /**
@@ -193,8 +213,7 @@ export class Pattern {
 
         if (this.pattern.startsWith(SimpleRegex.MASK_START_URL)
             && this.pattern.endsWith(SimpleRegex.MASK_SEPARATOR)
-            && this.pattern.indexOf('*') < 0
-            && this.pattern.indexOf('/') < 0) {
+            && !/[*#?:/]/.test(this.pattern)) {
             // DNS names are case-insensitive, so normalize the hostname before matching.
             this.hostname = this.pattern
                 .slice(SimpleRegex.MASK_START_URL.length, this.pattern.length - SimpleRegex.MASK_SEPARATOR.length)

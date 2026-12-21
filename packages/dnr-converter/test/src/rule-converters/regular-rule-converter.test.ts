@@ -1163,7 +1163,7 @@ describe('RuleConverter', () => {
                 isRegexRule: false,
             });
             const condition = RegularRuleConverter.getCondition(rule);
-            expect(condition.urlFilter).toBe('asciiPrepared(пример.рф)^');
+            expect(condition.urlFilter).toBe('asciiPrepared(xn--e1afmkfd.xn--p1ai)^');
         });
 
         it('converts a non-ASCII hostname after a wildcard subdomain to punycode', () => {
@@ -1172,7 +1172,7 @@ describe('RuleConverter', () => {
                 isRegexRule: false,
             });
             const condition = RegularRuleConverter.getCondition(rule);
-            expect(condition.urlFilter).toBe('*.asciiPrepared(пример.рф)^');
+            expect(condition.urlFilter).toBe('*.asciiPrepared(xn--e1afmkfd.xn--p1ai)^');
         });
 
         it('converts a non-ASCII hostname after a scheme to punycode', () => {
@@ -1181,7 +1181,7 @@ describe('RuleConverter', () => {
                 isRegexRule: false,
             });
             const condition = RegularRuleConverter.getCondition(rule);
-            expect(condition.urlFilter).toBe('|https://asciiPrepared(пример.рф)/%D0%BF%D1%83%D1%82%D1%8C|');
+            expect(condition.urlFilter).toBe('|https://asciiPrepared(xn--e1afmkfd.xn--p1ai)/%D0%BF%D1%83%D1%82%D1%8C|');
         });
 
         it('converts an anchored hostname with an internal wildcard part by part', () => {
@@ -1217,17 +1217,17 @@ describe('RuleConverter', () => {
                 isRegexRule: false,
             });
             const condition = RegularRuleConverter.getCondition(rule);
-            expect(condition.urlFilter).toBe('||asciiPrepared(пример.рф)^');
+            expect(condition.urlFilter).toBe('||asciiPrepared(xn--e1afmkfd.xn--p1ai)^');
         });
 
-        it('keeps the hostname case for a $match-case rule', () => {
+        it('applies browser IDNA mapping to a Unicode hostname with $match-case', () => {
             const rule = createRuleMock({
                 pattern: '||ПРИМЕР.рф^',
                 isRegexRule: false,
                 enabledOptions: [OPTION_NAMES.MATCH_CASE],
             });
             const condition = RegularRuleConverter.getCondition(rule);
-            expect(condition.urlFilter).toBe('||asciiPrepared(ПРИМЕР.рф)^');
+            expect(condition.urlFilter).toBe('||asciiPrepared(xn--e1afmkfd.xn--p1ai)^');
         });
 
         it('percent-encodes a non-ASCII leading segment without a dot', () => {

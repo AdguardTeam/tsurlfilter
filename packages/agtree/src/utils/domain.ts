@@ -27,6 +27,49 @@ export const WILDCARD_SUBDOMAIN = WILDCARD + DOT;
  */
 export class DomainUtils {
     /**
+     * Lowercases the written domain for case-insensitive rule comparisons.
+     * Mapping code points individually avoids contextual final sigma (ΟΣ → ος),
+     * which would turn the written name into a different IDN. Keep Unicode
+     * and explicit punycode spellings distinct for $badfilter.
+     *
+     * @param domain Literal domain or wildcard domain.
+     *
+     * @returns Lowercase spelling without IDNA or Unicode normalization.
+     */
+    public static lowercaseDomain(domain: string): string {
+        return /[^\p{ASCII}]/u.test(domain)
+            ? Array.from(domain, (character) => character.toLowerCase()).join('')
+            : domain.toLowerCase();
+    }
+
+    /**
+     * Converts a literal Unicode hostname using the browser's IDNA mapping.
+     * ASCII input, rule syntax and unsafe conversions are left untouched.
+     *
+     * @param hostname Hostname without credentials, port or path.
+     *
+     * @returns The browser hostname or the original input.
+     */
+    public static toAsciiHostname(hostname: string): string {
+        if (!/[^\p{ASCII}]/u.test(hostname)
+            || /[^a-zA-Z0-9_.\-\u0080-\u{10ffff}]|\s|[\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(hostname)) {
+            return hostname;
+        }
+
+        try {
+            // Let URL handle case mapping, including context-sensitive letters.
+            // Do not let a numeric host turn into a different IPv4 address.
+            const ascii = new URL(`http://${hostname}/`).hostname;
+            if (/^[\d.]+$/.test(ascii) || !/^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.?$/.test(ascii)) {
+                return hostname;
+            }
+            return ascii;
+        } catch {
+            return hostname;
+        }
+    }
+
+    /**
      * Check if the input is a valid domain or hostname.
      *
      * @param domain Domain to check.

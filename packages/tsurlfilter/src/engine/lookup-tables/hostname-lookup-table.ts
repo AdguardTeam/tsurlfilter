@@ -3,6 +3,7 @@ import { type RuleStorage } from '../../filterlist/rule-storage';
 import { type Request } from '../../request';
 import { type NetworkRule } from '../../rules/network-rule';
 import { SimpleRegex } from '../../rules/simple-regex';
+import { Idn } from '../../utils/idn';
 import { fastHash } from '../../utils/string-utils';
 
 import { type ILookupTable } from './lookup-table';
@@ -45,12 +46,13 @@ export class HostnameLookupTable implements ILookupTable {
         const { patternStart, patternEnd } = ruleParts;
         const pattern = ruleParts.text.slice(patternStart, patternEnd);
 
-        if (!HostnameLookupTable.accepts(pattern)) {
+        const hostname = HostnameLookupTable.getAcceptedHostname(pattern);
+        if (!hostname) {
             return false;
         }
 
         // Request subdomains are lower-case; do not change the rest of the pattern.
-        const hash = fastHash(HostnameLookupTable.extractHostname(pattern).toLowerCase());
+        const hash = fastHash(hostname.toLowerCase());
         let rulesIndexes = this.hostnameLookupTable.get(hash);
         if (!rulesIndexes) {
             rulesIndexes = [];
@@ -69,7 +71,7 @@ export class HostnameLookupTable implements ILookupTable {
     /** @inheritdoc */
     public matchAll(request: Request): NetworkRule[] {
         const result: NetworkRule[] = [];
-        const domains = request.subdomains;
+        const domains = request.idn?.subdomains ?? request.subdomains;
         for (let i = 0; i < domains.length; i += 1) {
             const hash = fastHash(domains[i]);
             const rulesIndexes = this.hostnameLookupTable.get(hash);
@@ -107,15 +109,26 @@ export class HostnameLookupTable implements ILookupTable {
     }
 
     /**
-     * Checks whether the table accepts the pattern. Single source of the
-     * decision: `addRule()` and the public rule inspection both use it.
+     * Checks whether the table accepts the pattern.
      *
      * @param pattern Network rule pattern.
      *
      * @returns True when the engine keeps the rule in this table.
      */
     public static accepts(pattern: string): boolean {
-        return HostnameLookupTable.isValidHostname(HostnameLookupTable.extractHostname(pattern));
+        return !!HostnameLookupTable.getAcceptedHostname(pattern);
+    }
+
+    /**
+     * Extracts and validates the hostname for insertion and inspection.
+     *
+     * @param pattern Network rule pattern.
+     *
+     * @returns Normalized hostname, or an empty string when it is not accepted.
+     */
+    private static getAcceptedHostname(pattern: string): string {
+        const hostname = Idn.normalizeHostname(HostnameLookupTable.extractHostname(pattern));
+        return HostnameLookupTable.isValidHostname(hostname) ? hostname : '';
     }
 
     /**
@@ -158,7 +171,8 @@ export class HostnameLookupTable implements ILookupTable {
             return false;
         }
 
-        if (hostname.indexOf(SimpleRegex.MASK_ANY_CHARACTER) !== -1) {
+        // A port or separator is part of the URL pattern, never a hostname key.
+        if (/[*^:?#|]/.test(hostname)) {
             return false;
         }
 

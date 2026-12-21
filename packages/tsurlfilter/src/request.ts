@@ -2,6 +2,7 @@ import { parse } from 'tldts';
 
 import { type HTTPMethod } from './modifiers/method-modifier';
 import { type RequestType } from './request-type';
+import { Idn } from './utils/idn';
 import { isHttpOrWsRequest } from './utils/url';
 
 /**
@@ -20,9 +21,9 @@ export class Request {
     public readonly requestType: RequestType;
 
     /**
-     * True if request is third-party.
-     * Third-party basically means that Domain != SourceDomain.
-     * It can be null in the case when there is no sourceUrl at all.
+     * Whether the request is third-party relative to the source.
+     * Domains are compared using browser IDNA forms where available; IP
+     * sources use hostnames instead. Null means the source cannot be classified.
      */
     public readonly thirdParty: boolean | null;
 
@@ -57,6 +58,19 @@ export class Request {
      * that's why we keep it in the object.
      */
     public readonly urlLowercase: string;
+
+    /**
+     * Browser form for raw Unicode requests only. Keep the original URL and
+     * hostnames for regexes, wildcard scopes and the result cache.
+     */
+    public readonly idn?: {
+        url?: string;
+        urlLowercase?: string;
+        hostname?: string;
+        sourceHostname?: string;
+        subdomains?: string[];
+        sourceSubdomains?: string[];
+    };
 
     /**
      * Request's hostname.
@@ -141,28 +155,39 @@ export class Request {
         this.urlLowercase = Request.compactUrl(url)!.toLowerCase();
         this.sourceUrl = Request.compactUrl(sourceUrl);
 
+        const matchingUrl = Idn.normalizePattern(url);
+        const matchingSource = sourceUrl === url ? matchingUrl : sourceUrl && Idn.normalizePattern(sourceUrl);
         const tldResult = Request.parse(url);
+        const sourceTldResult = sourceUrl ? Request.parse(sourceUrl) : null;
 
-        // We suppose that request always has a hostname and a domain.
         this.hostname = tldResult.hostname!;
         this.domain = tldResult.domain!;
         this.subdomains = Request.getSubdomains(tldResult);
+        this.sourceHostname = sourceTldResult?.hostname ?? null;
+        this.sourceDomain = sourceTldResult?.domain ?? null;
+        this.sourceSubdomains = sourceTldResult ? Request.getSubdomains(sourceTldResult) : [];
 
-        let sourceTldResult;
-        if (sourceUrl) {
-            sourceTldResult = Request.parse(sourceUrl);
-
-            this.sourceHostname = sourceTldResult.hostname!;
-            this.sourceDomain = sourceTldResult.domain!;
-            this.sourceSubdomains = Request.getSubdomains(sourceTldResult);
-        } else {
-            this.sourceHostname = null;
-            this.sourceDomain = null;
-            this.sourceSubdomains = [];
+        let { domain, sourceDomain } = this;
+        if (matchingUrl !== url) {
+            const target = Request.parse(matchingUrl);
+            domain = target.domain!;
+            this.idn = {
+                url: matchingUrl,
+                urlLowercase: Request.compactUrl(matchingUrl)!.toLowerCase(),
+                hostname: target.hostname!,
+                subdomains: Request.getSubdomains(target),
+            };
+        }
+        if (matchingSource && matchingSource !== sourceUrl) {
+            const source = Request.parse(matchingSource);
+            sourceDomain = source.domain;
+            this.idn ??= {};
+            this.idn.sourceHostname = source.hostname!;
+            this.idn.sourceSubdomains = Request.getSubdomains(source);
         }
 
-        if (this.sourceDomain) {
-            this.thirdParty = this.domain !== this.sourceDomain;
+        if (sourceDomain) {
+            this.thirdParty = domain !== sourceDomain;
         } else if (sourceTldResult && sourceTldResult.isIp) {
             this.thirdParty = this.hostname !== this.sourceHostname;
         } else {

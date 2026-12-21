@@ -98,6 +98,7 @@ import {
     ADBLOCK_URL_SEPARATOR_REGEX,
     ADBLOCK_URL_START,
     ADBLOCK_URL_START_REGEX,
+    DomainUtils,
     RegExpUtils,
 } from '@adguard/agtree/utils';
 import { getRedirectFilename } from '@adguard/scriptlets/redirects';
@@ -248,9 +249,13 @@ export class RegularRuleConverter {
         const domainAnchor = pattern.startsWith('||') ? '||' : '';
         let rest = pattern.substring(domainAnchor.length);
 
-        const schemeMatch = /^\|?[a-z][a-z0-9+.-]*:\/\//i.exec(rest);
+        const schemeMatch = /^(?:\|?[a-z*][a-z0-9+.*-]*)?:\/\//i.exec(rest);
         const scheme = schemeMatch ? schemeMatch[0] : '';
         rest = rest.substring(scheme.length);
+
+        const authority = scheme ? rest.split(/[/\\?#^|]/, 1)[0] : '';
+        const userinfo = authority.slice(0, authority.lastIndexOf('@') + 1);
+        rest = rest.substring(userinfo.length);
 
         const wildcardMatch = /^\*\.?/.exec(rest);
         const wildcard = wildcardMatch ? wildcardMatch[0] : '';
@@ -261,16 +266,17 @@ export class RegularRuleConverter {
         // unanchored pattern has no hostname before the `*`: the leading part
         // is a path fragment there.
         const hasAnchor = domainAnchor !== '' || scheme !== '';
-        const hostnameEndIndex = rest.search(hasAnchor ? /[\^/|?:]/ : /[*^/|?:]/);
+        const hostnameEndIndex = rest.search(hasAnchor ? /[\^/|?:#]/ : /[*^/|?:#]/);
         const hostname = hostnameEndIndex === -1 ? rest : rest.substring(0, hostnameEndIndex);
         const suffix = hostnameEndIndex === -1 ? '' : rest.substring(hostnameEndIndex);
 
-        const isHostname = hasAnchor || hostname.includes('.');
+        const isHostname = hasAnchor || /[.\u3002\uff0e\uff61]/.test(hostname);
         const preparedHostname = isHostname
             ? RegularRuleConverter.prepareHostname(hostname, isCaseSensitive)
             : encodeNonAscii(hostname);
 
-        return `${domainAnchor}${scheme}${wildcard}${preparedHostname}${encodeNonAscii(suffix)}`;
+        const prefix = `${domainAnchor}${scheme}${encodeNonAscii(userinfo)}${wildcard}`;
+        return `${prefix}${preparedHostname}${encodeNonAscii(suffix)}`;
     }
 
     /**
@@ -280,11 +286,8 @@ export class RegularRuleConverter {
      * cannot encode a `*`, so converting the whole string would fold it into a
      * label and the rule would never match.
      *
-     * The hostname is lowercased, because a host in a URL is always
-     * lowercased and punycode keeps the case of non-ASCII letters, so
-     * `ПРИМЕР.рф` would otherwise be converted to a label which never matches.
-     * The case is kept for a `$match-case` rule, which asks for a
-     * case-sensitive comparison.
+     * Browser IDNA mapping handles the case of literal Unicode hostnames.
+     * Keep the existing case handling for ASCII and wildcard fragments.
      *
      * @param hostname Hostname with optional `*` wildcards.
      * @param isCaseSensitive Whether the pattern is matched case-sensitively.
@@ -292,7 +295,12 @@ export class RegularRuleConverter {
      * @returns ASCII hostname.
      */
     private static prepareHostname(hostname: string, isCaseSensitive: boolean): string {
-        const prepared = isCaseSensitive ? hostname : hostname.toLowerCase();
+        // A wildcard TLD follows complete labels. Keep wildcards within a
+        // label on the existing fragment conversion path.
+        const ascii = hostname.endsWith('.*')
+            ? `${DomainUtils.toAsciiHostname(hostname.slice(0, -2))}.*`
+            : DomainUtils.toAsciiHostname(hostname);
+        const prepared = isCaseSensitive ? ascii : ascii.toLowerCase();
 
         return prepared
             .split('*')
@@ -330,17 +338,86 @@ export class RegularRuleConverter {
     }
 
     /**
+     * Compiles `$to` wildcard fragments in the same way as MV2, without
+     * changing the written values used for rule identity.
+     *
+     * @param domain Written `$to` value.
+     *
+     * @returns Matching value, or the unchanged value if a fragment is unsafe.
+     */
+    private static normalizeToMatchingDomain(domain: string): string {
+        if (isRegexPattern(domain) || !domain.includes(MASK_ANY_CHARACTER)) {
+            return domain;
+        }
+
+        const parts: string[] = [];
+        for (const label of domain.split(/([*.\u3002\uff0e\uff61])/u)) {
+            if (label === MASK_ANY_CHARACTER) {
+                parts.push(label);
+            } else if (/^[.\u3002\uff0e\uff61]$/u.test(label)) {
+                parts.push('.');
+            } else {
+                // A fragment is not a hostname: avoid IPv4 parsing for numeric labels.
+                const suffix = '.invalid';
+                const ascii = DomainUtils.toAsciiHostname(`${label}${suffix}`).slice(0, -suffix.length);
+                if (/[^\p{ASCII}]/u.test(ascii)) {
+                    return domain;
+                }
+                parts.push(ascii);
+            }
+        }
+
+        return parts.join('').toLowerCase();
+    }
+
+    /**
+     * Checks a compiled `$to` value before expansion into DNR domains.
+     *
+     * @param domain Matching `$to` value.
+     *
+     * @returns Whether the value is representable.
+     */
+    private static isRepresentableToDomain(domain: string): boolean {
+        return !(domain.includes(MASK_ANY_CHARACTER) && /[^\p{ASCII}]/u.test(domain))
+            && RegularRuleConverter.isRepresentableDomain(domain);
+    }
+
+    /**
+     * Checks every matching `$to` value for representability.
+     *
+     * @param domains Written `$to` values.
+     *
+     * @returns Whether every value is representable.
+     */
+    private static areToDomainsRepresentable(domains: string[] | null): boolean {
+        return domains?.every((domain) => RegularRuleConverter.isRepresentableToDomain(
+            RegularRuleConverter.normalizeToMatchingDomain(domain),
+        )) ?? true;
+    }
+
+    /**
+     * Prepares `$to` values without converting unsafe wildcard fragments separately.
+     *
+     * @param domains Written `$to` values.
+     *
+     * @returns Domains for a DNR condition.
+     */
+    private static prepareToDeclarativeDomains(domains: string[] | null): string[] {
+        const matchingDomains = domains?.map(RegularRuleConverter.normalizeToMatchingDomain)
+            .filter(RegularRuleConverter.isRepresentableToDomain) ?? [];
+        return RegularRuleConverter.prepareDeclarativeDomains(matchingDomains);
+    }
+
+    /**
      * Prepares domains for DNR condition arrays.
      *
      * Regex and non-TLD wildcard domains are not representable in DNR and are
      * dropped; wildcard TLD domains (e.g. `example.*`) are expanded to the
      * popular TLD list.
      *
-     * Domains are lowercased before the punycode conversion: punycode keeps the
-     * case of non-ASCII letters, so `ПРИМЕР.рф` and `пример.рф` would otherwise
-     * produce different `xn--` labels. A host in a URL is always lowercased, so
-     * the case written in a modifier carries no meaning, while the condition
-     * arrays are also compared with each other by the CSP resolver.
+     * Literal Unicode domains use browser IDNA mapping before lowercasing.
+     * Remaining entries are converted to ASCII after lowercasing, and
+     * duplicates are removed for DNR conditions and CSP comparisons.
      *
      * A permitted `$to` list that loses every entry has no DNR form either:
      * {@link RegularRuleConverter.checkRuleApplication} rejects such a rule
@@ -363,7 +440,8 @@ export class RegularRuleConverter {
             return [domain];
         }) ?? [];
 
-        return [...new Set(toASCII(expandedDomains.map((domain) => domain.toLowerCase())))];
+        const normalized = expandedDomains.map((domain) => DomainUtils.toAsciiHostname(domain).toLowerCase());
+        return [...new Set(toASCII(normalized))];
     }
 
     /**
@@ -381,15 +459,18 @@ export class RegularRuleConverter {
         const domainLists = [
             rule.permittedDomains,
             rule.restrictedDomains,
-            rule.permittedToDomains,
-            rule.restrictedToDomains,
             rule.denyAllowDomains,
         ];
 
+        const toLists = [rule.permittedToDomains, rule.restrictedToDomains];
         return domainLists.every((domains) => domains?.every((domain) => (
             RegularRuleConverter.isRepresentableDomain(domain)
             && !domain.includes(RegularRuleConverter.PORT_SEPARATOR)
-        )) ?? true);
+        )) ?? true) && toLists.every((domains) => domains?.every((domain) => {
+            const matching = RegularRuleConverter.normalizeToMatchingDomain(domain);
+            return RegularRuleConverter.isRepresentableToDomain(matching)
+                && !matching.includes(RegularRuleConverter.PORT_SEPARATOR);
+        }) ?? true);
     }
 
     /**
@@ -942,7 +1023,7 @@ export class RegularRuleConverter {
         // subdomains, except `b.a.com`. A permitted bare `*` means no
         // restriction; see AG-62981.
         const permittedToDomains = !rule.permittedToDomains?.includes(MASK_ANY_CHARACTER)
-            ? RegularRuleConverter.prepareDeclarativeDomains(rule.permittedToDomains)
+            ? RegularRuleConverter.prepareToDeclarativeDomains(rule.permittedToDomains)
             : [];
         if (permittedToDomains.length > 0) {
             condition.requestDomains = permittedToDomains;
@@ -950,7 +1031,7 @@ export class RegularRuleConverter {
 
         // Can be specified `$to` or `$denyallow`, but not together.
         const denyAllowDomains = RegularRuleConverter.prepareDeclarativeDomains(rule.denyAllowDomains);
-        const restrictedToDomains = RegularRuleConverter.prepareDeclarativeDomains(rule.restrictedToDomains);
+        const restrictedToDomains = RegularRuleConverter.prepareToDeclarativeDomains(rule.restrictedToDomains);
 
         // set `excludedRequestDomains`
         if (denyAllowDomains.length !== 0) {
@@ -1226,8 +1307,8 @@ export class RegularRuleConverter {
         if (
             !RegularRuleConverter.areDomainsRepresentable(rule.permittedDomains)
             || !RegularRuleConverter.areDomainsRepresentable(rule.restrictedDomains)
-            || !RegularRuleConverter.areDomainsRepresentable(rule.permittedToDomains)
-            || !RegularRuleConverter.areDomainsRepresentable(rule.restrictedToDomains)
+            || !RegularRuleConverter.areToDomainsRepresentable(rule.permittedToDomains)
+            || !RegularRuleConverter.areToDomainsRepresentable(rule.restrictedToDomains)
             || !RegularRuleConverter.areDomainsRepresentable(rule.denyAllowDomains)
         ) {
             return null;

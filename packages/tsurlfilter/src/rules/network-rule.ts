@@ -27,6 +27,7 @@ import { type IValueListModifier } from '../modifiers/value-list-modifier';
 import { type Request } from '../request';
 import { RequestType } from '../request-type';
 import { getBitCount } from '../utils/bit-utils';
+import { Idn } from '../utils/idn';
 import { hasSpaces } from '../utils/string-utils';
 
 import {
@@ -533,6 +534,16 @@ export class NetworkRule implements IRule {
     private readonly pattern: Pattern;
 
     /**
+     * Original spelling when the matching pattern has an ASCII hostname.
+     */
+    private readonly idnPattern?: {
+        written: string;
+        hostname: string;
+        writtenHostname: string;
+        literal?: Pattern;
+    };
+
+    /**
      * Domains in denyallow modifier providing exceptions for permitted domains.
      *
      * @see {@link https://github.com/AdguardTeam/CoreLibs/issues/1304}
@@ -843,7 +854,7 @@ export class NetworkRule implements IRule {
      * @returns Rule pattern.
      */
     public getPattern(): string {
-        return this.pattern.pattern;
+        return this.idnPattern?.written ?? this.pattern.pattern;
     }
 
     /**
@@ -1133,12 +1144,32 @@ export class NetworkRule implements IRule {
      */
     public match(request: Request, useShortcut = true): boolean {
         // Regex rules should not be tested by shortcut
-        if (useShortcut && !this.matchShortcut(request)) {
+        if (useShortcut && !this.matchShortcut(request) && !this.idnPattern?.literal) {
             return false;
         }
 
         if (!this.matchModifiers(request)) {
             return false;
+        }
+
+        // A converted Unicode host must not match punycode in another
+        // site's credentials, path or query, even in an unanchored pattern.
+        if (this.idnPattern) {
+            const { hostname, writtenHostname, literal } = this.idnPattern;
+            if (literal && literal.matchPattern(request, false)) {
+                return true;
+            }
+            if (!(request.idn?.hostname ?? request.hostname)?.includes(hostname)) {
+                return false;
+            }
+            if (this.isOptionEnabled(NetworkRuleOption.MatchCase)) {
+                if (!Idn.writtenHostname(request.url).includes(request.idn?.hostname ? writtenHostname : hostname)) {
+                    return false;
+                }
+            } else if (request.url.includes('\\')
+                && !Idn.writtenHostname(request.idn?.url ?? request.url).toLowerCase().includes(hostname)) {
+                return false;
+            }
         }
 
         return this.pattern.matchPattern(request, true);
@@ -1201,11 +1232,12 @@ export class NetworkRule implements IRule {
             }
         }
 
-        if (!this.matchDenyAllowDomains(request.hostname)) {
+        if (!this.matchDenyAllowDomains(request.idn?.hostname ?? request.hostname)) {
             return false;
         }
 
-        if (this.isOptionEnabled(NetworkRuleOption.To) && !this.matchToModifier(request.hostname)) {
+        if (this.isOptionEnabled(NetworkRuleOption.To)
+            && !this.matchToModifier(request.hostname, request.idn?.hostname)) {
             return false;
         }
 
@@ -1232,7 +1264,8 @@ export class NetworkRule implements IRule {
      * @returns True if the shortcut is a substring of the URL.
      */
     private matchShortcut(request: Request): boolean {
-        return request.urlLowercase.indexOf(this.getShortcut()) >= 0;
+        const shortcut = this.getShortcut();
+        return request.urlLowercase.includes(shortcut) || !!request.idn?.urlLowercase?.includes(shortcut);
     }
 
     /**
@@ -1272,11 +1305,12 @@ export class NetworkRule implements IRule {
 
         if (isDocumentType && (hasOnlyExcludedDomains || matchesTargetByPatternCondition)) {
             // check if matches source hostname if exists or if matches target hostname
-            return (request.sourceHostname && domainModifier.matchDomain(request.sourceHostname))
-                || domainModifier.matchDomain(request.hostname);
+            return (request.sourceHostname
+                && domainModifier.matchDomain(request.sourceHostname, request.idn?.sourceHostname))
+                || domainModifier.matchDomain(request.hostname, request.idn?.hostname);
         }
 
-        return domainModifier.matchDomain(request.sourceHostname || '');
+        return domainModifier.matchDomain(request.sourceHostname || '', request.idn?.sourceHostname);
     }
 
     /**
@@ -1292,7 +1326,7 @@ export class NetworkRule implements IRule {
         }
 
         if (this.denyAllowDomains.length > 0) {
-            if (DomainModifier.isDomainOrSubdomainOfAny(domain, this.denyAllowDomains!)) {
+            if (DomainModifier.isDomainOrSubdomainOfAny(domain, this.denyAllowDomains!, domain)) {
                 return false;
             }
         }
@@ -1304,10 +1338,11 @@ export class NetworkRule implements IRule {
      * Checks if the request domain matches the specified conditions.
      *
      * @param domain The request's domain.
+     * @param asciiDomain Browser form for literal comparisons.
      *
      * @returns True if the request domain matches the permitted domains and does not match the restricted domains.
      */
-    private matchToModifier(domain: string): boolean {
+    private matchToModifier(domain: string, asciiDomain = domain): boolean {
         if (!this.toModifier) {
             return true;
         }
@@ -1325,16 +1360,17 @@ export class NetworkRule implements IRule {
         const permittedDomains = this.getPermittedToDomains();
         const restrictedDomains = this.getRestrictedToDomains();
 
+        // $to wildcard values are stored in browser form; regexes still inspect the written hostname.
         if (
             permittedDomains
             && !permittedDomains.includes(WILDCARD)
-            && !DomainModifier.isDomainOrSubdomainOfAny(domain, permittedDomains)
+            && !DomainModifier.isDomainOrSubdomainOfAny(domain, permittedDomains, asciiDomain, undefined, true)
         ) {
             return false;
         }
 
         return !restrictedDomains
-            || !DomainModifier.isDomainOrSubdomainOfAny(domain, restrictedDomains);
+            || !DomainModifier.isDomainOrSubdomainOfAny(domain, restrictedDomains, asciiDomain, undefined, true);
     }
 
     /**
@@ -1588,7 +1624,17 @@ export class NetworkRule implements IRule {
 
         this.calculatePriorityWeight();
 
-        this.pattern = new Pattern(pattern, this.isOptionEnabled(NetworkRuleOption.MatchCase));
+        const converted = Idn.convert(pattern);
+        const matchCase = this.isOptionEnabled(NetworkRuleOption.MatchCase);
+        if (converted) {
+            this.idnPattern = {
+                written: pattern,
+                hostname: converted.hostname,
+                writtenHostname: converted.writtenHostname,
+                literal: converted.unanchored ? new Pattern(pattern, matchCase) : undefined,
+            };
+        }
+        this.pattern = new Pattern(converted?.pattern ?? pattern, matchCase);
     }
 
     /**
@@ -1858,7 +1904,7 @@ export class NetworkRule implements IRule {
             }
         }
 
-        this.denyAllowDomains = domainModifier.permittedDomains;
+        this.denyAllowDomains = domainModifier.getMatchingPermittedDomains();
     }
 
     /**

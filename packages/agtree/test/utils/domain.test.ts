@@ -3,6 +3,31 @@ import { describe, expect, test } from 'vitest';
 import { DomainUtils } from '../../src/utils/domain';
 
 describe('Domain utils', () => {
+    test('keeps distinct domain spellings separate when lowercasing', () => {
+        expect(DomainUtils.lowercaseDomain('ΟΣ-abc.gr')).toBe('οσ-abc.gr');
+        expect(DomainUtils.lowercaseDomain('ος-abc.gr')).toBe('ος-abc.gr');
+        expect(DomainUtils.lowercaseDomain('ПРИМЕР.РФ')).toBe('пример.рф');
+    });
+
+    test.each([
+        ['жкхнсо.рф', 'xn--f1aijeow.xn--p1ai'],
+        ['WWW.Пример。РФ', 'www.xn--e1afmkfd.xn--p1ai'],
+        ['ΟΣ-abc.gr', 'xn---abc-zndy.gr'],
+        ['cafe\u0301.example', 'xn--caf-dma.example'],
+        ['ｅｘａｍｐｌｅ.com', 'example.com'],
+    ])('maps the literal hostname %s to its browser form', (hostname, expected) => {
+        expect(DomainUtils.toAsciiHostname(hostname)).toBe(expected);
+        expect(DomainUtils.toAsciiHostname(expected)).toBe(expected);
+    });
+
+    test.each([
+        'EXAMPLE.COM', '||пример.рф^', 'пример.рф/path', 'пример.рф:80', 'пример.рф@evil.org',
+        'пример.рф%2f', '*.пример.рф', 'при*мер.рф', 'при\u200bмер.рф', 'при\tмер.рф',
+        'xn--.пример.рф', 'a..пример.рф', '１２７.１', '\ud800.example',
+    ])('leaves ASCII, rule syntax and unsafe input unchanged (%s)', (input) => {
+        expect(DomainUtils.toAsciiHostname(input)).toBe(input);
+    });
+
     test('isValidDomainOrHostname should return true for valid domains', () => {
         // Wildcard-only
         expect(DomainUtils.isValidDomainOrHostname('*')).toBeTruthy();

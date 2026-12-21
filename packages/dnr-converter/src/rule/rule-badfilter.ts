@@ -6,6 +6,7 @@
  */
 
 import { NetworkRuleParser } from '@adguard/agtree/parser';
+import { DomainUtils } from '@adguard/agtree/utils';
 
 import { MASK_ANY_CHARACTER, OPTIONS_DELIMITER } from '../constants';
 import { POPULAR_TLDS } from '../constants/popular-tlds';
@@ -845,6 +846,6 @@ export class RuleBadfilter {
      * @returns Domain entry to compare.
      */
     private static normalizeForComparison(domain: string): string {
-        return isRegexPattern(domain) ? domain : domain.toLowerCase();
+        return isRegexPattern(domain) ? domain : DomainUtils.lowercaseDomain(domain);
     }
 }

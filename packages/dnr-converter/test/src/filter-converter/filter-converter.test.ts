@@ -77,6 +77,68 @@ describe('FilterConverter', () => {
     });
 
     describe('convert (single filter)', () => {
+        it.each(['жкхнсо.рф', 'xn--f1aijeow.xn--p1ai'])('converts only the host of %s', async (host) => {
+            const ascii = 'xn--f1aijeow.xn--p1ai';
+            const filter = createFilter([
+                `||${host}^*/blocked.js`,
+                `@@||${host}^$document`,
+                `||ads.example^$domain=${host}`,
+            ]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+            expect(errors).toEqual([]);
+            expect(ruleset.getDeclarativeRules().map(({ condition }) => condition)).toEqual(expect.arrayContaining([
+                expect.objectContaining({ urlFilter: `||${ascii}^*/blocked.js` }),
+                expect.objectContaining({ urlFilter: `||${ascii}^` }),
+                expect.objectContaining({ urlFilter: '||ads.example^', initiatorDomains: [ascii] }),
+            ]));
+        });
+
+        it.each([
+            ['*://пример.рф^', '*://xn--e1afmkfd.xn--p1ai^'],
+            ['|https://user:pass@пример.рф/Ad', '|https://user:pass@xn--e1afmkfd.xn--p1ai/Ad'],
+            ['||пример.рф#fragment', '||xn--e1afmkfd.xn--p1ai#fragment'],
+            ['|https://ПРИМЕР.РФ:8080/Ad?x=A$match-case', '|https://xn--e1afmkfd.xn--p1ai:8080/Ad?x=A'],
+            ['||cafe\u0301.example^', '||xn--caf-dma.example^'],
+            ['||cafe\u0301.*^', '||xn--caf-dma.*^'],
+        ])('keeps URL syntax around the IDN in %s', async (text, expected) => {
+            const [{ ruleset, errors }] = await converter.convert([createFilter([text])]);
+            expect(errors).toEqual([]);
+            expect(ruleset.getDeclarativeRules()[0].condition.urlFilter).toBe(expected);
+        });
+
+        it.each([false, true])('preserves distinct IDNs under partial badfilter (source map %s)', async (map) => {
+            const filter = createFilter([
+                '||example.com^$domain=ΟΣ-abc.gr|ος-abc.gr|foo.com',
+                '||example.com^$domain=ος-abc.gr,badfilter',
+            ]);
+            const [{ ruleset, errors }] = map
+                ? await converter.convert([filter], { withSourceMap: true })
+                : await converter.convert([filter]);
+            expect(errors).toEqual([]);
+            const [rule] = await ruleset.getDeclarativeRules();
+            expect(rule.condition.initiatorDomains?.slice().sort())
+                .toEqual(['foo.com', 'xn---abc-zndy.gr']);
+        });
+
+        it('uses browser IDNA mapping for the excluded host of a CSP exception', async () => {
+            const filter = createFilter(["$csp=script-src 'none'", "@@||cafe\u0301.example^$csp=script-src 'none'"]);
+            const { ruleset, errors } = await converter.convertCspRules([filter]);
+            expect(errors).toEqual([]);
+            const [rule] = await ruleset.getDeclarativeRules();
+            expect(rule.condition.excludedRequestDomains).toEqual(['xn--caf-dma.example']);
+        });
+
+        it('maps the same Unicode host consistently in patterns and modifiers', async () => {
+            const filter = createFilter(['||ΟΣ-abc.gr^$domain=ΟΣ-abc.gr,to=~sub.ΟΣ-abc.gr']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+            expect(errors).toEqual([]);
+            expect(ruleset.getDeclarativeRules()[0].condition).toMatchObject({
+                urlFilter: '||xn---abc-zndy.gr^',
+                initiatorDomains: ['xn---abc-zndy.gr'],
+                excludedRequestDomains: ['sub.xn---abc-zndy.gr'],
+            });
+        });
+
         it('converts network rules to declarative rules', async () => {
             const filter = createFilter(['||example.org^']);
             const [{ ruleset, errors, limitations }] = await converter.convert([filter]);

@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Added
 
+- Added `DomainUtils.toAsciiHostname()` to convert literal Unicode hostnames
+  to the ASCII form used by browsers.
+- Added `DomainUtils.lowercaseDomain()` for case-insensitive comparisons of
+  written domain names without contextual case changes.
 - Support for the `$reason` modifier [tsurlfilter#163]. The parser keeps its
   value as written, `ReasonUtils` unescapes JSON-style escapes, and the
   validator accepts the modifier only with a non-empty value.

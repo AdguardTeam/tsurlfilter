@@ -5,6 +5,7 @@ import { RequestType } from '../request-type';
 import { HostRule } from '../rules/host-rule';
 import { NetworkRule } from '../rules/network-rule';
 import { type IndexedStorageNetworkRuleParts } from '../rules/rule';
+import { Idn } from '../utils/idn';
 import { fastHash } from '../utils/string-utils';
 
 import { DnsResult } from './dns-result';
@@ -93,12 +94,13 @@ export class DnsEngine {
             return result;
         }
 
-        const hash = fastHash(hostname);
+        const matchingHost = request.idn?.hostname ?? hostname;
+        const hash = fastHash(matchingHost);
         const rulesIndexes = this.lookupTable.get(hash);
         if (rulesIndexes) {
             for (let j = 0; j < rulesIndexes.length; j += 1) {
                 const rule = this.ruleStorage.retrieveHostRule(rulesIndexes[j]);
-                if (rule && rule.match(hostname)) {
+                if (rule && rule.match(matchingHost)) {
                     result.hostRules.push(rule);
                 }
             }
@@ -115,7 +117,7 @@ export class DnsEngine {
      */
     private addRule(rule: HostRule, storageIdx: number): void {
         rule.getHostnames().forEach((hostname) => {
-            const hash = fastHash(hostname);
+            const hash = fastHash(Idn.normalizeHostname(hostname));
 
             // Add the rule to the lookup table
             let rulesIndexes = this.lookupTable.get(hash);
@@ -123,7 +125,9 @@ export class DnsEngine {
                 rulesIndexes = [];
                 this.lookupTable.set(hash, rulesIndexes);
             }
-            rulesIndexes.push(storageIdx);
+            if (rulesIndexes[rulesIndexes.length - 1] !== storageIdx) {
+                rulesIndexes.push(storageIdx);
+            }
         });
 
         this.rulesCount += 1;

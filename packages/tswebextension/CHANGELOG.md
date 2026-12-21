@@ -52,6 +52,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- In MV3, literal IPv6 page exceptions no longer prevent unrelated sites from using
+  preregistered scripts.
+- In MV3, page exceptions with literal internationalized hostnames, including
+  URLs with credentials, now prevent preregistered scripts from running on excluded pages.
 - In Firefox MV2, ExtendedCss rules now apply in iframes after a redirect and
   in `srcdoc` iframes.
 - `$removeparam` rules with an upper-case hostname, such as

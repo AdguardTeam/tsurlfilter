@@ -8,6 +8,7 @@ import { COMMA_SEPARATOR, DomainModifier, PIPE_SEPARATOR } from '../../modifiers
 import { type Request } from '../../request';
 import { type CosmeticRule } from '../../rules/cosmetic-rule';
 import { SimpleRegex } from '../../rules/simple-regex';
+import { Idn } from '../../utils/idn';
 import { fastHash } from '../../utils/string-utils';
 
 /**
@@ -195,10 +196,11 @@ export class CosmeticLookupTable {
         }
 
         for (const domain of domains) {
-            const tldResult = parse(domain);
+            const hostname = Idn.normalizeHostname(domain);
+            const tldResult = parse(hostname);
             // tldResult.domain equals to eTLD domain,
             // e.g. sub.example.uk.org would result in example.uk.org
-            const parsedDomain = tldResult.domain || domain;
+            const parsedDomain = tldResult.domain || hostname;
             const key = fastHash(parsedDomain);
             const rules: number[] = this.byHostname.get(key) || [];
             rules.push(storageIdx);
@@ -216,7 +218,7 @@ export class CosmeticLookupTable {
      */
     public findByHostname(request: Request, ignorePath = false): CosmeticRule[] {
         const result: CosmeticRule[] = [];
-        const { subdomains } = request;
+        const subdomains = request.idn?.subdomains ?? request.subdomains;
         const checkedRuleIndexes = new Set<number>();
 
         for (let i = 0; i < subdomains.length; i += 1) {

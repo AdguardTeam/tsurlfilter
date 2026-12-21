@@ -145,6 +145,21 @@ export interface PatternHost {
      * Whether to handle the pattern as hostless when its scope is `Other`.
      */
     hostlessFallback: boolean;
+
+    /**
+     * The authority contains userinfo, which match patterns cannot express.
+     */
+    hasUserinfo?: boolean;
+
+    /**
+     * The authority cannot safely identify the hostname.
+     */
+    unknownAuthority?: boolean;
+
+    /**
+     * A literal, slash-terminated bracketed IPv6 authority.
+     */
+    ipv6Authority?: boolean;
 }
 
 /**

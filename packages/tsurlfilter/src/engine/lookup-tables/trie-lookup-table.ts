@@ -3,6 +3,7 @@ import { type RuleStorage } from '../../filterlist/rule-storage';
 import { type Request } from '../../request';
 import { type NetworkRule } from '../../rules/network-rule';
 import { SimpleRegex } from '../../rules/simple-regex';
+import { Idn } from '../../utils/idn';
 import { TrieNode } from '../../utils/trie';
 
 import { type ILookupTable } from './lookup-table';
@@ -27,6 +28,11 @@ export class TrieLookupTable implements ILookupTable {
     private readonly trie: TrieNode;
 
     /**
+     * Extra shortcuts only for rules that also match raw Unicode text.
+     */
+    private literalShortcuts?: Map<number, string>;
+
+    /**
      * Creates a new instance of the TrieLookupTable.
      *
      * @param storage Rules storage. We store "rule indexes" in the lookup table which
@@ -46,7 +52,9 @@ export class TrieLookupTable implements ILookupTable {
     /** @inheritdoc */
     public addRule(ruleParts: NetworkRuleParts, storageIdx: number): boolean {
         const { patternStart, patternEnd } = ruleParts;
-        const pattern = ruleParts.text.slice(patternStart, patternEnd);
+        const written = ruleParts.text.slice(patternStart, patternEnd);
+        const converted = Idn.convert(written);
+        const pattern = converted?.pattern ?? written;
 
         const shortcut = SimpleRegex.extractShortcut(pattern);
 
@@ -55,6 +63,15 @@ export class TrieLookupTable implements ILookupTable {
         }
 
         this.trie.add(shortcut, storageIdx);
+        // A bare IDN can also be literal text in a raw URL path or query.
+        if (converted?.unanchored) {
+            const literal = SimpleRegex.extractShortcut(written);
+            if (literal && literal !== shortcut) {
+                this.trie.add(literal, storageIdx);
+                this.literalShortcuts ??= new Map();
+                this.literalShortcuts.set(storageIdx, literal);
+            }
+        }
         this.rulesCount += 1;
         return true;
     }
@@ -68,7 +85,7 @@ export class TrieLookupTable implements ILookupTable {
      * @returns True when the engine keeps the rule in this table.
      */
     public static accepts(pattern: string): boolean {
-        return TrieLookupTable.acceptsShortcut(SimpleRegex.extractShortcut(pattern));
+        return TrieLookupTable.acceptsShortcut(SimpleRegex.extractShortcut(Idn.normalizePattern(pattern)));
     }
 
     /**
@@ -127,6 +144,13 @@ export class TrieLookupTable implements ILookupTable {
             }
 
             if (rule && rule.match(request, false)) {
+                // A punycode host and the written name in its path can find
+                // the same rule. Keep repeated hits of a single shortcut.
+                const literal = this.literalShortcuts?.get(rulesIndexes[j]);
+                if (literal && result.includes(rule) && request.urlLowercase.includes(literal)
+                    && request.urlLowercase.includes(rule.getShortcut())) {
+                    continue;
+                }
                 result.push(rule);
             }
         }
@@ -142,7 +166,19 @@ export class TrieLookupTable implements ILookupTable {
      * @returns Array of numbers collected from the trie nodes.
      */
     private traverse(request: Request): number[] {
-        return this.trie.traverseAll(request.urlLowercase, request.urlLowercase.length);
+        const indexes = this.trie.traverseAll(request.urlLowercase, request.urlLowercase.length);
+        const url = request.idn?.urlLowercase;
+        if (url) {
+            // Raw requests can also match Unicode regex and wildcard shortcuts.
+            // Preserve repeated occurrences within the original traversal.
+            const seen = new Set(indexes);
+            for (const index of this.trie.traverseAll(url, url.length)) {
+                if (!seen.has(index)) {
+                    indexes.push(index);
+                }
+            }
+        }
+        return indexes;
     }
 
     /**

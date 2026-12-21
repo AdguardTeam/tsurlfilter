@@ -24,6 +24,7 @@ import { getErrorMessage } from '../common/error';
 import { config } from '../configuration';
 import { DomainModifier } from '../modifiers/domain-modifier';
 import { type Request } from '../request';
+import { Idn } from '../utils/idn';
 import { getRelativeUrl } from '../utils/url';
 
 import { validateDeclarationList } from './css/declaration-list-validator';
@@ -572,7 +573,7 @@ export class CosmeticRule implements IRule {
                     }
 
                     result.urlModifier = new Pattern(
-                        SimpleRegex.unescapeModifierPatternValue(modifierValue),
+                        Idn.normalizePattern(SimpleRegex.unescapeModifierPatternValue(modifierValue)),
                     );
                     break;
 
@@ -1016,7 +1017,7 @@ export class CosmeticRule implements IRule {
         }
 
         if (this.domainModifier) {
-            if (!this.domainModifier.matchDomain(request.hostname)) {
+            if (!this.domainModifier.matchDomain(request.hostname, request.idn?.hostname)) {
                 return false;
             }
         }

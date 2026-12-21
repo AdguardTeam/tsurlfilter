@@ -1,3 +1,4 @@
+import { DomainUtils } from '@adguard/agtree';
 import { SimpleRegex } from '@adguard/tsurlfilter';
 
 import { type PatternParse, PatternReach } from './types';
@@ -61,7 +62,7 @@ const narrowDocumentScheme = (rawScheme: string): string | undefined => {
  * Reads what a pattern can reach: `||host…`, `|scheme://host…`, `://host…`,
  * `scheme://host…`, `*://host…` and `//host…` are read for a host. A bare
  * token (optionally preceded by a dot) is read as a host if it has multiple
- * nonempty labels of `\w`, `*`, `%`, `-`, or is a nonempty token of those
+ * nonempty labels of `\w`, `*`, `%`, `-` or Unicode, or is a nonempty token of those
  * characters followed by `:`, `/`, `^`, `?` or `#`. Only `||host…` and
  * `|scheme://host…` pin the host; the other forms are substring searches.
  * Bare single-label tokens and bare tokens followed by `:` retain a hostless
@@ -84,10 +85,13 @@ export const parsePattern = (pattern: string): PatternParse => {
     let rawScheme = ANY_SCHEME;
     let anchored = true;
     let hostlessFallback = false;
+    let hasAuthority = false;
+    let schemeAuthority = false;
 
     if (pattern.startsWith(SimpleRegex.MASK_START_URL)) {
         rest = pattern.slice(SimpleRegex.MASK_START_URL.length);
         allowSubdomains = true;
+        hasAuthority = true;
     } else if (pattern.startsWith(SimpleRegex.MASK_PIPE)) {
         const pipeAnchored = pattern.slice(SimpleRegex.MASK_PIPE.length);
 
@@ -113,6 +117,8 @@ export const parsePattern = (pattern: string): PatternParse => {
         scheme = narrowed;
 
         rest = pipeAnchored.slice(schemeIndex + SCHEME_SEPARATOR.length);
+        hasAuthority = true;
+        schemeAuthority = true;
     } else if (SCHEME_PREFIX.test(pattern)) {
         // `://host…`, `scheme://host…`, a wildcard scheme (`*://`, `http*://`)
         // and the protocol-relative `//host…` are substring searches: the
@@ -126,6 +132,8 @@ export const parsePattern = (pattern: string): PatternParse => {
         rest = pattern.slice(separatorIndex < 0
             ? PROTOCOL_RELATIVE.length
             : separatorIndex + SCHEME_SEPARATOR.length);
+        hasAuthority = true;
+        schemeAuthority = true;
     } else {
         // A bare `host/path` or `.host/path` is a substring search, not a host
         // anchor: the same text can sit inside a longer host or a query. The
@@ -138,8 +146,12 @@ export const parsePattern = (pattern: string): PatternParse => {
         const bare = pattern.startsWith('.') ? pattern.slice(1) : pattern;
         const [firstToken = ''] = bare.split(/[:/^?#]/);
         const boundary = bare[firstToken.length];
-        const multiLabelHost = /^[\w*%-]+(\.[\w*%-]+)+$/.test(firstToken);
-        if (!multiLabelHost && !(boundary && /^[\w*%-]+$/.test(firstToken))) {
+        // Treat IDNA dot variants as label separators for classification only;
+        // the original token stays intact for matching and badfilter.
+        const labels = firstToken.split(/[.\u3002\uff0e\uff61]/u);
+        const multiLabelHost = labels.length > 1
+            && labels.every((label) => /^[\w*%\-\u0080-\u{10ffff}]+$/u.test(label));
+        if (!multiLabelHost && !(boundary && /^[\w*%\-\u0080-\u{10ffff}]+$/u.test(firstToken))) {
             return { kind: PatternReach.Hostless };
         }
         // A bare pattern is a substring search, so its text may occur in another
@@ -149,8 +161,94 @@ export const parsePattern = (pattern: string): PatternParse => {
         rest = bare;
     }
 
+    // A bracketed authority needs its own conservative handling: splitting on
+    // ':' truncates IPv6, and match patterns cannot safely express it. Only a
+    // literal scheme-anchored authority ending in '/' can rule out ordinary
+    // hostnames. Validate the address without replacing its written spelling.
+    const authority = hasAuthority ? rest.split(/[/\\?#|]/, 1)[0] : '';
+    const hostAndPort = authority.slice(authority.lastIndexOf('@') + 1);
+    const bracket = hostAndPort.indexOf('[');
+    const wildcard = hostAndPort.indexOf('*');
+    // A wildcard before '[' can consume the hostname and reach the bracket
+    // inside the path or query, so it cannot be scoped to a hostname.
+    if (hostAndPort.startsWith('[') || (wildcard >= 0 && bracket > wildcard)) {
+        const literal = /^\|https?:\/\/(?:(?:[a-z0-9._~!&'()+,;=:-]|%[a-f0-9]{2})+@)?(\[[a-f0-9:.]+\])(?::\d+)?\//i
+            .exec(pattern);
+        let ipv6Authority = false;
+        const hasLiteralTail = !/[*^\\|]/.test(pattern.slice(1));
+        if (literal && hasLiteralTail) {
+            try {
+                // URL validates IPv6 but its canonical form is deliberately not used.
+                ipv6Authority = new URL(`http://${literal[1]}/`).hostname.startsWith('[');
+            } catch {
+                // Invalid or ambiguous authorities stay unknown for every host.
+            }
+        }
+        return {
+            kind: PatternReach.Host,
+            host: {
+                host: literal?.[1] ?? authority,
+                allowSubdomains,
+                rest,
+                scheme,
+                rawScheme,
+                anchored,
+                hostlessFallback,
+                ipv6Authority,
+                unknownAuthority: !ipv6Authority,
+            },
+        };
+    }
+
+    let hasUserinfo = false;
+    let unknownAuthority = false;
+    if (hasAuthority) {
+        // A colon before the last @ belongs to userinfo, not the port. A
+        // wildcard or separator can consume another @, so in that case no
+        // hostname can be ruled out. Unterminated authorities can also match
+        // userinfo on a completely different host.
+        const at = authority.lastIndexOf('@');
+        if (at >= 0) {
+            hasUserinfo = true;
+            const terminator = rest[authority.length];
+            const [writtenHost = '', port] = hostAndPort.split(':');
+            const asciiHost = DomainUtils.toAsciiHostname(writtenHost);
+            // The engine has no literal fallback for an anchored, converted
+            // scheme pattern. Unsafe or unchanged Unicode is not narrowed.
+            const unicodeHost = /[^\p{ASCII}]/u.test(writtenHost);
+            const safeHost = unicodeHost
+                ? anchored && asciiHost !== writtenHost && /^[\w.-]+$/.test(asciiHost)
+                : /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.?$/i.test(writtenHost);
+            unknownAuthority = !schemeAuthority
+                || /[*^]/.test(authority)
+                || !terminator
+                || terminator === '\\'
+                || terminator === '|'
+                || rawScheme.includes('*')
+                || !safeHost
+                || (port !== undefined && (!/^\d+$/.test(port) || hostAndPort !== `${writtenHost}:${port}`));
+            rest = rest.slice(at + 1);
+        }
+    }
+
     const host = rest.split(/[:/^?#]/)[0];
     if (!host) {
+        if (hasUserinfo) {
+            return {
+                kind: PatternReach.Host,
+                host: {
+                    host: '',
+                    allowSubdomains,
+                    rest,
+                    scheme,
+                    rawScheme,
+                    anchored,
+                    hostlessFallback,
+                    hasUserinfo,
+                    unknownAuthority: true,
+                },
+            };
+        }
         return { kind: PatternReach.Hostless };
     }
 
@@ -164,6 +262,7 @@ export const parsePattern = (pattern: string): PatternParse => {
             rawScheme,
             anchored,
             hostlessFallback,
+            ...(hasUserinfo ? { hasUserinfo, unknownAuthority } : {}),
         },
     };
 };

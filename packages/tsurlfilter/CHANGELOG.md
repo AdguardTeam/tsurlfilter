@@ -30,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Network and cosmetic rules with Unicode hostnames now match the ASCII
+  addresses used by browsers, including in `$domain`, `$to` and `$denyallow`.
+- `$to` wildcard values with Unicode numeric domain labels now match their
+  browser-normalized hostnames, including exclusions.
+- DNS host rules now match supported literal Unicode names and their browser
+  equivalents; labels containing default-ignorable characters remain literal.
 - A `$to` rule combined with `$denyallow` is now rejected even when it also
   uses `$urltransform`, `$removeparam`, `$removeheader`, `$permissions` or
   `$header`, e.g.

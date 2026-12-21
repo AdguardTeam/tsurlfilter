@@ -1,4 +1,7 @@
+import { DomainUtils } from '@adguard/agtree';
 import { type NetworkRule, type Request, SimpleRegex } from '@adguard/tsurlfilter';
+
+import { isPlainHostname } from '../../../../common/utils/hostname';
 
 import { type PatternHost, Scope } from './types';
 
@@ -117,6 +120,45 @@ export const resolveScope = (
     patternHost: PatternHost,
     hostname: string,
 ): Scope => {
+    if (patternHost.unknownAuthority) {
+        return Scope.Unknown;
+    }
+
+    if (patternHost.ipv6Authority) {
+        // Do not compare or canonicalize IPv6 spellings. Only a validated plain
+        // hostname can be ruled out; every other form stays dynamic.
+        return isPlainHostname(hostname) ? Scope.Other : Scope.Unknown;
+    }
+
+    if (patternHost.hasUserinfo) {
+        // Match patterns cannot constrain credentials. Keep possible matches
+        // dynamic, including keeping rules that may outrank an exclusion.
+        if (!patternHost.anchored) {
+            return Scope.Unknown;
+        }
+
+        const scope = resolveScope({ ...patternHost, hasUserinfo: false }, hostname);
+        return scope === Scope.Other ? Scope.Other : Scope.Unknown;
+    }
+
+    if (/[^\p{ASCII}]/u.test(patternHost.host)) {
+        // Only a literal anchored hostname can be converted for the reach
+        // check. Keep the written pattern intact for matching and badfilter.
+        // A wildcard, substring or unsafe conversion may reach other hosts or
+        // URL parts, so it cannot safely be ruled out for any registration.
+        if (!patternHost.anchored || patternHost.host.includes('*')) {
+            return Scope.Unknown;
+        }
+
+        const asciiHost = DomainUtils.toAsciiHostname(patternHost.host);
+        if (/[^\p{ASCII}]/u.test(asciiHost)) {
+            return Scope.Unknown;
+        }
+
+        const asciiScope = resolveScope({ ...patternHost, host: asciiHost }, hostname);
+        return asciiScope === Scope.Other ? Scope.Other : Scope.Unknown;
+    }
+
     const host = patternHost.host.toLowerCase();
 
     if (!patternHost.anchored) {

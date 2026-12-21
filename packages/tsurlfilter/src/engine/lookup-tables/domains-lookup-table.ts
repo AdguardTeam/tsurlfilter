@@ -21,19 +21,13 @@ import { type ILookupTable } from './lookup-table';
  *
  * @param text Raw `$domain` value.
  *
- * @returns Domain values as the engine sees them, restricted ones keeping the
- * `~` prefix, or an empty list when the value is unusable.
+ * @returns Parsed modifier, or null when the value is unusable.
  */
-const splitDomains = (text: string): string[] => {
+const parseDomains = (text: string): DomainModifier | null => {
     try {
-        const modifier = new DomainModifier(text, PIPE_SEPARATOR);
-
-        return [
-            ...(modifier.getPermittedDomains() ?? []),
-            ...(modifier.getRestrictedDomains() ?? []).map((domain) => `~${domain}`),
-        ];
+        return new DomainModifier(text, PIPE_SEPARATOR);
     } catch {
-        return [];
+        return null;
     }
 };
 
@@ -75,16 +69,25 @@ export class DomainsLookupTable implements ILookupTable {
             return false;
         }
 
-        const domains = splitDomains(ruleParts.text.slice(ruleParts.domainsStart, ruleParts.domainsEnd));
+        const modifier = parseDomains(ruleParts.text.slice(ruleParts.domainsStart, ruleParts.domainsEnd));
+        const permitted = modifier?.getPermittedDomains() ?? [];
+        const domains = [
+            ...permitted,
+            ...(modifier?.getRestrictedDomains() ?? []).map((domain) => `~${domain}`),
+        ];
 
         if (!DomainsLookupTable.accepts(domains)) {
             return false;
         }
 
-        // DomainModifier has already normalized plain domain names to lower case.
-        const filteredDomains = domains.filter((domain) => !domain.startsWith('~'));
+        // Use the same compiled hostnames as matching, including IDNA mappings
+        // that depend on the original Unicode spelling.
+        const filteredDomains = modifier?.getMatchingPermittedDomains() ?? [];
+        const converted = filteredDomains.some((domain, index) => domain !== permitted[index]);
 
-        filteredDomains.forEach((domain) => {
+        // Equivalent Unicode spellings must not apply the same CSP rule twice.
+        const keys = converted && filteredDomains.length > 1 ? new Set(filteredDomains) : filteredDomains;
+        keys.forEach((domain) => {
             const hash = fastHash(domain);
             let rulesIndexes = this.domainsLookupTable.get(hash);
             if (!rulesIndexes) {
@@ -137,13 +140,14 @@ export class DomainsLookupTable implements ILookupTable {
             return result;
         }
 
-        const domains = request.subdomains;
-        if (request.hostname !== request.sourceHostname) {
-            domains.push(...request.sourceSubdomains);
-        }
-
-        for (let i = 0; i < domains.length; i += 1) {
-            const hash = fastHash(domains[i]);
+        const target = request.idn?.subdomains ?? request.subdomains;
+        const source = request.idn?.sourceSubdomains ?? request.sourceSubdomains;
+        const sameHost = (request.idn?.hostname ?? request.hostname)
+            === (request.idn?.sourceHostname ?? request.sourceHostname);
+        const length = sameHost ? target.length : target.length + source.length;
+        for (let i = 0; i < length; i += 1) {
+            const domain = i < target.length ? target[i] : source[i - target.length];
+            const hash = fastHash(domain);
             const rulesIndexes = this.domainsLookupTable.get(hash);
             if (!rulesIndexes) {
                 continue;

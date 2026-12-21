@@ -148,9 +148,8 @@ export class CspRulesResolver {
     /**
      * Normalizes a domain written in a rule pattern.
      *
-     * The host in a URL is always lowercased, so a `$match-case` rule with an
-     * uppercase domain can never match a request: such a domain is kept as
-     * written instead of being normalized into a matching one.
+     * Match the browser form used by the URL filter, preserving the case
+     * of explicit ASCII hosts for case-sensitive rules.
      *
      * @param rule Rule the domain belongs to.
      * @param domain Domain as written in the pattern.
@@ -158,9 +157,8 @@ export class CspRulesResolver {
      * @returns Domain to compare, or `null` if it is not a valid domain.
      */
     private static normalizeDomain(rule: Rule, domain: string): string | null {
-        // Punycode keeps the case of non-ASCII letters, so the domain is
-        // lowercased before the conversion to compare it with a host from a URL.
-        const normalizedDomain = prepareASCII(domain.toLowerCase());
+        const ascii = DomainUtils.toAsciiHostname(domain);
+        const normalizedDomain = prepareASCII(ascii.toLowerCase());
 
         // Validation expects the canonical lowercased form.
         if (!DomainUtils.isValidDomainOrHostname(normalizedDomain)) {
@@ -168,7 +166,7 @@ export class CspRulesResolver {
         }
 
         return rule.isModifierEnabled(OPTION_NAMES.MATCH_CASE)
-            ? prepareASCII(domain)
+            ? prepareASCII(ascii)
             : normalizedDomain;
     }
 

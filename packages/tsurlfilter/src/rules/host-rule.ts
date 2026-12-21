@@ -1,6 +1,8 @@
 import { type HostRule as HostRuleNode, NetworkRuleType, RuleCategory } from '@adguard/agtree';
 import { defaultParserOptions, type ParserOptions, RuleParser } from '@adguard/agtree/parser';
 
+import { Idn } from '../utils/idn';
+
 import { FILTER_LIST_ID_NONE, type IRule, RULE_INDEX_NONE } from './rule';
 
 /**
@@ -124,7 +126,11 @@ export class HostRule implements IRule {
      * @returns True if the hostname matches one of the hostnames in the rule.
      */
     public match(hostname: string): boolean {
-        return this.hostnames.includes(hostname);
+        if (this.hostnames.includes(hostname)) {
+            return true;
+        }
+        const host = Idn.normalizeHostname(hostname);
+        return this.hostnames.some((entry) => Idn.normalizeHostname(entry) === host);
     }
 
     /**

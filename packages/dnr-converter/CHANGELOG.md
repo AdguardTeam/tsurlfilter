@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Unicode wildcard-TLD `$to` domains now match their browser-serialized
+  hostnames for the supported top-level domains.
+- Unicode hostnames in URL filters and domain conditions now use the browser's
+  ASCII representation, including in case-sensitive rules.
+- Partial `$badfilter` rules keep distinct IDN scopes when lowercasing Greek
+  domain names.
 - The total declarative-rule limit counted rules that the unsafe-rule limit had
   already dropped, so it could drop safe rules that fit and report a wrong
   number of excluded rules. It now counts the rules that remain after the
