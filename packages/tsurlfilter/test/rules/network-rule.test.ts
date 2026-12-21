@@ -1342,6 +1342,31 @@ describe('NetworkRule.match', () => {
 
             expect(rule.match(request)).toBeTruthy();
         });
+
+        it('does not apply a rule permitted on a `www.` domain to the domain without `www.`', () => {
+            let request: Request;
+            const rule = createNetworkRule('||example.com^$domain=www.example.com', 0);
+
+            request = new Request('http://example.com/favicon.ico', 'http://example.com/', RequestType.Image);
+            expect(rule.match(request)).toBeFalsy();
+
+            request = new Request('http://example.com/favicon.ico', 'http://www.example.com/', RequestType.Image);
+            expect(rule.match(request)).toBeTruthy();
+
+            request = new Request('http://example.com/favicon.ico', 'http://sub.www.example.com/', RequestType.Image);
+            expect(rule.match(request)).toBeTruthy();
+        });
+
+        it('applies a rule restricted on a `www.` domain to the domain without `www.`', () => {
+            let request: Request;
+            const rule = createNetworkRule('||example.com^$domain=~www.example.com', 0);
+
+            request = new Request('http://example.com/favicon.ico', 'http://example.com/', RequestType.Image);
+            expect(rule.match(request)).toBeTruthy();
+
+            request = new Request('http://example.com/favicon.ico', 'http://www.example.com/', RequestType.Image);
+            expect(rule.match(request)).toBeFalsy();
+        });
     });
 
     it('works $removeparam modifier with content types logic', () => {
