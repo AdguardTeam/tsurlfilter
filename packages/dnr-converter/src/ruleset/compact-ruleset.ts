@@ -41,10 +41,11 @@ export type CompactRulesetContent = CompactRulesetEnvelope & {
  * {@link RulesetWithSourceMap.fromCompact} or
  * {@link RulesetWithSourceMap.deserialize} and the ruleset content provider.
  *
- * The envelope carries the converter version, the `sourceMapsOmitted` marker
- * of a file written without the source tables, and the `sourceMapsRebuildable`
- * marker of a file whose tables cannot be rebuilt; they are returned as is and
- * `undefined` when absent.
+ * The envelope carries the `sourceMapsOmitted` marker of a file written
+ * without the source tables, the `sourceMapsRebuildable` marker of a file whose
+ * tables cannot be rebuilt, and the `converterVersion` of a file with omitted
+ * or non-rebuildable tables; they are returned as is and `undefined` when
+ * absent.
  *
  * @param rulesetId Rule set id, used in error messages.
  * @param parsedRuleset Parsed JSON content of a `ruleset_N.json` file.

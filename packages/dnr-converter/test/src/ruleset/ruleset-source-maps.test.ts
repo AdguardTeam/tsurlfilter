@@ -188,15 +188,21 @@ describe('RulesetWithSourceMap without source tables', () => {
 
             expect(content.sourceMapsOmitted).toBeUndefined();
             expect(content.sourceMapsRebuildable).toBeUndefined();
-            expect(content.converterVersion).toBe(DNR_CONVERTER_VERSION);
+            expect(content.converterVersion).toBeUndefined();
             expect(content.metadata.rulesetHashMapRaw).not.toBe('[]');
             expect(content.lazyMetadata.sourceMapRaw).not.toBe('');
         });
 
-        it('keeps the converter version of a with-tables file when it is re-saved', async () => {
-            const ruleset = await convertRuleset();
-            const text = await ruleset.serializeCompact([], false);
+        it('keeps the converter version of a non-rebuildable with-tables file when it is re-saved', async () => {
+            const [result] = await new FilterConverter().convert(
+                [new Filter(FILTER_ID, RULES.join('\n'))],
+                { withSourceMap: true, resourcesPath: RESOURCES_PATH, maxNumberOfRules: 1 },
+            );
+            const text = await result.ruleset.serializeCompact([], false);
             const content = parseCompactRuleset(RULESET_ID, JSON.parse(text));
+
+            expect(content.converterVersion).toBe(DNR_CONVERTER_VERSION);
+
             const restored = RulesetWithSourceMap.fromCompact(
                 RULESET_ID,
                 { ...content, converterVersion: 'previous-converter' },
@@ -210,6 +216,7 @@ describe('RulesetWithSourceMap without source tables', () => {
             );
 
             expect(rewritten.converterVersion).toBe('previous-converter');
+            expect(rewritten.sourceMapsRebuildable).toBe(false);
         });
 
         it('writes back the converter version of the file it was read from', async () => {

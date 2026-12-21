@@ -294,8 +294,8 @@ export type CompactRulesetEnvelope = {
 
     /**
      * Version of the converter that produced the rule set's rules, used to
-     * match the rebuilt tables. Preserved when the rule set is serialized
-     * again.
+     * match the rebuilt tables. Recorded when the source tables are omitted or
+     * cannot be rebuilt, and preserved when the rule set is serialized again.
      */
     converterVersion?: string;
 };
@@ -338,7 +338,8 @@ export type SourceMapsOptions = {
 
     /**
      * Version of the converter that produced the rule set. Recorded in the
-     * envelope; defaults to the running converter version.
+     * envelope when the source tables are omitted or cannot be rebuilt;
+     * defaults to the running converter version.
      */
     converterVersion?: string;
 
@@ -1493,7 +1494,6 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
             metadata: this.getSerializedRulesetData(unsafeRules, omitSourceMaps),
             lazyMetadata: this.getSerializedRulesetLazyData(omitSourceMaps),
             filterContent: content,
-            converterVersion: this.converterVersion,
         };
 
         if (omitSourceMaps) {
@@ -1502,6 +1502,13 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
 
         if (!this.sourceMapsRebuildable) {
             envelope.sourceMapsRebuildable = false;
+        }
+
+        // The converter version describes the rules the rebuilt tables must
+        // match, so it is recorded whenever the tables are absent or cannot be
+        // rebuilt from the filter text.
+        if (omitSourceMaps || !this.sourceMapsRebuildable) {
+            envelope.converterVersion = this.converterVersion;
         }
 
         const unsafeIds = new Set(unsafeRules.map((rule) => rule.id));

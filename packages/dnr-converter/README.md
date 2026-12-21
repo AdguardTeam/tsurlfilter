@@ -454,11 +454,11 @@ placeholders, so a reader that does not know the markers still loads it:
 - `metadata.rulesetHashMapRaw` is `"[]"`;
 - the envelope carries `sourceMapsOmitted: true`.
 
-The envelope always records `converterVersion`, the converter that produced
-the rule set and whose tables the rebuild matches, and preserves it when the
-rule set is serialized again. A rule set converted with options a rebuild
-cannot replay is written with `sourceMapsRebuildable: false`, and omitting its
-tables throws.
+A rule set converted with options a rebuild cannot replay is written with
+`sourceMapsRebuildable: false`, and omitting its tables throws. The envelope
+records `converterVersion`, the converter that produced the rule set and whose
+tables the rebuild matches, when the tables are omitted or cannot be rebuilt,
+and preserves it when the rule set is serialized again.
 
 `parseCompactRuleset()` returns the envelope fields as `sourceMapsOmitted`,
 `sourceMapsRebuildable` and `converterVersion`, `undefined` when absent.
