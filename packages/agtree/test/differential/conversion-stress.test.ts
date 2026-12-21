@@ -67,6 +67,38 @@ describe('conversion stress generator', () => {
         expect(generated).toContain(String.raw`/example\.(com|org)/,example.org##.ad:style(color: red)`);
     });
 
+    it('skips the path variant when the selector is empty', () => {
+        const generated = ConversionStressGenerator.generate([
+            '##:style(padding: 0)',
+        ]);
+        const parser = new RuleParserPipeline();
+
+        for (const line of generated) {
+            expect(() => parser.parse(line)).not.toThrow();
+        }
+        expect(generated).not.toContain('example.com##');
+        expect(generated).not.toContain('example.com/path##');
+        expect(generated).toContain('##:style(padding: 0)');
+        expect(generated).toContain('##:remove()');
+    });
+
+    it('does not append selector variants to selectors with an action pseudo-class', () => {
+        const generated = ConversionStressGenerator.generate([
+            'example.com#$#.ad:style(padding: 0) { color: red; }',
+            'example.com#$#.ad:remove() { color: red; }',
+        ]);
+        const parser = new RuleParserPipeline();
+
+        for (const line of generated) {
+            expect(() => parser.parse(line)).not.toThrow();
+        }
+        expect(generated).not.toContain('example.com##.ad:style(padding: 0):style(color: red;)');
+        expect(generated).not.toContain('example.com##.ad:style(padding: 0):remove()');
+        expect(generated).not.toContain('example.com##.ad:remove():remove()');
+        expect(generated).toContain('example.com/path##.ad:style(padding: 0)');
+        expect(generated).toContain('example.com##^div:has-text(example)');
+    });
+
     it('is deterministic across repeated calls', () => {
         const lines = [
             'example.com##.advert',

@@ -91,16 +91,22 @@ export class ConversionStressGenerator {
             && typeof node.modifiers.start === 'number'
             && typeof node.separator.start === 'number'
             && node.modifiers.start < node.separator.start;
+        const hasActionPseudoClass = selector.includes(':style(') || selector.includes(':remove()');
+        const canAppendSelector = !hasAdgModifierPrefix && !hasActionPseudoClass;
         return [
-            ...(hasAdgModifierPrefix ? [] : [
+            ...(canAppendSelector ? [
                 `${prefix}${uboSeparator}${selector}:style(${declarations})`,
                 `${prefix}${uboSeparator}${selector}:remove()`,
                 `${prefix}${uboSeparator}${selector}:matches-media(min-width: 1024px):style(${declarations})`,
                 `${prefix}${uboSeparator}${selector}:matches-path(/path)`,
+            ] : []),
+            ...(hasActionPseudoClass ? [] : [
+                `${prefix}${uboSeparator}${selector}:has-text(example)`,
+                `${prefix}${uboSeparator}${selector}[-ext-has=".sponsor"]`,
             ]),
-            `${prefix}${uboSeparator}${selector}:has-text(example)`,
-            `${prefix}${uboSeparator}${selector}[-ext-has=".sponsor"]`,
-            ...(pathPrefix === null ? [] : [`${pathPrefix}${uboSeparator}${selector}`]),
+            ...(pathPrefix === null || selector.trim() === ''
+                ? []
+                : [`${pathPrefix}${uboSeparator}${selector}`]),
             `${prefix}${uboSeparator}^div:has-text(example)`,
             `${prefix}${adgHtmlSeparator}div[tag-content="example"]`,
         ];
