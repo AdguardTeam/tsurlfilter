@@ -1180,6 +1180,30 @@ describe('FilterConverter', () => {
             expect(requestUrl.replace(regexp, jsSubstitution)).toBe(expectedUrl);
         });
 
+        it('converts an escaped comma in $urltransform to a literal comma', async () => {
+            const filter = createFilter([
+                String.raw`||example.org^$urltransform=/\/list\/(\d{1\,3})\,(\d+)/\/list\/\$2\,\$1/,important`,
+            ]);
+            const requestUrl = 'https://example.org/list/12,3456?x=1';
+            const expectedUrl = 'https://example.org/list/3456,12?x=1';
+
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toEqual([]);
+
+            const declarativeRules = ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+
+            const [{ condition, action }] = declarativeRules;
+            const matches = createUrlMatcher(condition).exec(requestUrl);
+            const redirectUrl = action.redirect?.regexSubstitution?.replace(
+                /\\([0-9])/g,
+                (_, group) => matches?.[Number(group)] ?? '',
+            );
+
+            expect(redirectUrl).toBe(expectedUrl);
+        });
+
         it('assigns a rule set id based on filter id', async () => {
             const filterId = 42;
             const filter = createFilter(['||example.org^'], filterId);
