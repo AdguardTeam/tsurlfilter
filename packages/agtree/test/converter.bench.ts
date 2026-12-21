@@ -1,55 +1,49 @@
-import * as AGTreeV2 from 'agtree-v2';
+import * as AGTreeV4 from 'agtree-v4';
+import * as AGTreeV5 from 'agtree-v5';
 import { test } from 'vitest';
 
-// v5 is imported from the BUILT package (`@adguard/agtree` self-reference
-// resolves to `dist/` via the package `exports` map), NOT from `src/`. Vite
-// serves `src/` module-by-module and deoptimizes cross-module calls, which
-// inflates the v5 leg roughly an order of magnitude; the v2 baseline is an
-// optimized published bundle, so v5 must be measured as its bundle too. Build
-// the package before running this benchmark (see
-// `packages/benchmarks/DEVELOPMENT.md`). The dynamic import turns a
-// missing/stale build into a clear error instead of a cryptic
-// module-resolution failure.
-const AGTREE = await import('@adguard/agtree').catch((error: unknown) => {
-    throw new Error(
-        'Failed to resolve the built `@adguard/agtree` bundle. '
-        + 'Build it first (inject a temporary version, then `pnpm build`) — '
-        + 'see packages/benchmarks/DEVELOPMENT.md.',
-        { cause: error },
-    );
-});
+import * as BENCH_SUPPORT from './bench-support';
+
+// Copy the shared setup into module-local bindings first: every read of another
+// module's export goes through a module-runner getter, and reading the rules or
+// options through one inside the timed loops adds overhead that Vitest flags as
+// unreliable measurement.
+const {
+    AGTREE,
+    CURRENT_PARSE_OPTIONS,
+    RULES,
+    V4_PARSE_OPTIONS,
+    V5_PARSE_OPTIONS,
+} = BENCH_SUPPORT;
 
 const { RuleConverter, RuleParserPipeline } = AGTREE;
-
-const RULES = [
-    '! Title: Example',
-    '||example.org^$third-party',
-    '@@||example.net^$document',
-    'example.com##.banner',
-    'example.com#?#div:has(> .ad)',
-    'example.com#%#//scriptlet(\'set-constant\', \'a\', \'true\')',
-    'example.com#$#.ad { display: none; }',
-    '||example.org^$removeparam=utm_source',
-];
+const { RuleConverter: V4RuleConverter, RuleParser: V4RuleParser } = AGTreeV4;
+const { RuleConverter: V5RuleConverter, RuleParser: V5RuleParser } = AGTreeV5;
 
 // Keep the timed work observable: each bench accumulates a cheap checksum here
 // so the engine can't eliminate the closure, and we guard it after the run.
 let resultSink = 0;
 
-test('AGTree convert: current vs v2', async ({ bench }) => {
+test('AGTree convert: current vs v4 and v5', async ({ bench }) => {
     const parser = new RuleParserPipeline();
-    const currentNodes = RULES.map((rule) => parser.parse(rule));
-    const v2Nodes = RULES.map((rule) => AGTreeV2.RuleParser.parse(rule));
+    const currentNodes = RULES.map((rule) => parser.parse(rule, CURRENT_PARSE_OPTIONS));
+    const v4Nodes = RULES.map((rule) => V4RuleParser.parse(rule, V4_PARSE_OPTIONS));
+    const v5Nodes = RULES.map((rule) => V5RuleParser.parse(rule, V5_PARSE_OPTIONS));
 
     await bench.compare(
         bench('current convert', () => {
             for (const node of currentNodes) {
-                resultSink += RuleConverter.convertToAdg(node).result ? 1 : 0;
+                resultSink += RuleConverter.convertToAdg(node).result.length;
             }
         }),
-        bench('v2 convert', () => {
-            for (const node of v2Nodes) {
-                resultSink += AGTreeV2.RuleConverter.convertToAdg(node).result ? 1 : 0;
+        bench('v4 convert', () => {
+            for (const node of v4Nodes) {
+                resultSink += V4RuleConverter.convertToAdg(node).result.length;
+            }
+        }),
+        bench('v5 convert', () => {
+            for (const node of v5Nodes) {
+                resultSink += V5RuleConverter.convertToAdg(node).result.length;
             }
         }),
     );

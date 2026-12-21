@@ -20,7 +20,11 @@
         "./node_modules",
         "./dist",
         "./test/smoke",
-        "./test/converter-fixture.bench.ts",
-        "./test/parse-fixture.bench.ts"
+        // Benchmarks are type-checked by `tsconfig.bench.json`, which maps the
+        // released aliases to their concrete type entries and must not share
+        // this config's resolution: the runtime CLI runs via `tsx` and needs
+        // the alias package entries to resolve to JavaScript.
+        "./test/**/*.bench.ts",
+        "./test/bench-support.ts"
     ],
 }

@@ -2,16 +2,37 @@
  * @file Benchmark-only Vitest configuration.
  *
  * Kept separate from `vitest.config.ts` so the dependency optimizer (which
- * pre-bundles the built `@adguard/agtree` package and the `agtree-v4` baseline)
+ * pre-bundles the built `@adguard/agtree` package and the released baselines)
  * is never applied to ordinary unit tests: `pnpm test` must work right after
  * installation, before `dist` exists. Benchmarks require a built package, so
  * run `pnpm build` before `pnpm bench` / `pnpm bench:browser`.
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { playwright } from '@vitest/browser-playwright';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { defineConfig, defineProject } from 'vitest/config';
+
+/**
+ * Built entry of the package under test.
+ */
+const BUILT_ENTRY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'dist/index.js');
+
+// Both projects list `@adguard/agtree` in the dependency optimizer, so Vite
+// resolves the built entry before any benchmark module is loaded: without this
+// check a missing build surfaces as Vite's `Failed to resolve entry for package`
+// startup error, and the benchmarks never get to report it themselves.
+if (!fs.existsSync(BUILT_ENTRY)) {
+    throw new Error(
+        `Missing built package entry ${BUILT_ENTRY}. `
+        + 'Build the package first (inject a temporary version, then `pnpm build`) — '
+        + 'see packages/benchmarks/DEVELOPMENT.md.',
+    );
+}
 
 /**
  * SSR dependency-optimizer options for the Node benchmark project.
@@ -24,7 +45,7 @@ import { defineConfig, defineProject } from 'vitest/config';
  */
 const SSR_OPTIMIZER_OPTIONS = {
     enabled: true,
-    include: ['@adguard/agtree', 'agtree-v4'],
+    include: ['@adguard/agtree', 'agtree-v4', 'agtree-v5'],
     force: true,
 };
 
@@ -38,12 +59,11 @@ export default defineConfig({
         // internal suffixes.
         projects: [
             // Node benchmarks: compare the built `@adguard/agtree` bundle
-            // against the npm-alias baseline (`agtree-v4`). Pre-bundle both
-            // with esbuild so the in-project v5 `dist` is not served
-            // module-by-module (which deoptimizes cross-module calls and skews
-            // timings); this makes the node comparison apples-to-apples.
-            // `force` re-bundles on every run so a rebuilt `dist` is never
-            // measured stale through Vite's optimizer cache.
+            // against the npm-alias baselines (`agtree-v4` and `agtree-v5`).
+            // Pre-bundle all three with esbuild so the in-project `dist` is not
+            // served module-by-module while the references run as published
+            // bundles. `force` re-bundles on every run so a rebuilt `dist` is
+            // never measured stale through Vite's optimizer cache.
             defineProject({
                 test: {
                     name: 'node',
@@ -58,19 +78,15 @@ export default defineConfig({
                     },
                 },
             }),
-            // Browser benchmarks. `converter.bench.ts` imports from `src` and
-            // therefore transitively requires `node:fs`
-            // (compatibility-table-data), so it cannot run in the browser. The
-            // fixture-based benches (`converter-fixture.bench.ts`,
-            // `parse-fixture.bench.ts`) import the built package and `?raw`
-            // fixtures instead and do run in Chromium and Firefox.
+            // Browser benchmarks. Every benchmark imports built packages and
+            // uses inline rules or `?raw` fixtures, so all files run in
+            // Chromium and Firefox.
             defineProject({
                 test: {
                     name: 'browser',
                     include: [],
                     benchmark: {
                         include: ['test/**/*.bench.ts'],
-                        exclude: ['test/converter.bench.ts'],
                     },
                     browser: {
                         enabled: true,
@@ -87,7 +103,7 @@ export default defineConfig({
                 // `force` re-bundles on every run so a rebuilt `dist` is never
                 // measured stale through Vite's optimizer cache.
                 optimizeDeps: {
-                    include: ['@adguard/agtree', 'agtree-v4'],
+                    include: ['@adguard/agtree', 'agtree-v4', 'agtree-v5'],
                     force: true,
                 },
             }),

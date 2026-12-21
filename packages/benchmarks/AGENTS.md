@@ -36,8 +36,8 @@ test('compare implementations', async ({ bench }) => {
 Key files:
 
 - `packages/agtree/test/parser.bench.ts`, `test/converter.bench.ts` — AGTree
-  parse/convert vs `agtree-v2`, importing the current implementation from the
-  **built** `@adguard/agtree` bundle
+  parse/convert vs `agtree-v4` and `agtree-v5`, importing the current
+  implementation from the **built** `@adguard/agtree` bundle
 - `packages/agtree/test/parse-fixture.bench.ts` — full filter-list parse vs
   `agtree-v4` over the committed `ag-base` corpus, importing the **built**
   `@adguard/agtree` bundle
@@ -58,7 +58,7 @@ See `DEVELOPMENT.md` for how to run them and the full workflow.
 - When making performance-related changes to a core package, run the relevant
   benchmark before and after to quantify the impact.
 
-- A/B comparisons use npm-alias dev dependencies (`agtree-v2`, `agtree-v4`,
+- A/B comparisons use npm-alias dev dependencies (`agtree-v4`, `agtree-v5`,
   `tsurlfilter-v3`, `tsurlfilter-v6`) driven through `bench.compare`. Keep
   alias versions up to date and pin the published baselines exactly for
   stable A/B runs.
