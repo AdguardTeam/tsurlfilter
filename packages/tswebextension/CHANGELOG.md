@@ -17,12 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+### Security
+
+## [8.0.2] - 2026-12-21
+
+### Fixed
+
 - Fixed repeated cosmetic injection on completed requests in Firefox MV2,
   which caused high CPU load on pages with dynamic frames.
 - Removed redundant subframe cosmetic injection on completed requests in
   Chromium MV2; subframe cosmetics are now injected by webNavigation events.
 
-### Security
+[8.0.2]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tswebextension-v8.0.2
 
 ## [8.0.1] - 2026-12-11
 
