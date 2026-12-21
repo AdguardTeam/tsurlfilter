@@ -19,6 +19,8 @@ minimumReleaseAgeExclude:
 # default catalog
 catalog:
   '@adguard/assistant': ^4.4.12
+  '@adguard/filters-compiler': 4.2.0
+  '@adguard/filters-downloader': 3.1.0
   '@adguard/scriptlets': 3.0.1
   '@rollup/plugin-alias': ^5.1.1
   '@rollup/plugin-commonjs': ^28.0.1

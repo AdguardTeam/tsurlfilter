@@ -113,6 +113,64 @@ syntaxes support which features. To regenerate wiki pages:
 pnpm --filter @adguard/agtree build-compatibility-tables-wiki
 ```
 
+### Acquiring and Verifying the Differential Corpus
+
+The differential tests read upstream filter lists, so every input is pinned in
+`test/differential/corpus.lock.json` (AdGuard Base and platform outputs) and
+`test/differential/ubo-differential.lock.json` (uBO parser and lists). Two
+package scripts acquire and re-verify those pinned files:
+
+```bash
+# Download every locked file into the cache and write its manifest
+pnpm corpus:acquire
+
+# Re-check the cache without network access
+pnpm corpus:verify
+```
+
+Both commands run from the TypeScript sources through `tsx`, so a previous
+`pnpm build` is not required; run `pnpm install` at the monorepo root first.
+Each command prints a single JSON line and sets the exit code: `0` when the
+corpus passed, `1` for a corpus or lock problem, and `2` when the cache or the
+network makes the result unavailable. `corpus:verify` needs a cache filled by
+a previous `corpus:acquire`, either in this checkout or through a shared
+`--cache-root`.
+
+Flags (all of them are optional):
+
+- `--lock <path>` — lock file to read. Defaults to
+  `test/differential/corpus.lock.json`.
+- `--cache-root <dir>` — cache root. Defaults to
+  `$XDG_CACHE_HOME/agtree-differential`, or
+  `packages/agtree/node_modules/.cache/agtree-differential` when
+  `XDG_CACHE_HOME` is unset. The cache holds one directory per lock, named after
+  the SHA-256 of the serialized lock, with the verified files under
+  `repositories/`, the acquisition manifest in `manifest.json`, and for a
+  candidate lock produced by `--latest` its lock file in `candidate.lock.json`.
+- `--latest` — `acquire` only. Resolve each repository `HEAD` and write a
+  separate candidate lock in that candidate lock's cache directory
+  (`--cache-root/<sha256>/candidate.lock.json`) instead of changing the pinned
+  lock. The candidate keeps the pinned files and takes the current
+  `! Diff-Path:` header from the downloaded platform reference. Review the
+  printed candidate path and diff before promoting it.
+- `--revision <repository>=<commit>` — `acquire` only, together with `--latest`.
+  Pin an exact commit instead of `HEAD`. A repository key that is not in the
+  lock is rejected, so a typo cannot fall back to `HEAD`. Accepts a single
+  `repository=commit` pair or a comma-separated list.
+- `--offline` — `acquire` only. Never use the network: a warm cache is reused
+  and a cold cache exits with `2` straight away. `verify` never uses the network
+  in the first place, so the flag is not needed there.
+
+What `corpus:verify` checks depends on the lock: a corpus lock re-checks the
+cached bytes and the manifest, then regenerates the AdGuard Base windows output
+and compares it byte-for-byte with the pinned reference; a uBO lock re-checks
+the cached modules and their static import closure. If an intermediate activates
+`!#include`, lock the included file under the same repository without a `role`;
+`corpus:verify` passes every roleless file of that repository to the provider as
+include text. Included fragments pass through the pinned compiler's conversion,
+trust-level and `exclude.txt` exclusions, and validation before platform
+cleanup; lock a filter's `exclude.txt` as another roleless file.
+
 ### Downstream Impact
 
 `@adguard/agtree` is a dependency of `@adguard/tsurlfilter`,

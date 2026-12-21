@@ -1,0 +1,49 @@
+{
+    "schema": "agtree-ubo-differential-lock/1",
+    "repositories": {
+        "uBO": {
+            "url": "https://github.com/gorhill/uBlock.git",
+            "rawUrl": "https://raw.githubusercontent.com/gorhill/uBlock",
+            "commit": "0dced17d5f776279ec0e7084bc657e36099efdb9",
+            "entry": "src/js/static-filtering-parser.js",
+            "files": [
+                {
+                    "path": "LICENSE.txt",
+                    "bytes": 35126,
+                    "sha256": "e73d33841f942fa73aa5a63d4a6399cc39a29564db1dbca0915485842fcb236d",
+                    "role": "ubo-license"
+                },
+                {
+                    "path": "src/js/arglist-parser.js",
+                    "bytes": 4803,
+                    "sha256": "57dbdf89705f59d79bb20189c8b1c784ea4105323d0bcd07eec74e818cc8c106",
+                    "role": "ubo-module"
+                },
+                {
+                    "path": "src/js/jsonpath.js",
+                    "bytes": 23391,
+                    "sha256": "2accde5c2b714e96b22e9811cd7accb6a964b5144a26c9586073560e648ead44",
+                    "role": "ubo-module"
+                },
+                {
+                    "path": "src/js/static-filtering-parser.js",
+                    "bytes": 170336,
+                    "sha256": "4c82e52d9f14b62e1d30e300d98a927eba92dfb986c0dda6ec475bc01681b127",
+                    "role": "ubo-module"
+                },
+                {
+                    "path": "src/lib/csstree/css-tree.js",
+                    "bytes": 202812,
+                    "sha256": "2130e7d0fd4fa1e49c44d3f587026178ac2944bd6703be7d91fc406ed322ac3b",
+                    "role": "ubo-module"
+                }
+            ]
+        },
+        "uAssets": {
+            "url": "https://github.com/uBlockOrigin/uAssets.git",
+            "rawUrl": "https://raw.githubusercontent.com/uBlockOrigin/uAssets",
+            "commit": "52470d6a8e5d50ebd65963dc9ec7ce30e7cc8957",
+            "files": []
+        }
+    }
+}

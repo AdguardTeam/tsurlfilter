@@ -1,0 +1,12 @@
+! Checksum: psvC2zZxhQDJyrxafPq2Kg
+! Title: AdGuard Base test filter
+! Description: Synthetic rules for example.com and example.org.
+! Version: 1.2.3
+! TimeUpdated: 1970-01-01T00:00:00+00:00
+! Expires: 12 hours (update frequency)
+!+ PLATFORM(corelibs)
+||example.com^
+!+ NOT_PLATFORM(mac)
+example.org##.banner
+||example.com^
+! Comment

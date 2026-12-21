@@ -1,0 +1,5 @@
+{
+    "name": "AdGuard Base test filter",
+    "description": "Synthetic rules for example.com and example.org.",
+    "expires": "1 day"
+}
