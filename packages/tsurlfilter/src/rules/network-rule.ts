@@ -1137,6 +1137,27 @@ export class NetworkRule implements IRule {
             return false;
         }
 
+        if (!this.matchModifiers(request)) {
+            return false;
+        }
+
+        return this.pattern.matchPattern(request, true);
+    }
+
+    /**
+     * Checks the rule's modifier conditions against a request without testing
+     * the pattern: `match()` is this check plus the shortcut prefilter and the
+     * pattern test.
+     *
+     * Used by the runtime exclusion scan of `@adguard/tswebextension`, which
+     * asks "could this rule participate in the decision for this request"
+     * while the actual pattern is evaluated elsewhere.
+     *
+     * @param request Request to check.
+     *
+     * @returns True when every modifier condition holds.
+     */
+    public matchModifiers(request: Request): boolean {
         if (this.isOptionEnabled(NetworkRuleOption.Method) && !this.matchMethod(request.method)) {
             return false;
         }
@@ -1200,7 +1221,7 @@ export class NetworkRule implements IRule {
             return false;
         }
 
-        return this.pattern.matchPattern(request, true);
+        return true;
     }
 
     /**
@@ -2351,6 +2372,12 @@ export class NetworkRule implements IRule {
             throw new SyntaxError('$reason modifier is only allowed with $document modifier');
         }
 
+        // `$to` and `$denyallow` cannot be used together, even when another
+        // modifier owns one of the validation branches below.
+        if (this.toModifier !== null && this.denyAllowDomains !== null) {
+            throw new SyntaxError('modifier $to is not compatible with $denyallow modifier');
+        }
+
         if (this.advancedModifier instanceof RemoveParamModifier) {
             this.validateRemoveParamRule();
         } else if (this.advancedModifier instanceof UrlTransformModifier) {
@@ -2361,10 +2388,6 @@ export class NetworkRule implements IRule {
             this.validatePermissionsRule();
         } else if (this.headerModifier instanceof HeaderModifier) {
             this.validateHeaderRule();
-        } else if (this.toModifier !== null) {
-            this.validateToRule();
-        } else if (this.denyAllowDomains !== null) {
-            this.validateDenyallowRule();
         }
     }
 
@@ -2462,26 +2485,6 @@ export class NetworkRule implements IRule {
                 const message = 'Request headers removal of $removeheaders is not compatible with $header rules.';
                 throw new SyntaxError(message);
             }
-        }
-    }
-
-    /**
-     * $to rules are not compatible $denyallow - these rules considered invalid
-     * and will be discarded.
-     */
-    private validateToRule(): void {
-        if (this.denyAllowDomains) {
-            throw new SyntaxError('modifier $to is not compatible with $denyallow modifier');
-        }
-    }
-
-    /**
-     * $denyallow rules are not compatible $to - these rules considered invalid
-     * and will be discarded.
-     */
-    private validateDenyallowRule(): void {
-        if (this.toModifier) {
-            throw new SyntaxError('modifier $to is not compatible with $denyallow modifier');
         }
     }
 

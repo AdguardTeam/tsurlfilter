@@ -12,6 +12,8 @@ import {
 import { CosmeticResult, type ScriptletData } from '@adguard/tsurlfilter';
 
 import { MAIN_FRAME_ID } from '../../../../src/lib/common/constants';
+import { extCssInjectedApply } from '../../../../src/lib/common/extcss-apply-fn';
+import { EXTCSS_PROTOCOL } from '../../../../src/lib/common/extcss-protocol';
 import { MESSAGE_HANDLER_NAME, MessageType } from '../../../../src/lib/common/message-constants';
 import { MessagesApi } from '../../../../src/lib/mv3/background/messages-api';
 import { computeRuleHashCached } from '../../../../src/lib/mv3/background/preregistered-scripts/hasher';
@@ -37,6 +39,7 @@ const { appContextMock, engineApiMock } = vi.hoisted(() => ({
             settings: {
                 collectStats: false,
                 debugScriptlets: false,
+                extCssScriptUrl: 'extcss-inject.js',
             },
         },
     },
@@ -320,7 +323,10 @@ describe('Cosmetic rules injection on document commit', () => {
         vi.mocked(chrome.scripting.insertCSS).mockReset();
         // The result is the one the function that disposes ExtendedCss returns.
         vi.mocked(chrome.scripting.executeScript).mockReset().mockResolvedValue([{ result: true }] as any);
-        vi.mocked(removeParamInjectionService.injectRemoveParam).mockReset();
+        vi.mocked(removeParamInjectionService.injectRemoveParam)
+            .mockReset()
+            .mockResolvedValue(undefined);
+        vi.mocked(removeParamInjectionService.invalidateTab).mockClear();
         engineApiMock.matchCosmetic.mockReturnValue(new CosmeticResult());
         appContextMock.cosmeticsInjectedOnStartup = false;
         appContextMock.preregisteredScriptRules = undefined;
@@ -348,6 +354,27 @@ describe('Cosmetic rules injection on document commit', () => {
         });
         await vi.waitFor(() => expect(getScriptTargets()).toEqual([frameTarget]));
         expect(removeParamInjectionService.injectRemoveParam).toHaveBeenCalledWith(TAB_ID, MAIN_FRAME_ID, PAGE_URL);
+        expect(removeParamInjectionService.invalidateTab).toHaveBeenCalledWith(TAB_ID);
+    });
+
+    it('clears the previous document injection state before the commit injection', () => {
+        startNavigation(PAGE_URL);
+
+        // No `onBeforeNavigate` for this document: the commit is the only
+        // event, as after a same-URL reload within the recalculation
+        // threshold.
+        reportCommit(FIRST_DOCUMENT_ID);
+
+        // `injectRemoveParam()` checks the tab's failure mark before its first
+        // `await`, so the reset must run first. With the reversed order a
+        // document whose injection failed would keep the next document of the
+        // same tab without the patch.
+        expect(vi.mocked(removeParamInjectionService.invalidateTab).mock.invocationCallOrder[0])
+            .toBeLessThan(
+                vi.mocked(removeParamInjectionService.injectRemoveParam).mock.invocationCallOrder[0],
+            );
+        expect(removeParamInjectionService.injectRemoveParam)
+            .toHaveBeenCalledWith(TAB_ID, MAIN_FRAME_ID, PAGE_URL);
     });
 
     it('does not inject again when the content script starts after the reported commit', async () => {
@@ -518,6 +545,31 @@ describe('Cosmetic rules injection on document commit', () => {
         await vi.waitFor(() => expect(getCssTargets()).toEqual([firstDocumentTarget]));
         await waitForInjections();
         expect(getScriptTargets()).toEqual([]);
+    });
+
+    it('keeps CSS in a pre-existing document covered by boot registrations', async () => {
+        startNavigation(PAGE_URL);
+        const frame = tabsApi.getFrameContext(TAB_ID, MAIN_FRAME_ID)!;
+        const rules = ['h1:has(> span) { display: none !important; }'];
+        frame.preparedCosmeticResult!.extCssRules = rules;
+        frame.preparedCosmeticResult!.areHitsStatsCollected = true;
+
+        await registerScriptletAfterBackgroundStart();
+        appContextMock.preregisteredScriptRulesAtBoot = appContextMock.preregisteredScriptRules;
+        appContextMock.preregisteredScriptRules = new Map();
+
+        await startContentScript(FIRST_DOCUMENT_ID);
+        expect(getCssTargets()).toEqual([firstDocumentTarget]);
+        await vi.waitFor(() => expect(chrome.scripting.executeScript).toHaveBeenCalledWith(expect.objectContaining({
+            target: firstDocumentTarget,
+            func: extCssInjectedApply,
+            args: [rules, true, EXTCSS_PROTOCOL],
+        })));
+        await waitForInjections();
+        expect(getScriptTargets()).toEqual([]);
+        expect(vi.mocked(chrome.scripting.executeScript).mock.calls.filter(
+            ([injection]) => 'func' in injection && injection.func === extCssInjectedApply,
+        )).toHaveLength(1);
     });
 
     it('injects a script registered after the load of a document the background has seen no request of', async () => {

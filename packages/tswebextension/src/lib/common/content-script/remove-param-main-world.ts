@@ -15,6 +15,24 @@
 import { type RemoveParamDescriptor } from '../utils/remove-param-rules';
 
 /**
+ * Result of installing the main-world `$removeparam` History API patch.
+ */
+export interface RemoveParamPatchResult {
+    /**
+     * Whether the patch installed. A failed install returns `false` instead
+     * of this object.
+     */
+    installed: true;
+
+    /**
+     * Whether the patch applied the initial descriptor pass to the matched
+     * URL. False when the page had already left that URL, because the patch
+     * skips the pass then.
+     */
+    appliedInitial: boolean;
+}
+
+/**
  * Patches `history.pushState` and `history.replaceState` so that every
  * History API navigation has `$removeparam` rules applied locally using
  * pre-loaded rule descriptors.
@@ -55,13 +73,21 @@ import { type RemoveParamDescriptor } from '../utils/remove-param-rules';
  * with an empty descriptor list.
  * @param matchedUrl URL the background matched the descriptors for. The
  * initial pass is skipped when the page is no longer at this URL.
+ * @param readyMessageType Message type of the readiness signal that MV2 posts
+ * to the isolated-world bridge. MV3 omits it and confirms installation with
+ * the return value, so the signal never appears in a page main world. Passed
+ * in because the serialized function cannot reference module-level constants.
+ *
+ * @returns A {@link RemoveParamPatchResult} when the patch is installed,
+ * otherwise `false`. The result reports whether the initial pass ran.
  */
 export function patchHistoryForRemoveParam(
     rawDescriptors: RemoveParamDescriptor[],
     nonce: string,
     secret: string,
     matchedUrl: string,
-): void {
+    readyMessageType?: string,
+): RemoveParamPatchResult | false {
     /**
      * Parsed descriptor used internally.
      */
@@ -187,7 +213,7 @@ export function patchHistoryForRemoveParam(
     const replaceStateDesc = Object.getOwnPropertyDescriptor(proto, 'replaceState');
 
     if (!pushStateDesc?.value || !replaceStateDesc?.value) {
-        return;
+        return false;
     }
 
     const originalPushState: typeof window.history.pushState = pushStateDesc.value;
@@ -475,16 +501,20 @@ export function patchHistoryForRemoveParam(
     // Apply the descriptors only when the page is still at the URL the
     // background matched them for. The injection is asynchronous: the page
     // may have navigated to another route in the meantime, and the descriptor
-    // list for the current route arrives on its own.
-    if (isMatchedUrlCurrent(matchedUrl)) {
+    // list for the current route arrives on its own. Report whether this pass
+    // ran, because the background logs the removal only when it did.
+    const appliedInitial = isMatchedUrlCurrent(matchedUrl);
+    if (appliedInitial) {
         processUrl(window.history.state, document.title, window.location.href, false);
     }
 
     // Expose a non-enumerable updater function on `window` keyed by the
-    // injection nonce.  The background calls this directly via
-    // `chrome.scripting.executeScript({ world: 'MAIN' })` (MV3) or
-    // `<script>` element injection (MV2), so no broadcasting through
-    // `window.postMessage` or extension messaging is needed.
+    // injection nonce. The background calls this directly via
+    // `chrome.scripting.executeScript({ world: 'MAIN' })` (MV3) or a
+    // `<script>` element from the isolated world (MV2), so descriptor updates
+    // need no extension messaging. Only the readiness handshake below uses
+    // `window.postMessage`, to confirm that the page CSP did not block the
+    // MV2 inline script.
     Object.defineProperty(window, nonce, {
         value: (
             token: string,
@@ -527,4 +557,18 @@ export function patchHistoryForRemoveParam(
         enumerable: false,
         writable: false,
     });
+
+    // Signal readiness to the isolated-world bridge. Only MV2 passes the
+    // type: it needs this handshake because a page Content-Security-Policy
+    // can block the inline script, while MV3 confirms with the return value.
+    // MV3 therefore posts no readiness message.
+    if (readyMessageType !== undefined) {
+        try {
+            window.postMessage({ type: readyMessageType, nonce, appliedInitial }, '*');
+        } catch {
+            // Ignore: MV2 fails on the background timeout.
+        }
+    }
+
+    return { installed: true, appliedInitial };
 }

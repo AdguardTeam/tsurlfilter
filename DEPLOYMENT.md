@@ -47,9 +47,13 @@ derived from the package changelog and injected temporarily by
    (`@adguard/dnr-rulesets` releases publish to the internal Artifact Keeper
    instead of npm; its npm package is fed by the weekly `latest`-line snapshot
    of `publish-stable-dnr-rulesets.yml`, see AG-59859) → tag
-   `<package>-v<version>` (created only after the publish
-   succeeds) → private GitHub Release in this repository and, in parallel,
-   mirror to `AdguardTeam/tsurlfilter` + public GitHub Release → Slack.
+   `<package>-v<version>` (created only after the publish succeeds, through the
+   shared
+   `AdGuardSoftwareLimited/ext-shared-actions/.github/actions/create-git-tag@master`
+   action as an annotated tag; `tag after build, never move a tag`: an existing
+   tag is never deleted or moved) → private GitHub Release in this repository
+   and, in parallel, mirror to `AdguardTeam/tsurlfilter` + public GitHub Release
+   → Slack.
 
 There is no version-increment workflow. Start the next release by dispatching
 `prepare-release.yml` with the next version.
@@ -73,6 +77,11 @@ section instead.
     -f ref=<merge-commit-sha-of-the-release-pr>
   ```
 
+  The workflow file comes from the git ref the run is dispatched from, not
+  from the `ref` input: dispatch from the branch that carries the fix (for
+  example `master` after the fix is merged), and pass the release commit (the
+  merge commit SHA of the release PR) in the `ref` input.
+
 - **Partial publish** (the version is already on the registry, but a later leg
   failed — e.g. tag or mirror): do **not** re-dispatch — the publish would be
   rejected (409) and the later legs are gated on a successful publish. Re-run
@@ -93,55 +102,110 @@ section instead.
   if the version is not yet on the registry, otherwise complete the
   tag, private-release, and mirror legs manually.
 
+- **Existing tag on the same commit**: do not retry with a fresh dispatch
+  pinned to the merge commit SHA — when the version is already on the
+  registry, the dispatch fails at the publish leg with 409 and the tag job is
+  skipped. Re-run the failed jobs of the original run instead (including after
+  a partial publish), so the tag job keeps the existing `<package>-v<version>`
+  tag without a push and the remaining release legs complete.
+- **Existing tag on another commit**: if the tag already points at a different
+  commit, the tag job fails without moving it. Do not rewrite or delete the
+  tag — release a new patch (new version) instead. The publish workflow
+  releases only the prepared `<package>-v<version>` version; its dispatch
+  takes `package`, `ref` and `dry_run`.
+
+The tag is created through the shared
+`AdGuardSoftwareLimited/ext-shared-actions/.github/actions/create-git-tag@master`
+action only after the publish leg succeeds (`tag after build, never move a
+tag`).
+
 ## Scheduled automation
 
+- `build.yml` runs a nightly full CI matrix (all `test-<package>-output`
+   targets) daily at 03:17 UTC on `master`; regular master pushes run only the
+   affected closure against the previous master commit. Two accepted gaps are
+   backstopped by the nightly: a semantic merge conflict between two
+   individually-green merges, and a *pending* push run replaced by a newer
+   push (GitHub keeps one pending run per concurrency group), whose range
+   waits for the nightly. Nightly failures are
+   reported to Slack (`#adguard-extension-vcs`) and are owned by the
+   Extensions on-call.
 - `update-companiesdb.yml` regenerates the tswebextension companies database
    every Tuesday at 11:00 UTC and pushes meaningful changes to `master` through
    Octopass `protected-push` (the commit avoids `[skip ci]` so `mirror.yml`
    still syncs the update to the public repo). Failures are reported to Slack.
 - `publish-stable-dnr-rulesets.yml` builds and publishes `@adguard/dnr-rulesets`
-   once daily (00:17 UTC) from the `stable/dnr-rulesets-5.0`,
-   `stable/dnr-rulesets-6.0` and `stable/dnr-rulesets-6.1` branches; the older
-   stable lines are no longer published. The lines carry incompatible ruleset
-   formats: 6.0 and 6.1 are built with `@adguard/dnr-converter` 2.x (metadata
-   split into `metadata.chunk` rules), 5.0 with 1.x, and neither reader loads
-   the other format. Each line therefore has its own dist-tag:
+   once daily (00:17 UTC) for line 7.0 from the `stable/dnr-rulesets-7.0`
+   branch. The lines do not share a ruleset format: 7.0 is built with
+   `@adguard/dnr-converter` 3.x, 6.0 and 6.1 with 2.x (metadata split into
+   `metadata.chunk` rules), and 5.0 with 1.x; a 5.0 reader cannot load the
+   chunked rulesets of 6.0, 6.1 or 7.0. Lines 5.0, 6.0, and 6.1 are disabled
+   (their branches, tags, and existing versions stay unchanged). Line 7.0 is
+   pinned by its own dist-tag, so a consumer stays on the converter major its
+   rulesets were produced with:
 
-   | Line | Branch | Dist-tag |
-   | --- | --- | --- |
-   | 5.0 | `stable/dnr-rulesets-5.0` | `latest` |
-   | 6.0 | `stable/dnr-rulesets-6.0` | `stable-6.0` |
-   | 6.1 | `stable/dnr-rulesets-6.1` | `stable-6.1` |
+   | Line | Branch | npm dist-tag | AK dist-tag |
+   | --- | --- | --- | --- |
+   | 7.0 | `stable/dnr-rulesets-7.0` | `latest` | `stable-7.0` |
 
-   `latest` stays on 5.0 until consumers read the 6.0 format; to move it,
-   change `LATEST_LINE` in the workflow, this table and `AGENTS.md`
-   (`scripts/ci/check-package-lists.mjs` fails on a mismatch). 6.0 stays in
-   the list while `stable/v5.5`, which pins a 6.0 version, is still supported.
-   Versions use `<major>.<minor>.<UTC timestamp>` and are injected only for
-   that build.
-   Each line runs `_publish-stable-dnr-rulesets-line.yml` and publishes its
+   Line 7.0 always publishes to Artifact Keeper under `stable-7.0`; npm
+   `latest` belongs to 7.0 and updates on the Monday round or on a dispatch
+   with `publish_npm=true`. To move npm `latest`, change `LATEST_LINE` in the
+   workflow, this table and `AGENTS.md` (`scripts/ci/check-package-lists.mjs`
+   fails on a mismatch). Versions use
+   `<major>.<minor>.<UTC timestamp>` and are injected only for that build.
+   Line 7.0 runs `_publish-stable-dnr-rulesets-line.yml` and publishes its
    tarball to the internal Artifact Keeper npm registry (shared
    `deploy-to-ak-npm.yml`), where the browser-extension auto-build installs
-   rulesets from. The public npm registry receives the `latest` line only,
-   once a week — on the Monday round; `resolve-lines` computes the per-line
-   `publish_npm` flag, and a manual dispatch can force it with
-   `publish_npm: true` for the `latest` line (a dispatch that asks for npm on
-   another line fails). Other lines stay Artifact-Keeper-only: their npm tags
-   never existed, so nothing can depend on them. The npm leg is an
-   idempotency check with `scripts/ci/check-npm-version.sh` followed by the
-   publish; the check fails closed, so a 429, 5xx or timeout skips the publish
-   instead of pushing blindly, and there is no automatic retry (a failed
-   publish waits for the next weekly round, AG-59859). A manual dispatch with
-   `line` set publishes one line; an empty `line` publishes all of them.
-   Failures are reported to Slack.
+   rulesets from. Artifact Keeper receives `stable-7.0` daily; the public npm
+   registry receives `latest` once a week — on the Monday round — or on a
+   manual dispatch with `publish_npm: true` for the `latest` line (a dispatch
+   that asks for npm on another line fails); `resolve-lines` computes the
+   `publish_npm` flag. The npm leg is an idempotency check with
+   `scripts/ci/check-npm-version.sh` followed by the publish; the check fails
+   closed, so a 429, 5xx or timeout skips the publish instead of pushing
+   blindly, and there is no automatic retry (a failed publish waits for the
+   next weekly round, AG-59859). A manual dispatch with `line` set publishes
+   that line; an empty `line` publishes all enabled lines (7.0). Failures are
+   reported to Slack.
+  - **Release preview**: in the `build` job, after the tarball is built and
+    verified and before the artifact upload and the publish jobs, the shared
+    `AdGuardSoftwareLimited/ext-shared-actions/.github/actions/show-release-contents@master`
+    action prints the `Release contents` and `Changelog` annotations and a
+    `### Release contents` job summary. The inputs come from the `Stamp stable
+    version` output (`version` = `<line>.<timestamp>`), the exact published
+    tarball `build-output/artifacts/dnr-rulesets.tgz` (`files`), the built
+    commit (`changelog-ref`, `HEAD` of the checked out stable branch) and
+    `changelog-path: packages/dnr-rulesets/CHANGELOG.md`. `notes` is not
+    passed: the line parses no changelog section (a timestamp version has no
+    released section in that changelog). With empty notes the action emits a
+    non-failing `No release notes` warning, omits the `Release notes`
+    annotation, writes `_No changelog entries for this version._` in the
+    summary, and keeps the changelog link. This line creates no git tag, so
+    `tag` is not passed; the summary's dist-tag rows name the registry: the
+    Artifact Keeper dist-tag comes from the workflow's `tag` input
+    (`stable-<line>`), and the npm dist-tag row states `latest` only when
+    `publish_npm` is set. The summary rows also name the approval state
+    (none — the pipeline is unattended; `publish-ak` has no environment and
+    `npm-stable-dnr-rulesets` only restricts the workflow ref to `master`),
+    the ungated jobs and the coverage (this job's tarball only). The step
+    fails closed: a failed preview stops `build`, so the artifact is not
+    uploaded and neither publish job starts. To recover, merge the fix and
+    dispatch from the branch that carries it (`master`): the workflow file is
+    taken from the git ref the run is dispatched from, not from an input, and
+    the `line` input only selects which `stable/dnr-rulesets-<line>` branch
+    the build checks out; this line has no `ref` input and creates no release
+    tag.
   - **npm metadata budget**: the packument
     (`https://registry.npmjs.org/@adguard%2Fdnr-rulesets`) is ~79 MB of the
     registry's 100 MB limit, from 22 000+ versions at ~4 KB each, and it only
-    grows — published versions cannot be removed. The weekly `latest` line adds
-    ~0.2 MB a year; daily publishing of every line (three today) adds ~4.6 MB a
-    year and hits the limit in under 5 years, after which npm rejects every
-    publish with `E406 ... metadata is too large`. Check the size before raising
-    the cadence — a one-byte range request answers with the total in
+    grows — published versions cannot be removed. Only line 7.0 is enabled
+    and it publishes to npm on the weekly `latest` cadence: at ~4 KB per
+    version that adds ~0.2 MB a year. Daily publishing of the enabled line
+    would add ~1.5 MB a year and leave about 14 years on the remaining
+    ~21 MB, after which npm rejects every publish with
+    `E406 ... metadata is too large`. Check the size before raising the
+    cadence — a one-byte range request answers with the total in
     `content-range`, without downloading the 79 MB document:
 
     ```bash
@@ -161,9 +225,13 @@ section instead.
     window; a manual dispatch of such a line fails. A branch that exists
     but cannot be fetched fails the round instead of being skipped.
   - **Adding a line**: create `stable/dnr-rulesets-<line>` from the
-    release commit of that version, add the line to `ALL_LINES` in the
-    workflow and to this list and `AGENTS.md`
-    (`scripts/ci/check-package-lists.mjs` fails on a mismatch).
+    release commit of that version. Add the line to `ALL_LINES` in
+    `publish-stable-dnr-rulesets.yml`, to its header comment
+    (`# supported stable/dnr-rulesets-* branches (...)`), to the
+    `workflow_dispatch` `line` input description, to the dist-tag table above,
+    and to `AGENTS.md` (`scripts/ci/check-package-lists.mjs` fails on a
+    mismatch). In the table, a line other than `LATEST_LINE` gets `—` in the
+    npm dist-tag column; only `LATEST_LINE` gets `latest`.
   - **Branch protection required**: the pipeline publishes straight from
     the tip of each stable branch, and its only environment,
     `npm-stable-dnr-rulesets`, restricts the workflow ref (limited to
@@ -194,6 +262,26 @@ logger, css-tokenizer, eslint-plugin-logger-context
 `@adguard/dnr-converter` also has a peer dependency on the external
 `@adguard/re2-wasm` (published from `ext-re2-wasm`, Wave 4A/4B) — consumed from
 the npm registry at install time, not built in this repo.
+
+`@adguard/agtree` is the rule parser of `@adguard/scriptlets`, which is
+published from the separate `ext-scriptlets` repository and consumed here
+through the pnpm catalog. Scriptlets is therefore an external step of the same
+order:
+
+```text
+agtree (this repository)
+  -> scriptlets (ext-scriptlets)
+    -> tsurlfilter, dnr-converter, tswebextension
+```
+
+Release `@adguard/scriptlets` right after `@adguard/agtree`, bump its catalog
+pin here, and only then release the packages that depend on it — as patch
+versions, since only a dependency pin changes. The published tarballs of
+`tsurlfilter`, `dnr-converter` and `tswebextension` pin the scriptlets version
+exactly, while the browser extension depends on scriptlets directly, so
+differing pins leave it with two copies of every shared dependency. That is how
+the `@adguard/agtree` 5.0.0 release left a duplicate `@adguard/agtree` in the
+extension's tree, and its bundle-size gate rejects duplicate package versions.
 
 ## GitHub Environment
 

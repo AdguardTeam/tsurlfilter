@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it describes: lower case, without the scheme, the credentials, the port, the path,
   the query or the fragment that an imported or an old entry may carry, and without
   the `www.` prefix and the root label dot the generated rule covers anyway.
+- Added APIs to support preregistration of scriptlets and JavaScript rules.
 
 ### Changed
 
@@ -29,6 +30,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `$to` rule combined with `$denyallow` is now rejected even when it also
+  uses `$urltransform`, `$removeparam`, `$removeheader`, `$permissions` or
+  `$header`, e.g.
+  `||ads^$urltransform=/a/b/,to=~example.com,denyallow=example.org`.
+- Hostname patterns with upper-case letters, such as
+  `||EXAMPLE.COM^$removeparam=x`, now match.
+- Rules with an upper-case `$domain` value, such as
+  `path$domain=EXAMPLE.COM`, now match.
 - Removed stale UMD, IIFE, and CommonJS entry points from `package.json`.
 - Allowlist rules generated for a domain are now anchored to the URL host, so an
   entry for `example.com` no longer disables filtering on hosts that only start
@@ -54,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `image()`, `cross-fade()` and their `-webkit-*` variants) now match
   case-insensitively, so mixed-case function names such as `URL("...")` or
   `Image-Set("..." 1x)` can no longer be used to load external resources.
+- Fixed matching of `$domain` lists containing regular expressions, escaped
+  separators or uppercase names.
+- Fixed case-sensitive matching for `$match-case` rules with wildcard patterns.
 - `$popup` rules now follow rule priority instead of the filter list order,
   so `@@||example.com^$popup,important` overrides `||example.com^$popup`.
 - Cosmetic exceptions (`$elemhide`, `$generichide`, `$specifichide`,
@@ -73,27 +85,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A permitted bare `*` in `$to`, e.g. `$to=*`, now applies to every request,
   including a request to an IP address.
 
-### Security
-
-## Unreleased
-
-### Added
-
-### Changed
-
-- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
-  Older Node.js versions are no longer supported.
-
-### Deprecated
-
-### Removed
-
-### Fixed
-
 - `$to` regexp values now match as written: an escaped `|` stays inside the
   regexp and its case is kept, e.g. `$to=/foo\D\.bar/` or
   `$to=/a\.(com\|org)/`. Invalid ones, e.g. `$to=/(/` or
   `$to=~/a\/|example.org`, are now rejected.
+
 - HTML filtering and CSS injection rules that contain a right parenthesis
   or the other quote character inside a single-quoted `:xpath()` literal now
   load and convert, e.g. `##^div:xpath(//div[contains(text(),')')])` and
@@ -102,6 +98,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as well, e.g. `##^div:xpath(//div[@a="C:\"])` (via
   [@adguard/agtree]). Previously such rules failed to parse or convert with a
   syntax error.
+
 - `SimpleRegex.isRegexPattern()` now rejects a pattern whose closing slash
   is escaped, e.g. `/a\/`, and the bare delimiters `/` and `//`. It counts
   the consecutive backslashes before the closing slash: an odd count
@@ -114,6 +111,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `https://example.com/?q=/a\/`, not a page path. `/` still matches every
   path as a plain pattern, while `[$path=//]` used to match every path and
   now matches only relative URLs that contain `//`.
+
 - `$domain` and `$denyallow` values whose unclosed regexp literal is
   followed by another list item, e.g. `$domain=~/a\/|example.org` and
   `$domain=~/|example.org`, are now rejected by the list parser with
@@ -131,15 +129,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   negated value left an empty restriction and the rule applied on every
   site. A value that ends with an escaped backslash, e.g. `/a\\/`, stays a
   regexp literal.
+
 - Bare `$removeparam` rules no longer treat a `?` inside a hash fragment as a
   query delimiter, so `https://example.com/page#route?param=1` stays unchanged.
   They also keep the hash fragment when they remove a real query string, e.g.
   `https://example.com/page?a=1#section` becomes
   `https://example.com/page#section` instead of `https://example.com/page`.
-- HTML filtering rules with a right parenthesis inside a regexp character
-  class now load, e.g. `$$div:contains(/a[)]b/)` and
-  `##^div:has-text(/a[)]b/)` (via [@adguard/agtree]). uBO `:contains()` rules
-  such as `##^div:contains(foo)` are no longer reported as a conversion error.
+
 - uBO→ADG conversion of HTML filtering `:has-text()` and `:contains()` now
   unquotes the argument and matches it case-insensitively, e.g.
   `##^script:has-text("admc")` becomes `$$script:contains(/admc/i)` (via
@@ -151,23 +147,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   chain needs a case-sensitive match. In such a mixed chain, a
   case-insensitive regexp becomes case-sensitive, because the merged regexp has
   a single flag set.
+
 - A document-wide allowlist rule, e.g. `@@||example.org^$document`, now
   disables the `$removeparam` rules it outranks, so the page URL is no longer
   cleaned when the user allowlists the site. A `$removeparam` rule with
   `$important` still applies.
+
 - Extended CSS pseudo-class arguments with a right parenthesis inside a quoted
   value now load in these shapes: `example.com$$div:matches-attr(data-x="a)b")`
   and `example.com$$div:contains(Ready: "a)b"):contains(/two/)`
   (via [@adguard/agtree]).
+
 - A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
   disables the `$removeheader` rules it outranks, so headers stay in place on
   the allowlisted page. A `$removeheader` rule with `$important` still
   applies.
 
+- A document-wide allowlist rule, e.g. `@@||example.org^$document`, now also
+  disables the `$urltransform` rules it outranks, so the page URL is no longer
+  rewritten on an allowlisted site. A `$urltransform` rule with `$important`
+  still applies.
+
+- Fixed `$replace` and `$urltransform` rules with an escaped comma: `\,` is now
+  a literal comma in the regexp and in the replacement, e.g.
+  `||example.org^$replace=/Example Domain/Example\, Domain/` inserts
+  `Example, Domain` [AdguardBrowserExtension#3019].
+
+### Security
+
+[AdguardBrowserExtension#3019]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3019
+
+## [7.0.1] - 2026-12-11
+
+### Changed
+
+- Updated [@adguard/scriptlets] to `v3.0.1`.
+
+[7.0.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tsurlfilter-v7.0.1
+
+## [7.0.0] - 2026-12-10
+
+### Changed
+
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+
+### Fixed
+
+- HTML filtering rules with a right parenthesis inside a regexp character
+  class now load, e.g. `$$div:contains(/a[)]b/)` and
+  `##^div:has-text(/a[)]b/)` (via [@adguard/agtree]). uBO `:contains()` rules
+  such as `##^div:contains(foo)` are no longer reported as a conversion error.
+
 ### Security
 
 [#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 [AdguardBrowserExtension#3006]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3006
+[7.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tsurlfilter-v7.0.0
 
 ## [6.1.0] - 2026-11-12
 
@@ -180,13 +216,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support of uBlock Origin `:remove-attr()` and `:remove-class()` pseudo-classes:
   rules with them are recognized as Extended CSS and passed to the Extended CSS
   engine [AdguardBrowserExtension#3538].
-- `Engine.isCosmeticRuleAllowlisted()` — a new method checking whether a
-  JS/scriptlet cosmetic rule is cancelled by an exception, with an
-  `ignoreExceptionUrlConditions` option skipping the `$path`/`$url` checks
-  of exceptions (build-time preregistration discovery).
-- `Engine.getCosmeticResult()` accepts an `ignorePath` option, and
-  `CosmeticRule.match()` — a new `ignorePath` parameter, both skipping the
-  `$path` modifier check.
 
 ### Changed
 

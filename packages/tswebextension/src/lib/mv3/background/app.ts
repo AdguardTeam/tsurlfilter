@@ -512,6 +512,9 @@ export class TsWebExtension implements AppInterface<
                 await this.applyFilteringConfiguration(configuration, res);
             } else {
                 await TsWebExtension.removeAllFilteringRules();
+
+                // Queue preregistration cleanup after stopping the engine and
+                // await it before updating tabs and the request cache.
                 await PreregisteredScriptsService.stop();
             }
 
@@ -539,6 +542,10 @@ export class TsWebExtension implements AppInterface<
                 );
             }
 
+            // Debug needs verbose scriptlets, which only dynamic injection
+            // can build: the gate depends on the runtime debug flag. The
+            // disabled branch above dropped the stored configuration and
+            // attempted to clear the registrations.
             if (configuration.settings.filteringEnabled) {
                 const { debugScriptlets } = configuration.settings;
                 appContext.preregisteredScripts = configuration.preregisteredScripts;
@@ -1214,8 +1221,8 @@ export class TsWebExtension implements AppInterface<
     /**
      * Sets the debug scriptlets state.
      *
-     * Preregistration is re-evaluated immediately: verbose scriptlets exist
-     * only on the dynamic injection path.
+     * Queues an asynchronous re-evaluation when preregistration is configured:
+     * verbose scriptlets exist only on the dynamic injection path.
      *
      * @param debug Debug filtering state.
      *
@@ -1228,7 +1235,7 @@ export class TsWebExtension implements AppInterface<
         this.configuration.settings.debugScriptlets = debug;
 
         const { filteringEnabled } = this.configuration.settings;
-        PreregisteredScriptsService.reapplyGate(filteringEnabled && !debug);
+        PreregisteredScriptsService.reapply(filteringEnabled && !debug);
     }
 
     /**

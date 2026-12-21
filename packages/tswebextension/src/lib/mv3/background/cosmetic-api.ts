@@ -99,18 +99,6 @@ interface ApplyCosmeticRulesParams {
 }
 
 /**
- * Resolves a frame context for preregistered coverage lookups.
- *
- * @param tabId Tab id.
- * @param frameId Frame id.
- *
- * @returns Frame context or `undefined` when the frame is unknown.
- */
-const getFrameContext = (tabId: number, frameId: number): FrameMV3 | undefined => (
-    tabsApi.getFrameContext(tabId, frameId)
-);
-
-/**
  * Cosmetic api class.
  * Used to prepare and inject javascript and css into pages.
  */
@@ -1566,14 +1554,43 @@ export class CosmeticApi extends CosmeticApiCommon {
 
         const tasks: Promise<void>[] = [];
 
+        // Remote rules and CSS do not depend on preregistered coverage:
+        // queue them before the coverage lookup, whose
+        // `filterUncoveredRules` awaits per-rule hashing. `remoteRules` only
+        // ever contains custom and user filter rules, which preregistered
+        // scripts (local filters only) never cover.
+        tasks.push(
+            CosmeticApi.applyRemoteCosmeticRules(
+                tabId,
+                frameId,
+                frameContext.preparedCosmeticResult.remoteRules,
+                documentId,
+            ),
+        );
+
+        if (shouldApplyCss) {
+            tasks.push(
+                CosmeticApi.applyCss(tabId, frameId, frameContext.preparedCosmeticResult.cssText),
+            );
+
+            // Deliberately not awaited: the ExtendedCss payload is ~50 KB and has
+            // to be compiled and executed in every matched frame, while
+            // `processOpenTabs` awaits this method before `isAppStarted` is
+            // set, so awaiting it delays startup for every open tab. The
+            // injection still starts immediately (`injectImmediately: true`).
+            // `applyExtCssRules` catches and logs its own errors, so this
+            // catch only guards against an unhandled rejection.
+            CosmeticApi.applyExtCssRules(frameContext).catch((e: unknown) => {
+                logger.error(`[tsweb.CosmeticApi.applyCosmeticRules]: unhandled ExtendedCss injection rejection for tabId ${tabId} and frameId ${frameId} `, e);
+            });
+        }
+
         // Skip dynamic injection of the rules covered by preregistered
         // content scripts — injecting them again would cause
         // double execution. Rules missing from the covered set (degraded at
         // sync time, or added to the registration after a pre-existing page
-        // loaded) still go through the dynamic path. `remoteRules` below
-        // doesn't need this guard: it only ever contains custom/user filter
-        // rules, which preregistered scripts (local filters only) never cover.
-        const coveredRules = getCoveredRules(tabId, frameContext, getFrameContext, preExistingDocument);
+        // loaded) still go through the dynamic path.
+        const coveredRules = getCoveredRules(frameContext, preExistingDocument);
 
         const { localRules } = frameContext.preparedCosmeticResult;
 
@@ -1612,32 +1629,6 @@ export class CosmeticApi extends CosmeticApiCommon {
                     ),
                 );
             }
-        }
-
-        tasks.push(
-            CosmeticApi.applyRemoteCosmeticRules(
-                tabId,
-                frameId,
-                frameContext.preparedCosmeticResult.remoteRules,
-                documentId,
-            ),
-        );
-
-        if (shouldApplyCss) {
-            tasks.push(
-                CosmeticApi.applyCss(tabId, frameId, frameContext.preparedCosmeticResult.cssText),
-            );
-
-            // Deliberately not awaited: the ExtendedCss payload is ~50 KB and has
-            // to be compiled and executed in every matched frame, while
-            // `processOpenTabs` awaits this method before `isAppStarted` is
-            // set, so awaiting it delays startup for every open tab. The
-            // injection still starts immediately (`injectImmediately: true`).
-            // `applyExtCssRules` catches and logs its own errors, so this
-            // catch only guards against an unhandled rejection.
-            CosmeticApi.applyExtCssRules(frameContext).catch((e: unknown) => {
-                logger.error(`[tsweb.CosmeticApi.applyCosmeticRules]: unhandled ExtendedCss injection rejection for tabId ${tabId} and frameId ${frameId} `, e);
-            });
         }
 
         return Promise.allSettled(tasks);

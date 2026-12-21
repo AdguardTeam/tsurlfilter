@@ -20,19 +20,25 @@ topological publish order.
    (`latest`, or the prerelease channel like `alpha`/`beta`).
 2. **Test and build** — injects temporary versions into all publishable
    manifests, runs the package's Docker `test-<package>-output` and
-   `build-<package>-output` targets, verifies the produced `.tgz`, and uploads
-   it as an Actions artifact.
+   `build-<package>-output` targets, verifies the produced `.tgz`, posts the
+   release-contents annotations and job summary via the shared
+   [`show-release-contents`] action, and uploads the `.tgz` as an Actions
+   artifact. The reviewer reads them in this job on the run page before
+   approving the environment gate; the approval dialog does not show them.
 3. **Publish** — publishes the `.tgz` to npm with OIDC trusted publishing,
    under the computed dist-tag. With the `publish_target: ak` input the npm
    leg is skipped and the `.tgz` goes to the internal Artifact Keeper npm
    registry instead (used for dnr-rulesets releases, whose public npm package
    is fed by the weekly `latest`-line snapshot of
    `publish-stable-dnr-rulesets.yml`).
-4. **Tag** — creates the `<package>-v<version>` tag on the target ref **only
-   after the publish leg has succeeded** (npm or Artifact Keeper;
-   `force: false`, the shared `git-tag.yml` default, so an existing tag is never
-   silently moved — a re-run of an already-released version fails instead of
-   rewriting history).
+4. **Tag** — creates the `<package>-v<version>` annotated tag on the target
+   ref **only after the publish leg has succeeded** (npm or Artifact Keeper)
+   through the shared
+   [`create-git-tag@master`](https://github.com/AdGuardSoftwareLimited/ext-shared-actions/tree/master/.github/actions/create-git-tag)
+   action, with `tag` and `tag-message` set to the tag. The action creates and
+   pushes a missing tag without force, succeeds without a push when the
+   existing tag points at the same peeled commit, and fails without moving the
+   tag when it points at another commit (`tag after build, never move a tag`).
 5. **Release legs (parallel)** — two sibling jobs with the same guard:
    **private release** creates the GitHub Release of record in this
    repository, and **mirror and release** mirrors refs to the public repo and
@@ -136,27 +142,47 @@ right recovery depends on what completed before the failure:
 - **Nothing was published** (e.g. a genuine pre-publish failure): bump the
   version via the prepare workflow and release the new version.
 
-### Tag already exists (git-tag fails)
+### Tag already exists
 
-The tag `<package>-v<version>` already points at the published commit. Tags are
-created with `force: false` (never silently moved) and only **after** the npm
-publish succeeds, so a re-run of an already-completed release fails at the tag
-step instead of rewriting history. This is expected: the version is already on
-the registry and the tag exists. The tag does not prove both GitHub Releases
-exist — it is pushed before either release job starts and stays when one of
-them fails, and versions from before this change have no private release.
-Check both release jobs of the original run and re-run the failed ones. To
-ship the same change again, bump the version via the prepare workflow. A
-`dry_run` re-run never hits this — under
-`dry_run` the tag, gh-release, and mirror-and-release jobs are skipped entirely.
+The tag `<package>-v<version>` already exists on origin. It is created only
+**after** the publish leg succeeds, through the shared
+`AdGuardSoftwareLimited/ext-shared-actions/.github/actions/create-git-tag@master`
+action, and the action never moves or rewrites a tag.
+
+- **Same commit** — when the existing tag points at the same peeled commit as
+  the checked-out release commit, the tag job succeeds without a push and the
+  tag stays unchanged. A partially completed run on the same commit can still
+  be completed by re-running failed jobs.
+- **Partial publish** — the version is already on the registry but the tag or
+  one of the GitHub Release legs failed: do **not** bump the version and do not
+  re-dispatch. Re-run the failed jobs of the original run; the tag job
+  succeeds without a push on the same commit and the release legs complete.
+  The tag does not prove both GitHub Releases exist — it is pushed before
+  either release job starts and stays when one of them fails, and versions
+  from before this change have no private release.
+- **Another commit** — when the tag points at a different commit, the tag job
+  fails with an error naming both commits and does not move the tag. To ship
+  the same change again, bump the version via the prepare workflow instead of
+  rewriting the existing one. The workflow releases only the prepared
+  `<package>-v<version>` version; its dispatch takes `package`, `ref` and
+  `dry_run`.
+
+A `dry_run` re-run never hits this — under `dry_run` the tag, gh-release, and
+mirror-and-release jobs are skipped entirely.
 
 ### Re-running a failed publish
 
 Go to **Actions → Publish release → Run workflow** and trigger the caller with
 `package` and the `ref` pinned to the merge commit SHA of the release PR. Do
 not leave `ref` empty: the changelog at the current `master` tip may already
-describe a newer version, and an empty `ref` publishes whatever it says. For
-failures after something has already been published, re-dispatching is not
-safe — see ["Re-running a release manually"](../../DEPLOYMENT.md#re-running-a-release-manually)
+describe a newer version, and an empty `ref` publishes whatever it says. The
+workflow file comes from the git ref the run is dispatched from, not from the
+`ref` input: dispatch from the branch that carries the fix (for example
+`master` after the fix is merged), and pass the release commit (the merge
+commit SHA of the release PR) in the `ref` input. For failures after something
+has already been published, re-dispatching is not safe — see
+["Re-running a release manually"](../../DEPLOYMENT.md#re-running-a-release-manually)
 in `DEPLOYMENT.md` for the right recovery path. Optionally set `dry_run: true`
 to validate the pipeline without touching the registry.
+
+[`show-release-contents`]: https://github.com/AdGuardSoftwareLimited/ext-shared-actions/tree/master/.github/actions/show-release-contents

@@ -1,0 +1,7 @@
+# TODO: add documentation reference
+# Note: content blocking products do not support redirects
+adg_os_any|adg_ext_any:
+  name: adobe-visitor
+  aliases:
+    - adobe-visitor.js
+  description: Mocks the Experience Cloud Identity Service of Adobe.

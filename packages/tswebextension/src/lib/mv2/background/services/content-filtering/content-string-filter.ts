@@ -1,7 +1,7 @@
 import { CosmeticRuleType } from '@adguard/agtree';
 import { type CosmeticRule, type NetworkRule, type ReplaceModifier } from '@adguard/tsurlfilter';
 
-import { FilteringEventType, type FilteringLog } from '../../../../common/filtering-log';
+import { type ApplyCosmeticRuleEvent, FilteringEventType, type FilteringLog } from '../../../../common/filtering-log';
 import { type RuleInfo } from '../../../../common/rule-info';
 import { logger } from '../../../../common/utils/logger';
 import { nanoid } from '../../../../common/utils/nanoid';
@@ -9,9 +9,11 @@ import { getRuleTexts, type RuleTextProvider } from '../../../../common/utils/ru
 import { getDomain } from '../../../../common/utils/url';
 import { type RequestContext } from '../../request';
 
-import { documentParser } from './doc-parser';
+import { DocumentParser, documentParser, HtmlParseMode } from './doc-parser';
 import { EntityHandler } from './entity-handler';
 import { HtmlRuleSelector } from './rule/html-rule-selector';
+
+const XHTML_CONTENT_TYPE = 'application/xhtml+xml';
 
 export interface ContentStringFilterInterface {
     /**
@@ -102,7 +104,7 @@ export class ContentStringFilter implements ContentStringFilterInterface {
         }
 
         return contentTypeHeader.startsWith('text/html')
-            || contentTypeHeader.startsWith('application/xhtml+xml');
+            || contentTypeHeader.startsWith(XHTML_CONTENT_TYPE);
     }
 
     /**
@@ -113,14 +115,74 @@ export class ContentStringFilter implements ContentStringFilterInterface {
      * @param content Content string.
      *
      * @returns Modified content string.
+     *
+     * @throws Re-throws errors from default HTML filtering.
      */
     private applyHtmlRules(content: string): string {
-        const doc = documentParser.parse(content);
+        let mode = /<noscript/i.test(content) ? HtmlParseMode.NoscriptText : HtmlParseMode.Default;
+        if (mode === HtmlParseMode.NoscriptText && this.context.contentTypeHeader?.startsWith(XHTML_CONTENT_TYPE)) {
+            if (!documentParser.canFilterXhtml(content)) {
+                return content;
+            }
+            mode = HtmlParseMode.Default;
+        }
 
-        if (!doc) {
+        let events: ApplyCosmeticRuleEvent[];
+        let html: string | null;
+        try {
+            // Only genuine references get a marker. A literal &amp;#x2764; must
+            // never be decoded into a heart when the document is serialized.
+            const prefix = mode === HtmlParseMode.NoscriptText && content.includes('&#x')
+                ? `adg-hex-${nanoid()}-`
+                : '';
+            if (prefix && content.includes(prefix)) {
+                return content;
+            }
+            const source = prefix ? EntityHandler.escapeEntities(content, prefix) : content;
+            const doc = documentParser.parse(source, mode);
+            if (!doc) {
+                return content;
+            }
+
+            const marked = source !== content ? EntityHandler.exposeReferences(doc, prefix) : null;
+            events = this.removeHtmlMatches(doc);
+            if (!events.length) {
+                return content;
+            }
+
+            marked?.forEach((value, node) => {
+                node.nodeValue = value;
+            });
+            html = ContentStringFilter.serializeHtml(doc, mode);
+            if (html === null) {
+                return content;
+            }
+            if (prefix) {
+                html = html.replaceAll(prefix, '&#x');
+            }
+            if (mode === HtmlParseMode.NoscriptText && !ContentStringFilter.isEquivalentHtml(doc, html, prefix)) {
+                return content;
+            }
+        } catch (error) {
+            if (mode === HtmlParseMode.Default) {
+                throw error;
+            }
             return content;
         }
 
+        events.forEach((event) => this.filteringLog.publishEvent(event));
+        return html;
+    }
+
+    /**
+     * Applies selectors sequentially and defers events until the response is accepted.
+     *
+     * @param doc Detached response document.
+     *
+     * @returns Deletion events in rule order.
+     */
+    private removeHtmlMatches(doc: Document): ApplyCosmeticRuleEvent[] {
+        const events: ApplyCosmeticRuleEvent[] = [];
         const deleted: Set<Element> = new Set();
 
         for (let i = 0; i < this.htmlRules!.length; i += 1) {
@@ -128,7 +190,7 @@ export class ContentStringFilter implements ContentStringFilterInterface {
             const selectorList = rule.getHtmlSelectorList();
 
             if (!selectorList) {
-                logger.info(`[tsweb.ContentStringFilter.applyHtmlRules]: ignoring rule with invalid HTML selector: ${rule.getContent()}`);
+                logger.info(`[tsweb.ContentStringFilter.removeHtmlMatches]: ignoring rule with invalid HTML selector: ${rule.getContent()}`);
                 continue;
             }
 
@@ -148,7 +210,7 @@ export class ContentStringFilter implements ContentStringFilterInterface {
                     const ruleType = rule.getType();
                     const { appliedRuleText, originalRuleText } = getRuleTexts(rule, this.engineApi);
 
-                    this.filteringLog.publishEvent({
+                    events.push({
                         type: FilteringEventType.ApplyCosmeticRule,
                         data: {
                             tabId,
@@ -175,21 +237,122 @@ export class ContentStringFilter implements ContentStringFilterInterface {
             }
         }
 
-        // Add <!DOCTYPE html ... >
-        // https://github.com/AdguardTeam/AdguardBrowserExtension/issues/959
-        // XMLSerializer is used to serialize doctype object
+        return events;
+    }
+
+    /**
+     * Serializes the document without escaping raw noscript text or transforming its entities.
+     *
+     * @param doc Filtered document.
+     * @param mode Mode used for the input.
+     *
+     * @returns Serialized HTML, or null if the literal text cannot be restored unambiguously.
+     */
+    private static serializeHtml(doc: Document, mode: HtmlParseMode): string | null {
+        // Preserve the doctype so the browser uses the same compatibility mode.
         // eslint-disable-next-line no-undef
         const doctype = doc.doctype ? `${new XMLSerializer().serializeToString(doc.doctype)}\r\n` : '';
-
-        if (deleted.size > 0) {
-            // `documentElement` might be null in case if the rule matches entire document
-            // For example: `$$:contains(test)`, this is valid case and matches CoreLibs behavior
-            const docHtml = doc.documentElement?.outerHTML || '';
-
-            return doctype + EntityHandler.revertEntities(docHtml);
+        const root = doc.documentElement;
+        if (mode === HtmlParseMode.Default) {
+            // A rule matching the entire document may remove its root.
+            return doctype + EntityHandler.revertEntities(root?.outerHTML || '');
         }
 
-        return content;
+        // Keep document comments in order, including those before the doctype.
+        const serialize = (): string => Array.from(doc.childNodes, (node) => {
+            if (node === root) {
+                return root.outerHTML;
+            }
+            if (node === doc.doctype) {
+                return doctype;
+            }
+            return `<!--${node.nodeValue}-->`;
+        }).join('');
+
+        const elements = DocumentParser.getHtmlNoscriptElements(doc);
+        if (!elements.length) {
+            return serialize();
+        }
+
+        const texts = elements.map((element) => element.textContent ?? '');
+        const prefix = `adg-${nanoid()}-`;
+        let serialized: string;
+        try {
+            elements.forEach((element, index) => {
+                element.textContent = `${prefix}${index}!`;
+            });
+            serialized = serialize();
+        } finally {
+            elements.forEach((element, index) => {
+                element.textContent = texts[index];
+            });
+        }
+
+        // nanoid uses only URL-safe characters. A replacement callback keeps dollar
+        // sequences literal and never scans the inserted text for more markers.
+        const seen = new Set<number>();
+        let ambiguous = false;
+        const html = serialized.replace(new RegExp(`${prefix}([0-9]+)!`, 'g'), (_, id: string) => {
+            const index = Number(id);
+            if (seen.has(index) || index >= texts.length || String(index) !== id) {
+                ambiguous = true;
+                return '';
+            }
+            seen.add(index);
+            return texts[index];
+        });
+
+        return !ambiguous && seen.size === texts.length ? html : null;
+    }
+
+    /**
+     * Compare normalized trees, including template contents which are not child nodes.
+     *
+     * @param expected Filtered tree.
+     * @param actual Tree parsed from the final string.
+     *
+     * @returns Whether the two trees and all their template contents agree.
+     */
+    private static equalTrees(expected: Document | DocumentFragment, actual: Document | DocumentFragment): boolean {
+        expected.normalize();
+        actual.normalize();
+        if (!expected.isEqualNode(actual)) {
+            return false;
+        }
+
+        const templates = actual.querySelectorAll('template');
+        return Array.from(expected.querySelectorAll('template')).every((template, index) => (
+            !(template instanceof HTMLTemplateElement)
+                || ContentStringFilter.equalTrees(template.content, templates[index].content)
+        ));
+    }
+
+    /**
+     * Reparse in the original mode even when the last noscript element was removed.
+     *
+     * @param doc Filtered document with literal text restored.
+     * @param html Final HTML passed to subsequent rules.
+     * @param prefix Marker used for numeric references in the filtered tree.
+     *
+     * @returns Whether reparsing preserves the document and its compatibility mode.
+     */
+    private static isEquivalentHtml(doc: Document, html: string, prefix: string): boolean {
+        // Reuse the same marker so a literal reference rewritten as a numeric one fails the comparison.
+        const source = prefix ? EntityHandler.escapeEntities(html, prefix) : html;
+        const parsed = documentParser.parse(source, HtmlParseMode.NoscriptText);
+        if (!parsed || doc.compatMode !== parsed.compatMode) {
+            return false;
+        }
+
+        // The HTML parser supplies missing document elements. Discard only empty
+        // replacements for elements the rules actually removed, from the inside out.
+        for (const key of ['head', 'body', 'documentElement'] as const) {
+            const element = parsed[key];
+            if (!doc[key] && element && !element.hasAttributes() && !element.hasChildNodes()) {
+                element.remove();
+            }
+        }
+        return ContentStringFilter.equalTrees(doc, parsed);
     }
 
     /**

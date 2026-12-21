@@ -19,23 +19,6 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
 
 ### Fixed
 
-### Security
-
-## Unreleased
-
-### Added
-
-### Changed
-
-- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
-  Older Node.js versions are no longer supported.
-
-### Deprecated
-
-### Removed
-
-### Fixed
-
 - A right parenthesis inside a single-quoted `:xpath()` literal no longer
   closes an Extended CSS pseudo-class early. A quotation mark of the other
   kind inside such a literal no longer breaks the pseudo-class either.
@@ -50,6 +33,29 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
   reverse solidus still escapes a parenthesis, and an escaped reverse
   solidus does not escape the parenthesis after it, e.g.
   `:xpath(//a[contains(a\\)])`.
+
+- A regexp literal in a following extended CSS pseudo-class no longer extends
+  the argument of the previous one, so `:contains(foo):matches-css(color: /red/)`
+  and `:matches-css(position: fixed):matches-css(z-index: /\d+/)` tokenize as
+  two separate pseudo-classes.
+
+- A right parenthesis inside a quoted value no longer closes an extended CSS
+  pseudo-class argument early in these shapes: `:matches-css(a: "x)y", b: /c/)`,
+  `:matches-attr(data-x="a)b")`, `:matches-css(a: "x):")`,
+  `:matches-css(a: "x)y" !important)` and
+  `:matches-css(content: "a) !important")` keep the whole argument.
+
+### Security
+
+## [2.0.0] - 2026-12-09
+
+### Changed
+
+- **BREAKING:** `engines.node` now requires Node.js `^22.23.5 || ^24.22.1 || >=26.12.1`.
+  Older Node.js versions are no longer supported.
+
+### Fixed
+
 - A right parenthesis inside a regexp character class no longer closes an
   extended CSS pseudo-class early. Regexp literals are recognized both as
   the whole raw argument, e.g. `:has-text(/a[)]b/)`, and as the
@@ -65,17 +71,8 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
   turn a plain-text argument into a regexp. A right parenthesis after an
   escaped reverse solidus, e.g. `:has-text(/(a\\)/)`, now closes the
   argument as well.
-- A regexp literal in a following extended CSS pseudo-class no longer extends
-  the argument of the previous one, so `:contains(foo):matches-css(color: /red/)`
-  and `:matches-css(position: fixed):matches-css(z-index: /\d+/)` tokenize as
-  two separate pseudo-classes.
-- A right parenthesis inside a quoted value no longer closes an extended CSS
-  pseudo-class argument early in these shapes: `:matches-css(a: "x)y", b: /c/)`,
-  `:matches-attr(data-x="a)b")`, `:matches-css(a: "x):")`,
-  `:matches-css(a: "x)y" !important)` and
-  `:matches-css(content: "a) !important")` keep the whole argument.
 
-### Security
+[2.0.0]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/css-tokenizer-v2.0.0
 
 ## [1.3.0] - 2026-11-12
 

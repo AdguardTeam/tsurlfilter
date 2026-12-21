@@ -47,18 +47,6 @@ export class AppContext implements CanvasProtectionStore {
     accessor cosmeticsInjectedOnStartup!: boolean;
 
     /**
-     * Root seed of canvas noise for the current browser session.
-     */
-    @sessionDecorator(SessionStorageKey.CanvasProtectionSession)
-    accessor canvasProtectionSession: ProtectionSession | undefined;
-
-    /**
-     * Canvas protection script the browser last acknowledged.
-     */
-    @sessionDecorator(SessionStorageKey.CanvasProtectionRegistration)
-    accessor canvasProtectionRegistration: CanvasRegistrationRecord | undefined;
-
-    /**
      * Build-time preregistered script configuration, kept because the stored
      * configuration context excludes it: preregistration is re-evaluated
      * when the filtering log toggles debug scriptlets at runtime.
@@ -111,6 +99,18 @@ export class AppContext implements CanvasProtectionStore {
      * a successful clear. Plain (non-persisted) field.
      */
     public preregisteredScriptsRegistered?: boolean;
+
+    /**
+     * Root seed of canvas noise for the current browser session.
+     */
+    @sessionDecorator(SessionStorageKey.CanvasProtectionSession)
+    accessor canvasProtectionSession: ProtectionSession | undefined;
+
+    /**
+     * Canvas protection script the browser last acknowledged.
+     */
+    @sessionDecorator(SessionStorageKey.CanvasProtectionRegistration)
+    accessor canvasProtectionRegistration: CanvasRegistrationRecord | undefined;
 }
 
 export const appContext = new AppContext();

@@ -45,7 +45,11 @@ const validateManifest = (value: unknown, url: string): PreregisteredScriptsMani
         throw new Error(`Malformed manifest at ${url}: expected an object`);
     }
 
-    const { schemaVersion, hashes, scriptletFiles } = value as Partial<PreregisteredScriptsManifest>;
+    const {
+        schemaVersion,
+        hashes,
+        scriptletFiles,
+    } = value as Partial<PreregisteredScriptsManifest>;
 
     if (schemaVersion !== MANIFEST_SCHEMA_VERSION) {
         throw new Error(`Unsupported manifest schema version ${String(schemaVersion)} at ${url}`);
@@ -65,7 +69,11 @@ const validateManifest = (value: unknown, url: string): PreregisteredScriptsMani
         }
     }
 
-    return { schemaVersion, hashes, scriptletFiles };
+    return {
+        schemaVersion,
+        hashes,
+        scriptletFiles,
+    };
 };
 
 /**
@@ -91,14 +99,15 @@ const fetchManifest = async (scriptsPath: string): Promise<PreregisteredScriptsM
 };
 
 /**
- * Fetches the build-time manifest shipped next to the artifacts. It lists
- * the rule hashes with matching generated files and the scriptlet name →
- * function-file map.
+ * Fetches the build-time manifest shipped next to the artifacts: the schema
+ * version, the rule hashes with matching generated files and the scriptlet
+ * name → function-file map. The URL exclusions are not part of it — they are
+ * resolved at runtime from the live rule set.
  *
  * The manifest is this package's own build output, but it is still
  * validated: a missing, unreadable, malformed, or version-mismatched
- * manifest is a broken build, and failing the sync keeps the previous
- * registrations instead of silently dropping them.
+ * manifest is a broken build. When a sync needs the manifest, the failure
+ * keeps the previous registrations instead of silently dropping them.
  *
  * @param scriptsPath Extension-relative path to the preregistered scripts
  * directory.

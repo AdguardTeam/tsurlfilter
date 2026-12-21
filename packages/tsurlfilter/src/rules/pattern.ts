@@ -114,6 +114,9 @@ export class Pattern {
             return this.regex.test(request.hostname);
         }
 
+        // The engine matches the whole URL: a cut at a fixed length would let
+        // an end-anchored pattern match at the cut and hide a match that sits
+        // past it.
         return this.regex.test(request.url);
     }
 
@@ -178,8 +181,10 @@ export class Pattern {
         }
 
         // Rules like `/example/*` are rather often in the real-life filters,
-        // we might want to process them.
-        if (this.pattern.startsWith(this.shortcut)
+        // we might want to process them. `$match-case` keeps the regex: a
+        // substring search would ignore the case.
+        if (!this.matchcase
+            && this.pattern.startsWith(this.shortcut)
             && this.pattern.length === this.shortcut.length + 1
             && this.pattern.endsWith('*')) {
             this.patternShortcut = true;
@@ -190,7 +195,10 @@ export class Pattern {
             && this.pattern.endsWith(SimpleRegex.MASK_SEPARATOR)
             && this.pattern.indexOf('*') < 0
             && this.pattern.indexOf('/') < 0) {
-            this.hostname = this.pattern.slice(2, this.pattern.length - 1);
+            // DNS names are case-insensitive, so normalize the hostname before matching.
+            this.hostname = this.pattern
+                .slice(SimpleRegex.MASK_START_URL.length, this.pattern.length - SimpleRegex.MASK_SEPARATOR.length)
+                .toLowerCase();
             return;
         }
 

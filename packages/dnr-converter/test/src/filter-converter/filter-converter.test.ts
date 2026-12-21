@@ -354,6 +354,38 @@ describe('FilterConverter', () => {
             expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
         });
 
+        it.each([
+            '||ads^$to=~a.com,denyallow=b.com',
+            '||ads^$to=a.com,denyallow=b.com',
+        ])('reports $denyallow combined with $to and converts nothing: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(RuleScanError);
+            expect(errors[0].message).toContain('Modifiers $denyallow and $to cannot be used together');
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it('keeps a negated $to list without $denyallow', async () => {
+            const filter = createFilter(['||ads^$to=~a.com']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const [declarativeRule] = await ruleset.getDeclarativeRules();
+            expect(declarativeRule.condition.requestDomains).toBeUndefined();
+            expect(declarativeRule.condition.excludedRequestDomains).toEqual(['a.com']);
+        });
+
+        it('keeps $denyallow without $to', async () => {
+            const filter = createFilter(['||ads^$denyallow=b.com']);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(0);
+            const [declarativeRule] = await ruleset.getDeclarativeRules();
+            expect(declarativeRule.condition.excludedRequestDomains).toEqual(['b.com']);
+        });
+
         it('still converts a plain domain value', async () => {
             const filter = createFilter(['||example.org^$domain=example.com']);
             const [{ ruleset, errors }] = await converter.convert([filter]);
@@ -1146,6 +1178,30 @@ describe('FilterConverter', () => {
             const jsSubstitution = regexSubstitution!.replace(/\\([0-9])/g, '$$$1');
 
             expect(requestUrl.replace(regexp, jsSubstitution)).toBe(expectedUrl);
+        });
+
+        it('converts an escaped comma in $urltransform to a literal comma', async () => {
+            const filter = createFilter([
+                String.raw`||example.org^$urltransform=/\/list\/(\d{1\,3})\,(\d+)/\/list\/\$2\,\$1/,important`,
+            ]);
+            const requestUrl = 'https://example.org/list/12,3456?x=1';
+            const expectedUrl = 'https://example.org/list/3456,12?x=1';
+
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toEqual([]);
+
+            const declarativeRules = ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+
+            const [{ condition, action }] = declarativeRules;
+            const matches = createUrlMatcher(condition).exec(requestUrl);
+            const redirectUrl = action.redirect?.regexSubstitution?.replace(
+                /\\([0-9])/g,
+                (_, group) => matches?.[Number(group)] ?? '',
+            );
+
+            expect(redirectUrl).toBe(expectedUrl);
         });
 
         it('assigns a rule set id based on filter id', async () => {

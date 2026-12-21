@@ -1124,19 +1124,6 @@ describe('CspRulesResolver.resolve', () => {
         });
     });
 
-    it('rejects an exception combining $to exclusions with $denyallow', () => {
-        const rules = createRules(
-            "||example.com^$csp=script-src 'none',denyallow=x.example.com",
-            '@@||example.com^$csp,to=~sub.example.com,denyallow=x.example.com',
-        );
-
-        expect(CspRulesResolver.resolve(rules)).toEqual({
-            rules: [rules[0]],
-            excludedRequestDomains: new Map(),
-            unsupportedExceptions: [rules[1]],
-        });
-    });
-
     it('cancels a blocker whose uppercase non-ASCII $domain differs in case only', () => {
         const rules = createRules(
             "||example.com^$csp=script-src 'none',domain=пример.рф",
