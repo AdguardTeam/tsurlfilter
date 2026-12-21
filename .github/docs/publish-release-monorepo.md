@@ -45,23 +45,37 @@ topological publish order.
    creates the public GitHub Release. Both attach the same changelog and
    package. The private leg is forward-only: versions released before it
    existed are not backfilled.
-6. **Notify** — posts a Slack success message after both release legs
-   succeeded; a separate job alerts the channel when any leg of the unattended
-   release fails.
+6. **Notify** — the caller (`publish-release.yml`) owns the single `notify`
+   job. It posts one release summary on success (identity rows and, for
+   `publish_target: ak`, the Artifact Keeper install hint) or one failure
+   alert listing the failed jobs and steps through the shared `alert` action.
+   The summary resolves the alert state; repeats post in the alert thread and
+   there is no separate recovery message. A successful `dry_run` release
+   stays silent — no summary, no alert and no state write — while a failed
+   dry-run still posts one failure alert.
 
 ## Inputs
 
 | Input | Type | Default | Description |
 | --- | --- | --- | --- |
 | `package` | string | *required* | Package directory name under `packages/`; also the tag prefix and `.tgz` base name (e.g. `agtree`) |
-| `npm_package_name` | string | *required* | npm package name for the Slack notification (e.g. `@adguard/agtree`) |
+| `npm_package_name` | string | *required* | npm package name for the release summary (e.g. `@adguard/agtree`) |
 | `target_repo` | string | *required* | Public mirror repo (e.g. `AdguardTeam/tsurlfilter`) |
 | `ref` | string | `''` | Ref to publish (merge commit SHA) — pin to the release PR merge commit; an empty ref checks out the current `master` tip. |
 | `team` | string | `extensions` | Team label for runner selection |
 | `environment` | string | `npm` | GitHub environment for npm publish protection rules |
-| `slack_channel` | string | `#adguard-extension-vcs` | Slack channel for release notifications |
 | `dry_run` | boolean | `false` | Run `npm publish` with `--dry-run` (no registry contact). For CI testing. |
 | `publish_target` | string | `npm` | Registry to publish to: `npm` (default) or `ak` (internal Artifact Keeper npm registry) |
+
+## Outputs
+
+| Output | Description |
+| --- | --- |
+| `tag` | Release tag `<package>-v<version>` |
+| `version` | Version parsed from the package changelog |
+| `dist-tag` | npm dist-tag the release published under |
+| `release-url-private` | URL of the private GitHub Release |
+| `release-url-public` | URL of the public GitHub Release |
 
 ## Tag convention
 
@@ -110,16 +124,24 @@ environment with the `extensions` team as reviewer).
 
 ## Notifications
 
-On success, a Slack notification is posted via the shared `slack` action from
-the [`actions`](https://github.com/AdGuardSoftwareLimited/actions) repo,
-controlled by the `slack_channel` input. For Artifact Keeper publishes, the
-message includes install instructions for the internal AK registry: a
-project-scoped `npm config set @adguard:registry … --location=project` (a
-global entry in `~/.npmrc` would redirect every `@adguard` install to the
-VPN-only AK host, so the cleanup step is included too) plus `pnpm add`. The
-message intentionally carries no re-run command — how to re-run a release
-manually is documented in `DEPLOYMENT.md` ("Re-running a release manually").
-Notification failures are non-blocking.
+The caller's `notify` job posts through the shared `alert` action
+(`AdGuardSoftwareLimited/ext-shared-actions/.github/actions/alert@master`) to
+`#adguard-extension-vcs`. A successful release posts one summary; a failed
+release posts one alert listing the failed jobs and steps. A successful
+`dry_run` release posts nothing and writes no state, while a failed dry-run
+still posts the failure alert. A merged release PR
+mentions its merger or actor, and a dispatch mentions the run starter (the
+duty group `extensions-duty` replaces a bot login); repeats post in the alert
+thread and the summary resolves the alert state, with no mention on repeats or
+the summary. For Artifact Keeper publishes, the summary
+includes install instructions for the internal AK registry: a project-scoped
+`npm config set @adguard:registry … --location=project` (a global entry in
+`~/.npmrc` would redirect every `@adguard` install to the VPN-only AK host, so
+the cleanup step is included too) plus `pnpm add`. The message intentionally
+carries no re-run command — how to re-run a release manually is documented in
+`DEPLOYMENT.md` ("Re-running a release manually"). Notification failures are
+non-blocking. Cancelled release runs are reported by
+`publish-release-cancelled.yml`.
 
 ## Troubleshooting
 

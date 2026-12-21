@@ -30,9 +30,9 @@ on:
     # Once a day, ahead of the 12:00 and 17:00 UTC extension auto-builds. The
     # round was cut from twice a day to one in AG-60418. The npm leg rides on
     # the Monday round only, so AK stays daily and npm weekly. The two entries
-    # fire at the same minute and exist to name the round: resolve-lines reads
-    # `github.event.schedule`, which keeps the original cron string on a
-    # re-run, while the wall clock does not.
+    # fire at the same minute and exist to name the round: the Decide round
+    # type step reads `github.event.schedule`, which keeps the original cron
+    # string on a re-run, while the wall clock does not.
     - cron: '17 0 * * 1'
     - cron: '17 0 * * 0,2-6'
   workflow_dispatch:
@@ -64,7 +64,44 @@ jobs:
       # {"include":[{"line":"7.0","tag":"stable-7.0","publish_npm":true},...]}: one
       # entry per line whose branch is on the current CI.
       matrix: ${{ steps.lines.outputs.matrix }}
+      npm-round: ${{ steps.round-type.outputs.npm-round }}
     steps:
+      - name: Decide round type
+        id: round-type
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule || '' }}
+          REQUESTED_PUBLISH_NPM: ${{ inputs.publish_npm || false }}
+        run: |
+          set -euo pipefail
+          # Round type comes from the event and inputs, not from repo state:
+          # it runs before Checkout so a checkout or runner failure still
+          # reaches notify under its own type key (npm vs AK only, combined
+          # with the run ref). The cron string of this round, not the wall
+          # clock: a re-run keeps `github.event.schedule`. Both `cron:`
+          # entries are named here, and an unknown one fails the round
+          # instead of dropping the weekly npm publish silently.
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            case "$EVENT_SCHEDULE" in
+              '17 0 * * 1')
+                NPM_ROUND=true
+                ;;
+              '17 0 * * 0,2-6')
+                NPM_ROUND=false
+                ;;
+              *)
+                echo "::error::Unknown schedule '$EVENT_SCHEDULE'; the npm cadence knows only '17 0 * * 1' (Monday, npm) and '17 0 * * 0,2-6' (other days, AK only); update this case together with the cron entries"
+                exit 1
+                ;;
+            esac
+          elif [ "$REQUESTED_PUBLISH_NPM" = "true" ]; then
+            NPM_ROUND=true
+          else
+            NPM_ROUND=false
+          fi
+          echo "npm-round=${NPM_ROUND}" >> "$GITHUB_OUTPUT"
+
       - name: Checkout
         uses: actions/checkout@v6
 
@@ -73,9 +110,7 @@ jobs:
         shell: bash
         env:
           REQUESTED_LINE: ${{ inputs.line || '' }}
-          REQUESTED_PUBLISH_NPM: ${{ inputs.publish_npm || false }}
-          EVENT_NAME: ${{ github.event_name }}
-          EVENT_SCHEDULE: ${{ github.event.schedule || '' }}
+          NPM_ROUND: ${{ steps.round-type.outputs.npm-round }}
         run: |
           set -euo pipefail
 
@@ -102,35 +137,13 @@ jobs:
             LINES="$ALL_LINES"
           fi
 
-          # Artifact Keeper always receives the line under its `stable-<line>`
-          # tag. The public npm registry receives `latest` from LATEST_LINE
-          # (7.0) only, once a week (the Monday round) or on an explicit
-          # dispatch — AG-59859: every line publishing to npm would multiply the
-          # packument growth.
-          if [ "$EVENT_NAME" = "schedule" ]; then
-            # The cron string of this round, not the wall clock: a re-run keeps
-            # `github.event.schedule`, so a re-run of the Monday round still
-            # publishes to npm on a Tuesday, and a re-run of a midweek round on
-            # a Monday stays AK-only. Both `cron:` entries are named here, and
-            # an unknown one fails the round instead of dropping the weekly npm
-            # publish silently.
-            case "$EVENT_SCHEDULE" in
-              '17 0 * * 1')
-                NPM_ROUND=true
-                ;;
-              '17 0 * * 0,2-6')
-                NPM_ROUND=false
-                ;;
-              *)
-                echo "::error::Unknown schedule '$EVENT_SCHEDULE'; the npm cadence knows only '17 0 * * 1' (Monday, npm) and '17 0 * * 0,2-6' (other days, AK only); update this case together with the cron entries"
-                exit 1
-                ;;
-            esac
-          elif [ "$REQUESTED_PUBLISH_NPM" = "true" ]; then
-            NPM_ROUND=true
-          else
-            NPM_ROUND=false
-          fi
+          case "$NPM_ROUND" in
+            true|false) ;;
+            *)
+              echo "::error::Round type was not resolved (round-type output is '${NPM_ROUND}'); refusing to continue"
+              exit 1
+              ;;
+          esac
 
           if [ "$NPM_ROUND" = "true" ] && [ -n "$REQUESTED_LINE" ] && [ "$REQUESTED_LINE" != "$LATEST_LINE" ]; then
             echo "::error::Line ${REQUESTED_LINE} cannot be published to npm: only the latest line (${LATEST_LINE}) goes to npm; drop publish_npm to publish this line to Artifact Keeper only"
@@ -163,7 +176,7 @@ jobs:
             else
               # A failed fetch reads the same as a branch that is not on the
               # current CI: a scheduled round would skip that line, stay
-              # green, and notify-failure would not fire. Tell them apart and
+              # green, and notify would not fire. Tell them apart and
               # fail the round when the branch exists but the fetch failed.
               if [ "$FETCH_OK" = false ]; then
                 if git ls-remote --exit-code --heads origin "${ref}" >/dev/null 2>&1; then
@@ -218,19 +231,40 @@ jobs:
       contents: read
       id-token: write
 
-  notify-failure:
-    name: Notify on failure
+  notify:
+    name: Notify
     needs: [resolve-lines, publish-line]
-    if: ${{ failure() }}
+    # An empty scheduled round resolves no line and skips `publish-line`, so
+    # it stays silent; a failed `resolve-lines` or any non-skipped publish
+    # round reports through the shared alert action. The state key includes
+    # the round type and the run ref: a Monday npm round uses `Publish stable
+    # DNR rulesets (npm)`, AK-only rounds use the workflow name, so a green
+    # AK round does not recover a failed npm publish; schedule runs use the
+    # `master` ref, while a dispatch uses the ref it runs from, so recovery
+    # must come from the same round type on the same ref. The round type is
+    # decided before Checkout, so a failed `resolve-lines` (bad line input,
+    # checkout or runner failure) lands in its own type's key; an unknown
+    # cron or a failure before the first step falls into the base key and
+    # repeats daily until fixed. Schedule runs mention the duty group,
+    # dispatch runs mention the starter (or the duty group when the actor is
+    # a bot); a failed publish repeats in the alert thread and the first
+    # green run of the same round type on the same ref recovers there.
+    # Cancelled runs stay silent.
+    if: ${{ always() && !cancelled() && (needs.resolve-lines.result == 'failure' || needs.publish-line.result != 'skipped') }}
     runs-on: team-extensions
     timeout-minutes: 10
     permissions:
-      contents: read
+      actions: read
+      checks: read
       id-token: write
+      pull-requests: read
     steps:
-      - name: Send Slack notification
-        uses: AdGuardSoftwareLimited/actions/actions/slack@master
+      - name: Send alert
+        uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/alert@master
         with:
           channel: '#adguard-extension-vcs'
-          message: ':x: *publish-stable-dnr-rulesets* failed — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
-          color: danger
+          status: ${{ contains(needs.*.result, 'failure') && 'failed' || 'recovered' }}
+          workflow: ${{ needs.resolve-lines.outputs.npm-round == 'true' && 'Publish stable DNR rulesets (npm)' || github.workflow }}
+          run_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          mention_slack: ${{ (github.event_name == 'schedule' || endsWith(github.triggering_actor, '[bot]')) && 'extensions-duty' || '' }}
+          mention_github: ${{ github.event_name == 'workflow_dispatch' && !endsWith(github.triggering_actor, '[bot]') && github.triggering_actor || '' }}

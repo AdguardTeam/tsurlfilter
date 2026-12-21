@@ -124,8 +124,16 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   four) is the single required check — `changes` and `workflows` must succeed,
   while `test` and `docs` may be skipped when `changes` proves nothing was
   affected, and `docs` additionally skips on master pushes (the aggregate job
-  treats that skip as legitimate there). A failure-notify job alerts Slack on
-  broken master and nightly full-suite runs.
+  treats that skip as legitimate there). A `notify` job reports broken master
+  and nightly full-suite runs through the shared `alert` action: one
+  deduplicated alert lists the failed jobs and steps, repeats and the first
+  green full run's recovery post in the alert thread. Alert state is scoped
+  by workflow and ref: master pushes and the nightly share the `master` key,
+  so a master push (affected closure only) never resolves a nightly failure —
+  only a green schedule or a `workflow_dispatch` from `master` does, and a
+  green release-branch push recovers only that branch's alerts. Schedule runs
+  mention `@extensions-duty`, push and dispatch runs mention the run starter
+  (or the duty group when the actor is a bot), and PR runs stay silent.
 - `devex-bridge.yml` — opt-in: on same-repository PRs carrying the `dev-builds`
   label and touching any of the six packages consumed by the browser extension,
   publishes them to the dedicated internal Artifact Keeper dev registry
@@ -134,8 +142,12 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   run yields fresh builds for all six) and posts a usage comment on the PR.
   Without the label no job runs; adding the label starts a run without a push.
   Same-repo PRs only (publishes use the org AK secret). Requires the org
-  variable `ARTIFACT_KEEPER_URL` and secret `ARTIFACT_KEEPER_API_KEY`. See
-  DEVELOPMENT.md for the developer workflow.
+  variable `ARTIFACT_KEEPER_URL` and secret `ARTIFACT_KEEPER_API_KEY`. Its
+  `notify` job posts failures and recoveries through the shared `alert` action
+  only for runs whose head branch is a `release-wip/*` integration PR,
+  mentioning the run starter (or the duty group when the actor is a bot);
+  other PR runs and skipped bridge runs stay silent. See DEVELOPMENT.md for
+  the developer workflow.
   Cleanup is delegated to AK rather than CI: `npm-internal-dev` carries a
   lifecycle policy `max_age_days=7`, so every dev build expires 7 days after
   publish. A PR idle for more than 7 days loses its dev builds and needs a
@@ -149,18 +161,27 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
 - `publish-release.yml` — publishes a package after the release PR merges
   (Docker test/build → npm → tag `<package>-v<version>` — created only after
   the publish succeeds → private GitHub Release ∥ mirror + public GitHub
-  Release → Slack); thin caller of
-  `_publish-release-monorepo.yml`. dnr-rulesets releases skip npm and publish
+  Release); thin caller of
+  `_publish-release-monorepo.yml`. Its `notify` job posts one release summary
+  (or one failure alert) per run through the shared `alert` action; a
+  successful `dry_run` release stays silent (no summary, no alert, no state
+  write), while a failed dry-run still posts one failure alert; a merged
+  release PR mentions its merger or actor and a dispatch mentions the run
+  starter (the duty group replaces a bot login). dnr-rulesets releases skip
+  npm and publish
   to the internal Artifact Keeper instead; its npm package is fed by the weekly
   `latest`-line snapshot of the stable workflow below (AG-59859).
 - `publish-release-cancelled.yml` — `workflow_run` observer on `Publish
-  release`: sends a Slack alert to `#adguard-extension-vcs` when a run is
-  cancelled; non-cancelled runs skip the job.
+  release`: sends one direct Slack message to `#adguard-extension-vcs` per
+  cancelled release run (outside the shared alert action's dedup, mention and
+  thread contract); non-cancelled runs skip the job, and the release
+  workflow's `notify` job skips cancelled runs.
 - `_publish-release-monorepo.yml` — reusable monorepo publish engine
   (Docker test/build → npm or Artifact Keeper (`publish_target` input; the AK
   leg is ungated, like the stable line) → tag after publish → private GitHub
-  Release ∥ mirror + public GitHub Release → Slack, with a failure-notify
-  Slack job).
+  Release ∥ mirror + public GitHub Release). It has no Slack steps; it exposes
+  tag, version, dist-tag and the private and public GitHub Release URLs as
+  `workflow_call` outputs for the caller's `notify` job.
 - `publish-stable-dnr-rulesets.yml` — once-daily scheduled build/publish of
   `@adguard/dnr-rulesets` from the `stable/dnr-rulesets-7.0` branch. Lines 5.0,
   6.0, and 6.1 are disabled. Line 7.0 is built with `@adguard/dnr-converter`
@@ -192,7 +213,16 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   publish waits for the next weekly round — and the version check fails closed,
   so a 429/5xx/timeout skips the publish instead of pushing blindly. The
   cadence is a metadata budget: the packument is ~79 MB of npm's 100 MB limit
-  (AG-59859). A failure-notify job alerts Slack when any leg fails.
+  (AG-59859). A `notify` job reports failures and recoveries through the
+  shared `alert` action, treating npm and AK-only rounds as separate states
+  so a green AK round does not recover a failed npm publish. Alert state is
+  scoped by workflow and ref too: scheduled rounds use `master`, while a
+  `workflow_dispatch` uses the ref it runs from, so recovery must be a green
+  run of the same round type from the same ref — a fix-branch dispatch does
+  not resolve the scheduled `master` state, and a failure there does not
+  repeat in the scheduled thread. Schedule runs mention `@extensions-duty`,
+  dispatch runs mention the run starter (or the duty group when the actor is
+  a bot), and empty rounds, skipped runs and cancelled runs stay silent.
 - `cleanup-merged-branch.yml` — on `pull_request: closed`, deletes the merged
   PR head branch through the shared
   `ext-shared-actions/delete-merged-branch.yml` unless it matches the
@@ -202,8 +232,10 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
 - `mirror.yml` — syncs master to the public `AdguardTeam/tsurlfilter` mirror.
 - `update-companiesdb.yml` — refreshes the tswebextension companies database
   every Tuesday and pushes meaningful changes with Octopass. The push avoids
-  `[skip ci]` so the change also reaches the public mirror, and a failure-notify
-  job alerts Slack on a failed refresh.
+  `[skip ci]` so the change also reaches the public mirror, and a `notify` job
+  reports failures and recoveries through the shared `alert` action: schedule
+  runs mention `@extensions-duty`, dispatch runs mention the starter (or the
+  duty group when the actor is a bot), and a non-master dispatch stays silent.
 
 Release docs live in [DEPLOYMENT.md](DEPLOYMENT.md) and [.github/docs/](.github/docs/).
 Bamboo has been decommissioned; all active CI and automation run in GitHub
