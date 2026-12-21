@@ -1,0 +1,240 @@
+import path from 'node:path';
+
+/**
+ * uBO corpus suite selection.
+ *
+ * @enum {string}
+ */
+export const UboSuite = Object.freeze({
+    Small: 'small',
+    Full: 'full',
+});
+
+/**
+ * NDJSON record kinds shared by the sandbox entries and the parent parser.
+ *
+ * @enum {string}
+ */
+export const UboRecordKind = Object.freeze({
+    Header: 'header',
+    Line: 'line',
+    Footer: 'footer',
+});
+
+/**
+ * Restriction probe names shared by the child probe and the parent verdict.
+ *
+ * @enum {string}
+ */
+export const UboProbeName = Object.freeze({
+    Network: 'network',
+    Sqlite: 'sqlite',
+    Write: 'write',
+    ChildProcess: 'child-process',
+    Worker: 'worker',
+    Eval: 'eval',
+    OutsideRead: 'outside-read',
+    Environment: 'environment',
+});
+
+/**
+ * Shared uBO corpus transformations used by offline tests and the sandbox child.
+ */
+export class UboProvider {
+    /** File paths in the deterministic small suite. */
+    static smallPaths = Object.freeze([
+        'filters/filters.txt',
+        'filters/filters-2026.txt',
+        'filters/privacy-removeparam.txt',
+    ]);
+
+    /**
+     * Removes a leading Unicode BOM.
+     *
+     * @param {string} text Source text.
+     * @returns {string} Text without a leading BOM.
+     */
+    static stripBom(text) {
+        return text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
+    }
+
+    /**
+     * Splits physical lines into uBO logical lines with activity and provenance.
+     *
+     * @param {import('./provider.d.mts').UboLogicalLinesInput} input Source text and preparser ranges.
+     * @returns {import('./provider.d.mts').UboLineRecord[]} Logical lines.
+     */
+    static logicalLines(input) {
+        const text = UboProvider.stripBom(input.text);
+        const physical = UboProvider.physicalLines(input.file, text);
+        const output = [];
+        for (let index = 0; index < physical.length; index += 1) {
+            const start = index;
+            const record = physical[start];
+            let value = record.text;
+            while (value.endsWith(' \\')
+                && index + 1 < physical.length
+                && physical[index + 1].text.startsWith('    ')) {
+                index += 1;
+                value = value.slice(0, -2).trim() + physical[index].text.trim();
+            }
+            output.push({
+                ...record,
+                lineEnd: index + 1,
+                text: value,
+                active: UboProvider.isActiveAt(record.offset, input.keptRanges),
+            });
+        }
+        return output;
+    }
+
+    /**
+     * Records include edges without reading or expanding targets.
+     *
+     * @param {import('./provider.d.mts').UboSourceFile[]} files Source files.
+     * @returns {import('./provider.d.mts').UboIncludeRecord[]} Include edges in source order.
+     */
+    static includeGraph(files) {
+        const includes = [];
+        for (const file of files) {
+            const records = UboProvider.logicalLines(file);
+            for (const record of records) {
+                const match = /^!#include +(\S+)/.exec(record.text);
+                if (!match) {
+                    continue;
+                }
+                const target = match[1];
+                includes.push({
+                    file: file.file,
+                    line: record.line,
+                    target,
+                    resolvedFile: UboProvider.resolveInclude(file.file, target),
+                });
+            }
+        }
+        return includes;
+    }
+
+    /**
+     * Selects direct uAssets filter lists for a suite.
+     *
+     * @param {string[]} paths Available repository-relative paths.
+     * @param {import('./provider.d.mts').UboSuite} suite Suite selection.
+     * @returns {string[]} Selected paths in deterministic order.
+     */
+    static selectPaths(paths, suite) {
+        const available = new Set(paths.filter((file) => (
+            /^filters\/[^/]+\.txt$/.test(file) && file !== 'filters/badlists.txt'
+        )));
+        if (suite === UboSuite.Small) {
+            return UboProvider.smallPaths.filter((file) => available.has(file));
+        }
+        return [...available].sort();
+    }
+
+    /**
+     * Builds physical source records with condition and hint provenance.
+     *
+     * @param {string} file Stable file identifier.
+     * @param {string} text BOM-stripped source text.
+     * @returns {object[]} Physical source records.
+     * @throws If a lone CR remains after CRLF handling.
+     */
+    static physicalLines(file, text) {
+        if (text.replace(/\r\n/g, '').includes('\r')) {
+            throw new Error('Lone CR is not a supported tooling line break');
+        }
+        if (text.length === 0) {
+            return [];
+        }
+        const records = [];
+        const stack = [];
+        let affinity = null;
+        let offset = 0;
+        let line = 0;
+        while (offset < text.length) {
+            let newline = text.indexOf('\n', offset);
+            if (newline === -1) {
+                newline = text.length;
+            }
+            let raw = text.slice(offset, newline);
+            if (raw.endsWith('\r')) {
+                raw = raw.slice(0, -1);
+            }
+            const trimmed = raw.trim();
+            const previous = records.length > 0 ? records[records.length - 1].text : null;
+            const record = {
+                file,
+                line: line + 1,
+                offset,
+                text: raw,
+                cond: stack.map((condition) => ({ ...condition })),
+                hint: previous?.startsWith('!+ ') ? previous : null,
+                affinity,
+            };
+            records.push(record);
+            line += 1;
+            if (raw.startsWith('!#if')) {
+                stack.push({ expr: raw.slice(4).trim(), branch: 'if' });
+            } else if (raw.startsWith('!#else')) {
+                if (stack.length > 0) {
+                    stack[stack.length - 1].branch = 'else';
+                }
+                record.cond = stack.slice(0, -1).map((condition) => ({ ...condition }));
+            } else if (raw.startsWith('!#endif')) {
+                stack.pop();
+                record.cond = stack.map((condition) => ({ ...condition }));
+            } else if (trimmed.startsWith('!#safari_cb_affinity')) {
+                const match = /^!#safari_cb_affinity(\((.*)\))?\s*$/.exec(trimmed);
+                if (match?.[1]) {
+                    affinity = match[2];
+                } else if (match) {
+                    record.affinity = null;
+                    affinity = null;
+                }
+            }
+            if (newline === text.length) {
+                break;
+            }
+            offset = newline + 1;
+        }
+        return records;
+    }
+
+    /**
+     * Tests whether a character offset belongs to a kept preparser range.
+     *
+     * @param {number} offset Character offset.
+     * @param {number[]|undefined} keptRanges Kept start and end offsets.
+     * @returns {boolean|null} Activity, or null without a preparser.
+     */
+    static isActiveAt(offset, keptRanges) {
+        if (!keptRanges) {
+            return null;
+        }
+        for (let index = 0; index + 1 < keptRanges.length; index += 2) {
+            if (offset >= keptRanges[index] && offset < keptRanges[index + 1]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Resolves a same-directory include target without accessing it.
+     *
+     * @param {string} file Including file.
+     * @param {string} target Include target.
+     * @returns {string|null} Repository-relative target or null for an external target.
+     */
+    static resolveInclude(file, target) {
+        if (!target || target.includes('\\') || path.posix.isAbsolute(target) || /^[a-z]+:\/\//i.test(target)) {
+            return null;
+        }
+        const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file), target));
+        if (resolved === '..' || resolved.startsWith('../')) {
+            return null;
+        }
+        return resolved;
+    }
+}

@@ -43,7 +43,152 @@
             "url": "https://github.com/uBlockOrigin/uAssets.git",
             "rawUrl": "https://raw.githubusercontent.com/uBlockOrigin/uAssets",
             "commit": "52470d6a8e5d50ebd65963dc9ec7ce30e7cc8957",
-            "files": []
+            "files": [
+                {
+                    "path": "filters/annoyances-cookies.txt",
+                    "bytes": 379227,
+                    "sha256": "6efd2774bb06519c99de2fe85e856e79435f9c0beb889fa5e3640aa8ef7101c5",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/annoyances-others.txt",
+                    "bytes": 408069,
+                    "sha256": "f1c23f5d86a2dc7bd5ca1e31b5e3948559cfede6250ed910bf17ffd90796c56e",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/annoyances.txt",
+                    "bytes": 417,
+                    "sha256": "9bfdede1f588b2f31fb137a837b0cc6e813060cb0368362535a54daf6a3d23df",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/badware.txt",
+                    "bytes": 267330,
+                    "sha256": "0de30e8d3423340f902647ee2381b506c5fe1b22247e8b4f944598c795ce8fb5",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/experimental.txt",
+                    "bytes": 15126,
+                    "sha256": "872c786ded63b621ba2a251a0c3bb995cc8b4748452ca393ef82033a0b5218d8",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2020.txt",
+                    "bytes": 130241,
+                    "sha256": "3259a1c02c010804204d5f6a25155673fb553fe4dffe17df708b597476259a48",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2021.txt",
+                    "bytes": 160879,
+                    "sha256": "74d7c324d7185f075d037e1f5fb02d8507cea0e218b3c794b2d5e478151977b8",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2022.txt",
+                    "bytes": 157169,
+                    "sha256": "f6bf8f8da1ad1d322bf782c35d386e1695fe1d336dad686598c7a1524e352be8",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2023.txt",
+                    "bytes": 215150,
+                    "sha256": "17c26898216b86fcb5bcc785aa5fc4f72a5c76965ffdd8e5eb81bdbfa0655031",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2024.txt",
+                    "bytes": 231232,
+                    "sha256": "b3dd9e1dfed1985f0fc33df6060bd137d65ed318ca32c2787f7ab91d5a66bb53",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2025.txt",
+                    "bytes": 170966,
+                    "sha256": "d858d6a5cca5391e255147029d7dc540e3edf02684dda399114d8440b1d0cbd2",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2026.txt",
+                    "bytes": 122104,
+                    "sha256": "d805e159e5166917924678c886853b800af45480258fc53f6fb90230606cb817",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-general.txt",
+                    "bytes": 703205,
+                    "sha256": "46e4ab77ac0fe39c6adb38fe6413ea4eba6cb654acbf8528ac3a1448bb292a31",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-mobile.txt",
+                    "bytes": 20903,
+                    "sha256": "d47b240a3305d4ff5d401dbe13297cac4500cb60c4758b46e33cc118e6cbe81e",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters.txt",
+                    "bytes": 455159,
+                    "sha256": "0bf1f37f2104ce480ac7559097a06da6a0925154cf305596900013bc04a4600e",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/lan-block.txt",
+                    "bytes": 10838,
+                    "sha256": "4ceb953201fa09b87584a44adc831771b9c1df93b368b490eb2597101e03a539",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/legacy.txt",
+                    "bytes": 25299,
+                    "sha256": "eca8305a8c7b60323dd4fb0e404998edb8effd6be338f3563f3064a6a33e20e4",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/privacy-removeparam.txt",
+                    "bytes": 182518,
+                    "sha256": "c7d4e2295262e9e509a522ba689cada33119ce05ddffb2cd18a2af00a641bf53",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/privacy.txt",
+                    "bytes": 186142,
+                    "sha256": "0d4a6e2536452d77e64b32528ae3515b096590fb8e6bdfd9b4c9bf3c4d629fc5",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/quick-fixes.txt",
+                    "bytes": 77862,
+                    "sha256": "af287e0488fc11988f6ac0a2f0bd13409c63ca08f7a5c9b3d6c34ce4b28b0cb7",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/resource-abuse.txt",
+                    "bytes": 9256,
+                    "sha256": "1eb1cad657f4dea835f2ccbfaefeaf780b3b3bd218c271e12435fed3fe1a7d64",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/ubo-link-shorteners.txt",
+                    "bytes": 129459,
+                    "sha256": "26c13d006e921f72ee74c635b952df291b2d2f92325429502f3211f3d3c46559",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/ubol-filters.txt",
+                    "bytes": 35191,
+                    "sha256": "5b42245ed5d9a21232e80d0e6438b2c07e81e856b56a887647cd0982506f2fe8",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/unbreak.txt",
+                    "bytes": 282179,
+                    "sha256": "2de14fb3ee6e304b7b4efd8bb44ab9afe21a8011c484936adb82372f801da629",
+                    "role": "ubo-list"
+                }
+            ]
         }
     }
 }

@@ -11,3 +11,13 @@ export {
     type AdGuardPlatformResolveOptions,
 } from './adguard-platform-resolver';
 export { AdGuardProviderRegistry } from './adguard-provider-registry';
+export {
+    AdGuardEnginePlatform,
+    AdGuardEngineProvider,
+    type AdGuardEngineGenerateInput,
+    type AdGuardPlatformPair,
+} from './adguard-engine-provider';
+export {
+    AdGuardAuthoredProvider,
+    type AdGuardAuthoredInput,
+} from './adguard-authored-provider';
