@@ -80,19 +80,24 @@ export class ConversionStressGenerator {
         const adgHtmlSeparator = node.exception
             ? CosmeticRuleSeparator.AdgHtmlFilteringException
             : CosmeticRuleSeparator.AdgHtmlFiltering;
-        const firstDomain = node.domains.children[0];
+        const pathDomain = node.domains.children.find((domain) => !domain.exception
+            && domain.value !== '*'
+            && !domain.value.startsWith('/'));
         let pathPrefix: string | null = null;
-        if (firstDomain?.value.startsWith('/') !== true) {
-            pathPrefix = firstDomain && typeof firstDomain.end === 'number'
-                ? `${line.slice(0, firstDomain.end)}/path${line.slice(firstDomain.end, separatorStart)}`
-                : 'example.com';
+        if (node.domains.children.length === 0) {
+            pathPrefix = `${prefix}example.com/path`;
+        } else if (pathDomain && typeof pathDomain.end === 'number') {
+            pathPrefix = `${line.slice(0, pathDomain.end)}/path${line.slice(pathDomain.end, separatorStart)}`;
         }
         const hasAdgModifierPrefix = node.modifiers !== undefined
             && typeof node.modifiers.start === 'number'
             && typeof node.separator.start === 'number'
             && node.modifiers.start < node.separator.start;
-        const hasActionPseudoClass = selector.includes(':style(') || selector.includes(':remove()');
+        const hasActionPseudoClass = ConversionStressGenerator.hasActionPseudoClass(selector);
         const canAppendSelector = !hasAdgModifierPrefix && !hasActionPseudoClass;
+        const canUsePath = pathPrefix !== null
+            && selector.trim() !== ''
+            && !ConversionStressGenerator.hasNestedActionPseudoClass(selector);
         return [
             ...(canAppendSelector ? [
                 `${prefix}${uboSeparator}${selector}:style(${declarations})`,
@@ -104,12 +109,68 @@ export class ConversionStressGenerator {
                 `${prefix}${uboSeparator}${selector}:has-text(example)`,
                 `${prefix}${uboSeparator}${selector}[-ext-has=".sponsor"]`,
             ]),
-            ...(pathPrefix === null || selector.trim() === ''
-                ? []
-                : [`${pathPrefix}${uboSeparator}${selector}`]),
+            ...(canUsePath ? [`${pathPrefix}${uboSeparator}${selector}`] : []),
             `${prefix}${uboSeparator}^div:has-text(example)`,
             `${prefix}${adgHtmlSeparator}div[tag-content="example"]`,
         ];
+    }
+
+    /**
+     * Checks whether a selector contains an action pseudo-class.
+     *
+     * @param selector Cosmetic selector.
+     *
+     * @returns Whether an action pseudo-class is present.
+     */
+    private static hasActionPseudoClass(selector: string): boolean {
+        return selector.includes(':style(') || selector.includes(':remove(');
+    }
+
+    /**
+     * Checks whether an action pseudo-class is nested in another pseudo-class.
+     *
+     * @param selector Cosmetic selector.
+     *
+     * @returns Whether an action pseudo-class is nested.
+     */
+    private static hasNestedActionPseudoClass(selector: string): boolean {
+        const pattern = /:(?:style|remove)\(/gu;
+        for (const match of selector.matchAll(pattern)) {
+            if (ConversionStressGenerator.parenthesisDepth(selector, match.index ?? 0) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Counts unclosed parentheses before a position in a CSS selector.
+     *
+     * @param value CSS selector text.
+     * @param end Exclusive scan end offset.
+     *
+     * @returns Open parenthesis depth.
+     */
+    private static parenthesisDepth(value: string, end: number): number {
+        let depth = 0;
+        let quote: string | null = null;
+        for (let index = 0; index < end; index += 1) {
+            const character = value[index];
+            if (character === '\\') {
+                index += 1;
+            } else if (quote !== null) {
+                if (character === quote) {
+                    quote = null;
+                }
+            } else if (character === '"' || character === "'") {
+                quote = character;
+            } else if (character === '(') {
+                depth += 1;
+            } else if (character === ')') {
+                depth = Math.max(0, depth - 1);
+            }
+        }
+        return depth;
     }
 
     /**

@@ -22,7 +22,9 @@ import {
     type CanonicalRecord,
     CanonicalRecords,
     CanonicalSentinel,
+    CanonicalStyleAction,
     CanonicalSubtype,
+    DomainModifierName,
 } from '../canon';
 
 /**
@@ -253,9 +255,7 @@ export class AgTreeCanon {
             case CommentRuleType.PreProcessorCommentRule:
                 record.subtype = CanonicalSubtype.Preparser;
                 record[CanonicalField.PreDirective] = node.name.value;
-                if (!node.params) {
-                    record[CanonicalField.PreValue] = '';
-                } else if (typeof node.name.end === 'number' && typeof node.end === 'number') {
+                if (typeof node.name.end === 'number' && typeof node.end === 'number') {
                     const raw = line.slice(node.name.end, node.end);
                     record[CanonicalField.PreValue] = raw.startsWith(' ') || raw.startsWith('\t')
                         ? raw.slice(1)
@@ -323,7 +323,7 @@ export class AgTreeCanon {
         modifiers: CanonicalModifier[],
         tools: AstCanonicalizationTools,
     ): CanonicalDomainList[] | CanonicalSentinel.NotExposed {
-        const domainModifiers = new Set(['domain', 'from', 'to', 'denyallow']);
+        const domainModifiers = new Set<string>(Object.values(DomainModifierName));
         const output: CanonicalDomainList[] = [];
         for (const [name, , value] of modifiers) {
             if (value === null || !domainModifiers.has(name.toLowerCase())) {
@@ -384,14 +384,14 @@ export class AgTreeCanon {
                 if (node.body.mediaQueryList || selector === CanonicalSentinel.NotExposed) {
                     record[CanonicalField.CosStyle] = CanonicalSentinel.NotExposed;
                 } else if (node.body.remove) {
-                    record[CanonicalField.CosStyle] = [selector, 'remove', ''];
+                    record[CanonicalField.CosStyle] = [selector, CanonicalStyleAction.Remove, ''];
                 } else {
                     const declarations = node.body.declarationList
                         ? AgTreeCanon.nodeValue(node.body.declarationList)
                         : CanonicalSentinel.NotExposed;
                     record[CanonicalField.CosStyle] = declarations === CanonicalSentinel.NotExposed
                         ? CanonicalSentinel.NotExposed
-                        : [selector, 'style', declarations];
+                        : [selector, CanonicalStyleAction.Style, declarations];
                 }
                 break;
             }

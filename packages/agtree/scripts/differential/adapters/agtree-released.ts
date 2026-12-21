@@ -45,6 +45,14 @@ export enum ReleasedConversionStatus {
 }
 
 /**
+ * Target dialect supported by released AGTree converters.
+ */
+export enum ReleasedConversionTarget {
+    Adg = 'Adg',
+    Ubo = 'Ubo',
+}
+
+/**
  * Byte-exact conversion output for one target dialect.
  */
 export interface ReleasedConversion {
@@ -526,8 +534,8 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
                 facts: AgTreeReleasedAdapter.facts(node),
                 generated,
                 conversions: {
-                    adg: this.convert(node, 'Adg'),
-                    ubo: this.convert(node, 'Ubo'),
+                    adg: this.convert(node, ReleasedConversionTarget.Adg),
+                    ubo: this.convert(node, ReleasedConversionTarget.Ubo),
                 },
                 generationError,
             },
@@ -566,9 +574,9 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
      *
      * @returns Byte-exact conversion output.
      */
-    private convert(node: ReleasedRule, target: 'Adg' | 'Ubo'): ReleasedConversion {
+    private convert(node: ReleasedRule, target: ReleasedConversionTarget): ReleasedConversion {
         try {
-            const converter = target === 'Adg'
+            const converter = target === ReleasedConversionTarget.Adg
                 ? this.library.RuleConverter.convertToAdg
                 : this.library.RuleConverter.convertToUbo;
             const result = converter(node);

@@ -14,6 +14,25 @@ describe('AGTree canonical raw source spans', () => {
         expect(record[CanonicalField.PreValue]).toBe('  adguard   &&   !env_x  ');
     });
 
+    it('preserves trailing preprocessor bytes when a directive has no parameters', () => {
+        const parser = new RuleParserPipeline();
+        const line = '!#endif  ';
+        const [record] = agtreeAstAdapter.toCanonical([line]);
+        const noLocRecord = AgTreeCanon.toRecord(
+            parser.parse(line, { isLocIncluded: false }),
+            line,
+        );
+
+        const endifRecord = AgTreeCanon.toRecord(
+            parser.parse('!#endif', { isLocIncluded: true }),
+            '!#endif',
+        );
+
+        expect(record[CanonicalField.PreValue]).toBe(' ');
+        expect(noLocRecord[CanonicalField.PreValue]).toBe(CanonicalSentinel.NotExposed);
+        expect(endifRecord[CanonicalField.PreValue]).toBe('');
+    });
+
     it('preserves network modifier values and domain item whitespace', () => {
         const [record] = agtreeAstAdapter.toCanonical([
             '||example.com^$domain= example.com | ~example.org ,script',

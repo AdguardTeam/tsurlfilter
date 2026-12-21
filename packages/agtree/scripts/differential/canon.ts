@@ -72,6 +72,24 @@ export enum CanonicalField {
 export const CANONICAL_FIELDS = Object.values(CanonicalField);
 
 /**
+ * Domain-valued modifier names recognized by the canonicalizer.
+ */
+export enum DomainModifierName {
+    Domain = 'domain',
+    From = 'from',
+    To = 'to',
+    DenyAllow = 'denyallow',
+}
+
+/**
+ * CSS action names stored in canonical style components.
+ */
+export enum CanonicalStyleAction {
+    Remove = 'remove',
+    Style = 'style',
+}
+
+/**
  * One raw domain item and its negation flag.
  */
 export type CanonicalDomain = [raw: string, negated: boolean];
@@ -109,7 +127,7 @@ export interface CanonicalAnchors {
 /**
  * One CSS action and its raw components.
  */
-export type CanonicalStyle = [selector: string, action: string, value: string];
+export type CanonicalStyle = [selector: string, action: CanonicalStyleAction, value: string];
 
 /**
  * Scriptlet parameters for one call or several calls.
@@ -277,7 +295,7 @@ export const canonicalRecordSchema: z.ZodType<CanonicalRecord> = z.object({
     [CanonicalField.CosSeparator]: z.union([z.string(), sentinelSchema]),
     [CanonicalField.CosBody]: z.union([z.string(), sentinelSchema]),
     [CanonicalField.CosStyle]: z.union([
-        z.tuple([z.string(), z.string(), z.string()]),
+        z.tuple([z.string(), z.nativeEnum(CanonicalStyleAction), z.string()]),
         sentinelSchema,
     ]),
     [CanonicalField.ScrName]: z.union([z.string(), sentinelSchema]),

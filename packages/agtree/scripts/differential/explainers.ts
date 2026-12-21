@@ -6,6 +6,7 @@ import {
     type CanonicalRecord,
     CanonicalSentinel,
     CanonicalSubtype,
+    DomainModifierName,
 } from './canon';
 
 /**
@@ -509,7 +510,7 @@ export class Explainers {
         for (const entry of domainLists) {
             if (Array.isArray(entry)
                 && typeof entry[0] === 'string'
-                && entry[0].toLowerCase() === 'domain'
+                && entry[0].toLowerCase() === DomainModifierName.Domain
                 && Array.isArray(entry[1])) {
                 merged.push(...entry[1]);
             }
