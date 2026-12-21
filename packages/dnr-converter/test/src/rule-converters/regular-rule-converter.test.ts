@@ -1332,6 +1332,14 @@ describe('RuleConverter', () => {
             expect(condition.initiatorDomains).toEqual(['example.com']);
         });
 
+        it('keeps the `www.` prefix of $domain values', () => {
+            const [rule] = Rule.createFromText(0, 0, '||example.com^$domain=www.example.com|~www.example.org');
+            const condition = RegularRuleConverter.getCondition(rule);
+
+            expect(condition.initiatorDomains).toEqual(['www.example.com']);
+            expect(condition.excludedInitiatorDomains).toEqual(['www.example.org']);
+        });
+
         it('correctly specifies domainType (third-party)', () => {
             const rule = createRuleMock({
                 enabledOptions: [OPTION_NAMES.THIRD_PARTY],

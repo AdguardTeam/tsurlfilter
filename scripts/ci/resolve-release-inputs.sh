@@ -61,9 +61,18 @@ case "$PACKAGE" in
     *)               NPM_NAME="@adguard/${PACKAGE}" ;;
 esac
 
+# dnr-rulesets releases publish to the internal Artifact Keeper only, like the
+# stable line; every other package keeps publishing to npm.
+if [ "$PACKAGE" = "dnr-rulesets" ]; then
+    PUBLISH_TARGET="ak"
+else
+    PUBLISH_TARGET="npm"
+fi
+
 {
     echo "package=$PACKAGE"
     echo "npm_package_name=$NPM_NAME"
     echo "ref=$REF"
     echo "dry_run=$DRY_RUN"
+    echo "publish_target=$PUBLISH_TARGET"
 } >> "$GITHUB_OUTPUT"
