@@ -16,6 +16,9 @@ node_modules
 # Vitest benchmark output
 .vitest/
 
+# AGTree performance results and builds
+packages/agtree/.perf/
+
 # TypeScript incremental build info
 *.tsbuildinfo
 

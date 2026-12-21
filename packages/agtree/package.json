@@ -93,7 +93,9 @@
         "corpus:acquire": "tsx scripts/shared/corpus-cli.ts acquire",
         "corpus:verify": "tsx scripts/shared/corpus-cli.ts verify",
         "corpus:ubo": "tsx scripts/shared/ubo-cli.ts run",
-        "corpus:ubo:probe": "tsx scripts/shared/ubo-cli.ts probe"
+        "corpus:ubo:probe": "tsx scripts/shared/ubo-cli.ts probe",
+        "perf:ab": "tsx scripts/perf/ab-cli.ts",
+        "perf:compare": "tsx scripts/perf/compare-cli.ts"
     },
     "dependencies": {
         "camelcase-keys": "^7.0.2",
@@ -132,6 +134,7 @@
         "agtree-v4": "catalog:",
         "agtree-v5": "catalog:",
         "comment-parser": "^1.4.5",
+        "esbuild": "catalog:",
         "eslint": "catalog:",
         "eslint-config-airbnb-base": "catalog:",
         "eslint-config-airbnb-typescript": "catalog:",
