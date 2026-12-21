@@ -21,7 +21,6 @@ import {
     type AdGuardFilterMetadata,
     type AdGuardFilterRevision,
     type AdGuardPlatformPair,
-    AdGuardProviderRegistry,
 } from './providers/index';
 import { OperationStatus } from './status';
 import { TransportUnavailableError } from './transport-error';
@@ -282,7 +281,6 @@ export class CorpusCli {
             if (!pair) {
                 throw new Error(`The corpus lock has an AdGuard platform output without a provider pair: ${file.path}`);
             }
-            AdGuardProviderRegistry.get('filter_2_Base', pair.platform);
             return pair;
         });
     }
