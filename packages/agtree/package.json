@@ -86,7 +86,9 @@
         "tgz": "pnpm pack --out agtree.tgz",
         "verify-compat": "tsx scripts/compatibility-data-extractor/extractor.ts --scriptlets && tsx scripts/compatibility-data-extractor/validate.ts",
         "corpus:acquire": "tsx scripts/shared/corpus-cli.ts acquire",
-        "corpus:verify": "tsx scripts/shared/corpus-cli.ts verify"
+        "corpus:verify": "tsx scripts/shared/corpus-cli.ts verify",
+        "corpus:ubo": "tsx scripts/shared/ubo-cli.ts run",
+        "corpus:ubo:probe": "tsx scripts/shared/ubo-cli.ts probe"
     },
     "dependencies": {
         "camelcase-keys": "^7.0.2",

@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 
-import { platformsConfig } from '@adguard/filters-compiler';
+import { type PlatformEntry, platformsConfig } from '@adguard/filters-compiler';
 
 import { LineSplitter, type ResolvedLineRecord } from '../lines';
-import { type CorpusFileRequest, CorpusFileRole, type CorpusLock } from '../lock';
 import { OperationStatus } from '../status';
 
 import { AdGuardPlatformResolver } from './adguard-platform-resolver';
@@ -49,37 +48,47 @@ export interface AdGuardFilterRevision {
 }
 
 /**
- * Input for AdGuard Base generation.
+ * Input for AdGuard platform output generation.
  */
 export interface AdGuardGenerateInput {
     /**
-     * Intermediate filter text.
+     * Intermediate list text.
      */
     intermediate: string;
 
     /**
-     * Filter metadata used for the header.
+     * Filter metadata used by the generated header.
      */
     metadata: AdGuardFilterMetadata;
 
     /**
-     * Filter revision used for the header.
+     * Filter revision used by the generated header.
      */
     revision: AdGuardFilterRevision;
 
     /**
-     * Complete Diff-Path header line, if required.
+     * Complete optional Diff-Path header line.
      */
     diffPath?: string;
 
     /**
-     * Locked include texts keyed by repository-relative path.
+     * Locked include sources keyed by repository-relative path.
      */
     sources?: Readonly<Record<string, string>>;
+
+    /**
+     * Repository-relative intermediate path used for provenance.
+     */
+    sourcePath?: string;
+
+    /**
+     * Exact FiltersCompiler platform configuration.
+     */
+    platformConfiguration?: PlatformEntry;
 }
 
 /**
- * Generated AdGuard Base output.
+ * Generated AdGuard platform output.
  */
 export interface AdGuardGenerateResult {
     /**
@@ -129,85 +138,39 @@ export interface AdGuardVerifyResult extends AdGuardGenerateResult {
 }
 
 /**
- * AdGuard Base and windows provider.
+ * AdGuard platform output provider shared by the Base and engine matrix.
  */
 export class AdGuardBaseProvider {
     /**
-     * Lock provider configuration key owned by this provider.
+     * Repository-relative Base intermediate path used for include provenance.
      */
-    public static readonly providerKey = 'adguard-base-windows';
+    private static readonly sourcePath = 'filters/filter_2_Base/filter.txt';
 
     /**
-     * Lock repository holding the intermediate and its include inputs.
-     */
-    public static readonly sourceRepository = 'FiltersRegistry';
-
-    /**
-     * Files needed to generate and verify this provider output.
-     */
-    public static readonly lockRequests: CorpusFileRequest[] = [
-        {
-            repository: AdGuardBaseProvider.sourceRepository,
-            path: 'filters/filter_2_Base/filter.txt',
-            role: CorpusFileRole.AdGuardIntermediate,
-        },
-        {
-            repository: AdGuardBaseProvider.sourceRepository,
-            path: 'filters/filter_2_Base/metadata.json',
-            role: CorpusFileRole.AdGuardMetadata,
-        },
-        {
-            repository: AdGuardBaseProvider.sourceRepository,
-            path: 'filters/filter_2_Base/revision.json',
-            role: CorpusFileRole.AdGuardRevision,
-        },
-        {
-            repository: AdGuardBaseProvider.sourceRepository,
-            path: 'platforms/windows/filters/2.txt',
-            role: CorpusFileRole.AdGuardPlatform,
-        },
-    ];
-
-    /**
-     * Repository-relative intermediate path used for include provenance.
-     */
-    private static readonly sourcePath = AdGuardBaseProvider.lockRequests[0].path;
-
-    /**
-     * Reads independent Base generation configuration from a lock.
-     *
-     * @param lock Corpus lock.
-     *
-     * @returns Provider-owned generation configuration.
-     */
-    public static getGenerateConfiguration(lock: CorpusLock): Pick<AdGuardGenerateInput, 'diffPath'> {
-        const configuration = lock.providers[AdGuardBaseProvider.providerKey];
-        if (!configuration) {
-            throw new Error('AdGuard Base windows provider configuration is missing');
-        }
-        return { diffPath: configuration.diffPath };
-    }
-
-    /**
-     * Generates the complete windows output, including its header.
+     * Generates one complete platform output, including its header.
      *
      * @param input Intermediate list and header inputs.
      *
      * @returns Generated text and resolved body records.
      */
     public static generate(input: AdGuardGenerateInput): AdGuardGenerateResult {
+        const platformConfiguration = input.platformConfiguration ?? platformsConfig.WINDOWS;
         const records = AdGuardPlatformResolver.resolve(
-            LineSplitter.withProvenance(AdGuardBaseProvider.sourcePath, input.intermediate),
-            platformsConfig.WINDOWS,
+            LineSplitter.withProvenance(input.sourcePath ?? AdGuardBaseProvider.sourcePath, input.intermediate),
+            platformConfiguration,
             input.sources,
             {
                 trustLevel: input.metadata.trustLevel,
             },
         );
         const rules = records.map((record) => record.out);
-        const compilerHeader = AdGuardBaseProvider.makeHeader(input.metadata, input.revision);
+        const compilerHeader = AdGuardBaseProvider.makeHeader(
+            input.metadata,
+            input.revision,
+            platformConfiguration,
+        );
         if (input.diffPath !== undefined && !input.diffPath.startsWith('! Diff-Path: ')) {
-            throw new Error('AdGuard Base Diff-Path must be a complete header line');
+            throw new Error('The AdGuard platform Diff-Path must be a complete header line');
         }
         const header = input.diffPath ? [input.diffPath, ...compilerHeader] : compilerHeader;
         const checksum = AdGuardBaseProvider.calculateChecksum(header, rules);
@@ -255,17 +218,22 @@ export class AdGuardBaseProvider {
      *
      * @param metadata Filter metadata.
      * @param revision Filter revision.
+     * @param configuration Exact FiltersCompiler platform configuration.
      *
      * @returns Header lines without the checksum.
      */
-    private static makeHeader(metadata: AdGuardFilterMetadata, revision: AdGuardFilterRevision): string[] {
-        const expires = platformsConfig.WINDOWS.expires ?? metadata.expires;
+    private static makeHeader(
+        metadata: AdGuardFilterMetadata,
+        revision: AdGuardFilterRevision,
+        configuration: PlatformEntry,
+    ): string[] {
+        const expires = configuration.expires ?? metadata.expires;
         if (!expires) {
-            throw new Error('AdGuard Base metadata has no expiration value');
+            throw new Error('AdGuard platform metadata has no expiration value');
         }
         const date = new Date(revision.timeUpdated);
         if (Number.isNaN(date.getTime())) {
-            throw new Error('AdGuard Base revision has an invalid update time');
+            throw new Error('AdGuard platform revision has an invalid update time');
         }
         const timeUpdated = date.toISOString().replace(/\.\d{3}Z$/, '+00:00');
         return [
