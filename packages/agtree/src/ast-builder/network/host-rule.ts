@@ -24,8 +24,17 @@ const NULL_IP = '0.0.0.0';
 const COMMENT_MARKER = '#';
 
 interface RawPart {
+    /**
+     * Whitespace-separated text of this part, e.g. the IP or a hostname.
+     */
     value: string;
+    /**
+     * Offset where the part starts in the rule source.
+     */
     start: number;
+    /**
+     * Offset where the part ends in the rule source.
+     */
     end: number;
 }
 

@@ -465,6 +465,9 @@ export const defaultLocation: Location = {
  * names, and other content that has no further decomposition step.
  */
 export interface Value<T = string> extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.Value;
 
     /**
@@ -488,6 +491,9 @@ export interface Value<T = string> extends Node {
  * parsing is possible.
  */
 export interface Raw extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.Raw;
 
     /**
@@ -509,6 +515,9 @@ export interface Raw extends Node {
  * and metadata about the quote style used in the source.
  */
 export interface Parameter extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.Parameter;
 
     /**
@@ -526,6 +535,9 @@ export interface Parameter extends Node {
  * Represents a list of parameters.
  */
 export interface ParameterList extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.ParameterList;
 
     /**
@@ -540,7 +552,13 @@ export interface ParameterList extends Node {
  * Represents a logical expression variable node in the AST.
  */
 export interface ExpressionVariableNode extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.Variable;
+    /**
+     * Variable name, e.g. `adguard` or `windows` in `!#if (adguard && windows)`.
+     */
     name: string;
 }
 
@@ -548,9 +566,21 @@ export interface ExpressionVariableNode extends Node {
  * Represents a logical expression operator node in the AST.
  */
 export interface ExpressionOperatorNode extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.Operator;
+    /**
+     * Operator applied to the operands, e.g. `&&`, `||` or `!`.
+     */
     operator: OperatorValue;
+    /**
+     * Left operand, or the only operand of a unary operator.
+     */
     left: AnyExpressionNode;
+    /**
+     * Right operand. Absent for unary operators such as `!`.
+     */
     right?: AnyExpressionNode;
 }
 
@@ -558,7 +588,13 @@ export interface ExpressionOperatorNode extends Node {
  * Represents a logical expression parenthesis node in the AST.
  */
 export interface ExpressionParenthesisNode extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.Parenthesis;
+    /**
+     * Inner expression enclosed by the parentheses.
+     */
     expression: AnyExpressionNode;
 }
 
@@ -566,6 +602,9 @@ export interface ExpressionParenthesisNode extends Node {
  * Represents a filter list (list of rules).
  */
 export interface FilterList extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.FilterList;
 
     /**
@@ -592,6 +631,9 @@ export interface RuleBase extends Node {
 }
 
 export interface InvalidRuleError extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.InvalidRuleError;
 
     /**
@@ -609,6 +651,9 @@ export interface InvalidRuleError extends Node {
  * Represents an invalid rule (used by tolerant mode).
  */
 export interface InvalidRule extends RuleBase {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.InvalidRule;
 
     /**
@@ -635,6 +680,9 @@ export interface InvalidRule extends RuleBase {
  * The verbatim source text is preserved in `raw` for round-trip fidelity.
  */
 export interface RawRule extends RuleBase {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.RawRule;
 
     /**
@@ -674,7 +722,13 @@ export interface EmptyRule extends RuleBase {
  * Represents the basic comment rule interface.
  */
 export interface CommentBase extends RuleBase {
+    /**
+     * Rule category, always `Comment` for comment rules.
+     */
     category: typeof RuleCategory.Comment;
+    /**
+     * Type discriminator.
+     */
     type: CommentRuleType;
 }
 
@@ -691,6 +745,9 @@ export interface CommentBase extends RuleBase {
  *     ```
  */
 export interface CommentRule extends CommentBase {
+    /**
+     * Type discriminator.
+     */
     type: typeof CommentRuleType.CommentRule;
 
     /**
@@ -734,6 +791,9 @@ export interface CommentRule extends CommentBase {
  * the name of the header is `Title`, and the value is `My List`.
  */
 export interface MetadataCommentRule extends CommentBase {
+    /**
+     * Type discriminator.
+     */
     type: typeof CommentRuleType.MetadataCommentRule;
 
     /**
@@ -764,7 +824,13 @@ export interface MetadataCommentRule extends CommentBase {
  * ```
  */
 export interface ConfigNode extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.ConfigNode;
+    /**
+     * Parsed linter configuration payload, e.g. the parsed config object of `#aglint-disable`.
+     */
     value: object;
 }
 
@@ -779,7 +845,13 @@ export interface ConfigNode extends Node {
  * then the command is `aglint-disable` and its params is `["some-rule", "another-rule"]`.
  */
 export interface ConfigCommentRule extends CommentBase {
+    /**
+     * Rule category, always `Comment` for comment rules.
+     */
     category: typeof RuleCategory.Comment;
+    /**
+     * Type discriminator.
+     */
     type: typeof CommentRuleType.ConfigCommentRule;
 
     /**
@@ -833,7 +905,13 @@ export interface ConfigCommentRule extends CommentBase {
  * the general syntax.
  */
 export interface PreProcessorCommentRule extends CommentBase {
+    /**
+     * Rule category, always `Comment` for comment rules.
+     */
     category: typeof RuleCategory.Comment;
+    /**
+     * Type discriminator.
+     */
     type: typeof CommentRuleType.PreProcessorCommentRule;
 
     /**
@@ -851,6 +929,9 @@ export interface PreProcessorCommentRule extends CommentBase {
  * Represents an adblock agent.
  */
 export interface Agent extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.Agent;
 
     /**
@@ -881,8 +962,14 @@ export interface Agent extends Node {
  *   ```
  */
 export interface AgentCommentRule extends RuleBase {
+    /**
+     * Rule category, always `Comment` for comment rules.
+     */
     category: typeof RuleCategory.Comment;
 
+    /**
+     * Type discriminator.
+     */
     type: typeof CommentRuleType.AgentCommentRule;
 
     /**
@@ -901,6 +988,9 @@ export interface AgentCommentRule extends RuleBase {
  * the name would be `PLATFORM` and the params would be `["windows", "mac"]`.
  */
 export interface Hint extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.Hint;
 
     /**
@@ -933,8 +1023,14 @@ export interface Hint extends Node {
  * then there are two hint members: `NOT_OPTIMIZED` and `PLATFORM`.
  */
 export interface HintCommentRule extends RuleBase {
+    /**
+     * Rule category, always `Comment` for comment rules.
+     */
     category: typeof RuleCategory.Comment;
 
+    /**
+     * Type discriminator.
+     */
     type: typeof CommentRuleType.HintCommentRule;
 
     /**
@@ -959,6 +1055,9 @@ export interface HintCommentRule extends RuleBase {
  * then the list of modifiers will be `script,domain=example.com`.
  */
 export interface ModifierList extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.ModifierList;
 
     /**
@@ -978,6 +1077,9 @@ export interface ModifierList extends Node {
  * `domain` and the value property will be `example.com`.
  */
 export interface Modifier extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.Modifier;
 
     /**
@@ -1028,6 +1130,9 @@ export type DomainListSeparator = CommaSeparator | PipeSeparator;
  * which have similar syntax.
  */
 export interface ListItem<T extends ListItemNodeType> extends Node {
+    /**
+     * Type discriminator.
+     */
     type: T;
 
     /**
@@ -1169,6 +1274,9 @@ export interface StealthOptionList extends Node {
  * Represents a CSS injection body.
  */
 export interface CssInjectionRuleBody extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.CssInjectionRuleBody;
 
     /**
@@ -1237,6 +1345,9 @@ export interface CssInjectionRuleBody extends Node {
  * property  value  important
  */
 export interface CssDeclaration extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.CssDeclaration;
 
     /**
@@ -1264,6 +1375,9 @@ export interface CssDeclaration extends Node {
  * declaration 1    declaration 2
  */
 export interface CssDeclarationList extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.CssDeclarationList;
 
     /**
@@ -1279,6 +1393,9 @@ export interface CssDeclarationList extends Node {
  * CSS nesting may add nested rules here.
  */
 export interface CssBlock extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.CssBlock;
 
     /**
@@ -1296,6 +1413,9 @@ export interface CssBlock extends Node {
  * prelude    block
  */
 export interface CssRule extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.CssRule;
 
     /**
@@ -1328,6 +1448,9 @@ export interface CssRule extends Node {
  * ```
  */
 export interface CssAtRulePrelude extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.CssAtRulePrelude;
 
     /**
@@ -1350,6 +1473,9 @@ export interface CssAtRulePrelude extends Node {
  * ```
  */
 export interface CssAtRule extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.CssAtRule;
 
     /**
@@ -1443,6 +1569,9 @@ export interface CssRuleParseOptions {
  * but the best practice is to place the selectors in separate rules.
  */
 export interface ElementHidingRuleBody extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.ElementHidingRuleBody;
 
     /**
@@ -1456,6 +1585,9 @@ export interface ElementHidingRuleBody extends Node {
  * Represents a scriptlet injection rule body.
  */
 export interface ScriptletInjectionRuleBody extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.ScriptletInjectionRuleBody;
 
     /**
@@ -1470,6 +1602,9 @@ export interface ScriptletInjectionRuleBody extends Node {
  * @see {@link https://www.w3.org/TR/selectors-4/#type-selectors}
  */
 export interface TypeSelector extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.TypeSelector;
 
     /**
@@ -1484,6 +1619,9 @@ export interface TypeSelector extends Node {
  * @see {@link https://www.w3.org/TR/selectors-4/#class-html}
  */
 export interface ClassSelector extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.ClassSelector;
 
     /**
@@ -1498,6 +1636,9 @@ export interface ClassSelector extends Node {
  * @see {@link https://www.w3.org/TR/selectors-4/#id-selectors}
  */
 export interface IdSelector extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.IdSelector;
 
     /**
@@ -1512,6 +1653,9 @@ export interface IdSelector extends Node {
  * @see {@link https://www.w3.org/TR/selectors-4/#attribute-selectors}
  */
 export interface AttributeSelectorWithoutValue extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.AttributeSelector;
 
     /**
@@ -1558,6 +1702,9 @@ export type AttributeSelectorFlagValue = typeof AttributeSelectorFlagValue[keyof
  * @see {@link https://www.w3.org/TR/selectors-4/#attribute-selectors}
  */
 export interface AttributeSelectorWithValue extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.AttributeSelector;
 
     /**
@@ -1601,6 +1748,9 @@ export type AttributeSelector =
  * @see {@link https://www.w3.org/TR/selectors-4/#pseudo-classes}
  */
 export interface PseudoClassSelector extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.PseudoClassSelector;
 
     /**
@@ -1651,6 +1801,9 @@ export type SelectorCombinatorValue = typeof SelectorCombinatorValue[keyof typeo
  * @see {@link https://www.w3.org/TR/selectors-4/#combinators}
  */
 export interface SelectorCombinator extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.SelectorCombinator;
 
     /**
@@ -1665,6 +1818,9 @@ export interface SelectorCombinator extends Node {
  * @see {@link https://www.w3.org/TR/selectors-4/#complex}
  */
 export interface ComplexSelector extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.ComplexSelector;
 
     /**
@@ -1679,6 +1835,9 @@ export interface ComplexSelector extends Node {
  * @see {@link https://www.w3.org/TR/selectors-4/#selector-list}
  */
 export interface SelectorList extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.SelectorList;
 
     /**
@@ -1691,6 +1850,9 @@ export interface SelectorList extends Node {
  * Represents an HTML filtering rule body.
  */
 export interface HtmlFilteringRuleBody extends Node {
+    /**
+     * Type discriminator.
+     */
     type: typeof NodeType.HtmlFilteringRuleBody;
 
     /**
@@ -1706,7 +1868,13 @@ export interface HtmlFilteringRuleBody extends Node {
  * all other properties can be defined at this level.
  */
 export interface CosmeticRule extends RuleBase {
+    /**
+     * Rule category, always `Cosmetic` for cosmetic rules.
+     */
     category: typeof RuleCategory.Cosmetic;
+    /**
+     * Type discriminator.
+     */
     type: CosmeticRuleType;
 
     /**
@@ -1761,7 +1929,13 @@ export interface CosmeticRule extends RuleBase {
  *   ```.
  */
 export interface ElementHidingRule extends CosmeticRule {
+    /**
+     * Type discriminator.
+     */
     type: typeof CosmeticRuleType.ElementHidingRule;
+    /**
+     * Body holding the element hiding selector list.
+     */
     body: ElementHidingRuleBody;
 }
 
@@ -1791,7 +1965,13 @@ export interface ElementHidingRule extends CosmeticRule {
  *    ```.
  */
 export interface CssInjectionRule extends CosmeticRule {
+    /**
+     * Type discriminator.
+     */
     type: typeof CosmeticRuleType.CssInjectionRule;
+    /**
+     * Body holding the injected CSS selectors and declarations.
+     */
     body: CssInjectionRuleBody;
 }
 
@@ -1826,7 +2006,13 @@ export interface CssInjectionRule extends CosmeticRule {
  *    ```.
  */
 export interface ScriptletInjectionRule extends CosmeticRule {
+    /**
+     * Type discriminator.
+     */
     type: typeof CosmeticRuleType.ScriptletInjectionRule;
+    /**
+     * Body holding the parsed scriptlet calls and their parameters.
+     */
     body: ScriptletInjectionRuleBody;
 }
 
@@ -1850,6 +2036,9 @@ export interface ScriptletInjectionRule extends CosmeticRule {
  *    ```.
  */
 export interface HtmlFilteringRule extends CosmeticRule {
+    /**
+     * Type discriminator.
+     */
     type: typeof CosmeticRuleType.HtmlFilteringRule;
 
     /**
@@ -1875,6 +2064,9 @@ export interface HtmlFilteringRule extends CosmeticRule {
  *    ```.
  */
 export interface JsInjectionRule extends CosmeticRule {
+    /**
+     * Type discriminator.
+     */
     type: typeof CosmeticRuleType.JsInjectionRule;
     /**
      * Body of the JS injection rule. Raw because it is unparsed JavaScript source code.

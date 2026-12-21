@@ -1,0 +1,277 @@
+[
+  {
+    "id": "network",
+    "ast": {
+      "kind": "Network",
+      "type": "NetworkRule",
+      "syntax": "Common",
+      "exception": true,
+      "pattern": "||example.com^",
+      "modifiers": [
+        "script",
+        "~third-party",
+        "domain=example.com|~example.org"
+      ]
+    },
+    "cursor": {
+      "kind": "Network",
+      "type": "NetworkRule",
+      "syntax": "Common",
+      "pattern": "||example.com^",
+      "modifiers": [
+        "script",
+        "~third-party",
+        "domain=example.com|~example.org"
+      ],
+      "exception": true
+    }
+  },
+  {
+    "id": "host",
+    "ast": {
+      "kind": "Network",
+      "type": "HostRule",
+      "syntax": "Common"
+    },
+    "cursor": {
+      "kind": "Network",
+      "type": "HostRule",
+      "syntax": "Common"
+    }
+  },
+  {
+    "id": "element-hiding",
+    "ast": {
+      "kind": "Cosmetic",
+      "type": "ElementHidingRule",
+      "syntax": "Common",
+      "exception": true,
+      "domains": [
+        "example.com",
+        "~example.org"
+      ]
+    },
+    "cursor": {
+      "kind": "Cosmetic",
+      "type": "ElementHidingRule",
+      "syntax": "Common",
+      "domains": [
+        "example.com",
+        "~example.org"
+      ],
+      "exception": true
+    }
+  },
+  {
+    "id": "scriptlet",
+    "ast": {
+      "kind": "Cosmetic",
+      "type": "ScriptletInjectionRule",
+      "syntax": "AdGuard",
+      "exception": false,
+      "domains": [
+        "example.com"
+      ],
+      "args": [
+        "set-constant",
+        "a",
+        "1"
+      ]
+    },
+    "cursor": {
+      "kind": "Cosmetic",
+      "type": "ScriptletInjectionRule",
+      "syntax": "AdGuard",
+      "domains": [
+        "example.com"
+      ],
+      "args": [
+        "set-constant",
+        "a",
+        "1"
+      ],
+      "exception": false
+    }
+  },
+  {
+    "id": "javascript",
+    "ast": {
+      "kind": "Cosmetic",
+      "type": "JsInjectionRule",
+      "syntax": "AdGuard",
+      "exception": false,
+      "domains": [
+        "example.com"
+      ],
+      "body": "window.example = 1;"
+    },
+    "cursor": {
+      "kind": "Cosmetic",
+      "type": "JsInjectionRule",
+      "syntax": "AdGuard",
+      "domains": [
+        "example.com"
+      ],
+      "body": "window.example = 1;",
+      "exception": false
+    }
+  },
+  {
+    "id": "html-filtering",
+    "ast": {
+      "kind": "Cosmetic",
+      "type": "HtmlFilteringRule",
+      "syntax": "AdGuard",
+      "exception": false,
+      "domains": [
+        "example.com"
+      ]
+    },
+    "cursor": {
+      "kind": "Cosmetic",
+      "type": "HtmlFilteringRule",
+      "syntax": "AdGuard",
+      "domains": [
+        "example.com"
+      ],
+      "exception": false
+    }
+  },
+  {
+    "id": "css-injection",
+    "ast": {
+      "kind": "Cosmetic",
+      "type": "CssInjectionRule",
+      "syntax": "AdGuard",
+      "exception": false,
+      "domains": [
+        "example.com"
+      ]
+    },
+    "cursor": {
+      "kind": "Cosmetic",
+      "type": "CssInjectionRule",
+      "syntax": "AdGuard",
+      "domains": [
+        "example.com"
+      ],
+      "exception": false
+    }
+  },
+  {
+    "id": "ubo-css-injection",
+    "ast": {
+      "kind": "Cosmetic",
+      "type": "CssInjectionRule",
+      "syntax": "UblockOrigin",
+      "exception": false,
+      "domains": [
+        "example.com"
+      ]
+    },
+    "cursor": {
+      "kind": "Cosmetic",
+      "type": "CssInjectionRule",
+      "syntax": "UblockOrigin",
+      "domains": [
+        "example.com"
+      ],
+      "exception": false
+    }
+  },
+  {
+    "id": "comment",
+    "ast": {
+      "kind": "Comment",
+      "type": "CommentRule",
+      "syntax": "Common",
+      "marker": "#"
+    },
+    "cursor": {
+      "kind": "Comment",
+      "type": "CommentRule",
+      "syntax": "Common",
+      "marker": "#"
+    }
+  },
+  {
+    "id": "metadata",
+    "ast": {
+      "kind": "Comment",
+      "type": "MetadataCommentRule",
+      "syntax": "Common",
+      "marker": "!"
+    },
+    "cursor": {
+      "kind": "Comment",
+      "type": "MetadataCommentRule",
+      "syntax": "Common",
+      "marker": "!"
+    }
+  },
+  {
+    "id": "agent",
+    "ast": {
+      "kind": "Comment",
+      "type": "AgentCommentRule",
+      "syntax": "Common"
+    },
+    "cursor": {
+      "kind": "Comment",
+      "type": "AgentCommentRule",
+      "syntax": "Common"
+    }
+  },
+  {
+    "id": "hint",
+    "ast": {
+      "kind": "Comment",
+      "type": "HintCommentRule",
+      "syntax": "AdGuard"
+    },
+    "cursor": {
+      "kind": "Comment",
+      "type": "HintCommentRule",
+      "syntax": "AdGuard"
+    }
+  },
+  {
+    "id": "preprocessor",
+    "ast": {
+      "kind": "Comment",
+      "type": "PreProcessorCommentRule",
+      "syntax": "Common"
+    },
+    "cursor": {
+      "kind": "Comment",
+      "type": "PreProcessorCommentRule",
+      "syntax": "Common"
+    }
+  },
+  {
+    "id": "empty",
+    "ast": {
+      "kind": "Empty",
+      "type": "EmptyRule",
+      "syntax": "Common"
+    },
+    "cursor": {
+      "kind": "Empty",
+      "type": "EmptyRule",
+      "syntax": "Common"
+    }
+  },
+  {
+    "id": "raw",
+    "ast": {
+      "kind": "Raw",
+      "type": "RawRule",
+      "syntax": "Common"
+    },
+    "cursor": {
+      "kind": "Raw",
+      "type": "RawRule",
+      "syntax": "Common"
+    }
+  }
+]
