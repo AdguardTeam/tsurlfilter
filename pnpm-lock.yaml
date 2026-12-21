@@ -13,8 +13,8 @@ catalogs:
       specifier: 4.2.0
       version: 4.2.0
     '@adguard/filters-downloader':
-      specifier: 4.0.0
-      version: 4.0.0
+      specifier: 3.1.0
+      version: 3.1.0
     '@adguard/scriptlets':
       specifier: 3.0.1
       version: 3.0.1
@@ -249,9 +249,6 @@ catalogs:
     tslib:
       specifier: ^2.8.1
       version: 2.8.1
-    tsurlfilter-v7:
-      specifier: npm:@adguard/tsurlfilter@7.0.1
-      version: 7.0.1
     tsx:
       specifier: ^4.19.3
       version: 4.19.3
@@ -284,10 +281,10 @@ catalogs:
 overrides:
   '@adguard/agtree': workspace:^
   '@adguard/filters-compiler@4.2.0>@adguard/agtree': 4.3.0
+  '@adguard/scriptlets@2.5.1>@adguard/agtree': 4.2.1
   '@adguard/scriptlets@3.0.1>@adguard/agtree': 5.0.1
   '@adguard/tsurlfilter@3>@adguard/agtree': ^3.2.3
   '@adguard/tsurlfilter@6.0.4>@adguard/agtree': 4.3.0
-  '@adguard/tsurlfilter@7.0.1>@adguard/agtree': 5.0.1
 
 importers:
 
@@ -505,7 +502,7 @@ importers:
         version: 4.2.0
       '@adguard/filters-downloader':
         specifier: 'catalog:'
-        version: 4.0.0
+        version: 3.1.0
       '@adguard/scriptlets':
         specifier: 'catalog:'
         version: 3.0.1
@@ -644,9 +641,6 @@ importers:
       tsd:
         specifier: 'catalog:'
         version: 0.32.0
-      tsurlfilter-v7:
-        specifier: 'catalog:'
-        version: '@adguard/tsurlfilter@7.0.1'
       tsx:
         specifier: 'catalog:'
         version: 4.19.3
@@ -2005,11 +1999,6 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@adguard/diff-builder@1.1.9':
-    resolution: {integrity: sha512-thbK6ZoTZo4iICOBS3O+GQWuMjN8kr4RFpU0MfUR0oqzxh0d4ibWjpxz7CdFZd+FTz7wEce76AVDlqh1X5JoiA==}
-    engines: {node: '>=20'}
-    hasBin: true
-
   '@adguard/ecss-tree@2.0.1':
     resolution: {integrity: sha512-GvVz3rLQqcZkNVpUbdowimokhPxNL6pODwmZbiWTUfa3bEAT7XI+4ydxVZmtK2WS2u7qu/IISmI69PSFXE0ucw==}
 
@@ -2036,10 +2025,6 @@ packages:
     resolution: {integrity: sha512-yPIp5tgvbYQpar1WsCqf/pYSYT3OlxFAeBWvaMosOWkFFYrAClcHu8M+FxJg4MIGYrn3GqU7fv8X3vFO1uqMZA==}
     engines: {node: ^22.21.0 || >=24.0.0, pnpm: '>=10.33.4 <11'}
 
-  '@adguard/filters-downloader@4.0.0':
-    resolution: {integrity: sha512-3KjsqcTrr9K5sjJU254VgxawSKVRdYaWhKXcruPvN951VfEmdSIcLgLJdgmNXmsz3LhjrGtLD3CQVPaBYIU36A==}
-    engines: {node: ^22.23.5 || ^24.22.3 || >=26.13.1, pnpm: '>=10.33.4 <11'}
-
   '@adguard/logger@2.0.0':
     resolution: {integrity: sha512-jOiL0gy+uhrezJwI5j1mzpXyta1AFOhpEgKrqRlLN6puArFmHDmLH06civQs12tFWjtUCX+uGgUd1i4x/PCU1g==}
     engines: {node: '>=22'}
@@ -2047,10 +2032,6 @@ packages:
   '@adguard/logger@2.0.1':
     resolution: {integrity: sha512-ZHF6u0qN3RPjAJREOX0b9nDgkQnyIvu39yQOEl04BUXJqUSZvnOLcpaMTbqGIbT9/nuzR0hZx/nXBNuvRgTp9w==}
     engines: {node: '>=22'}
-
-  '@adguard/logger@3.0.0':
-    resolution: {integrity: sha512-Tr1jnlyO/LRtFz+QWd3BAVbTYo5DHvtZoEETdBQcc8TABHnR4bcrFbifk7pNZAsx0uuP/jXS4TAwwLT5K3rq+A==}
-    engines: {node: ^22.23.5 || ^24.22.1 || >=26.12.1}
 
   '@adguard/re2-wasm@1.2.0':
     resolution: {integrity: sha512-yMtEJfThxN9rEYm2Zg3X8jUKaPYq5wByc90JbMspSWJo7MXw664gTvLD7/wijl6y79VSuAs77bXUIgBXutMp7A==}
@@ -2089,10 +2070,6 @@ packages:
   '@adguard/tsurlfilter@6.0.4':
     resolution: {integrity: sha512-UDjqDnvfKm6BW0EtvBm0P2etJYkqVDgMi/gTp9SoPedjACPHgwQc2JilVPw3UP/0X1EcHNhwgJ6IhQWVi+RrYQ==}
     engines: {node: '>=22'}
-
-  '@adguard/tsurlfilter@7.0.1':
-    resolution: {integrity: sha512-BaM59t3QoAY9EUHPWEn8asE2nOWylBT8QX8kPNpStHZypEGlGai1+AyjzngXq+lPdIOEmeCu+yqjjG2c8dgz0w==}
-    engines: {node: ^22.23.5 || ^24.22.1 || >=26.12.1}
 
   '@asamuzakjp/css-color@3.2.0':
     resolution: {integrity: sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==}
@@ -4922,6 +4899,7 @@ packages:
 
   crypto-js@4.2.0:
     resolution: {integrity: sha512-KALDyEYgpY+Rlob/iriUtjV6d5Eq+Y191A5g4UqLAi8CyGP9N1+FdVbkc1SxKc2r4YAYqG8JzO2KGL+AizD70Q==}
+    deprecated: Active development of CryptoJS has been discontinued. This library is no longer maintained.
 
   crypto-random-string@2.0.0:
     resolution: {integrity: sha512-v1plID3y9r/lPhviJ1wrXpLeyUIGAZ2SHNYTEapm7/8A9nLPoyvVp3RK/EPFqn5kEznyWgYZNsRtYYIWbuG8KA==}
@@ -9985,11 +9963,6 @@ snapshots:
       commander: 11.1.0
       crypto-js: 4.2.0
 
-  '@adguard/diff-builder@1.1.9':
-    dependencies:
-      commander: 11.1.0
-      crypto-js: 4.2.0
-
   '@adguard/ecss-tree@2.0.1':
     dependencies:
       '@adguard/css-tokenizer': 1.2.0
@@ -10039,16 +10012,9 @@ snapshots:
       '@adguard/diff-builder': 1.1.4
       crypto-js: 4.2.0
 
-  '@adguard/filters-downloader@4.0.0':
-    dependencies:
-      '@adguard/diff-builder': 1.1.9
-      crypto-js: 4.2.0
-
   '@adguard/logger@2.0.0': {}
 
   '@adguard/logger@2.0.1': {}
-
-  '@adguard/logger@3.0.0': {}
 
   '@adguard/re2-wasm@1.2.0': {}
 
@@ -10056,7 +10022,7 @@ snapshots:
 
   '@adguard/scriptlets@2.5.1':
     dependencies:
-      '@adguard/agtree': link:packages/agtree
+      '@adguard/agtree': 4.2.1
       '@types/trusted-types': 2.0.7
       js-yaml: 3.14.1
 
@@ -10118,21 +10084,6 @@ snapshots:
       lru-cache: 11.1.0
       punycode: 2.3.1
       tldts: 5.7.112
-      zod: 3.24.4
-      zod-validation-error: 3.5.2(zod@3.24.4)
-
-  '@adguard/tsurlfilter@7.0.1':
-    dependencies:
-      '@adguard/agtree': 5.0.1
-      '@adguard/css-tokenizer': 2.0.0
-      '@adguard/logger': 3.0.0
-      '@adguard/scriptlets': 3.0.1
-      cidr-tools: 6.4.2
-      is-cidr: 4.0.2
-      is-ip: 3.1.0
-      lru-cache: 11.1.0
-      punycode: 2.3.1
-      tldts: 7.0.32
       zod: 3.24.4
       zod-validation-error: 3.5.2(zod@3.24.4)
 

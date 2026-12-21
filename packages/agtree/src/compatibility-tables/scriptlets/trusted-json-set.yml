@@ -1,0 +1,37 @@
+common:
+  is_trusted: true
+
+adg_os_any|adg_ext_any|adg_safari_any:
+  name: trusted-json-set
+  version_added: 2.3.0
+  description: Intercepts a specified method and sets a property at the given path in the selected JSON value. If the path does not exist, it is created.
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-trusted-scriptlets.md#trusted-json-set
+  parameters:
+    - name: methodPath
+      required: true
+      description: Chain of dot-separated properties leading to the target method, e.g. `JSON.stringify` or `JSON.parse`.
+    - name: propsPath
+      required: false
+      description: Dot-separated path to the property to set. If omitted, the scriptlet works in logging-only mode.
+    - name: argumentValue
+      required: false
+      description: Value to write at the target path. Supports predefined constants, `json:{...}`, and `replace:/regex/replacement/` syntax.
+    - name: requiredInitialProps
+      required: false
+      description: Space-separated list of property paths that must all be present for the modification to occur.
+    - name: jsonSource
+      required: false
+      description: Selects where to read and modify the JSON value. Supported values are `arg`, `arg:N`, `arg:N|M|K`, `args`, `this`, `result`, and `all`.
+      default: result
+    - name: stack
+      required: false
+      description: String or regular expression that must match the current function call stack trace.
+      default: ''
+    - name: mode
+      required: false
+      description: Optional syntax mode selector (`legacy` or `jsonpath`).
+      default: ''
+    - name: verbose
+      required: false
+      description: If set to `true`, logs the original and modified JSON content.
+      default: ''

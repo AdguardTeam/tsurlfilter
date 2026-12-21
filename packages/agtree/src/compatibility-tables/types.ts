@@ -33,12 +33,16 @@ export interface HybridCompatibilityTableRow<T> {
 /**
  * Compatibility table.
  * Maps feature names to their hybrid compatibility rows.
+ * A name or alias may belong to more than one row when products use the same
+ * name for different features.
  *
  * @template T Type of the compatibility data.
  */
 export interface CompatibilityTable<T> {
     /**
      * Map of feature names to their compatibility data.
+     * A name can be declared by more than one feature row when different
+     * products use the same name or alias for different features.
      */
-    rows: Map<string, HybridCompatibilityTableRow<T>>;
+    rows: Map<string, HybridCompatibilityTableRow<T>[]>;
 }

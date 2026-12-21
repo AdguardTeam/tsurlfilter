@@ -1,0 +1,12 @@
+common:
+  description: Breaks on every call of the target function.
+
+ubo_any:
+  name: break-on-call.js
+  aliases:
+    - break-on-call
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library
+  parameters:
+    - name: target
+      required: true
+      description: Reference to a function call.

@@ -1,0 +1,19 @@
+common:
+  description: Edit the object fetched through the fetch API. Properties can be assigned new values.
+  is_trusted: true
+
+ubo_any:
+  name: trusted-json-edit-fetch-response.js
+  aliases:
+    - trusted-json-edit-fetch-response
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/js/resources/json-edit.js#L1150
+  parameters:
+    - name: jsonq
+      required: false
+      description: A uBO-flavored JSONPath query.
+      default: ''
+  ubo_tokens:
+    - name: propsToMatch
+      description: Space-separated properties to match the request. Can be a URL string or regex, or colon-separated `name:value` pairs matching request properties and values.
+      value_format: null
+      value_type: string

@@ -1,0 +1,12 @@
+abp_any:
+  name: hide-if-matches-xpath3
+  version_added: '3.19'
+  description: Hides a specific element through an XPath 3.1 query string.
+  docs: https://help.adblockplus.org/hc/en-us/articles/1500002338501-Snippet-filters-tutorial
+  parameters:
+    - name: query
+      required: true
+      description: XPath query that targets the element to hide.
+    - name: scopeQuery
+      required: false
+      description: CSS or XPath selector that restricts the scope of the mutation observer.

@@ -1,5 +1,18 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
+common:
+  description: Redirects to an empty VAST 3.0 XML file.
+
 adg_os_any|adg_ext_any:
   name: noopvast-3.0
-  description: Redirects to an empty VAST 3.0 XML file.
+  version_added: 1.0.10
+  aliases:
+    - noop-vast3.xml
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#noopvast-3.0
+
+ubo_any:
+  name: noop-vast3.xml
+  aliases:
+    - noopvast-3.0
+  resource_types:
+    - xmlhttprequest
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources

@@ -6,6 +6,10 @@ adg_os_any|adg_ext_any|adg_safari_any:
     - ubo-json-prune.js
     - ubo-json-prune
     - abp-json-prune
+    - json-edit
+    - json-edit.js
+    - ubo-json-edit.js
+    - ubo-json-edit
   description: Removes specified properties from the result of calling `JSON.parse` and returns the caller.
   docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#json-prune
   parameters:
@@ -18,6 +22,9 @@ adg_os_any|adg_ext_any|adg_safari_any:
     - name: stack
       required: false
       description: String or regular expression that must match the current function call stack trace; if regular expression is invalid it will be skipped.
+    - name: mode
+      required: false
+      description: Optional syntax mode selector (`legacy` or `jsonpath`).
 
 ubo_any:
   name: json-prune.js
@@ -36,6 +43,11 @@ ubo_any:
     - name: stackNeedle
       required: false
       description: String or regular expression that must match the current function call stack trace. Prepend pattern with `!` to test for unmatched patterns in stack trace.
+  ubo_tokens:
+    - name: logstack
+      description: Stack trace logging level for stack matching. One of `all`, `match`, or `nomatch`.
+      value_format: ^(all|match|nomatch)$
+      value_type: string
 
 abp_any:
   name: json-prune

@@ -87,6 +87,9 @@ node scripts/inject-package-versions.mjs
 ```
 
 See [Building Packages](../../DEVELOPMENT.md#building-packages) for details.
+When the agtree build is missing, `packages/agtree/vitest.bench.config.ts` stops
+the run with a pointer to this section before Vite's dependency optimizer
+resolves the package to its built entry.
 
 ## Development Workflow
 

@@ -95,15 +95,15 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
     }
 
     /**
-     * Gets the compatibility row for a feature name.
+     * Gets the compatibility rows for a feature name.
      *
      * @param name Feature name.
      *
-     * @returns Compatibility row or undefined.
+     * @returns Compatibility rows that declare the name.
      */
-    private getRow(name: string) {
+    private getRows(name: string): HybridCompatibilityTableRow<T>[] {
         const normalizedName = this.normalizeName(name);
-        return this.data.rows.get(normalizedName);
+        return this.data.rows.get(normalizedName) ?? [];
     }
 
     /**
@@ -114,7 +114,7 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns True if feature exists.
      */
     public has(name: string): boolean {
-        return this.getRow(name) !== undefined;
+        return this.getRows(name).length > 0;
     }
 
     /**
@@ -323,12 +323,9 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns True if supported on this platform.
      */
     public supports(name: string, platform: Platform): boolean {
-        const row = this.getRow(name);
-        if (!row) {
-            return false;
-        }
-
-        return CompatibilityTableBase.collectDeclared(row, this.normalizeName(name), platform).length > 0;
+        const normalizedName = this.normalizeName(name);
+        return this.getRows(name)
+            .some((row) => CompatibilityTableBase.collectDeclared(row, normalizedName, platform).length > 0);
     }
 
     /**
@@ -343,17 +340,20 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns Compatibility data or null.
      */
     public get(name: string, platform: Platform): T | null {
-        const row = this.getRow(name);
-        if (!row) {
-            return null;
-        }
-
         // Only works with specific platforms
         if (platform.isWildcard) {
             throw new Error('get() requires a specific platform. Use queryAll() for wildcards.');
         }
 
-        return CompatibilityTableBase.collectDeclared(row, this.normalizeName(name), platform)[0] ?? null;
+        const normalizedName = this.normalizeName(name);
+        for (const row of this.getRows(name)) {
+            const data = CompatibilityTableBase.collectDeclared(row, normalizedName, platform)[0];
+            if (data) {
+                return data;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -369,12 +369,14 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns Array of matching compatibility data.
      */
     public queryAll(name: string, platform: Platform): T[] {
-        const row = this.getRow(name);
-        if (!row) {
-            return [];
+        const normalizedName = this.normalizeName(name);
+        const matches: T[] = [];
+
+        for (const row of this.getRows(name)) {
+            matches.push(...CompatibilityTableBase.collectDeclared(row, normalizedName, platform));
         }
 
-        return CompatibilityTableBase.collectDeclared(row, this.normalizeName(name), platform);
+        return Array.from(new Set(matches));
     }
 
     /**
@@ -390,11 +392,15 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
     public getAll(platform: Platform): Map<string, T[]> {
         const results = new Map<string, T[]>();
 
-        for (const [name, row] of this.data.rows.entries()) {
-            const matches = CompatibilityTableBase.collectDeclared(row, name, platform);
+        for (const [name, rows] of this.data.rows.entries()) {
+            const matches: T[] = [];
+            for (const row of rows) {
+                matches.push(...CompatibilityTableBase.collectDeclared(row, name, platform));
+            }
 
-            if (matches.length > 0) {
-                results.set(name, matches);
+            const uniqueMatches = Array.from(new Set(matches));
+            if (uniqueMatches.length > 0) {
+                results.set(name, uniqueMatches);
             }
         }
 
@@ -411,18 +417,34 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * and the data of the requested platform is returned. This is what
      * converters need to map a name of one product onto another.
      *
+     * When several features declare the same name for different products, the
+     * entry that declares the name on the requested platform wins. This allows
+     * one name to mean different features in different products.
+     *
      * @param name Feature name of any product.
      * @param platform Platform whose entry is wanted (can be wildcard).
      *
      * @returns First matching data of the platform or null.
      */
     public translate(name: string, platform: Platform): T | null {
-        const row = this.getRow(name);
-        if (!row) {
-            return null;
+        const normalizedName = this.normalizeName(name);
+        const rows = this.getRows(name);
+
+        for (const row of rows) {
+            const data = CompatibilityTableBase.collectDeclared(row, normalizedName, platform)[0];
+            if (data) {
+                return data;
+            }
         }
 
-        return CompatibilityTableBase.collect(row, platform)[0] ?? null;
+        for (const row of rows) {
+            const data = CompatibilityTableBase.collect(row, platform)[0];
+            if (data) {
+                return data;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -447,12 +469,20 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns Array of all variants across all platforms.
      */
     public getAllVariants(name: string): T[] {
-        const row = this.getRow(name);
-        if (!row) {
+        const rows = this.getRows(name);
+        if (rows.length === 0) {
             return [];
         }
+        if (rows.length === 1) {
+            return rows[0].shared;
+        }
 
-        return row.shared;
+        const variants: T[] = [];
+        for (const row of rows) {
+            variants.push(...row.shared);
+        }
+
+        return Object.freeze(Array.from(new Set(variants))) as T[];
     }
 
     /**
@@ -472,40 +502,42 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
         const processedRows = new Set<HybridCompatibilityTableRow<T>>();
 
         // Iterate through all features
-        for (const [, row] of this.data.rows.entries()) {
-            // Skip if we've already processed this row object (aliased entry)
-            if (processedRows.has(row)) {
-                continue;
-            }
-            processedRows.add(row);
-
-            // Get canonical feature name from first data entry
-            const firstData = row.flatMap.values().next().value;
-            if (!firstData) {
-                continue; // Empty row, skip
-            }
-            const canonicalName = firstData.name;
-
-            // Group platforms by product
-            for (const [platformStr, data] of row.flatMap.entries()) {
-                const platform = Platform.parse(platformStr);
-
-                const productEnum = platform.getProductEnum();
-                if (productEnum === WILDCARD_ANY) {
-                    continue; // Skip wildcard
+        for (const [, rows] of this.data.rows.entries()) {
+            for (const row of rows) {
+                // Skip if we've already processed this row object (aliased entry)
+                if (processedRows.has(row)) {
+                    continue;
                 }
-                const product: AdblockProduct = productEnum;
+                processedRows.add(row);
 
-                const featureMap = productMap.get(product)!;
-                if (!featureMap.has(canonicalName)) {
-                    featureMap.set(canonicalName, []);
+                // Get canonical feature name from first data entry
+                const firstData = row.flatMap.values().next().value;
+                if (!firstData) {
+                    continue; // Empty row, skip
                 }
+                const canonicalName = firstData.name;
 
-                // An entry is stored once per concrete platform it expands to,
-                // so the same object shows up for each of them. List it once.
-                const variants = featureMap.get(canonicalName)!;
-                if (!variants.includes(data)) {
-                    variants.push(data);
+                // Group platforms by product
+                for (const [platformStr, data] of row.flatMap.entries()) {
+                    const platform = Platform.parse(platformStr);
+
+                    const productEnum = platform.getProductEnum();
+                    if (productEnum === WILDCARD_ANY) {
+                        continue; // Skip wildcard
+                    }
+                    const product: AdblockProduct = productEnum;
+
+                    const featureMap = productMap.get(product)!;
+                    if (!featureMap.has(canonicalName)) {
+                        featureMap.set(canonicalName, []);
+                    }
+
+                    // An entry is stored once per concrete platform it expands to,
+                    // so the same object shows up for each of them. List it once.
+                    const variants = featureMap.get(canonicalName)!;
+                    if (!variants.includes(data)) {
+                        variants.push(data);
+                    }
                 }
             }
         }

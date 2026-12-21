@@ -8,6 +8,7 @@ import {
     RuleGenerator,
     RuleKind,
     RuleParserPipeline,
+    ValidationContext,
     ValueKind,
     modifiersCompatibilityTable,
     parseAppList,
@@ -17,6 +18,7 @@ import {
     parseStealthOptionList,
     Platform,
 } from '@adguard/agtree';
+import type { ValidationIssue } from '@adguard/agtree';
 import { ok } from 'assert';
 
 const ruleText = '||example.com^';
@@ -58,5 +60,11 @@ ok(mod.type === NodeType.Modifier);
 // Generation symmetry — FilterListGenerator mirrors FilterListPipeline.
 ok(FilterListGenerator);
 ok(FilterListPipeline);
+
+// Validation context is available for compatibility table validators.
+const validationCtx = new ValidationContext();
+const validationIssues: ValidationIssue[] | null = validationCtx.issues;
+ok(validationCtx.valid);
+ok(validationIssues === null);
 
 console.log('Smoke test passed in root-exports.ts');

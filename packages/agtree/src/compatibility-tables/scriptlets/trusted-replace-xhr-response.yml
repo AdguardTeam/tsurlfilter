@@ -16,6 +16,9 @@ adg_os_any|adg_ext_any|adg_safari_any:
     - name: propsToMatch
       required: false
       description: String of space-separated properties to match for extra condition.
+    - name: verbose
+      required: false
+      description: Boolean, if set to `true`, logs original and modified text content of XMLHttpRequests.
 
 ubo_any:
   name: trusted-replace-xhr-response.js
@@ -58,3 +61,7 @@ abp_any:
       description: |-
         The replacement will only happen if the needle text is present in the response. By default this is an empty string.
         If the string begins and ends with a slash (/), the text in between is treated as a regular expression.
+    - name: mode
+      required: false
+      description: JSONPath operation mode (`replace`, `append`, or `remove`). Defaults to `replace`.
+      default: replace

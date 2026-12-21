@@ -1,0 +1,4 @@
+adg_os_any|adg_ext_any|adg_safari_any:
+  name: jad
+  description: Mocks JAD, the ad library of Webedia.
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#jad

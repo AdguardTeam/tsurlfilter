@@ -21,5 +21,6 @@ ubo_any:
   name: close-window.js
   version_added: 1.39.3b10
   aliases:
+    - window-close-if
     - window-close-if.js
   docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#close-windowjs-

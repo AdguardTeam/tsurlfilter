@@ -1,0 +1,18 @@
+abp_any:
+  name: log-if-computed-style-matches
+  version_added: 4.27.0
+  description: Detects when an element whose computed CSS style matches all given property/value pairs appears in the DOM, then sends a telemetry event.
+  docs: https://help.adblockplus.org/hc/en-us/articles/1500002338501-Snippet-filters-tutorial
+  parameters:
+    - name: type
+      required: true
+      description: Detection type label.
+    - name: specifier
+      required: true
+      description: Event specifier used for filtering. Pass `null` to omit.
+  variadic_parameters:
+    min_count: 2
+    max_count: null
+    all_parameters:
+      name: pair_item
+      description: A CSS property name or value.

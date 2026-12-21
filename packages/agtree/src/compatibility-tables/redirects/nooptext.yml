@@ -1,13 +1,14 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Redirects to an empty text file.
 
 adg_os_any|adg_ext_any:
   name: nooptext
+  version_added: 1.0.4
   aliases:
     - noop.txt
     - blank-text
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#nooptext
 
 ubo_any:
   name: noop.txt
@@ -19,6 +20,11 @@ ubo_any:
     - script
     - xmlhttprequest
     - other
+  aliases:
+    - nooptext
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources
 
 abp_any:
   name: blank-text
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource
+  version_added: "3.5"

@@ -12,7 +12,14 @@ export enum ConditionBranch {
  * One active preprocessor scope.
  */
 export interface LineCondition {
+    /**
+     * AdGuard preprocessor expression.
+     */
     expr: string;
+
+    /**
+     * Branch selected by the directive.
+     */
     branch: ConditionBranch;
 }
 
@@ -20,11 +27,34 @@ export interface LineCondition {
  * A source line and its preprocessing context.
  */
 export interface LineRecord {
+    /**
+     * Repository-relative source file identifier.
+     */
     file: string;
+
+    /**
+     * One-based source line number.
+     */
     line: number;
+
+    /**
+     * Source text without a line terminator or leading BOM.
+     */
     text: string;
+
+    /**
+     * Enclosing preprocessor conditions, ordered from outermost to innermost.
+     */
     cond: LineCondition[];
+
+    /**
+     * Hint on the immediately preceding line, if present.
+     */
     hint: string | null;
+
+    /**
+     * Active Safari content blocker affinity, if present.
+     */
     affinity: string | null;
 }
 
@@ -32,7 +62,14 @@ export interface LineRecord {
  * A line emitted by the AdGuard platform resolver.
  */
 export interface ResolvedLineRecord extends LineRecord {
+    /**
+     * Text emitted by the platform resolver.
+     */
     out: string;
+
+    /**
+     * Hint applied to this rule, if present.
+     */
     appliedHint: string | null;
 }
 
@@ -128,22 +165,8 @@ export class LineSplitter {
     }
 
     /**
-     * Tests whether a record is active for the supplied platform definitions.
-     *
-     * @param record Source line.
-     * @param defines Platform preprocessor definitions.
-     *
-     * @returns True when every enclosing branch is active.
-     */
-    public static isActive(record: LineRecord, defines: Record<string, boolean | undefined>): boolean {
-        return record.cond.every((condition) => {
-            const value = LineSplitter.evaluateCondition(condition.expr, defines);
-            return (condition.branch === ConditionBranch.If) === value;
-        });
-    }
-
-    /**
-     * Evaluates an AdGuard preprocessor expression.
+     * Evaluates an AdGuard preprocessor expression like the pinned
+     * `@adguard/filters-compiler` dependency (`filters-downloader` 3.1.0).
      *
      * @param expression Expression text.
      * @param defines Platform preprocessor definitions.
@@ -156,61 +179,85 @@ export class LineSplitter {
         expression: string,
         defines: Record<string, boolean | undefined>,
     ): boolean {
-        const tokens = expression.match(/\(|\)|!|&&|\|\||[A-Za-z0-9_]+/g) ?? [];
-        if (tokens.join('') !== expression.replace(/\s+/g, '')) {
-            throw new Error(`Invalid AdGuard condition: ${expression}`);
-        }
-        let position = 0;
-        const peek = (): string | undefined => tokens[position];
-        const parseOr = (): boolean => {
-            let value = parseAnd();
-            while (peek() === '||') {
-                position += 1;
-                const right = parseAnd();
-                value = value || right;
-            }
-            return value;
-        };
-        const parseAnd = (): boolean => {
-            let value = parseNot();
-            while (peek() === '&&') {
-                position += 1;
-                const right = parseNot();
-                value = value && right;
-            }
-            return value;
-        };
-        const parseNot = (): boolean => {
-            if (peek() === '!') {
-                position += 1;
-                return !parseNot();
-            }
-            if (peek() === '(') {
-                position += 1;
-                const value = parseOr();
-                if (peek() !== ')') {
-                    throw new Error(`Invalid AdGuard condition: ${expression}`);
+        const conditionStart = '!#if';
+        const operatorNot = '!';
+        const operatorAnd = '&&';
+        const operatorOr = '||';
+        const bracketOpen = '(';
+        const bracketClose = ')';
+
+        const checkBracketsBalance = (input: string): boolean => {
+            let depth = 0;
+            for (let index = 0; index < input.length; index += 1) {
+                if (input[index] === bracketOpen) {
+                    depth += 1;
+                } else if (input[index] === bracketClose) {
+                    depth -= 1;
                 }
-                position += 1;
-                return value;
+                if (depth < 0) {
+                    return false;
+                }
             }
-            const identifier = peek();
-            if (!identifier || !/^[A-Za-z0-9_]+$/.test(identifier)) {
-                throw new Error(`Invalid AdGuard condition: ${expression}`);
+            return depth === 0;
+        };
+
+        const resolveConditionConstant = (raw: string): boolean => {
+            if (!raw) {
+                throw new Error('Invalid directives: Empty condition');
             }
-            position += 1;
-            if (identifier === 'true') {
+            const trimmed = raw.trim();
+            if (trimmed === 'true') {
                 return true;
             }
-            if (identifier === 'false') {
-                return false;
+            if (defines[trimmed] === true) {
+                return true;
             }
-            return Boolean(defines[identifier]);
+            return false;
         };
-        const result = parseOr();
-        if (position !== tokens.length) {
-            throw new Error(`Invalid AdGuard condition: ${expression}`);
-        }
-        return result;
+
+        const resolveExpression = (rawExpression: string): boolean => {
+            if (!rawExpression) {
+                throw new Error('Invalid directives: Empty condition');
+            }
+            const trimmed = rawExpression.trim();
+            if (!checkBracketsBalance(trimmed)) {
+                throw new Error(`Invalid directives: Incorrect brackets: ${trimmed}`);
+            }
+            const openBracketIndex = trimmed.lastIndexOf(bracketOpen);
+            if (openBracketIndex !== -1) {
+                const closeBracketIndex = trimmed.indexOf(bracketClose, openBracketIndex);
+                const innerExpression = trimmed.substring(openBracketIndex + 1, closeBracketIndex);
+                const innerResult = resolveExpression(innerExpression);
+                const resolvedInner = trimmed.substring(0, openBracketIndex)
+                    + innerResult
+                    + trimmed.substring(closeBracketIndex + 1);
+                return resolveExpression(resolvedInner);
+            }
+            const indexOfAndOperator = trimmed.indexOf(operatorAnd);
+            const indexOfOrOperator = trimmed.indexOf(operatorOr);
+            const indexOfNotOperator = trimmed.indexOf(operatorNot);
+            if (indexOfOrOperator !== -1) {
+                return resolveExpression(trimmed.substring(0, indexOfOrOperator - 1))
+                    || resolveExpression(trimmed.substring(
+                        indexOfOrOperator + operatorOr.length,
+                        trimmed.length,
+                    ));
+            }
+            if (indexOfAndOperator !== -1) {
+                return resolveExpression(trimmed.substring(0, indexOfAndOperator - 1))
+                    && resolveExpression(trimmed.substring(
+                        indexOfAndOperator + operatorAnd.length,
+                        trimmed.length,
+                    ));
+            }
+            if (indexOfNotOperator === 0) {
+                return !resolveExpression(trimmed.substring(operatorNot.length));
+            }
+            return resolveConditionConstant(trimmed);
+        };
+
+        const directive = `${conditionStart} ${expression}`;
+        const expressionText = directive.substring(conditionStart.length).trim();
+        return resolveExpression(expressionText);
     }
 }

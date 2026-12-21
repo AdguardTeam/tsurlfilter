@@ -33,13 +33,13 @@ adg_os_any|adg_ext_any|adg_safari_any:
 
 
 ubo_any:
-  name: no-window-open-if.js
+  name: prevent-window-open.js
   aliases:
+    - prevent-window-open
     - no-window-open-if
+    - no-window-open-if.js
     - nowoif
     - nowoif.js
-    - prevent-window-open
-    - prevent-window-open.js
     - window.open-defuser
     - window.open-defuser.js
   docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#no-window-open-ifjs-

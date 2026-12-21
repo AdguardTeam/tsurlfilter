@@ -1,6 +1,8 @@
-# TODO: add description and documentation reference
 ubo_any:
   name: ampproject_v0.js
   resource_types:
     - script
-
+  aliases:
+    - ampproject.org/v0.js
+  description: Removes animation delays from AMP pages when `ampproject.org` scripts are blocked.
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#ampproject_v0js-

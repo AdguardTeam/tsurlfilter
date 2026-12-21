@@ -1,7 +1,16 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
+common:
+  description: Mocks the JavaScript SDK of Sensors Analytics.
+
 adg_os_any|adg_ext_any:
   name: sensors-analytics
   aliases:
+    - ubo-sensors-analytics.js
     - sensors-analytics.js
-  description: Mocks the JavaScript SDK of Sensors Analytics.
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/src/redirects/sensors-analytics.ts
+
+ubo_any:
+  name: sensors-analytics.js
+  resource_types:
+    - script
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/web_accessible_resources/sensors-analytics.js

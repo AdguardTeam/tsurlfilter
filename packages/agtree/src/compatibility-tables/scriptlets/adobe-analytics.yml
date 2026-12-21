@@ -1,0 +1,4 @@
+adg_os_any|adg_ext_any|adg_safari_any:
+  name: adobe-analytics
+  description: Mocks AppMeasurement, the library of Adobe Analytics.
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#adobe-analytics

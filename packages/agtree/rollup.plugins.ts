@@ -34,7 +34,8 @@ interface CompactTable<T> {
      */
     rows: Array<CompactRow<T>>;
     /**
-     * Name → index into rows array.
+     * Name → index into rows array. A name may repeat when several rows
+     * declare it for different products.
      */
     names: Array<[string, number]>;
 }
@@ -51,45 +52,47 @@ interface CompactTable<T> {
  *
  * @returns Compact serializable table.
  */
-function serializeCompact<T>(table: CompatibilityTable<T>): CompactTable<T> {
+export function serializeCompact<T>(table: CompatibilityTable<T>): CompactTable<T> {
     const rowMap = new Map<HybridCompatibilityTableRow<T>, number>();
     const rows: Array<CompactRow<T>> = [];
     const names: Array<[string, number]> = [];
 
-    for (const [name, row] of table.rows.entries()) {
-        // Deduplicate rows (aliases point to the same row object)
-        let rowIndex = rowMap.get(row);
+    for (const [name, rowList] of table.rows.entries()) {
+        for (const row of rowList) {
+            // Deduplicate rows (aliases point to the same row object)
+            let rowIndex = rowMap.get(row);
 
-        if (rowIndex === undefined) {
-            // Build an identity map from data object → index in shared
-            const dataToIndex = new Map<T, number>();
-            for (let i = 0; i < row.shared.length; i += 1) {
-                dataToIndex.set(row.shared[i], i);
-            }
-
-            // Build compact flatMap: [platformString, sharedIndex]
-            const compactFlatMap: Array<[string, number]> = [];
-            for (const [platformStr, dataObj] of row.flatMap.entries()) {
-                const idx = dataToIndex.get(dataObj);
-                if (idx === undefined) {
-                    throw new Error(
-                        `serializeCompact: flatMap entry for platform '${platformStr}' references `
-                        + 'a data object that is not present in row.shared. This indicates a bug '
-                        + 'in the compatibility table loader.',
-                    );
+            if (rowIndex === undefined) {
+                // Build an identity map from data object → index in shared
+                const dataToIndex = new Map<T, number>();
+                for (let i = 0; i < row.shared.length; i += 1) {
+                    dataToIndex.set(row.shared[i], i);
                 }
-                compactFlatMap.push([platformStr, idx]);
+
+                // Build compact flatMap: [platformString, sharedIndex]
+                const compactFlatMap: Array<[string, number]> = [];
+                for (const [platformStr, dataObj] of row.flatMap.entries()) {
+                    const idx = dataToIndex.get(dataObj);
+                    if (idx === undefined) {
+                        throw new Error(
+                            `serializeCompact: flatMap entry for platform '${platformStr}' references `
+                            + 'a data object that is not present in row.shared. This indicates a bug '
+                            + 'in the compatibility table loader.',
+                        );
+                    }
+                    compactFlatMap.push([platformStr, idx]);
+                }
+
+                rowIndex = rows.length;
+                rows.push({
+                    shared: row.shared,
+                    flatMap: compactFlatMap,
+                });
+                rowMap.set(row, rowIndex);
             }
 
-            rowIndex = rows.length;
-            rows.push({
-                shared: row.shared,
-                flatMap: compactFlatMap,
-            });
-            rowMap.set(row, rowIndex);
+            names.push([name, rowIndex]);
         }
-
-        names.push([name, rowIndex]);
     }
 
     return { rows, names };
@@ -104,7 +107,7 @@ function serializeCompact<T>(table: CompatibilityTable<T>): CompactTable<T> {
  *
  * @returns Transformed module code string.
  */
-function generateDataModuleCode<T>(varName: string, jsonData: CompactTable<T>): string {
+export function generateDataModuleCode<T>(varName: string, jsonData: CompactTable<T>): string {
     // Double-stringify: inner stringify creates the JSON string,
     // outer stringify creates a valid JS string literal for it.
     // This makes V8 use its fast JSON parser instead of the JS parser.
@@ -187,10 +190,21 @@ function deserialize(json) {
         deserializedRows[i] = Object.freeze({ trie, flatMap, shared });
     }
 
-    // Rebuild name → row mapping (aliases share the same row object)
+    // Rebuild name → rows mapping (aliases share the same row object)
     const rows = new Map();
     for (const [name, rowIdx] of json.names) {
-        rows.set(name, deserializedRows[rowIdx]);
+        const row = deserializedRows[rowIdx];
+        const list = rows.get(name);
+        if (list) {
+            if (!list.includes(row)) {
+                list.push(row);
+            }
+        } else {
+            rows.set(name, [row]);
+        }
+    }
+    for (const [name, list] of rows.entries()) {
+        rows.set(name, Object.freeze(list));
     }
 
     return Object.freeze({ rows });

@@ -20,7 +20,7 @@ minimumReleaseAgeExclude:
 catalog:
   '@adguard/assistant': ^4.4.12
   '@adguard/filters-compiler': 4.2.0
-  '@adguard/filters-downloader': 4.0.0
+  '@adguard/filters-downloader': 3.1.0
   '@adguard/scriptlets': 3.0.1
   '@rollup/plugin-alias': ^5.1.1
   '@rollup/plugin-commonjs': ^28.0.1
@@ -99,7 +99,6 @@ catalog:
   ts-morph: ^26.0.0
   tsd: ^0.32.0
   tslib: ^2.8.1
-  tsurlfilter-v7: npm:@adguard/tsurlfilter@7.0.1
   tsx: ^4.19.3
   typescript: ^5.7.3
   valibot: ^1.2.0

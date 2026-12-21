@@ -34,12 +34,12 @@ adg_os_any|adg_ext_any|adg_safari_any:
       description: Cookie domain, if not set origin will be set as domain, if the domain does not match the origin, the cookie will not be set.
 
 ubo_any:
-  name: set-cookie.js
+  name: set-cookie-reload.js
   version_added: 1.50.1b0
   description: Sets a cookie with the specified name, value, and path. Double quotes surrouding the cookie value are allowed.
   docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#set-cookiejs-
   aliases:
-    - set-cookie
+    - set-cookie-reload
   ubo_tokens:
     - name: reload
       description: When truthy, forces a page reload if the cookie was not already set to the target value.

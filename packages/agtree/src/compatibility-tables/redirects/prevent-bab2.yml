@@ -1,14 +1,16 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Prevents BlockAdblock script from detecting an ad blocker.
 
 adg_os_any|adg_ext_any:
   name: prevent-bab2
+  version_added: 1.5.0
   aliases:
     - nobab2.js
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#prevent-bab2
 
 ubo_any:
   name: nobab2.js
   resource_types:
     - script
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#nobab2js-

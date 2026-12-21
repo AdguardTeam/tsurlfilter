@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import zod from 'zod';
 
 import { baseCompatibilityDataSchema, baseFileSchema, COMMON_KEY } from '../../src/compatibility-tables/schemas/base';
+import { scriptletDataSchema } from '../../src/compatibility-tables/schemas/scriptlet';
 import { zodToCamelCase } from '../../src/compatibility-tables/utils/zod-camelcase';
 
 describe('Common Key Feature', () => {
@@ -101,6 +102,30 @@ describe('Common Key Feature', () => {
         expect(uboValue).toMatchObject({
             name: 'test-modifier',
             description: 'Common description',
+        });
+    });
+
+    it('should merge common scriptlet debug metadata into platform entries', () => {
+        const schema = baseFileSchema(scriptletDataSchema);
+        const result = schema.parse({
+            common: {
+                name: 'test-scriptlet',
+                is_trusted: true,
+                debug: true,
+            },
+            adg_any: {},
+            ubo_any: {},
+        });
+
+        expect(result.adg_any).toMatchObject({
+            name: 'test-scriptlet',
+            isTrusted: true,
+            debug: true,
+        });
+        expect(result.ubo_any).toMatchObject({
+            name: 'test-scriptlet',
+            isTrusted: true,
+            debug: true,
         });
     });
 

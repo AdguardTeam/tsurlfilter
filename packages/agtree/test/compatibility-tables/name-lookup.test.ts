@@ -78,10 +78,16 @@ describe('Name lookups are pinned to the platform entry', () => {
             expect(redirectsCompatibilityTable.supports('noopjs', Platform.AdgExtChrome)).toBe(true);
             expect(redirectsCompatibilityTable.supports('noop.js', Platform.AdgExtChrome)).toBe(true);
 
-            // uBO calls it `noop.js`, ABP calls it `blank-js`
+            // uBO calls it `noop.js` and declares `noopjs` and the ABP alias as its own aliases
             expect(redirectsCompatibilityTable.supports('noop.js', Platform.UboExtChrome)).toBe(true);
-            expect(redirectsCompatibilityTable.supports('noopjs', Platform.UboExtChrome)).toBe(false);
-            expect(redirectsCompatibilityTable.supports('blank-js', Platform.UboAny)).toBe(false);
+            expect(redirectsCompatibilityTable.supports('noopjs', Platform.UboExtChrome)).toBe(true);
+            expect(redirectsCompatibilityTable.supports('abp-resource:blank-js', Platform.UboExtChrome)).toBe(true);
+
+            // `chartbeat.js` is a uBO name, AdGuard calls it `chartbeat`
+            expect(redirectsCompatibilityTable.supports('chartbeat', Platform.UboExtChrome)).toBe(false);
+            expect(redirectsCompatibilityTable.supports('chartbeat.js', Platform.AdgExtChrome)).toBe(true);
+
+            // `blank-js` is the ABP name only
             expect(redirectsCompatibilityTable.supports('blank-js', Platform.AbpExtChrome)).toBe(true);
             expect(redirectsCompatibilityTable.supports('noop.js', Platform.AbpExtChrome)).toBe(false);
         });
@@ -108,6 +114,28 @@ describe('Name lookups are pinned to the platform entry', () => {
             expect(scriptletsCompatibilityTable.supports('ubo-acs', Platform.UboExtChrome)).toBe(false);
             expect(scriptletsCompatibilityTable.query('ubo-acs', Platform.UboAny)).toBeNull();
         });
+
+        it('resolves a shared alias to the row of the queried product', () => {
+            expect(scriptletsCompatibilityTable.get('json-edit', Platform.AdgExtChrome)?.name)
+                .toBe('json-prune');
+            expect(scriptletsCompatibilityTable.get('json-edit', Platform.UboExtChrome)?.name)
+                .toBe('json-edit.js');
+            expect(scriptletsCompatibilityTable.translate('json-edit', Platform.AdgAny)?.name)
+                .toBe('json-prune');
+            expect(scriptletsCompatibilityTable.translate('json-edit', Platform.UboAny)?.name)
+                .toBe('json-edit.js');
+        });
+
+        it('keeps cookie reload names distinct from the base cookie scriptlets', () => {
+            expect(scriptletsCompatibilityTable.get('set-cookie', Platform.UboExtChrome)?.name)
+                .toBe('set-cookie.js');
+            expect(scriptletsCompatibilityTable.get('set-cookie-reload', Platform.UboExtChrome)?.name)
+                .toBe('set-cookie-reload.js');
+            expect(scriptletsCompatibilityTable.get('trusted-set-cookie', Platform.UboExtChrome)?.name)
+                .toBe('trusted-set-cookie.js');
+            expect(scriptletsCompatibilityTable.get('trusted-set-cookie-reload', Platform.UboExtChrome)?.name)
+                .toBe('trusted-set-cookie-reload.js');
+        });
     });
 
     describe('translate()', () => {
@@ -117,6 +145,9 @@ describe('Name lookups are pinned to the platform entry', () => {
             expect(scriptletsCompatibilityTable.translate('abort-current-inline-script', Platform.UboAny)?.name)
                 .toBe('abort-current-script.js');
             expect(redirectsCompatibilityTable.translate('noopjs', Platform.UboAny)?.name).toBe('noop.js');
+            expect(redirectsCompatibilityTable.translate('silent-noeval.js', Platform.AdgAny)?.name).toBe('noeval');
+            expect(redirectsCompatibilityTable.translate('silent-noeval.js', Platform.UboAny)?.name)
+                .toBe('noeval-silent.js');
             expect(modifiersCompatibilityTable.translate('rewrite', Platform.AdgAny)?.name).toBe('redirect');
         });
 

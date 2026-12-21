@@ -17,6 +17,24 @@ const resolveWithDownloader = (text: string): string[] => FiltersDownloader.reso
     DEFINES,
 );
 
+const outcome = (resolve: () => string[]): { value?: string[]; error?: string } => {
+    try {
+        return { value: resolve() };
+    } catch (error) {
+        return { error: error instanceof Error ? error.message : String(error) };
+    }
+};
+
+const expectConditionParity = (text: string): void => {
+    const expected = outcome(() => resolveWithDownloader(text));
+    const actual = outcome(() => resolveWithTool(text));
+    if (expected.error !== undefined) {
+        expect(actual.error).toBeDefined();
+    } else {
+        expect(actual).toEqual(expected);
+    }
+};
+
 describe('shared line splitter', () => {
     it('splits LF and CRLF and drops only the final newline element', () => {
         expect(LineSplitter.split('first\r\nsecond\n\n')).toEqual(['first', 'second', '']);
@@ -104,15 +122,64 @@ describe('shared line splitter', () => {
         ]);
     });
 
+    it('matches the pinned downloader for a nested if without else before an outer else', () => {
+        const matchedOuter = [
+            '!#if adguard',
+            '!#if cap_html_filtering',
+            '||inner.example.org^',
+            '!#endif',
+            '!#else',
+            '||outer.example.com^',
+            '!#endif',
+        ].join('\n');
+        const unmatchedOuter = [
+            '!#if false',
+            '!#if cap_html_filtering',
+            '||inner.example.org^',
+            '!#endif',
+            '!#else',
+            '||outer.example.com^',
+            '!#endif',
+        ].join('\n');
+
+        expect(outcome(() => resolveWithDownloader(matchedOuter)).error).toBeDefined();
+        expectConditionParity(matchedOuter);
+        expect(resolveWithDownloader(unmatchedOuter)).toEqual([]);
+        expectConditionParity(unmatchedOuter);
+    });
+
+    it('matches the pinned downloader operand slicing for expressions with and without spaces', () => {
+        const expressions = [
+            'adguard&&cap_html_filtering',
+            'adguard && cap_html_filtering',
+            'adguard||cap_html_filtering',
+            'adguard || cap_html_filtering',
+            '!adguard&&cap_html_filtering',
+            '( adguard )',
+            'adguard && (cap_html_filtering || false)',
+        ];
+
+        for (const expression of expressions) {
+            const text = `!#if ${expression}\n||example.com^\n!#endif`;
+            expectConditionParity(text);
+        }
+        expect(resolveWithTool('!#if true&&true\n||example.com^\n!#endif')).toEqual([]);
+        expect(resolveWithTool('!#if true && true\n||example.com^\n!#endif'))
+            .toEqual(['||example.com^']);
+        expect(resolveWithTool('!#if true||false\n||example.com^\n!#endif')).toEqual([]);
+        expect(resolveWithTool('!#if true || false\n||example.com^\n!#endif'))
+            .toEqual(['||example.com^']);
+    });
+
     it.each([
         ['unterminated if', '!#if adguard\n||example.com^'],
         ['unexpected endif', '!#endif'],
         ['unexpected else', '!#else'],
-        ['duplicate else', '!#if adguard\n!#else\n!#else\n!#endif'],
+        ['duplicate else in active branch', '!#if adguard\n!#else\n!#else\n!#endif'],
+        ['duplicate else in inactive branch', '!#if false\n!#else\n!#else\n!#endif'],
         ['nested duplicate else', '!#if adguard\n!#if cap_html_filtering\n!#else\n!#else\n!#endif\n!#endif'],
         ['else suffix', '!#if adguard\n!#else unexpected\n!#endif'],
-    ])('matches downloader rejection for %s', (_name, text) => {
-        expect(() => resolveWithDownloader(text)).toThrow();
-        expect(() => resolveWithTool(text)).toThrow();
+    ])('matches downloader outcome for %s', (_name, text) => {
+        expectConditionParity(text);
     });
 });

@@ -18,17 +18,19 @@ adg_os_any|adg_ext_any|adg_safari_any:
           If starts with !, scriptlet will not match the stringified callback but all other will be defused. If do not start with !, the stringified callback will be matched.
 
 ubo_any:
-  name: no-requestAnimationFrame-if.js
+  name: prevent-requestAnimationFrame.js
   version_added: 1.27.0
   description: |-
       Defuses calls to requestAnimationFrame() function when parameter:
       * is not prefixed with ! and matches the stringified callback argument to requestAnimationFrame(); OR
       * is prefixed with ! and does not match the stringified callback argument to requestAnimationFrame().
-  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#no-requestAnimationFrame-ifjs-
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#prevent-requestanimationframejs-
   aliases:
+    - prevent-requestAnimationFrame
+    - no-requestAnimationFrame-if
     - no-requestAnimationFrame-if.js
-    - norafif.js
     - norafif
+    - norafif.js
   parameters:
     - name: search
       required: false

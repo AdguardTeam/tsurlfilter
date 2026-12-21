@@ -51,6 +51,28 @@ describe('redirect_resource validator', () => {
             modifiersCompatibilityTable.validate('redirect', exceptionCtx, Platform.AdgOsWindows, true);
             expect(exceptionCtx.valid).toBe(true);
         });
+
+        test.each([
+            'redirect=freewheel-admanager',
+            'redirect=google-ima3-dai',
+            'redirect=noopvmap-1.0',
+            'redirect=silent-noeval.js',
+        ])('valid audited redirect: %s', (raw) => {
+            const ctx = validateModifier(raw, Platform.AdgOsWindows);
+            expect(ctx.valid).toBe(true);
+        });
+
+        test.each([
+            'redirect=google-analytics.com/analytics.js',
+            'redirect=static.chartbeat.com/chartbeat.js',
+            'redirect=scorecardresearch.com/beacon.js',
+            'redirect=nowebrtc',
+            'redirect=no-topics',
+            'redirect=no-protected-audience',
+        ])('invalid redirect for ADG: %s', (raw) => {
+            const ctx = validateModifier(raw, Platform.AdgOsWindows);
+            expect(ctx.valid).toBe(false);
+        });
     });
 
     describe('uBO platform', () => {
@@ -77,6 +99,17 @@ describe('redirect_resource validator', () => {
         test('uBO-only redirect fails for ADG', () => {
             const ctx = validateModifier('redirect=hd-main.js', Platform.AdgOsWindows);
             expect(ctx.valid).toBe(false);
+        });
+
+        test.each([
+            'redirect=noop-vast2.xml',
+            'redirect=noop-vmap1.xml',
+            'redirect=doubleclick.net/instream/ad_status.js',
+            'redirect=google-ima-dai.js',
+            'redirect=silent-noeval.js',
+        ])('valid uBO redirect: %s', (raw) => {
+            const ctx = validateModifier(raw, Platform.UboExtChrome);
+            expect(ctx.valid).toBe(true);
         });
     });
 

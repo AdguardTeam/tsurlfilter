@@ -1,18 +1,24 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Redirects to an empty MP3 file with a duration of 0.1 seconds.
 
 adg_os_any|adg_ext_any:
   name: noopmp3-0.1s
+  version_added: 1.0.4
   aliases:
-    - noop-0.1s.mp3
     - blank-mp3
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#noopmp3-0.1s
 
 ubo_any:
   name: noop-0.1s.mp3
   resource_types:
     - media
+  aliases:
+    - noopmp3-0.1s
+    - blank-mp3
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources
 
 abp_any:
   name: blank-mp3
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource
+  version_added: "3.5"

@@ -1,5 +1,8 @@
-# TODO: add description and documentation reference
 ubo_any:
   name: amazon_ads.js
   resource_types:
     - script
+  aliases:
+    - amazon-adsystem.com/aax2/amzn_ads.js
+  description: Mocks the `amznads` API of Amazon Ads.
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#amazon_adsjs-

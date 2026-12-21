@@ -9,6 +9,7 @@ import {
     type AcquisitionTransport,
     type SparseCheckoutRequest,
 } from './transport';
+import { TransportUnavailableError } from './transport-error';
 
 /**
  * Network and Git transport used only by explicit command entry points.
@@ -86,7 +87,7 @@ export class NodeAcquisitionTransport implements AcquisitionTransport {
      *
      * @returns Standard output.
      *
-     * @throws If Git cannot run or returns a non-zero status.
+     * @throws {TransportUnavailableError} If Git cannot run or returns a non-zero status.
      */
     private static runGit(args: string[], input?: string): string {
         const result = spawnSync('git', args, {
@@ -97,7 +98,7 @@ export class NodeAcquisitionTransport implements AcquisitionTransport {
         });
         if (result.error || result.status !== 0) {
             const detail = result.error?.message ?? result.stderr.trim() ?? `exit ${result.status}`;
-            throw new Error(`git ${args[0]} failed: ${detail}`);
+            throw new TransportUnavailableError(`git ${args[0]} failed: ${detail}`);
         }
         return result.stdout;
     }

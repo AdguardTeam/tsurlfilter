@@ -1,0 +1,16 @@
+# Note: content blocking products do not support redirects
+common:
+  description: Mocks the IMA DAI SDK of Google.
+
+adg_os_any|adg_ext_any:
+  name: google-ima3-dai
+  version_added: 2.4.2
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#google-ima3-dai
+
+ubo_any:
+  name: google-ima-dai.js
+  aliases:
+    - google-ima3-dai
+  resource_types:
+    - script
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/web_accessible_resources/google-ima-dai.js

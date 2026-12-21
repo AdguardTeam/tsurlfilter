@@ -34,8 +34,9 @@ ubo_any:
       required: true
       description: The name of the attribute to be set.
     - name: value
-      required: true
-      description: One of the predefined values to assign to the attribute.
+      required: false
+      description: One of the predefined values to assign to the attribute, defaults to `''`.
+      default: ''
   ubo_tokens:
     - name: runAt
       description: Defers the initial attribute-setting pass to a specific document ready state. Defaults to `idle`.

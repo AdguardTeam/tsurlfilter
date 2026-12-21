@@ -6,5 +6,8 @@ export {
     type AdGuardGenerateResult,
     type AdGuardVerifyResult,
 } from './adguard-base-provider';
-export { AdGuardPlatformResolver } from './adguard-platform-resolver';
+export {
+    AdGuardPlatformResolver,
+    type AdGuardPlatformResolveOptions,
+} from './adguard-platform-resolver';
 export { AdGuardProviderRegistry } from './adguard-provider-registry';

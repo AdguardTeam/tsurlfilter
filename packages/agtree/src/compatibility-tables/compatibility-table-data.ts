@@ -45,7 +45,8 @@ const getYmlFilesFromDir = (dir: string): string[] => {
 
     return dirEntries
         .filter((dirent) => dirent.isFile() && dirent.name.endsWith('.yml'))
-        .map((dirent) => dirent.name);
+        .map((dirent) => dirent.name)
+        .sort();
 };
 
 /**
@@ -93,11 +94,11 @@ const buildHybridRow = <T extends BaseCompatibilityDataSchema>(
     // out by the table queries and shared by every later answer.
     shared.forEach((data) => deepFreeze(data));
 
-    return {
+    return Object.freeze({
         trie,
         flatMap,
         shared: Object.freeze(shared) as T[],
-    };
+    }) as HybridCompatibilityTableRow<T>;
 };
 
 /**
@@ -116,9 +117,29 @@ const getCompatibilityTableData = <T extends BaseCompatibilityDataSchema>(
     dir: string,
     fileSchema: ReturnType<typeof baseFileSchema<T>>,
 ): CompatibilityTable<T> => {
-    const rawFiles = getYmlFilesFromDir(dir);
+    // Sort by feature name (without extension) so a base feature comes before
+    // suffixed ones, e.g. `set-cookie.yml` before `set-cookie-reload.yml`.
+    const rawFiles = getYmlFilesFromDir(dir).sort((a, b) => {
+        const aName = a.replace(/\.yml$/, '');
+        const bName = b.replace(/\.yml$/, '');
+        if (aName === bName) {
+            return 0;
+        }
+        return aName < bName ? -1 : 1;
+    });
 
-    const rows = new Map<string, HybridCompatibilityTableRow<T>>();
+    const rows = new Map<string, HybridCompatibilityTableRow<T>[]>();
+
+    const addRow = (name: string, row: HybridCompatibilityTableRow<T>): void => {
+        let list = rows.get(name);
+        if (!list) {
+            list = [];
+            rows.set(name, list);
+        }
+        if (!list.includes(row)) {
+            list.push(row);
+        }
+    };
 
     for (const file of rawFiles) {
         const rawFileContent = readFileSync(`${dir}/${file}`, 'utf8');
@@ -132,21 +153,25 @@ const getCompatibilityTableData = <T extends BaseCompatibilityDataSchema>(
         const row = buildHybridRow(parsedData);
 
         // Store by feature name (filename without .yml)
-        rows.set(featureName, row);
+        addRow(featureName, row);
 
         // Also index by the actual name and aliases from entries
         for (const entry of Object.values(parsedData)) {
             // Index by name field
-            if (entry?.name && entry.name !== featureName) {
-                rows.set(entry.name, row);
+            if (entry?.name) {
+                addRow(entry.name, row);
             }
             // Index by aliases
             if (entry?.aliases) {
                 for (const alias of entry.aliases) {
-                    rows.set(alias, row);
+                    addRow(alias, row);
                 }
             }
         }
+    }
+
+    for (const [name, list] of rows.entries()) {
+        rows.set(name, Object.freeze(list) as HybridCompatibilityTableRow<T>[]);
     }
 
     return deepFreeze({

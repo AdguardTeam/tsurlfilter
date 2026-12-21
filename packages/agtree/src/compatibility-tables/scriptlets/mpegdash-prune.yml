@@ -1,0 +1,17 @@
+common:
+  description: Prunes elements from an MPEG-DASH manifest response.
+
+ubo_any:
+  name: mpegdash-prune.js
+  aliases:
+    - mpegdash-prune
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/js/resources/vod.js#L27
+  parameters:
+    - name: selector
+      required: false
+      description: Selector of elements to remove.
+      default: ''
+    - name: propsToMatch
+      required: false
+      description: Properties to match the XHR request.
+      default: ''

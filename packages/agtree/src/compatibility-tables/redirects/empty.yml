@@ -1,9 +1,11 @@
-# TODO: add documentation reference
 common:
   description: Redirects to an empty file.
 
 adg_os_any|adg_ext_any:
   name: empty
+  version_added: 1.3.9
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#empty
 
 ubo_any:
   name: empty
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/web_accessible_resources/empty

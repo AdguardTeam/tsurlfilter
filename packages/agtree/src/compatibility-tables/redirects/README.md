@@ -42,6 +42,14 @@ platform-specific.
 
 ### Platform-specific entries
 
+Aliases in a platform entry must come from that product's redirect manifest.
+Cross-product conversion uses `translate()`, so another product's aliases do
+not need to be copied into the target platform entry. uBlock Origin aliases
+with the `abp-resource:` prefix are stored without the prefix because
+`redirectNameNormalizer` strips it before lookup. Legacy exception:
+`googlesyndication-adsbygoogle.yml` keeps two domain-form aliases on the
+AdGuard entry for backward compatibility with AG-48910.
+
 Each platform-specific entry is an object with the following fields:
 
 <!-- markdownlint-disable MD013 -->
@@ -65,3 +73,7 @@ Each platform-specific entry is an object with the following fields:
 
 [resource-types]: https://developer.chrome.com/docs/extensions/reference/declarativeNetRequest/#type-ResourceType
 \*: The field is required.
+
+> [!NOTE]
+> The redirect schema does not describe resource-specific parameters, such as
+> the uBlock Origin `aliasURL` and `url` parameters of `click2load.html`.

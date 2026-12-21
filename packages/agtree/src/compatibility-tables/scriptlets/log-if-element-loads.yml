@@ -1,0 +1,18 @@
+abp_any:
+  name: log-if-element-loads
+  version_added: 4.29.0
+  description: Detects when an element whose src or href property matches a given pattern is inserted into the DOM or updated, then sends a telemetry event.
+  docs: https://help.adblockplus.org/hc/en-us/articles/1500002338501-Snippet-filters-tutorial
+  parameters:
+    - name: urlPattern
+      required: true
+      description: URL substring or regex matched against the element URL.
+    - name: type
+      required: true
+      description: Detection type label sent in the telemetry event.
+    - name: tag
+      required: false
+      description: Optional element tag name to scope matching.
+    - name: specifier
+      required: false
+      description: Optional override for the event specifier field.

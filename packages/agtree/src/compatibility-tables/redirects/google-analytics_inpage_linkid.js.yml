@@ -1,5 +1,8 @@
-# TODO: add description and documentation reference
 ubo_any:
   name: google-analytics_inpage_linkid.js
   resource_types:
     - script
+  aliases:
+    - google-analytics.com/inpage_linkid.js
+  description: Mocks the in-page link ID script of Google Analytics.
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#google-analytics_inpage_linkidjs-

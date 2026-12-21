@@ -1,18 +1,22 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Redirects to an empty CSS file.
 
 adg_os_any|adg_ext_any:
   name: noopcss
+  version_added: 1.0.4
   aliases:
     - noop.css
     - blank-css
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#noopcss
 
 ubo_any:
   name: noop.css
   resource_types:
     - stylesheet
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources
 
 abp_any:
   name: blank-css
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource
+  version_added: "3.5"

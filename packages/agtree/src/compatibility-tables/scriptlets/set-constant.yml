@@ -8,6 +8,7 @@ adg_os_any|adg_ext_any|adg_safari_any:
     - ubo-set.js
     - ubo-set-constant
     - ubo-set
+    - abp-override-property-read
   description: Creates a constant property and assigns it one of the values from the predefined list.
   docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#set-constant
   parameters:

@@ -1,15 +1,17 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Mocks FingerprintJS v3.
 
 adg_os_any|adg_ext_any:
   name: fingerprintjs3
+  version_added: 1.6.2
   aliases:
+    - ubo-fingerprint3.js
     - fingerprint3.js
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#fingerprintjs3
 
 ubo_any:
   name: fingerprint3.js
   resource_types:
     - script
-
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#fingerprint3js-

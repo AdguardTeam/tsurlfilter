@@ -1,0 +1,6 @@
+# Note: content blocking products do not support redirects
+adg_os_any|adg_ext_any:
+  name: freewheel-admanager
+  version_added: 2.3.0
+  description: Mocks the FreeWheel Ad Manager.
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#freewheel-admanager

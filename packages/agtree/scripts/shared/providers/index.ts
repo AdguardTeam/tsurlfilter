@@ -1,6 +1,7 @@
 export {
     AdGuardBaseProvider,
     AdGuardPlatformResolver,
+    type AdGuardPlatformResolveOptions,
     AdGuardProviderRegistry,
     type AdGuardFilterMetadata,
     type AdGuardFilterRevision,

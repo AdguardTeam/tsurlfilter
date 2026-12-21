@@ -1,18 +1,24 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Mocks Google's Analytics and Tag Manager APIs.
 
 adg_os_any|adg_ext_any:
   name: google-analytics
+  version_added: 1.0.10
   aliases:
     - ubo-google-analytics_analytics.js
     - google-analytics_analytics.js
     - googletagmanager-gtm
     - ubo-googletagmanager_gtm.js
     - googletagmanager_gtm.js
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#google-analytics
 
 ubo_any:
   name: google-analytics_analytics.js
   resource_types:
     - script
+  aliases:
+    - google-analytics.com/analytics.js
+    - googletagmanager_gtm.js
+    - googletagmanager.com/gtm.js
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#google-analytics_analyticsjs-

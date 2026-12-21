@@ -1,18 +1,25 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Redirects to an empty JavaScript file.
 
 adg_os_any|adg_ext_any:
   name: noopjs
+  version_added: 1.0.4
   aliases:
     - noop.js
     - blank-js
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#noopjs
 
 ubo_any:
   name: noop.js
   resource_types:
     - script
+  aliases:
+    - noopjs
+    - blank-js
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources
 
 abp_any:
   name: blank-js
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource
+  version_added: "3.5"

@@ -1,0 +1,15 @@
+abp_any:
+  name: log-if-selector-exists
+  version_added: 4.27.0
+  description: Detects when a CSS or XPath selector appears in the DOM, then sends a telemetry event.
+  docs: https://help.adblockplus.org/hc/en-us/articles/1500002338501-Snippet-filters-tutorial
+  parameters:
+    - name: selector
+      required: true
+      description: CSS selector to watch for, or an XPath 1.0 query wrapped as `xpath(...)`.
+    - name: type
+      required: true
+      description: Detection type label.
+    - name: specifier
+      required: false
+      description: Optional specifier for filtering.

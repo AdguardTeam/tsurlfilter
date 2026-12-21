@@ -1,0 +1,7 @@
+adg_os_any|adg_ext_any|adg_safari_any:
+  name: chartbeat
+  description: Mocks `chartbeat.js` and `chartbeat_mab.js` of Chartbeat.
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#chartbeat
+  aliases:
+    - ubo-chartbeat.js
+    - chartbeat.js

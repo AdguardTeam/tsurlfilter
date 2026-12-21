@@ -385,6 +385,12 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                     Platform.UboAny,
                 );
 
+                // Do not emit a redirect resource that is removed in the target product.
+                // Keep the modifier unchanged, matching the unknown-resource behavior.
+                if (convertedRedirectResourceData?.removed) {
+                    return;
+                }
+
                 const convertedRedirectResourceName = convertedRedirectResourceData?.name ?? redirectResourceName;
 
                 // uBlock requires the $redirect modifier to have a resource type

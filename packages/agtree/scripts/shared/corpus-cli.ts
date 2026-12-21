@@ -4,16 +4,20 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { type AcquisitionResult, CorpusAcquisition } from './acquisition';
+import { AcquisitionError } from './acquisition-error';
 import {
+    type CorpusFileRequest,
     CorpusFileRole,
+    type CorpusLock,
     type DifferentialLock,
     LockFile,
     LockSchema,
 } from './lock';
 import { NodeAcquisitionTransport } from './node-transport';
 import { OfflineAcquisitionTransport } from './offline-transport';
-import { AdGuardBaseProvider, type AdGuardFilterMetadata, type AdGuardFilterRevision } from './providers/index';
+import { type AdGuardFilterMetadata, type AdGuardFilterRevision, AdGuardProviderRegistry } from './providers/index';
 import { OperationStatus } from './status';
+import { TransportUnavailableError } from './transport-error';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DEFAULT_LOCK_PATH = path.join(PACKAGE_ROOT, 'test', 'differential', 'corpus.lock.json');
@@ -21,7 +25,7 @@ const DEFAULT_LOCK_PATH = path.join(PACKAGE_ROOT, 'test', 'differential', 'corpu
 /**
  * Explicit corpus command line interface.
  */
-class CorpusCli {
+export class CorpusCli {
     /**
      * Runs acquire or verify and returns a process exit code.
      *
@@ -52,11 +56,12 @@ class CorpusCli {
             }
             throw new Error('Use the corpus:acquire or corpus:verify package command');
         } catch (error) {
+            const status = CorpusCli.errorStatus(error);
             CorpusCli.print({
-                status: OperationStatus.Failed,
+                status,
                 error: error instanceof Error ? error.message : String(error),
             });
-            return 1;
+            return CorpusCli.exitCode(status);
         }
     }
 
@@ -98,7 +103,7 @@ class CorpusCli {
             ...common,
             lock,
             revisions,
-            requestedFiles: lock.schema === LockSchema.Corpus ? AdGuardBaseProvider.lockRequests : [],
+            requestedFiles: CorpusCli.requestsFromLock(lock),
             discoverUboClosure: lock.schema === LockSchema.UboDifferential,
         });
         return {
@@ -109,7 +114,32 @@ class CorpusCli {
     }
 
     /**
-     * Verifies cached bytes and the complete Base windows output.
+     * Returns currently locked non-module paths for candidate acquisition.
+     *
+     * @param lock Source lock.
+     *
+     * @returns File requests in lock order.
+     */
+    private static requestsFromLock(lock: DifferentialLock): CorpusFileRequest[] {
+        return Object.entries(lock.repositories).flatMap(([repositoryName, repository]) => {
+            if (lock.schema === LockSchema.UboDifferential && repositoryName === 'uBO') {
+                return [];
+            }
+            return repository.files.map((file) => ({
+                repository: repositoryName,
+                path: file.path,
+                role: file.role,
+            }));
+        });
+    }
+
+    /**
+     * Verifies cached bytes and, per lock type, either the uBO static import
+     * closure or the complete AdGuard Base windows output.
+     *
+     * A corpus lock gets cached file digests, the acquisition manifest, and a
+     * byte-for-byte comparison of the generated windows list against the pinned
+     * reference. A uBO lock gets cached digests plus static closure validation.
      *
      * @param lock Source lock.
      * @param cacheRoot Shared cache root.
@@ -135,8 +165,9 @@ class CorpusCli {
         if (result.status !== OperationStatus.Passed) {
             return { ...result, ...CorpusCli.counts(result) };
         }
+        const provider = AdGuardProviderRegistry.forLock(lock);
         const contents = new Map<CorpusFileRole, string>();
-        for (const request of AdGuardBaseProvider.lockRequests) {
+        for (const request of provider.lockRequests) {
             const body = await CorpusAcquisition.readVerifiedFile({
                 lock,
                 cacheRoot,
@@ -154,12 +185,13 @@ class CorpusCli {
         if (!intermediate || !metadataText || !revisionText || reference === undefined) {
             throw new Error('The Base lock does not contain all provider roles');
         }
-        const verification = AdGuardBaseProvider.verify({
-            ...AdGuardBaseProvider.getGenerateConfiguration(lock),
+        const verification = provider.verify({
+            ...provider.getGenerateConfiguration(lock),
             intermediate,
             metadata: JSON.parse(metadataText) as AdGuardFilterMetadata,
             revision: JSON.parse(revisionText) as AdGuardFilterRevision,
             reference,
+            sources: await CorpusCli.includeSources(lock, cacheRoot),
         });
         return {
             ...result,
@@ -172,6 +204,39 @@ class CorpusCli {
             referenceSha256: verification.referenceSha256,
             error: verification.status === OperationStatus.Failed ? 'Base windows output differs' : undefined,
         };
+    }
+
+    /**
+     * Reads locked include inputs that belong to the provider source repository.
+     *
+     * Roleless files of the intermediate repository are the include inputs: an
+     * intermediate that activates `!#include parts/name.txt` needs that file
+     * locked under the same repository and relative to the intermediate path.
+     *
+     * @param lock Corpus lock.
+     * @param cacheRoot Shared cache root.
+     *
+     * @returns Verified include texts keyed by repository-relative path.
+     */
+    private static async includeSources(
+        lock: CorpusLock,
+        cacheRoot: string,
+    ): Promise<Record<string, string>> {
+        const repository = AdGuardProviderRegistry.forLock(lock).sourceRepository;
+        const sources: Record<string, string> = {};
+        for (const file of lock.repositories[repository].files) {
+            if (file.role) {
+                continue;
+            }
+            const body = await CorpusAcquisition.readVerifiedFile({
+                lock,
+                cacheRoot,
+                repository,
+                path: file.path,
+            });
+            sources[file.path] = body.toString('utf8');
+        }
+        return sources;
     }
 
     /**
@@ -231,7 +296,11 @@ class CorpusCli {
             if (separator <= 0 || separator === pair.length - 1) {
                 throw new Error(`Invalid revision override: ${pair}`);
             }
-            revisions[pair.slice(0, separator)] = pair.slice(separator + 1);
+            const repository = pair.slice(0, separator);
+            if (!Object.hasOwn(lock.repositories, repository)) {
+                throw new Error(`Unknown repository in --revision: ${repository}`);
+            }
+            revisions[repository] = pair.slice(separator + 1);
         }
         return revisions;
     }
@@ -248,6 +317,24 @@ class CorpusCli {
             files: result.manifest.files.length,
             bytes: result.manifest.files.reduce((total, file) => total + file.bytes, 0),
         };
+    }
+
+    /**
+     * Maps a command failure to a public status.
+     *
+     * @param error Unknown error.
+     *
+     * @returns The declared acquisition status, infrastructure status for
+     * transport failures, and failed for everything else.
+     */
+    private static errorStatus(error: unknown): OperationStatus {
+        if (error instanceof AcquisitionError) {
+            return error.status;
+        }
+        if (error instanceof TransportUnavailableError) {
+            return OperationStatus.InfraUnavailable;
+        }
+        return OperationStatus.Failed;
     }
 
     /**

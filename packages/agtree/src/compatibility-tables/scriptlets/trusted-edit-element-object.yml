@@ -1,0 +1,22 @@
+common:
+  description: Edit properties of one or more elements matching a selector. Properties can be assigned new values.
+  is_trusted: true
+
+ubo_any:
+  name: trusted-edit-element-object.js
+  aliases:
+    - trusted-edit-element-object
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/js/resources/json-edit.js#L772
+  parameters:
+    - name: selector
+      required: false
+      description: Selector used to locate the elements.
+      default: ''
+    - name: jsonq
+      required: false
+      description: A uBO-flavored JSONPath query.
+      default: ''
+    - name: timeout
+      required: false
+      description: Maximum time in milliseconds to wait for matching elements. Defaults to `0` for one lookup attempt.
+      default: '0'

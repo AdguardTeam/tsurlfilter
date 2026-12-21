@@ -7,17 +7,17 @@
         // that stamps the workspace agtree with an alias version can conflate
         // the self-reference `@adguard/agtree` with that alias. A `paths` entry
         // has no package identity, so the imports stay distinct regardless of
-        // the local stamp.
+        // the local stamp. `tsconfig.json` excludes the benchmark files so this
+        // type-only mapping never shadows the JavaScript package entries that
+        // `tsx` and Vitest resolve at runtime.
         "paths": {
             "agtree-v4": ["./node_modules/agtree-v4/dist/types/index.d.ts"],
             "agtree-v5": ["./node_modules/agtree-v5/dist/types/index.d.ts"],
         },
     },
     "include": [
-        "test/converter.bench.ts",
-        "test/converter-fixture.bench.ts",
-        "test/parse-fixture.bench.ts",
-        "test/parser.bench.ts",
+        "test/bench-support.ts",
+        "test/**/*.bench.ts",
     ],
     "exclude": [
         "./node_modules",

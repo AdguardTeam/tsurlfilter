@@ -12,16 +12,39 @@ import { AdGuardPlatformResolver } from './adguard-platform-resolver';
  * FiltersRegistry metadata needed for the generated header.
  */
 export interface AdGuardFilterMetadata {
+    /**
+     * Filter name written to the header.
+     */
     name: string;
+
+    /**
+     * Filter description written to the header.
+     */
     description: string;
+
+    /**
+     * Default update frequency, if the platform does not override it.
+     */
     expires?: string;
+
+    /**
+     * Filter trust level used for include exclusions. Defaults to low.
+     */
+    trustLevel?: string;
 }
 
 /**
  * FiltersRegistry revision needed for the generated header.
  */
 export interface AdGuardFilterRevision {
+    /**
+     * Filter version string.
+     */
     version: string;
+
+    /**
+     * Update time in milliseconds since the Unix epoch.
+     */
     timeUpdated: number;
 }
 
@@ -29,10 +52,29 @@ export interface AdGuardFilterRevision {
  * Input for AdGuard Base generation.
  */
 export interface AdGuardGenerateInput {
+    /**
+     * Intermediate filter text.
+     */
     intermediate: string;
+
+    /**
+     * Filter metadata used for the header.
+     */
     metadata: AdGuardFilterMetadata;
+
+    /**
+     * Filter revision used for the header.
+     */
     revision: AdGuardFilterRevision;
+
+    /**
+     * Complete Diff-Path header line, if required.
+     */
     diffPath?: string;
+
+    /**
+     * Locked include texts keyed by repository-relative path.
+     */
     sources?: Readonly<Record<string, string>>;
 }
 
@@ -40,7 +82,14 @@ export interface AdGuardGenerateInput {
  * Generated AdGuard Base output.
  */
 export interface AdGuardGenerateResult {
+    /**
+     * Complete generated filter text.
+     */
     text: string;
+
+    /**
+     * Resolved body records in output order.
+     */
     records: ResolvedLineRecord[];
 }
 
@@ -48,11 +97,34 @@ export interface AdGuardGenerateResult {
  * Full-output verification result.
  */
 export interface AdGuardVerifyResult extends AdGuardGenerateResult {
+    /**
+     * Full-output comparison status.
+     */
     status: OperationStatus.Passed | OperationStatus.Failed;
+
+    /**
+     * Generated output size in bytes.
+     */
     bytes: number;
+
+    /**
+     * Generated output line count.
+     */
     lines: number;
+
+    /**
+     * Zero-based index of the first differing byte, or null for equality.
+     */
     firstDifference: number | null;
+
+    /**
+     * SHA-256 of the generated output.
+     */
     generatedSha256: string;
+
+    /**
+     * SHA-256 of the reference output.
+     */
     referenceSha256: string;
 }
 
@@ -61,26 +133,36 @@ export interface AdGuardVerifyResult extends AdGuardGenerateResult {
  */
 export class AdGuardBaseProvider {
     /**
+     * Lock provider configuration key owned by this provider.
+     */
+    public static readonly providerKey = 'adguard-base-windows';
+
+    /**
+     * Lock repository holding the intermediate and its include inputs.
+     */
+    public static readonly sourceRepository = 'FiltersRegistry';
+
+    /**
      * Files needed to generate and verify this provider output.
      */
     public static readonly lockRequests: CorpusFileRequest[] = [
         {
-            repository: 'FiltersRegistry',
+            repository: AdGuardBaseProvider.sourceRepository,
             path: 'filters/filter_2_Base/filter.txt',
             role: CorpusFileRole.AdGuardIntermediate,
         },
         {
-            repository: 'FiltersRegistry',
+            repository: AdGuardBaseProvider.sourceRepository,
             path: 'filters/filter_2_Base/metadata.json',
             role: CorpusFileRole.AdGuardMetadata,
         },
         {
-            repository: 'FiltersRegistry',
+            repository: AdGuardBaseProvider.sourceRepository,
             path: 'filters/filter_2_Base/revision.json',
             role: CorpusFileRole.AdGuardRevision,
         },
         {
-            repository: 'FiltersRegistry',
+            repository: AdGuardBaseProvider.sourceRepository,
             path: 'platforms/windows/filters/2.txt',
             role: CorpusFileRole.AdGuardPlatform,
         },
@@ -99,7 +181,7 @@ export class AdGuardBaseProvider {
      * @returns Provider-owned generation configuration.
      */
     public static getGenerateConfiguration(lock: CorpusLock): Pick<AdGuardGenerateInput, 'diffPath'> {
-        const configuration = lock.providers['adguard-base-windows'];
+        const configuration = lock.providers[AdGuardBaseProvider.providerKey];
         if (!configuration) {
             throw new Error('AdGuard Base windows provider configuration is missing');
         }
@@ -118,6 +200,9 @@ export class AdGuardBaseProvider {
             LineSplitter.withProvenance(AdGuardBaseProvider.sourcePath, input.intermediate),
             platformsConfig.WINDOWS,
             input.sources,
+            {
+                trustLevel: input.metadata.trustLevel,
+            },
         );
         const rules = records.map((record) => record.out);
         const compilerHeader = AdGuardBaseProvider.makeHeader(input.metadata, input.revision);

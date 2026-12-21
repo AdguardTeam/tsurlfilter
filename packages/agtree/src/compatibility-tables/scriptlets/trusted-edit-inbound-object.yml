@@ -1,0 +1,22 @@
+common:
+  description: Edit properties of an object passed as argument to a specific method. Properties can be assigned new values.
+  is_trusted: true
+
+ubo_any:
+  name: trusted-edit-inbound-object.js
+  aliases:
+    - trusted-edit-inbound-object
+  docs: https://github.com/gorhill/uBlock/blob/0bfe527faaf1a204d893c1431ee18e915055c173/src/js/resources/json-edit.js#L344
+  parameters:
+    - name: propChain
+      required: false
+      description: Property chain of the method to trap.
+      default: ''
+    - name: argPos
+      required: false
+      description: 0-based position of the argument. Use a negative integer for a position relative to the end.
+      default: ''
+    - name: jsonq
+      required: false
+      description: A uBO-flavored JSONPath query.
+      default: ''

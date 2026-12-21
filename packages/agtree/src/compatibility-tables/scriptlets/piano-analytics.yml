@@ -1,0 +1,7 @@
+adg_os_any|adg_ext_any|adg_safari_any:
+  name: piano-analytics
+  description: Mocks the JavaScript SDK of Piano Analytics, i.e. the `pa` global.
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md#piano-analytics
+  aliases:
+    - ubo-piano-analytics.js
+    - piano-analytics.js

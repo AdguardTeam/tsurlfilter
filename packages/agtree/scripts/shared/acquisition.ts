@@ -1,6 +1,6 @@
 /* eslint-disable no-await-in-loop -- Sequential downloads make cache fallback and integrity checks deterministic. */
 
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
     mkdir,
     readFile,
@@ -22,6 +22,7 @@ import {
     type LockedFile,
     type LockedRepository,
     LockFile,
+    LockSchema,
     repositoryNameSchema,
     type UboDifferentialLock,
     uboDifferentialLockSchema,
@@ -51,58 +52,252 @@ export enum AcquisitionCacheState {
 }
 
 /**
+ * Repository metadata stored in a corpus manifest.
+ */
+export interface CorpusManifestRepository {
+    /**
+     * Repository Git URL.
+     */
+    url: string;
+
+    /**
+     * Locked commit SHA.
+     */
+    commit: string;
+
+    /**
+     * Parser entry path, if applicable.
+     */
+    entry?: string;
+}
+
+/**
+ * File metadata stored in a corpus manifest.
+ */
+export type CorpusManifestFile = LockedFile & {
+    /**
+     * Repository key for this file.
+     */
+    repository: string;
+};
+
+/**
  * Stable description of acquired bytes.
  */
 export interface CorpusManifest {
+    /**
+     * Manifest format identifier.
+     */
     schema: 'agtree-corpus-manifest/1';
+
+    /**
+     * SHA-256 of the serialized lock.
+     */
     lockSha256: string;
-    repositories: Record<string, {
-        url: string;
-        commit: string;
-        entry?: string;
-    }>;
-    files: Array<LockedFile & { repository: string }>;
+
+    /**
+     * Repository metadata keyed by repository name.
+     */
+    repositories: Record<string, CorpusManifestRepository>;
+
+    /**
+     * Acquired file metadata.
+     */
+    files: CorpusManifestFile[];
 }
 
 /**
  * Acquisition or verification outcome.
  */
 export interface AcquisitionResult {
+    /**
+     * Public operation status.
+     */
     status: OperationStatus;
+
+    /**
+     * Cache use observed during the operation.
+     */
     state: AcquisitionCacheState;
+
+    /**
+     * Lock-specific cache directory.
+     */
     cacheDirectory: string;
+
+    /**
+     * Manifest file path.
+     */
     manifestPath: string;
+
+    /**
+     * Manifest derived from the lock.
+     */
     manifest: CorpusManifest;
+
+    /**
+     * Error detail, if the operation failed.
+     */
     error?: string;
+}
+
+/**
+ * Repository revision added or removed in a candidate lock.
+ */
+export interface CorpusAcquisitionDiffRevision {
+    /**
+     * Repository key.
+     */
+    repository: string;
+
+    /**
+     * Added or removed commit SHA.
+     */
+    commit: string;
+}
+
+/**
+ * Repository revision changed in a candidate lock.
+ */
+export interface CorpusAcquisitionDiffRevisionChange {
+    /**
+     * Repository key.
+     */
+    repository: string;
+
+    /**
+     * Pinned commit SHA.
+     */
+    before: string;
+
+    /**
+     * Candidate commit SHA.
+     */
+    after: string;
+}
+
+/**
+ * Revision differences between two locks.
+ */
+export interface CorpusAcquisitionDiffRevisions {
+    /**
+     * Repositories present only in the candidate lock.
+     */
+    added: CorpusAcquisitionDiffRevision[];
+
+    /**
+     * Repositories present only in the pinned lock.
+     */
+    removed: CorpusAcquisitionDiffRevision[];
+
+    /**
+     * Repositories with different commit SHAs.
+     */
+    changed: CorpusAcquisitionDiffRevisionChange[];
+}
+
+/**
+ * File added or removed in a candidate lock.
+ */
+export type CorpusAcquisitionDiffFile = LockedFile & {
+    /**
+     * Repository key for this file.
+     */
+    repository: string;
+};
+
+/**
+ * File size and content digest.
+ */
+export interface CorpusAcquisitionDiffDigest {
+    /**
+     * File size in bytes.
+     */
+    bytes: number;
+
+    /**
+     * File content SHA-256.
+     */
+    sha256: string;
+}
+
+/**
+ * File content changed in a candidate lock.
+ */
+export interface CorpusAcquisitionDiffFileChange {
+    /**
+     * Repository key.
+     */
+    repository: string;
+
+    /**
+     * Repository-relative file path.
+     */
+    path: string;
+
+    /**
+     * Pinned file digest.
+     */
+    before: CorpusAcquisitionDiffDigest;
+
+    /**
+     * Candidate file digest.
+     */
+    after: CorpusAcquisitionDiffDigest;
+}
+
+/**
+ * File differences between two locks.
+ */
+export interface CorpusAcquisitionDiffFiles {
+    /**
+     * Files present only in the candidate lock.
+     */
+    added: CorpusAcquisitionDiffFile[];
+
+    /**
+     * Files present only in the pinned lock.
+     */
+    removed: CorpusAcquisitionDiffFile[];
+
+    /**
+     * Files with different sizes or content hashes.
+     */
+    changed: CorpusAcquisitionDiffFileChange[];
 }
 
 /**
  * Added, removed, and changed entries between two locks.
  */
 export interface CorpusAcquisitionDiff {
-    revisions: {
-        added: Array<{ repository: string; commit: string }>;
-        removed: Array<{ repository: string; commit: string }>;
-        changed: Array<{ repository: string; before: string; after: string }>;
-    };
-    files: {
-        added: Array<LockedFile & { repository: string }>;
-        removed: Array<LockedFile & { repository: string }>;
-        changed: Array<{
-            repository: string;
-            path: string;
-            before: { bytes: number; sha256: string };
-            after: { bytes: number; sha256: string };
-        }>;
-    };
+    /**
+     * Repository revision differences.
+     */
+    revisions: CorpusAcquisitionDiffRevisions;
+
+    /**
+     * File differences.
+     */
+    files: CorpusAcquisitionDiffFiles;
 }
 
 /**
  * Latest-mode outcome. The source lock is never changed.
  */
 export interface LatestAcquisitionResult extends AcquisitionResult {
+    /**
+     * Validated candidate lock.
+     */
     candidateLock: DifferentialLock;
+
+    /**
+     * Candidate lock file path.
+     */
     candidateLockPath: string;
+
+    /**
+     * Differences between the source and candidate locks.
+     */
     diff: CorpusAcquisitionDiff;
 }
 
@@ -110,10 +305,29 @@ export interface LatestAcquisitionResult extends AcquisitionResult {
  * Shared acquisition options.
  */
 export interface AcquisitionOptions {
+    /**
+     * Validated source lock.
+     */
     lock: DifferentialLock;
+
+    /**
+     * Shared cache root.
+     */
     cacheRoot: string;
+
+    /**
+     * Injected network and Git transport.
+     */
     transport: AcquisitionTransport;
+
+    /**
+     * Optional GitHub access token.
+     */
     githubToken?: string;
+
+    /**
+     * Optional backoff delay function.
+     */
     sleep?: (milliseconds: number) => Promise<void>;
 }
 
@@ -121,8 +335,19 @@ export interface AcquisitionOptions {
  * Latest acquisition options.
  */
 export interface LatestAcquisitionOptions extends AcquisitionOptions {
+    /**
+     * Files requested from each repository.
+     */
     requestedFiles: CorpusFileRequest[];
+
+    /**
+     * Exact revision overrides keyed by repository name.
+     */
     revisions?: Record<string, string>;
+
+    /**
+     * Whether to discover the uBO parser static import closure.
+     */
     discoverUboClosure?: boolean;
 }
 
@@ -259,6 +484,7 @@ export class CorpusAcquisition {
                     path: file.path,
                 });
             }
+            await CorpusAcquisition.verifyManifest(manifestPath, options.lock);
             return {
                 status: OperationStatus.Passed,
                 state: AcquisitionCacheState.Warm,
@@ -328,6 +554,39 @@ export class CorpusAcquisition {
     }
 
     /**
+     * Checks the stored manifest against the pinned lock.
+     *
+     * @param manifestPath Manifest file path.
+     * @param lock Validated lock.
+     *
+     * @throws If the manifest is missing or does not describe the locked corpus.
+     */
+    private static async verifyManifest(manifestPath: string, lock: DifferentialLock): Promise<void> {
+        let body: string;
+        try {
+            body = await readFile(manifestPath, 'utf8');
+        } catch (error) {
+            if (CorpusAcquisition.isNodeError(error) && error.code === 'ENOENT') {
+                throw new AcquisitionError(
+                    'Acquisition manifest is missing; run corpus:acquire first',
+                    OperationStatus.InfraUnavailable,
+                );
+            }
+            throw new AcquisitionError(
+                `Cannot read acquisition manifest: ${CorpusAcquisition.errorMessage(error)}`,
+                OperationStatus.Failed,
+            );
+        }
+        const expected = `${JSON.stringify(CorpusAcquisition.makeManifest(lock), null, 4)}\n`;
+        if (body !== expected) {
+            throw new AcquisitionError(
+                'Acquisition manifest does not match the pinned lock',
+                OperationStatus.Failed,
+            );
+        }
+    }
+
+    /**
      * Resolves HEAD, downloads requested files, and writes a separate candidate lock.
      *
      * @param options Source lock, requested files, and injected transport.
@@ -336,11 +595,22 @@ export class CorpusAcquisition {
      */
     public static async acquireLatest(options: LatestAcquisitionOptions): Promise<LatestAcquisitionResult> {
         const candidateLock = JSON.parse(JSON.stringify(options.lock)) as DifferentialLock;
+        const rolelessRequests: CorpusFileRequest[] = [];
+        for (const [name, repository] of Object.entries(options.lock.repositories)) {
+            for (const file of repository.files) {
+                if (!file.role) {
+                    rolelessRequests.push({
+                        repository: name,
+                        path: file.path,
+                    });
+                }
+            }
+        }
         for (const repository of Object.values(candidateLock.repositories)) {
             repository.files = [];
         }
         let cacheDirectory = CorpusAcquisition.cacheDirectory(options.cacheRoot, candidateLock);
-        let stagingDirectory = `${cacheDirectory}.candidate.partial`;
+        let stagingDirectory = CorpusAcquisition.stagingDirectory(cacheDirectory);
         const candidateResult: LatestAcquisitionResult = {
             status: OperationStatus.Failed,
             state: AcquisitionCacheState.Cold,
@@ -352,6 +622,14 @@ export class CorpusAcquisition {
             diff: CorpusAcquisition.makeDiff(options.lock, candidateLock),
         };
         try {
+            for (const name of Object.keys(options.revisions ?? {})) {
+                if (!Object.hasOwn(candidateLock.repositories, name)) {
+                    throw new AcquisitionError(
+                        `Unknown revision override repository: ${name}`,
+                        OperationStatus.Failed,
+                    );
+                }
+            }
             for (const [name, repository] of Object.entries(candidateLock.repositories)) {
                 const override = options.revisions?.[name];
                 if (override && !/^[0-9a-f]{40}$/.test(override)) {
@@ -367,7 +645,7 @@ export class CorpusAcquisition {
                 repository.commit = commit;
             }
             cacheDirectory = CorpusAcquisition.cacheDirectory(options.cacheRoot, candidateLock);
-            stagingDirectory = `${cacheDirectory}.candidate.partial`;
+            stagingDirectory = CorpusAcquisition.stagingDirectory(cacheDirectory);
             await rm(stagingDirectory, { recursive: true, force: true });
             if (options.discoverUboClosure) {
                 const lock = candidateLock as UboDifferentialLock;
@@ -378,7 +656,18 @@ export class CorpusAcquisition {
                 );
                 lock.repositories.uBO.files.push(...files);
             }
+            const requests = new Map<string, CorpusFileRequest>();
             for (const request of options.requestedFiles) {
+                requests.set(`${request.repository}\0${request.path}`, request);
+            }
+            for (const request of rolelessRequests) {
+                const key = `${request.repository}\0${request.path}`;
+                if (!requests.has(key)) {
+                    requests.set(key, request);
+                }
+            }
+            const platformReferences: Buffer[] = [];
+            for (const request of requests.values()) {
                 const repository = candidateLock.repositories[request.repository];
                 if (!repository) {
                     throw new AcquisitionError(
@@ -390,6 +679,9 @@ export class CorpusAcquisition {
                     `${repository.rawUrl}/${repository.commit}/${request.path}`,
                     options,
                 );
+                if (request.role === CorpusFileRole.AdGuardPlatform) {
+                    platformReferences.push(body);
+                }
                 const file: LockedFile = {
                     path: request.path,
                     bytes: body.length,
@@ -402,10 +694,13 @@ export class CorpusAcquisition {
                 );
                 repository.files.push(file);
             }
+            if (platformReferences.length === 1) {
+                CorpusAcquisition.refreshDiffPath(candidateLock, platformReferences[0].toString('utf8'));
+            }
             for (const repository of Object.values(candidateLock.repositories)) {
                 repository.files.sort((left, right) => left.path.localeCompare(right.path));
             }
-            const validated = candidateLock.schema === corpusLockSchema.shape.schema.value
+            const validated = candidateLock.schema === LockSchema.Corpus
                 ? corpusLockSchema.parse(candidateLock)
                 : uboDifferentialLockSchema.parse(candidateLock);
             cacheDirectory = CorpusAcquisition.cacheDirectory(options.cacheRoot, validated);
@@ -501,7 +796,7 @@ export class CorpusAcquisition {
         try {
             const uboLock = lock as UboDifferentialLock;
             const repository = uboLock.repositories.uBO;
-            if (uboLock.schema !== 'agtree-ubo-differential-lock/1' || !repository?.entry) {
+            if (uboLock.schema !== LockSchema.UboDifferential || !repository?.entry) {
                 throw new AcquisitionError('A uBO lock with an entry is required', OperationStatus.Failed);
             }
             const queue = [repository.entry];
@@ -635,7 +930,7 @@ export class CorpusAcquisition {
             options,
         );
         const destination = CorpusAcquisition.filePath(cacheDirectory, repositoryName, file.path);
-        const partial = `${destination}.partial`;
+        const partial = CorpusAcquisition.partialPath(destination);
         await mkdir(path.dirname(destination), { recursive: true });
         await rm(partial, { force: true });
         try {
@@ -739,6 +1034,11 @@ export class CorpusAcquisition {
                 if (error instanceof AcquisitionError && error.status === OperationStatus.Failed) {
                     throw error;
                 }
+                // A transport that refuses to reach the network by design never
+                // recovers through retries, so report it immediately.
+                if (error instanceof TransportUnavailableError) {
+                    throw error;
+                }
                 lastError = error;
             }
             if (attempt < REQUEST_ATTEMPTS - 1) {
@@ -758,7 +1058,7 @@ export class CorpusAcquisition {
      * @param body File contents.
      */
     private static async writeAtomic(destination: string, body: string | Buffer): Promise<void> {
-        const partial = `${destination}.partial`;
+        const partial = CorpusAcquisition.partialPath(destination);
         await mkdir(path.dirname(destination), { recursive: true });
         await rm(partial, { force: true });
         try {
@@ -767,6 +1067,59 @@ export class CorpusAcquisition {
         } catch (error) {
             await rm(partial, { force: true });
             throw error;
+        }
+    }
+
+    /**
+     * Builds a partial path that no concurrent acquisition can collide with.
+     *
+     * @param destination Final path.
+     *
+     * @returns Unique same-directory partial path.
+     */
+    private static partialPath(destination: string): string {
+        return `${destination}.${process.pid}-${randomUUID()}.partial`;
+    }
+
+    /**
+     * Builds a candidate staging directory unique to this acquisition.
+     *
+     * @param cacheDirectory Candidate lock cache directory.
+     *
+     * @returns Unique staging directory path.
+     */
+    private static stagingDirectory(cacheDirectory: string): string {
+        return `${cacheDirectory}.candidate.${process.pid}-${randomUUID()}.partial`;
+    }
+
+    /**
+     * Replaces pinned Diff-Path headers with the downloaded reference value.
+     *
+     * @param lock Candidate corpus lock with one platform reference.
+     * @param reference Downloaded platform reference text.
+     *
+     * @throws If a pinned Diff-Path cannot be read back from the reference.
+     */
+    private static refreshDiffPath(lock: DifferentialLock, reference: string): void {
+        if (!('providers' in lock)) {
+            return;
+        }
+        const pinned = Object.values(lock.providers).filter((configuration) => configuration.diffPath);
+        if (pinned.length === 0) {
+            return;
+        }
+        const diffPath = reference
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .find((line) => line.startsWith('! Diff-Path: '));
+        if (!diffPath) {
+            throw new AcquisitionError(
+                'The downloaded platform reference has no Diff-Path header',
+                OperationStatus.Failed,
+            );
+        }
+        for (const configuration of pinned) {
+            configuration.diffPath = diffPath;
         }
     }
 

@@ -1,18 +1,24 @@
-# TODO: add documentation reference
 # Note: content blocking products do not support redirects
 common:
   description: Redirects to an empty HTML file.
 
 adg_os_any|adg_ext_any:
   name: noopframe
+  version_added: 1.0.4
   aliases:
     - noop.html
     - blank-html
+  docs: https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md#noopframe
 
 ubo_any:
   name: noop.html
   resource_types:
     - sub_frame
+  aliases:
+    - noopframe
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources
 
 abp_any:
   name: blank-html
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource
+  version_added: "3.5"

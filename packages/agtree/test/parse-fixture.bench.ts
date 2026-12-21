@@ -13,8 +13,8 @@ import fixture from './fixtures/ag-base.txt?raw';
 // source makes Vite transform it unoptimized on the fly and inflates its
 // timings ~10x. Build the package before running this benchmark (see
 // `packages/benchmarks/DEVELOPMENT.md`): inject a temporary version, then run
-// `pnpm build`. The dynamic import below turns a missing/stale build into a
-// clear error instead of a cryptic module-resolution failure.
+// `pnpm build`. A missing build is reported by `vitest.bench.config.ts` before
+// the dependency optimizer resolves this package.
 const AGTREE = await import('@adguard/agtree').catch((error: unknown) => {
     throw new Error(
         'Failed to resolve the built `@adguard/agtree` bundle. '
