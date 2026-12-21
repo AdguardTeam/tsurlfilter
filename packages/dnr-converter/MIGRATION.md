@@ -153,8 +153,11 @@ The following are no longer exported (internal implementation details):
 - `RULESET_NAME_PREFIX` — use `Ruleset.getId()` / `RulesetWithSourceMap.getId()`
 - `NetworkIndexedRuleWithHash` — internal
 
-`SourceMap` (class) is exported again for comparing serialized source maps;
-`IRulesetWithSourceMap.getRulesById()` remains the high-level lookup.
+## Restored Exports
+
+`SourceMap` (class) was removed in an earlier version and is exported again for
+comparing serialized source maps; `IRulesetWithSourceMap.getRulesById()` remains
+the high-level lookup.
 
 ## Configuration
 

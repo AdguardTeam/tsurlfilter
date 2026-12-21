@@ -23,9 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rule text.
 - `serializeCompact()` accepts an `omitSourceMaps` option that writes a rule
   set without its source map and rules hash map, replacing them with
-  placeholders and the converter version instead. The `convert` CLI command
-  exposes it as `--omit-source-maps`, which makes the shipped rulesets about
-  20% smaller.
+  placeholders; a rule set converted with options a rebuild cannot replay is
+  rejected, also after it was read back from a file with the tables. The
+  `convert` CLI command exposes it as `--omit-source-maps`, which makes the
+  shipped rulesets about 20% smaller.
 - `IRulesetWithSourceMap` gains `loadRulesHashMap()`, `isSourceMapsOmitted()`,
   `getFilterTexts()` and `getSerializedSourceMaps()`. A rule set that was read
   without its source map and rules hash map rebuilds them from its own filter

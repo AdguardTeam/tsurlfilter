@@ -452,11 +452,16 @@ placeholders, so a reader that does not know the markers still loads it:
 
 - `lazyMetadata.sourceMapRaw` is `""`;
 - `metadata.rulesetHashMapRaw` is `"[]"`;
-- the envelope carries `sourceMapsOmitted: true` and the `converterVersion`
-  that wrote the file.
+- the envelope carries `sourceMapsOmitted: true`.
 
-`parseCompactRuleset()` returns both envelope fields as `sourceMapsOmitted`
-and `converterVersion` (`undefined` for a file written with the tables).
+The envelope always records `converterVersion`, the converter that produced
+the rule set and whose tables the rebuild matches, and preserves it when the
+rule set is serialized again. A rule set converted with options a rebuild
+cannot replay is written with `sourceMapsRebuildable: false`, and omitting its
+tables throws.
+
+`parseCompactRuleset()` returns the envelope fields as `sourceMapsOmitted`,
+`sourceMapsRebuildable` and `converterVersion`, `undefined` when absent.
 Pass `{ omitted: true, resourcesPath }` to `deserialize()`, or read the
 marker from the parsed content with `fromCompact()`, to let the rule set
 rebuild its tables from the filter text on first use. A rule set read

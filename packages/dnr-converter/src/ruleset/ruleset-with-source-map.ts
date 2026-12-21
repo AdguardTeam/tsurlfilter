@@ -6,10 +6,10 @@
 
 import * as v from 'valibot';
 
+import { ConversionPipeline } from '../conversion-pipeline';
 import { type DeclarativeRule, DeclarativeRuleValidator } from '../declarative-rule';
 import { UnavailableFilterSourceError, UnavailableRulesetSourceError } from '../errors/unavailable-sources-errors';
 import { type IFilter } from '../filter/types';
-import { scanAndConvertFilters } from '../filter-converter/scan-and-convert';
 import { Rule } from '../rule/rule';
 import { getErrorMessage } from '../utils/error';
 import { LazyLoader } from '../utils/lazy-loader';
@@ -191,6 +191,9 @@ export interface IRulesetWithSourceMap extends IBaseRuleset {
      * @throws Error {@link UnavailableRulesetSourceError} if rule set source is not available.
      * @throws Error if counter of unsafe rules is not equal to the length of
      * the provided `unsafeRules` array.
+     * @throws Error if the source tables are omitted for a rule set whose
+     * conversion options a rebuild cannot replay, see
+     * {@link SerializeCompactOptions.omitSourceMaps}.
      */
     serializeCompact(
         unsafeRules: DeclarativeRule[],
@@ -281,9 +284,18 @@ export type CompactRulesetEnvelope = {
     sourceMapsOmitted?: boolean;
 
     /**
-     * Version of the converter that wrote the file, present when
-     * {@link sourceMapsOmitted} is set. The rebuilt tables are exact only for
-     * this converter version.
+     * Set to `false` when the rule set's source tables cannot be rebuilt from
+     * {@link filterContent}, because the conversion used options an on-demand
+     * rebuild cannot replay. Absent when the tables can be rebuilt.
+     *
+     * @see {@link SerializeCompactOptions.omitSourceMaps}
+     */
+    sourceMapsRebuildable?: boolean;
+
+    /**
+     * Version of the converter that produced the rule set's rules, used to
+     * match the rebuilt tables. Preserved when the rule set is serialized
+     * again.
      */
     converterVersion?: string;
 };
@@ -325,11 +337,18 @@ export type SourceMapsOptions = {
     resourcesPath?: string;
 
     /**
-     * Version of the converter that produced the rule set. Written to the
-     * envelope when the tables are omitted; defaults to the running converter
-     * version.
+     * Version of the converter that produced the rule set. Recorded in the
+     * envelope; defaults to the running converter version.
      */
     converterVersion?: string;
+
+    /**
+     * Whether the source tables can be rebuilt from the rule set's filter
+     * text, see {@link CompactRulesetEnvelope.sourceMapsRebuildable}.
+     *
+     * @default true
+     */
+    rebuildable?: boolean;
 
     /**
      * Reads the rebuilt tables of a previous run, if they are still valid.
@@ -360,11 +379,16 @@ export type SourceMapsOptions = {
 export type SerializeCompactOptions = {
     /**
      * Writes the ruleset file without the source map and the rules hash map,
-     * with placeholders, a {@link CompactRulesetEnvelope.sourceMapsOmitted}
-     * marker and the converter version instead.
+     * with placeholders and a {@link CompactRulesetEnvelope.sourceMapsOmitted}
+     * marker instead.
      *
      * A rule set that was itself read without the tables is always written
      * without them: serialization never triggers a rebuild.
+     *
+     * Throws if the rule set was converted with options that an on-demand
+     * rebuild cannot replay: external `$badfilter` rules, `excludeCspRules`, a
+     * rule limit, the scoped CSP pass or a combined rule set of several
+     * filters.
      *
      * @default false
      */
@@ -551,10 +575,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
      * @param metadataRulesCount Number of metadata rules in the ruleset file
      * the rule set was read from, 0 if it was not read from a file.
      * @param sourceMapsOptions Options of rebuilding the source tables, if the
-     * file was read without them.
-     * @param sourceMapsRebuildable Whether the source tables can be rebuilt
-     * from the filter text; `false` when the rule set was converted with
-     * options that a rebuild cannot replay.
+     * file was read without them, and whether they can be rebuilt.
      */
     constructor(
         id: string,
@@ -567,7 +588,6 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
         unsafeRules: DeclarativeRule[],
         metadataRulesCount = 0,
         sourceMapsOptions: SourceMapsOptions = {},
-        sourceMapsRebuildable = true,
     ) {
         this.id = id;
         this.safeRulesCount = safeRulesCount;
@@ -580,7 +600,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
         this.sourceMapsOptions = sourceMapsOptions;
         this.sourceMapsOmitted = sourceMapsOptions.omitted === true;
         this.converterVersion = sourceMapsOptions.converterVersion ?? DNR_CONVERTER_VERSION;
-        this.sourceMapsRebuildable = sourceMapsRebuildable;
+        this.sourceMapsRebuildable = sourceMapsOptions.rebuildable !== false;
         this.unsafeRules = unsafeRules;
         this.metadataRulesCount = metadataRulesCount;
         this.sourceMapsLoader = new LazyLoader<void>(async () => {
@@ -797,7 +817,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
         // depends on it, e.g. a `$removeparam` rule that falls back to a URL
         // filter when its regexp is unsupported, must produce the id the file
         // contains.
-        const { scannedFilters, convertedRules: converted } = await scanAndConvertFilters(
+        const { scannedFilters, convertedRules: converted } = await ConversionPipeline.scanAndConvert(
             filters,
             {},
             {
@@ -1164,13 +1184,14 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
      * @param content Parsed content of the ruleset file: `metadata`,
      * `lazyMetadata`, ordinary `declarativeRules` and `metadataRulesCount`, as
      * returned by {@link parseCompactRuleset}. Its `sourceMapsOmitted` flag,
-     * when set, tells that the source tables must be rebuilt, and its
-     * `converterVersion` is written back when the rule set is serialized
-     * without the tables again.
+     * when set, tells that the source tables must be rebuilt; its
+     * `converterVersion` and `sourceMapsRebuildable` are written back when the
+     * rule set is serialized again.
      * @param filterList List of {@link IFilter} the rule set was converted from.
      * @param sourceMapsOptions Options of rebuilding the source tables, if the
      * file was read without them, see {@link SourceMapsOptions}. Its `omitted`
-     * option defaults to `content.sourceMapsOmitted`.
+     * and `rebuildable` options default to `content.sourceMapsOmitted` and
+     * `content.sourceMapsRebuildable`.
      *
      * @returns Rule set ready to use.
      *
@@ -1182,7 +1203,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
         rulesetId: string,
         content: Pick<
         CompactRulesetEnvelope,
-        'metadata' | 'lazyMetadata' | 'sourceMapsOmitted' | 'converterVersion'
+        'metadata' | 'lazyMetadata' | 'sourceMapsOmitted' | 'sourceMapsRebuildable' | 'converterVersion'
         > & {
             declarativeRules: DeclarativeRule[];
             metadataRulesCount: number;
@@ -1207,6 +1228,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
                 ...sourceMapsOptions,
                 omitted: sourceMapsOptions.omitted ?? content.sourceMapsOmitted === true,
                 converterVersion: sourceMapsOptions.converterVersion ?? content.converterVersion,
+                rebuildable: sourceMapsOptions.rebuildable ?? (content.sourceMapsRebuildable !== false),
             },
         }, content.metadataRulesCount);
     }
@@ -1419,7 +1441,7 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
         if (omitSourceMaps && !this.sourceMapsRebuildable) {
             const id = this.getId();
             // eslint-disable-next-line max-len
-            const msg = `Cannot write ruleset '${id}' without the source tables: it was converted with options that an on-demand rebuild cannot replay (external $badfilter rules, excludeCspRules, rule limits or a scoped pass); serialize it with its tables or convert it with default options`;
+            const msg = `Cannot write ruleset '${id}' without the source tables: it was converted with options that an on-demand rebuild cannot replay (external $badfilter rules, excludeCspRules, rule limits, a scoped pass or a combined rule set of several filters); serialize it with its tables or convert it with default options`;
             throw new Error(msg);
         }
 
@@ -1471,11 +1493,15 @@ export class RulesetWithSourceMap implements IRulesetWithSourceMap {
             metadata: this.getSerializedRulesetData(unsafeRules, omitSourceMaps),
             lazyMetadata: this.getSerializedRulesetLazyData(omitSourceMaps),
             filterContent: content,
+            converterVersion: this.converterVersion,
         };
 
         if (omitSourceMaps) {
             envelope.sourceMapsOmitted = true;
-            envelope.converterVersion = this.converterVersion;
+        }
+
+        if (!this.sourceMapsRebuildable) {
+            envelope.sourceMapsRebuildable = false;
         }
 
         const unsafeIds = new Set(unsafeRules.map((rule) => rule.id));

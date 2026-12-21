@@ -101,6 +101,7 @@
 import { getModifierAliases } from '@adguard/agtree';
 import { RegExpUtils } from '@adguard/agtree/utils';
 
+import { ConversionPipeline } from '../conversion-pipeline';
 import {
     EmptyOrNegativeNumberOfRulesError,
     NegativeNumberOfRulesError,
@@ -136,7 +137,6 @@ import {
     type SimpleConverterOptions,
     type SourceMapConverterOptions,
 } from './filter-converter-options';
-import { scanAndConvertFilters } from './scan-and-convert';
 
 /**
  * Unified filter-to-rules converter. Converts adblock filter lists into
@@ -595,7 +595,7 @@ export class FilterConverter {
                 errors: scanErrors,
                 scannedFilters,
                 convertedRules,
-            } = await scanAndConvertFilters(
+            } = await ConversionPipeline.scanAndConvert(
                 filters,
                 {
                     filterFn: filterRule,
@@ -624,7 +624,7 @@ export class FilterConverter {
                 errors: scanErrors,
                 scannedFilters: [scannedFilter],
                 convertedRules,
-            } = await scanAndConvertFilters(
+            } = await ConversionPipeline.scanAndConvert(
                 [filter],
                 {
                     filterFn: filterRule,
@@ -734,8 +734,7 @@ export class FilterConverter {
             rulesHashMap,
             [],
             0,
-            {},
-            sourceMapsRebuildable,
+            { rebuildable: sourceMapsRebuildable },
         );
 
         return {

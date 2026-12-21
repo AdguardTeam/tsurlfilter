@@ -187,9 +187,29 @@ describe('RulesetWithSourceMap without source tables', () => {
             const content = parseCompactRuleset(RULESET_ID, JSON.parse(text));
 
             expect(content.sourceMapsOmitted).toBeUndefined();
-            expect(content.converterVersion).toBeUndefined();
+            expect(content.sourceMapsRebuildable).toBeUndefined();
+            expect(content.converterVersion).toBe(DNR_CONVERTER_VERSION);
             expect(content.metadata.rulesetHashMapRaw).not.toBe('[]');
             expect(content.lazyMetadata.sourceMapRaw).not.toBe('');
+        });
+
+        it('keeps the converter version of a with-tables file when it is re-saved', async () => {
+            const ruleset = await convertRuleset();
+            const text = await ruleset.serializeCompact([], false);
+            const content = parseCompactRuleset(RULESET_ID, JSON.parse(text));
+            const restored = RulesetWithSourceMap.fromCompact(
+                RULESET_ID,
+                { ...content, converterVersion: 'previous-converter' },
+                [new Filter(FILTER_ID, RULES.join('\n'))],
+                { resourcesPath: RESOURCES_PATH },
+            );
+
+            const rewritten = parseCompactRuleset(
+                RULESET_ID,
+                JSON.parse(await restored.serializeCompact([], false)),
+            );
+
+            expect(rewritten.converterVersion).toBe('previous-converter');
         });
 
         it('writes back the converter version of the file it was read from', async () => {
@@ -246,6 +266,79 @@ describe('RulesetWithSourceMap without source tables', () => {
 
             await expect(
                 cspResult.ruleset.serializeCompact([], false, { omitSourceMaps: true }),
+            ).rejects.toThrow(/cannot replay/);
+        });
+
+        it('rejects omitting the tables when CSP rules are excluded', async () => {
+            const [result] = await new FilterConverter().convert(
+                [new Filter(FILTER_ID, RULES.join('\n'))],
+                { withSourceMap: true, resourcesPath: RESOURCES_PATH, excludeCspRules: true },
+            );
+
+            await expect(
+                result.ruleset.serializeCompact([], false, { omitSourceMaps: true }),
+            ).rejects.toThrow(/cannot replay/);
+        });
+
+        it('rejects omitting the tables for a combined rule set of several filters', async () => {
+            const [result] = await new FilterConverter().convert(
+                [
+                    new Filter(FILTER_ID, '||example.com^'),
+                    new Filter(2, '||example.org^'),
+                ],
+                { withSourceMap: true, resourcesPath: RESOURCES_PATH, combine: true },
+            );
+
+            await expect(
+                result.ruleset.serializeCompact([], false, { omitSourceMaps: true }),
+            ).rejects.toThrow(/cannot replay/);
+        });
+
+        it('keeps rejecting map-less serialization after a with-tables reload', async () => {
+            const [result] = await new FilterConverter().convert(
+                [new Filter(FILTER_ID, RULES.join('\n'))],
+                { withSourceMap: true, resourcesPath: RESOURCES_PATH, maxNumberOfRules: 1 },
+            );
+
+            const text = await result.ruleset.serializeCompact([], false);
+            const content = parseCompactRuleset(RULESET_ID, JSON.parse(text));
+
+            expect(content.sourceMapsOmitted).toBeUndefined();
+            expect(content.sourceMapsRebuildable).toBe(false);
+
+            const restored = RulesetWithSourceMap.fromCompact(
+                RULESET_ID,
+                content,
+                [new Filter(FILTER_ID, RULES.join('\n'))],
+                { resourcesPath: RESOURCES_PATH },
+            );
+
+            await expect(
+                restored.serializeCompact([], false, { omitSourceMaps: true }),
+            ).rejects.toThrow(/cannot replay/);
+        });
+
+        it('rejects omitting the tables of a deserialized rule set marked not rebuildable', async () => {
+            const ruleset = await convertRuleset();
+            const text = await ruleset.serializeCompact([], false);
+            const {
+                metadata,
+                lazyMetadata,
+                declarativeRules,
+            } = parseCompactRuleset(RULESET_ID, JSON.parse(text));
+
+            const deserialized = await RulesetWithSourceMap.deserialize(
+                RULESET_ID,
+                JSON.stringify(metadata),
+                async () => JSON.stringify(lazyMetadata),
+                async () => JSON.stringify(declarativeRules),
+                [new Filter(FILTER_ID, RULES.join('\n'))],
+                { resourcesPath: RESOURCES_PATH, rebuildable: false },
+            );
+            const restored = RulesetWithSourceMap.fromDeserialized(deserialized, 0);
+
+            await expect(
+                restored.serializeCompact([], false, { omitSourceMaps: true }),
             ).rejects.toThrow(/cannot replay/);
         });
 
