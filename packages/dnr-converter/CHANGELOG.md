@@ -99,7 +99,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   escaped closing slash, e.g. `/a\/$script`, is a basic pattern and does not
   produce an unsupported `regexFilter`.
 
+- Fixed conversion of `$urltransform` rules with an escaped comma: `\,` is now
+  a literal comma in `regexFilter` and `regexSubstitution`, e.g.
+  `$urltransform=/\/id-\d{2\,4}\//\/a\,b\//` produces the `{2,4}` quantifier
+  and the `/a,b/` replacement [AdguardBrowserExtension#3019].
+
 ### Security
+
+[AdguardBrowserExtension#3019]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3019
 
 ## [3.0.1] - 2026-12-11
 
