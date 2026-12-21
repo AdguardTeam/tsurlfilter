@@ -6,11 +6,15 @@
         "declaration": true,
         "emitDeclarationOnly": true,
         "noEmit": false,
+        "stripInternal": true,
         "types": [
             "node",
         ],
     },
     "include": [
         "src/**/*"
+    ],
+    "exclude": [
+        "src/testing/**"
     ],
 }

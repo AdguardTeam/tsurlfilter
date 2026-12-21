@@ -1,0 +1,228 @@
+import { it } from 'vitest';
+
+import {
+    type ComplianceLayer,
+    type DefinedCase,
+    DialectConfiguration,
+    type DialectExpectation,
+} from '../cases/_schema';
+
+import { formatCaseDiagnostic } from './diagnostics';
+import { rangeForSubstring, type SourceRange } from './ranges';
+
+const ALL_CONFIGURATIONS = [
+    DialectConfiguration.Default,
+    DialectConfiguration.AdGuard,
+    DialectConfiguration.Ubo,
+    DialectConfiguration.Abp,
+    DialectConfiguration.AdGuardUbo,
+    DialectConfiguration.AdGuardAbp,
+    DialectConfiguration.UboAbp,
+] as const;
+
+/**
+ * A resolved case expectation for one configuration.
+ */
+export interface ResolvedExpectation {
+    /**
+     * Expected behavior facts for a successful parse.
+     */
+    facts?: DefinedCase['facts'];
+
+    /**
+     * Expected coded error for an unsuccessful parse.
+     */
+    error?: DefinedCase['error'];
+
+    /**
+     * Expected fact source locations.
+     */
+    loc?: DefinedCase['loc'];
+
+    /**
+     * Effective round-trip mode.
+     */
+    roundTrip: DefinedCase['roundTrip'];
+
+    /**
+     * Exact generated text required for whitespace round trips.
+     */
+    roundTripOutput?: DefinedCase['roundTripOutput'];
+
+    /**
+     * Jira key for a known failure.
+     */
+    known?: string;
+}
+
+/**
+ * Mutable details collected while a compliance assertion runs.
+ */
+export interface ComplianceRunContext {
+    /**
+     * Case being executed.
+     */
+    testCase: DefinedCase;
+
+    /**
+     * Compliance layer being exercised.
+     */
+    layer: ComplianceLayer;
+
+    /**
+     * Active dialect configuration.
+     */
+    configuration: DialectConfiguration;
+
+    /**
+     * Resolved expectation for this configuration.
+     */
+    expected: ResolvedExpectation;
+
+    /**
+     * Observed value included in failure diagnostics.
+     */
+    actual: unknown;
+
+    /**
+     * Expected error range, when applicable.
+     */
+    expectedRange?: SourceRange;
+
+    /**
+     * Observed error range, when available.
+     */
+    actualRange?: SourceRange;
+}
+
+/**
+ * Minimal test API used to verify registration behavior.
+ */
+export interface ComplianceTestApi {
+    /**
+     * Registers an ordinary test.
+     */
+    (title: string, run: () => void): void;
+
+    /**
+     * Registers a test expected to fail.
+     */
+    fails(title: string, run: () => void): void;
+}
+
+/**
+ * Parameters for one compliance test registration.
+ */
+export interface ComplianceRegistration {
+    /**
+     * Case to register.
+     */
+    testCase: DefinedCase;
+
+    /**
+     * Compliance layer to execute.
+     */
+    layer: ComplianceLayer;
+
+    /**
+     * Dialect configuration to execute.
+     */
+    configuration: DialectConfiguration;
+
+    /**
+     * Assertion callback for the resolved case.
+     */
+    run: (context: ComplianceRunContext) => void;
+}
+
+/**
+ * Returns every supported non-empty dialect set.
+ *
+ * @returns Configurations to run.
+ */
+export function caseConfigurations(): readonly DialectConfiguration[] {
+    return ALL_CONFIGURATIONS;
+}
+
+/**
+ * Resolves the base or dialect-specific expectation.
+ *
+ * @param testCase Case to resolve.
+ * @param configuration Dialect configuration.
+ *
+ * @returns Resolved expectation.
+ */
+export function expectationFor(
+    testCase: DefinedCase,
+    configuration: DialectConfiguration,
+): ResolvedExpectation {
+    const override = configuration === DialectConfiguration.Default
+        ? undefined
+        : testCase.dialects?.[configuration] as DialectExpectation | undefined;
+    const outcome = override ?? testCase;
+    return {
+        facts: outcome.facts,
+        error: outcome.error,
+        loc: override?.loc ?? testCase.loc,
+        roundTrip: override?.roundTrip ?? testCase.roundTrip,
+        roundTripOutput: override?.roundTripOutput ?? testCase.roundTripOutput,
+        known: override?.known ?? testCase.known,
+    };
+}
+
+/**
+ * Formats the standard compliance test title.
+ *
+ * @param testCase Case to title.
+ * @param configuration Dialect configuration.
+ *
+ * @returns Test title.
+ */
+export function caseTitle(testCase: DefinedCase, configuration: DialectConfiguration): string {
+    const expectation = expectationFor(testCase, configuration);
+    const regression = expectation.known || testCase.refs?.length || testCase.origin;
+    return `[${testCase.id}] ${configuration} ${JSON.stringify(testCase.input)}${regression ? ' [regression]' : ''}`;
+}
+
+/**
+ * Registers one case and adds full diagnostics to its failures.
+ *
+ * @param registration Test registration.
+ * @param testApi Vitest-compatible test API.
+ */
+export function registerComplianceTest(
+    registration: ComplianceRegistration,
+    testApi: ComplianceTestApi = it,
+): void {
+    const {
+        testCase,
+        layer,
+        configuration,
+        run,
+    } = registration;
+    const expected = expectationFor(testCase, configuration);
+    const title = caseTitle(testCase, configuration);
+    const context: ComplianceRunContext = {
+        testCase,
+        layer,
+        configuration,
+        expected,
+        actual: 'not produced',
+    };
+    if (expected.error) {
+        context.expectedRange = rangeForSubstring(testCase.input, expected.error.at);
+    }
+    const callback = (): void => {
+        try {
+            run(context);
+        } catch (error: unknown) {
+            const detail = error instanceof Error ? error.message : String(error);
+            throw new Error(formatCaseDiagnostic(context, detail), { cause: error });
+        }
+    };
+    if (expected.known) {
+        testApi.fails(`${title} — remove \`known\` if this passes`, callback);
+    } else {
+        testApi(title, callback);
+    }
+}

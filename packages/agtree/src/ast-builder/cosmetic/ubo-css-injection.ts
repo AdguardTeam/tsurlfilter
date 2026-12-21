@@ -114,8 +114,17 @@ function ensureSubParserContext(): { tokenizer: Tokenizer; ctx: ParserContext } 
  * rule source, and `length` is the number of characters in the range.
  */
 interface SelectorOffsetSegment {
+    /**
+     * Offset of the segment start in the cleaned selector text.
+     */
     cleanedStart: number;
+    /**
+     * Offset of the same character in the original rule source.
+     */
     sourceStart: number;
+    /**
+     * Number of characters in the segment.
+     */
     length: number;
 }
 
