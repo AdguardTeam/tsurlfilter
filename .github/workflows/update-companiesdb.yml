@@ -101,21 +101,31 @@ jobs:
           commit-message: 'update companiesdb data'
           files: packages/tswebextension/src/lib/common/companies-db-service/trackers-min.ts
 
-  notify-failure:
-    name: Notify on failure
-    needs: update
-    # Scheduled runs get no human eyes: alert the channel on a failed update so
-    # a broken companiesdb refresh is noticed promptly, not silently skipped.
-    if: ${{ failure() }}
+  notify:
+    name: Notify
+    needs: [update]
+    # Scheduled runs get no human eyes: report a failed update through the
+    # shared alert action so a broken companiesdb refresh is noticed promptly,
+    # not silently skipped; the first green run recovers in the alert thread.
+    # A scheduled run mentions the duty group, a master dispatch mentions the
+    # run starter (or the duty group when the actor is a bot). A dispatch from
+    # another branch skips `update` and stays silent; cancelled runs stay
+    # silent too.
+    if: ${{ always() && !cancelled() && needs.update.result != 'skipped' }}
     runs-on: team-extensions
     timeout-minutes: 10
     permissions:
-      contents: read
+      actions: read
+      checks: read
       id-token: write
+      pull-requests: read
     steps:
-      - name: Send Slack notification
-        uses: AdGuardSoftwareLimited/actions/actions/slack@master
+      - name: Send alert
+        uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/alert@master
         with:
           channel: '#adguard-extension-vcs'
-          message: ':x: *update-companiesdb* failed — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
-          color: danger
+          status: ${{ contains(needs.*.result, 'failure') && 'failed' || 'recovered' }}
+          workflow: ${{ github.workflow }}
+          run_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          mention_slack: ${{ (github.event_name == 'schedule' || endsWith(github.triggering_actor, '[bot]')) && 'extensions-duty' || '' }}
+          mention_github: ${{ github.event_name == 'workflow_dispatch' && !endsWith(github.triggering_actor, '[bot]') && github.triggering_actor || '' }}

@@ -315,12 +315,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   removed too.
 - In MV3, the filtering log no longer shows the open page's script rules for a
   page that Chrome prefetched.
-
-- Fixed repeated cosmetic injection on completed requests in Firefox MV2,
-  which caused high CPU load on pages with dynamic frames.
-- Removed redundant subframe cosmetic injection on completed requests in
-  Chromium MV2; subframe cosmetics are now injected by webNavigation events.
-
 - Fixed `$replace` and `$urltransform` rules with an escaped comma: `\,` is now
   a literal comma in the regexp and in the replacement, e.g.
   `||example.org^$replace=/Example Domain/Example\, Domain/` inserts
@@ -330,6 +324,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 [AdguardBrowserExtension#3019]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3019
+
+## [8.0.2] - 2026-12-21
+
+### Fixed
+
+- Fixed repeated cosmetic injection on completed requests in Firefox MV2,
+  which caused high CPU load on pages with dynamic frames.
+- Removed redundant subframe cosmetic injection on completed requests in
+  Chromium MV2; subframe cosmetics are now injected by webNavigation events.
+
+[8.0.2]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tswebextension-v8.0.2
 
 ## [8.0.1] - 2026-12-11
 
