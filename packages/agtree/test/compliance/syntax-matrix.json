@@ -31926,7 +31926,8 @@
       },
       "tests": [
         "doc-matrix-536",
-        "doc-network-005"
+        "doc-network-005",
+        "doc-validation-093"
       ]
     },
     {
@@ -32574,7 +32575,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-543"
+        "doc-matrix-543",
+        "doc-validation-094"
       ]
     },
     {
@@ -34676,7 +34678,7 @@
         "tokenizer": null,
         "structure": null,
         "ast": null,
-        "validation": "name lookup only; trust is runtime policy",
+        "validation": "the scriptlet table knows the name; trust is runtime policy",
         "nodeType": "ScriptletInjectionRule"
       },
       "missingCoverage": null,
@@ -35090,7 +35092,7 @@
       "dialectDifferences": null,
       "gap": null,
       "disposition": "supported-and-tested",
-      "notes": "not in the current pages; regenerated as `+js()`",
+      "notes": "not in the current pages; generated as `+js()`",
       "sources": [],
       "examples": {
         "input": [
