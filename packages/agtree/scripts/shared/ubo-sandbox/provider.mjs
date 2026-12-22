@@ -151,6 +151,47 @@ export class UboProvider {
     }
 
     /**
+     * Finds the files that the active include directives of the other files reach.
+     *
+     * A file that no other file includes is active. An included file is active when an active directive of an
+     * active file includes it.
+     *
+     * @param {import('./provider.d.mts').UboSplitFile[]} files Source files and their logical lines.
+     *
+     * @returns {(file: string) => boolean} Function that tells whether a file is active.
+     *
+     * @throws If the returned function finds an include cycle.
+     */
+    static includeActivity(files) {
+        const recordsByFile = new Map(files.map((file) => [file.file, file.records]));
+        /** @type {Map<string, import('./provider.d.mts').UboIncludeRecord[]>} */
+        const includedBy = new Map();
+        for (const include of UboProvider.includeGraph(files)) {
+            if (include.resolvedFile) {
+                includedBy.set(include.resolvedFile, [...includedBy.get(include.resolvedFile) ?? [], include]);
+            }
+        }
+        /**
+         * @param {string} file File identifier.
+         * @param {ReadonlySet<string>} ancestors Files that include it.
+         *
+         * @returns {boolean} Whether the file is active.
+         */
+        const isActive = (file, ancestors) => {
+            if (ancestors.has(file)) {
+                throw new Error('Include cycle refused');
+            }
+            const edges = includedBy.get(file) ?? [];
+            const nextAncestors = new Set(ancestors).add(file);
+            return edges.length === 0 || edges.some((include) => {
+                const directive = recordsByFile.get(include.file)?.find((record) => record.line === include.line);
+                return directive?.active !== false && isActive(include.file, nextAncestors);
+            });
+        };
+        return (file) => isActive(file, new Set());
+    }
+
+    /**
      * Selects direct uAssets filter lists for a suite.
      *
      * @param {string[]} paths Available repository-relative paths.

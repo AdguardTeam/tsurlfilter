@@ -230,8 +230,10 @@ pnpm --filter @adguard/agtree build-compatibility-tables-wiki
 
 The differential tests read upstream filter lists, so every input is pinned in
 `test/differential/corpus.lock.json` (AdGuard Base and platform outputs) and
-`test/differential/ubo-differential.lock.json` (uBO parser and lists). Two
-package scripts acquire and re-verify those pinned files:
+`test/differential/ubo-differential.lock.json` (uBO parser and lists). The
+[public filter lists](#public-filter-lists) have a third lock,
+`test/differential/filter-lists.lock.json`. Two package scripts acquire and
+re-verify those pinned files:
 
 ```bash
 # Download every locked file into the cache and write its manifest
@@ -273,8 +275,10 @@ Flags (all of them are optional):
   separate candidate lock in that candidate lock's cache directory
   (`--cache-root/<sha256>/candidate.lock.json`) instead of changing the pinned
   lock. The candidate keeps the pinned files and takes the current
-  `! Diff-Path:` header from the downloaded platform reference. Review the
-  printed candidate path and diff before promoting it.
+  `! Diff-Path:` header from the downloaded platform reference. For
+  `filter-lists.lock.json` the candidate has every list of the candidate
+  commits, so new and removed lists change the lock too. Review the printed
+  candidate path and diff before promoting it.
 - `--revision <repository>=<commit>` — `acquire` only, together with `--latest`.
   Pin an exact commit instead of `HEAD`. A repository key that is not in the
   lock is rejected, so a typo cannot fall back to `HEAD`. Accepts a single
@@ -638,7 +642,8 @@ build and a temporary report directory. They do not run the complete
 comparisons.
 
 Reports go to the ignored `.differential/<slot>/` directory. The slot is
-`agtree-v5`, `agtree-v4`, `ubo`, `ubo-candidate`, or `corelibs`. A run writes
+`agtree-v5`, `agtree-v4`, `ubo`, `ubo-candidate`, `corelibs`, or
+`lists-<reference>`. A run writes
 `report.json`, `report.md`, and `discrepancies.jsonl` into
 `.differential/<slot>/generation-<sha256>/`, and `current.json` in the slot
 names the current generation. Do not commit these files.
@@ -745,6 +750,72 @@ side effect of a test run.
 The pinned GPL-3.0 uBO parser runs only in the existing sandbox. Do not vendor
 uBO source, cached files, or reports into the repository. Review the uBO
 license and the report before external sharing.
+
+#### Public filter lists
+
+`pnpm test:differential:lists` compares every unique line of a large set of
+public lists: the compiled lists of FiltersRegistry, the sections of
+AdguardFilters, and the uAssets lists. It is exploratory and is started by
+hand. Nothing else runs it, and it needs the two locks in the cache:
+
+```bash
+pnpm corpus:acquire --lock test/differential/filter-lists.lock.json
+pnpm corpus:acquire --lock test/differential/ubo-differential.lock.json
+pnpm test:differential:lists
+```
+
+The lists are about 110 MB with 1.4 million unique lines. The complete run
+takes a few minutes with eight processes. Smoke runs:
+
+```bash
+pnpm test:differential:lists --limit 5000 --no-minimize
+pnpm test:differential:lists --references ubo --lists easylist,filters/filters
+```
+
+- `--references <names>` — `agtree-v5`, `agtree-v4`, `ubo`, and `corelibs`. The
+  default is all of them. `corelibs` is `skipped` without
+  `AGTREE_CORELIBS_ADAPTER`, and the summary says so.
+- `--lists <parts>` — only the lists whose `<repository>/<path>` name contains
+  one of the parts.
+- `--limit <n>` — at most this many unique lines per reference, up to 100000,
+  taken evenly from all selected lists.
+- `--adapters <names>` and `--no-minimize` — as in the other commands.
+- `--jobs <n>` — number of parallel child processes, at most eight by default.
+  Each process compares one shard and returns only counts and a few examples,
+  so the default heap of Node.js is enough.
+
+Equal lines are compared once. The report keeps the first source of a line and
+the number of its occurrences. A line that several lists have gets the
+validator product of its first list: AdGuard for Windows for the AdGuard lists,
+and uBlock Origin for Firefox for uAssets. The uBO reference gets only the
+uAssets lines that its preparser keeps.
+
+The exit code is `0` only when registry entries explain every difference. Real
+lists change all the time, so expect `1` and a list of unexplained clusters.
+The summary gives their number of rules and clusters. Do not add registry
+entries only to get a green run: find the cause first, and add an entry with a
+test when the behavior is intended or has an issue. The registries have no
+counts for these lists, so the run never reports count drift or unused entries.
+
+The run fails without a report when a process fails, when a shard has another
+hash or line count than the parent wrote, or when the compared and excluded
+lines do not add up to the selected ones. The accounting tables of the report
+show where every source line went.
+
+Reports are in `.differential/lists-<reference>/`. `report.md` has the
+unexplained clusters with the most rules first, each with a source, an example,
+and its minimized form. `report.json` has all clusters and the entry that
+explains each of them. Known list errors have their own section.
+
+To move the pins, create a candidate, review its diff, and copy the file from
+`candidateLockPath` over the lock in a separate pull request:
+
+```bash
+pnpm corpus:acquire --lock test/differential/filter-lists.lock.json --latest
+```
+
+`--revision <repository>=<commit>` pins an exact commit instead of `HEAD`. The
+lists themselves stay in the ignored cache. Never commit them.
 
 #### CoreLibs differential
 

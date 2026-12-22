@@ -97,6 +97,21 @@ describe('uBO corpus provider', () => {
         }]);
     });
 
+    it('treats a file as inactive when only inactive directives include it', () => {
+        const split = (file: string, text: string, keptRanges?: number[]) => ({
+            file, text, records: UboProvider.logicalLines({ file, text, keptRanges }),
+        });
+        const isActive = UboProvider.includeActivity([
+            split('filters/a.txt', '!#include on.txt\n!#include off.txt', [0, 16]),
+            split('filters/on.txt', '||on.example.com^'),
+            split('filters/off.txt', '!#include nested.txt'),
+            split('filters/nested.txt', '||nested.example.com^'),
+        ]);
+
+        expect(['filters/a.txt', 'filters/on.txt', 'filters/off.txt', 'filters/nested.txt'].map(isActive))
+            .toEqual([true, true, false, false]);
+    });
+
     it('selects only filter lists and supports deterministic small and full suites', () => {
         const paths = [
             'filters/badlists.txt',

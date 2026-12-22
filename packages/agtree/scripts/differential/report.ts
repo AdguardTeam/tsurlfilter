@@ -482,14 +482,9 @@ export interface DifferentialReportInput {
 }
 
 /**
- * Structured report and its three deterministic serializations.
+ * Contents of the written report files.
  */
-export interface DifferentialReportArtifacts {
-    /**
-     * Structured summary report.
-     */
-    report: DifferentialReportData;
-
+export interface DifferentialReportFiles {
     /**
      * JSON report content.
      */
@@ -504,6 +499,16 @@ export interface DifferentialReportArtifacts {
      * JSONL content with every discrepancy.
      */
     discrepanciesJsonl: string;
+}
+
+/**
+ * Structured report and its three deterministic serializations.
+ */
+export interface DifferentialReportArtifacts extends DifferentialReportFiles {
+    /**
+     * Structured summary report.
+     */
+    report: DifferentialReportData;
 }
 
 /**
@@ -681,7 +686,7 @@ export class DifferentialReport {
      * @returns Written report paths.
      */
     public static write(
-        artifacts: DifferentialReportArtifacts,
+        artifacts: DifferentialReportFiles,
         options: DifferentialReportWriteOptions = {},
     ): DifferentialReportPaths {
         const packageRoot = realpathSync(options.packageRoot ?? PACKAGE_ROOT);
@@ -979,7 +984,7 @@ export class DifferentialReport {
      *
      * @returns Immutable generation directory name.
      */
-    private static artifactGeneration(artifacts: DifferentialReportArtifacts): string {
+    private static artifactGeneration(artifacts: DifferentialReportFiles): string {
         const hash = createHash('sha256');
         for (const artifact of ARTIFACTS) {
             hash.update(artifacts[artifact.content]).update('\0');
@@ -997,7 +1002,7 @@ export class DifferentialReport {
     private static prepareGeneration(
         generationDirectory: string,
         stagingDirectory: string,
-        artifacts: DifferentialReportArtifacts,
+        artifacts: DifferentialReportFiles,
     ): void {
         mkdirSync(stagingDirectory);
         try {
@@ -1026,7 +1031,7 @@ export class DifferentialReport {
      */
     private static verifyGeneration(
         generationDirectory: string,
-        artifacts: DifferentialReportArtifacts,
+        artifacts: DifferentialReportFiles,
     ): void {
         for (const artifact of ARTIFACTS) {
             const artifactPath = path.join(generationDirectory, artifact.file);

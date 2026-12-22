@@ -5,6 +5,7 @@ import { CliUsageError } from '../../shared/cli-usage-error';
 import { UboSuite } from '../../shared/providers';
 import { OperationStatus } from '../../shared/status';
 import { DifferentialCliError } from '../cli-status';
+import { ListReference } from '../lists/types';
 
 import { OfflineSuite } from './corpus';
 
@@ -13,6 +14,8 @@ export { OfflineSuite as CommandSuite } from './corpus';
 const ALL_SUITES = 'all';
 
 const MAXIMUM_LIMIT = 100_000;
+
+const MAXIMUM_JOBS = 64;
 
 /**
  * Enabled candidate adapter names accepted by command lines.
@@ -121,6 +124,41 @@ export interface CoreLibsCommandOptions {
 }
 
 /**
+ * Parsed options of the list differential command.
+ */
+export interface ListsCommandOptions {
+    /**
+     * Selected references.
+     */
+    readonly references: ListReference[];
+
+    /**
+     * Parts of the names of the selected lists.
+     */
+    readonly lists?: string[];
+
+    /**
+     * Selected candidate adapters.
+     */
+    readonly adapters: CandidateAdapterName[];
+
+    /**
+     * Optional limit of the unique lines for smoke runs.
+     */
+    readonly limit?: number;
+
+    /**
+     * Number of parallel child processes.
+     */
+    readonly jobs?: number;
+
+    /**
+     * Whether the unexplained clusters are minimized.
+     */
+    readonly minimize: boolean;
+}
+
+/**
  * Options that every differential command accepts.
  */
 interface SharedCommandOptions {
@@ -203,6 +241,22 @@ export class DifferentialCommandOptions {
             uboList: boolean;
         }>(command, argv);
         return { suites: suite, ...options };
+    }
+
+    /**
+     * Parses options for the list differential command.
+     *
+     * @param argv Command arguments without the program name.
+     *
+     * @returns Validated list command options.
+     */
+    public static lists(argv: readonly string[]): ListsCommandOptions {
+        const references = Object.values(ListReference);
+        const command = DifferentialCommandOptions.command()
+            .option('--references <names>', 'References', DifferentialCommandOptions.list(references), references)
+            .option('--lists <parts>', 'Parts of the list names', (value: string) => value.split(',').filter(Boolean))
+            .option('--jobs <count>', 'Parallel processes', CliOptions.positiveInteger(MAXIMUM_JOBS));
+        return DifferentialCommandOptions.parse<ListsCommandOptions>(command, argv);
     }
 
     /**

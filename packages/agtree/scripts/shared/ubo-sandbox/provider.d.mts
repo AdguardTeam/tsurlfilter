@@ -71,6 +71,14 @@ export interface UboLineRecord extends LineRecord {
 }
 
 /**
+ * Source file and its logical lines.
+ */
+export interface UboSplitFile extends UboSourceFile {
+    /** Logical lines with uBO preparser activity. */
+    records: readonly UboLineRecord[];
+}
+
+/**
  * One unresolved uBO include edge.
  */
 export interface UboIncludeRecord {
@@ -102,6 +110,9 @@ export declare class UboProvider {
 
     /** Records include edges without reading or expanding targets. */
     static includeGraph(files: readonly UboSourceFile[]): UboIncludeRecord[];
+
+    /** Finds the files that the active include directives of the other files reach. */
+    static includeActivity(files: readonly UboSplitFile[]): (file: string) => boolean;
 
     /** Selects direct uAssets filter lists for a suite. */
     static selectPaths(paths: readonly string[], suite: UboSuite): string[];
