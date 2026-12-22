@@ -59,6 +59,21 @@ export type MinimizeReferenceEvaluator = (
 ) => MinimizerDifference | readonly MinimizerDifference[] | null;
 
 /**
+ * Validated command line of the minimizer.
+ */
+interface MinimizeArguments {
+    /**
+     * Reference identifier.
+     */
+    reference: string;
+
+    /**
+     * Input rule.
+     */
+    input: string;
+}
+
+/**
  * Injectable minimizer dependencies for offline tests and later adapters.
  */
 export interface MinimizeCliDependencies {
@@ -93,7 +108,7 @@ export interface MinimizeCliResult {
     status: OperationStatus;
 
     /**
-     * Requested reference.
+     * Requested reference, or an empty string when argument parsing fails.
      */
     reference: string;
 
@@ -137,9 +152,10 @@ export class MinimizeCli {
      */
     public static main(argv: readonly string[], dependencies: MinimizeCliDependencies = {}): number {
         const write = dependencies.write ?? ((text: string) => process.stdout.write(text));
-        const reference = argv[0] ?? '';
+        let parsed: MinimizeArguments | undefined;
         try {
-            const input = MinimizeCli.parseInput(argv);
+            parsed = MinimizeCli.parseArguments(argv);
+            const { reference, input } = parsed;
             const registry = dependencies.registry ?? MinimizeCli.readRegistry(reference, dependencies.packageRoot);
             const evaluate = (candidate: string): readonly MinimizerDifference[] => (
                 MinimizeCli.differences(dependencies.evaluate ?? MinimizeCli.evaluate, reference, candidate)
@@ -190,23 +206,23 @@ export class MinimizeCli {
             const status = error instanceof DifferentialCliError ? error.status : OperationStatus.Failed;
             return MinimizeCli.output(write, {
                 status,
-                reference,
-                input: argv[1],
+                reference: parsed?.reference ?? '',
+                input: parsed?.input,
                 error: error instanceof Error ? error.message : String(error),
             });
         }
     }
 
     /**
-     * Checks the command line and gets the input rule.
+     * Checks the command line and gets the reference and the input rule.
      *
      * @param argv Reference and exactly one input rule. The rule can start with a dash.
      *
-     * @returns Input rule.
+     * @returns Reference and input rule, without an option separator before them.
      *
      * @throws Error when the command line does not have one reference and one rule.
      */
-    private static parseInput(argv: readonly string[]): string {
+    private static parseArguments(argv: readonly string[]): MinimizeArguments {
         const command = new Command()
             .argument('<reference>', 'Reference identifier')
             .argument('<rule>', 'Input rule')
@@ -221,7 +237,7 @@ export class MinimizeCli {
         if (!reference) {
             throw new Error('Use: diff:minimize <reference> "<rule>" with a non-empty reference');
         }
-        return input;
+        return { reference, input };
     }
 
     /**
