@@ -190,6 +190,20 @@ const CURATED_CASE_OVERRIDES: Readonly<Record<string, CuratedCaseOverride>> = {
     'HINT-02': { input: '!+ PLATFORM()' },
     'JS-02': { input: 'example.org#%#//scriptlet()', error: true },
     'SCRG-14': { input: "example.com#$#log 'a'b'c'", args: ['log', 'abc'] },
+    'SCRG-04': {
+        input: "example.org#%#//scriptlet('trusted-set-cookie', 'a', 'b')",
+        args: ['trusted-set-cookie', 'a', 'b'],
+    },
+    'SCRG-11': {
+        input: 'example.com##script:inject(nobab.js)',
+        args: ['nobab.js'],
+        roundTripOutput: 'example.com##+js(nobab.js)',
+    },
+    'SCRG-15': {
+        input: 'example.com#@$#hide-if-contains "Sponsored" div',
+        args: ['hide-if-contains', 'Sponsored', 'div'],
+        exception: true,
+    },
     'RES-01': { input: '*$script,denyallow=example.com,to=example.org' },
     'LIST-01': { input: '\uFEFF[Adblock Plus 2.0]', type: 'AgentCommentRule' },
     'MODG-08': {
@@ -228,6 +242,24 @@ const ABP_CURATED = new Map([
     ['SCRG-15', '#@$#'],
 ]);
 const CURATED_VALIDATION: Readonly<Record<string, readonly ValidationExpectation[]>> = {
+    'MODG-02': [
+        { kind: ValidationKind.Rule, platform: ValidationPlatform.AdgAny, verdict: ValidationVerdict.Ok },
+        { kind: ValidationKind.Rule, platform: ValidationPlatform.UboAny, verdict: ValidationVerdict.Ok },
+        { kind: ValidationKind.Rule, platform: ValidationPlatform.AbpAny, verdict: ValidationVerdict.Ok },
+    ],
+    'MODG-10': [
+        { kind: ValidationKind.Rule, platform: ValidationPlatform.AdgAny, verdict: ValidationVerdict.Ok },
+        { kind: ValidationKind.Rule, platform: ValidationPlatform.UboAny, verdict: ValidationVerdict.Ok },
+    ],
+    'SCRG-04': [
+        { kind: ValidationKind.Rule, platform: ValidationPlatform.AdgAny, verdict: ValidationVerdict.Ok },
+        {
+            kind: ValidationKind.Scriptlet,
+            name: 'trusted-unknown-name',
+            platform: ValidationPlatform.AdgAny,
+            verdict: ValidationVerdict.Error,
+        },
+    ],
     'MODG-09': [
         {
             kind: ValidationKind.Rule,
@@ -981,6 +1013,7 @@ function curatedCase(row: Construct): CaseDraft | null {
                 syntax: syntaxFor(input, type, row.d.split(' ')[0]),
                 ...(override.modifiers ? { modifiers: override.modifiers } : {}),
                 ...(override.args ? { args: override.args } : {}),
+                ...(override.exception ? { exception: true } : {}),
             },
         error: error ? { code: override.code ?? 'AdblockSyntaxError', at: override.at ?? input[0] } : null,
         validation: (CURATED_VALIDATION[row.id] ?? []).map((expectation) => ({ ...expectation })),
@@ -1013,8 +1046,9 @@ function curatedCase(row: Construct): CaseDraft | null {
     } else if (ABP_CURATED.has(row.id)) {
         result.dialects = dialectRejections(ABP_DISABLED, ABP_CURATED.get(row.id)!);
     }
-    if (row.id === 'SCRG-11') {
-        result.roundTrip = 'none';
+    if (override.roundTripOutput !== undefined) {
+        result.roundTrip = 'whitespace';
+        result.roundTripOutput = override.roundTripOutput;
     }
     return result;
 }

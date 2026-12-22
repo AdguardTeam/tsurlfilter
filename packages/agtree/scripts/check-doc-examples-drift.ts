@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { DocExamplesFixture } from './doc-example-types';
+import { type DocExamplesFixture, ReviewState } from './doc-example-types';
 import { assertInspectedDesyncs, buildDocExamplesFixture, diffExamples } from './doc-examples-lib';
 import { loadSourceDocuments } from './doc-source-io';
 import { documentationSources } from './doc-sources';
@@ -54,13 +54,16 @@ const documents = await loadSourceDocuments(sources, {
 });
 const fixturePath = resolve(option('--fixture') ?? join(PACKAGE, 'test/fixtures/doc-examples.json'));
 const fixture = JSON.parse(await readFile(fixturePath, 'utf8')) as DocExamplesFixture;
-let addedCount = 0;
+let unreviewedCount = 0;
 for (const document of documents) {
     assertInspectedDesyncs(document.source, document.desyncs);
     const current = buildDocExamplesFixture([document]).examples;
     const committed = fixture.examples.filter((example) => example.source === document.source.id);
     const diff = diffExamples(committed, current);
-    addedCount += diff.added.length;
+    const unreviewed = new Set(
+        current.filter((example) => example.review === ReviewState.Unreviewed).map((example) => example.id),
+    );
+    unreviewedCount += diff.added.filter((example) => unreviewed.has(example.id)).length;
     const counts = [
         `unchanged=${diff.unchanged}`,
         `added=${diff.added.length}`,
@@ -87,7 +90,7 @@ for (const document of documents) {
         console.warn(`INSPECTED DESYNC ${document.source.id} lines=${lines}`);
     }
 }
-if (process.argv.includes('--fail-on-added') && addedCount > 0) {
-    console.error(`Unreviewed additions: ${addedCount}`);
+if (process.argv.includes('--fail-on-added') && unreviewedCount > 0) {
+    console.error(`Unreviewed additions: ${unreviewedCount}`);
     process.exitCode = 1;
 }
