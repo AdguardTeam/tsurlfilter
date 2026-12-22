@@ -14,8 +14,8 @@ import { DialectConfiguration } from '../../cases/_schema';
 import {
     type CaseParseOptions,
     listSourceRanges,
+    type NodeRange,
     parseAst,
-    type SourceRange,
 } from '../../helpers/parse';
 
 /**
@@ -253,7 +253,7 @@ describe('raw HTML filtering body', () => {
         });
     });
 
-    it.each<[string, SourceRange[]]>([
+    it.each<[string, NodeRange[]]>([
         [
             '$$script[tag-content="adblock"]',
             [['Value', '$$', 0, 2], ['Raw', 'script[tag-content="adblock"]', 2, 31]],
@@ -366,7 +366,7 @@ describe('parsed HTML filtering body', () => {
         });
     });
 
-    it.each<[string, SourceRange[]]>([
+    it.each<[string, NodeRange[]]>([
         [
             '$$script[tag-content="adblock"]',
             [

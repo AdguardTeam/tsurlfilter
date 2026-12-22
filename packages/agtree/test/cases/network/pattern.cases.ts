@@ -1,6 +1,6 @@
-import { type Case, defineCases } from '../_schema';
+import { defineCases } from '../_schema';
 
-const cases: Case[] = [{
+export default defineCases('network/pattern', [{
     id: 'net-pattern-001',
     input: '/ads/banner.js',
     spec: ['NET-07'],
@@ -278,6 +278,4 @@ const cases: Case[] = [{
     },
     roundTrip: 'whitespace',
     roundTripOutput: '/banner/$script',
-}];
-
-export default defineCases('network/pattern', cases);
+}]);

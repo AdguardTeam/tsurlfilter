@@ -44,6 +44,16 @@ describe('network rule nodes', () => {
         expect(modifiers?.map((modifier) => modifier.value?.value)).toEqual([undefined, 'example.com', undefined]);
     });
 
+    it.each([
+        ['||example.org^$replace=/foo/bar/i', [['replace', '/foo/bar/i']]],
+        ['||example.org^$replace=/foo/bar/i,script', [['replace', '/foo/bar/i'], ['script', undefined]]],
+        ['||example.org^$removeparam=/a=b/', [['removeparam', '/a=b/']]],
+    ])('splits the modifiers of %j into names and values', (input, expected) => {
+        const modifiers = parseRule(input).modifiers?.children;
+
+        expect(modifiers?.map(({ name, value }) => [name.value, value?.value])).toEqual(expected);
+    });
+
     it('replaces every field when a parser is reused', () => {
         const parser = createAstParser();
 

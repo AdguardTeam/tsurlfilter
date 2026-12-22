@@ -1029,10 +1029,7 @@ function curatedCase(row: Construct): CaseDraft | null {
         result.roundTripKnown = 'AG-63802';
     }
     if (DOCUMENTED_ROUND_TRIP[input]) {
-        if (DOCUMENTED_ROUND_TRIP[input].mode !== RoundTripMode.Whitespace) {
-            throw new Error(`${row.id}: a case cannot express a normalized round trip`);
-        }
-        result.roundTrip = 'whitespace';
+        result.roundTrip = DOCUMENTED_ROUND_TRIP[input].mode;
         result.roundTripOutput = DOCUMENTED_ROUND_TRIP[input].output;
     }
     if (row.id === 'COS-06') {
@@ -1047,7 +1044,7 @@ function curatedCase(row: Construct): CaseDraft | null {
         result.dialects = dialectRejections(ABP_DISABLED, ABP_CURATED.get(row.id)!);
     }
     if (override.roundTripOutput !== undefined) {
-        result.roundTrip = 'whitespace';
+        result.roundTrip = RoundTripMode.Normalized;
         result.roundTripOutput = override.roundTripOutput;
     }
     return result;

@@ -113,7 +113,8 @@ export class AgentCommentParser implements StructuralParser {
         ti += 1;
 
         // `[$path=/a]` is an AdGuard modifier list without a rule
-        if (ti < endTi && ctx.types[ti] === TokenType.DollarSign) {
+        const firstTi = skipWs(ctx, ti);
+        if (firstTi < endTi && ctx.types[firstTi] === TokenType.DollarSign) {
             throw new AdblockSyntaxError(
                 'AdGuard modifier list must be followed by a cosmetic rule',
                 ruleStart,

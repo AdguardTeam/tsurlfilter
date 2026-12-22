@@ -27,8 +27,8 @@ import {
 import {
     createAstParser,
     listSourceRanges,
+    type NodeRange,
     parseAst,
-    type SourceRange,
 } from '../../helpers/parse';
 
 /**
@@ -123,13 +123,20 @@ describe('agent names and versions', () => {
         expect(agent.version?.value).toBe(version);
     });
 
-    it('rejects an AdGuard modifier list without a rule', () => {
-        expect(() => parseAst('[$path=/page]')).toThrow('must be followed by a cosmetic rule');
+    it.each([
+        '[$path=/page]',
+        '[ $path=/page]',
+        '[$path=/page] ',
+        '[$path=/[a-z]/]',
+        '[$domain=/example[0-9]\\.(com|org)/]',
+    ])('rejects the AdGuard modifier list %j without a rule', (input) => {
+        expect(() => parseAst(input)).toThrow('must be followed by a cosmetic rule');
     });
 
     it.each([
         ['[$path=/page]##[href]', CosmeticRuleType.ElementHidingRule],
         ['[$path=/page]##div[data-x="1"]', CosmeticRuleType.ElementHidingRule],
+        ['[$path=/[a-z]/]##.ad', CosmeticRuleType.ElementHidingRule],
         ['[$path=/page]##^script[src]', CosmeticRuleType.HtmlFilteringRule],
         ['[$path=/page]#%#x[0]', CosmeticRuleType.JsInjectionRule],
         ['[a-z].example.com##a[href]', CosmeticRuleType.ElementHidingRule],
@@ -465,7 +472,7 @@ describe('comment nodes without locations', () => {
 });
 
 describe('comment node locations', () => {
-    it.each<[string, SourceRange[]]>([
+    it.each<[string, NodeRange[]]>([
         ['[AdBlock]', [['Agent', 'AdBlock', 1, 8], ['Value', 'AdBlock', 1, 8]]],
         ['[AdGuard]', [['Agent', 'AdGuard', 1, 8], ['Value', 'AdGuard', 1, 8]]],
         ['[uBlock]', [['Agent', 'uBlock', 1, 7], ['Value', 'uBlock', 1, 7]]],
