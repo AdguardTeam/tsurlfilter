@@ -31,6 +31,14 @@ describe('Hostname Lookup Table Tests', () => {
         expect(table.getRulesCount()).toBe(2);
     });
 
+    it('rejects a hostname with a port', () => {
+        const ruleStorage = createRuleStorage([]);
+        const table = new HostnameLookupTable(ruleStorage);
+
+        expect(table.addRule(getRuleParts('||example.com:8080^') as NetworkRuleParts, 0)).toBeFalsy();
+        expect(table.getRulesCount()).toBe(0);
+    });
+
     it('matches rules from lookup table', () => {
         const rules = [
             'path',

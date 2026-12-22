@@ -133,6 +133,23 @@ export class SimpleRegex {
     private static readonly rePatternSpecialCharacters: RegExp = new RegExp('[*^|]');
 
     /**
+     * Regexp matching a host-like string with a trailing port: a bracketed
+     * IPv6 literal or a non-colon part followed by `:digits`.
+     */
+    private static readonly reHostPortSuffix: RegExp = /^(\[[^\]]*\]|[^:]+):\d+$/;
+
+    /**
+     * Regexp matching a bracketed IPv6 literal, a hostname, or an IPv4
+     * address, without pattern syntax or wildcards.
+     */
+    private static readonly rePlainHost: RegExp = /^(?:\[[0-9a-f:.]+\]|[a-z0-9._-]+)$/i;
+
+    /**
+     * Regexp matching a bare IPv6 address.
+     */
+    private static readonly reBareIpv6: RegExp = /^[0-9a-f:.]*:[0-9a-f:.]*:[0-9a-f:.]*$/i;
+
+    /**
      * Extracts the shortcut from the rule's pattern.
      * Shortcut is the longest substring of the pattern that does not contain
      * any special characters.
@@ -511,6 +528,42 @@ export class SimpleRegex {
         }
 
         return regex;
+    }
+
+    /**
+     * Checks whether a host ends with an explicit port. Accepts only real host
+     * characters, so a trailing `:digits` after pattern syntax is not a port.
+     *
+     * @param host Hostname or IP address without a scheme or path.
+     *
+     * @returns True if the host has a port suffix.
+     */
+    public static isHostWithPort(host: string): boolean {
+        const match = this.reHostPortSuffix.exec(host);
+        return match !== null && this.rePlainHost.test(match[1]);
+    }
+
+    /**
+     * Checks whether a string is a plain host without a port or pattern
+     * syntax.
+     *
+     * @param host Host string.
+     *
+     * @returns True if the string is a plain host.
+     */
+    public static isPlainHost(host: string): boolean {
+        return this.rePlainHost.test(host) || this.reBareIpv6.test(host);
+    }
+
+    /**
+     * Removes a trailing port from a host-like string.
+     *
+     * @param host Host-like string.
+     *
+     * @returns Host without the port suffix.
+     */
+    public static stripHostPort(host: string): string {
+        return host.replace(this.reHostPortSuffix, '$1');
     }
 
     /**

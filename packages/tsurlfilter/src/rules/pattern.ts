@@ -195,11 +195,20 @@ export class Pattern {
             && this.pattern.endsWith(SimpleRegex.MASK_SEPARATOR)
             && this.pattern.indexOf('*') < 0
             && this.pattern.indexOf('/') < 0) {
-            // DNS names are case-insensitive, so normalize the hostname before matching.
-            this.hostname = this.pattern
+            const hostname = this.pattern
                 .slice(SimpleRegex.MASK_START_URL.length, this.pattern.length - SimpleRegex.MASK_SEPARATOR.length)
                 .toLowerCase();
-            return;
+            if (SimpleRegex.isHostWithPort(hostname)) {
+                // `Request.hostname` has no port, so this host-only pattern must
+                // match the URL; the host stays case-insensitive under `$match-case`.
+                this.compileRegex(true);
+                return;
+            }
+            if (SimpleRegex.isPlainHost(hostname)) {
+                // DNS names are case-insensitive, so normalize the hostname before matching.
+                this.hostname = hostname;
+                return;
+            }
         }
 
         this.compileRegex();
@@ -207,12 +216,15 @@ export class Pattern {
 
     /**
      * Compiles this pattern regex.
+     *
+     * @param forceIgnoreCase Whether to compile a case-insensitive regex even
+     * with `$match-case`.
      */
-    private compileRegex(): void {
+    private compileRegex(forceIgnoreCase = false): void {
         const regexText = SimpleRegex.patternToRegexp(this.pattern);
         try {
             let flags = 'i';
-            if (this.matchcase) {
+            if (this.matchcase && !forceIgnoreCase) {
                 flags = '';
             }
             this.regex = new RegExp(regexText, flags);

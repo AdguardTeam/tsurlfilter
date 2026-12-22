@@ -162,6 +162,12 @@ export class HostnameLookupTable implements ILookupTable {
             return false;
         }
 
+        // Request subdomains have no port, so a rule with one cannot be keyed
+        // by hostname.
+        if (SimpleRegex.isHostWithPort(hostname)) {
+            return false;
+        }
+
         if (hostname.indexOf('.') < 0 || hostname.endsWith('.')) {
             return false;
         }

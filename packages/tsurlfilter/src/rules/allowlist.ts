@@ -100,12 +100,6 @@ const URL_PREFIX = /^(?:[a-z][a-z0-9+.-]*:)?\/\/(?:[^/?#@]*@)?/;
 const HOST_END = /[/\\?#]/;
 
 /**
- * Port at the end of a host — a bracketed IPv6 literal or a single-colon hostname followed by
- * digits — so the colons of the literal itself stay.
- */
-const HOST_PORT = /^(\[[^\]]*\]|[^:]+):\d+$/;
-
-/**
  * Removes the `www.` prefix, which the generated rule matches anyway.
  *
  * @param domain Lowercased host of the entry.
@@ -156,7 +150,7 @@ export const normalizeAllowlistDomain = (entry: string): string => {
     const withoutUrlPrefix = entry.toLowerCase().trim().replace(URL_PREFIX, '');
     const host = withoutUrlPrefix.split(HOST_END)[0];
 
-    return stripWwwPrefix(stripRootLabelDot(host.trim().replace(HOST_PORT, '$1')));
+    return stripWwwPrefix(stripRootLabelDot(SimpleRegex.stripHostPort(host.trim())));
 };
 
 /**

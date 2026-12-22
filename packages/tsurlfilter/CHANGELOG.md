@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `||ads^$urltransform=/a/b/,to=~example.com,denyallow=example.org`.
 - Hostname patterns with upper-case letters, such as
   `||EXAMPLE.COM^$removeparam=x`, now match.
+- Domain-anchored patterns with a port, such as `||example.com:8080^`, now
+  match requests to that host and port.
 - Rules with an upper-case `$domain` value, such as
   `path$domain=EXAMPLE.COM`, now match.
 - Removed stale UMD, IIFE, and CommonJS entry points from `package.json`.

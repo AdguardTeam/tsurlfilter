@@ -26,6 +26,8 @@ describe('getRuleTable', () => {
         // `||host^` and `||host/path` are keyed by hostname.
         ['||example.org^', RuleTable.Hostname],
         ['||example.org/path', RuleTable.Hostname],
+        // Request subdomains have no port, so a host:port pattern falls through.
+        ['||example.com:8080^', RuleTable.Shortcut],
         ['||sub.example.org^$document', RuleTable.Hostname],
         // A `$domain` modifier does not move the rule: the table is chosen by
         // the pattern before the domains are looked at.

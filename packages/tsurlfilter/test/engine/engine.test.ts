@@ -1742,6 +1742,27 @@ describe('Case-insensitive host matching', () => {
     });
 });
 
+describe('Port in domain-anchored patterns', () => {
+    it('returns a $removeparam rule for a matching port', () => {
+        const rule = '||example.com:8080^$removeparam=x';
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: rule, ignoreUnsafe: false }],
+        });
+
+        const result = engine.matchRequest(
+            new Request('https://example.com:8080/a?x=1', null, RequestType.Document),
+        );
+
+        expect(result.getRemoveParamRules()).toHaveLength(1);
+        expect(
+            engine.retrieveRuleText(
+                result.getRemoveParamRules()[0].getFilterListId(),
+                result.getRemoveParamRules()[0].getIndex(),
+            ),
+        ).toBe(rule);
+    });
+});
+
 describe('Unsafe rules can be ignored', () => {
     it('allowlists stealth cookie rules', () => {
         const rule = '||example.org^$removeparam=foo';
