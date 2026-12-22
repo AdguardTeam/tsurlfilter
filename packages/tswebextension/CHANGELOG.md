@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   content script synchronization via `chrome.scripting` API.
 - Added optional MV3 `preregisteredScripts` configuration to run scriptlets
   and JavaScript rules earlier on selected sites, including restored tabs.
+- Rule sets built without their source map and rules hash map are supported
+  in MV3: the tables are rebuilt from the filter text when the filtering log,
+  a user `$badfilter` rule or a limit report needs them, and cached in
+  IndexedDB until the rule set file or the converter changes.
 
 ### Changed
 

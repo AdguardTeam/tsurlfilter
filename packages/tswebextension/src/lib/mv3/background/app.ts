@@ -603,6 +603,7 @@ export class TsWebExtension implements AppInterface<
                 configuration.rulesetsPath,
                 staticFilters,
                 enabledRulesetsIds,
+                this.webAccessibleResourcesPath,
             );
 
             // Update allowlist settings.
@@ -748,11 +749,10 @@ export class TsWebExtension implements AppInterface<
 
             // TODO (AG-53262): Measure memory impact of keeping metadata (badFilterRules,
             // rulesHashMap) in memory vs. lazy-loading it on demand. The metadata
-            // is used only during the conversion phase above, but removing it
-            // requires making getBadFilterRules()/getRulesHashMap() async with
-            // lazy reload from IDB — a non-trivial change. For now, keep metadata
-            // in memory to avoid bugs with stale cached rulesets returning empty
-            // metadata on subsequent configure() calls.
+            // is used only during the conversion phase above. The rules hash map of
+            // a rule set written without the source tables is loaded on demand by
+            // `computeRulesToDisable` and cached in IDB, so a start without dynamic
+            // `$badfilter` rules does not build it at all.
             // See: https://bit.int.agrd.dev/projects/ADGUARD-FILTERS/repos/tsurlfilter/pull-requests/1648/overview
 
             // If declarative log is disabled, also unload content
@@ -1071,6 +1071,8 @@ export class TsWebExtension implements AppInterface<
      * @param rulesetsPath Path to the rule set metadata.
      * @param staticFilters List of static {@link IFilter}.
      * @param enabledRulesetsIds Ids of rule sets enabled in the browser.
+     * @param resourcesPath Path to web-accessible resources used at build time,
+     * needed to rebuild the source tables of rule sets written without them.
      *
      * @returns Enabled static {@link IRulesetWithSourceMap|rule sets} that
      * were created successfully, a function to create the rule set of a
@@ -1080,9 +1082,10 @@ export class TsWebExtension implements AppInterface<
         rulesetsPath: ConfigurationMV3['rulesetsPath'],
         staticFilters: IFilter[],
         enabledRulesetsIds: string[],
+        resourcesPath?: string,
     ): Promise<StaticRulesets> {
         // Wrap filters into rule sets
-        const rulesetsLoaderApi = new RulesetsLoaderApi(rulesetsPath);
+        const rulesetsLoaderApi = new RulesetsLoaderApi(rulesetsPath, resourcesPath);
         const manifest = browser.runtime.getManifest();
         if (!manifest.declarative_net_request) {
             throw new Error('Cannot find declarative_net_request in manifest');

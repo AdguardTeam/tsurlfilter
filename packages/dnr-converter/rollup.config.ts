@@ -27,6 +27,7 @@ const re2WasmPath = fileURLToPath(re2WasmUrl);
 const commonConfig = {
     input: [
         'src/index.ts',
+        'src/node.ts',
     ],
     cache: false,
     watch: {
@@ -84,6 +85,7 @@ const typesConfig = {
     ...commonConfig,
     input: [
         'src/index.ts',
+        'src/node.ts',
         'cli/index.ts',
     ],
     output: {

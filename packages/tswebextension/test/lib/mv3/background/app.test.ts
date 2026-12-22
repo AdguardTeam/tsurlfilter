@@ -53,6 +53,7 @@ const configureBoundaries = TsWebExtension as unknown as {
         rulesetsPath: ConfigurationMV3['rulesetsPath'],
         staticFilters: IFilter[],
         enabledRulesetsIds: string[],
+        resourcesPath?: string,
     ) => Promise<{
         enabled: IRulesetWithSourceMap[];
         loadDisabledFilter: (filterId: number) => Promise<IRulesetWithSourceMap | undefined>;
@@ -751,6 +752,7 @@ describe('TsWebExtension MV3 static rulesets', () => {
             config.rulesetsPath,
             expect.any(Array),
             ['ruleset_2'],
+            undefined,
         );
         // Disabled rulesets are created only when the caller asks for them.
         expect(loadDisabled).not.toHaveBeenCalled();

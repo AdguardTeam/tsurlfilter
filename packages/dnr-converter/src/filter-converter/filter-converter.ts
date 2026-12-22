@@ -101,12 +101,13 @@
 import { getModifierAliases } from '@adguard/agtree';
 import { RegExpUtils } from '@adguard/agtree/utils';
 
+import { ConversionPipeline } from '../conversion-pipeline';
 import {
     EmptyOrNegativeNumberOfRulesError,
     NegativeNumberOfRulesError,
     ResourcesPathError,
 } from '../errors/converter-options-errors';
-import { UnavailableFilterSourceError } from '../errors/unavailable-sources-errors';
+import { UnavailableFilterSourceError, UnavailableRulesetSourceError } from '../errors/unavailable-sources-errors';
 import { type IFilter } from '../filter/types';
 import { OPTION_NAMES } from '../rule/option-names';
 import { type Rule } from '../rule/rule';
@@ -115,7 +116,7 @@ import { type ConvertedRules } from '../rule-converters';
 import { isCspRule } from '../rule-converters/action-kind';
 import { RulesConverter } from '../rule-converters/rules-converter';
 import { RulesScanner, type ScannedFilter } from '../rules-scanner';
-import { RulesHashMap } from '../ruleset/rules-hash-map';
+import { type IRulesHashMap, RulesHashMap } from '../ruleset/rules-hash-map';
 import { type IRuleset, Ruleset } from '../ruleset/ruleset';
 import {
     type IRulesetWithSourceMap,
@@ -126,6 +127,7 @@ import { SourceMap, type SourceRuleIdxAndFilterId } from '../ruleset/source-map'
 import { type SourceRuleAndFilterId, type UpdateStaticRulesOptions } from '../ruleset/types';
 import { getErrorMessage } from '../utils/error';
 import { isSafeRule } from '../utils/is-safe-rule';
+import { logger } from '../utils/logger';
 import { getRulesetId } from '../utils/ruleset-utils';
 
 import { type ConversionResult } from './conversion-result';
@@ -342,6 +344,9 @@ export class FilterConverter {
             scannedFilters,
             convertedRules,
             badFilterRules,
+            // The CSP pass converts only the lines selected for it, so its
+            // tables cannot be rebuilt from the whole filter text.
+            false,
         );
         result.errors = [...relevantFilters.errors, ...scanErrors, ...result.errors];
 
@@ -583,16 +588,22 @@ export class FilterConverter {
             ? FilterConverter.isCspRelatedText
             : undefined;
 
+        const optionsReplayable = FilterConverter.areConversionOptionsReplayable(options);
+
         if (options?.combine) {
             const {
                 errors: scanErrors,
-                filters: scannedFilters,
-            } = await RulesScanner.scanFilters(filters, {
-                filterFn: filterRule,
-                maxScannedRules: scannedLimit,
-                skipErrorLineSelector,
-            });
-            const convertedRules = await RulesConverter.convert(scannedFilters, options);
+                scannedFilters,
+                convertedRules,
+            } = await ConversionPipeline.scanAndConvert(
+                filters,
+                {
+                    filterFn: filterRule,
+                    maxScannedRules: scannedLimit,
+                    skipErrorLineSelector,
+                },
+                options,
+            );
             const badFilterRules = scannedFilters.flatMap(({ badFilterRules: rules }) => rules);
             const result = FilterConverter.collectConvertedResult(
                 FilterConverter.COMBINED_RULESET_ID,
@@ -600,6 +611,9 @@ export class FilterConverter {
                 scannedFilters,
                 convertedRules,
                 badFilterRules,
+                // A combined rule set of several filters is not a single
+                // filter text that a rebuild could reconvert.
+                optionsReplayable && filters.length === 1,
             );
             result.errors = scanErrors.concat(result.errors);
             return [result];
@@ -608,25 +622,48 @@ export class FilterConverter {
         const results = await Promise.all(filters.map(async (filter) => {
             const {
                 errors: scanErrors,
-                filters: [scannedFilter],
-            } = await RulesScanner.scanFilters([filter], {
-                filterFn: filterRule,
-                maxScannedRules: scannedLimit,
-                skipErrorLineSelector,
-            });
-            const convertedRules = await RulesConverter.convert([scannedFilter], options);
+                scannedFilters: [scannedFilter],
+                convertedRules,
+            } = await ConversionPipeline.scanAndConvert(
+                [filter],
+                {
+                    filterFn: filterRule,
+                    maxScannedRules: scannedLimit,
+                    skipErrorLineSelector,
+                },
+                options,
+            );
             const result = FilterConverter.collectConvertedResult(
                 FilterConverter.getRulesetId(scannedFilter.id),
                 [filter],
                 [scannedFilter],
                 convertedRules,
                 scannedFilter.badFilterRules,
+                optionsReplayable,
             );
             result.errors = scanErrors.concat(result.errors);
             return result;
         }));
 
         return results;
+    }
+
+    /**
+     * Tells whether a conversion with the provided options can be reproduced
+     * by an on-demand rebuild of the source tables, which reconverts the
+     * rule set's own filter text with only the options the reader provides
+     * (`resourcesPath`).
+     *
+     * @param options Options of the source-map conversion.
+     *
+     * @returns `true` if the conversion can be replayed.
+     */
+    private static areConversionOptionsReplayable(options: SourceMapConverterOptions): boolean {
+        return (options.badFilterRules?.length ?? 0) === 0
+            && !options.excludeCspRules
+            && options.maxNumberOfRules === undefined
+            && options.maxNumberOfUnsafeRules === undefined
+            && options.maxNumberOfRegexpRules === undefined;
     }
 
     /**
@@ -643,6 +680,8 @@ export class FilterConverter {
      * @param scannedFilters Already scanned filters.
      * @param convertedRules Converted rules.
      * @param badFilterRules List of rules with $badfilter modifier.
+     * @param sourceMapsRebuildable Whether the source tables can be rebuilt
+     * from the filter text, see {@link RulesetWithSourceMap}.
      *
      * @returns Item of {@link ConversionResult}.
      */
@@ -652,6 +691,7 @@ export class FilterConverter {
         scannedFilters: ScannedFilter[],
         convertedRules: ConvertedRules,
         badFilterRules: Rule[],
+        sourceMapsRebuildable: boolean,
     ): ConversionResult<IRulesetWithSourceMap> {
         const {
             sourceMapValues,
@@ -693,6 +733,8 @@ export class FilterConverter {
             badFilterRules,
             rulesHashMap,
             [],
+            0,
+            { rebuildable: sourceMapsRebuildable },
         );
 
         return {
@@ -772,6 +814,55 @@ export class FilterConverter {
     }
 
     /**
+     * Tells whether a rule set can hold a target of any of the provided
+     * `$badfilter` rules, by looking for their patterns in the rule set's
+     * filter text.
+     *
+     * A `$badfilter` rule cancels a rule only when both were written the same
+     * way, so a rule set can hold a target only if its text contains the
+     * pattern of the `$badfilter` rule. The check avoids rebuilding the source
+     * tables of a rule set that cannot hold a target.
+     *
+     * @param ruleset Rule set to check.
+     * @param badFilterRules `$badfilter` rules to check against.
+     *
+     * @returns Promise resolving to `true` if the rule set may hold a target.
+     *
+     * @throws Error {@link UnavailableFilterSourceError} if the filter text
+     * cannot be read.
+     * @throws Error {@link UnavailableRulesetSourceError} if the rule set has
+     * no filter text to search.
+     */
+    private static async canContainBadfilterTarget(
+        ruleset: IRulesetWithSourceMap,
+        badFilterRules: Rule[],
+    ): Promise<boolean> {
+        // A `$badfilter` rule without a pattern, e.g.
+        // `$script,domain=example.com,badfilter`, can cancel any rule, so
+        // every rule set is a candidate for it.
+        if (badFilterRules.some((rule) => rule.pattern.length === 0)) {
+            return true;
+        }
+
+        const patterns = badFilterRules.map((rule) => rule.pattern);
+
+        const filterTexts = await ruleset.getFilterTexts();
+
+        if (filterTexts.length === 0) {
+            // The rule set has no text to search, and its rebuild would fail
+            // as well: report it instead of silently skipping a user
+            // `$badfilter` rule that may cancel one of its rules.
+            const id = ruleset.getId();
+            throw new UnavailableRulesetSourceError(
+                `Cannot check the $badfilter targets of rule set "${id}" because its filter texts are not available`,
+                id,
+            );
+        }
+
+        return filterTexts.some((text) => patterns.some((pattern) => text.includes(pattern)));
+    }
+
+    /**
      * Applies rules with $badfilter modifier from dynamic rulesets to all rules
      * from static rulesets and returns list of ids of declarative rules to
      * disable them.
@@ -789,14 +880,48 @@ export class FilterConverter {
 
         const errors: Error[] = [];
 
+        // Without dynamic `$badfilter` rules there is nothing to cancel, and a
+        // rule set must not rebuild its source tables for nothing.
+        if (dynamicBadFilterRules.length === 0) {
+            return {
+                errors,
+                declarativeRulesToCancel,
+            };
+        }
+
         for (let i = 0; i < staticRulesets.length; i += 1) {
             const staticRuleset = staticRulesets[i];
 
             const disableRuleIds: number[] = [];
 
+            let hashMap: IRulesHashMap;
+
+            try {
+                // The hash map of a rule set that was read without the source
+                // tables is rebuilt here, so skip rule sets that cannot hold
+                // a target of any dynamic `$badfilter` rule.
+                if (
+                    staticRuleset.isSourceMapsOmitted()
+                    // eslint-disable-next-line no-await-in-loop
+                    && !(await FilterConverter.canContainBadfilterTarget(staticRuleset, dynamicBadFilterRules))
+                ) {
+                    continue;
+                }
+
+                // eslint-disable-next-line no-await-in-loop
+                hashMap = await staticRuleset.loadRulesHashMap();
+            } catch (e) {
+                const id = staticRuleset.getId();
+                // eslint-disable-next-line max-len
+                errors.push(new Error(`Cannot match dynamic $badfilter rules against the rule set "${id}": ${getErrorMessage(e)}`));
+                // eslint-disable-next-line max-len
+                logger.warn(`[dnr-converter.FilterConverter.collectDeclarativeRulesToCancel]: Cannot match dynamic $badfilter rules against the rule set "${id}": ${getErrorMessage(e)}`);
+
+                continue;
+            }
+
             for (let j = 0; j < dynamicBadFilterRules.length; j += 1) {
                 const badFilterRule = dynamicBadFilterRules[j];
-                const hashMap = staticRuleset.getRulesHashMap();
                 const fastMatchedRulesByHash = hashMap.findRules(badFilterRule.hash);
 
                 if (fastMatchedRulesByHash.length === 0) {
@@ -813,7 +938,13 @@ export class FilterConverter {
 
                     disableRuleIds.push(...ids);
                 } catch (e) {
+                    // The errors are returned to `computeRulesToDisable()`,
+                    // which cannot report them to its caller, so the failed
+                    // cancellation is logged here: a user `$badfilter` rule
+                    // that cannot be applied must not disappear silently.
                     errors.push(new Error(`Cannot apply badfilter: ${getErrorMessage(e)}`));
+                    // eslint-disable-next-line max-len
+                    logger.warn(`[dnr-converter.FilterConverter.collectDeclarativeRulesToCancel]: Cannot apply badfilter: ${getErrorMessage(e)}`);
                 }
             }
 
