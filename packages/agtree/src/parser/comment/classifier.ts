@@ -13,7 +13,7 @@
  */
 
 import { TokenType } from '../../tokenizer/token-types';
-import { isAgentComment } from '../agent-comment';
+import { isAgentComment } from '../classifier';
 import type { ParserContext } from '../context';
 import { skipWs, tokenStart } from '../context';
 import type { StructuralParser } from '../types';
