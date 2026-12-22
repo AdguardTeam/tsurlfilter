@@ -4,25 +4,25 @@
             "invariant": "converted-output-parses",
             "family": "ubo-fixture-and-boundaries",
             "count": 2,
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         "target": {
             "invariant": "converted-output-valid-for-target",
             "family": "adguard-dialect-and-validator",
             "count": 9,
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         "shape": {
             "invariant": "converted-node-plain-ast",
             "family": "converted-node-fields",
             "count": 231,
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         "round-trip-ast": {
             "invariant": "converted-node-equals-reparsed-output",
             "family": "ubo-fixture-and-boundaries",
             "count": 3846,
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         }
     },
     "list": {
@@ -30,19 +30,19 @@
             "invariant": "raw-list-equals-per-line",
             "family": "form-feed-separator",
             "count": 1,
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         "ast-raw": {
             "invariant": "ast-list-equals-raw-list",
             "family": "form-feed-separator",
             "count": 1,
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         "source-map": {
             "invariant": "source-map-equals-converted-inputs",
             "family": "form-feed-separator",
             "count": 1,
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         }
     }
 }

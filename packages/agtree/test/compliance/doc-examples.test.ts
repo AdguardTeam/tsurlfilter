@@ -17,6 +17,7 @@ import { modifierValidator } from '../../src/validator';
 import { DialectConfiguration } from '../cases/_schema';
 import fixtureJson from '../fixtures/doc-examples.json';
 import { generateRule, parseAst } from '../helpers/parse';
+import { KnownIssue } from '../known-issues';
 
 const PLATFORM = {
     [DocDialect.AdGuard]: Platform.AdgAny,
@@ -45,7 +46,7 @@ const exampleSchema = z.object({
     }).strict(),
     review: z.nativeEnum(ReviewState),
     reason: z.string().min(1),
-    known: z.record(z.nativeEnum(ExampleCheck), z.literal('AG-63802')).optional(),
+    known: z.record(z.nativeEnum(ExampleCheck), z.literal(KnownIssue.LibraryDefect)).optional(),
     manual: z.literal(true).optional(),
 }).strict();
 
@@ -202,7 +203,7 @@ describe('documentation examples', () => {
         for (const example of examples) {
             expect(example.expect.validator).toBeUndefined();
             expect(example.expect.roundTrip).toBe(RoundTripMode.Exact);
-            expect(example.known).toEqual({ [ExampleCheck.RoundTrip]: 'AG-63802' });
+            expect(example.known).toEqual({ [ExampleCheck.RoundTrip]: KnownIssue.LibraryDefect });
         }
     });
 

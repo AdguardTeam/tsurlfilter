@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type Case, defineCaseCatalog, defineCases } from '../../cases/_schema';
+import { KnownIssue } from '../../known-issues';
 
 const validCase = {
     id: 'net-basic-001',
@@ -174,7 +175,7 @@ describe('case schema', () => {
         expect(defineCases('network/basic', [{
             ...validCase,
             spec: [],
-            refs: ['AG-63802'],
+            refs: [KnownIssue.LibraryDefect],
         }])).toHaveLength(1);
     });
 

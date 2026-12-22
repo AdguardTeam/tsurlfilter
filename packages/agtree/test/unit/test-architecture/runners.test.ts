@@ -8,6 +8,7 @@ import {
     expectationFor,
     registerComplianceTest,
 } from '../../helpers/compliance';
+import { KnownIssue } from '../../known-issues';
 
 const testCase = {
     id: 'cos-scriptlet-ubo-001',
@@ -25,10 +26,10 @@ const testCase = {
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
-    refs: ['AG-63802'],
+    refs: [KnownIssue.LibraryDefect],
 } satisfies Case;
 
 describe('compliance runner support', () => {
@@ -54,7 +55,7 @@ describe('compliance runner support', () => {
         expect(expectationFor(testCase, DialectConfiguration.Ubo).facts).toEqual(testCase.facts);
         expect(expectationFor(testCase, DialectConfiguration.AdGuard)).toMatchObject({
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         });
         expect(expectationFor(testCase, DialectConfiguration.AdGuard).roundTrip).toBe('whitespace');
         expect(expectationFor(testCase, DialectConfiguration.AdGuard).roundTripOutput).toBe(

@@ -13,6 +13,6 @@ test('matches-path-class-scan has 10 identical counts through list', () => {
     expectDeterministic(shape, ParserEntry.List);
 });
 
-test.fails('[AG-63802] matches-path-class-scan through list — remove known if this passes', () => {
+test.fails('[library-defect] matches-path-class-scan through list — remove known if this passes', () => {
     expectLinear(shape, ParserEntry.List);
 });

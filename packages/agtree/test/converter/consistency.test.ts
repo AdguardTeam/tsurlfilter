@@ -101,7 +101,7 @@ describe('converter rule consistency', () => {
         registerRuleViolation(violation);
     }
 
-    it.fails('[AG-63806] does not invent a matches-media modifier — remove `known` if this passes', () => {
+    it.fails('[v6-architecture] does not invent a matches-media modifier — remove `known` if this passes', () => {
         const input = 'example.com##.ad:matches-media((min-width: 800px))';
         const result = currentConverterAdapter.convertRawRule(input, ConversionTarget.AdGuard);
 
@@ -146,7 +146,7 @@ describe('converter uBO target', () => {
             expect(convert).toThrow(NotImplementedError);
         });
 
-        it.fails(`[AG-63806] ${name} uBO target contract — remove \`known\` if fixed`, () => {
+        it.fails(`[v6-architecture] ${name} uBO target contract — remove \`known\` if fixed`, () => {
             expect(convert).not.toThrow();
         });
     }

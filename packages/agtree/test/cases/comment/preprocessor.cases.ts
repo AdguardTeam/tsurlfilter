@@ -1,3 +1,4 @@
+import { KnownIssue } from '../../known-issues';
 import { type Case, defineCases } from '../_schema';
 
 const cases = [{
@@ -56,7 +57,7 @@ const cases = [{
         type: 'PreProcessorCommentRule',
         syntax: 'AdGuard',
     },
-    roundTripKnown: 'AG-63802',
+    roundTripKnown: KnownIssue.LibraryDefect,
 }, {
     id: 'cmt-condition-001',
     input: '!#if adguard',

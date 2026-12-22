@@ -13,6 +13,6 @@ test('path-header-scan has 10 identical counts through rule', () => {
     expectDeterministic(shape, ParserEntry.Rule);
 });
 
-test.fails('[AG-63802] path-header-scan through rule — remove known if this passes', () => {
+test.fails('[library-defect] path-header-scan through rule — remove known if this passes', () => {
     expectLinear(shape, ParserEntry.Rule);
 });

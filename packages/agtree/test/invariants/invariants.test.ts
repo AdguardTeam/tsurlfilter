@@ -17,6 +17,7 @@ import {
     parseSelectorComponent,
     parseStealthComponent,
 } from '../helpers/parse';
+import { KnownIssue } from '../known-issues';
 
 import { InvariantChecker, InvariantId } from './invariants';
 import { NODE_SIGNATURES } from './node-signatures';
@@ -86,7 +87,7 @@ describe('shared invariant checker', () => {
             invariant: InvariantId.Clone,
             family: 'self-test/NetworkRule',
             count: 2,
-            issue: 'AG-63802',
+            issue: KnownIssue.LibraryDefect,
         }];
         expect(ViolationCounts.compare(new Map([[key, 2]]), known)).toEqual([]);
         expect(ViolationCounts.compare(new Map([[key, 3]]), known)).toHaveLength(1);

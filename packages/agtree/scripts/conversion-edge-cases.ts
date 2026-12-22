@@ -3,6 +3,7 @@
  */
 
 import { type ConversionExpectation, ConversionTarget, type Facts } from '../test/cases/_schema';
+import { KnownIssue } from '../test/known-issues';
 
 import type { CaseOverride, EdgeCase } from './syntax-matrix-types';
 
@@ -32,7 +33,7 @@ function convert(
         facts,
         conversion: {
             target: ConversionTarget.AdGuard,
-            ...(pin ? {} : { known: 'AG-63802' }),
+            ...(pin ? {} : { known: KnownIssue.LibraryDefect }),
             ...behavior,
         },
     };
@@ -66,8 +67,8 @@ function cosmeticFacts(type: string, syntax: Facts['syntax'], domains = ['exampl
  * Additional expectations for the edge cases of this and other files.
  */
 export const CONVERSION_CASE_OVERRIDES: Readonly<Record<string, CaseOverride>> = {
-    'doc-conversion-001': { roundTripKnown: 'AG-63802' },
-    'doc-conversion-003': { roundTripKnown: 'AG-63802' },
+    'doc-conversion-001': { roundTripKnown: KnownIssue.LibraryDefect },
+    'doc-conversion-003': { roundTripKnown: KnownIssue.LibraryDefect },
     'doc-conversion-028': {
         roundTrip: 'whitespace',
         roundTripOutput: '||example.com^$redirect=noop.js ,3p',
@@ -77,7 +78,7 @@ export const CONVERSION_CASE_OVERRIDES: Readonly<Record<string, CaseOverride>> =
             target: ConversionTarget.AdGuard,
             output: ["[$path=/page]example.com#%#//scriptlet('ubo-aopr', 'a')"],
             isConverted: true,
-            known: 'AG-63802',
+            known: KnownIssue.LibraryDefect,
         },
     },
 };

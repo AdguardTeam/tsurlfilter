@@ -1,4 +1,4 @@
-import { type KnownIssue, KnownIssues } from '../known-issues';
+import { KnownIssue, KnownIssues } from '../known-issues';
 
 import type { InvariantId, Violation } from './invariants';
 import knownViolations from './known-violations.json';
@@ -88,7 +88,7 @@ export class ViolationCounts {
                     invariant: key.slice(0, separator) as InvariantId,
                     family: key.slice(separator + 1),
                     count,
-                    issue: 'AG-63802',
+                    issue: KnownIssue.LibraryDefect,
                 };
             })
             .sort((left, right) => left.invariant.localeCompare(right.invariant)

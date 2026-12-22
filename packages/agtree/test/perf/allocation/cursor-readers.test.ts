@@ -62,11 +62,11 @@ describe('cursor read-path allocation', () => {
         expect(cosmetic).toMatchObject({ stable: true });
     });
 
-    test.fails('[AG-63801] network cursor reads allocate no bytes — remove known if this passes', () => {
+    test.fails('[cursor-allocations] network cursor reads allocate no bytes — remove known if this passes', () => {
         expect(network.bytes).toBe(0);
     });
 
-    test.fails('[AG-63801] cosmetic cursor reads allocate no bytes — remove known if this passes', () => {
+    test.fails('[cursor-allocations] cosmetic cursor reads allocate no bytes — remove known if this passes', () => {
         expect(cosmetic.bytes).toBe(0);
     });
 

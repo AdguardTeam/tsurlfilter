@@ -1,3 +1,4 @@
+import { KnownIssue } from '../../known-issues';
 import { type Case, defineCases } from '../_schema';
 
 const cases = [{
@@ -160,15 +161,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '#@$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '#@$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             error: { code: 'DialectNotAccepted', at: '#@$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -186,15 +187,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         abp: {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+abp': {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -212,15 +213,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '^' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         abp: {
             error: { code: 'DialectNotAccepted', at: '^' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+abp': {
             error: { code: 'DialectNotAccepted', at: '^' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -238,15 +239,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '^' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         abp: {
             error: { code: 'DialectNotAccepted', at: '^' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+abp': {
             error: { code: 'DialectNotAccepted', at: '^' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -263,15 +264,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':style' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         abp: {
             error: { code: 'DialectNotAccepted', at: ':style' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+abp': {
             error: { code: 'DialectNotAccepted', at: ':style' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -285,7 +286,7 @@ const cases = [{
         exception: false,
         domains: ['example.com'],
     },
-    factsKnown: 'AG-63802',
+    factsKnown: KnownIssue.LibraryDefect,
 }] satisfies Case[];
 
 export default defineCases('cosmetic/adguard-modifiers', cases);

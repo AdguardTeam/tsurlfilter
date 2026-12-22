@@ -309,7 +309,7 @@
       "reason": "Concrete Adding headers to a request or response example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -491,7 +491,7 @@
       "reason": "Concrete Header matching example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -805,7 +805,7 @@
       "reason": "Concrete Header matching example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -837,7 +837,7 @@
       "reason": "Concrete Header matching example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -1277,7 +1277,7 @@
       "reason": "Concrete Header matching example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -1379,7 +1379,7 @@
       "reason": "Concrete Combining snippets on a single website example.",
       "review": "reviewed",
       "known": {
-        "roundTrip": "AG-63802"
+        "roundTrip": "library-defect"
       }
     },
     {
@@ -1628,7 +1628,7 @@
       "reason": "The race uses arbitrary snippet names. Only the trailing-semicolon generation defect is tracked.",
       "review": "reviewed",
       "known": {
-        "roundTrip": "AG-63802"
+        "roundTrip": "library-defect"
       }
     },
     {
@@ -1645,7 +1645,7 @@
       "reason": "The race uses arbitrary snippet names. Only the trailing-semicolon generation defect is tracked.",
       "review": "reviewed",
       "known": {
-        "roundTrip": "AG-63802"
+        "roundTrip": "library-defect"
       }
     },
     {
@@ -1752,7 +1752,7 @@
       "reason": "Concrete $app example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -1841,7 +1841,7 @@
       "reason": "Concrete CSS rules example.",
       "review": "reviewed",
       "known": {
-        "type": "AG-63802"
+        "type": "library-defect"
       }
     },
     {
@@ -1939,7 +1939,7 @@
       "reason": "Concrete $urltransform example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -2014,7 +2014,7 @@
       "reason": "Concrete $reason example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -2132,7 +2132,7 @@
       "reason": "A network domain anchor cannot form a cosmetic domain.",
       "review": "reviewed",
       "known": {
-        "parse": "AG-63802"
+        "parse": "library-defect"
       }
     },
     {
@@ -2178,7 +2178,7 @@
       "reason": "Concrete $reason example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -3334,7 +3334,7 @@
       "reason": "Concrete $strict-third-party example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -3421,7 +3421,7 @@
       "reason": "Concrete Supported with limitations example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -4337,7 +4337,7 @@
       "reason": "Concrete $extension example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -5310,8 +5310,8 @@
       "reason": "Concrete CSS rules example.",
       "review": "reviewed",
       "known": {
-        "type": "AG-63802",
-        "roundTrip": "AG-63802"
+        "type": "library-defect",
+        "roundTrip": "library-defect"
       }
     },
     {
@@ -5516,7 +5516,7 @@
       "reason": "Concrete $extension example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -5578,7 +5578,7 @@
       "reason": "Concrete $extension example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -5757,7 +5757,7 @@
       "reason": "Concrete $extension example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -6186,7 +6186,7 @@
       "reason": "Concrete $extension example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -6954,7 +6954,7 @@
       "reason": "Concrete $xmlprune example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -7029,7 +7029,7 @@
       "reason": "Concrete $app example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -7230,7 +7230,7 @@
       "reason": "Concrete $extension example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -7836,7 +7836,7 @@
       "reason": "Concrete $reason example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -8050,7 +8050,7 @@
       "reason": "Concrete $xmlprune example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -8081,7 +8081,7 @@
       "reason": "Concrete Supported with limitations example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -8340,7 +8340,7 @@
       "reason": "Concrete $xmlprune example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -8826,7 +8826,7 @@
       "reason": "Concrete $reason example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -8844,7 +8844,7 @@
       "reason": "Concrete $app example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -8862,7 +8862,7 @@
       "reason": "Concrete $app example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -9276,7 +9276,7 @@
       "reason": "Concrete CSS rules example.",
       "review": "reviewed",
       "known": {
-        "type": "AG-63802"
+        "type": "library-defect"
       }
     },
     {
@@ -9506,7 +9506,7 @@
       "reason": "Concrete $reason example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -9693,7 +9693,7 @@
       "reason": "Concrete $reason example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -9796,7 +9796,7 @@
       "reason": "Concrete $xmlprune example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -10398,7 +10398,7 @@
       "reason": "Concrete $permissions example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -10431,7 +10431,7 @@
       "reason": "Concrete $app example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -11044,7 +11044,7 @@
       "reason": "Concrete subject:matches-media(arg) example.",
       "review": "reviewed",
       "known": {
-        "roundTrip": "AG-63802"
+        "roundTrip": "library-defect"
       }
     },
     {
@@ -11312,7 +11312,7 @@
       "reason": "Concrete subject:matches-media(arg) example.",
       "review": "reviewed",
       "known": {
-        "roundTrip": "AG-63802"
+        "roundTrip": "library-defect"
       }
     },
     {
@@ -11497,7 +11497,7 @@
       "reason": "Concrete subject:matches-media(arg) example.",
       "review": "reviewed",
       "known": {
-        "roundTrip": "AG-63802"
+        "roundTrip": "library-defect"
       }
     },
     {
@@ -11679,7 +11679,7 @@
       "reason": "Concrete click2load.html example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -12514,7 +12514,7 @@
       "reason": "Concrete spoof-css.js [↪](https://github.com/gorhill/uBlock/blob/f3b720d532c7a42a6ad5167e3b6f860004b4c2b6/assets/resources/scriptlets.js#L2443) example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -12978,7 +12978,7 @@
       "reason": "Concrete disable-newtab-links.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/assets/resources/scriptlets.js#L869) example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -13356,7 +13356,7 @@
       "reason": "Concrete ~no-floc.js~ [↪](https://github.com/gorhill/uBlock/blob/bfdc81e9e400f7b78b2abc97576c3d7bf3a11a0b/assets/resources/scriptlets.js#L668) example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -13524,7 +13524,7 @@
       "reason": "Concrete spoof-css.js [↪](https://github.com/gorhill/uBlock/blob/f3b720d532c7a42a6ad5167e3b6f860004b4c2b6/assets/resources/scriptlets.js#L2443) example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -13841,7 +13841,7 @@
       "reason": "Concrete spoof-css.js [↪](https://github.com/gorhill/uBlock/blob/f3b720d532c7a42a6ad5167e3b6f860004b4c2b6/assets/resources/scriptlets.js#L2443) example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -14277,7 +14277,7 @@
       "reason": "Concrete ~no-floc.js~ [↪](https://github.com/gorhill/uBlock/blob/bfdc81e9e400f7b78b2abc97576c3d7bf3a11a0b/assets/resources/scriptlets.js#L668) example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -14696,7 +14696,7 @@
       "reason": "Concrete spoof-css.js [↪](https://github.com/gorhill/uBlock/blob/f3b720d532c7a42a6ad5167e3b6f860004b4c2b6/assets/resources/scriptlets.js#L2443) example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -23018,7 +23018,7 @@
       "reason": "Concrete redirect example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -23284,7 +23284,7 @@
       "reason": "Concrete permissions example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -23402,7 +23402,7 @@
       "reason": "Concrete urlskip example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -23524,7 +23524,7 @@
       "reason": "Concrete permissions example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -23643,7 +23643,7 @@
       "reason": "Concrete ipaddress example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -23748,7 +23748,7 @@
       "reason": "Concrete urlskip example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -24192,7 +24192,7 @@
       "reason": "Concrete urlskip example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -24239,7 +24239,7 @@
       "reason": "Concrete removeparam example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {
@@ -24312,7 +24312,7 @@
       "reason": "Concrete urlskip example.",
       "review": "reviewed",
       "known": {
-        "validator": "AG-63802"
+        "validator": "library-defect"
       }
     },
     {

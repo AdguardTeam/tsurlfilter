@@ -1,3 +1,5 @@
+import { KnownIssue } from '../test/known-issues';
+
 import { DOCUMENTATION_DEFECTS } from './doc-example-known-defects';
 import {
     type ExampleExpectation,
@@ -301,5 +303,5 @@ export const DOC_ERROR_EXPECTATIONS: Readonly<Record<string, ExampleExpectation>
  */
 export function knownChecksFor(source: string, text: string): KnownChecks | undefined {
     const checks = DOCUMENTATION_DEFECTS[`${source}:${text}`] ?? DOCUMENTATION_DEFECTS[text];
-    return checks && Object.fromEntries(checks.map((check) => [check, 'AG-63802']));
+    return checks && Object.fromEntries(checks.map((check) => [check, KnownIssue.LibraryDefect]));
 }

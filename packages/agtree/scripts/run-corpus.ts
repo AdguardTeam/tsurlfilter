@@ -4,6 +4,7 @@ import { ALL_CORPUS_OPTIONS } from '../test/corpus/options';
 import type { ExpectedError } from '../test/corpus/rejection-expectations';
 import { runCorpus } from '../test/corpus/run-corpus';
 import type { KnownViolation } from '../test/invariants/violation-counts';
+import { KnownIssue } from '../test/known-issues';
 
 /**
  * Parsed command-line settings.
@@ -86,7 +87,7 @@ const args = parseArguments(process.argv.slice(2));
 if (args.full) {
     console.log(JSON.stringify({
         status: 'infra-unavailable',
-        owner: 'AG-63808',
+        owner: KnownIssue.ComparisonTools,
         cache: '$XDG_CACHE_HOME/agtree-differential/<lock-sha>/',
         fallback: 'node_modules/.cache/agtree-differential/',
         detail: 'Pinned corpus acquisition is not integrated. No network request was made.',
