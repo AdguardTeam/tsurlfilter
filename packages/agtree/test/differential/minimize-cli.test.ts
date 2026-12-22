@@ -227,6 +227,23 @@ describe('diff:minimize command', () => {
         expect(JSON.parse(output)).toMatchObject({ input: '--xab-z', minimizedInput: 'abz' });
     });
 
+    it('accepts an option separator before the arguments', () => {
+        let output = '';
+
+        expect(MinimizeCli.main(['--', 'agtree-v5', '--xab-z'], {
+            evaluate: (reference, input) => (reference === 'agtree-v5' ? evaluate(reference, input) : null),
+            registry: registry(),
+            write: (text) => {
+                output = text;
+            },
+        })).toBe(0);
+        expect(JSON.parse(output)).toMatchObject({
+            reference: 'agtree-v5',
+            input: '--xab-z',
+            minimizedInput: 'abz',
+        });
+    });
+
     it.each([
         [[]],
         [['']],

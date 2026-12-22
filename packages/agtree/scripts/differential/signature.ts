@@ -2,6 +2,8 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { AdapterAspect } from './adapter';
 import {
+    type CanonicalDomain,
+    type CanonicalDomainList,
     CanonicalField,
     type CanonicalModifier,
     type CanonicalRecord,
@@ -17,6 +19,16 @@ enum SignatureValueTag {
     NotExposed = 'NE',
     Value = 'value',
 }
+
+/**
+ * Items at one position of two aligned lists. An item that only one list has leaves the other side undefined.
+ */
+type AlignedPair<T> = [left: T | undefined, right: T | undefined];
+
+/**
+ * Largest table that the longest common subsequence algorithms fill.
+ */
+const MAX_LCS_CELLS = 4e6;
 
 /**
  * Direction-aware cluster signatures.
@@ -85,6 +97,29 @@ export class DifferenceSignature {
                 }
                 return DifferenceSignature.value(field, a, b);
             }
+            case CanonicalField.NetTypes: {
+                const a = left[CanonicalField.NetTypes];
+                const b = right[CanonicalField.NetTypes];
+                if (Array.isArray(a) && Array.isArray(b)) {
+                    return DifferenceSignature.modifiers(
+                        a.map((name) => [name, false, null]),
+                        b.map((name) => [name, false, null]),
+                    );
+                }
+                return DifferenceSignature.value(field, a, b);
+            }
+            case CanonicalField.CosDomains:
+                return DifferenceSignature.value(
+                    field,
+                    DifferenceSignature.domainLabels(left[CanonicalField.CosDomains]),
+                    DifferenceSignature.domainLabels(right[CanonicalField.CosDomains]),
+                );
+            case CanonicalField.NetDomainLists:
+                return DifferenceSignature.value(
+                    field,
+                    DifferenceSignature.domainListLabels(left[CanonicalField.NetDomainLists]),
+                    DifferenceSignature.domainListLabels(right[CanonicalField.NetDomainLists]),
+                );
             default:
                 return DifferenceSignature.value(field, left[field], right[field]);
         }
@@ -140,7 +175,7 @@ export class DifferenceSignature {
         }
         const xs = x.slice(prefix, x.length - suffix);
         const ys = y.slice(prefix, y.length - suffix);
-        if (xs.length * ys.length > 4e6 || xs.length === 0 || ys.length === 0) {
+        if (xs.length * ys.length > MAX_LCS_CELLS || xs.length === 0 || ys.length === 0) {
             return `-${DifferenceSignature.shape(xs)}+${DifferenceSignature.shape(ys)}`;
         }
         const n = xs.length;
@@ -237,27 +272,102 @@ export class DifferenceSignature {
     }
 
     /**
-     * Creates signatures for ordered modifier names, negation, values, and counts.
+     * Creates a signature that covers every differing modifier.
+     *
+     * The lists are aligned by modifier name, so an additional modifier does not shift the comparison of the
+     * modifiers after it.
      *
      * @param left Reference modifiers.
      * @param right Candidate modifiers.
      *
-     * @returns Modifier signature.
+     * @returns Differences in modifier order.
      */
-    private static modifiers(left: CanonicalModifier[], right: CanonicalModifier[]): string {
-        for (let index = 0; index < Math.min(left.length, right.length); index += 1) {
-            if (left[index][0] !== right[index][0]) {
-                return `name ${left[index][0]}->${right[index][0]}`;
+    private static modifiers(left: readonly CanonicalModifier[], right: readonly CanonicalModifier[]): string {
+        return DifferenceSignature.align(left, right, ([name]) => name)
+            .flatMap(([a, b]) => DifferenceSignature.modifierPair(a, b))
+            .join(', ');
+    }
+
+    /**
+     * Describes every difference of one aligned modifier pair.
+     *
+     * @param left Reference modifier, when present.
+     * @param right Candidate modifier, when present.
+     *
+     * @returns Name, negation, and value differences.
+     */
+    private static modifierPair(left?: CanonicalModifier, right?: CanonicalModifier): string[] {
+        if (!left || !right) {
+            const only = left ?? right;
+            if (!only) {
+                return [];
             }
-            if (left[index][1] !== right[index][1]) {
-                return `negation ${DifferenceSignature.modifierLabel(left[index])}`
-                    + `->${DifferenceSignature.modifierLabel(right[index])}`;
+            const value = only[2] === null ? '' : `=${DifferenceSignature.shape(only[2])}`;
+            return [`${left ? 'reference' : 'candidate'}-only ${DifferenceSignature.modifierLabel(only)}${value}`];
+        }
+        const parts: string[] = [];
+        if (left[0] !== right[0] || left[1] !== right[1]) {
+            parts.push(`${left[0] === right[0] ? 'negation' : 'name'} ${DifferenceSignature.modifierLabel(left)}`
+                + `->${DifferenceSignature.modifierLabel(right)}`);
+        }
+        if (left[2] !== right[2]) {
+            parts.push(`value ${left[0]} ${DifferenceSignature.diff(left[2], right[2])}`);
+        }
+        return parts;
+    }
+
+    /**
+     * Aligns two lists on their longest common subsequence of keys.
+     *
+     * Items between two common keys are paired in order. Very long lists are paired by position only.
+     *
+     * @param left Reference items.
+     * @param right Candidate items.
+     * @param key Gets the alignment key of an item.
+     *
+     * @returns Aligned pairs in list order.
+     */
+    private static align<T>(left: readonly T[], right: readonly T[], key: (item: T) => string): AlignedPair<T>[] {
+        const leftKeys = left.map(key);
+        const rightKeys = right.map(key);
+        const pairs: AlignedPair<T>[] = [];
+        let p = 0;
+        let q = 0;
+        const pairUntil = (leftEnd: number, rightEnd: number): void => {
+            while (p < leftEnd || q < rightEnd) {
+                pairs.push([p < leftEnd ? left[p] : undefined, q < rightEnd ? right[q] : undefined]);
+                p = Math.min(p + 1, leftEnd);
+                q = Math.min(q + 1, rightEnd);
             }
-            if (left[index][2] !== right[index][2]) {
-                return `value ${left[index][0]} ${DifferenceSignature.diff(left[index][2], right[index][2])}`;
+        };
+        if (left.length * right.length > MAX_LCS_CELLS) {
+            pairUntil(left.length, right.length);
+            return pairs;
+        }
+        const lengths = Array.from({ length: left.length + 1 }, () => new Uint32Array(right.length + 1));
+        for (let i = left.length - 1; i >= 0; i -= 1) {
+            for (let j = right.length - 1; j >= 0; j -= 1) {
+                lengths[i][j] = leftKeys[i] === rightKeys[j]
+                    ? lengths[i + 1][j + 1] + 1
+                    : Math.max(lengths[i + 1][j], lengths[i][j + 1]);
             }
         }
-        return `count ${left.length > right.length ? 'reference-more' : 'candidate-more'}`;
+        let i = 0;
+        let j = 0;
+        while (i < left.length && j < right.length) {
+            if (leftKeys[i] === rightKeys[j]) {
+                pairUntil(i, j);
+                i += 1;
+                j += 1;
+                pairUntil(i, j);
+            } else if (lengths[i + 1][j] >= lengths[i][j + 1]) {
+                i += 1;
+            } else {
+                j += 1;
+            }
+        }
+        pairUntil(left.length, right.length);
+        return pairs;
     }
 
     /**
@@ -270,6 +380,36 @@ export class DifferenceSignature {
     private static modifierLabel(modifier: CanonicalModifier): string {
         const [name, negated] = modifier;
         return `${negated ? '~' : ''}${name}`;
+    }
+
+    /**
+     * Formats domains with their negation marker, which the shape of a plain boolean would lose.
+     *
+     * @param domains Canonical domains or a sentinel.
+     *
+     * @returns Domain labels, or the unchanged sentinel.
+     */
+    private static domainLabels(domains: CanonicalDomain[] | CanonicalSentinel): string[] | CanonicalSentinel {
+        return Array.isArray(domains)
+            ? domains.map(([raw, negated]) => `${negated ? '~' : ''}${raw}`)
+            : domains;
+    }
+
+    /**
+     * Formats domain lists with the negation marker of each domain.
+     *
+     * @param lists Canonical domain lists or a sentinel.
+     *
+     * @returns One label for each list, or the unchanged sentinel.
+     */
+    private static domainListLabels(lists: CanonicalDomainList[] | CanonicalSentinel): string[] | CanonicalSentinel {
+        return Array.isArray(lists)
+            ? lists.map(([name, items]) => (
+                typeof items === 'string'
+                    ? `${name}: ${items}`
+                    : `${name}=${items.map(([raw, negated]) => `${negated ? '~' : ''}${raw}`).join('|')}`
+            ))
+            : lists;
     }
 
     /**
@@ -295,16 +435,17 @@ export class DifferenceSignature {
             return `${DifferenceSignature.serialize(left)}->${DifferenceSignature.serialize(right)}`;
         }
         if (Array.isArray(left) && Array.isArray(right)) {
-            if (left.length !== right.length) {
-                return `length ${left.length}->${right.length}`;
-            }
-            const hunks = new Set<string>();
-            left.forEach((value, index) => {
-                if (!isDeepStrictEqual(value, right[index])) {
-                    hunks.add(DifferenceSignature.diff(value, right[index]));
-                }
-            });
-            return [...hunks].sort().join(' ').slice(0, 80);
+            const sameLength = left.length === right.length;
+            const pairs: AlignedPair<unknown>[] = sameLength
+                ? left.map((value, index) => [value, right[index]])
+                : DifferenceSignature.align<unknown>(left, right, DifferenceSignature.serialize);
+            const hunks = new Set(pairs
+                .filter(([a, b]) => !isDeepStrictEqual(a, b))
+                .map(([a, b]) => DifferenceSignature.diff(a === undefined ? '' : a, b === undefined ? '' : b)));
+            return [
+                ...(sameLength ? [] : [`length ${left.length}->${right.length}`]),
+                ...[...hunks].sort(),
+            ].join(' ');
         }
         return DifferenceSignature.diff(left, right);
     }

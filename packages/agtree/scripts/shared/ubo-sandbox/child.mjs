@@ -3,13 +3,19 @@
 import { readFileSync } from 'node:fs';
 
 import { UboCanon, UboCanonSentinel } from './canon.mjs';
-import { UboProvider, UboRecordKind, UboSuite } from './provider.mjs';
+import {
+    UboChildMode,
+    UboProvider,
+    UboRecordKind,
+    UboSuite,
+} from './provider.mjs';
 import { UBO_ENVIRONMENT, UboStaging } from './staging.mjs';
 
-const mode = process.argv[2];
+const mode = /** @type {import('./provider.d.mts').UboChildMode} */ (process.argv[2]);
 const suite = /** @type {import('./provider.d.mts').UboSuite} */ (process.argv[4]);
 
-if (!['run', 'evaluate'].includes(mode) || (mode === 'run' && !Object.values(UboSuite).includes(suite))) {
+if (!Object.values(UboChildMode).includes(mode)
+    || (mode === UboChildMode.Run && !Object.values(UboSuite).includes(suite))) {
     throw new Error('Use: child.mjs <run|evaluate> <staging-directory> [small|full]');
 }
 
@@ -239,7 +245,7 @@ const parseLine = (text) => {
     }
 };
 
-if (mode === 'evaluate') {
+if (mode === UboChildMode.Evaluate) {
     process.stdout.write(`${JSON.stringify({ kind: UboRecordKind.Ready })}\n`);
     const readline = await import('node:readline');
     const reader = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });

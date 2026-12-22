@@ -21,14 +21,26 @@ enum CaseSchemaFunction {
 }
 
 /**
- * Vitest functions that declare a test or a suite.
+ * Vitest functions that declare a test or a suite, and the skipped suite aliases of other test runners.
  */
 enum VitestApi {
     Describe = 'describe',
     It = 'it',
     Suite = 'suite',
     Test = 'test',
+    XDescribe = 'xdescribe',
+    XSuite = 'xsuite',
 }
+
+/**
+ * Names that declare a suite, also when the name has no Vitest import.
+ */
+const SUITE_NAMES: readonly string[] = [
+    VitestApi.Describe,
+    VitestApi.Suite,
+    VitestApi.XDescribe,
+    VitestApi.XSuite,
+];
 
 /**
  * Vitest declaration modifiers and options that change whether a test runs.
@@ -58,7 +70,16 @@ const CONDITIONAL_OPTIONS: readonly string[] = [...SKIP_OPTIONS, VitestModifier.
 /**
  * Array methods that call their callback once for every element.
  */
-const ARRAY_ITERATORS: readonly string[] = ['flatMap', 'forEach', 'map'];
+enum ArrayIterator {
+    FlatMap = 'flatMap',
+    ForEach = 'forEach',
+    Map = 'map',
+}
+
+/**
+ * Names of the array iterators.
+ */
+const ARRAY_ITERATORS: readonly string[] = Object.values(ArrayIterator);
 
 /**
  * Runtime kind of a parsed Vitest declaration.
@@ -932,7 +953,7 @@ export class KnownDifferenceRegistryAssertions {
                 continue;
             }
             const chain = KnownDifferenceRegistryAssertions.testCallChain(parent.expression);
-            if (chain && [VitestApi.Describe, VitestApi.Suite, 'xdescribe', 'xsuite'].includes(chain.root.text)) {
+            if (chain && SUITE_NAMES.includes(chain.root.text)) {
                 return true;
             }
         }
