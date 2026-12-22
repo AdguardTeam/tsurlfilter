@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-// eslint-disable-next-line import/extensions
-import { diffExamples, similarity } from '../../../scripts/doc-examples-lib.mjs';
+import { diffExamples, similarity } from '../../../scripts/doc-examples-lib';
 
 const example = (text: string, anchor = 'rules') => ({
     id: `KB:${text.length}`,

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import '../../setup/custom-matchers';
 import { parseAst } from '../../helpers/parse';
 
-describe('Stage A matchers', () => {
+describe('compliance matchers', () => {
     it('matches facts as a subset', () => {
         expect(parseAst('||example.com^$script')).toHaveFacts({
             kind: 'Network',

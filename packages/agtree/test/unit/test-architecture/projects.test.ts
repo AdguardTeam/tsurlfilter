@@ -144,7 +144,7 @@ describe('Vitest projects and test commands', () => {
         expect(scripts['test:package']).toContain('scripts/ci/check-package.mjs');
         expect(scripts['test:prod']).toContain('pnpm test:package');
         expect(scripts.coverage).toBeUndefined();
-        expect(scripts['docs:drift']).toBe('node scripts/check-doc-examples-drift.mjs');
+        expect(scripts['docs:drift']).toBe('tsx scripts/check-doc-examples-drift.ts');
         expect(scripts['test:corpus']).toBe('tsx scripts/run-corpus.ts');
         expect(scripts['test:fuzz']).toBe('tsx scripts/run-fuzz.ts');
         expect(scripts['test:grammar']).toBe('tsx scripts/run-grammar.ts');

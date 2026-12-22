@@ -31,7 +31,7 @@ and work offline.
 `cases/network/`, `cases/cosmetic/`, `cases/comment/`, and `cases/errors/`
 contain seed cases. `cases/upstream/matrix.cases.ts` contains generated
 name-level cases. `cases/upstream/docs.cases.ts` contains generated
-edge cases. Run `node scripts/build-syntax-matrix.mjs` to update both files.
+edge cases. Run `pnpm tsx scripts/build-syntax-matrix.ts` to update both files.
 The `corelibs-derived.cases.ts` group must never contain CoreLibs material.
 Each future case in that file needs a confidentiality review.
 
@@ -47,7 +47,7 @@ Use `defineCases` and `satisfies Case`. `defineCaseCatalog` checks all groups.
 const cases = [{
     id: 'cos-scriptlet-ubo-001',
     input: 'example.com##+js(set-constant, a, 1)',
-    spec: ['ubo:scriptlet-injection'],
+    spec: ['SCRG-06'],
     facts: {
         kind: 'Cosmetic',
         type: 'ScriptletInjectionRule',
@@ -90,12 +90,14 @@ Fields have these rules:
 - `known` contains the Jira key of the fixing issue. It marks every layer.
   `factsKnown` marks AST, cursor, list, and dialect layers. `roundTripKnown`
   marks only generation. A passing known test fails and prints
-  `remove \`known\`` in its title.
+  ``remove `known` `` in its title.
 - `options` uses the planned test vocabulary. Helpers map it to current APIs.
 - `refs` contains related Jira keys. `origin` records regression provenance.
 - `validation` contains rule, modifier, scriptlet, or redirect expectations.
-  Rule expectations support `ok`, `warning`, and `error` verdicts. An optional
-  `message` checks a diagnostic substring.
+  Rule expectations support `ok`, `warning`, and `error` verdicts. `ok` also
+  means that there are no warnings. An optional `message` checks a diagnostic
+  substring. Rule expectations are rejected for rule types without a semantic
+  check. Only network and scriptlet rules have one.
 - `conversion` contains an AdGuard output array or an expected error. The
   optional `isConverted` field checks the conversion flag. Every returned rule
   is parsed again as AdGuard syntax.
@@ -600,18 +602,45 @@ compile loop, and fresh one-shot parsing from a scanner callback.
 `compliance/sources.json` stores pinned revisions, text hashes, and headings.
 `compliance/syntax-matrix.json` links each documented construct to real case
 ids. Its `supported-defective` rows have known cases and individual release
-notes. The matrix has no `supported-missing-test` rows.
+notes. A `supported-missing-test` row has no case for the documented behavior,
+and its `missingCoverage` field names what is missing.
 
 The following commands fetch the pinned sources and regenerate their outputs:
 
 ```bash
-node scripts/extract-doc-examples.mjs
-node scripts/build-syntax-matrix.mjs
+pnpm tsx scripts/extract-doc-examples.ts
+pnpm tsx scripts/build-syntax-matrix.ts
 ```
 
 Do not edit generated files directly. Run extraction twice and compare the
 outputs before committing. The builder also regenerates `upstream/docs` and
-`upstream/matrix` cases from the reviewed manifests in `scripts/`.
+`upstream/matrix` cases from the reviewed manifests in `scripts/`. It fails when
+two cases with the same input expect different things.
+
+### Example review
+
+`scripts/doc-example-reviewed-roles.json` lists the reviewed examples by source
+and id, with their role. An example that is new, or whose role changed, is
+`unreviewed`, and `compliance/doc-examples.test.ts` fails until it is added to
+the list. The extraction command prints the ids to review. The initial list
+accepts the examples of the first import together. It is not a record of a
+separate review of each one.
+
+`scripts/doc-example-known-defects.ts` names the checks that fail for an example:
+`parse`, `type`, `roundTrip`, or `validator`. Only these checks are known
+failures. Every other check of the example must pass.
+
+### Pinned sources
+
+Documents from Git are pinned to a commit. The two Adblock Plus pages `ABP` and
+`ABPS` are pinned to a Wayback Machine copy with the same normalized text. The
+archive often refuses requests from scripts. The command then reads the live
+page, and the stored hash still has to match. If the live page has changed, save
+the archived page as `<id>.html` and pass its directory with `--source-dir`.
+
+No archived copy matches the pinned text of `ABPO`, so its pin is the live page
+and the stored hash. If that page changes, the pinned commands fail for `ABPO`
+until its text is reviewed and the hash is updated.
 
 Pinned commands load `compliance/sources.json` before reading source content.
 They reject revision mismatches and normalized text hash mismatches. HTML is
@@ -644,7 +673,8 @@ pnpm docs:drift -- --source KB
 pnpm docs:drift -- --pinned --source-dir <directory>
 ```
 
-A source directory contains one `<id>.md` file per selected source. Local files
+A source directory contains one `<id>.md` file per selected source, or a saved
+`<id>.html` page for `ABP`, `ABPS`, and `ABPO`. Local files
 make the command offline. Ordinary tests never fetch documents.
 
 ## Triage

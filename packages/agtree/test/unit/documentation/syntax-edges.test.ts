@@ -32,7 +32,7 @@ function uboParameters(fragment: string): (Parameter | null)[] {
     return ast.body.children[0].children;
 }
 
-describe('Stage B special syntax edges', () => {
+describe('special syntax edges', () => {
     it('keeps single-quoted empty uBO arguments', () => {
         expect(uboParameters("+js(set, a, '')")[2]).toMatchObject({ value: '', quoteType: 'single' });
     });

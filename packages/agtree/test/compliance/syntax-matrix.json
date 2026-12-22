@@ -4218,7 +4218,7 @@
       "revision": "fetched 2026-12-15 (sha256:85c623c52fda240080fe94c226e77ab86b64136d34166eeb411c17944fdd6a05)",
       "dialect": "abp",
       "licence": "No documentation licence granted; owner-approved short rule excerpts only.",
-      "pinnedRawUrl": "https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters",
+      "pinnedRawUrl": "https://web.archive.org/web/20261208105958id_/https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters",
       "latestRawUrl": "https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters",
       "normalizedTextSha256": "85c623c52fda240080fe94c226e77ab86b64136d34166eeb411c17944fdd6a05",
       "headings": [
@@ -4410,7 +4410,7 @@
       "revision": "fetched 2026-12-15 (sha256:46ce560b5b08e7bfa728fada3ea5c9270fc4452f01021de4038d60ed7a403004)",
       "dialect": "abp",
       "licence": "No documentation licence granted; owner-approved short rule excerpts only.",
-      "pinnedRawUrl": "https://help.adblockplus.org/adblock-plus-help-center/snippet-filters-tutorial",
+      "pinnedRawUrl": "https://web.archive.org/web/20261207134357id_/https://help.adblockplus.org/adblock-plus-help-center/snippet-filters-tutorial",
       "latestRawUrl": "https://help.adblockplus.org/adblock-plus-help-center/snippet-filters-tutorial",
       "normalizedTextSha256": "46ce560b5b08e7bfa728fada3ea5c9270fc4452f01021de4038d60ed7a403004",
       "headings": [
@@ -4816,7 +4816,7 @@
   ],
   "dispositionDefinitions": {
     "supported-and-tested": "AGTree matches the documented behavior and at least one real case covers the row.",
-    "supported-missing-test": "Reserved for development. The committed matrix contains no such rows.",
+    "supported-missing-test": "No case checks the documented behavior yet. `missingCoverage` names what is missing.",
     "supported-defective": "A known case and a release-note entry record a documented AGTree defect.",
     "intentionally-unsupported": "AGTree deliberately does not replicate the documented behavior for a written reason.",
     "outside-agtree-responsibility": "Another named component owns the runtime or policy behavior.",
@@ -13911,11 +13911,11 @@
         "validation": "Pseudo-class runtime semantics are outside AGTree.",
         "nodeType": null
       },
-      "missingCoverage": null,
+      "missingCoverage": "No check reports the removed name, because AGTree has no validator for element hiding rules.",
       "intentionalLimitation": "AGTree does not evaluate pseudo-class semantics.",
       "dialectDifferences": null,
       "gap": "AG-63802",
-      "disposition": "supported-defective",
+      "disposition": "supported-missing-test",
       "notes": null,
       "sources": [
         {
@@ -13933,8 +13933,7 @@
       },
       "tests": [
         "doc-matrix-142"
-      ],
-      "releaseNote": "pseudo-class `if-not` does not yet match the pinned documentation. AG-63802 tracks the correction."
+      ]
     },
     {
       "id": "PSEUDO-adg-remove",
@@ -14280,7 +14279,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "pseudo-class `matches-media` does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "PCF",
@@ -14304,7 +14302,8 @@
         "PCF:11afdd909f",
         "PCF:8b9d16becd",
         "PCF:f95e754b71"
-      ]
+      ],
+      "releaseNote": "pseudo-class `matches-media` does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "PSEUDO-ubo-matches-path",
@@ -26872,7 +26871,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "redirect `click2load.html` does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "RED",
@@ -26892,7 +26890,8 @@
       "tests": [
         "doc-matrix-428",
         "RED:38cf9ce82a"
-      ]
+      ],
+      "releaseNote": "redirect `click2load.html` does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "REDIRECT-abp-blank-text",
@@ -27526,7 +27525,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "scriptlet `race` does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "ABPS",
@@ -27548,7 +27546,8 @@
         "doc-matrix-443",
         "ABPS:cee26bb388",
         "ABPS:d02fb88b41"
-      ]
+      ],
+      "releaseNote": "scriptlet `race` does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "SNIPPET-abp-abort-current-inline-script",
@@ -30887,7 +30886,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "`||` domain anchor does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "KB",
@@ -30923,7 +30921,8 @@
         "KB:0a5d2135e1",
         "doc-network-025",
         "doc-network-026"
-      ]
+      ],
+      "releaseNote": "`||` domain anchor does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "NET-02",
@@ -30950,7 +30949,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "`|` start / end anchor does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "KB",
@@ -30986,7 +30984,8 @@
         "doc-matrix-522",
         "KB:0a5d2135e1",
         "doc-network-018"
-      ]
+      ],
+      "releaseNote": "`|` start / end anchor does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "NET-03",
@@ -31013,7 +31012,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "`^` separator placeholder does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "KB",
@@ -31048,7 +31046,8 @@
       "tests": [
         "doc-matrix-523",
         "KB:0a5d2135e1"
-      ]
+      ],
+      "releaseNote": "`^` separator placeholder does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "NET-04",
@@ -31075,7 +31074,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "`*` wildcard; `*` alone = all URLs does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "KB",
@@ -31117,7 +31115,8 @@
       "tests": [
         "doc-matrix-524",
         "KB:0a5d2135e1"
-      ]
+      ],
+      "releaseNote": "`*` wildcard; `*` alone = all URLs does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "NET-05",
@@ -31244,7 +31243,8 @@
       },
       "tests": [
         "doc-matrix-526",
-        "doc-network-009"
+        "doc-network-009",
+        "doc-network-041"
       ]
     },
     {
@@ -31392,7 +31392,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "empty pattern with modifiers (`$…` only) does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "KB",
@@ -31440,7 +31439,8 @@
         "doc-network-007",
         "doc-network-008",
         "doc-network-040"
-      ]
+      ],
+      "releaseNote": "empty pattern with modifiers (`$…` only) does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "NET-10",
@@ -31670,7 +31670,7 @@
       "dialectDifferences": null,
       "gap": "AG-63802",
       "disposition": "supported-defective",
-      "notes": "Pinned by the Stage B edge-case decision.",
+      "notes": "Pinned by a reviewed edge case.",
       "sources": [],
       "examples": {
         "input": [],
@@ -31753,7 +31753,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "IPv6 literal patterns (`[::1]`, `[2001:db8::1]:443^`) does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "KB",
@@ -31803,7 +31802,8 @@
         "doc-validation-079",
         "doc-validation-080",
         "doc-validation-081"
-      ]
+      ],
+      "releaseNote": "IPv6 literal patterns (`[::1]`, `[2001:db8::1]:443^`) does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "MODG-01",
@@ -31953,7 +31953,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "escaped comma `\\,` and escaped `$` inside values does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "KB",
@@ -32035,7 +32034,8 @@
         "doc-matrix-537",
         "KB:056c5bfac1",
         "doc-validation-017"
-      ]
+      ],
+      "releaseNote": "escaped comma `\\,` and escaped `$` inside values does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "MODG-04",
@@ -32177,7 +32177,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "pipe-separated value lists (`a|~b`) does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "KB",
@@ -32251,7 +32250,8 @@
         "doc-validation-021",
         "doc-validation-027",
         "doc-validation-086"
-      ]
+      ],
+      "releaseNote": "pipe-separated value lists (`a|~b`) does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "MODG-06",
@@ -32268,7 +32268,7 @@
         "tokenizer": null,
         "structure": null,
         "ast": "raw value with quotes",
-        "validation": "extension: \"Value is not allowed\" (SYN-04); reason: unknown modifier",
+        "validation": "extension: \"Value is not allowed\"; reason: unknown modifier",
         "nodeType": "NetworkRule"
       },
       "missingCoverage": null,
@@ -32743,7 +32743,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "CSS injection `#$#` / `#@$#` / `#$?#` / `#@$?#` does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "KB",
@@ -32778,7 +32777,8 @@
         "doc-cosmetic-003",
         "doc-cosmetic-004",
         "doc-cosmetic-005"
-      ]
+      ],
+      "releaseNote": "CSS injection `#$#` / `#@$#` / `#$?#` / `#@$?#` does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "COS-04",
@@ -32803,7 +32803,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "CSS injection with `@media` does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "KB",
@@ -32833,7 +32832,8 @@
         "KB:03144f35e7",
         "KB:6227225e57",
         "KB:cdb62e5e72"
-      ]
+      ],
+      "releaseNote": "CSS injection with `@media` does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "COS-05",
@@ -33373,7 +33373,7 @@
       "dialectDifferences": null,
       "gap": "AG-63802",
       "disposition": "supported-defective",
-      "notes": "The Stage B edge-case table pins a generic cosmetic rule.",
+      "notes": "A reviewed edge case pins a generic cosmetic rule.",
       "sources": [],
       "examples": {
         "input": [
@@ -33408,8 +33408,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": null,
-      "disposition": "supported-and-tested",
+      "gap": "AG-63802",
+      "disposition": "supported-defective",
       "notes": null,
       "sources": [
         {
@@ -33422,14 +33422,17 @@
       ],
       "examples": {
         "input": [],
-        "mustReject": [],
+        "mustReject": [
+          "example.org##.a["
+        ],
         "fixtureIds": [
           "ABP:6db9c45a52"
         ]
       },
       "tests": [
         "doc-matrix-557"
-      ]
+      ],
+      "releaseNote": "ABP: selector must be valid CSS (invalid selector rejected) does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "COS-15",
@@ -34171,7 +34174,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-569"
+        "doc-matrix-569",
+        "doc-cosmetic-063"
       ]
     },
     {
@@ -34191,11 +34195,11 @@
         "validation": "the validator rejects this except on supported browser-extension products",
         "nodeType": "HtmlFilteringRule"
       },
-      "missingCoverage": null,
+      "missingCoverage": "No check reports a special attribute or `:contains()` left of `>`, because AGTree has no validator for HTML filtering rules.",
       "intentionalLimitation": null,
       "dialectDifferences": null,
       "gap": "AG-63802",
-      "disposition": "supported-defective",
+      "disposition": "supported-missing-test",
       "notes": "This is a semantic check, not a parser ambiguity.",
       "sources": [
         {
@@ -34223,8 +34227,7 @@
       "tests": [
         "doc-matrix-570",
         "doc-validation-085"
-      ],
-      "releaseNote": "special attribute / `:contains()` must not be left of `>` does not yet match the pinned documentation. AG-63802 tracks the correction."
+      ]
     },
     {
       "id": "HTML-06",
@@ -34447,7 +34450,7 @@
       "dialectDifferences": null,
       "gap": "AG-63802",
       "disposition": "supported-defective",
-      "notes": "The Stage B edge-case table pins the valid and invalid forms.",
+      "notes": "Reviewed edge cases pin the valid and invalid forms.",
       "sources": [
         {
           "doc": "KB",
@@ -34933,7 +34936,6 @@
       "gap": "AG-63802",
       "disposition": "supported-defective",
       "notes": null,
-      "releaseNote": "uBO argument grammar: unquoted, `\\,`, quoted args, empty args, regex args does not yet match the pinned documentation. AG-63802 tracks the correction.",
       "sources": [
         {
           "doc": "UBO",
@@ -34976,7 +34978,8 @@
         "doc-cosmetic-030",
         "doc-cosmetic-031",
         "doc-conversion-013"
-      ]
+      ],
+      "releaseNote": "uBO argument grammar: unquoted, `\\,`, quoted args, empty args, regex args does not yet match the pinned documentation. AG-63802 tracks the correction."
     },
     {
       "id": "SCRG-09",
@@ -35327,7 +35330,7 @@
       "dialectDifferences": null,
       "gap": null,
       "disposition": "supported-and-tested",
-      "notes": "new in the ABP page; probe result decides the disposition",
+      "notes": "new in the ABP page",
       "sources": [
         {
           "doc": "ABP",
@@ -35838,7 +35841,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-597"
+        "doc-matrix-597",
+        "doc-comment-023"
       ]
     },
     {
@@ -36000,7 +36004,8 @@
         "doc-matrix-599",
         "doc-comment-012",
         "doc-comment-013",
-        "doc-comment-014"
+        "doc-comment-014",
+        "doc-comment-024"
       ]
     },
     {
@@ -36146,7 +36151,9 @@
         ]
       },
       "tests": [
-        "doc-matrix-601"
+        "doc-matrix-601",
+        "doc-comment-025",
+        "doc-comment-026"
       ]
     },
     {
@@ -36868,7 +36875,7 @@
         "tokenizer": null,
         "structure": null,
         "ast": null,
-        "validation": "per-product compatibility tables (see out/kb-compat-check.txt)",
+        "validation": "per-product compatibility tables",
         "nodeType": null
       },
       "missingCoverage": null,
@@ -38194,7 +38201,7 @@
       "id": "TSCR-FENCE",
       "source": "TSCR",
       "summary": "The trusted-set-cookie example fence is not closed.",
-      "reportDraft": "Close the adblock fence after the cookie-with-no-path example. The Stage B desync guard inspected line 2091.",
+      "reportDraft": "Close the adblock fence after the cookie-with-no-path example.",
       "reportUrl": "https://github.com/AdguardTeam/Scriptlets/issues/new",
       "filingStatus": "owner-pending"
     },

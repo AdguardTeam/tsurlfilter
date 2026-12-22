@@ -13,7 +13,8 @@ import {
 } from 'vitest';
 
 const PACKAGE = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const COMMAND = join(PACKAGE, 'scripts/check-doc-examples-drift.mjs');
+const COMMAND = join(PACKAGE, 'scripts/check-doc-examples-drift.ts');
+const TSX = join(PACKAGE, 'node_modules/.bin/tsx');
 const temporaryDirectories: string[] = [];
 
 /**
@@ -57,7 +58,7 @@ afterEach(async () => {
 describe('documentation drift command', () => {
     it('exits successfully without additions', async () => {
         const [directory, args] = await driftInputs('');
-        const result = spawnSync(process.execPath, [COMMAND, ...args], {
+        const result = spawnSync(TSX, [COMMAND, ...args], {
             cwd: directory,
             encoding: 'utf8',
         });
@@ -69,7 +70,7 @@ describe('documentation drift command', () => {
     it('rejects a modified local pinned source', async () => {
         const [directory, args] = await driftInputs('');
         await writeFile(join(directory, 'KB.md'), 'changed');
-        const result = spawnSync(process.execPath, [COMMAND, ...args], {
+        const result = spawnSync(TSX, [COMMAND, ...args], {
             cwd: directory,
             encoding: 'utf8',
         });
@@ -80,7 +81,7 @@ describe('documentation drift command', () => {
 
     it('fails only for unreviewed additions with --fail-on-added', async () => {
         const [directory, args] = await driftInputs('```adblock\n||example.com^\n```\n');
-        const result = spawnSync(process.execPath, [COMMAND, ...args], {
+        const result = spawnSync(TSX, [COMMAND, ...args], {
             cwd: directory,
             encoding: 'utf8',
         });

@@ -32,7 +32,7 @@ export interface RawListResult {
  */
 export class RawListOracle {
     /**
-     * Checks the Stage A raw-list contract for one source.
+     * Checks the raw-list contract for one source.
      *
      * @param source Complete filter-list source.
      *
@@ -43,7 +43,7 @@ export class RawListOracle {
     }
 
     /**
-     * Evaluates the Stage A raw-list contract and retains every outcome.
+     * Evaluates the raw-list contract and retains every outcome.
      *
      * @param source Complete filter-list source.
      *

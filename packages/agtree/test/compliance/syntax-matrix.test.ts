@@ -3,6 +3,7 @@ import * as z from 'zod';
 
 import { allCases } from '../cases';
 import fixtureJson from '../fixtures/doc-examples.json';
+import { parseAst } from '../helpers/parse';
 
 import sourcesJson from './sources.json';
 import matrixJson from './syntax-matrix.json';
@@ -104,7 +105,8 @@ const matrix = z.object({
 const fixture = z.object({
     examples: z.array(z.object({
         id: z.string(),
-        known: z.string().optional(),
+        role: z.string(),
+        known: z.record(z.string(), z.string()).optional(),
     }).passthrough()),
 }).parse(fixtureJson);
 
@@ -174,13 +176,16 @@ describe('syntax traceability matrix', () => {
 
     it('uses unique rows and complete disposition references', () => {
         expect(new Set(matrix.rows.map((row) => row.id)).size).toBe(matrix.rows.length);
-        expect(matrix.rows.filter((row) => row.disposition === 'supported-missing-test')).toEqual([]);
         for (const row of matrix.rows) {
+            // Only a row without a test names the missing test.
+            expect(row.missingCoverage !== null, row.id).toBe(row.disposition === 'supported-missing-test');
             if (row.disposition === 'supported-and-tested') {
                 expect(row.tests.length, row.id).toBeGreaterThan(0);
                 for (const id of row.tests) {
                     expect(caseById.has(id), `${row.id}: ${id}`).toBe(true);
                 }
+            } else if (row.disposition === 'supported-missing-test') {
+                expect(row.missingCoverage, row.id).toBeTruthy();
             } else if (row.disposition === 'supported-defective') {
                 expect(row.gap, row.id).toBe('AG-63802');
                 expect(row.releaseNote, row.id).toBeTruthy();
@@ -201,6 +206,31 @@ describe('syntax traceability matrix', () => {
             } else {
                 expect(ALLOWED_AMBIGUITIES.has(row.id), row.id).toBe(true);
                 expect(row.notes, row.id).toContain('owner');
+            }
+        }
+    });
+
+    it('links a rejecting check to every tested row that lists invalid input', () => {
+        for (const row of matrix.rows) {
+            if (row.disposition === 'supported-and-tested' && row.examples.mustReject.length > 0) {
+                expect(
+                    row.tests.some((id) => caseById.get(id)?.error)
+                    || row.examples.fixtureIds.some((id) => fixtureById.get(id)?.role === 'invalid-syntax'),
+                    row.id,
+                ).toBe(true);
+            }
+        }
+    });
+
+    it('rejects every invalid input of a tested row', () => {
+        for (const row of matrix.rows) {
+            if (row.disposition === 'supported-and-tested') {
+                for (const input of row.examples.mustReject) {
+                    expect(
+                        () => parseAst(input, { bodies: { html: true, selectors: true } }),
+                        `${row.id}: ${input}`,
+                    ).toThrow();
+                }
             }
         }
     });
@@ -234,7 +264,7 @@ describe('syntax traceability matrix', () => {
                     || dialect.factsKnown === 'AG-63802'
                     || dialect.roundTripKnown === 'AG-63802'
                 )), `${row.id}: ${id}`).toBe(false);
-                expect(fixtureById.get(id)?.known, `${row.id}: ${id}`).not.toBe('AG-63802');
+                expect(fixtureById.get(id)?.known, `${row.id}: ${id}`).toBeUndefined();
             }
         }
     });

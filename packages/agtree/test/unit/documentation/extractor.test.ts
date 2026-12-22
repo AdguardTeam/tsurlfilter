@@ -2,17 +2,22 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-// eslint-disable-next-line import/extensions
-import { buildDocExamplesFixture, extractExamples, guessRole } from '../../../scripts/doc-examples-lib.mjs';
+import { AnchorStyle, DocDialect, ExampleRole } from '../../../scripts/doc-example-types';
+import {
+    buildDocExamplesFixture,
+    exampleId,
+    extractExamples,
+    guessRole,
+} from '../../../scripts/doc-examples-lib';
 
 const SOURCE = {
     id: 'KB',
-    dialect: 'adg',
-    anchorStyle: 'github',
-} as const;
+    dialect: DocDialect.AdGuard,
+    anchorStyle: AnchorStyle.GitHub,
+};
 
 describe('documentation example extractor', () => {
-    it('uses text hashes and retains reviewed non-rule and template rows', () => {
+    it('uses text hashes and retains non-rule and template rows', () => {
         const markdown = [
             '## Rules',
             '',
@@ -24,8 +29,8 @@ describe('documentation example extractor', () => {
             '',
             'Use `||example.org^$image` in a list.',
         ].join('\n');
-        const first = buildDocExamplesFixture([{ source: SOURCE, markdown }]);
-        const second = buildDocExamplesFixture([{ source: SOURCE, markdown }]);
+        const first = buildDocExamplesFixture([{ source: SOURCE, markdown }], {});
+        const second = buildDocExamplesFixture([{ source: SOURCE, markdown }], {});
 
         expect(first.examples).toHaveLength(4);
         expect(first.examples.map((example) => example.role).sort()).toEqual([
@@ -36,9 +41,49 @@ describe('documentation example extractor', () => {
         ]);
         expect(first.examples.find((example) => example.text === '||example.com^$script')?.id)
             .toBe(`KB:${createHash('sha1').update('||example.com^$script').digest('hex').slice(0, 10)}`);
-        expect(first.examples.every((example) => example.review === 'reviewed')).toBe(true);
         expect(JSON.stringify(first)).toBe(JSON.stringify(second));
         expect(extractExamples(markdown, SOURCE).examples).toHaveLength(4);
+    });
+
+    it('marks an example as reviewed only when its identifier and role are listed', () => {
+        const markdown = '```adblock\n||example.com^$script\n```';
+        const id = exampleId('KB', '||example.com^$script');
+        const review = (reviewedRoles: Record<string, Record<string, ExampleRole>>) => (
+            buildDocExamplesFixture([{ source: SOURCE, markdown }], reviewedRoles).examples.map((item) => item.review)
+        );
+        const hash = id.split(':')[1];
+
+        expect(review({})).toEqual(['unreviewed']);
+        expect(review({ KB: { [hash]: ExampleRole.Rule } })).toEqual(['reviewed']);
+        expect(review({ KB: { [hash]: ExampleRole.Template } })).toEqual(['unreviewed']);
+        expect(review({ UBO: { [hash]: ExampleRole.Rule } })).toEqual(['unreviewed']);
+    });
+
+    it('sorts examples by code units instead of the system locale', () => {
+        const markdown = '```adblock\nexample.com##.b\nexample.com##.B\nexample.com##.a\n```';
+        const ids = buildDocExamplesFixture([{ source: SOURCE, markdown }], {}).examples.map(({ id }) => id);
+
+        expect(ids).toHaveLength(3);
+        expect(ids).toEqual([...ids].sort());
+    });
+
+    it('closes a fence only with a marker at least as long as the opening one', () => {
+        const result = extractExamples([
+            '````adblock',
+            '||example.com^$script',
+            '```',
+            '||example.org^$image',
+            '`````',
+            '',
+            '||example.net^$font',
+        ].join('\n'), SOURCE);
+
+        expect(result.desyncs).toEqual([]);
+        expect(result.examples.map((example) => example.text)).toEqual(expect.arrayContaining([
+            '||example.com^$script',
+            '||example.org^$image',
+        ]));
+        expect(result.examples.map((example) => example.text)).not.toContain('||example.net^$font');
     });
 
     it('reports a desynchronizing fence and emits no heading prose as a rule', () => {
@@ -50,7 +95,7 @@ describe('documentation example extractor', () => {
             '```',
         ].join('\n'), SOURCE);
 
-        expect(result.desyncs).toEqual([3]);
+        expect(result.desyncs).toMatchObject([{ line: 3, text: '## This heading must not become a rule' }]);
         expect(result.examples.map((example) => example.text)).toEqual(['||example.com^$script']);
     });
 
@@ -70,7 +115,7 @@ describe('documentation example extractor', () => {
             '## trusted-set-local-storage-item',
         ].join('\n'), { ...SOURCE, id: 'TSCR' });
 
-        expect(result.desyncs).toEqual([4]);
+        expect(result.desyncs).toMatchObject([{ line: 4, text: '1. Set cookie with domain' }]);
         expect(result.examples.map((example) => example.text)).toEqual([
             "example.org#%#//scriptlet('trusted-set-cookie', 'cmpconsent', 'decline', '', 'none')",
             "example.org#%#//scriptlet('trusted-set-cookie', 'cmpconsent', 'decline', '', 'none', 'example.org')",
