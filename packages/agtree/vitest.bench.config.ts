@@ -190,7 +190,7 @@ export const BROWSER_PROJECT = {
 /**
  * Complete benchmark configuration.
  */
-const BENCHMARK_CONFIG = {
+export const BENCHMARK_CONFIG = {
     server: {
         headers: {
             'Cross-Origin-Opener-Policy': 'same-origin',
