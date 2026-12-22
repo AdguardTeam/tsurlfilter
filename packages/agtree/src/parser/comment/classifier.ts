@@ -13,8 +13,9 @@
  */
 
 import { TokenType } from '../../tokenizer/token-types';
+import { isAgentComment } from '../classifier';
 import type { ParserContext } from '../context';
-import { skipWs, skipWsBack, tokenStart } from '../context';
+import { skipWs, tokenStart } from '../context';
 import type { StructuralParser } from '../types';
 
 import { AgentCommentParser } from './agent';
@@ -62,14 +63,9 @@ export class CommentParser implements StructuralParser {
 
         const t0 = types[ti];
 
-        // Agent: starts with `[` and last significant token is `]`
-        if (t0 === TokenType.OpenSquare) {
-            const last = skipWsBack(ctx, endTi - 1, ti + 1);
-
-            if (types[last] === TokenType.CloseSquare) {
-                AgentCommentParser.parse(ctx, startTi, endTi, dataOffset);
-                return;
-            }
+        if (isAgentComment(ctx, ti, endTi)) {
+            AgentCommentParser.parse(ctx, startTi, endTi, dataOffset);
+            return;
         }
 
         if (t0 === TokenType.ExclamationMark) {

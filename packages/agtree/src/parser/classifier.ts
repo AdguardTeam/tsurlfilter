@@ -17,7 +17,7 @@
 import { TokenType } from '../tokenizer/token-types';
 
 import type { ParserContext } from './context';
-import { skipWs, skipWsBack } from './context';
+import { skipWs } from './context';
 import { cosmeticSepStartIndex, cosmeticSepTokenCount, findCosmeticSeparator } from './cosmetic-separator';
 
 // Regular (non-const) enum so `RuleKind.Network` is usable as a runtime value
@@ -41,6 +41,35 @@ export enum RuleKind {
 const RULE_KIND_SHIFT = 28;
 const SEP_COUNT_SHIFT = 24;
 const SEP_IDX_MASK = 0x00ff_ffff;
+
+/**
+ * Checks whether the rule is an agent comment, i.e. one pair of square brackets
+ * around the whole rule.
+ *
+ * A rule with text after the first `]` is not an agent comment, even if it ends
+ * with `]`. The scan stops at the first `]`, and runs only for rules that start
+ * with `[`.
+ *
+ * @param ctx Parser context (tokenizer output must be loaded).
+ * @param ti Index of the first non-whitespace token.
+ * @param endTi Exclusive end token index.
+ *
+ * @returns `true` if the rule is an agent comment.
+ */
+export const isAgentComment = (ctx: ParserContext, ti: number, endTi: number): boolean => {
+    const { types } = ctx;
+
+    if (ti >= endTi || types[ti] !== TokenType.OpenSquare) {
+        return false;
+    }
+
+    let closeTi = ti + 1;
+    while (closeTi < endTi && types[closeTi] !== TokenType.CloseSquare) {
+        closeTi += 1;
+    }
+
+    return closeTi < endTi && skipWs(ctx, closeTi + 1) >= endTi;
+};
 
 /**
  * Zero-allocation rule type classifier.
@@ -108,14 +137,10 @@ export class RuleClassifier {
             return RuleClassifier.pack(RuleKind.Comment, 0, 0);
         }
 
-        // 4. Agent comment: `[…]` — starts with `[`, last significant token is `]`
+        // 4. Agent comment: `[…]`
         //    Rules like `[$adg-modifier]##selector` are caught by the cosmetic check above.
-        if (ti < endTi && types[ti] === TokenType.OpenSquare) {
-            const last = skipWsBack(ctx, endTi - 1, ti + 1);
-
-            if (types[last] === TokenType.CloseSquare) {
-                return RuleClassifier.pack(RuleKind.Comment, 0, 0);
-            }
+        if (isAgentComment(ctx, ti, endTi)) {
+            return RuleClassifier.pack(RuleKind.Comment, 0, 0);
         }
 
         // 5. Network (default)

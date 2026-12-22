@@ -69,7 +69,7 @@ offline. The default project contains no timing assertions.
 | Command | Purpose |
 | --- | --- |
 | `pnpm test` | Run all Vitest projects. |
-| `pnpm test:unit` | Run unit-level test directories and `buffer-growth.test.ts`. |
+| `pnpm test:unit` | Run unit-level test directories. |
 | `pnpm test:integration` | Run compliance, converter, validator, golden and resource tests. |
 | `pnpm test:e2e` | Run end-to-end parser tests. |
 | `pnpm test:regression` | Run cases marked `known`, `refs`, or `origin`. |

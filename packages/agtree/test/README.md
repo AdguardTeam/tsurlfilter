@@ -242,9 +242,8 @@ pnpm vitest run --no-cache --project complexity
 pnpm vitest run --no-cache --project allocation
 ```
 
-`pnpm test:unit` runs `test/unit`, `test/ast-builder`, `test/ast-utils`,
-`test/css`, `test/tokenizer`, `test/utils`, `test/errors`, `test/helpers`,
-`test/api`, and `test/buffer-growth.test.ts`.
+`pnpm test:unit` runs the unit-level directories, such as `test/unit`,
+`test/ast-utils`, `test/utils` and `test/api`. `package.json` has the full list.
 
 `pnpm test:integration` runs `test/compliance`, `test/converter`,
 `test/validator`, `test/compatibility-tables`, `test/generator`,

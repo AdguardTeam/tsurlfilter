@@ -81,7 +81,7 @@
         "precommit": "pnpm lint:types && pnpm lint && pnpm test",
         "test": "pnpm test:api-types && vitest run --no-cache",
         "test:api-types": "tsd --files test/api/index.test-d.ts",
-        "test:unit": "pnpm test:api-types && vitest run --no-cache test/unit test/ast-builder test/ast-utils test/css test/tokenizer test/utils test/errors test/helpers test/api test/buffer-growth.test.ts",
+        "test:unit": "pnpm test:api-types && vitest run --no-cache test/unit test/ast-utils test/css test/tokenizer test/utils test/helpers test/api",
         "test:integration": "vitest run --no-cache test/compliance test/converter test/validator test/compatibility-tables test/generator test/walker test/golden test/parser test/filter-list test/memory test/resources test/differential test/equivalence test/state test/invariants test/corpus test/fuzz test/grammar test/complexity test/perf",
         "test:e2e": "vitest run --no-cache --project default test/e2e",
         "test:corpus": "tsx scripts/run-corpus.ts",
