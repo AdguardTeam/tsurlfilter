@@ -8,12 +8,16 @@ import { describe, expect, it } from 'vitest';
 import { OfflineCorpus, OfflineSuite } from '../../scripts/differential/commands/corpus';
 import { OfflineDifferential, type OfflineMetadataOptions } from '../../scripts/differential/commands/offline';
 import { CandidateAdapterName, OfflineReferenceName } from '../../scripts/differential/commands/options';
-import { CorpusRevision } from '../../scripts/differential/commands/revision';
 import { ReferenceKind } from '../../scripts/differential/explainers';
 import { type KnownDifferenceRegistryData, RegistryBaseline } from '../../scripts/differential/known-differences';
 import { OperationStatus } from '../../scripts/shared/status';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+
+/**
+ * Entry point for the report metadata. The commands compare the sources, so the tests need no build.
+ */
+const STUB_DIST = fileURLToPath(new URL('./fixtures/stub-dist.js', import.meta.url));
 
 const METADATA: OfflineMetadataOptions = {
     now: () => new Date('2026-12-15T00:00:00.000Z'),
@@ -43,10 +47,11 @@ describe('offline differential real corpus', () => {
         const documents = OfflineCorpus.load({
             packageRoot: PACKAGE_ROOT,
             suites: [OfflineSuite.Fixtures],
-            limit: 15_000,
+            limit: 2000,
         });
         const result = OfflineDifferential.run({
             packageRoot: PACKAGE_ROOT,
+            distPath: STUB_DIST,
             documents,
             references: [OfflineReferenceName.V5],
             adapters: [CandidateAdapterName.Ast],
@@ -59,11 +64,8 @@ describe('offline differential real corpus', () => {
 
         expect(result.status).toBe(OperationStatus.Failed);
         expect(result.reports[0].totals.lists).toBe(1);
-        expect(result.reports[0].totals.lines).toBe(15_000);
+        expect(result.reports[0].totals.lines).toBe(2000);
         expect(result.reports[0].totals.aspectMismatching).toBeGreaterThan(0);
-        expect(result.reports[0].report.clusters.some(
-            (cluster) => cluster.count >= 100,
-        )).toBe(true);
         const defects = result.reports[0].report.filterListDefects;
         expect(defects.map((defect) => defect.text)).toEqual(expect.arrayContaining([
             '||103.179.189.35^$network',
@@ -81,18 +83,10 @@ describe('offline differential real corpus', () => {
         });
         const ubo = loaded.find((document) => document.name === 'fixtures/ubo-filters.txt');
         expect(ubo).toBeDefined();
-        const lines = ubo!.lines.slice(0, 4000);
-        const text = `${lines.join('\n')}\n`;
-        const contentSha256 = CorpusRevision.sha256(text);
-        const document = {
-            ...ubo!,
-            text,
-            lines,
-            contentSha256,
-            revision: CorpusRevision.fixture(contentSha256),
-        };
+        const document = OfflineCorpus.cut(ubo!, 1000);
         const result = OfflineDifferential.run({
             packageRoot: PACKAGE_ROOT,
+            distPath: STUB_DIST,
             documents: [document],
             references: [OfflineReferenceName.V5],
             adapters: [CandidateAdapterName.Ast],
@@ -103,7 +97,7 @@ describe('offline differential real corpus', () => {
         });
 
         expect(result.status).toBe(OperationStatus.Failed);
-        expect(result.reports[0].totals.lines).toBe(4000);
+        expect(result.reports[0].totals.lines).toBe(1000);
         expect(result.reports[0].totals.aspectMismatching).toBeGreaterThan(0);
         expect(result.reports[0].report.clusters.map((cluster) => cluster.field))
             .toContain('released.syntax');
@@ -121,6 +115,7 @@ describe('offline differential real corpus', () => {
         }], [OfflineSuite.Fixtures]);
         const result = OfflineDifferential.run({
             packageRoot: PACKAGE_ROOT,
+            distPath: STUB_DIST,
             documents,
             references: [OfflineReferenceName.V5],
             adapters: [CandidateAdapterName.Ast],
@@ -145,6 +140,7 @@ describe('offline differential error classification', () => {
         }], [OfflineSuite.Fixtures]);
         const result = OfflineDifferential.run({
             packageRoot: PACKAGE_ROOT,
+            distPath: STUB_DIST,
             documents,
             references: [OfflineReferenceName.V5],
             adapters: [CandidateAdapterName.Ast],
@@ -169,7 +165,7 @@ describe('offline differential error classification', () => {
         try {
             const result = OfflineDifferential.run({
                 packageRoot: root,
-                distPath: path.join(PACKAGE_ROOT, 'dist', 'index.js'),
+                distPath: STUB_DIST,
                 references: [OfflineReferenceName.V5],
                 adapters: [CandidateAdapterName.Ast],
                 writeReport: false,

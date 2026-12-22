@@ -19,7 +19,7 @@
             "justification": "AdGuard supports $important in exceptions, and the restriction depends on the product and not on the syntax.",
             "regressionTest": "test/cases/upstream/ubo.cases.ts#net-exception-important-001",
             "count": {
-                "ubo-mutants@4": 68
+                "ubo-mutants@a181f1fdf0700410c0ec606ea29a7f53cce85072cc1e538ba3eaeccfc84c8110": 68
             },
             "owner": "agtree",
             "review": {
@@ -43,9 +43,9 @@
             "justification": "AG-63802 corrects the uBlock Origin validator data.",
             "regressionTest": "test/validator/released-differences.test.ts#[AG-63802] accepts a blocking $removeparam without a value",
             "count": {
-                "ubo-fixture@1": 1,
-                "ubo-mutants@4": 1,
-                "ubo:35137f316b45:small": 52
+                "ubo:35137f316b45:small": 52,
+                "ubo-fixture@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 1,
+                "ubo-mutants@a181f1fdf0700410c0ec606ea29a7f53cce85072cc1e538ba3eaeccfc84c8110": 1
             },
             "owner": "agtree",
             "review": {
@@ -69,7 +69,7 @@
             "justification": "AG-63802 corrects the uBlock Origin validator data.",
             "regressionTest": "test/validator/released-differences.test.ts#[AG-63802] accepts $popunder in an exception",
             "count": {
-                "ubo-mutants@4": 14
+                "ubo-mutants@a181f1fdf0700410c0ec606ea29a7f53cce85072cc1e538ba3eaeccfc84c8110": 14
             },
             "owner": "agtree",
             "review": {
@@ -93,9 +93,10 @@
             "justification": "AG-63802 corrects the uBlock Origin validator data.",
             "regressionTest": "test/validator/released-differences.test.ts#[AG-63802] accepts a $csp directive without a value",
             "count": {
-                "ubo-fixture@1": 2,
-                "ubo-mutants@4": 4,
-                "ubo:35137f316b45:small": 2
+                "ubo:35137f316b45:small": 2,
+                "ubo-fixture@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 2,
+                "ubo-mutants@8047a67e3f6f35a507323b285c401921f13413e99e86542e0b002e452af97224": 2,
+                "ubo-mutants@a181f1fdf0700410c0ec606ea29a7f53cce85072cc1e538ba3eaeccfc84c8110": 2
             },
             "owner": "agtree",
             "review": {
@@ -175,9 +176,10 @@
             "justification": "AG-63802 corrects the uBlock Origin validator data.",
             "regressionTest": "test/validator/released-differences.test.ts#[AG-63802] accepts JavaScript flags of $replace",
             "count": {
-                "ubo-fixture@1": 1,
-                "ubo-mutants@4": 2,
-                "ubo:35137f316b45:small": 2
+                "ubo:35137f316b45:small": 2,
+                "ubo-fixture@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 1,
+                "ubo-mutants@8047a67e3f6f35a507323b285c401921f13413e99e86542e0b002e452af97224": 1,
+                "ubo-mutants@a181f1fdf0700410c0ec606ea29a7f53cce85072cc1e538ba3eaeccfc84c8110": 1
             },
             "owner": "agtree",
             "review": {
@@ -220,7 +222,7 @@
                 {
                     "field": "net.pattern",
                     "family": "network/network",
-                    "signature": "-$a=a:a+; net.modifiers: count candidate-more",
+                    "signature": "-$a=a:a+; net.modifiers: candidate-only removeheader=a:a",
                     "inputPattern": "\\$removeheader=request:"
                 }
             ],
@@ -265,9 +267,9 @@
             "justification": "AG-63802 corrects the regular expression classification of patterns.",
             "regressionTest": "test/unit/released-differences.test.ts#[AG-63802] a pattern without a closing slash has kind Pattern",
             "count": {
-                "ubo-fixture@1": 2,
-                "ubo-mutants@4": 2,
-                "ubo:35137f316b45:small": 6
+                "ubo:35137f316b45:small": 6,
+                "ubo-fixture@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 2,
+                "ubo-mutants@a181f1fdf0700410c0ec606ea29a7f53cce85072cc1e538ba3eaeccfc84c8110": 2
             },
             "owner": "agtree",
             "review": {
@@ -305,8 +307,8 @@
             "justification": "The operator limits the whole rule by its URL path and maps to the AdGuard $path modifier. Both models have the same argument and negation.",
             "regressionTest": "test/unit/released-differences.test.ts#a uBlock Origin :matches-path() before the selector is a modifier",
             "count": {
-                "ubo-fixture@1": 8,
-                "ubo:35137f316b45:small": 14
+                "ubo:35137f316b45:small": 14,
+                "ubo-fixture@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 8
             },
             "owner": "agtree",
             "review": {
@@ -337,8 +339,8 @@
             "justification": "The raw text is needed to generate the same rule. The converter removes the backslash when the target syntax needs the value.",
             "regressionTest": "test/cases/upstream/ubo.cases.ts#cos-scriptlet-escaped-comma-001",
             "count": {
-                "ubo-fixture@1": 12,
-                "ubo:35137f316b45:small": 26
+                "ubo:35137f316b45:small": 26,
+                "ubo-fixture@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 10
             },
             "owner": "agtree",
             "review": {

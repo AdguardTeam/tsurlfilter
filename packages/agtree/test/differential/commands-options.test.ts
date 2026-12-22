@@ -83,17 +83,20 @@ describe('differential command option parsing', () => {
             suites: [CommandSuite.Fixtures, CommandSuite.Mutants, CommandSuite.Padding],
             adapters: [CandidateAdapterName.Ast, CandidateAdapterName.Validator],
             minimize: true,
+            uboList: false,
         });
         expect(DifferentialCommandOptions.corelibs([
             '--suite', 'fixtures',
             '--adapters', 'ast',
             '--limit', '12',
             '--no-minimize',
+            '--ubo-list',
         ])).toEqual({
             suites: [CommandSuite.Fixtures],
             adapters: [CandidateAdapterName.Ast],
             limit: 12,
             minimize: false,
+            uboList: true,
         });
         expect(DifferentialCommandOptions.corelibs(['--minimize']).minimize).toBe(true);
     });

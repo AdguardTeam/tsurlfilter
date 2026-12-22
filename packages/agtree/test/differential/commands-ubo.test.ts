@@ -22,6 +22,7 @@ import { type CanonicalRecord, CanonicalRecords } from '../../scripts/differenti
 import { CandidateAdapterName } from '../../scripts/differential/commands/options';
 import { UboComparisonSide, UboDifferential } from '../../scripts/differential/commands/ubo';
 import type { UboMetadataOptions } from '../../scripts/differential/commands/ubo';
+import { UboCorpus } from '../../scripts/differential/commands/ubo-corpus';
 import { ReferenceKind } from '../../scripts/differential/explainers';
 import type { KnownDifferenceRegistryData } from '../../scripts/differential/known-differences';
 import type { LatestAcquisitionResult } from '../../scripts/shared/acquisition';
@@ -187,6 +188,10 @@ const evaluator = (
 ): UboSandboxSessionOpenResult => ({
     status: OperationStatus.Passed,
     evaluator: {
+        keptRanges: async (source: string) => ({
+            status: OperationStatus.Passed,
+            keptRanges: [0, source.length],
+        }),
         evaluate: async (lines: readonly string[]) => ({
             status: OperationStatus.Passed,
             records: lines.map((text, index) => ({
@@ -320,44 +325,148 @@ describe('uBO differential command', () => {
         expect(result.reports[0].totals.lines).toBeGreaterThan(0);
     });
 
-    it('renders detector list defects separately from the known-difference registry', async () => {
+    it('checks the complete fixture for list defects and keeps them out of the registry checks', async () => {
         const root = makePackageRoot();
-        const result = await UboDifferential.run({
+        const fixturePath = path.join(root, 'test', 'fixtures', 'ubo-filters.txt');
+        writeFileSync(fixturePath, `${readFileSync(fixturePath, 'utf8')}\n||192.0.2.10^$network\n`);
+        const { reports, status } = await UboDifferential.run({
             packageRoot: root,
             cacheRoot: path.join(root, 'cache'),
-            suite: UboSuite.Small,
-            adapters: [CandidateAdapterName.Ast],
             registry: emptyRegistry(),
             minimize: false,
             limit: 5,
             writeReport: false,
-            captureArtifacts: true,
             metadata: METADATA,
-            commandLine: ['pnpm', 'test:differential:ubo'],
-            filterListDefectsDetector: {
-                detect: ({ documents, records }) => {
-                    expect(documents.some((document) => document.fixture)).toBe(true);
-                    expect(records.length).toBeGreaterThan(0);
-                    return [{
-                        text: '||example.com^',
-                        provenance: {
-                            file: 'fixtures/ubo-filters.txt',
-                            line: 2,
-                            text: '||example.com^',
-                        },
-                        explanation: 'example.com is a test domain',
-                        references: ['https://example.org/issues/1'],
-                    }];
-                },
-            },
+            filterListDefects: [{
+                text: '||example.com^',
+                provenance: { file: 'filters/a.txt', line: 1, text: '||example.com^' },
+                explanation: 'example.com is a test domain',
+                references: ['https://example.org/issues/1'],
+            }],
             runSandbox: async () => sandbox(record()),
             openEvaluator: async () => evaluator(),
         });
 
-        expect(result.status).toBe(OperationStatus.Passed);
-        expect(result.reports[0].filterListDefects).toBe(1);
-        expect(result.reports[0].report?.filterListDefects).toHaveLength(1);
-        expect(result.reports[0].report?.lifecycle).toEqual([]);
+        expect(status).toBe(OperationStatus.Passed);
+        expect(reports[0].report.filterListDefects.map((defect) => defect.text)).toEqual([
+            '||192.0.2.10^$network',
+            '||example.com^',
+        ]);
+        expect(reports[0].report.lifecycle).toEqual([]);
+    });
+
+    it('compares and counts only active logical lines of the fixture', async () => {
+        const root = makePackageRoot();
+        const inactive = '!#if env_other\n||inactive.example.com^\n!#endif\n';
+        const fixture = [
+            '||first.example.com^',
+            '',
+            `${inactive}example.com##+js(set, \\`,
+            '    foo, bar)',
+            '||second.example.com^',
+            '',
+        ].join('\n');
+        writeFileSync(path.join(root, 'test', 'fixtures', 'ubo-filters.txt'), fixture);
+        const start = fixture.indexOf(inactive);
+        const runWith = async (limit?: number) => {
+            const seen: string[][] = [];
+            const opened = evaluator();
+            const result = await UboDifferential.run({
+                packageRoot: root,
+                cacheRoot: path.join(root, 'cache'),
+                registry: emptyRegistry(),
+                minimize: false,
+                limit,
+                writeReport: false,
+                metadata: METADATA,
+                runSandbox: async () => sandbox(record()),
+                openEvaluator: async () => ({
+                    ...opened,
+                    evaluator: {
+                        ...opened.evaluator!,
+                        keptRanges: async () => ({
+                            status: OperationStatus.Passed,
+                            keptRanges: [0, start, start + inactive.length, fixture.length],
+                        }),
+                        evaluate: async (lines: readonly string[]) => {
+                            seen.push([...lines]);
+                            return opened.evaluator!.evaluate(lines);
+                        },
+                    },
+                }),
+            });
+            return { seen, totals: result.reports[0].totals };
+        };
+
+        const { seen } = await runWith();
+        expect(seen[0]).toEqual([
+            '||first.example.com^',
+            'example.com##+js(set,foo, bar)',
+            '||second.example.com^',
+        ]);
+        expect(seen.flat().some((line) => line.includes('inactive'))).toBe(false);
+        // One uAssets line, three fixture lines, and two lines for each of the three mutant documents.
+        expect((await runWith(10)).totals.lines).toBe(10);
+        expect((await runWith(11)).totals.lines).toBe(10);
+    });
+
+    it('returns the failure of the uBO preparser', async () => {
+        const root = makePackageRoot();
+        const opened = evaluator();
+        const result = await UboDifferential.run({
+            packageRoot: root,
+            cacheRoot: path.join(root, 'cache'),
+            registry: emptyRegistry(),
+            writeReport: false,
+            metadata: METADATA,
+            runSandbox: async () => sandbox(record()),
+            openEvaluator: async () => ({
+                ...opened,
+                evaluator: {
+                    ...opened.evaluator!,
+                    keptRanges: async () => ({ status: OperationStatus.Failed, error: 'preparser failed' }),
+                },
+            }),
+        });
+
+        expect(result).toMatchObject({ status: OperationStatus.Failed, reason: 'preparser failed', reports: [] });
+    });
+
+    it('reports the revisions that the registry does not cover', async () => {
+        const root = makePackageRoot();
+        const runWith = async (options: { suite?: UboSuite; candidateLock?: UboDifferentialLock }) => {
+            const { suite, candidateLock } = options;
+            const { reports } = await UboDifferential.run({
+                packageRoot: root,
+                cacheRoot: path.join(root, 'cache'),
+                suite,
+                latest: candidateLock !== undefined,
+                registry: emptyRegistry(),
+                minimize: false,
+                writeReport: false,
+                metadata: METADATA,
+                runSandbox: async () => sandbox(record()),
+                openEvaluator: async () => evaluator(),
+                acquireLatest: async () => ({ ...candidateResult(root), candidateLock: candidateLock ?? LOCK }),
+            });
+            return reports.map(({ partial, unregisteredRevisions, report }) => {
+                expect(report.meta.method).toMatchObject({ partial, unregisteredRevisions });
+                return { partial, unregisteredRevisions };
+            });
+        };
+        const exact = { partial: false, unregisteredRevisions: [] };
+        const unregistered = (lock: UboDifferentialLock, suite: UboSuite) => ({
+            partial: true,
+            unregisteredRevisions: [UboCorpus.revision(lock, suite)],
+        });
+
+        expect(await runWith({ suite: UboSuite.Small })).toEqual([exact]);
+        expect(await runWith({ suite: UboSuite.Full })).toEqual([unregistered(LOCK, UboSuite.Full)]);
+        expect(await runWith({ candidateLock: LOCK })).toEqual([exact, exact]);
+        expect(await runWith({ candidateLock: CANDIDATE_LOCK })).toEqual([
+            exact,
+            unregistered(CANDIDATE_LOCK, UboSuite.Small),
+        ]);
     });
 
     it.each([10, 40])('allocates the limit %d across suite, fixture, and every mutant kind', async (limit) => {
@@ -380,6 +489,7 @@ describe('uBO differential command', () => {
                 return {
                     status: opened.status,
                     evaluator: {
+                        ...opened.evaluator!,
                         evaluate: async (lines: readonly string[]) => {
                             seen.push(...lines);
                             return opened.evaluator!.evaluate(lines);
@@ -730,9 +840,10 @@ describe('uBO differential command', () => {
             [original]: originalReference,
             [minimized]: reference,
         });
-        const { evaluate } = (evaluatorResult.evaluator!);
+        const { evaluate, keptRanges } = (evaluatorResult.evaluator!);
         let minimizedCalls = 0;
         evaluatorResult.evaluator = {
+            keptRanges,
             evaluate: async (lines: readonly string[]) => {
                 if (lines.includes(minimized)) {
                     minimizedCalls += 1;

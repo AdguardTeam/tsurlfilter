@@ -5,11 +5,23 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { LockFile, type UboDifferentialLock } from '../../shared/lock';
-import type { UboSuite } from '../../shared/providers/ubo-provider';
+import { type UboLineRecord, UboProvider, type UboSuite } from '../../shared/providers/ubo-provider';
 import { UboCanon } from '../../shared/ubo-sandbox/canon.mjs';
+
+import { CorpusRevision } from './revision';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const FIXTURE_FILE = path.join('test', 'fixtures', 'ubo-filters.txt');
+const FIXTURE_NAME = 'fixtures/ubo-filters.txt';
+const MUTANT_NAME = 'mutants/ubo-filters.txt';
+
+/**
+ * Suite names in the uBO corpus revision keys.
+ */
+enum UboCorpusSuite {
+    Fixture = 'ubo-fixture',
+    Mutants = 'ubo-mutants',
+}
 
 /**
  * One uBO fixture or deterministic mutant document.
@@ -26,7 +38,8 @@ export interface UboCorpusDocument {
     readonly file: string;
 
     /**
-     * Corpus revision key used in registry counts.
+     * Corpus revision key used in registry counts. It names the complete document text, so it does not depend
+     * on the line limit or on the conditions that the preparser evaluates.
      */
     readonly revision: string;
 
@@ -36,29 +49,9 @@ export interface UboCorpusDocument {
     readonly fixture: boolean;
 
     /**
-     * Exact source text.
+     * Compared logical lines: neither blank nor excluded by a preparser condition.
      */
-    readonly text: string;
-
-    /**
-     * Split logical lines without terminators.
-     */
-    readonly lines: readonly string[];
-}
-
-/**
- * Loading options for the committed fixture and derived mutants.
- */
-export interface UboCorpusOptions {
-    /**
-     * AGTree package root. Defaults to this package.
-     */
-    readonly packageRoot?: string;
-
-    /**
-     * Maximum total lines across fixture and mutant documents.
-     */
-    readonly limit?: number;
+    readonly records: readonly UboLineRecord[];
 }
 
 /**
@@ -66,44 +59,42 @@ export interface UboCorpusOptions {
  */
 export class UboCorpus {
     /**
-     * Corpus revision key for the committed uBO fixture.
-     */
-    public static readonly fixtureRevision = 'ubo-fixture@1';
-
-    /**
-     * Corpus revision key for derived uBO mutants.
-     */
-    public static readonly mutantRevision = 'ubo-mutants@4';
-
-    /**
-     * Reads the committed uBO fixture and derives deterministic mutants.
+     * Reads the committed uBO fixture.
      *
-     * @param options Package root and optional total line limit.
+     * @param packageRoot AGTree package root. Defaults to this package.
      *
-     * @returns Fixture and mutant documents in stable order.
+     * @returns Fixture text without a leading BOM.
      */
-    public static load(options: UboCorpusOptions = {}): UboCorpusDocument[] {
-        const packageRoot = options.packageRoot ?? PACKAGE_ROOT;
-        const text = readFileSync(path.join(packageRoot, FIXTURE_FILE), 'utf8');
-        return UboCorpus.fromText(text, options.limit);
+    public static read(packageRoot = PACKAGE_ROOT): string {
+        return UboProvider.stripBom(readFileSync(path.join(packageRoot, FIXTURE_FILE), 'utf8'));
     }
 
     /**
-     * Builds documents from in-memory fixture text.
+     * Builds the fixture document and its deterministic mutants.
      *
-     * @param text Exact fixture source text.
-     * @param limit Optional total line limit.
+     * The fixture goes through the same logical line rules as the uAssets lists. A mutant keeps the location,
+     * conditions and activity of its source line.
+     *
+     * @param text Fixture text without a leading BOM.
+     * @param keptRanges Active ranges of the uBO preparser. Without them, every line counts as active.
      *
      * @returns Fixture and mutant documents in stable order.
      */
-    public static fromText(text: string, limit?: number): UboCorpusDocument[] {
-        const lines = UboCorpus.split(text);
-        const mutants = UboCorpus.mutants(lines);
-        const documents = [
-            UboCorpus.document('fixtures/ubo-filters.txt', UboCorpus.fixtureRevision, true, lines),
-            ...mutants,
+    public static fromText(text: string, keptRanges?: readonly number[]): UboCorpusDocument[] {
+        const lines = UboProvider.logicalLines({ file: FIXTURE_NAME, text, keptRanges });
+        const mutant = (name: string, mutate: (line: string) => string): UboCorpusDocument => {
+            const file = `${MUTANT_NAME}#${name}`;
+            const records = lines
+                .map((line) => ({ ...line, file, text: mutate(line.text) }))
+                .filter((line, index) => line.text !== lines[index].text);
+            return UboCorpus.document(file, UboCorpusSuite.Mutants, UboCorpus.text(records), records);
+        };
+        return [
+            UboCorpus.document(FIXTURE_NAME, UboCorpusSuite.Fixture, text, lines),
+            mutant('suffix', UboCorpus.suffixMutant),
+            mutant('exception', UboCorpus.exceptionMutant),
+            mutant('domain', UboCorpus.domainMutant),
         ];
-        return limit === undefined ? documents : UboCorpus.applyLimit(documents, limit);
     }
 
     /**
@@ -112,18 +103,21 @@ export class UboCorpus {
      * @param document Source document.
      * @param count Number of leading lines to keep.
      *
-     * @returns Sliced document with recomputed text.
+     * @returns Document with the same revision key and fewer lines.
      */
     public static slice(document: UboCorpusDocument, count: number): UboCorpusDocument {
-        if (count >= document.lines.length) {
-            return document;
-        }
-        const lines = document.lines.slice(0, Math.max(0, count));
-        return {
-            ...document,
-            lines,
-            text: lines.length === 0 ? '' : `${lines.join('\n')}\n`,
-        };
+        return { ...document, records: document.records.slice(0, Math.max(0, count)) };
+    }
+
+    /**
+     * Joins the texts of logical lines.
+     *
+     * @param records Logical lines.
+     *
+     * @returns Text with one line per record.
+     */
+    public static text(records: readonly UboLineRecord[]): string {
+        return records.map((record) => `${record.text}\n`).join('');
     }
 
     /**
@@ -167,41 +161,6 @@ export class UboCorpus {
      */
     public static revision(lock: UboDifferentialLock, suite: UboSuite): string {
         return `ubo:${LockFile.sha256(lock).slice(0, 12)}:${suite}`;
-    }
-
-    /**
-     * Splits source text into lines without trailing terminators.
-     *
-     * @param text Source text.
-     *
-     * @returns Source lines.
-     */
-    public static split(text: string): string[] {
-        if (text === '') {
-            return [];
-        }
-        return text.replaceAll('\r\n', '\n').replace(/\n$/u, '').split('\n');
-    }
-
-    /**
-     * Derives suffix, exception, and domain mutant documents.
-     *
-     * @param lines Fixture lines.
-     *
-     * @returns Mutant documents in stable kind order.
-     */
-    private static mutants(lines: readonly string[]): UboCorpusDocument[] {
-        const changed = (mutate: (line: string) => string): string[] => lines
-            .map((line) => mutate(line))
-            .filter((line, index) => line !== lines[index]);
-        const suffix = changed((line) => UboCorpus.suffixMutant(line));
-        const exception = changed((line) => UboCorpus.exceptionMutant(line));
-        const domain = changed((line) => UboCorpus.domainMutant(line));
-        return [
-            UboCorpus.document('mutants/ubo-filters.txt#suffix', UboCorpus.mutantRevision, false, suffix),
-            UboCorpus.document('mutants/ubo-filters.txt#exception', UboCorpus.mutantRevision, false, exception),
-            UboCorpus.document('mutants/ubo-filters.txt#domain', UboCorpus.mutantRevision, false, domain),
-        ];
     }
 
     /**
@@ -351,62 +310,27 @@ export class UboCorpus {
     }
 
     /**
-     * Creates one immutable document with split lines.
+     * Creates one document from the complete text and its logical lines.
      *
      * @param name Stable document name.
-     * @param revision Corpus revision key.
-     * @param fixture Whether the document is a committed fixture.
-     * @param lines Document lines.
+     * @param suite Corpus suite.
+     * @param text Complete document text, which identifies the corpus revision.
+     * @param lines Logical lines of the text.
      *
-     * @returns Document with split source lines.
+     * @returns Document with the compared lines.
      */
     private static document(
         name: string,
-        revision: string,
-        fixture: boolean,
-        lines: readonly string[],
+        suite: UboCorpusSuite,
+        text: string,
+        lines: readonly UboLineRecord[],
     ): UboCorpusDocument {
         return {
             name,
             file: name,
-            revision,
-            fixture,
-            text: `${lines.join('\n')}\n`,
-            lines,
+            revision: CorpusRevision.key(suite, CorpusRevision.sha256(text)),
+            fixture: suite === UboCorpusSuite.Fixture,
+            records: lines.filter((line) => line.active !== false && line.text.trim() !== ''),
         };
-    }
-
-    /**
-     * Truncates documents to one deterministic total line limit.
-     *
-     * @param documents Source documents in stable order.
-     * @param limit Maximum total lines.
-     *
-     * @returns Truncated documents, dropping empty tails.
-     */
-    private static applyLimit(documents: readonly UboCorpusDocument[], limit: number): UboCorpusDocument[] {
-        let remaining = limit;
-        const result: UboCorpusDocument[] = [];
-        for (const document of documents) {
-            if (remaining <= 0) {
-                break;
-            }
-            const take = Math.min(remaining, document.lines.length);
-            if (take === 0) {
-                continue;
-            }
-            if (take === document.lines.length) {
-                result.push(document);
-            } else {
-                result.push(UboCorpus.document(
-                    document.name,
-                    document.revision,
-                    document.fixture,
-                    document.lines.slice(0, take),
-                ));
-            }
-            remaining -= take;
-        }
-        return result;
     }
 }

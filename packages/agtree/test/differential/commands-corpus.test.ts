@@ -86,7 +86,20 @@ describe('offline differential corpus', () => {
         expect(documents.map((document) => document.name)).toEqual(['fixtures/aglint.txt']);
         expect(documents[0].lines).toEqual(['! aglint disable x', '||example.com^']);
         expect(documents[0].text.endsWith('\n')).toBe(true);
-        expect(documents[0].revision).toBe(CorpusRevision.fixture(CorpusRevision.sha256(documents[0].text)));
+        expect(documents[0].contentSha256).toBe(CorpusRevision.sha256(documents[0].text));
+    });
+
+    it('keeps the revision key of the complete document under a line limit', () => {
+        const complete = OfflineCorpus.fromFixtures([fixture], allSuites);
+        for (const [index, document] of complete.entries()) {
+            const before = complete.slice(0, index).reduce((total, { lines }) => total + lines.length, 0);
+            const cut = OfflineCorpus.fromFixtures([fixture], allSuites, before + 1).at(-1)!;
+
+            expect(cut.name).toBe(document.name);
+            expect(cut.lines).toEqual(document.lines.slice(0, 1));
+            expect(cut.revision).toBe(document.revision);
+            expect(cut.contentSha256).toBe(CorpusRevision.sha256(cut.text));
+        }
     });
 
     it('loads the committed real corpus with reviewed names and line counts', () => {

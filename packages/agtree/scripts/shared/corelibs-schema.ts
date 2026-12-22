@@ -68,12 +68,15 @@ export const coreLibsTimingSummarySchema: z.ZodType<CoreLibsTimingSummary> = z.o
  * Public canonical record envelope required from each adapter output line.
  *
  * The envelope declares every canonical comparison field. The four
- * classification fields are required and use strict types, so an adapter
- * cannot omit them or replace them with a not-exposed sentinel. The adapter can
- * omit any other field, and parsing sets it to the not-exposed sentinel. Nested objects and timing summaries
- * are strict. Unknown keys and unknown values fail the run. The AST candidate
- * does not expose `net.anchors` or `net.types`, so those reference fields are
- * out-of-contract for that candidate and remain not-exposed in comparison.
+ * classification fields are required. `cls` and `accepted` need a real value, so
+ * every line is compared at least by its class and its verdict. `subtype` and
+ * `exception` can be a sentinel: not-applicable, for example for a comment or a
+ * blank line, or not-exposed, which is not compared. The adapter can omit any
+ * other field, and parsing sets it to the not-exposed sentinel. Nested objects
+ * and timing summaries are strict. Unknown keys and unknown values fail the run.
+ * The AST candidate does not expose `net.anchors` or `net.types`, so those
+ * reference fields are out-of-contract for that candidate and remain not-exposed
+ * in comparison.
  */
 export const coreLibsCanonicalRecordSchema = z.object({
     /**
@@ -82,9 +85,9 @@ export const coreLibsCanonicalRecordSchema = z.object({
     cls: z.nativeEnum(CanonicalClass),
 
     /**
-     * Adapter-specific subtype mapped to the shared vocabulary.
+     * Adapter-specific subtype mapped to the shared vocabulary. A blank line has none.
      */
-    subtype: z.nativeEnum(CanonicalSubtype),
+    subtype: z.union([z.nativeEnum(CanonicalSubtype), sentinelSchema]),
 
     /**
      * Whether the adapter accepts the line for its dialect.
@@ -92,9 +95,9 @@ export const coreLibsCanonicalRecordSchema = z.object({
     accepted: z.boolean(),
 
     /**
-     * Whether the rule is an exception.
+     * Whether the rule is an exception. It does not apply to comments and blank lines.
      */
-    exception: z.boolean(),
+    exception: z.union([z.boolean(), sentinelSchema]),
 
     /**
      * Raw network pattern.

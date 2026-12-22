@@ -156,10 +156,14 @@ describe('uBO differential CLI process', () => {
         expect(summary.reports[0].side).toBe('pinned');
         expect(summary.reports[0].paths.json).toMatch(/^\.differential\/ubo\//u);
         const report = JSON.parse(readFileSync(path.join(root, summary.reports[0].paths.json), 'utf8'));
-        expect(report.meta.commandLine).toContain('--suite');
-        expect(report.meta.commandLine).toEqual(expect.arrayContaining([
+        expect(report.meta.commandLine).toEqual([
+            'pnpm', 'test:differential:ubo',
             '--suite', 'full', '--limit', '10', '--adapters', 'ast', '--no-minimize',
-        ]));
+        ]);
+        expect(summary.reports[0].partial).toBe(true);
+        expect(summary.reports[0].unregisteredRevisions).toEqual([
+            expect.stringMatching(/^ubo:[0-9a-f]{12}:full$/u),
+        ]);
         expect(report.meta.method.suite).toBe('full');
         expect(report.meta.method.limit).toBe(10);
         expect(report.meta.method.adapters).toEqual(['ast']);

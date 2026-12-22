@@ -21,6 +21,11 @@ import { OperationStatus } from '../../scripts/shared/status';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
+/**
+ * Entry point for the report metadata. The commands compare the sources, so the tests need no build.
+ */
+const STUB_DIST = fileURLToPath(new URL('./fixtures/stub-dist.js', import.meta.url));
+
 const METADATA: OfflineMetadataOptions = {
     now: () => new Date('2026-12-15T00:00:00.000Z'),
     git: () => 'a'.repeat(40),
@@ -99,6 +104,7 @@ describe('offline released aspects', () => {
         }], [OfflineSuite.Conversion]);
         const result = OfflineDifferential.run({
             packageRoot: PACKAGE_ROOT,
+            distPath: STUB_DIST,
             documents,
             references: [OfflineReferenceName.V5],
             adapters: [CandidateAdapterName.Ast],
@@ -134,6 +140,7 @@ describe('offline released aspects', () => {
         }], [OfflineSuite.Fixtures]);
         const first = OfflineDifferential.run({
             packageRoot: PACKAGE_ROOT,
+            distPath: STUB_DIST,
             documents,
             references: [OfflineReferenceName.V5],
             adapters: [CandidateAdapterName.Ast],
@@ -174,6 +181,7 @@ describe('offline released aspects', () => {
         };
         const second = OfflineDifferential.run({
             packageRoot: PACKAGE_ROOT,
+            distPath: STUB_DIST,
             documents,
             references: [OfflineReferenceName.V5],
             adapters: [CandidateAdapterName.Ast],
@@ -225,6 +233,7 @@ describe('offline released aspects', () => {
         for (const reference of [OfflineReferenceName.V5, OfflineReferenceName.V4]) {
             const result = OfflineDifferential.run({
                 packageRoot: PACKAGE_ROOT,
+                distPath: STUB_DIST,
                 documents,
                 references: [reference],
                 adapters: [CandidateAdapterName.Ast],
@@ -290,6 +299,7 @@ describe('offline released aspects', () => {
         for (const reference of [OfflineReferenceName.V5, OfflineReferenceName.V4]) {
             const result = OfflineDifferential.run({
                 packageRoot: PACKAGE_ROOT,
+                distPath: STUB_DIST,
                 documents,
                 references: [reference],
                 adapters: [CandidateAdapterName.Ast],

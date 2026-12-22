@@ -145,6 +145,10 @@ process.exitCode = await UboDifferentialCli.main(process.argv.slice(2), {
     openEvaluator: async () => ({
         status: OperationStatus.Passed,
         evaluator: {
+            keptRanges: async (source: string) => ({
+                status: OperationStatus.Passed,
+                keptRanges: [0, source.length],
+            }),
             evaluate: async (lines: readonly string[]) => ({
                 status: OperationStatus.Passed,
                 records: lines.map((text, index) => lineRecord({

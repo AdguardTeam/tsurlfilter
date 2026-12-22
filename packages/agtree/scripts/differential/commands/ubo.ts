@@ -11,6 +11,7 @@ import {
     type LatestAcquisitionOptions,
     type LatestAcquisitionResult,
 } from '../../shared/acquisition';
+import { LineSplitter } from '../../shared/lines';
 import { CorpusFileRole, LockFile, type UboDifferentialLock } from '../../shared/lock';
 import { NodeAcquisitionTransport } from '../../shared/node-transport';
 import { UboSuite } from '../../shared/providers';
@@ -34,6 +35,7 @@ import { AgTreeAstValidatorAdapter } from '../adapters/agtree-ast-validator';
 import { DifferenceClusterer, type DifferenceObservation } from '../cluster';
 import { compare } from '../compare';
 import { DifferenceClass, ReferenceKind } from '../explainers';
+import { FilterListDefectDetector } from '../filter-defects';
 import { KnownDifferenceRegistry, type KnownDifferenceRegistryData, RegistryIssueKind } from '../known-differences';
 import {
     DifferentialDisposition,
@@ -64,39 +66,6 @@ const CANDIDATE_DIFF_SCHEMA = 'agtree-ubo-candidate-diff/1';
 export enum UboComparisonSide {
     Pinned = 'pinned',
     Candidate = 'candidate',
-}
-
-/**
- * Input supplied to an injectable filter-list defect detector.
- */
-export interface UboFilterListDefectInput {
-    /**
-     * Fixture and mutant documents selected for the run.
-     */
-    readonly documents: readonly UboCorpusDocument[];
-
-    /**
-     * Active suite, fixture, and mutant records.
-     */
-    readonly records: readonly UboSandboxLineRecord[];
-}
-
-/**
- * Narrow detector hook for proven list defects.
- *
- * The offline command accepts an already computed defect list. This uBO
- * interface is the integration point for a shared detector when it becomes
- * available; it stays separate from the known-difference registry.
- */
-export interface UboFilterListDefectsDetector {
-    /**
-     * Detects proven defects in the selected corpus.
-     *
-     * @param input Selected documents and records.
-     *
-     * @returns Defects rendered in the report section.
-     */
-    detect(input: UboFilterListDefectInput): FilterListDefect[] | Promise<FilterListDefect[]>;
 }
 
 /**
@@ -184,14 +153,9 @@ export interface UboDifferentialOptions {
     readonly registry?: KnownDifferenceRegistryData;
 
     /**
-     * Precomputed list defects rendered in the report section.
+     * Additional list defects rendered next to the detected ones.
      */
     readonly filterListDefects?: readonly FilterListDefect[];
-
-    /**
-     * Narrow detector hook for list defects, kept separate from the registry.
-     */
-    readonly filterListDefectsDetector?: UboFilterListDefectsDetector;
 
     /**
      * Whether report artifacts are written below .differential.
@@ -282,6 +246,16 @@ export interface UboReportSummary {
      * Report lifecycle status.
      */
     readonly status: OperationStatus;
+
+    /**
+     * Whether the registry counts were checked only as upper limits.
+     */
+    readonly partial: boolean;
+
+    /**
+     * Compared corpus revisions without registered counts.
+     */
+    readonly unregisteredRevisions: readonly string[];
 
     /**
      * Run totals.
@@ -512,6 +486,7 @@ export class UboDifferential {
                 reports: [],
             };
         }
+        const registeredRevision = UboCorpus.revision(pinnedLock, UboSuite.Small);
         const pinned = await UboDifferential.runSide({
             side: UboComparisonSide.Pinned,
             packageRoot,
@@ -519,6 +494,7 @@ export class UboDifferential {
             lock: pinnedLock,
             cacheRoot,
             suite,
+            registeredRevision,
             adapters,
             registry,
             options,
@@ -563,6 +539,7 @@ export class UboDifferential {
                 lock: candidateLock,
                 cacheRoot,
                 suite,
+                registeredRevision,
                 adapters,
                 registry,
                 options,
@@ -631,6 +608,7 @@ export class UboDifferential {
      * @param input.lock Active full uBO lock.
      * @param input.cacheRoot Shared cache root.
      * @param input.suite Selected suite.
+     * @param input.registeredRevision Revision of the pinned small suite, which the registry counts cover.
      * @param input.adapters Selected adapters.
      * @param input.registry Known-difference registry.
      * @param input.options Command options.
@@ -645,13 +623,15 @@ export class UboDifferential {
         lock: UboDifferentialLock;
         cacheRoot: string;
         suite: UboSuite;
+        registeredRevision: string;
         adapters: readonly CandidateAdapterName[];
         registry: KnownDifferenceRegistryData;
         options: UboDifferentialOptions;
         candidate?: LatestAcquisitionResult;
     }): Promise<UboSideResult> {
         const {
-            side, packageRoot, distPath, lock, cacheRoot, suite, adapters, registry, options, candidate,
+            side, packageRoot, distPath, lock, cacheRoot, suite, registeredRevision, adapters, registry, options,
+            candidate,
         } = input;
         const sandbox = await (options.runSandbox ?? ((sandboxOptions: UboSandboxOptions) => (
             UboSandboxRunner.run(sandboxOptions)
@@ -681,10 +661,18 @@ export class UboDifferential {
                     corpusRevision: revision,
                     fixture: false,
                 }));
-            const allDocuments = UboCorpus.load({ packageRoot });
+            const fixture = UboCorpus.read(packageRoot);
+            const kept = await evaluator.keptRanges(fixture);
+            if (kept.status !== OperationStatus.Passed || !kept.keptRanges) {
+                return {
+                    status: kept.status === OperationStatus.Passed ? OperationStatus.Failed : kept.status,
+                    reason: kept.error ?? 'The uBO preparser returned no ranges for the fixture',
+                };
+            }
+            const allDocuments = UboCorpus.fromText(fixture, kept.keptRanges);
             const capacities = [
                 suiteRecords.length,
-                ...allDocuments.map((document) => document.lines.length),
+                ...allDocuments.map((document) => document.records.length),
             ];
             const shares = options.limit === undefined
                 ? capacities
@@ -692,7 +680,7 @@ export class UboDifferential {
             const selectedSuiteRecords = suiteRecords.slice(0, shares[0]);
             const documents = allDocuments
                 .map((document, index) => UboCorpus.slice(document, shares[index + 1]))
-                .filter((document) => document.lines.length > 0);
+                .filter((document) => document.records.length > 0);
             const corpus = await UboDifferential.corpusRecords(evaluator, documents);
             if (corpus.status !== OperationStatus.Passed) {
                 return corpus;
@@ -711,11 +699,19 @@ export class UboDifferential {
                 adapters,
                 dialect,
             });
-            const filterListDefects = await UboDifferential.filterListDefects({
-                options,
-                documents,
-                records,
-            });
+            const filterListDefects = [
+                ...FilterListDefectDetector.detect([{
+                    file: allDocuments[0].file,
+                    fixture: true,
+                    lines: LineSplitter.split(fixture),
+                }]),
+                ...(options.filterListDefects ?? []),
+            ];
+            // The registry has counts for the pinned small suite only.
+            const unregisteredRevisions = revision === registeredRevision ? [] : [revision];
+            const partial = options.limit !== undefined
+                || unregisteredRevisions.length > 0
+                || DEFAULT_ADAPTERS.some((name) => !adapters.includes(name));
             const metadata = UboDifferential.metadata({
                 side,
                 packageRoot,
@@ -731,6 +727,8 @@ export class UboDifferential {
                 candidate,
                 revision,
                 dialect,
+                partial,
+                unregisteredRevisions,
             });
             const minimize = options.minimize !== false;
             let minimization: UboMinimizationSummary | undefined;
@@ -751,8 +749,9 @@ export class UboDifferential {
                 metadata,
                 observations,
                 registry,
-                partial: options.limit !== undefined || DEFAULT_ADAPTERS.some((name) => !adapters.includes(name)),
-                filterListDefects: [...filterListDefects],
+                partial,
+                unregisteredRevisions,
+                filterListDefects,
                 minimize: minimize
                     ? (difference) => minimizedInputs.get(difference.key)
                     : undefined,
@@ -769,6 +768,8 @@ export class UboDifferential {
                     reference: ReferenceKind.Ubo,
                     side,
                     status: artifacts.report.status,
+                    partial,
+                    unregisteredRevisions,
                     totals: artifacts.report.totals,
                     clusters: artifacts.report.clusters.length,
                     lifecycle: artifacts.report.lifecycle.length,
@@ -804,34 +805,23 @@ export class UboDifferential {
     ): Promise<{ status: OperationStatus; reason?: string; records?: UboSandboxLineRecord[] }> {
         const records: UboSandboxLineRecord[] = [];
         for (const document of documents) {
-            const indexes = document.lines
-                .map((line, index) => ({ line, index }))
-                .filter((entry) => entry.line.trim() !== '');
-            const evaluated = await evaluator.evaluate(indexes.map((entry) => entry.line));
+            const evaluated = await evaluator.evaluate(document.records.map((record) => record.text));
             if (evaluated.status !== OperationStatus.Passed) {
                 return {
                     status: evaluated.status,
                     reason: evaluated.error ?? 'Fixture evaluation did not complete',
                 };
             }
-            if (evaluated.records.length !== indexes.length) {
+            if (evaluated.records.length !== document.records.length) {
                 return {
                     status: OperationStatus.Failed,
                     reason: 'Fixture evaluation returned incomplete records',
                 };
             }
-            for (let index = 0; index < indexes.length; index += 1) {
-                const source = evaluated.records[index];
+            for (let index = 0; index < document.records.length; index += 1) {
                 records.push({
-                    ...source,
-                    file: document.file,
-                    line: indexes[index].index + 1,
-                    lineEnd: indexes[index].index + 1,
-                    text: indexes[index].line,
-                    cond: [],
-                    hint: null,
-                    affinity: null,
-                    active: true,
+                    ...evaluated.records[index],
+                    ...document.records[index],
                     chainActive: true,
                     corpusRevision: document.revision,
                     fixture: document.fixture,
@@ -985,33 +975,6 @@ export class UboDifferential {
     }
 
     /**
-     * Collects precomputed or detector-provided list defects.
-     *
-     * @param input Command options, documents, and records.
-     * @param input.options Command options.
-     * @param input.documents Selected fixture and mutant documents.
-     * @param input.records Active records.
-     *
-     * @returns Separate list defects.
-     */
-    private static async filterListDefects(input: {
-        options: UboDifferentialOptions;
-        documents: readonly UboCorpusDocument[];
-        records: readonly UboSandboxLineRecord[];
-    }): Promise<readonly FilterListDefect[]> {
-        if (input.options.filterListDefects !== undefined) {
-            return input.options.filterListDefects;
-        }
-        if (input.options.filterListDefectsDetector === undefined) {
-            return [];
-        }
-        return input.options.filterListDefectsDetector.detect({
-            documents: input.documents,
-            records: input.records,
-        });
-    }
-
-    /**
      * Creates one candidate adapter from its declared name.
      *
      * @param name Candidate adapter name.
@@ -1085,6 +1048,8 @@ export class UboDifferential {
      * @param input.candidate Candidate acquisition.
      * @param input.revision Registry corpus revision key.
      * @param input.dialect Actual dialect label.
+     * @param input.partial Whether the registry is checked only partially.
+     * @param input.unregisteredRevisions Compared revisions without registered counts.
      *
      * @returns Shared report metadata.
      */
@@ -1103,10 +1068,12 @@ export class UboDifferential {
         candidate?: LatestAcquisitionResult;
         revision: string;
         dialect: string;
+        partial: boolean;
+        unregisteredRevisions: readonly string[];
     }) {
         const {
             side, packageRoot, distPath, lock, cacheRoot, suite, adapters, options, sandbox,
-            documents, records, candidate, revision, dialect,
+            documents, records, candidate, revision, dialect, partial, unregisteredRevisions,
         } = input;
         const sources = options.metadata;
         const suiteFiles = new Map((sandbox.header?.files ?? []).map((file) => [file.file, file]));
@@ -1122,7 +1089,9 @@ export class UboDifferential {
         const corpus = [...observedCounts.entries()].map(([file, lines]) => {
             const suiteFile = suiteFiles.get(file);
             const document = documentFiles.get(file);
-            const fallbackText = document?.text ?? (observedText.get(file) ?? []).join('\n');
+            const fallbackText = document
+                ? UboCorpus.text(document.records)
+                : (observedText.get(file) ?? []).join('\n');
             const sha256 = suiteFile?.sha256
                 ?? createHash('sha256').update(fallbackText).digest('hex');
             return { name: file, sha256, lines };
@@ -1171,6 +1140,8 @@ export class UboDifferential {
                 aspect: AdapterAspect.Canonical,
                 corpusRevision: revision,
                 corpusSuites: observedSuites,
+                partial,
+                unregisteredRevisions: [...unregisteredRevisions],
                 candidateDiff: candidate?.diff ?? null,
             },
             commandLine: [...(options.commandLine ?? UboDifferential.actualCommandLine(packageRoot))],
