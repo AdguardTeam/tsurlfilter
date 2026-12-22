@@ -1652,11 +1652,6 @@ const MALFORMED_SELECTOR_LISTS = [
     },
 ];
 
-const CONVERTERS = [
-    ['HtmlRuleConverter', HtmlRuleConverter],
-    ['RuleConverter', RuleConverter],
-] as const;
-
 /**
  * A raw body is parsed by the converter itself, so both body modes must give
  * the same result.
@@ -1667,27 +1662,27 @@ const BODY_MODES = [
 ] as const;
 
 describe('HtmlRuleConverter', () => {
-    describe.each(CONVERTERS)('through %s', (_name, converter) => {
+    describe('through RuleConverter', () => {
         describe.each(BODY_MODES)('%s body', (_mode, options) => {
             test.each(TO_ADG_ROWS)("convertToAdg should convert '$actual' to '$expected'", (row) => {
-                expect(row).toBeConvertedProperlyNew(converter, 'convertToAdg', options);
+                expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToAdg', options);
             });
 
             test.each(TO_ADG_ERRORS)("convertToAdg should throw '$error' on '$actual'", (row) => {
-                expectConversionError(row, converter.convertToAdg, options);
+                expectConversionError(row, RuleConverter.convertToAdg, options);
             });
 
             test.each(TO_UBO_ROWS)("convertToUbo should convert '$actual' to '$expected'", (row) => {
-                expect(row).toBeConvertedProperlyNew(converter, 'convertToUbo', options);
+                expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToUbo', options);
             });
 
             test.each(TO_UBO_ERRORS)("convertToUbo should throw '$error' on '$actual'", (row) => {
-                expectConversionError(row, converter.convertToUbo, options);
+                expectConversionError(row, RuleConverter.convertToUbo, options);
             });
         });
 
         test.each(TO_ADG_RAW_BODY_ROWS)("convertToAdg should keep '$actual' as-is", (row) => {
-            expect(row).toBeConvertedProperlyNew(converter, 'convertToAdg');
+            expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToAdg');
         });
     });
 

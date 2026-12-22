@@ -8,7 +8,6 @@
 import 'vitest';
 
 import { type ErrorExpectation, type Facts } from '../test/cases/_schema';
-import { type ToBeConvertedProperly } from '../test/setup/custom-matchers/check-conversion';
 import { type ToBeConvertedProperlyNew } from '../test/setup/custom-matchers/check-conversion-new';
 import { type ConversionTarget } from '../test/setup/custom-matchers/to-convert-to';
 

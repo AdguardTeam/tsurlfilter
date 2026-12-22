@@ -9,30 +9,6 @@ import { type ConversionErrorRow, type ConversionRow, expectConversionError } fr
 
 const parser = new RuleParserPipeline();
 
-/**
- * Rules which this converter leaves to the other cosmetic converters.
- */
-const UNHANDLED_ROWS: ConversionRow[] = [
-    // Leave non-header removal rules as is
-    {
-        actual: '##+js(foo)',
-        expected: [
-            '##+js(foo)',
-        ],
-        shouldConvert: false,
-    },
-
-    // Unparseable body - not a responseheader(...) rule, kept as-is
-    // so that the main HTML filtering rule converter can handle it
-    {
-        actual: '$$script:contains((function(g,b,a,c,e,d))',
-        expected: [
-            '$$script:contains((function(g,b,a,c,e,d))',
-        ],
-        shouldConvert: false,
-    },
-];
-
 const TO_ADG_ROWS: ConversionRow[] = [
     // No domain
     {
@@ -114,20 +90,20 @@ describe('HeaderRemovalRuleConverter', () => {
         });
     });
 
-    test.each(UNHANDLED_ROWS)("should leave '$actual' as is", (row) => {
-        expect(row).toBeConvertedProperlyNew(HeaderRemovalRuleConverter, 'convertToAdg');
+    test('leaves an HTML filtering rule without responseheader() as is', () => {
+        const rule = '$$script:contains((function(g,b,a,c,e,d))';
+
+        expect({ actual: rule, expected: [rule], shouldConvert: false })
+            .toBeConvertedProperlyNew(RuleConverter, 'convertToAdg');
     });
 
-    describe.each([
-        ['HeaderRemovalRuleConverter', HeaderRemovalRuleConverter],
-        ['RuleConverter', RuleConverter],
-    ])('through %s', (_name, converter) => {
+    describe('through RuleConverter', () => {
         test.each(TO_ADG_ROWS)("should convert '$actual' to '$expected'", (row) => {
-            expect(row).toBeConvertedProperlyNew(converter, 'convertToAdg');
+            expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToAdg');
         });
 
         test.each(TO_ADG_ERRORS)("should throw '$error' on '$actual'", (row) => {
-            expectConversionError(row, converter.convertToAdg);
+            expectConversionError(row, RuleConverter.convertToAdg);
         });
     });
 });
