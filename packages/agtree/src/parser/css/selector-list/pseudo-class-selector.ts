@@ -14,10 +14,13 @@ import { cssIdentSequenceLength, cssStringLength } from '../../../css/tokenizer/
 import { isCssWhitespace } from '../../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../../errors/adblock-syntax-error';
 import { TokenType } from '../../../tokenizer/token-types';
-import { isExtendedCssPseudoClass, isXpathPseudoClass } from '../../../utils/extended-css-pseudo-classes';
-import { SPECIAL_PSEUDO_CLASS_NAMES } from '../../../utils/special-pseudo-classes';
+import {
+    isExtendedCssPseudoClass,
+    isSpecialPseudoClass,
+    isXpathPseudoClass,
+} from '../../../utils/extended-css-pseudo-classes';
 import type { ParserContext } from '../../context';
-import { regionEquals, tokenStart } from '../../context';
+import { tokenStart } from '../../context';
 import { findExtendedCssCloseParenOffset, findNestedExtCssCloseParenOffset } from '../extended-css-argument';
 import { findXPathCloseParenOffset } from '../xpath-argument';
 
@@ -159,9 +162,7 @@ export function handlePseudoClassSelector(
     // Special pseudo-classes take a raw-text argument. In CoreLibs the
     // argument is the raw text between the parentheses, so surrounding
     // whitespace is part of the matched text and must not be trimmed.
-    const hasRawArgument = SPECIAL_PSEUDO_CLASS_NAMES.some(
-        (specialName) => regionEquals(source, nameStart, nameEnd, specialName),
-    );
+    const hasRawArgument = isSpecialPseudoClass(source, nameStart, nameEnd);
 
     let argStart = NO_VALUE;
     let argEnd = NO_VALUE;

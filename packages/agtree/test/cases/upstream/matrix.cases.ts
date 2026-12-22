@@ -14539,6 +14539,23 @@ const cases: Case[] = [
             type: 'NetworkRule',
             syntax: 'Common',
         },
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgAny,
+                verdict: ValidationVerdict.Ok,
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.UboAny,
+                verdict: ValidationVerdict.Ok,
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AbpAny,
+                verdict: ValidationVerdict.Ok,
+            },
+        ],
     },
     {
         id: 'doc-matrix-537',
@@ -14683,6 +14700,18 @@ const cases: Case[] = [
             type: 'NetworkRule',
             syntax: 'Common',
         },
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgAny,
+                verdict: ValidationVerdict.Ok,
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.UboAny,
+                verdict: ValidationVerdict.Ok,
+            },
+        ],
     },
     {
         id: 'doc-matrix-544',
@@ -15243,7 +15272,21 @@ const cases: Case[] = [
             kind: 'Cosmetic',
             type: 'ScriptletInjectionRule',
             syntax: 'AdGuard',
+            args: ['trusted-set-cookie', 'a', 'b'],
         },
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgAny,
+                verdict: ValidationVerdict.Ok,
+            },
+            {
+                kind: ValidationKind.Scriptlet,
+                name: 'trusted-unknown-name',
+                platform: ValidationPlatform.AdgAny,
+                verdict: ValidationVerdict.Error,
+            },
+        ],
     },
     {
         id: 'doc-matrix-579',
@@ -15406,8 +15449,10 @@ const cases: Case[] = [
             kind: 'Cosmetic',
             type: 'ScriptletInjectionRule',
             syntax: 'UblockOrigin',
+            args: ['nobab.js'],
         },
-        roundTrip: 'none',
+        roundTrip: 'whitespace',
+        roundTripOutput: 'example.com##+js(nobab.js)',
         dialects: {
             adguard: {
                 error: {
@@ -15546,6 +15591,8 @@ const cases: Case[] = [
             kind: 'Cosmetic',
             type: 'ScriptletInjectionRule',
             syntax: 'AdblockPlus',
+            args: ['hide-if-contains', 'Sponsored', 'div'],
+            exception: true,
         },
         dialects: {
             adguard: {

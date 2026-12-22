@@ -29,6 +29,11 @@ export interface KnownViolation {
 const KNOWN = knownViolations as KnownViolation[];
 
 /**
+ * Issue that owns a new violation until someone assigns another one.
+ */
+const DEFAULT_ISSUE = 'AG-63802';
+
+/**
  * Counts violations by invariant and narrow family.
  */
 export class ViolationCounts {
@@ -74,11 +79,18 @@ export class ViolationCounts {
     }
 
     /**
-     * Returns deterministic count records for baseline generation.
+     * Returns deterministic count records for baseline generation. A violation
+     * that is already known keeps its issue.
+     *
+     * @param known Committed allowances.
      *
      * @returns Sorted known-violation records.
      */
-    public records(): KnownViolation[] {
+    public records(known: KnownViolation[] = KNOWN): KnownViolation[] {
+        const issues = new Map(known.map((entry) => [
+            ViolationCounts.key(entry.invariant, entry.family),
+            entry.issue,
+        ]));
         return [...this.counts]
             .map(([key, count]) => {
                 const separator = key.indexOf('|');
@@ -86,7 +98,7 @@ export class ViolationCounts {
                     invariant: key.slice(0, separator) as InvariantId,
                     family: key.slice(separator + 1),
                     count,
-                    issue: 'AG-63802',
+                    issue: issues.get(key) ?? DEFAULT_ISSUE,
                 };
             })
             .sort((left, right) => left.invariant.localeCompare(right.invariant)
@@ -97,17 +109,19 @@ export class ViolationCounts {
      * Returns diagnostic differences from the committed allowances.
      *
      * @param scope Optional check prefix or corpus option suffix.
+     * @param isPartial Whether only a part of the inputs was checked. Counts
+     * below the allowance are expected then.
      *
      * @returns Human-readable differences, including both directions.
      */
-    public differences(scope?: string): string[] {
+    public differences(scope?: string, isPartial = false): string[] {
         const observed = scope
             ? new Map([...this.counts].filter(([key]) => (
                 ViolationCounts.matchesScope(key.slice(key.indexOf('|') + 1), scope)
             )))
             : this.counts;
         const known = scope ? KNOWN.filter((entry) => ViolationCounts.matchesScope(entry.family, scope)) : KNOWN;
-        return ViolationCounts.compare(observed, known, this.examples);
+        return ViolationCounts.compare(observed, known, this.examples, isPartial);
     }
 
     /**
@@ -131,6 +145,7 @@ export class ViolationCounts {
      * @param observed Observed counts.
      * @param known Committed allowances.
      * @param examples First example for each observed key.
+     * @param isPartial Whether to report only counts above the allowance.
      *
      * @returns Human-readable differences, including both directions.
      */
@@ -138,6 +153,7 @@ export class ViolationCounts {
         observed: Map<string, number>,
         known: KnownViolation[],
         examples = new Map<string, string>(),
+        isPartial = false,
     ): string[] {
         const expected = new Map(known.map((entry) => [
             ViolationCounts.key(entry.invariant, entry.family),
@@ -148,7 +164,7 @@ export class ViolationCounts {
         for (const key of [...keys].sort()) {
             const actual = observed.get(key) ?? 0;
             const allowance = expected.get(key);
-            if (actual === allowance?.count) {
+            if (actual === allowance?.count || (isPartial && actual < (allowance?.count ?? 0))) {
                 continue;
             }
             const example = examples.get(key);

@@ -80,7 +80,7 @@ describe('documentation drift command', () => {
     });
 
     it('fails only for unreviewed additions with --fail-on-added', async () => {
-        const [directory, args] = await driftInputs('```adblock\n||example.com^\n```\n');
+        const [directory, args] = await driftInputs('```adblock\n||unreviewed.example.com^\n```\n');
         const result = spawnSync(TSX, [COMMAND, ...args], {
             cwd: directory,
             encoding: 'utf8',
@@ -88,7 +88,25 @@ describe('documentation drift command', () => {
 
         expect(result.status).toBe(1);
         expect(result.stdout).toContain('ADDED KB:');
-        expect(result.stdout).toContain('||example.com^');
+        expect(result.stdout).toContain('||unreviewed.example.com^');
         expect(result.stderr).toContain('Unreviewed additions: 1');
+    });
+
+    it('accepts an addition that is already listed as reviewed', async () => {
+        const [directory, args] = await driftInputs(
+            '```adblock\n||unreviewed.example.com^\n@@||example.com$document\n```\n',
+        );
+        const mixed = spawnSync(TSX, [COMMAND, ...args], { cwd: directory, encoding: 'utf8' });
+
+        expect(mixed.status).toBe(1);
+        expect(mixed.stdout).toContain('added=2');
+        expect(mixed.stderr).toContain('Unreviewed additions: 1');
+
+        const [reviewedDirectory, reviewedArgs] = await driftInputs('```adblock\n@@||example.com$document\n```\n');
+        const reviewed = spawnSync(TSX, [COMMAND, ...reviewedArgs], { cwd: reviewedDirectory, encoding: 'utf8' });
+
+        expect(reviewed.stdout).toContain('added=1');
+        expect(reviewed.stderr).toBe('');
+        expect(reviewed.status).toBe(0);
     });
 });

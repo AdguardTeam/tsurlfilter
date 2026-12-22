@@ -1,6 +1,5 @@
 {
     "format": "agtree-package-check/1",
-    "injectedVersion": "0.0.0",
     "knownRequireFailures": {
         ".": {
             "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",

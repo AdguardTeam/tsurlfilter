@@ -3990,6 +3990,58 @@ const cases: Case[] = [
         ],
     },
     {
+        id: 'doc-validation-093',
+        input: '||example.com^$~domain=example.org',
+        spec: ['MODG-02'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgAny,
+                verdict: ValidationVerdict.Error,
+                message: 'Non-negatable',
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.UboAny,
+                verdict: ValidationVerdict.Error,
+                message: 'Non-negatable',
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AbpAny,
+                verdict: ValidationVerdict.Error,
+                message: 'Non-negatable',
+            },
+        ],
+    },
+    {
+        id: 'doc-validation-094',
+        input: '||example.com^$_=value',
+        spec: ['MODG-10'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgAny,
+                verdict: ValidationVerdict.Error,
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.UboAny,
+                verdict: ValidationVerdict.Error,
+            },
+        ],
+    },
+    {
         id: 'doc-conversion-001',
         input: 'example.com##.ad:matches-media((min-width: 800px))',
         spec: ['UACT-04'],
