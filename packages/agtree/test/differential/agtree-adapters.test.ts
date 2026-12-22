@@ -43,6 +43,7 @@ describe('AGTree AST adapter', () => {
         });
         expect(agtreeAstAdapter.capabilities.enabled).toBe(true);
         expect(agtreeAstAdapter.capabilities.fields).toContain(CanonicalField.NetModifiers);
+        expect(agtreeAstAdapter.capabilities.fields).toContain(CanonicalField.RhHeader);
     });
 
     it('preserves cosmetic domains, separators, bodies, and negation', () => {

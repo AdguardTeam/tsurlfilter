@@ -467,7 +467,7 @@ The registry has exact counts for the pinned lock and the `small` suite.
 their uAssets lists. Such a run is partial (see
 [Register differences](#register-differences)), and the summary names the
 lists in `unregisteredRevisions`. Unexplained differences still fail. The
-complete `full` suite has some that are not reviewed yet.
+complete `full` suite has some that are not reviewed yet, so it fails.
 
 `--latest` resolves candidate HEAD revisions, acquires the candidate files
 into a separate cache directory, and runs the candidate in the same sandbox.
@@ -521,9 +521,9 @@ The comparison covers AdGuard syntax and the syntax that all products share. A
 rule that AGTree classifies as uBO or ABP syntax only is out of scope: it does
 not reach the adapter and needs no registry entry. The JSON summary and the
 report list the number of these lines for each syntax in `excludedLines`. A run
-without any rule in scope fails. AGTree classifies by the form of the rule, so
-a network rule or an element hiding rule stays in scope, whichever modifiers or
-pseudo-classes it has.
+without any rule in scope fails. Network rules stay in
+scope whichever modifiers they have. Cosmetic rules with uBO-only
+pseudo-classes, such as `:matches-path()`, are left out.
 
 Minimization is enabled by default. Use `--no-minimize` to disable it.
 Minimization re-queries the adapter for each candidate and preserves the

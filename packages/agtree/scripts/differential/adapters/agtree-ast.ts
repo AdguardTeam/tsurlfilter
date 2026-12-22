@@ -13,7 +13,6 @@ import { AgTreeCanon } from './agtree-canon';
 const EXPOSED_FIELDS = CANONICAL_FIELDS.filter((field) => ![
     CanonicalField.NetAnchors,
     CanonicalField.NetTypes,
-    CanonicalField.RhHeader,
 ].includes(field));
 
 /**
