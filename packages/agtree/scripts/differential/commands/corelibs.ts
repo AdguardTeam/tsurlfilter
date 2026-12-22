@@ -1,3 +1,5 @@
+/* eslint-disable no-await-in-loop -- Only one reference process runs at a time. */
+
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { loadavg } from 'node:os';
@@ -8,14 +10,21 @@ import { CoreLibsRunFailure, CoreLibsRunner, type CoreLibsRunResult } from '../.
 import { type CoreLibsCanonicalRecord, coreLibsCanonicalRecordSchema } from '../../shared/corelibs-schema';
 import { type LoadMetadata, type NodeReportMetadataDependencies, ReportMetadata } from '../../shared/report-metadata';
 import { OperationStatus } from '../../shared/status';
-import { AdapterAspect, type CanonicalAdapter } from '../adapter';
+import {
+    AdapterAspect,
+    type AdapterOptions,
+    type CanonicalAdapter,
+    ValidatorProduct,
+} from '../adapter';
 import { AgTreeAstAdapter } from '../adapters/agtree-ast';
-import { AgTreeAstValidatorAdapter } from '../adapters/agtree-ast-validator';
+import { AgTreeAstValidatorAdapter, VALIDATOR_PRODUCT_PLATFORMS } from '../adapters/agtree-ast-validator';
+import { ReleasedSyntax } from '../adapters/agtree-released';
 import { CANONICAL_FIELDS, type CanonicalRecord, CanonicalRecords } from '../canon';
 import { DifferentialCliError } from '../cli-status';
 import { type AnalyzedDifference, DifferenceClusterer, type DifferenceObservation } from '../cluster';
 import { compare } from '../compare';
 import { ReferenceKind } from '../explainers';
+import { FilterListDefectDetector } from '../filter-defects';
 import { KnownDifferenceRegistry, type KnownDifferenceRegistryData } from '../known-differences';
 import { DifferenceMinimizer } from '../minimize';
 import {
@@ -28,29 +37,31 @@ import {
 } from '../report';
 
 import { CoreLibsCorpus } from './corelibs-corpus';
+import { CoreLibsScope, type CoreLibsScopeSelection } from './corelibs-scope';
 import { type OfflineDocument, OfflineSuite } from './corpus';
 import { CandidateAdapterName } from './options';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const CORELIBS_REGISTRY = path.join('test', 'differential', 'known-differences', 'corelibs.json');
 
+const NO_COMPARABLE_RULES = 'CoreLibs comparison produced no comparable rules';
+const DEFAULT_SUITES: readonly OfflineSuite[] = [OfflineSuite.Fixtures, OfflineSuite.Mutants, OfflineSuite.Padding];
+const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = [CandidateAdapterName.Ast, CandidateAdapterName.Validator];
+
 /**
- * Narrow source-list defect detector that can be supplied by shared tooling.
- *
- * Detected defects are reported in the separate filter-list-defects section and
- * never become known-difference registry entries.
+ * CoreLibs is the engine of AdGuard products, so the validator candidate judges modifiers for an AdGuard product.
  */
-export interface CoreLibsFilterListDefectDetector {
-    /**
-     * Detects maintainer-facing defects in the compared source lists.
-     *
-     * @param input Compared documents.
-     * @param input.documents Source documents selected for this run.
-     *
-     * @returns Source-list defects kept outside the known-difference registry.
-     */
-    detect(input: { readonly documents: readonly OfflineDocument[] }): FilterListDefect[];
-}
+const VALIDATOR_OPTIONS: AdapterOptions = {
+    platforms: [VALIDATOR_PRODUCT_PLATFORMS[ValidatorProduct.AdguardForWindows]],
+};
+
+/**
+ * Adapter function that returns one record per rule.
+ */
+type CoreLibsRulesRunner = (options: {
+    rules: readonly string[];
+    environment: NodeJS.ProcessEnv;
+}) => Promise<CoreLibsRunResult>;
 
 /**
  * Metadata sources used by deterministic CoreLibs command tests.
@@ -102,6 +113,11 @@ export interface CoreLibsDifferentialOptions {
     readonly suites?: readonly OfflineSuite[];
 
     /**
+     * Whether the uBlock Origin list and its derived documents are compared too.
+     */
+    readonly uboList?: boolean;
+
+    /**
      * Selected candidate adapters.
      */
     readonly adapters?: readonly CandidateAdapterName[];
@@ -122,14 +138,9 @@ export interface CoreLibsDifferentialOptions {
     readonly registry?: KnownDifferenceRegistryData;
 
     /**
-     * Explicit source-list defects kept outside the known-difference registry.
+     * Additional source-list defects rendered next to the detected ones.
      */
     readonly filterListDefects?: readonly FilterListDefect[];
-
-    /**
-     * Shared source-list defect detector, when one is available.
-     */
-    readonly filterListDefectDetector?: CoreLibsFilterListDefectDetector;
 
     /**
      * Process environment containing the optional adapter variable.
@@ -159,10 +170,7 @@ export interface CoreLibsDifferentialOptions {
     /**
      * Injectable runner used by tests.
      */
-    readonly runner?: (options: {
-        rules: readonly string[];
-        environment: NodeJS.ProcessEnv;
-    }) => Promise<CoreLibsRunResult>;
+    readonly runner?: CoreLibsRulesRunner;
 }
 
 /**
@@ -178,6 +186,21 @@ export interface CoreLibsReportSummary {
      * Report lifecycle status.
      */
     readonly status: OperationStatus;
+
+    /**
+     * Whether the registry counts were checked only as upper limits.
+     */
+    readonly partial: boolean;
+
+    /**
+     * Compared corpus revisions without registered counts.
+     */
+    readonly unregisteredRevisions: readonly string[];
+
+    /**
+     * Number of lines outside the comparison scope, by syntax name.
+     */
+    readonly excludedLines: Readonly<Record<string, number>>;
 
     /**
      * Run totals.
@@ -235,6 +258,14 @@ export interface CoreLibsDifferentialResult {
  */
 export class CoreLibsDifferential {
     /**
+     * Rules sent to one adapter process.
+     *
+     * The time and output limits of `CoreLibsRunner` apply to one process, and the complete corpus does not fit
+     * into them.
+     */
+    public static readonly batchSize = 100_000;
+
+    /**
      * Runs the optional CoreLibs reference over the selected corpus.
      *
      * @param options Command options and injected dependencies.
@@ -263,7 +294,8 @@ export class CoreLibsDifferential {
         try {
             documents = options.documents ?? CoreLibsCorpus.load({
                 packageRoot,
-                suites: options.suites ?? [OfflineSuite.Fixtures, OfflineSuite.Mutants, OfflineSuite.Padding],
+                suites: options.suites ?? DEFAULT_SUITES,
+                uboList: options.uboList,
                 limit: options.limit,
             });
         } catch {
@@ -280,41 +312,17 @@ export class CoreLibsDifferential {
                 reports: [],
             };
         }
-        const rules = documents.flatMap((document) => [...document.lines]);
-        const runner = options.runner
-            ?? ((input: { rules: readonly string[]; environment: NodeJS.ProcessEnv }) => (
-                CoreLibsRunner.run(input)
-            ));
-        const result = await runner({ rules, environment });
-        if (result.status === OperationStatus.Skipped) {
-            return { status: OperationStatus.Skipped, reason: result.message, reports: [] };
+        const scope = CoreLibsScope.select(documents);
+        if (scope.rules === 0) {
+            return { status: OperationStatus.Failed, reason: NO_COMPARABLE_RULES, reports: [] };
         }
-        if (result.status === OperationStatus.Failed) {
-            const status = result.failure === CoreLibsRunFailure.AdapterUnavailable
-                ? OperationStatus.InfraUnavailable
-                : OperationStatus.Failed;
-            return { status, reason: result.message, reports: [] };
+        const rules = scope.entries.map((entry) => entry.text);
+        const runner = options.runner ?? ((input) => CoreLibsRunner.run(input));
+        const outcome = await CoreLibsDifferential.referenceRecords(runner, rules, environment);
+        if (!('records' in outcome)) {
+            return { ...outcome, reports: [] };
         }
-        if (result.status === OperationStatus.InfraUnavailable) {
-            return { status: OperationStatus.InfraUnavailable, reason: result.message, reports: [] };
-        }
-        let records: CoreLibsCanonicalRecord[];
-        try {
-            records = result.records.map((record) => coreLibsCanonicalRecordSchema.parse(record));
-        } catch {
-            return {
-                status: OperationStatus.Failed,
-                reason: 'Adapter returned an invalid canonical record',
-                reports: [],
-            };
-        }
-        if (records.length !== rules.length) {
-            return {
-                status: OperationStatus.Failed,
-                reason: `Adapter line count mismatch: expected ${rules.length}, received ${records.length}`,
-                reports: [],
-            };
-        }
+        const { records } = outcome;
         let registry: KnownDifferenceRegistryData;
         try {
             registry = options.registry === undefined
@@ -334,25 +342,17 @@ export class CoreLibsDifferential {
                 reports: [],
             };
         }
-        let filterListDefects: FilterListDefect[];
-        try {
-            filterListDefects = [
-                ...(options.filterListDefects ?? []),
-                ...(options.filterListDefectDetector?.detect({ documents }) ?? []),
-            ];
-        } catch {
-            return {
-                status: OperationStatus.Failed,
-                reason: 'CoreLibs filter-list defect detection failed',
-                reports: [],
-            };
-        }
-        const adapters = options.adapters ?? [CandidateAdapterName.Ast, CandidateAdapterName.Validator];
+        const filterListDefects = [
+            ...FilterListDefectDetector.detect(documents),
+            ...(options.filterListDefects ?? []),
+        ];
+        const adapters = options.adapters ?? DEFAULT_ADAPTERS;
         try {
             const summary = CoreLibsDifferential.report({
                 packageRoot,
                 distPath,
                 documents,
+                scope,
                 records,
                 adapters,
                 registry,
@@ -380,6 +380,7 @@ export class CoreLibsDifferential {
      * @param input.packageRoot AGTree package root.
      * @param input.distPath Built entry point path.
      * @param input.documents Compared documents.
+     * @param input.scope Compared lines and excluded line counts.
      * @param input.records Adapter records in rule order.
      * @param input.adapters Selected candidate adapters.
      * @param input.registry Validated known-difference registry.
@@ -393,6 +394,7 @@ export class CoreLibsDifferential {
         packageRoot: string;
         distPath: string;
         documents: readonly OfflineDocument[];
+        scope: CoreLibsScopeSelection;
         records: readonly CoreLibsCanonicalRecord[];
         adapters: readonly CandidateAdapterName[];
         registry: KnownDifferenceRegistryData;
@@ -404,6 +406,7 @@ export class CoreLibsDifferential {
             packageRoot,
             distPath,
             documents,
+            scope,
             records,
             adapters,
             registry,
@@ -411,27 +414,23 @@ export class CoreLibsDifferential {
             filterListDefects,
             options,
         } = input;
-        const entries = documents.flatMap((document) => document.lines.map((text, index) => ({
-            document,
-            text,
-            line: index + 1,
-        })));
+        const { entries, excludedLines } = scope;
         const observations: DifferenceObservation[] = [];
         for (const adapterName of adapters) {
             const adapter = CoreLibsDifferential.createAdapter(adapterName);
             const rules = entries.map((entry) => entry.text);
-            const canonical = adapter.toCanonical(rules);
+            const canonical = adapter.toCanonical(rules, VALIDATOR_OPTIONS);
             for (let index = 0; index < entries.length; index += 1) {
                 const entry = entries[index];
                 const reference = CoreLibsDifferential.referenceRecord(records[index]);
-                const candidate = CoreLibsDifferential.candidateRecord(canonical[index]);
+                const candidate = canonical[index];
                 observations.push({
                     input: entry.text,
                     reference: ReferenceKind.CoreLibs,
                     adapter: adapterName,
                     leftRecord: reference,
                     rightRecord: candidate,
-                    rightOutput: canonical[index],
+                    rightOutput: candidate,
                     comparison: compare(reference, candidate),
                     provenance: {
                         file: entry.document.file,
@@ -448,6 +447,11 @@ export class CoreLibsDifferential {
         const minimize = minimizeEnabled
             ? CoreLibsDifferential.minimizer({ environment, adapters })
             : undefined;
+        const partial = CoreLibsDifferential.isPartial(options, adapters);
+        // The registry has counts for the default corpus only.
+        const unregisteredRevisions = options.documents === undefined
+            ? [...new Set(documents.filter(CoreLibsCorpus.isUboList).map((document) => document.revision))].sort()
+            : [];
         const sources = options.metadata;
         const metadata = ReportMetadata.collectNode({
             packageRoot,
@@ -459,10 +463,14 @@ export class CoreLibsDifferential {
                 lines: document.lines.length,
             })),
             method: {
-                reference: 'corelibs',
+                reference: ReferenceKind.CoreLibs,
                 adapters: [...adapters],
                 suites: [...new Set(documents.map((document) => document.name.split('/')[0]))].sort(),
                 limit: options.limit ?? null,
+                partial,
+                unregisteredRevisions,
+                comparedSyntaxes: [ReleasedSyntax.Adg, ReleasedSyntax.Common],
+                excludedLines: { ...excludedLines },
                 minimize: minimizeEnabled,
                 aspect: AdapterAspect.Canonical,
                 corpusRevisions: [...new Set(documents.map((document) => document.revision))].sort(),
@@ -478,7 +486,8 @@ export class CoreLibsDifferential {
             metadata,
             observations,
             registry,
-            partial: options.limit !== undefined,
+            partial,
+            unregisteredRevisions,
             filterListDefects: [...filterListDefects],
             minimize,
         });
@@ -489,6 +498,9 @@ export class CoreLibsDifferential {
         return {
             reference: ReferenceKind.CoreLibs,
             status: artifacts.report.status,
+            partial,
+            unregisteredRevisions,
+            excludedLines,
             totals: artifacts.report.totals,
             clusters: artifacts.report.clusters.length,
             lifecycle: artifacts.report.lifecycle.length,
@@ -496,6 +508,73 @@ export class CoreLibsDifferential {
             paths,
             ...(options.captureArtifacts ? { artifacts } : {}),
         };
+    }
+
+    /**
+     * Checks whether the options select only a part of the default comparison.
+     *
+     * In-memory documents always are the complete corpus of their run.
+     *
+     * @param options Command options.
+     * @param adapters Selected candidate adapters.
+     *
+     * @returns Whether exact registry counts cannot be checked.
+     */
+    private static isPartial(
+        options: CoreLibsDifferentialOptions,
+        adapters: readonly CandidateAdapterName[],
+    ): boolean {
+        if (options.documents !== undefined) {
+            return false;
+        }
+        const suites = options.suites ?? DEFAULT_SUITES;
+        return options.limit !== undefined
+            || options.uboList === true
+            || DEFAULT_SUITES.some((suite) => !suites.includes(suite))
+            || DEFAULT_ADAPTERS.some((adapter) => !adapters.includes(adapter));
+    }
+
+    /**
+     * Reads the reference records of all rules, one adapter process per batch.
+     *
+     * @param runner Adapter function.
+     * @param rules Rules of the whole corpus.
+     * @param environment Process environment containing the adapter.
+     *
+     * @returns One record per rule, or the outcome of the first batch that did not complete.
+     */
+    private static async referenceRecords(
+        runner: CoreLibsRulesRunner,
+        rules: readonly string[],
+        environment: NodeJS.ProcessEnv,
+    ): Promise<{ records: CoreLibsCanonicalRecord[] } | { status: OperationStatus; reason?: string }> {
+        const records: CoreLibsCanonicalRecord[] = [];
+        for (let start = 0; start < rules.length; start += CoreLibsDifferential.batchSize) {
+            const batch = rules.slice(start, start + CoreLibsDifferential.batchSize);
+            const result = await runner({ rules: batch, environment });
+            if (result.status !== OperationStatus.Passed) {
+                return {
+                    status: result.failure === CoreLibsRunFailure.AdapterUnavailable
+                        ? OperationStatus.InfraUnavailable
+                        : result.status,
+                    reason: result.message,
+                };
+            }
+            if (result.records.length !== batch.length) {
+                return {
+                    status: OperationStatus.Failed,
+                    reason: `Adapter line count mismatch: expected ${batch.length}, received ${result.records.length}`,
+                };
+            }
+            try {
+                for (const record of result.records) {
+                    records.push(coreLibsCanonicalRecordSchema.parse(record));
+                }
+            } catch {
+                return { status: OperationStatus.Failed, reason: 'Adapter returned an invalid canonical record' };
+            }
+        }
+        return { records };
     }
 
     /**
@@ -509,7 +588,7 @@ export class CoreLibsDifferential {
         if (comparableRules === 0) {
             throw new DifferentialCliError(
                 OperationStatus.Failed,
-                'CoreLibs comparison produced no comparable rules',
+                NO_COMPARABLE_RULES,
             );
         }
     }
@@ -549,6 +628,9 @@ export class CoreLibsDifferential {
                 signature: difference.signature,
             };
             const evaluate = (candidate: string): AnalyzedDifference | null => {
+                if (!CoreLibsScope.includes(candidate)) {
+                    return null;
+                }
                 const result = CoreLibsRunner.runSync({ rules: [candidate], environment: input.environment });
                 if (result.status !== OperationStatus.Passed || result.records.length !== 1) {
                     if (result.failure === CoreLibsRunFailure.AdapterUnavailable) {
@@ -563,7 +645,7 @@ export class CoreLibsDifferential {
                     );
                 }
                 const leftRecord = CoreLibsDifferential.referenceRecord(result.records[0]);
-                const rightRecord = adapter.toCanonical([candidate])[0];
+                const rightRecord = adapter.toCanonical([candidate], VALIDATOR_OPTIONS)[0];
                 return DifferenceClusterer.analyze({
                     input: candidate,
                     reference: ReferenceKind.CoreLibs,
@@ -637,17 +719,6 @@ export class CoreLibsDifferential {
             reference.unsupported = record.unsupported;
         }
         return reference;
-    }
-
-    /**
-     * Uses the complete candidate canonical record for comparison.
-     *
-     * @param record Current canonical record.
-     *
-     * @returns Candidate record with every exposed field.
-     */
-    private static candidateRecord(record: CanonicalRecord): CanonicalRecord {
-        return record;
     }
 
     /**

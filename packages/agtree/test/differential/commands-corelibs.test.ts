@@ -43,6 +43,11 @@ import { OperationStatus } from '../../scripts/shared/status';
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const CLI_CHILD = path.join(PACKAGE_ROOT, 'test', 'differential', 'fixtures', 'corelibs-cli-child.ts');
 
+/**
+ * Line number of the first rule in the AdGuard Base fixture. Only comments precede it.
+ */
+const FIRST_RULE_LINE = 18;
+
 const METADATA: CoreLibsMetadataOptions = {
     now: () => new Date('2026-12-15T00:00:00.000Z'),
     git: (args: string[]) => (args[0] === 'rev-parse' ? '1'.repeat(40) : ''),
@@ -219,7 +224,7 @@ const FIELD_MISMATCHES: readonly {
         rule: "example.com#%#//scriptlet('abort-on-property-read', 'foo')",
         value: ['"', '"'],
     },
-    { field: CanonicalField.HtmlBody, rule: 'example.com##^script', value: 'div' },
+    { field: CanonicalField.HtmlBody, rule: 'example.com$$script', value: 'div' },
     { field: CanonicalField.RhHeader, rule: '||example.com^$script', value: 'X-Test' },
     { field: CanonicalField.PreDirective, rule: '!#if adguard', value: 'if-x' },
     { field: CanonicalField.PreValue, rule: '!#if adguard', value: 'other' },
@@ -398,23 +403,23 @@ describe('CoreLibs differential command', () => {
         const documentsFromRealCorpus = CoreLibsCorpus.load({
             packageRoot: PACKAGE_ROOT,
             suites: [],
-            limit: 4,
+            limit: FIRST_RULE_LINE,
         });
         const resolved = await run(environmentFor(adapter), {
             packageRoot: makePackageRoot(),
             documents: documentsFromRealCorpus,
             suites: [],
-            limit: 4,
+            limit: FIRST_RULE_LINE,
         }).result;
 
         expect(resolved.status).toBe(OperationStatus.Failed);
         const { report } = resolved.reports[0];
         expect(report.meta.corpus).toEqual([
-            expect.objectContaining({ name: 'ag-base', lines: 4 }),
+            expect.objectContaining({ name: 'ag-base', lines: FIRST_RULE_LINE }),
         ]);
-        expect(report.meta.method.limit).toBe(4);
+        expect(report.meta.method.limit).toBe(FIRST_RULE_LINE);
         expect(report.meta.method.corpusRevisions).toEqual([
-            expect.stringMatching(/^corelibs@[0-9a-f]{64}$/),
+            expect.stringMatching(/^fixtures@[0-9a-f]{64}$/),
         ]);
     });
 
@@ -484,26 +489,186 @@ describe('CoreLibs differential command', () => {
         ]));
     });
 
-    it('keeps injected filter-list defects separate from the known-difference registry', async () => {
-        const adapter = makeAdapter(makePackageRoot());
+    it('detects list defects in every run and keeps them out of the registry checks', async () => {
         const defect: FilterListDefect = {
             text: '||example.com^',
             provenance: { file: 'ag-base', line: 1, text: '||example.com^' },
             explanation: 'The source list repeats a rule without effect.',
             references: ['https://example.org/list-issue'],
         };
-        const detector = {
-            detect: vi.fn(() => [defect]),
-        };
-        const resolved = await run(environmentFor(adapter), {
-            filterListDefectDetector: detector,
+        const resolved = await run(environmentFor(makeAdapter(makePackageRoot())), {
+            documents: documentsFor('||192.0.2.10^$network'),
+            filterListDefects: [defect],
         }).result;
 
         expect(resolved.status).toBe(OperationStatus.Passed);
-        expect(detector.detect).toHaveBeenCalledTimes(1);
-        expect(resolved.reports[0].report.filterListDefects).toHaveLength(1);
+        expect(resolved.reports[0].report.filterListDefects.map(({ text }) => text))
+            .toEqual(['||192.0.2.10^$network', '||example.com^']);
         expect(resolved.reports[0].report.lifecycle).toEqual([]);
         expect(resolved.reports[0].artifacts!.discrepanciesJsonl).toBe('');
+    });
+
+    it('judges modifiers for an AdGuard product', async () => {
+        const resolved = await run(environmentFor(makeAdapter(makePackageRoot())), {
+            documents: documentsFor('||example.com^$removeheader=location'),
+            adapters: [CandidateAdapterName.Ast, CandidateAdapterName.Validator],
+        }).result;
+
+        expect(resolved.status).toBe(OperationStatus.Passed);
+    });
+
+    it('sends the corpus to the adapter in batches', async () => {
+        const count = CoreLibsDifferential.batchSize + 1;
+        const sizes: number[] = [];
+        const runWith = (failingBatch?: number, missingRecords = 0) => {
+            sizes.length = 0;
+            return run(environmentFor('unused'), {
+                documents: OfflineCorpus.fromFixtures([{
+                    name: 'fixtures/batches.txt',
+                    text: '||example.com^\n'.repeat(count),
+                }], [OfflineSuite.Fixtures]),
+                captureArtifacts: false,
+                runner: async ({ rules }: { rules: readonly string[] }) => {
+                    sizes.push(rules.length);
+                    const failed = sizes.length === failingBatch;
+                    return {
+                        status: failed ? OperationStatus.Failed : OperationStatus.Passed,
+                        message: failed ? 'The adapter timed out' : undefined,
+                        records: rules.slice(missingRecords).map(() => ({
+                            cls: CanonicalClass.Network,
+                            subtype: CanonicalSubtype.Network,
+                            accepted: true,
+                            exception: false,
+                        })),
+                    };
+                },
+            }).result;
+        };
+
+        const passed = await runWith();
+        expect(passed.status, passed.reason).toBe(OperationStatus.Passed);
+        expect(sizes).toEqual([CoreLibsDifferential.batchSize, 1]);
+        expect(passed.reports[0].totals.lines).toBe(count);
+
+        expect(await runWith(2)).toEqual({
+            status: OperationStatus.Failed,
+            reason: 'The adapter timed out',
+            reports: [],
+        });
+        expect((await runWith(undefined, 1)).reason).toMatch(/line count mismatch: expected 100000, received 99999/i);
+    }, 120_000);
+
+    it('compares comments and blank lines when the reference has no subtype or exception flag for them', async () => {
+        const lines = ['! comment', '', '||example.com^'];
+        const candidates = new AgTreeAstAdapter().toCanonical(lines);
+        const runWith = (overrides: Partial<CoreLibsCanonicalRecord>) => run(environmentFor('unused'), {
+            documents: documentsFor(lines.join('\n')),
+            runner: async () => ({
+                status: OperationStatus.Passed,
+                records: candidates.map(({
+                    cls, subtype, accepted, exception,
+                }) => ({
+                    cls, subtype, accepted, exception, ...overrides,
+                })),
+            }),
+        }).result;
+
+        const passed = await runWith({});
+        expect(passed.status, passed.reason).toBe(OperationStatus.Passed);
+        expect(passed.reports[0].report.fieldStates.ast.exception).toMatchObject({ 'not-applicable': 2, match: 1 });
+
+        const notExposed = await runWith({ exception: CanonicalSentinel.NotExposed });
+        expect(notExposed.status, notExposed.reason).toBe(OperationStatus.Passed);
+        expect(notExposed.reports[0].report.fieldStates.ast.exception).toMatchObject({ 'not-exposed': 3 });
+
+        expect((await runWith({ exception: true })).status).toBe(OperationStatus.Failed);
+    });
+
+    it('leaves out and counts rules that only uBlock Origin or Adblock Plus reads', async () => {
+        const adapter = makeAdapter(makePackageRoot());
+        const sent: string[] = [];
+        const rules = [
+            'example.com##+js(set, foo, bar)',
+            '||example.com^',
+            'example.com#$#log foo',
+            'example.com##^script',
+            '||example.org^',
+        ];
+        const resolved = await run(environmentFor(adapter), {
+            documents: documentsFor(rules.join('\n')),
+            runner: async ({ rules: batch }: { rules: readonly string[] }) => {
+                sent.push(...batch);
+                return {
+                    status: OperationStatus.Passed,
+                    records: batch.map((rule) => ({
+                        cls: CanonicalClass.Network,
+                        subtype: CanonicalSubtype.Network,
+                        accepted: rule !== '||example.org^',
+                        exception: false,
+                    })),
+                };
+            },
+        }).result;
+
+        expect(sent).toEqual(['||example.com^', '||example.org^']);
+        // A difference in common syntax still fails and keeps its line number.
+        expect(resolved.status).toBe(OperationStatus.Failed);
+        expect(JSON.parse(resolved.reports[0].artifacts!.discrepanciesJsonl)).toMatchObject({
+            input: '||example.org^',
+            provenance: { line: 5 },
+        });
+        expect(resolved.reports[0].excludedLines).toEqual({ ubo: 2, abp: 1 });
+        expect(resolved.reports[0].report.meta.method).toMatchObject({
+            comparedSyntaxes: ['adg', 'common'],
+            excludedLines: { ubo: 2, abp: 1 },
+        });
+        expect(resolved.reports[0].artifacts!.reportMarkdown).toContain('"excludedLines":{"ubo":2,"abp":1}');
+    });
+
+    it.each([
+        ['uBlock Origin rules', 'example.com##+js(set, foo, bar)'],
+        ['comments', '! comment'],
+    ])('fails when only %s remain', async (_label, text) => {
+        const marker = path.join(makePackageRoot(), 'adapter-launched');
+        const adapter = makeAdapter(makePackageRoot());
+        const resolved = await run(environmentFor(adapter, { CORE_MARKER: marker }), {
+            documents: documentsFor(text),
+        }).result;
+
+        expect(resolved).toEqual({
+            status: OperationStatus.Failed,
+            reason: 'CoreLibs comparison produced no comparable rules',
+            reports: [],
+        });
+        expect(existsSync(marker)).toBe(false);
+    });
+
+    it('is partial without a default suite or adapter and with the uBO list', async () => {
+        const root = makePackageRoot();
+        mkdirSync(path.join(root, 'test', 'fixtures'), { recursive: true });
+        writeFileSync(path.join(root, 'test', 'fixtures', 'ag-base.txt'), '||example.com^\n');
+        writeFileSync(path.join(root, 'test', 'fixtures', 'ubo-filters.txt'), '||example.org^\n');
+        const complete = {
+            packageRoot: root,
+            documents: undefined,
+            suites: undefined,
+            adapters: undefined,
+        };
+        const summary = async (overrides: Record<string, unknown>) => {
+            const { reports } = await run(environmentFor(makeAdapter(makePackageRoot())), {
+                ...complete,
+                ...overrides,
+            }).result;
+            const { partial, unregisteredRevisions } = reports[0];
+            expect(reports[0].report.meta.method).toMatchObject({ partial, unregisteredRevisions });
+            return { partial, revisions: unregisteredRevisions.length };
+        };
+
+        expect(await summary({})).toEqual({ partial: false, revisions: 0 });
+        expect(await summary({ limit: 1 })).toEqual({ partial: true, revisions: 0 });
+        expect(await summary({ suites: [OfflineSuite.Fixtures] })).toEqual({ partial: true, revisions: 0 });
+        expect(await summary({ adapters: [CandidateAdapterName.Ast] })).toEqual({ partial: true, revisions: 0 });
+        expect(await summary({ uboList: true })).toEqual({ partial: true, revisions: 3 });
     });
 
     it('fails with a neutral reason for an invalid known-difference registry', async () => {
@@ -580,7 +745,7 @@ describe('CoreLibs differential command', () => {
     it('returns unavailable infrastructure before reading a missing build', async () => {
         const adapter = makeAdapter(makePackageRoot());
         const resolved = await run(environmentFor(adapter), {
-            distPath: path.join(PACKAGE_ROOT, 'dist', 'missing.js'),
+            distPath: path.join(PACKAGE_ROOT, 'missing', 'index.js'),
         }).result;
 
         expect(resolved.status).toBe(OperationStatus.InfraUnavailable);
@@ -657,7 +822,7 @@ describe('CoreLibs differential command line interface', () => {
     it('uses two for unavailable infrastructure', async () => {
         const adapter = makeAdapter(makePackageRoot());
         const { code, output } = await main([], environmentFor(adapter), {
-            distPath: path.join(PACKAGE_ROOT, 'dist', 'missing.js'),
+            distPath: path.join(PACKAGE_ROOT, 'missing', 'index.js'),
         });
 
         expect(code).toBe(2);

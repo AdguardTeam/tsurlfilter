@@ -52,6 +52,11 @@ export class CoreLibsDifferentialCli {
                 reports: result.reports.map((report) => ({
                     reference: report.reference,
                     status: report.status,
+                    partial: report.partial,
+                    ...(report.unregisteredRevisions.length > 0
+                        ? { unregisteredRevisions: report.unregisteredRevisions }
+                        : {}),
+                    excludedLines: report.excludedLines,
                     totals: report.totals,
                     clusters: report.clusters,
                     lifecycle: report.lifecycle,

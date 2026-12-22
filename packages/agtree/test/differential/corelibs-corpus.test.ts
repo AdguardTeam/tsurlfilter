@@ -17,6 +17,7 @@ import {
 
 import { CoreLibsCorpus } from '../../scripts/differential/commands/corelibs-corpus';
 import { OfflineSuite } from '../../scripts/differential/commands/corpus';
+import { CorpusRevision } from '../../scripts/differential/commands/revision';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const directories: string[] = [];
@@ -53,33 +54,36 @@ describe('CoreLibs comparison corpus', () => {
             fixture: true,
         });
         expect(documents[0].lines).toHaveLength(3);
-        expect(documents[0].revision).toMatch(/^corelibs@[0-9a-f]{64}$/);
+        expect(documents[0].revision).toMatch(/^fixtures@[0-9a-f]{64}$/);
+        expect(documents[0].contentSha256).toBe(CorpusRevision.sha256(documents[0].text));
     });
 
-    it('combines AdGuard Base with selected offline suites', () => {
-        const documents = CoreLibsCorpus.load({
-            packageRoot: makeRoot(),
-            suites: [OfflineSuite.Fixtures],
-        });
+    it('derives all default documents from AdGuard Base and adds the uBlock Origin list on request', () => {
+        const options = { packageRoot: makeRoot(), suites: [OfflineSuite.Fixtures, OfflineSuite.Mutants] };
+        const names = (uboList: boolean) => CoreLibsCorpus.load({ ...options, uboList })
+            .map((document) => document.name);
 
-        expect(documents.map((document) => document.name)).toEqual([
+        expect(names(false)).toEqual(['ag-base', 'mutants/ag-base.txt']);
+        expect(names(true)).toEqual([
             'ag-base',
+            'mutants/ag-base.txt',
             'fixtures/ubo-filters.txt',
+            'mutants/ubo-filters.txt',
         ]);
-        expect(new Set(documents.map((document) => document.revision)).size).toBe(1);
+        expect(CoreLibsCorpus.load({ ...options, uboList: true }).map(CoreLibsCorpus.isUboList))
+            .toEqual([false, false, true, true]);
     });
 
-    it('derives the revision from the complete corpus even when a smoke limit truncates it', () => {
+    it('keeps every revision key independent of the selected suites and of a line limit', () => {
         const root = makeRoot();
-        const full = CoreLibsCorpus.load({ packageRoot: root, suites: [OfflineSuite.Fixtures] });
-        const limited = CoreLibsCorpus.load({
-            packageRoot: root,
-            suites: [OfflineSuite.Fixtures],
-            limit: 2,
-        });
+        const [base] = CoreLibsCorpus.load({ packageRoot: root, suites: [] });
+        const full = CoreLibsCorpus.load({ packageRoot: root, suites: [OfflineSuite.Mutants] });
+        const limited = CoreLibsCorpus.load({ packageRoot: root, suites: [OfflineSuite.Mutants], limit: 3 });
 
-        expect(limited.flatMap((document) => document.lines)).toHaveLength(2);
-        expect(limited[0].revision).toBe(full[0].revision);
+        expect(full[0].revision).toBe(base.revision);
+        expect(limited.map((document) => document.lines.length)).toEqual([2, 1]);
+        expect(limited.map((document) => document.revision)).toEqual(full.map((document) => document.revision));
+        expect(limited[1].contentSha256).toBe(CorpusRevision.sha256(limited[1].text));
     });
 
     it('changes the revision when the corpus content changes', () => {

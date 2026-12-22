@@ -100,6 +100,11 @@ export interface CoreLibsCommandOptions {
     readonly suites: OfflineSuite[];
 
     /**
+     * Whether the uBlock Origin list is compared too.
+     */
+    readonly uboList: boolean;
+
+    /**
      * Selected candidate adapters.
      */
     readonly adapters: CandidateAdapterName[];
@@ -191,9 +196,11 @@ export class DifferentialCommandOptions {
     public static corelibs(argv: readonly string[]): CoreLibsCommandOptions {
         const suites = [OfflineSuite.Fixtures, OfflineSuite.Mutants, OfflineSuite.Padding];
         const command = DifferentialCommandOptions.command()
-            .option('--suite <names>', 'Corpus suites', DifferentialCommandOptions.suites(suites), suites);
+            .option('--suite <names>', 'Corpus suites', DifferentialCommandOptions.suites(suites), suites)
+            .option('--ubo-list', 'Also compare the uBlock Origin list', false);
         const { suite, ...options } = DifferentialCommandOptions.parse<SharedCommandOptions & {
             suite: OfflineSuite[];
+            uboList: boolean;
         }>(command, argv);
         return { suites: suite, ...options };
     }
