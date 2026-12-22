@@ -107,6 +107,8 @@ test('AGTree convert ubo-filters fixture: v5 vs v4', async ({ bench, task }) => 
         },
     });
 
+    // A comparison needs one shared input size, so the whole-list variants (one
+    // list) and the per-rule variants (one item per rule) are compared apart.
     await InterleavedBenchmark.compare(bench, {
         // Whole-list conversion, v5: one call walks the list, parses each line
         // structurally, builds an AST only for conversion candidates, and also
@@ -138,6 +140,9 @@ test('AGTree convert ubo-filters fixture: v5 vs v4', async ({ bench, task }) => 
                 return sink;
             },
         },
+    });
+
+    await InterleavedBenchmark.compare(bench, {
         // Per-rule conversion of the same lines, one rule at a time — the
         // granularity the old tsurlfilter `FilterList` conversion loop used.
         'v5 rule convertToAdg': {

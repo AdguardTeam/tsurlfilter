@@ -8,7 +8,7 @@ import {
 import { InterleavedBenchmark } from '../../scripts/perf/interleave';
 
 describe('Vitest interleave helper', () => {
-    it('rotates rounds and replays composite chunk minima to tinybench', async () => {
+    it('rotates rounds and reports each composite chunk minimum once', async () => {
         const order: string[] = [];
         let clock = 0;
         const now = (): number => {
@@ -22,7 +22,7 @@ describe('Vitest interleave helper', () => {
             fn: () => { overriddenDuration: number };
         }> = [];
         let compareOptions: unknown;
-        let replayed: number[][] = [];
+        let reported: number[] = [];
         let observed: string[] = [];
         const benchFunction = (name: string, options: unknown, fn: () => { overriddenDuration: number }) => {
             const registration = { name, options, fn };
@@ -32,10 +32,7 @@ describe('Vitest interleave helper', () => {
         const bench = Object.assign(benchFunction, {
             compare: async (...args: unknown[]) => {
                 compareOptions = args.at(-1);
-                replayed = registrations.map((registration) => [
-                    registration.fn().overriddenDuration,
-                    registration.fn().overriddenDuration,
-                ]);
+                reported = registrations.map((registration) => registration.fn().overriddenDuration);
                 return {};
             },
         }) as unknown as Bench;
@@ -78,8 +75,9 @@ describe('Vitest interleave helper', () => {
             { async: false },
             { async: false },
         ]);
-        expect(compareOptions).toEqual({ warmup: false, time: 0, iterations: 2 });
-        expect(replayed).toEqual([[2, 2], [2, 2]]);
+        // Two measured rounds give one composite, so tinybench gets one sample.
+        expect(compareOptions).toEqual({ warmup: false, time: 0, iterations: 1 });
+        expect(reported).toEqual([2, 2]);
     });
 
     it('runs one structural variant without calling compare', async () => {
@@ -109,7 +107,7 @@ describe('Vitest interleave helper', () => {
 
         await InterleavedBenchmark.compare(bench, {
             current: { size: 1, run: () => 1 },
-        }, { rounds: 1, now });
+        }, { rounds: 3, now });
 
         expect(compareCalled).toBe(false);
         expect(runOptions).toEqual({ warmup: false, time: 0, iterations: 1 });

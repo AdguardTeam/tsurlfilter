@@ -71,13 +71,12 @@ export class InterleavedBenchmark {
         options: InterleaveOptions = {},
     ): Promise<unknown> {
         const now = options.now ?? ((): number => performance.now());
-        const rounds = options.rounds ?? DEFAULT_ROUNDS;
         const measurements = ChunkMeasurement.measure(Object.entries(variants).map(([name, variant]) => ({
             name,
             size: variant.size,
             run: variant.run,
         })), {
-            rounds,
+            rounds: options.rounds ?? DEFAULT_ROUNDS,
             now: () => BigInt(Math.round(now() * 1e6)),
             chunkTargetNs: options.chunkTargetMs === undefined
                 ? NODE_CHUNK_TARGET_NS
@@ -102,7 +101,9 @@ export class InterleavedBenchmark {
             { async: false },
             () => ({ overriddenDuration: measurement.compositeNs / 1e6 }),
         ));
-        const runOptions: BenchRunOptions = { warmup: false, time: 0, iterations: rounds };
+        // The composite is one value, so it is reported once. Repeated samples
+        // would show a spread that was never measured.
+        const runOptions: BenchRunOptions = { warmup: false, time: 0, iterations: 1 };
         if (registrations.length === 1) {
             return registrations[0].run(runOptions);
         }

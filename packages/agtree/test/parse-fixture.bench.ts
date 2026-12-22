@@ -11,7 +11,7 @@ import {
 import { PerformanceStatistic } from '../scripts/perf/method';
 
 // Vite `?raw` import — inlines the fixture as a string so this benchmark runs
-// unchanged in the Node runner and the browser (Chromium/Firefox) runners.
+// unchanged in the Node runner and the browser runners.
 // eslint-disable-next-line import/no-unresolved
 import fixture from './fixtures/ag-base.txt?raw';
 

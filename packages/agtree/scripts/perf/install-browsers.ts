@@ -120,14 +120,18 @@ export class BrowserInstaller {
      * Loads local metadata and installs browsers after explicit CLI invocation.
      *
      * @param argv Arguments after the installation command.
+     * @param spawn Process runner, injectable for offline tests.
      */
-    public static main(argv: string[] = process.argv.slice(2)): void {
+    public static main(
+        argv: string[] = process.argv.slice(2),
+        spawn: BrowserInstallSpawn = BrowserInstaller.spawnProcess,
+    ): void {
         const withDeps = BrowserInstaller.parseArgs(argv);
         const metadata = BrowserInstaller.loadMetadata();
         BrowserInstaller.install(
             metadata.packageMetadata,
             metadata.browserMetadata,
-            BrowserInstaller.spawnProcess,
+            spawn,
             withDeps,
         );
     }

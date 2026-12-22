@@ -29,16 +29,24 @@ export const OPTIMIZED_BENCHMARK_PACKAGES = ['@adguard/agtree', 'agtree-v4', 'ag
  */
 const BUILT_ENTRY = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'dist/index.js');
 
-// Both projects list `@adguard/agtree` in the dependency optimizer, so Vite
-// resolves the built entry before any benchmark module is loaded: without this
-// check a missing build surfaces as Vite's `Failed to resolve entry for package`
-// startup error, and the benchmarks never get to report it themselves.
-if (!fs.existsSync(BUILT_ENTRY)) {
-    throw new Error(
-        `Missing built package entry ${BUILT_ENTRY}. `
-        + 'Build the package first (inject a temporary version, then `pnpm build`) — '
-        + 'see packages/benchmarks/DEVELOPMENT.md.',
-    );
+/**
+ * Stops a benchmark run when the package under test is not built.
+ *
+ * Every project lists `@adguard/agtree` in the dependency optimizer, so Vite
+ * resolves the built entry before any benchmark module is loaded. Without this
+ * check a missing build surfaces as Vite's `Failed to resolve entry for package`
+ * startup error, and the benchmarks never get to report it themselves.
+ *
+ * @param entryPath Built entry point.
+ */
+export function assertBuiltEntry(entryPath: string = BUILT_ENTRY): void {
+    if (!fs.existsSync(entryPath)) {
+        throw new Error(
+            `Missing built package entry ${entryPath}. `
+            + 'Build the package first (inject a temporary version, then `pnpm build`) — '
+            + 'see packages/benchmarks/DEVELOPMENT.md.',
+        );
+    }
 }
 
 /**
@@ -127,9 +135,9 @@ export const BROWSER_PROJECT = {
 };
 
 /**
- * Complete benchmark configuration, exported for offline configuration tests.
+ * Complete benchmark configuration.
  */
-export const BENCHMARK_CONFIG = {
+const BENCHMARK_CONFIG = {
     server: {
         headers: {
             'Cross-Origin-Opener-Policy': 'same-origin',
@@ -151,4 +159,9 @@ export const BENCHMARK_CONFIG = {
     },
 };
 
-export default defineConfig(BENCHMARK_CONFIG);
+// Vitest calls the function only when it loads this file as its configuration.
+// Tests can import the constants above before `dist` exists.
+export default defineConfig(() => {
+    assertBuiltEntry();
+    return BENCHMARK_CONFIG;
+});

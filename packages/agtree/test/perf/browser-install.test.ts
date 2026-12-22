@@ -5,8 +5,7 @@ import {
     vi,
 } from 'vitest';
 
-import packageJson from '../../package.json';
-import { PLAYWRIGHT_BROWSER_REVISIONS } from '../../scripts/perf/browser';
+import { BenchmarkBrowser, PLAYWRIGHT_BROWSER_REVISIONS } from '../../scripts/perf/browser';
 import { BrowserInstaller } from '../../scripts/perf/install-browsers';
 
 const VALID_PACKAGE_METADATA = {
@@ -16,24 +15,22 @@ const VALID_PACKAGE_METADATA = {
 
 const VALID_BROWSER_METADATA = {
     browsers: [
-        { name: 'chromium', revision: '1243' },
-        { name: 'chromium-headless-shell', revision: '1243' },
-        { name: 'firefox', revision: '1543' },
-        { name: 'webkit', revision: '2359' },
+        { name: 'chromium-headless-shell', revision: 'other' },
+        ...Object.entries(PLAYWRIGHT_BROWSER_REVISIONS).map(([name, revision]) => ({ name, revision })),
     ],
 };
 
 describe('pinned Playwright browser installation', () => {
-    it('pins the browser revisions', () => {
-        expect(PLAYWRIGHT_BROWSER_REVISIONS).toEqual({
-            chromium: '1243',
-            firefox: '1543',
-            webkit: '2359',
-        });
-    });
+    it('installs all browsers when the installed Playwright provides the pinned revisions', () => {
+        const spawn = vi.fn(() => ({ status: 0 }));
 
-    it('registers the explicit installation command', () => {
-        expect(packageJson.scripts['bench:browser:install']).toBe('tsx scripts/perf/install-browsers.ts');
+        BrowserInstaller.main([], spawn);
+
+        expect(spawn).toHaveBeenCalledExactlyOnceWith(
+            'pnpm',
+            ['exec', 'playwright', 'install', 'chromium', 'firefox', 'webkit'],
+            { stdio: 'inherit' },
+        );
     });
 
     it('runs the explicit installation command only when requested', () => {
@@ -78,13 +75,13 @@ describe('pinned Playwright browser installation', () => {
         expect(() => BrowserInstaller.verifyMetadata(
             { ...VALID_PACKAGE_METADATA, version: '1.63.1' },
             {
-                browsers: [
-                    { name: 'chromium', revision: '1243' },
-                    { name: 'firefox', revision: '1544' },
-                    { name: 'webkit', revision: '2359' },
-                ],
+                browsers: VALID_BROWSER_METADATA.browsers.map((browser) => (
+                    browser.name === BenchmarkBrowser.Firefox ? { ...browser, revision: 'wrong' } : browser
+                )),
             },
-        )).toThrow(/Playwright 1\.63\.1.*firefox.*1543/i);
+        )).toThrow(
+            `Playwright 1.63.1: firefox needs revision ${PLAYWRIGHT_BROWSER_REVISIONS.firefox}, found wrong`,
+        );
     });
 
     it('reports process start errors and non-zero exit statuses', () => {
