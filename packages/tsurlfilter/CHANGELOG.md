@@ -168,6 +168,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rewritten on an allowlisted site. A `$urltransform` rule with `$important`
   still applies.
 
+- A document-wide allowlist rule, e.g. `@@||example.org^$document` or
+  `@@||example.org^$urlblock`, now disables all `$cookie` rules on the page,
+  even when another rule has a higher priority or a `$cookie` rule uses
+  `$important`.
+
 - Fixed `$replace` and `$urltransform` rules with an escaped comma: `\,` is now
   a literal comma in the regexp and in the replacement, e.g.
   `||example.org^$replace=/Example Domain/Example\, Domain/` inserts

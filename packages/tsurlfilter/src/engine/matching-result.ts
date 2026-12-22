@@ -821,6 +821,9 @@ export class MatchingResult {
     /**
      * Returns an array of cookie rules.
      *
+     * A document-wide allowlist rule (`$urlblock` or `$document`) disables all
+     * cookie rules, including `$important` cookie rules.
+     *
      * @returns An array of cookie rules.
      */
     public getCookieRules(): NetworkRule[] {
@@ -828,8 +831,7 @@ export class MatchingResult {
             return [];
         }
 
-        const basic = this.getBasicResult();
-        if (basic?.isAllowlist() && basic.isOptionEnabled(NetworkRuleOption.Urlblock)) {
+        if (this.urlblockAllowlistRule) {
             return [];
         }
 
