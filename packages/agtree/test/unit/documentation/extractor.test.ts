@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { AnchorStyle, DocDialect, ExampleRole } from '../../../scripts/doc-example-types';
 import {
+    assertInspectedDesyncs,
     buildDocExamplesFixture,
     exampleId,
     extractExamples,
@@ -83,6 +84,16 @@ describe('documentation example extractor', () => {
             '||example.com^$script',
             '||example.org^$image',
         ]);
+    });
+
+    it('accepts an inspected desync on any line, and no other desync', () => {
+        const desync = { anchor: 'cookie', text: '1. Set cookie with domain' };
+        const source = { ...SOURCE, acceptedDesyncs: [desync] };
+
+        expect(() => assertInspectedDesyncs(source, [{ ...desync, line: 4 }])).not.toThrow();
+        expect(() => assertInspectedDesyncs(source, [{ ...desync, line: 400 }])).not.toThrow();
+        expect(() => assertInspectedDesyncs(source, [{ ...desync, anchor: 'other', line: 4 }]))
+            .toThrow('KB: desynchronized fences at line 4');
     });
 
     it('reports a desynchronizing fence and emits no heading prose as a rule', () => {
