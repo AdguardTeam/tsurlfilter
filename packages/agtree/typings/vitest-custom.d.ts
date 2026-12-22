@@ -21,11 +21,6 @@ declare module 'vitest' {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     interface Matchers<R, T> {
         /**
-         * Checks conversion with the legacy comparison helper.
-         */
-        toBeConvertedProperly: RemoveFirstArg<ToBeConvertedProperly>;
-
-        /**
          * Checks conversion with the current comparison helper.
          */
         toBeConvertedProperlyNew: RemoveFirstArg<ToBeConvertedProperlyNew>;
