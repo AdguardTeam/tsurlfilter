@@ -251,7 +251,8 @@ export function extractExamples(markdown: string, source: SourceDescriptor): Ext
                 continue;
             }
             const text = line.trim();
-            if (text === '' || text === '...' || text === '…') {
+            // A fence line here belongs to a nested block, so it is not a rule.
+            if (fence || text === '' || text === '...' || text === '…') {
                 continue;
             }
             const kind = `fence:${fenceLang || 'none'}`;
