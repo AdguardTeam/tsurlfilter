@@ -6,6 +6,8 @@ import {
     vi,
 } from 'vitest';
 
+import { BENCHMARK_CONFIG, BROWSER_PROJECT } from '../../vitest.bench.config';
+
 import { BenchmarkPackage } from './benchmark-package';
 
 const temporaryPackages: string[] = [];
@@ -44,6 +46,15 @@ describe('benchmark configuration', () => {
             expect(files).not.toContain('test/families.bench.ts');
         }
     }, 120_000);
+
+    it('runs the browser benchmarks in a cross-origin isolated page', () => {
+        expect(BROWSER_PROJECT.test.setupFiles).toEqual(['./test/perf/browser-setup.ts']);
+        expect(BENCHMARK_CONFIG.test.projects).toContain(BROWSER_PROJECT);
+        expect(BENCHMARK_CONFIG.server.headers).toEqual({
+            'Cross-Origin-Opener-Policy': 'same-origin',
+            'Cross-Origin-Embedder-Policy': 'require-corp',
+        });
+    });
 
     it('stops a browser run without cross-origin isolation', async () => {
         vi.stubGlobal('crossOriginIsolated', false);
