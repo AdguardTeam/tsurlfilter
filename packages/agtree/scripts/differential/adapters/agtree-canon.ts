@@ -28,6 +28,11 @@ import {
 } from '../canon';
 
 /**
+ * Body of a rule that removes a response header. The group is the header name.
+ */
+const RESPONSE_HEADER_BODY = /^responseheader\(([^()]*)\)$/u;
+
+/**
  * Source offsets on an AST node.
  */
 interface LocatedNode {
@@ -399,11 +404,19 @@ export class AgTreeCanon {
                 record.subtype = CanonicalSubtype.Scriptlet;
                 AgTreeCanon.fillScriptlet(record, node.body.children, line);
                 break;
-            case CosmeticRuleType.HtmlFilteringRule:
+            case CosmeticRuleType.HtmlFilteringRule: {
+                const body = AgTreeCanon.sliceNode(node.body, line);
+                // AGTree has no own rule type for `##^responseheader(name)`.
+                const header = body?.match(RESPONSE_HEADER_BODY)?.[1];
+                if (header !== undefined) {
+                    record.subtype = CanonicalSubtype.ResponseHeader;
+                    record[CanonicalField.RhHeader] = header;
+                    break;
+                }
                 record.subtype = CanonicalSubtype.Html;
-                record[CanonicalField.HtmlBody] = AgTreeCanon.sliceNode(node.body, line)
-                    ?? CanonicalSentinel.NotExposed;
+                record[CanonicalField.HtmlBody] = body ?? CanonicalSentinel.NotExposed;
                 break;
+            }
             case CosmeticRuleType.JsInjectionRule:
                 record.subtype = CanonicalSubtype.Js;
                 record[CanonicalField.CosBody] = AgTreeCanon.sliceNode(node.body, line)
