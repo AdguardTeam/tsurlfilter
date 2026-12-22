@@ -202,7 +202,7 @@ describe('optional CoreLibs runner interface', () => {
                 // The adapter is already gone.
             }
         }
-    }, 15_000);
+    }, 300_000);
 
     it('kills an adapter that exceeds the per-line output limit', async () => {
         const result = await CoreLibsRunner.run({

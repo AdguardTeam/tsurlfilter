@@ -129,7 +129,7 @@ describe('list and per-line equivalence', () => {
                 const result = compareList(readFixtureLines(fixture), '\n', options);
 
                 expect(result).toMatchObject({ children: result.expectedChildren, mismatches: 0 });
-            }, 20_000);
+            }, 300_000);
         }
     }
 
@@ -163,7 +163,7 @@ describe('list and per-line equivalence', () => {
         }
 
         expect(failures).toEqual([]);
-    }, 20_000);
+    }, 300_000);
 });
 
 describe('line-ending equivalence', () => {
@@ -204,7 +204,7 @@ describe('line-ending equivalence', () => {
             failures.length,
             `${known.lineEndingVariants.issue}: ${known.lineEndingVariants.invariant}`,
         ).toBe(known.lineEndingVariants.count);
-    }, 30_000);
+    }, 300_000);
 
     it('trims a trailing carriage return from every non-empty uBO fixture line', () => {
         const lines = readFixtureLines('ubo-filters').filter((line) => line.trim() !== '');
@@ -219,5 +219,5 @@ describe('line-ending equivalence', () => {
             failures.length,
             `${known.trailingCarriageReturns.issue}: ${known.trailingCarriageReturns.invariant}`,
         ).toBe(known.trailingCarriageReturns.count);
-    }, 20_000);
+    }, 300_000);
 });

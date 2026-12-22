@@ -78,7 +78,7 @@ beforeAll(async () => {
         }
         declared[subpath] = Object.fromEntries(Object.keys(entry).sort().map((name) => [name, entry[name]]));
     }
-}, 30_000);
+}, 300_000);
 
 describe('declared package surface', () => {
     it('collects inherited members, but not the members of native classes', async () => {

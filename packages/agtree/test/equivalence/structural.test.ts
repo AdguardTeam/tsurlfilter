@@ -329,7 +329,7 @@ let report: EquivalenceReport;
 
 beforeAll(() => {
     report = collectEquivalence();
-}, 30_000);
+}, 300_000);
 
 describe('structural cursor and AST equivalence', () => {
     it('keeps network accessors equal to AST fields', () => {

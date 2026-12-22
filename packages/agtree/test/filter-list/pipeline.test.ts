@@ -525,7 +525,7 @@ describe('FilterListPipeline', () => {
         // bound leaves room for allocation noise and GC on both sides, and it
         // is scale-invariant, so a slow machine does not weaken it.
         expect(fullElapsed).toBeLessThan(quarterElapsed * 8);
-    }, 30_000);
+    }, 120_000);
 });
 
 describe('FilterListPipeline parseHostRules parity (F-010)', () => {

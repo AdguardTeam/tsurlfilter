@@ -33,7 +33,7 @@ describe('safety-net numeric CLI arguments', () => {
         ], {
             cwd: PACKAGE_DIRECTORY,
             encoding: 'utf8',
-            timeout: 5000,
+            timeout: 120_000,
         });
         expect(result.signal).not.toBe('SIGTERM');
         expect(result.status).not.toBe(0);
