@@ -105,14 +105,16 @@ describe('Vitest projects and test commands', () => {
         expect(allocationProject.test.include).toEqual(['test/perf/allocation/**/*.test.ts']);
         expect(allocationProject.test.pool).toBe('forks');
         expect(allocationProject.test.fileParallelism).toBe(true);
-        expect(allocationProject.test.maxWorkers).toBe(8);
-        expect(allocationProject.test.maxWorkers).toBe(complexityProject.test.maxWorkers);
+        expect(allocationProject.test.maxWorkers).toBe(2);
         expect(complexityProject.test.maxWorkers).toBe(defaultProject.test.maxWorkers);
         expect(allocationProject.test.execArgv).toEqual([
             '--expose-gc',
             '--jitless',
-            '--min-semi-space-size=1024',
-            '--max-semi-space-size=1024',
+            '--min-semi-space-size=256',
+            '--max-semi-space-size=256',
+            '--initial-old-space-size=1024',
+            '--no-incremental-marking',
+            '--single-threaded',
         ]);
         expect(allocationProject.test.testTimeout).toBe(300_000);
         expect(allocationProject.test.hookTimeout).toBe(300_000);

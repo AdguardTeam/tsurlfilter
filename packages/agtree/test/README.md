@@ -201,11 +201,13 @@ project.
 only project with the source step counter.
 
 `allocation` runs `test/perf/allocation/` in separate forks. Only this project
-uses `--jitless` and a 1,024 MB semi-space. These flags remove JIT-related heap
-changes and prevent GC during stable samples.
+uses `--jitless`, a 256 MB semi-space, and a single-threaded GC without
+incremental marking. These flags remove JIT-related heap changes and prevent GC
+during stable samples.
 
-The `default`, `complexity`, and `allocation` projects share an eight-worker
-limit. Independent files run in parallel. The serial files run afterward.
+The `default` and `complexity` projects share an eight-worker limit. Independent
+files run in parallel. The serial files run afterward. The `allocation` project
+runs last with two workers, because other load disturbs its samples.
 
 An allocation check runs only after ten GC-free samples have identical byte
 counts. Only the `default` project runs under coverage. Empty later categories
