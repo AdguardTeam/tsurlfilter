@@ -1731,7 +1731,7 @@ describe('HtmlRuleConverter', () => {
             { parseHtmlFilteringRuleBodies: true },
         ) as HtmlFilteringRule;
 
-        const conversionResult = HtmlRuleConverter.convertToAdg(rule);
+        const conversionResult = RuleConverter.convertToAdg(rule);
 
         expect(conversionResult.isConverted).toBe(true);
 
@@ -1758,7 +1758,7 @@ describe('HtmlRuleConverter', () => {
          * @returns Generated converted rule text.
          */
         const convertToAdgText = (rule: string): string => {
-            const conversionResult = HtmlRuleConverter.convertToAdg(
+            const conversionResult = RuleConverter.convertToAdg(
                 parser.parse(rule, { parseHtmlFilteringRuleBodies: true }) as HtmlFilteringRule,
             );
 
@@ -1875,7 +1875,7 @@ describe('HtmlRuleConverter', () => {
          * @returns Generated converted rule text.
          */
         const convertToUboText = (rule: string): string => {
-            const conversionResult = HtmlRuleConverter.convertToUbo(
+            const conversionResult = RuleConverter.convertToUbo(
                 parser.parse(rule, { parseHtmlFilteringRuleBodies: true }) as HtmlFilteringRule,
             );
 
@@ -1957,7 +1957,7 @@ describe('HtmlRuleConverter', () => {
                 { parseHtmlFilteringRuleBodies: true },
             ) as HtmlFilteringRule;
 
-            const conversionResult = HtmlRuleConverter.convertToUbo(rule);
+            const conversionResult = RuleConverter.convertToUbo(rule);
 
             expect(conversionResult.isConverted).toBe(false);
             expect(conversionResult.result).toHaveLength(1);
