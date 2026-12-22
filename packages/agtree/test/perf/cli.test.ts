@@ -73,6 +73,9 @@ describe('performance command arguments', () => {
         expect(AllocCli.parseArgs(['--max-lines', '100', '--passes', '1', '--probe-bytes', '1024']))
             .toMatchObject({ maxLines: 100, passes: 1, probeBytes: 1024 });
         expect(() => AllocCli.parseArgs(['--probe-bytes', '1023'])).toThrow(/multiple of 8/i);
+        expect(() => AllocCli.parseArgs(['--max-lines', '0'])).toThrow(/max-lines/);
+        expect(() => AllocCli.parseArgs(['--families', 'comment,comment'])).toThrow(/duplicate families/i);
+        expect(() => AllocCli.parseArgs(['--lists', 'other'])).toThrow(/unsupported lists/i);
     });
 
     it('parses cold sample counts and rejects warm-up options', () => {
@@ -105,7 +108,10 @@ describe('performance command arguments', () => {
     it.each([AllocCli, ColdCli, PipelineCli])('selects a revision build in $name', (cli) => {
         expect(cli.parseArgs(['--head', 'HEAD~1']).head).toBe('HEAD~1');
         expect(cli.parseArgs([]).head).toBe('dist');
-        expect(() => cli.parseArgs(['--head'])).toThrow(/requires a value/i);
+        expect(() => cli.parseArgs(['--head'])).toThrow(/--head.*argument missing/);
+        expect(() => cli.parseArgs(['--head', ''])).toThrow(/--head.*requires a value/);
+        expect(() => cli.parseArgs(['--head', 'a', '--head', 'b'])).toThrow(/cannot be repeated/);
+        expect(() => cli.parseArgs(['extra'])).toThrow(/too many arguments/);
     });
 
     it.each([

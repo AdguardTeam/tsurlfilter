@@ -2,6 +2,9 @@ import { loadavg } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Command } from 'commander';
+
+import { CliOptions } from '../shared/cli-options';
 import { ReportMetadata } from '../shared/report-metadata';
 
 import { PerformanceArtifacts } from './artifacts';
@@ -85,51 +88,17 @@ export class PipelineCli {
      * @returns Validated command options.
      */
     public static parseArgs(argv: string[]): PipelineCommandOptions {
-        const options: PipelineCommandOptions = {
-            head: 'dist',
-            maxLines: DEFAULT_MAX_LINES,
-            processes: DEFAULT_PROCESSES,
-            rounds: DEFAULT_ROUNDS,
-            chunkSize: DEFAULT_CHUNK_SIZE,
-            allocationPasses: DEFAULT_ALLOCATION_PASSES,
-            gcPasses: DEFAULT_GC_PASSES,
-        };
-        for (let index = 0; index < argv.length; index += 1) {
-            const flag = argv[index];
-            if (!flag.startsWith('--')) {
-                throw new Error(`Unexpected argument: ${flag}`);
-            }
-            const name = flag.slice(2);
-            if (![
-                'head', 'max-lines', 'processes', 'rounds', 'chunk-size', 'allocation-passes', 'gc-passes',
-            ].includes(name)) {
-                throw new Error(`Unknown option: ${flag}`);
-            }
-            const value = argv[index + 1];
-            if (!value || value.startsWith('--')) {
-                throw new Error(`Option requires a value: ${flag}`);
-            }
-            index += 1;
-            if (name === 'head') {
-                options.head = value;
-                continue;
-            }
-            const parsed = PipelineCli.parsePositiveInteger(value, name);
-            if (name === 'max-lines') {
-                options.maxLines = parsed;
-            } else if (name === 'processes') {
-                options.processes = parsed;
-            } else if (name === 'rounds') {
-                options.rounds = parsed;
-            } else if (name === 'chunk-size') {
-                options.chunkSize = parsed;
-            } else if (name === 'allocation-passes') {
-                options.allocationPasses = parsed;
-            } else {
-                options.gcPasses = parsed;
-            }
-        }
-        return options;
+        const count = CliOptions.positiveInteger();
+        const command = new Command()
+            .option('--head <artifact>', 'Dist path or Git revision', 'dist')
+            .option('--max-lines <count>', 'Selected fixture lines', count, DEFAULT_MAX_LINES)
+            .option('--processes <count>', 'Independent processes', count, DEFAULT_PROCESSES)
+            .option('--rounds <count>', 'Rotating timing rounds', count, DEFAULT_ROUNDS)
+            .option('--chunk-size <count>', 'Lines per chunk', count, DEFAULT_CHUNK_SIZE)
+            .option('--allocation-passes <count>', 'Allocation samples', count, DEFAULT_ALLOCATION_PASSES)
+            .option('--gc-passes <count>', 'GC observation passes', count, DEFAULT_GC_PASSES);
+        CliOptions.parse(command, argv);
+        return command.opts<PipelineCommandOptions>();
     }
 
     /**
@@ -194,22 +163,6 @@ export class PipelineCli {
         } catch (error) {
             return PerformanceCommandFailure.report(error);
         }
-    }
-
-    /**
-     * Parses a positive integer option.
-     *
-     * @param value Raw value.
-     * @param name Option name.
-     *
-     * @returns Positive integer.
-     */
-    private static parsePositiveInteger(value: string, name: string): number {
-        const parsed = Number(value);
-        if (!Number.isInteger(parsed) || parsed < 1) {
-            throw new Error(`${name} must be a positive integer`);
-        }
-        return parsed;
     }
 }
 

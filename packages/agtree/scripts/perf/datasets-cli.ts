@@ -8,8 +8,11 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Command } from 'commander';
+
 import { CorpusAcquisition } from '../shared/acquisition';
 import { AcquisitionError } from '../shared/acquisition-error';
+import { CliOptions } from '../shared/cli-options';
 import { OperationStatus } from '../shared/status';
 
 import { PerformanceUnavailableError } from './artifacts';
@@ -140,13 +143,12 @@ export class DatasetsCli {
      * @returns Absolute cache root.
      */
     private static cacheRoot(argv: string[], environment: NodeJS.ProcessEnv): string {
-        if (argv.length === 0) {
-            return CorpusAcquisition.defaultCacheRoot(environment);
-        }
-        if (argv.length === 2 && argv[0] === '--cache-root') {
-            return path.resolve(argv[1]);
-        }
-        throw new Error('Use perf:datasets [--cache-root <directory>]');
+        const command = new Command().option('--cache-root <directory>', 'Verified cache root');
+        CliOptions.parse(command, argv);
+        const { cacheRoot } = command.opts<{ cacheRoot?: string }>();
+        return cacheRoot === undefined
+            ? CorpusAcquisition.defaultCacheRoot(environment)
+            : path.resolve(cacheRoot);
     }
 }
 

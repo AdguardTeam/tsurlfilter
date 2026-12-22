@@ -2,7 +2,10 @@ import { loadavg } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { Command } from 'commander';
+
 import type * as Agtree from '../../src/index';
+import { CliOptions } from '../shared/cli-options';
 import { ReportMetadata } from '../shared/report-metadata';
 
 import {
@@ -86,42 +89,18 @@ export class AllocCli {
      * @returns Validated command options.
      */
     public static parseArgs(argv: string[]): AllocCommandOptions {
-        const options: AllocCommandOptions = {
-            head: 'dist',
-            families: [BenchmarkFamily.Comment, BenchmarkFamily.NetworkPlain],
-            lists: [BenchmarkList.AdGuardBase],
-            maxLines: DEFAULT_MAX_LINES,
-            passes: DEFAULT_PASSES,
-            probeBytes: DEFAULT_PROBE_BYTES,
-        };
-        for (let index = 0; index < argv.length; index += 1) {
-            const flag = argv[index];
-            if (!flag.startsWith('--')) {
-                throw new Error(`Unexpected argument: ${flag}`);
-            }
-            const name = flag.slice(2);
-            if (!['head', 'families', 'lists', 'max-lines', 'passes', 'probe-bytes'].includes(name)) {
-                throw new Error(`Unknown option: ${flag}`);
-            }
-            const value = argv[index + 1];
-            if (!value || value.startsWith('--')) {
-                throw new Error(`Option requires a value: ${flag}`);
-            }
-            index += 1;
-            if (name === 'head') {
-                options.head = value;
-            } else if (name === 'families') {
-                options.families = AllocCli.parseFamilies(value);
-            } else if (name === 'lists') {
-                options.lists = AllocCli.parseLists(value);
-            } else if (name === 'max-lines') {
-                options.maxLines = AllocCli.parsePositiveInteger(value, 'max-lines');
-            } else if (name === 'passes') {
-                options.passes = AllocCli.parsePositiveInteger(value, 'passes');
-            } else {
-                options.probeBytes = AllocCli.parsePositiveInteger(value, 'probe-bytes');
-            }
-        }
+        const command = new Command()
+            .option('--head <artifact>', 'Dist path or Git revision', 'dist')
+            .option('--families <names>', 'Rule families', AllocCli.parseFamilies, [
+                BenchmarkFamily.Comment,
+                BenchmarkFamily.NetworkPlain,
+            ])
+            .option('--lists <names>', 'Fixture lists', AllocCli.parseLists, [BenchmarkList.AdGuardBase])
+            .option('--max-lines <count>', 'Lines per family', CliOptions.positiveInteger(), DEFAULT_MAX_LINES)
+            .option('--passes <count>', 'Samples per measurement', CliOptions.positiveInteger(), DEFAULT_PASSES)
+            .option('--probe-bytes <count>', 'Probe payload', CliOptions.positiveInteger(), DEFAULT_PROBE_BYTES);
+        CliOptions.parse(command, argv);
+        const options = command.opts<AllocCommandOptions>();
         if (options.probeBytes % 8 !== 0) {
             throw new Error('probe-bytes must be a multiple of 8');
         }
@@ -415,22 +394,6 @@ export class AllocCli {
             throw new Error(`Duplicate lists: ${value}`);
         }
         return lists;
-    }
-
-    /**
-     * Parses a positive integer option.
-     *
-     * @param value Raw value.
-     * @param name Option name.
-     *
-     * @returns Positive integer.
-     */
-    private static parsePositiveInteger(value: string, name: string): number {
-        const parsed = Number(value);
-        if (!Number.isInteger(parsed) || parsed < 1) {
-            throw new Error(`${name} must be a positive integer`);
-        }
-        return parsed;
     }
 }
 

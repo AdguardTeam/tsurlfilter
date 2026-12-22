@@ -49,7 +49,7 @@ describe('pinned Playwright browser installation', () => {
         expect(BrowserInstaller.parseArgs([])).toBe(false);
         expect(BrowserInstaller.parseArgs(['--with-deps'])).toBe(true);
         expect(BrowserInstaller.parseArgs(['--', '--with-deps'])).toBe(true);
-        expect(() => BrowserInstaller.parseArgs(['--unknown'])).toThrow(/usage/i);
+        expect(() => BrowserInstaller.parseArgs(['--unknown'])).toThrow(/unknown option '--unknown'/);
     });
 
     it('passes the Linux dependency option to Playwright', () => {

@@ -4,7 +4,10 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Command } from 'commander';
 import { z } from 'zod';
+
+import { CliOptions } from '../shared/cli-options';
 
 import { BenchmarkBrowser, PLAYWRIGHT_BROWSER_REVISIONS } from './browser';
 
@@ -106,14 +109,9 @@ export class BrowserInstaller {
      * @returns Whether Playwright should install system dependencies.
      */
     public static parseArgs(argv: string[]): boolean {
-        const args = argv[0] === '--' ? argv.slice(1) : argv;
-        if (args.length === 0) {
-            return false;
-        }
-        if (args.length === 1 && args[0] === '--with-deps') {
-            return true;
-        }
-        throw new Error('Usage: pnpm bench:browser:install -- [--with-deps]');
+        const command = new Command().option('--with-deps', 'Install system dependencies', false);
+        CliOptions.parse(command, argv[0] === '--' ? argv.slice(1) : argv);
+        return command.opts<{ withDeps: boolean }>().withDeps;
     }
 
     /**

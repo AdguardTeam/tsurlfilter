@@ -2,6 +2,9 @@ import { loadavg } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Command } from 'commander';
+
+import { CliOptions } from '../shared/cli-options';
 import { ReportMetadata } from '../shared/report-metadata';
 
 import { PerformanceArtifacts } from './artifacts';
@@ -50,28 +53,11 @@ export class ColdCli {
      * @returns Validated command options.
      */
     public static parseArgs(argv: string[]): ColdCommandOptions {
-        let head = 'dist';
-        let samples = DEFAULT_SAMPLES;
-        for (let index = 0; index < argv.length; index += 1) {
-            const flag = argv[index];
-            if (flag !== '--samples' && flag !== '--head') {
-                throw new Error(`Unknown option: ${flag}`);
-            }
-            const value = argv[index + 1];
-            if (!value || value.startsWith('--')) {
-                throw new Error(`Option requires a value: ${flag}`);
-            }
-            index += 1;
-            if (flag === '--head') {
-                head = value;
-                continue;
-            }
-            samples = Number(value);
-            if (!Number.isInteger(samples) || samples < 1) {
-                throw new Error('samples must be a positive integer');
-            }
-        }
-        return { head, samples };
+        const command = new Command()
+            .option('--head <artifact>', 'Dist path or Git revision', 'dist')
+            .option('--samples <count>', 'Processes per workload', CliOptions.positiveInteger(), DEFAULT_SAMPLES);
+        CliOptions.parse(command, argv);
+        return command.opts<ColdCommandOptions>();
     }
 
     /**
