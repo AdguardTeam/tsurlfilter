@@ -107,6 +107,47 @@ describe('StealthService', () => {
             expect(result).toBe(false);
             expect(mockClear).not.toHaveBeenCalled();
         });
+
+        it('should set policy when it is controlled by another extension', async () => {
+            mockGet.mockResolvedValueOnce({
+                levelOfControl: 'controlled_by_other_extensions',
+                value: 'default',
+            });
+
+            const result = await StealthService.setDisableWebRTC(true);
+
+            expect(result).toBe(true);
+            expect(mockSet).toHaveBeenCalledWith({
+                value: 'default_public_interface_only',
+                scope: 'regular',
+            });
+        });
+
+        it('should clear policy when it is controlled by another extension', async () => {
+            mockGet.mockResolvedValueOnce({
+                levelOfControl: 'controlled_by_other_extensions',
+                value: 'default',
+            });
+
+            const result = await StealthService.setDisableWebRTC(false);
+
+            expect(result).toBe(false);
+            expect(mockClear).toHaveBeenCalledWith({
+                scope: 'regular',
+            });
+        });
+
+        it('should return false and skip setting when policy is not controllable', async () => {
+            mockGet.mockResolvedValueOnce({
+                levelOfControl: 'not_controllable',
+                value: 'default',
+            });
+
+            const result = await StealthService.setDisableWebRTC(true);
+
+            expect(result).toBe(false);
+            expect(mockSet).not.toHaveBeenCalled();
+        });
     });
 
     describe('onBeforeSendHeaders', () => {
