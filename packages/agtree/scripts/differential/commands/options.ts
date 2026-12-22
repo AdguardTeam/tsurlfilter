@@ -1,3 +1,7 @@
+import { Command, InvalidArgumentError } from 'commander';
+
+import { CliOptions } from '../../shared/cli-options';
+import { CliUsageError } from '../../shared/cli-usage-error';
 import { UboSuite } from '../../shared/providers';
 import { OperationStatus } from '../../shared/status';
 import { DifferentialCliError } from '../cli-status';
@@ -7,6 +11,8 @@ import { OfflineSuite } from './corpus';
 export { OfflineSuite as CommandSuite } from './corpus';
 
 const ALL_SUITES = 'all';
+
+const MAXIMUM_LIMIT = 100_000;
 
 /**
  * Enabled candidate adapter names accepted by command lines.
@@ -110,6 +116,26 @@ export interface CoreLibsCommandOptions {
 }
 
 /**
+ * Options that every differential command accepts.
+ */
+interface SharedCommandOptions {
+    /**
+     * Selected candidate adapters.
+     */
+    readonly adapters: CandidateAdapterName[];
+
+    /**
+     * Optional total line limit.
+     */
+    readonly limit?: number;
+
+    /**
+     * Whether the first unexplained example of each cluster is minimized.
+     */
+    readonly minimize: boolean;
+}
+
+/**
  * Strict command-line option parser that accepts only declared names and safe values.
  */
 export class DifferentialCommandOptions {
@@ -121,28 +147,24 @@ export class DifferentialCommandOptions {
      * @returns Validated offline command options.
      */
     public static offline(argv: readonly string[]): OfflineCommandOptions {
-        const parsed = DifferentialCommandOptions.parse(
-            argv,
-            ['suite', 'references', 'adapters', 'limit', 'minimize', 'no-minimize'],
-            ['minimize', 'no-minimize'],
-        );
-        return {
-            suites: DifferentialCommandOptions.suites(parsed, [
-                OfflineSuite.Fixtures,
-                OfflineSuite.Mutants,
-                OfflineSuite.Padding,
-                OfflineSuite.Conversion,
-            ]),
-            references: DifferentialCommandOptions.list(
-                parsed,
-                'references',
-                Object.values(OfflineReferenceName),
-                [OfflineReferenceName.V5, OfflineReferenceName.V4],
-            ),
-            adapters: DifferentialCommandOptions.adapters(parsed),
-            limit: DifferentialCommandOptions.limit(parsed),
-            minimize: DifferentialCommandOptions.minimize(parsed, true),
-        };
+        const suites = [
+            OfflineSuite.Fixtures,
+            OfflineSuite.Mutants,
+            OfflineSuite.Padding,
+            OfflineSuite.Conversion,
+        ];
+        const references = Object.values(OfflineReferenceName);
+        const command = DifferentialCommandOptions.command()
+            .option('--suite <names>', 'Corpus suites', DifferentialCommandOptions.suites(suites), suites)
+            .option('--references <names>', 'Released references', DifferentialCommandOptions.list(references), [
+                OfflineReferenceName.V5,
+                OfflineReferenceName.V4,
+            ]);
+        const { suite, ...options } = DifferentialCommandOptions.parse<SharedCommandOptions & {
+            suite: OfflineSuite[];
+            references: OfflineReferenceName[];
+        }>(command, argv);
+        return { suites: suite, ...options };
     }
 
     /**
@@ -153,20 +175,10 @@ export class DifferentialCommandOptions {
      * @returns Validated uBO command options.
      */
     public static ubo(argv: readonly string[]): UboCommandOptions {
-        const parsed = DifferentialCommandOptions.parse(
-            argv,
-            ['latest', 'suite', 'adapters', 'limit', 'minimize', 'no-minimize'],
-            ['latest', 'minimize', 'no-minimize'],
-        );
-        const suiteValues = Object.values(UboSuite);
-        const suite = DifferentialCommandOptions.single(parsed, 'suite', suiteValues, UboSuite.Small);
-        return {
-            latest: parsed.has('latest'),
-            suite,
-            adapters: DifferentialCommandOptions.adapters(parsed),
-            limit: DifferentialCommandOptions.limit(parsed),
-            minimize: DifferentialCommandOptions.minimize(parsed, true),
-        };
+        const command = DifferentialCommandOptions.command()
+            .option('--latest', 'Resolve and run a candidate HEAD', false)
+            .option('--suite <name>', 'Corpus suite', DifferentialCommandOptions.uboSuite, UboSuite.Small);
+        return DifferentialCommandOptions.parse<UboCommandOptions>(command, argv);
     }
 
     /**
@@ -177,212 +189,108 @@ export class DifferentialCommandOptions {
      * @returns Validated CoreLibs command options.
      */
     public static corelibs(argv: readonly string[]): CoreLibsCommandOptions {
-        const parsed = DifferentialCommandOptions.parse(
-            argv,
-            ['suite', 'adapters', 'limit', 'minimize', 'no-minimize'],
-            ['minimize', 'no-minimize'],
-        );
-        return {
-            suites: DifferentialCommandOptions.suites(parsed, [
-                OfflineSuite.Fixtures,
-                OfflineSuite.Mutants,
-                OfflineSuite.Padding,
-            ]),
-            adapters: DifferentialCommandOptions.adapters(parsed),
-            limit: DifferentialCommandOptions.limit(parsed),
-            minimize: DifferentialCommandOptions.minimize(parsed, true),
+        const suites = [OfflineSuite.Fixtures, OfflineSuite.Mutants, OfflineSuite.Padding];
+        const command = DifferentialCommandOptions.command()
+            .option('--suite <names>', 'Corpus suites', DifferentialCommandOptions.suites(suites), suites);
+        const { suite, ...options } = DifferentialCommandOptions.parse<SharedCommandOptions & {
+            suite: OfflineSuite[];
+        }>(command, argv);
+        return { suites: suite, ...options };
+    }
+
+    /**
+     * Creates a command definition with the options that every differential command accepts.
+     *
+     * @returns New command definition.
+     */
+    private static command(): Command {
+        const adapters = Object.values(CandidateAdapterName);
+        return new Command()
+            .option('--adapters <names>', 'Candidate adapters', DifferentialCommandOptions.list(adapters), adapters)
+            .option('--limit <count>', 'Total line limit', CliOptions.positiveInteger(MAXIMUM_LIMIT))
+            .option('--minimize', 'Minimize the first unexplained example of each cluster', true)
+            .option('--no-minimize', 'Keep the examples unchanged');
+    }
+
+    /**
+     * Parses arguments and reports invalid ones as a failed command.
+     *
+     * @param command Command definition.
+     * @param argv Command arguments without the program name.
+     *
+     * @returns Parsed option values.
+     *
+     * @throws DifferentialCliError when the arguments are not valid.
+     */
+    private static parse<T extends object>(command: Command, argv: readonly string[]): T {
+        const inline = argv.find((argument) => argument.startsWith('--') && argument.includes('='));
+        if (inline !== undefined) {
+            throw new DifferentialCliError(
+                OperationStatus.Failed,
+                `Options do not accept inline values: ${inline}`,
+            );
+        }
+        try {
+            CliOptions.parse(command, argv);
+        } catch (error) {
+            if (error instanceof CliUsageError) {
+                throw new DifferentialCliError(OperationStatus.Failed, error.message);
+            }
+            throw error;
+        }
+        return command.opts<T>();
+    }
+
+    /**
+     * Creates a value parser for a comma-separated list of known names.
+     *
+     * @param allowed Accepted names.
+     *
+     * @returns Parser that returns the selected unique names in argument order.
+     */
+    private static list<T extends string>(allowed: readonly T[]): (value: string) => T[] {
+        return (value) => {
+            const names = value.split(',') as T[];
+            if (names.some((name) => !allowed.includes(name))) {
+                throw new InvalidArgumentError(`Allowed names are ${allowed.join(', ')}.`);
+            }
+            return [...new Set(names)];
         };
     }
 
     /**
-     * Creates a failed command error.
+     * Creates a value parser for corpus suites that also accepts the special name `all`.
      *
-     * @param message Neutral error message.
+     * @param known Suites that the command supports.
      *
-     * @returns Differential command error.
+     * @returns Parser that returns the selected suites.
      */
-    private static failure(message: string): DifferentialCliError {
-        return new DifferentialCliError(OperationStatus.Failed, message);
-    }
-
-    /**
-     * Parses flags with strict names and separate values.
-     *
-     * @param argv Raw command arguments.
-     * @param allowed Declared option names without leading dashes.
-     * @param booleans Declared boolean option names without leading dashes.
-     *
-     * @returns Option names mapped to zero or one raw values.
-     */
-    private static parse(
-        argv: readonly string[],
-        allowed: readonly string[],
-        booleans: readonly string[],
-    ): Map<string, string[]> {
-        const parsed = new Map<string, string[]>();
-        for (let index = 0; index < argv.length; index += 1) {
-            const argument = argv[index];
-            if (!argument.startsWith('--') || argument === '--') {
-                throw DifferentialCommandOptions.failure(`Unexpected argument: ${argument}`);
+    private static suites(known: readonly OfflineSuite[]): (value: string) => OfflineSuite[] {
+        const parse = DifferentialCommandOptions.list([ALL_SUITES, ...known]);
+        return (value) => {
+            const names = parse(value);
+            if (!names.includes(ALL_SUITES)) {
+                return names as OfflineSuite[];
             }
-            if (argument.includes('=')) {
-                throw DifferentialCommandOptions.failure(`Options do not accept inline values: ${argument}`);
-            }
-            const name = argument.slice(2);
-            if (!allowed.includes(name)) {
-                throw DifferentialCommandOptions.failure(`Unknown option: ${argument}`);
-            }
-            if (parsed.has(name)) {
-                throw DifferentialCommandOptions.failure(`Duplicate option: ${argument}`);
-            }
-            if (booleans.includes(name)) {
-                parsed.set(name, []);
-                continue;
-            }
-            const value = argv[index + 1];
-            if (value === undefined || value.startsWith('--')) {
-                throw DifferentialCommandOptions.failure(`Option requires a value: ${argument}`);
-            }
-            if (value.length === 0 || value.length > 512 || /[\0\r\n]/.test(value)) {
-                throw DifferentialCommandOptions.failure(`Invalid option value: ${argument}`);
-            }
-            parsed.set(name, [value]);
-            index += 1;
-        }
-        return parsed;
-    }
-
-    /**
-     * Parses one comma-separated enum list.
-     *
-     * @param parsed Parsed flags.
-     * @param name Option name.
-     * @param allowedValues Allowed enum values.
-     * @param fallback Values used when the option is absent.
-     *
-     * @returns Selected unique values in declaration order.
-     */
-    private static list<T extends string>(
-        parsed: Map<string, string[]>,
-        name: string,
-        allowedValues: readonly T[],
-        fallback: readonly T[],
-    ): T[] {
-        const raw = parsed.get(name)?.[0];
-        if (raw === undefined) {
-            return [...fallback];
-        }
-        if (!/^[a-z0-9-]+(?:,[a-z0-9-]+)*$/.test(raw)) {
-            throw DifferentialCommandOptions.failure(`Invalid ${name} value: ${raw}`);
-        }
-        const values = raw.split(',');
-        if (values.some((value) => !allowedValues.includes(value as T))) {
-            throw DifferentialCommandOptions.failure(`Unknown ${name} value: ${raw}`);
-        }
-        return [...new Set(values)] as T[];
-    }
-
-    /**
-     * Parses one comma-separated enum value.
-     *
-     * @param parsed Parsed flags.
-     * @param name Option name.
-     * @param allowedValues Allowed values.
-     * @param fallback Value used when the option is absent.
-     *
-     * @returns Selected value.
-     */
-    private static single<T extends string>(
-        parsed: Map<string, string[]>,
-        name: string,
-        allowedValues: readonly T[],
-        fallback: T,
-    ): T {
-        const selected = DifferentialCommandOptions.list(parsed, name, allowedValues, [fallback]);
-        if (selected.length !== 1) {
-            throw DifferentialCommandOptions.failure(`Option ${name} accepts one value`);
-        }
-        return selected[0];
-    }
-
-    /**
-     * Parses corpus suite selection and expands the special all value.
-     *
-     * @param parsed Parsed flags.
-     * @param known Concrete suite values.
-     *
-     * @returns Concrete suite list.
-     */
-    private static suites(
-        parsed: Map<string, string[]>,
-        known: readonly OfflineSuite[],
-    ): OfflineSuite[] {
-        const values = DifferentialCommandOptions.list(
-            parsed,
-            'suite',
-            [ALL_SUITES, ...known],
-            [ALL_SUITES],
-        );
-        if (values.includes(ALL_SUITES)) {
-            if (values.length !== 1) {
-                throw DifferentialCommandOptions.failure('Suite all cannot combine with other suites');
+            if (names.length !== 1) {
+                throw new InvalidArgumentError('Suite all cannot combine with other suites.');
             }
             return [...known];
-        }
-        return values as OfflineSuite[];
+        };
     }
 
     /**
-     * Parses candidate adapter selection.
+     * Parses one uBO corpus suite.
      *
-     * @param parsed Parsed flags.
+     * @param value Raw option value.
      *
-     * @returns Selected candidate adapters in declaration order.
+     * @returns Selected suite.
      */
-    private static adapters(parsed: Map<string, string[]>): CandidateAdapterName[] {
-        return DifferentialCommandOptions.list(
-            parsed,
-            'adapters',
-            Object.values(CandidateAdapterName),
-            [CandidateAdapterName.Ast, CandidateAdapterName.Validator],
-        );
-    }
-
-    /**
-     * Parses the optional bounded line limit.
-     *
-     * @param parsed Parsed flags.
-     *
-     * @returns Positive integer limit or undefined.
-     */
-    private static limit(parsed: Map<string, string[]>): number | undefined {
-        const raw = parsed.get('limit')?.[0];
-        if (raw === undefined) {
-            return undefined;
+    private static uboSuite(value: string): UboSuite {
+        const names = DifferentialCommandOptions.list(Object.values(UboSuite))(value);
+        if (names.length !== 1) {
+            throw new InvalidArgumentError('Expected one suite.');
         }
-        if (!/^[1-9]\d{0,5}$/.test(raw) || Number(raw) > 100_000) {
-            throw DifferentialCommandOptions.failure('Option limit must be an integer from 1 to 100000');
-        }
-        return Number(raw);
-    }
-
-    /**
-     * Parses enable and disable flags with a declared default.
-     *
-     * @param parsed Parsed flags.
-     * @param fallback Value used when both flags are absent.
-     *
-     * @returns Whether minimization is enabled.
-     */
-    private static minimize(parsed: Map<string, string[]>, fallback: boolean): boolean {
-        const enabled = parsed.has('minimize');
-        const disabled = parsed.has('no-minimize');
-        if (enabled && disabled) {
-            throw DifferentialCommandOptions.failure('Options minimize and no-minimize are mutually exclusive');
-        }
-        if (enabled) {
-            return true;
-        }
-        return disabled ? false : fallback;
+        return names[0];
     }
 }

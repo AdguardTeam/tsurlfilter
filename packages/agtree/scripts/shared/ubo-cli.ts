@@ -1,7 +1,10 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Argument, Command, Option } from 'commander';
+
 import { CorpusAcquisition } from './acquisition';
+import { CliOptions } from './cli-options';
 import { LockFile } from './lock';
 import { UboSuite } from './providers';
 import { OperationStatus } from './status';
@@ -11,40 +14,58 @@ const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DEFAULT_LOCK_PATH = path.join(PACKAGE_ROOT, 'test', 'differential', 'ubo-differential.lock.json');
 
 /**
+ * Cached uBO provider operations.
+ */
+enum UboOperation {
+    Run = 'run',
+    Probe = 'probe',
+}
+
+/**
+ * Parsed options of the run operation.
+ */
+interface UboRunOptions {
+    /**
+     * Source lock path override.
+     */
+    lock?: string;
+
+    /**
+     * Shared cache root override.
+     */
+    cacheRoot?: string;
+
+    /**
+     * Corpus suite. The default is the small suite.
+     */
+    suite?: UboSuite;
+}
+
+/**
  * Explicit cached uBO provider command line interface.
  */
 class UboCli {
     /**
      * Runs the cached provider or its restriction probe.
      *
-     * @param argv Command arguments after the operation.
+     * @param argv Operation and its options.
      * @param environment Process environment.
      *
      * @returns Zero for passed, one for failed, or two for unavailable infrastructure.
      */
     public static async main(argv: string[], environment: NodeJS.ProcessEnv): Promise<number> {
-        const [operation, ...flags] = argv;
         try {
-            if (operation === 'probe') {
-                if (flags.length > 0) {
-                    throw new Error('The probe command accepts no options');
-                }
+            const { operation, options } = UboCli.parseArgs(argv);
+            if (operation === UboOperation.Probe) {
                 const result = await UboSandboxRunner.probe();
                 process.stdout.write(`${JSON.stringify(result)}\n`);
                 return UboCli.exitCode(result.status);
             }
-            if (operation !== 'run') {
-                throw new Error('Use the corpus:ubo or corpus:ubo:probe package command');
-            }
-            const options = UboCli.parseFlags(flags);
             const lockPath = path.resolve(options.lock ?? DEFAULT_LOCK_PATH);
-            const cacheRoot = path.resolve(options['cache-root'] ?? CorpusAcquisition.defaultCacheRoot(environment));
+            const cacheRoot = path.resolve(options.cacheRoot ?? CorpusAcquisition.defaultCacheRoot(environment));
             const lock = await LockFile.readUbo(lockPath);
             const suite = options.suite ?? UboSuite.Small;
-            if (!Object.values(UboSuite).includes(suite as UboSuite)) {
-                throw new Error(`Unknown uBO suite: ${suite}`);
-            }
-            const result = await UboSandboxRunner.run({ lock, cacheRoot, suite: suite as UboSuite });
+            const result = await UboSandboxRunner.run({ lock, cacheRoot, suite });
             process.stdout.write(`${JSON.stringify({
                 status: result.status,
                 error: result.error,
@@ -77,31 +98,27 @@ class UboCli {
     }
 
     /**
-     * Parses command flags without starting I/O.
+     * Parses the operation and its options without starting I/O.
      *
-     * @param flags Raw command flags.
+     * @param argv Operation and its options.
      *
-     * @returns Parsed flag values.
+     * @returns Selected operation and option values.
+     *
+     * @throws If the arguments are not valid for the operation.
      */
-    private static parseFlags(flags: string[]): Record<string, string> {
-        const options: Record<string, string> = {};
-        for (let index = 0; index < flags.length; index += 1) {
-            const flag = flags[index];
-            if (!flag.startsWith('--')) {
-                throw new Error(`Unexpected argument: ${flag}`);
-            }
-            const name = flag.slice(2);
-            if (!['lock', 'cache-root', 'suite'].includes(name)) {
-                throw new Error(`Unknown option: ${flag}`);
-            }
-            const value = flags[index + 1];
-            if (!value || value.startsWith('--')) {
-                throw new Error(`Option requires a value: ${flag}`);
-            }
-            options[name] = value;
-            index += 1;
+    private static parseArgs(argv: string[]): { operation: UboOperation; options: UboRunOptions } {
+        const command = new Command()
+            .addArgument(new Argument('<operation>', 'Provider operation').choices(Object.values(UboOperation)))
+            .option('--lock <path>', 'Source lock path')
+            .option('--cache-root <directory>', 'Shared cache root')
+            .addOption(new Option('--suite <suite>', 'Corpus suite').choices(Object.values(UboSuite)));
+        CliOptions.parse(command, argv);
+        const operation = command.args[0] as UboOperation;
+        const options = command.opts<UboRunOptions>();
+        if (operation === UboOperation.Probe && Object.keys(options).length > 0) {
+            throw new Error('The probe command accepts no options');
         }
-        return options;
+        return { operation, options };
     }
 }
 

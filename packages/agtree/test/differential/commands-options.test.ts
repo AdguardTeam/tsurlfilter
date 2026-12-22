@@ -115,6 +115,11 @@ describe('differential command option parsing', () => {
         ['--limit=10'],
         ['--limit', '10', '--limit', '20'],
         ['--latest', '--latest'],
+        ['--limit', '100001'],
+        ['--adapters', ''],
+        ['--adapters', 'ast,'],
+        ['--adapters', '--no-minimize'],
+        ['--minimize', '--no-minimize'],
         ['fixtures'],
     ])('rejects unsafe or ambiguous arguments: %j', (...argv) => {
         const error = failure(() => DifferentialCommandOptions.offline(argv));
