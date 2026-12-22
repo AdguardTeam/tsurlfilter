@@ -952,12 +952,18 @@ export class WebRequestApi {
             documentId,
         } = details;
 
-        // This is necessary mainly to update documentId
+        /**
+         * Updates documentId and resets the injection flags. The frame context is
+         * created before the new document is committed, so an earlier injection
+         * could land in the previous document, e.g. in the initial about:blank.
+         */
         tabsApi.updateFrameContext(
             tabId,
             frameId,
             {
                 documentId: documentId || TabsApi.generateId(tabId, frameId),
+                isCssInjected: false,
+                isJsInjected: false,
             },
         );
 
