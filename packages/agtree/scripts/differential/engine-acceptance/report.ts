@@ -1,7 +1,7 @@
 import { OperationStatus } from '../../shared/status';
 
 import { EngineAcceptanceComparison } from './compare';
-import { ENGINE_ACCEPTANCE_COUNT_FORMULA } from './generator';
+import { ENGINE_ACCEPTANCE_CASE_COUNT, ENGINE_ACCEPTANCE_COUNT_FORMULA } from './generator';
 import {
     AgTreeValidatorKind,
     type EngineAcceptanceCase,
@@ -110,7 +110,7 @@ export class EngineAcceptanceReportFactory {
                 valuedModifierCount,
                 restrictedModifierCount,
                 composition,
-                formula: cases.length === 4697
+                formula: cases.length === ENGINE_ACCEPTANCE_CASE_COUNT
                     ? ENGINE_ACCEPTANCE_COUNT_FORMULA
                     : Object.values(composition).join(' + '),
             },

@@ -11,14 +11,14 @@ export enum FilterListDefectKind {
 }
 
 /**
- * One detectable source-list defect rule.
+ * Source list checked for defects.
+ */
+export type FilterListDefectSource = Pick<OfflineDocument, 'file' | 'fixture' | 'lines'>;
+
+/**
+ * Texts reported for one defect kind.
  */
 export interface FilterListDefectRule {
-    /**
-     * Stable defect kind.
-     */
-    readonly kind: FilterListDefectKind;
-
     /**
      * List-maintainer-facing explanation.
      */
@@ -31,22 +31,20 @@ export interface FilterListDefectRule {
 }
 
 /**
- * Narrow rules for the reviewed B7 source-list defects.
+ * Texts for the reviewed source-list defects: a misspelled CSP directive, a header rule in a privacy list, and a
+ * `$network` modifier on an IP address.
  */
 const RULES: Readonly<Record<FilterListDefectKind, FilterListDefectRule>> = {
     [FilterListDefectKind.CspDirectiveTypo]: {
-        kind: FilterListDefectKind.CspDirectiveTypo,
         explanation: 'The `$csp` value contains `scrip-src`, which is not a CSP directive; it should be `script-src`.',
         references: ['https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy'],
     },
     [FilterListDefectKind.RemoveHeaderPrivacyList]: {
-        kind: FilterListDefectKind.RemoveHeaderPrivacyList,
         explanation: 'A privacy-oriented list removes a response header; '
             + 'header rewriting belongs to an element or annoyance list, not a privacy list.',
         references: ['https://github.com/AdguardTeam/AdguardFilters#reporting-issues'],
     },
     [FilterListDefectKind.IpNetworkModifier]: {
-        kind: FilterListDefectKind.IpNetworkModifier,
         explanation: 'An IP-anchored rule uses the `$network` modifier, '
             + 'which treats the address as a network rule instead of a host rule.',
         references: ['https://adguard-dns.io/kb/general/dns-filtering-syntax/'],
@@ -66,9 +64,9 @@ export class FilterListDefectDetector {
      *
      * @param documents Compared corpus documents.
      *
-     * @returns Defects sorted by file, line, and kind.
+     * @returns Defects sorted by file, line, and explanation.
      */
-    public static detect(documents: readonly OfflineDocument[]): FilterListDefect[] {
+    public static detect(documents: readonly FilterListDefectSource[]): FilterListDefect[] {
         const defects = documents
             .filter((document) => document.fixture)
             .flatMap((document) => FilterListDefectDetector.detectLines(
@@ -184,7 +182,7 @@ export class FilterListDefectDetector {
     }
 
     /**
-     * Sorts defects by file, line, and text.
+     * Sorts defects by file, line, and explanation.
      *
      * @param defects Unsorted defects.
      *

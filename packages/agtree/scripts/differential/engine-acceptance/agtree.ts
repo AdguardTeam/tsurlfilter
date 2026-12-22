@@ -18,6 +18,14 @@ import {
 } from './types';
 
 /**
+ * Issue types of the AGTree validation context.
+ */
+enum IssueType {
+    Error = 'error',
+    Warning = 'warn',
+}
+
+/**
  * Platforms that match the released engine's MV2 and MV3 extension targets.
  */
 const PRODUCT_PLATFORMS: Readonly<Record<EngineAcceptanceProduct, Platform>> = {
@@ -94,7 +102,7 @@ export class CurrentAgTreeAcceptanceAdapter implements AgTreeAcceptanceAdapter {
         for (const modifier of modifiers) {
             modifiersCompatibilityTable.validate(modifier, context, platform, node.exception, names);
         }
-        const errors = (context.issues ?? []).filter(({ type }) => type === 'error');
+        const errors = (context.issues ?? []).filter(({ type }) => type === IssueType.Error);
         const tableDecision = CurrentAgTreeAcceptanceAdapter.decision(
             errors.length > 0 ? AcceptanceStatus.Rejected : AcceptanceStatus.Accepted,
             errors.length > 0 ? errors.map(({ messageId }) => messageId).join(' | ') : null,
