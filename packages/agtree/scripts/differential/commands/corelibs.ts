@@ -266,9 +266,10 @@ export class CoreLibsDifferential {
      * Rules sent to one adapter process.
      *
      * The time and output limits of `CoreLibsRunner` apply to one process, and the complete corpus does not fit
-     * into them.
+     * into them. A complete record takes about 750 bytes, so a full batch uses a bit more than half of the output
+     * limit.
      */
-    public static readonly batchSize = 100_000;
+    public static readonly batchSize = 50_000;
 
     /**
      * Runs the optional CoreLibs reference over the selected corpus.
