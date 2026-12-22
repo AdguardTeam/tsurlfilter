@@ -553,10 +553,8 @@ export class SimpleRegex {
     public static fromLiteral(literal: string): string | RegExp {
         const parts = RegExpUtils.parseCoreLibsRegexArgument(literal);
 
-        // No representable pattern: plain text, an empty pattern, the
-        // only lowercase letters after the slash, or an argument CoreLibs matches
-        // literally. These cases were already treated as strings before this
-        // change, so the behavior is unchanged.
+        // No representable pattern: plain text, an empty pattern, `/` followed
+        // only by lowercase letters, or an argument CoreLibs matches literally.
         if (parts === null) {
             return literal;
         }
