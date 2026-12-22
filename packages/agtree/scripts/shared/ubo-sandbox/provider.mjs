@@ -11,6 +11,16 @@ export const UboSuite = Object.freeze({
 });
 
 /**
+ * Operations of the sandbox child.
+ *
+ * @enum {string}
+ */
+export const UboChildMode = Object.freeze({
+    Run: 'run',
+    Evaluate: 'evaluate',
+});
+
+/**
  * NDJSON record kinds shared by the sandbox entries and the parent parser.
  *
  * @enum {string}

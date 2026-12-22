@@ -30,6 +30,7 @@ import {
     UboTimingWorkload,
 } from './providers/ubo-comparative-protocol';
 import {
+    UboChildMode,
     type UboIncludeRecord,
     type UboLineRecord,
     type UboProbeName,
@@ -873,7 +874,7 @@ export class UboSandboxRunner {
             await UboSandboxRunner.writeManifest(stagingDirectory, verified.manifest);
             const result = await UboSandboxRunner.execute({
                 entry: CHILD_ENTRY,
-                entryArguments: ['run', stagingDirectory, options.suite],
+                entryArguments: [UboChildMode.Run, stagingDirectory, options.suite],
                 readDirectories: [stagingDirectory, ENTRY_DIRECTORY],
                 nodePath: options.nodePath ?? process.execPath,
                 timeoutMs: options.timeoutMs ?? 120_000,
@@ -1776,7 +1777,7 @@ export class UboSandboxSession implements UboSandboxEvaluator {
             await UboSandboxRunner.writeManifest(stagingDirectory, verified.manifest);
             const child = UboSandboxRunner.spawnChild({
                 entry: CHILD_ENTRY,
-                entryArguments: ['evaluate', stagingDirectory],
+                entryArguments: [UboChildMode.Evaluate, stagingDirectory],
                 readDirectories: [stagingDirectory, ENTRY_DIRECTORY],
                 nodePath,
                 heapSizeMb: options.heapSizeMb ?? 512,
