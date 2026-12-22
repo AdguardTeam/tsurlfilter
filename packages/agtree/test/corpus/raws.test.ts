@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { generateList, parseList } from '../helpers/parse';
+import { InvariantId } from '../invariants/invariants';
 
 import { testCorpusOption } from './option-test';
 import { CorpusOption } from './options';
@@ -19,8 +20,8 @@ it.fails('[AG-63806] raw corpus parsing preserves nodes and byte-equal list gene
 it('separates three missing raw values from unequal list generation', () => {
     const source = '! comment\r\n||example.com^\r\n';
     const violations = RawListOracle.check(source);
-    const missing = violations.filter((violation) => violation.invariant as string === 'RAW-MISSING');
-    const generation = violations.filter((violation) => violation.invariant as string === 'RAW-GENERATION');
+    const missing = violations.filter((violation) => violation.invariant === InvariantId.RawMissing);
+    const generation = violations.filter((violation) => violation.invariant === InvariantId.RawGeneration);
 
     expect(missing).toHaveLength(1);
     expect(missing[0].detail).toBe('3 nodes missing raw source');

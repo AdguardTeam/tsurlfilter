@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { type ResolveHook } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -14,7 +15,7 @@ const SOURCE_MARKER = '/packages/agtree/src/';
  *
  * @returns Resolved module URL.
  */
-export async function resolve(specifier, context, nextResolve) {
+export const resolve: ResolveHook = async (specifier, context, nextResolve) => {
     if (!specifier.startsWith('.') || !context.parentURL) {
         return nextResolve(specifier, context);
     }
@@ -36,4 +37,4 @@ export async function resolve(specifier, context, nextResolve) {
         url: pathToFileURL(target).href,
         shortCircuit: true,
     };
-}
+};

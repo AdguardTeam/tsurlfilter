@@ -240,6 +240,11 @@ export interface CuratedCaseOverride {
     options?: CaseOptions;
     modifiers?: string[];
     args?: string[];
+    exception?: boolean;
+    /**
+     * Generated text, if it differs from the input.
+     */
+    roundTripOutput?: string;
     error?: true;
     /**
      * Error code. Defaults to `AdblockSyntaxError`.

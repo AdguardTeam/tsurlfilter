@@ -4,7 +4,8 @@
  * @file Element hiding cosmetic rule parser.
  *
  * Handles ##, #@#, #?#, #@?# separators. Writes structural offsets to ctx.data
- * with zero heap allocations.
+ * without heap allocations. The only exception is a regular expression in a raw
+ * Extended CSS argument, see {@link findRawArgumentEnd}.
  */
 
 import { UboPseudoName } from '../../common/ubo-selector-common';

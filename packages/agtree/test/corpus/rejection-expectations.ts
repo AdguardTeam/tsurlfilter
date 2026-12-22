@@ -117,11 +117,16 @@ export class ExpectedErrors {
      * Returns verdict mismatches and stale expectation options.
      *
      * @param option Active option set.
+     * @param isPartial Whether only a part of the corpus was checked. An
+     * expectation without a rejection is not stale then.
      *
      * @returns Human-readable differences.
      */
-    public differences(option: CorpusOption): string[] {
+    public differences(option: CorpusOption, isPartial = false): string[] {
         const differences = [...this.mismatches];
+        if (isPartial) {
+            return differences.sort();
+        }
         for (const expected of EXPECTED) {
             const actual = this.actual.get(expected.id);
             if (expected.options.includes(option) && !actual?.options.has(option)) {
