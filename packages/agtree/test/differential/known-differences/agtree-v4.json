@@ -1210,35 +1210,35 @@
                 {
                     "field": "net.pattern",
                     "family": "network/network",
-                    "signature": "-+$a\\,a=/\\(a\\)/(a)/",
+                    "signature": "-+$a\\,a=/\\(a\\)/(a)/; net.modifiers: count reference-more",
                     "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
                     "aspect": "canonical"
                 },
                 {
                     "field": "net.pattern",
                     "family": "network/network",
-                    "signature": "-+$a\\,a=/a:\\{a:\\{a:\\{a:!a/",
+                    "signature": "-+$a\\,a=/a:\\{a:\\{a:\\{a:!a/; net.modifiers: count reference-more",
                     "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
                     "aspect": "canonical"
                 },
                 {
                     "field": "net.pattern",
                     "family": "network/network",
-                    "signature": "-+$a\\,a\\,a=/\"a\"/\"a\"/",
+                    "signature": "-+$a\\,a\\,a=/\"a\"/\"a\"/; net.modifiers: count reference-more",
                     "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
                     "aspect": "canonical"
                 },
                 {
                     "field": "net.pattern",
                     "family": "network/network",
-                    "signature": "-+$a\\,a\\,a=/a a = \\{.*?'a'",
+                    "signature": "-+$a\\,a\\,a=/a a = \\{.*?'a'; net.modifiers: count reference-more",
                     "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
                     "aspect": "canonical"
                 },
                 {
                     "field": "net.pattern",
                     "family": "network/network",
-                    "signature": "-+$a\\,a\\,a=/a a=\\{'a'.*?'a",
+                    "signature": "-+$a\\,a\\,a=/a a=\\{'a'.*?'a; net.modifiers: count reference-more",
                     "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
                     "aspect": "canonical"
                 },
@@ -1424,7 +1424,7 @@
                 {
                     "field": "scr.args",
                     "family": "cosmetic/scriptlet",
-                    "signature": "-+'",
+                    "signature": "-+'; scr.quotes: -'+",
                     "inputPattern": "\\+js\\(aeld, , '\\\\'\\)",
                     "aspect": "canonical"
                 }

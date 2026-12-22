@@ -2,7 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
 import ts from 'typescript';
-import { type z } from 'zod';
+import { z } from 'zod';
 
 import { ReferenceKind } from './explainers';
 import type { KnownDifferenceEntry, KnownDifferenceMatch, KnownDifferenceRegistryData } from './known-difference-types';
@@ -11,6 +11,54 @@ import type { KnownDifferenceEntry, KnownDifferenceMatch, KnownDifferenceRegistr
  * Directory of the shared syntax cases.
  */
 const CASES_DIRECTORY = 'test/cases/';
+
+/**
+ * Functions of the case schema module that define groups and the catalog.
+ */
+enum CaseSchemaFunction {
+    DefineCases = 'defineCases',
+    DefineCaseCatalog = 'defineCaseCatalog',
+}
+
+/**
+ * Vitest functions that declare a test or a suite.
+ */
+enum VitestApi {
+    Describe = 'describe',
+    It = 'it',
+    Suite = 'suite',
+    Test = 'test',
+}
+
+/**
+ * Vitest declaration modifiers and options that change whether a test runs.
+ */
+enum VitestModifier {
+    Concurrent = 'concurrent',
+    Each = 'each',
+    Fails = 'fails',
+    Only = 'only',
+    RunIf = 'runIf',
+    Sequential = 'sequential',
+    Skip = 'skip',
+    SkipIf = 'skipIf',
+    Todo = 'todo',
+}
+
+/**
+ * Options that prevent execution when they are set to a dynamic or truthy value.
+ */
+const SKIP_OPTIONS: readonly string[] = [VitestModifier.Skip, VitestModifier.SkipIf, VitestModifier.Todo];
+
+/**
+ * Options that decide whether a test runs.
+ */
+const CONDITIONAL_OPTIONS: readonly string[] = [...SKIP_OPTIONS, VitestModifier.RunIf];
+
+/**
+ * Array methods that call their callback once for every element.
+ */
+const ARRAY_ITERATORS: readonly string[] = ['flatMap', 'forEach', 'map'];
 
 /**
  * Runtime kind of a parsed Vitest declaration.
@@ -99,7 +147,7 @@ export class KnownDifferenceRegistryAssertions {
         const prose = [entry.explanation, entry.justification, ...entry.references, ...matchValues];
         if (prose.some((value) => /corelibs|conan/i.test(value))) {
             context.addIssue({
-                code: 'custom',
+                code: z.ZodIssueCode.custom,
                 path: ['entries', index],
                 message: 'Public CoreLibs entries must use neutral behavior-only wording '
                     + 'without implementation identifiers',
@@ -114,7 +162,7 @@ export class KnownDifferenceRegistryAssertions {
         ];
         if (values.some((value) => /(?:[A-Za-z]:\\|\/(?:Users|home|Volumes|private|tmp)\/)/.test(value))) {
             context.addIssue({
-                code: 'custom',
+                code: z.ZodIssueCode.custom,
                 path: ['entries', index],
                 message: 'Public registry entries cannot contain private paths',
             });
@@ -187,7 +235,7 @@ export class KnownDifferenceRegistryAssertions {
     }
 
     /**
-     * Checks that a syntax case exists and that the case catalog imports its group.
+     * Checks that a syntax case exists in its exported group and that the case catalog contains the group.
      *
      * The compliance runners execute every case of the catalog, so the case is an active test.
      *
@@ -204,15 +252,107 @@ export class KnownDifferenceRegistryAssertions {
             'utf8',
         );
         const specifier = `./${casePath.slice(CASES_DIRECTORY.length, -'.ts'.length)}`;
-        const isImported = ts.preProcessFile(catalog).importedFiles.some((file) => file.fileName === specifier);
-        const visit = (node: ts.Node): boolean => (
-            ts.isPropertyAssignment(node)
-            && ts.isIdentifier(node.name)
-            && node.name.text === 'id'
-            && ts.isStringLiteralLike(node.initializer)
-            && node.initializer.text === caseId
-        ) || (ts.forEachChild(node, visit) ?? false);
-        return isImported && visit(ts.createSourceFile('group.cases.ts', source, ts.ScriptTarget.Latest));
+        return KnownDifferenceRegistryAssertions.hasCatalogGroup(catalog, specifier)
+            && KnownDifferenceRegistryAssertions.hasGroupCase(source, caseId);
+    }
+
+    /**
+     * Checks that the catalog definition uses the default export of a case group.
+     *
+     * @param source Catalog source.
+     * @param specifier Module specifier of the case group.
+     *
+     * @returns Whether the catalog contains the group. An unused import does not count.
+     */
+    private static hasCatalogGroup(source: string, specifier: string): boolean {
+        const sourceFile = KnownDifferenceRegistryAssertions.parseSource('index.ts', source);
+        const group = sourceFile.statements
+            .filter(ts.isImportDeclaration)
+            .find((statement) => (
+                ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === specifier
+            ))?.importClause?.name?.text;
+        if (group === undefined) {
+            return false;
+        }
+        const isGroup = (property: ts.ObjectLiteralElementLike): boolean => {
+            if (ts.isShorthandPropertyAssignment(property)) {
+                return property.name.text === group;
+            }
+            return ts.isPropertyAssignment(property)
+                && ts.isIdentifier(property.initializer)
+                && property.initializer.text === group;
+        };
+        const visit = (node: ts.Node): boolean => {
+            if (KnownDifferenceRegistryAssertions.isCallOf(node, CaseSchemaFunction.DefineCaseCatalog)) {
+                const [groups] = node.arguments;
+                return groups !== undefined && ts.isObjectLiteralExpression(groups) && groups.properties.some(isGroup);
+            }
+            return ts.forEachChild(node, visit) ?? false;
+        };
+        return visit(sourceFile);
+    }
+
+    /**
+     * Checks that the default export of a case group defines a case.
+     *
+     * @param source Case group source.
+     * @param caseId Case identifier.
+     *
+     * @returns Whether the exported group contains the case. An object outside the group does not count.
+     */
+    private static hasGroupCase(source: string, caseId: string): boolean {
+        const sourceFile = KnownDifferenceRegistryAssertions.parseSource('group.cases.ts', source);
+        const checker = KnownDifferenceRegistryAssertions.createTypeChecker(sourceFile);
+        const exported = sourceFile.statements.find((statement): statement is ts.ExportAssignment => (
+            ts.isExportAssignment(statement) && !statement.isExportEquals
+        ));
+        if (!exported) {
+            return false;
+        }
+        const group = KnownDifferenceRegistryAssertions.resolveInitializer(exported.expression, checker);
+        if (!KnownDifferenceRegistryAssertions.isCallOf(group, CaseSchemaFunction.DefineCases)
+            || group.arguments.length < 2) {
+            return false;
+        }
+        const contains = (expression: ts.Expression): boolean => {
+            const resolved = KnownDifferenceRegistryAssertions.resolveInitializer(expression, checker);
+            if (ts.isArrayLiteralExpression(resolved)) {
+                return resolved.elements.some((element) => (
+                    contains(ts.isSpreadElement(element) ? element.expression : element)
+                ));
+            }
+            return ts.isObjectLiteralExpression(resolved) && resolved.properties.some((property) => (
+                ts.isPropertyAssignment(property)
+                && KnownDifferenceRegistryAssertions.optionsPropertyName(property.name) === 'id'
+                && ts.isStringLiteralLike(property.initializer)
+                && property.initializer.text === caseId
+            ));
+        };
+        return contains(group.arguments[1]);
+    }
+
+    /**
+     * Checks whether a node calls a case schema function by its name.
+     *
+     * @param node Node to check.
+     * @param name Function name.
+     *
+     * @returns Whether the node is a direct call of the function.
+     */
+    private static isCallOf(node: ts.Node, name: CaseSchemaFunction): node is ts.CallExpression {
+        return ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === name;
+    }
+
+    /**
+     * Parses TypeScript source with parent links.
+     *
+     * @param fileName In-memory file name.
+     * @param source Source text.
+     *
+     * @returns Parsed source file.
+     */
+    private static parseSource(fileName: string, source: string): ts.SourceFile {
+        return ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
     }
 
     /**
@@ -224,13 +364,7 @@ export class KnownDifferenceRegistryAssertions {
      * @returns Whether the declared test exists.
      */
     private static hasDeclaredTest(source: string, testName: string): boolean {
-        const sourceFile = ts.createSourceFile(
-            'evidence.test.ts',
-            source,
-            ts.ScriptTarget.Latest,
-            true,
-            ts.ScriptKind.TS,
-        );
+        const sourceFile = KnownDifferenceRegistryAssertions.parseSource('evidence.test.ts', source);
         const checker = KnownDifferenceRegistryAssertions.createTypeChecker(sourceFile);
         const visit = (node: ts.Node): boolean => {
             if (ts.isCallExpression(node)) {
@@ -239,8 +373,7 @@ export class KnownDifferenceRegistryAssertions {
                     const kind = KnownDifferenceRegistryAssertions.testDeclarationKind(node, checker);
                     if (kind !== TestDeclarationKind.Inactive
                         && KnownDifferenceRegistryAssertions.hasExecutableCallback(node, checker)
-                        && !KnownDifferenceRegistryAssertions.hasInactiveSuite(node, checker)
-                        && !KnownDifferenceRegistryAssertions.hasInactiveContext(node)) {
+                        && KnownDifferenceRegistryAssertions.isExecutedSite(node, checker, new Set())) {
                         return true;
                     }
                 }
@@ -287,10 +420,10 @@ export class KnownDifferenceRegistryAssertions {
      */
     private static testDeclarationKind(call: ts.CallExpression, checker: ts.TypeChecker): TestDeclarationKind {
         const declaration = KnownDifferenceRegistryAssertions.resolveDeclaration(call.expression, checker);
-        if (!declaration || (declaration.apiName !== 'it' && declaration.apiName !== 'test')) {
+        if (!declaration || !KnownDifferenceRegistryAssertions.isTestApi(declaration)) {
             return TestDeclarationKind.Inactive;
         }
-        const modifierKind = KnownDifferenceRegistryAssertions.modifiersKind(declaration.modifiers);
+        const modifierKind = KnownDifferenceRegistryAssertions.modifiersKind(declaration.modifiers, checker);
         const optionsKind = KnownDifferenceRegistryAssertions.optionsKind(call, checker);
         if (modifierKind === TestDeclarationKind.Inactive || optionsKind === TestDeclarationKind.Inactive) {
             return TestDeclarationKind.Inactive;
@@ -305,33 +438,40 @@ export class KnownDifferenceRegistryAssertions {
      * Classifies declaration modifiers, including statically evaluable conditional forms.
      *
      * @param modifiers Ordered declaration modifiers.
+     * @param checker Single-file type checker.
      *
      * @returns Active, known-failing, or inactive modifier result.
      */
-    private static modifiersKind(modifiers: readonly TestCallModifier[]): TestDeclarationKind {
+    private static modifiersKind(
+        modifiers: readonly TestCallModifier[],
+        checker: ts.TypeChecker,
+    ): TestDeclarationKind {
         let kind = TestDeclarationKind.Active;
         for (const modifier of modifiers) {
-            if (modifier.name === 'fails') {
+            if (modifier.name === VitestModifier.Fails) {
                 kind = TestDeclarationKind.KnownFailing;
                 continue;
             }
-            if (modifier.name === 'concurrent' || modifier.name === 'only' || modifier.name === 'sequential') {
+            if (modifier.name === VitestModifier.Concurrent
+                || modifier.name === VitestModifier.Only
+                || modifier.name === VitestModifier.Sequential) {
                 continue;
             }
-            if (modifier.name === 'each') {
-                if (!modifier.call) {
+            if (modifier.name === VitestModifier.Each) {
+                const [table] = modifier.call?.arguments ?? [];
+                if (!table || KnownDifferenceRegistryAssertions.isEmptyArray(table, checker)) {
                     return TestDeclarationKind.Inactive;
                 }
                 continue;
             }
-            if (modifier.name === 'skipIf') {
+            if (modifier.name === VitestModifier.SkipIf) {
                 const condition = modifier.call?.arguments[0];
                 if (!condition || KnownDifferenceRegistryAssertions.staticBoolean(condition) !== false) {
                     return TestDeclarationKind.Inactive;
                 }
                 continue;
             }
-            if (modifier.name === 'runIf') {
+            if (modifier.name === VitestModifier.RunIf) {
                 const condition = modifier.call?.arguments[0];
                 if (!condition || KnownDifferenceRegistryAssertions.staticBoolean(condition) !== true) {
                     return TestDeclarationKind.Inactive;
@@ -377,15 +517,15 @@ export class KnownDifferenceRegistryAssertions {
                 return TestDeclarationKind.Inactive;
             }
         }
-        for (const name of ['skip', 'skipIf', 'todo']) {
+        for (const name of SKIP_OPTIONS) {
             if (values.has(name) && values.get(name) !== false) {
                 return TestDeclarationKind.Inactive;
             }
         }
-        if (values.has('runIf') && values.get('runIf') !== true) {
+        if (values.has(VitestModifier.RunIf) && values.get(VitestModifier.RunIf) !== true) {
             return TestDeclarationKind.Inactive;
         }
-        return values.get('fails') === true
+        return values.get(VitestModifier.Fails) === true
             ? TestDeclarationKind.KnownFailing
             : TestDeclarationKind.Active;
     }
@@ -445,13 +585,13 @@ export class KnownDifferenceRegistryAssertions {
             if (ts.isGetAccessorDeclaration(property) || ts.isSetAccessorDeclaration(property)
                 || ts.isMethodDeclaration(property)) {
                 const name = KnownDifferenceRegistryAssertions.optionsPropertyName(property.name);
-                if (name === null || ['runIf', 'skip', 'skipIf', 'todo'].includes(name)) {
+                if (name === null || CONDITIONAL_OPTIONS.includes(name)) {
                     return false;
                 }
                 continue;
             }
             if (ts.isShorthandPropertyAssignment(property)) {
-                if (['runIf', 'skip', 'skipIf', 'todo'].includes(property.name.text)) {
+                if (CONDITIONAL_OPTIONS.includes(property.name.text)) {
                     return false;
                 }
                 continue;
@@ -463,7 +603,7 @@ export class KnownDifferenceRegistryAssertions {
             if (name === null) {
                 return false;
             }
-            if (['fails', 'runIf', 'skip', 'skipIf', 'todo'].includes(name)) {
+            if (name === VitestModifier.Fails || CONDITIONAL_OPTIONS.includes(name)) {
                 values.set(name, KnownDifferenceRegistryAssertions.staticBoolean(property.initializer));
             }
         }
@@ -502,18 +642,8 @@ export class KnownDifferenceRegistryAssertions {
         expression: ts.Expression,
         checker: ts.TypeChecker,
     ): ts.ObjectLiteralExpression | null {
-        const unwrapped = KnownDifferenceRegistryAssertions.unwrapExpression(expression);
-        if (ts.isObjectLiteralExpression(unwrapped)) {
-            return unwrapped;
-        }
-        if (ts.isIdentifier(unwrapped)) {
-            const symbol = checker.getSymbolAtLocation(unwrapped);
-            const declaration = symbol?.declarations?.find(ts.isVariableDeclaration);
-            if (declaration?.initializer) {
-                return KnownDifferenceRegistryAssertions.resolveOptionsObject(declaration.initializer, checker);
-            }
-        }
-        return null;
+        const resolved = KnownDifferenceRegistryAssertions.resolveInitializer(expression, checker);
+        return ts.isObjectLiteralExpression(resolved) ? resolved : null;
     }
 
     /**
@@ -545,13 +675,191 @@ export class KnownDifferenceRegistryAssertions {
     }
 
     /**
+     * Checks whether Vitest reaches a node while it collects the file.
+     *
+     * @param node Test declaration, or a reference to the function that contains it.
+     * @param checker Single-file type checker.
+     * @param visited Functions that are already being checked, which stops recursion.
+     *
+     * @returns Whether every enclosing suite, branch, and function is executed.
+     */
+    private static isExecutedSite(
+        node: ts.Node,
+        checker: ts.TypeChecker,
+        visited: ReadonlySet<ts.Node>,
+    ): boolean {
+        if (KnownDifferenceRegistryAssertions.hasInactiveSuite(node, checker)
+            || KnownDifferenceRegistryAssertions.hasInactiveContext(node, checker)) {
+            return false;
+        }
+        for (let { parent } = node; parent; parent = parent.parent) {
+            if (ts.isFunctionLike(parent)
+                && !KnownDifferenceRegistryAssertions.isExecutedFunction(parent, checker, visited)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Checks whether a function runs during collection. An unknown caller does not count as evidence.
+     *
+     * @param node Function that contains a test declaration.
+     * @param checker Single-file type checker.
+     * @param visited Functions that are already being checked.
+     *
+     * @returns Whether a known call executes the function.
+     */
+    private static isExecutedFunction(
+        node: ts.SignatureDeclaration,
+        checker: ts.TypeChecker,
+        visited: ReadonlySet<ts.Node>,
+    ): boolean {
+        if (visited.has(node)) {
+            return false;
+        }
+        const nextVisited = new Set([...visited, node]);
+        if (ts.isFunctionDeclaration(node)) {
+            return node.name !== undefined
+                && KnownDifferenceRegistryAssertions.isExecutedBinding(node.name, checker, nextVisited);
+        }
+        if (!ts.isArrowFunction(node) && !ts.isFunctionExpression(node)) {
+            return false;
+        }
+        let expression: ts.Node = node;
+        while (ts.isParenthesizedExpression(expression.parent) || ts.isAsExpression(expression.parent)
+            || ts.isSatisfiesExpression(expression.parent)) {
+            expression = expression.parent;
+        }
+        const { parent } = expression;
+        if (ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)) {
+            return KnownDifferenceRegistryAssertions.isExecutedBinding(parent.name, checker, nextVisited);
+        }
+        return KnownDifferenceRegistryAssertions.isExecutedReference(expression, checker);
+    }
+
+    /**
+     * Checks whether any reference to a local function executes it.
+     *
+     * @param name Name in the function declaration.
+     * @param checker Single-file type checker.
+     * @param visited Functions that are already being checked.
+     *
+     * @returns Whether an executed reference exists.
+     */
+    private static isExecutedBinding(
+        name: ts.Identifier,
+        checker: ts.TypeChecker,
+        visited: ReadonlySet<ts.Node>,
+    ): boolean {
+        const symbol = checker.getSymbolAtLocation(name);
+        const visit = (node: ts.Node): boolean => (
+            ts.isIdentifier(node)
+            && node !== name
+            && node.text === name.text
+            && checker.getSymbolAtLocation(node) === symbol
+            && KnownDifferenceRegistryAssertions.isExecutedReference(node, checker)
+            && KnownDifferenceRegistryAssertions.isExecutedSite(node, checker, visited)
+        ) || (ts.forEachChild(node, visit) ?? false);
+        return visit(name.getSourceFile());
+    }
+
+    /**
+     * Checks whether the parent of a function expression or reference calls the function.
+     *
+     * Known callers are a direct call, a suite declaration, and an array iterator. A test callback is not a known
+     * caller, because Vitest does not collect tests that are declared in a running test.
+     *
+     * @param expression Function expression, or identifier that refers to a function.
+     * @param checker Single-file type checker.
+     *
+     * @returns Whether the function is called.
+     */
+    private static isExecutedReference(expression: ts.Node, checker: ts.TypeChecker): boolean {
+        const { parent } = expression;
+        if (!ts.isCallExpression(parent)) {
+            return false;
+        }
+        if (parent.expression === expression) {
+            return true;
+        }
+        const declaration = KnownDifferenceRegistryAssertions.resolveDeclaration(parent.expression, checker);
+        if (declaration) {
+            return KnownDifferenceRegistryAssertions.isSuiteApi(declaration);
+        }
+        return parent.arguments[0] === expression
+            && ts.isPropertyAccessExpression(parent.expression)
+            && ARRAY_ITERATORS.includes(parent.expression.name.text)
+            && !KnownDifferenceRegistryAssertions.isEmptyArray(parent.expression.expression, checker);
+    }
+
+    /**
+     * Checks whether a declaration target is a Vitest test function.
+     *
+     * @param declaration Resolved declaration target.
+     *
+     * @returns Whether the target declares a test.
+     */
+    private static isTestApi(declaration: ResolvedDeclaration): boolean {
+        return declaration.apiName === VitestApi.It || declaration.apiName === VitestApi.Test;
+    }
+
+    /**
+     * Checks whether a declaration target is a Vitest suite function.
+     *
+     * @param declaration Resolved declaration target.
+     *
+     * @returns Whether the target declares a suite.
+     */
+    private static isSuiteApi(declaration: ResolvedDeclaration): boolean {
+        return declaration.apiName === VitestApi.Describe || declaration.apiName === VitestApi.Suite;
+    }
+
+    /**
+     * Checks whether an expression is an array literal without elements, directly or through a local variable.
+     *
+     * @param expression Candidate array expression.
+     * @param checker Single-file type checker.
+     *
+     * @returns Whether the array is known to be empty.
+     */
+    private static isEmptyArray(expression: ts.Expression, checker: ts.TypeChecker): boolean {
+        const array = KnownDifferenceRegistryAssertions.resolveInitializer(expression, checker);
+        return ts.isArrayLiteralExpression(array) && array.elements.length === 0;
+    }
+
+    /**
+     * Follows local variables to their initializer.
+     *
+     * @param expression Expression to resolve.
+     * @param checker Single-file type checker.
+     *
+     * @returns Initializer expression, or the unwrapped expression when it is not a local variable.
+     */
+    private static resolveInitializer(expression: ts.Expression, checker: ts.TypeChecker): ts.Expression {
+        let current = KnownDifferenceRegistryAssertions.unwrapExpression(expression);
+        const visited = new Set<ts.Node>();
+        while (ts.isIdentifier(current) && !visited.has(current)) {
+            visited.add(current);
+            const initializer: ts.Expression | undefined = checker.getSymbolAtLocation(current)
+                ?.declarations?.find(ts.isVariableDeclaration)?.initializer;
+            if (!initializer) {
+                break;
+            }
+            current = KnownDifferenceRegistryAssertions.unwrapExpression(initializer);
+        }
+        return current;
+    }
+
+    /**
      * Rejects declarations in branches that are obvious from syntax never to execute.
      *
      * @param node Test call expression.
+     * @param checker Single-file type checker.
      *
      * @returns Whether an ancestor statically prevents execution.
      */
-    private static hasInactiveContext(node: ts.Node): boolean {
+    private static hasInactiveContext(node: ts.Node, checker: ts.TypeChecker): boolean {
         for (let child = node, { parent } = node; parent; child = parent, parent = parent.parent) {
             if (ts.isBlock(parent) || ts.isSourceFile(parent)) {
                 const statementIndex = parent.statements.findIndex((statement) => statement === child);
@@ -584,6 +892,10 @@ export class KnownDifferenceRegistryAssertions {
                     return true;
                 }
             }
+            if (ts.isForOfStatement(parent) && child === parent.statement
+                && KnownDifferenceRegistryAssertions.isEmptyArray(parent.expression, checker)) {
+                return true;
+            }
             if (ts.isWhileStatement(parent) && child === parent.statement
                 && KnownDifferenceRegistryAssertions.staticBoolean(parent.expression) === false) {
                 return true;
@@ -610,8 +922,8 @@ export class KnownDifferenceRegistryAssertions {
                 continue;
             }
             const declaration = KnownDifferenceRegistryAssertions.resolveDeclaration(parent.expression, checker);
-            if (declaration && (declaration.apiName === 'describe' || declaration.apiName === 'suite')) {
-                if (KnownDifferenceRegistryAssertions.modifiersKind(declaration.modifiers)
+            if (declaration && KnownDifferenceRegistryAssertions.isSuiteApi(declaration)) {
+                if (KnownDifferenceRegistryAssertions.modifiersKind(declaration.modifiers, checker)
                     === TestDeclarationKind.Inactive
                     || KnownDifferenceRegistryAssertions.optionsKind(parent, checker)
                         === TestDeclarationKind.Inactive) {
@@ -620,7 +932,7 @@ export class KnownDifferenceRegistryAssertions {
                 continue;
             }
             const chain = KnownDifferenceRegistryAssertions.testCallChain(parent.expression);
-            if (chain && ['describe', 'suite', 'xdescribe', 'xsuite'].includes(chain.root.text)) {
+            if (chain && [VitestApi.Describe, VitestApi.Suite, 'xdescribe', 'xsuite'].includes(chain.root.text)) {
                 return true;
             }
         }

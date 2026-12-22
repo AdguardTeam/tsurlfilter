@@ -27,6 +27,7 @@ import {
     CanonicalSentinel,
     CanonicalSubtype,
 } from '../../scripts/differential/canon';
+import { DifferentialCliError } from '../../scripts/differential/cli-status';
 import type { DifferenceObservation } from '../../scripts/differential/cluster';
 import { compare } from '../../scripts/differential/compare';
 import { DifferenceClass, ReferenceKind } from '../../scripts/differential/explainers';
@@ -278,6 +279,64 @@ describe('sensitive rejection diagnostics', () => {
         expect(row.signature).not.toContain('SyntaxError');
         expect(row.key).not.toContain('SyntaxError');
         expect(artifacts.reportMarkdown).toContain('[redacted]');
+    });
+});
+
+describe('failure details', () => {
+    const minimizeWith = (reference: ReferenceKind, error: Error): string => {
+        const observation = makeDifference('||example.net^');
+        observation.reference = reference;
+        const registry = makeRegistry();
+        registry.reference = reference;
+        const artifacts = DifferentialReport.create({
+            metadata: makeMetadata(),
+            observations: [observation],
+            registry,
+            minimize: () => {
+                throw error;
+            },
+        });
+        return `${artifacts.reportJson}${artifacts.reportMarkdown}${artifacts.discrepanciesJsonl}`;
+    };
+
+    it('redacts an unexpected minimization error of a sensitive reference', () => {
+        const serialized = minimizeWith(ReferenceKind.CoreLibs, new Error(PRIVATE_DIAGNOSTIC));
+
+        expect(serialized).not.toContain('/Volumes/private');
+        expect(serialized).not.toContain('SyntaxError');
+        expect(serialized).toContain('[redacted]');
+    });
+
+    it('keeps neutral command errors and errors of public references', () => {
+        const neutral = new DifferentialCliError(OperationStatus.Failed, 'The adapter stopped');
+
+        expect(minimizeWith(ReferenceKind.CoreLibs, neutral)).toContain('The adapter stopped');
+        expect(minimizeWith(ReferenceKind.Ubo, new Error('minimizer exploded'))).toContain('minimizer exploded');
+    });
+
+    it('lists every lifecycle issue in Markdown', () => {
+        const markdown = DifferentialReport.create({
+            metadata: makeMetadata(),
+            observations: [makeDifference('||example.net^')],
+            registry: makeRegistry([
+                makeEntry('UBO-D001', '||example.net^', { [FIRST_REVISION]: 2 }),
+                makeEntry('UBO-D002', '||unused.example.net^', { [FIRST_REVISION]: 1 }),
+            ]),
+        }).reportMarkdown;
+        const section = markdown.slice(markdown.indexOf('## Lifecycle issues'), markdown.indexOf('## Clusters'));
+
+        expect(section).toMatch(/\| 1 \| drift \| UBO-D001 \|.*2.*1/);
+        expect(section).toMatch(/\| 1 \| stale \| UBO-D002 \|/);
+    });
+
+    it('states that a passed report has no lifecycle issues', () => {
+        const markdown = DifferentialReport.create({
+            metadata: makeMetadata(),
+            observations: [],
+            registry: makeRegistry(),
+        }).reportMarkdown;
+
+        expect(markdown).toContain('## Lifecycle issues\n\nNone.\n');
     });
 });
 

@@ -4,7 +4,8 @@
 /**
  * Keeps the fastest round independently for every chunk.
  *
- * @param {readonly (readonly number[])[]} rounds Duration samples indexed by round and chunk.
+ * @param {ReadonlyArray<ReadonlyArray<number>>} rounds Duration samples indexed by round and chunk.
+ *
  * @returns {number[]} One minimum duration per chunk.
  */
 export const chunkMinima = (rounds) => {
@@ -33,7 +34,8 @@ export const chunkMinima = (rounds) => {
 /**
  * Sums the fastest round for every chunk.
  *
- * @param {readonly (readonly number[])[]} rounds Duration samples indexed by round and chunk.
+ * @param {ReadonlyArray<ReadonlyArray<number>>} rounds Duration samples indexed by round and chunk.
+ *
  * @returns {number} Composite chunk-minimum duration.
  */
 export const sumChunkMinima = (rounds) => chunkMinima(rounds).reduce((sum, value) => sum + value, 0);
@@ -44,6 +46,7 @@ export const sumChunkMinima = (rounds) => chunkMinima(rounds).reduce((sum, value
  * @param {number} lastPassNs Last complete warm-up pass duration.
  * @param {number} size Number of input lines.
  * @param {number} chunkTargetNs Target chunk duration in nanoseconds.
+ *
  * @returns {number} Lines per measured chunk.
  */
 export const chunkSizeFor = (lastPassNs, size, chunkTargetNs) => {

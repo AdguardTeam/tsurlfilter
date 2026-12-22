@@ -1,4 +1,4 @@
-import { type JsonNode, RegistryJsonParser } from './known-difference-json-parser';
+import { type JsonNode, JsonNodeKind, RegistryJsonParser } from './known-difference-json-parser';
 
 /**
  * One source replacement.
@@ -35,7 +35,7 @@ export class KnownDifferenceRegistryCounts {
     public static rewrite(source: string, updates: Record<string, Record<string, number>>): string {
         const root = new RegistryJsonParser(source).parse();
         const entries = KnownDifferenceRegistryCounts.member(root, 'entries');
-        if (!entries || entries.kind !== 'array') {
+        if (!entries || entries.kind !== JsonNodeKind.Array) {
             throw new Error('Known-difference registry has no entries array');
         }
         const entryIds = new Set<string>();
@@ -50,7 +50,7 @@ export class KnownDifferenceRegistryCounts {
                 continue;
             }
             const count = KnownDifferenceRegistryCounts.member(entry, 'count');
-            if (!count || count.kind !== 'object') {
+            if (!count || count.kind !== JsonNodeKind.Object) {
                 throw new Error(`Known-difference entry has no count object: ${id}`);
             }
             KnownDifferenceRegistryCounts.updateCount(source, count, updates[id], replacements);
@@ -59,7 +59,11 @@ export class KnownDifferenceRegistryCounts {
             if (!entryIds.has(id)) {
                 throw new Error(`Cannot update counts for unknown registry entry: ${id}`);
             }
-            for (const [revision, count] of Object.entries(updates[id])) {
+            const counts = Object.entries(updates[id]);
+            if (counts.length === 0) {
+                throw new Error(`At least one corpus revision count is required for ${id}`);
+            }
+            for (const [revision, count] of counts) {
                 if (!revision || !Number.isSafeInteger(count) || count <= 0) {
                     throw new Error(`Invalid observed count for ${id}: ${revision}`);
                 }
@@ -105,7 +109,7 @@ export class KnownDifferenceRegistryCounts {
             && existingKeys.every((key) => Object.prototype.hasOwnProperty.call(counts, key));
         if (sameKeys) {
             for (const member of members) {
-                if (member.value.kind !== 'number') {
+                if (member.value.kind !== JsonNodeKind.Number) {
                     throw new Error(`Count for revision ${member.key} is not a number`);
                 }
                 replacements.push({
@@ -147,7 +151,7 @@ export class KnownDifferenceRegistryCounts {
             `${JSON.stringify(revision)}: ${value}`
         ));
         if (!original.includes('\n')) {
-            return properties.length === 0 ? '{}' : `{ ${properties.join(', ')} }`;
+            return `{ ${properties.join(', ')} }`;
         }
         const lineStart = source.lastIndexOf('\n', count.start) + 1;
         const baseIndent = /^[\t ]*/.exec(source.slice(lineStart, count.start))?.[0] ?? '';

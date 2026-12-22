@@ -178,6 +178,8 @@ Flags (all of them are optional):
   the SHA-256 of the serialized lock, with the verified files under
   `repositories/`, the acquisition manifest in `manifest.json`, and for a
   candidate lock produced by `--latest` its lock file in `candidate.lock.json`.
+  Generated documents are in `generated/<sha256>/`, see
+  [Generating Synthetic Inputs](#generating-synthetic-inputs).
 - `--latest` — `acquire` only. Resolve each repository `HEAD` and write a
   separate candidate lock in that candidate lock's cache directory
   (`--cache-root/<sha256>/candidate.lock.json`) instead of changing the pinned
@@ -201,6 +203,57 @@ the cached modules and their static import closure. If an intermediate activates
 include text. Included fragments pass through the pinned compiler's conversion,
 trust-level and `exclude.txt` exclusions, and validation before platform
 cleanup; lock a filter's `exclude.txt` as another roleless file.
+
+### Generating Synthetic Inputs
+
+The seeded generators create inputs that real filter lists rarely contain, such
+as very long lines. The same seed and suite always give the same bytes:
+
+```bash
+# Generate the small suite into the cache
+pnpm corpus:generate
+
+# Check the cached files again without generating them
+pnpm corpus:generate --verify
+```
+
+Options (all of them are optional):
+
+- `--seed <text>` — generation seed. Defaults to `20261211`.
+- `--suite <small|full>` — `small` (default) has the synthetic syntax sets.
+  `full` adds the worst-case inputs.
+- `--cache-root <dir>` — cache root. It has the same default as `corpus:acquire`.
+- `--verify` — check an existing cache. A missing or changed cache fails.
+
+The files are in `<cache-root>/generated/<sha256>/`. The hash covers the seed,
+the suite, and the source of the generators, so a generator change never reuses
+old files. The command never uses the network. It prints one JSON line and exits
+with `0` when it passed or `1` when it failed.
+
+### Minimizing One Difference
+
+`diff:minimize` reduces one rule to the shortest text that still shows the same
+unregistered difference:
+
+```bash
+pnpm diff:minimize agtree-v5 'example.com##^script:has-text(ads)'
+```
+
+The first argument is the reference: `agtree-v4`, `agtree-v5`, `ubo`, or
+`corelibs`. The command itself evaluates the released AGTree references. It
+compares the canonical fields first, and then the verdict, type, syntax, facts,
+generated text, and conversions. `ubo` and `corelibs` need an evaluator that is
+passed to `MinimizeCli.main`, and the command line reports them as unavailable.
+
+The registry of the reference is read from
+`test/differential/known-differences/<reference>.json`. The command never changes
+it, and fails when the file does not exist. It prints one JSON line and sets the exit code:
+
+- `0` — the difference has no registry entry. `minimizedInput` has the result.
+- `1` — the rule shows no difference, matches more than one registry entry, or
+  the arguments or the registry are not valid.
+- `2` — the reference is not available.
+- `3` — every difference of the rule has a registry entry.
 
 ### Downstream Impact
 

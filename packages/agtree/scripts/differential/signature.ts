@@ -19,11 +19,35 @@ enum SignatureValueTag {
 }
 
 /**
- * Direction-aware cluster signatures ported from the pass-3 differential prototype.
+ * Direction-aware cluster signatures.
  */
 export class DifferenceSignature {
     /**
-     * Creates the signature for the first differing field.
+     * Creates one signature that covers every differing field.
+     *
+     * The first field gives the plain field signature. Each further field adds its name and its own signature.
+     *
+     * @param fields Differing canonical fields in comparison order.
+     * @param left Reference record.
+     * @param right Candidate record.
+     * @param reference Reference implementation for confidentiality handling.
+     *
+     * @returns Deterministic direction-aware signature.
+     */
+    public static forFields(
+        fields: readonly CanonicalField[],
+        left: CanonicalRecord,
+        right: CanonicalRecord,
+        reference?: ReferenceKind,
+    ): string {
+        return fields.map((field, index) => {
+            const signature = DifferenceSignature.forField(field, left, right, reference);
+            return index === 0 ? signature : `${field}: ${signature}`;
+        }).join('; ');
+    }
+
+    /**
+     * Creates the signature for one differing field.
      *
      * @param field Differing canonical field.
      * @param left Reference record.
@@ -226,13 +250,26 @@ export class DifferenceSignature {
                 return `name ${left[index][0]}->${right[index][0]}`;
             }
             if (left[index][1] !== right[index][1]) {
-                return `negation ${left[index][0]}`;
+                return `negation ${DifferenceSignature.modifierLabel(left[index])}`
+                    + `->${DifferenceSignature.modifierLabel(right[index])}`;
             }
             if (left[index][2] !== right[index][2]) {
                 return `value ${left[index][0]} ${DifferenceSignature.diff(left[index][2], right[index][2])}`;
             }
         }
         return `count ${left.length > right.length ? 'reference-more' : 'candidate-more'}`;
+    }
+
+    /**
+     * Formats a modifier name with its negation marker.
+     *
+     * @param modifier Canonical modifier.
+     *
+     * @returns Modifier name, after a tilde when negated.
+     */
+    private static modifierLabel(modifier: CanonicalModifier): string {
+        const [name, negated] = modifier;
+        return `${negated ? '~' : ''}${name}`;
     }
 
     /**

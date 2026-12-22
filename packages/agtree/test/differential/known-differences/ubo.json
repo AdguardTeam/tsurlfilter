@@ -220,7 +220,7 @@
                 {
                     "field": "net.pattern",
                     "family": "network/network",
-                    "signature": "-$a=a:a+",
+                    "signature": "-$a=a:a+; net.modifiers: count candidate-more",
                     "inputPattern": "\\$removeheader=request:"
                 }
             ],
@@ -280,13 +280,19 @@
                 {
                     "field": "net.modifiers",
                     "family": "cosmetic/css",
-                    "signature": "reference:NA candidate:value",
+                    "signature": "reference:NA candidate:value; net.domainLists: reference:NA candidate:value; cos.style: -:a-a(/^\\/(\\?[a-a]+=\\a+)?+",
+                    "inputPattern": "##.*:matches-path\\("
+                },
+                {
+                    "field": "net.modifiers",
+                    "family": "cosmetic/css",
+                    "signature": "reference:NA candidate:value; net.domainLists: reference:NA candidate:value; cos.style: -:a-a(/a/) +",
                     "inputPattern": "##.*:matches-path\\("
                 },
                 {
                     "field": "net.modifiers",
                     "family": "cosmetic/elemhide",
-                    "signature": "reference:NA candidate:value",
+                    "signature": "reference:NA candidate:value; net.domainLists: reference:NA candidate:value",
                     "inputPattern": "##.*:matches-path\\("
                 }
             ],

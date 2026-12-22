@@ -12,6 +12,7 @@ export declare enum UboSuite {
  * NDJSON record kinds shared by the sandbox entries and the parent parser.
  */
 export declare enum UboRecordKind {
+    Ready = 'ready',
     Header = 'header',
     Line = 'line',
     Footer = 'footer',

@@ -576,6 +576,9 @@ importers:
       agtree-v5:
         specifier: 'catalog:'
         version: '@adguard/agtree@5.0.1'
+      commander:
+        specifier: 'catalog:'
+        version: 12.1.0
       comment-parser:
         specifier: ^1.4.5
         version: 1.4.11

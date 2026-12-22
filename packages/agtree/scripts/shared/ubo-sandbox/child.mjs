@@ -1,98 +1,36 @@
 /* eslint-disable no-await-in-loop -- The evaluate protocol handles one request at a time by design. */
 
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { UboCanon, UboCanonSentinel } from './canon.mjs';
 import { UboProvider, UboRecordKind, UboSuite } from './provider.mjs';
+import { UBO_ENVIRONMENT, UboStaging } from './staging.mjs';
 
-const ENV = Object.freeze(['ublock', 'firefox', 'html_filtering', 'native_css_has']);
 const mode = process.argv[2];
-const stagingDirectory = path.resolve(process.argv[3] ?? '');
-const suite = process.argv[4];
+const suite = /** @type {import('./provider.d.mts').UboSuite} */ (process.argv[4]);
 
-if (!stagingDirectory || !['run', 'evaluate'].includes(mode)) {
-    throw new Error('Use: child.mjs <run|evaluate> <staging-directory> [small|full]');
-}
-if (mode === 'run' && !Object.values(UboSuite).includes(suite)) {
+if (!['run', 'evaluate'].includes(mode) || (mode === 'run' && !Object.values(UboSuite).includes(suite))) {
     throw new Error('Use: child.mjs <run|evaluate> <staging-directory> [small|full]');
 }
 
-/**
- * Builds a confined path inside the verified staging directory.
- *
- * @param {...string} segments Path segments.
- * @returns {string} Confined absolute path.
- */
-const stagingPath = (...segments) => {
-    const resolved = path.resolve(stagingDirectory, ...segments);
-    const relative = path.relative(stagingDirectory, resolved);
-    if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
-        throw new Error('Path escapes the verified staging directory');
-    }
-    return resolved;
-};
-
-/**
- * Reads a locked file and verifies its size and SHA-256.
- *
- * @param {string} repository Repository staging name.
- * @param {object} file Locked manifest file.
- * @returns {Buffer} Verified bytes.
- */
-const readVerified = (repository, file) => {
-    const body = readFileSync(stagingPath('repositories', repository, ...file.path.split('/')));
-    const sha256 = createHash('sha256').update(body).digest('hex');
-    if (body.length !== file.bytes || sha256 !== file.sha256) {
-        throw new Error(`Cached file failed integrity verification: ${file.path}`);
-    }
-    return body;
-};
-
-const manifest = JSON.parse(readFileSync(stagingPath('manifest.json'), 'utf8'));
-if (manifest.schema !== 'agtree-corpus-manifest/1') {
-    throw new Error('Unsupported corpus manifest');
-}
-for (const file of manifest.files.filter((candidate) => (
-    candidate.repository === 'uBO' && candidate.role === 'ubo-module'
-))) {
-    readVerified('uBO', file);
-}
-
-const parserEntry = manifest.repositories.uBO?.entry;
-const parserEntryFile = manifest.files.find((file) => (
-    file.repository === 'uBO' && file.path === parserEntry && file.role === 'ubo-module'
-));
-if (!parserEntry || !parserEntryFile) {
-    throw new Error('The trusted manifest has no locked uBO parser module entry');
-}
-readVerified('uBO', parserEntryFile);
-const parserModule = await import(pathToFileURL(stagingPath(
-    'repositories',
-    'uBO',
-    ...parserEntry.split('/'),
-)).href);
-const parser = new parserModule.AstFilterParser({
-    trustedSource: true,
-    maxTokenLength: 7,
-    nativeCssHas: ENV.includes('native_css_has'),
-    canFilterResponseBody: ENV.includes('html_filtering'),
-    interactive: true,
-});
+const staging = new UboStaging(process.argv[3]);
+/** @type {import('./staging.mjs').StagedManifest} */
+const manifest = JSON.parse(readFileSync(staging.path('manifest.json'), 'utf8'));
+const parserModule = await staging.importParser(manifest);
 const parserOptions = {
     trustedSource: true,
     maxTokenLength: 7,
-    nativeCssHas: ENV.includes('native_css_has'),
-    canFilterResponseBody: ENV.includes('html_filtering'),
+    nativeCssHas: UBO_ENVIRONMENT.includes('native_css_has'),
+    canFilterResponseBody: UBO_ENVIRONMENT.includes('html_filtering'),
     interactive: true,
 };
+const parser = new parserModule.AstFilterParser(parserOptions);
 
 /**
  * Chooses one parser flavor name for the canonical subtype mapping.
  *
  * @param {number} flavor Numeric uBO AST flavor.
+ *
  * @returns {string|null} Stable flavor name, or null.
  */
 const flavorName = (flavor) => {
@@ -116,6 +54,7 @@ const flavorName = (flavor) => {
  * Picks a stable parsed kind name.
  *
  * @param {number} type Numeric uBO AST type.
+ *
  * @returns {string} Canonical parsed kind.
  */
 const kindName = (type) => {
@@ -133,6 +72,7 @@ const kindName = (type) => {
  * Reads one registered node as raw source text.
  *
  * @param {number} nodeType Exported uBO node type.
+ *
  * @returns {string} Raw source slice, or an empty string.
  */
 const nodeText = (nodeType) => {
@@ -214,10 +154,9 @@ const networkOptions = () => {
 /**
  * Builds canonical reader values for the current parse.
  *
- * @param {string} text Logical line text.
- * @returns {import('./canon.mjs').UboCanonReader} Reader values.
+ * @returns {import('./canon.d.mts').UboCanonReader} Reader values.
  */
-const canonicalReader = (text) => {
+const canonicalReader = () => {
     const type = parser.getType();
     const flags = parser.getFlags();
     const htmlPattern = nodeText(parserModule.NODE_TYPE_EXT_PATTERN_RAW);
@@ -254,6 +193,7 @@ const canonicalReader = (text) => {
  * Parses one line and returns behavior flags plus the canonical record.
  *
  * @param {string} text Logical line text.
+ *
  * @returns {object} Parsed line values.
  */
 const parseLine = (text) => {
@@ -273,7 +213,7 @@ const parseLine = (text) => {
             error: parser.astError || null,
             unsupported: parser.isUnsupported(),
             thrown: false,
-            canonical: UboCanon.record(text, canonicalReader(text)),
+            canonical: UboCanon.record(text, canonicalReader()),
         };
     } catch (error) {
         const thrown = {
@@ -300,7 +240,7 @@ const parseLine = (text) => {
 };
 
 if (mode === 'evaluate') {
-    process.stdout.write(`${JSON.stringify({ kind: 'ready' })}\n`);
+    process.stdout.write(`${JSON.stringify({ kind: UboRecordKind.Ready })}\n`);
     const readline = await import('node:readline');
     const reader = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
     for await (const line of reader) {
@@ -328,6 +268,7 @@ if (mode === 'evaluate') {
         })}\n`);
     }
     parser.finish();
+    // eslint-disable-next-line n/no-process-exit -- A module has no top-level return, and the list run must not start.
     process.exit(0);
 }
 
@@ -337,15 +278,16 @@ const files = selected.filter((file) => selectedPaths.has(file.path)).map((file)
     file: file.path,
     bytes: file.bytes,
     sha256: file.sha256,
-    text: UboProvider.stripBom(readVerified('uAssets', file).toString('utf8')),
+    text: UboProvider.stripBom(staging.readVerified(file).toString('utf8')),
 }));
 if (files.length === 0) {
     throw new Error('The selected uBO suite has no locked lists');
 }
 
+/** @type {Map<string, import('./provider.d.mts').UboLineRecord[]>} */
 const linesByFile = new Map();
 for (const file of files) {
-    const keptRanges = parserModule.utils.preparser.splitter(file.text, [...ENV]);
+    const keptRanges = parserModule.utils.preparser.splitter(file.text, [...UBO_ENVIRONMENT]);
     linesByFile.set(file.file, UboProvider.logicalLines({
         file: file.file,
         text: file.text,
@@ -353,6 +295,7 @@ for (const file of files) {
     }));
 }
 const includes = UboProvider.includeGraph(files);
+/** @type {Map<string, import('./provider.d.mts').UboIncludeRecord[]>} */
 const includedBy = new Map();
 for (const include of includes) {
     if (!include.resolvedFile) {
@@ -372,6 +315,7 @@ for (const include of includes) {
  *
  * @param {string} file File path.
  * @param {Set<string>} ancestors Include ancestors.
+ *
  * @returns {boolean} Whether an active include chain reaches the file.
  */
 const chainActive = (file, ancestors = new Set()) => {
@@ -384,10 +328,11 @@ const chainActive = (file, ancestors = new Set()) => {
     }
     const nextAncestors = new Set(ancestors).add(file);
     return edges.some((include) => {
-        if (!linesByFile.has(include.file)) {
+        const records = linesByFile.get(include.file);
+        if (records === undefined) {
             return true;
         }
-        const directive = linesByFile.get(include.file).find((record) => record.line === include.line);
+        const directive = records.find((record) => record.line === include.line);
         return directive?.active !== false && chainActive(include.file, nextAncestors);
     });
 };
@@ -396,7 +341,7 @@ const header = {
     kind: UboRecordKind.Header,
     side: 'ubo',
     suite,
-    env: [...ENV],
+    env: [...UBO_ENVIRONMENT],
     options: parserOptions,
     includes,
     files: files.map((file) => ({ file: file.file, bytes: file.bytes, sha256: file.sha256 })),
@@ -411,8 +356,10 @@ let inactive = 0;
 let xpathUnvalidated = 0;
 for (const file of files) {
     const chain = chainActive(file.file);
-    const count = { file: file.file, lines: 0, records: 0, empty: 0, inactive: 0, xpathUnvalidated: 0 };
-    for (const record of linesByFile.get(file.file)) {
+    const count = {
+        file: file.file, lines: 0, records: 0, empty: 0, inactive: 0, xpathUnvalidated: 0,
+    };
+    for (const record of linesByFile.get(file.file) ?? []) {
         count.lines += 1;
         lines += 1;
         const active = record.active !== false && chain;

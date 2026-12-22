@@ -9,6 +9,7 @@ import {
     AgTreeReleasedAdapter,
     type ReleasedConversion,
     ReleasedConversionStatus,
+    ReleasedConversionTarget,
     type ReleasedDetails,
     ReleasedVerdict,
 } from './agtree-released';
@@ -81,8 +82,8 @@ export class AgTreeWorkspaceDetails {
             facts: AgTreeReleasedAdapter.normalizeFacts(node),
             generated,
             conversions: {
-                adg: AgTreeWorkspaceDetails.convert(node, 'Adg'),
-                ubo: AgTreeWorkspaceDetails.convert(node, 'Ubo'),
+                adg: AgTreeWorkspaceDetails.convert(node, ReleasedConversionTarget.Adg),
+                ubo: AgTreeWorkspaceDetails.convert(node, ReleasedConversionTarget.Ubo),
             },
             generationError,
         };
@@ -96,9 +97,9 @@ export class AgTreeWorkspaceDetails {
      *
      * @returns Byte-exact conversion output.
      */
-    private static convert(node: AnyRule, target: 'Adg' | 'Ubo'): ReleasedConversion {
+    private static convert(node: AnyRule, target: ReleasedConversionTarget): ReleasedConversion {
         try {
-            const result = target === 'Adg'
+            const result = target === ReleasedConversionTarget.Adg
                 ? RuleConverter.convertToAdg(node)
                 : RuleConverter.convertToUbo(node);
             const forms = result.result.map((form) => RuleGenerator.generate(form));

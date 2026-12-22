@@ -189,8 +189,21 @@ describe('Vitest binding and execution evidence', () => {
         `${IMPORTS}if (!true) { it('keeps behavior', () => {}); }`,
         `${IMPORTS}false && it('keeps behavior', () => {});`,
         `${IMPORTS}while (false) { it('keeps behavior', () => {}); }`,
-        `${IMPORTS}function register() { return; it('keeps behavior', () => {}); }`,
-        `${IMPORTS}function register() { throw new Error('stop'); it('keeps behavior', () => {}); }`,
+        `${IMPORTS}function register() { return; it('keeps behavior', () => {}); }\nregister();`,
+        `${IMPORTS}function register() { throw new Error('stop'); it('keeps behavior', () => {}); }\nregister();`,
+        `${IMPORTS}function register() { it('keeps behavior', () => {}); }`,
+        `${IMPORTS}const register = () => { it('keeps behavior', () => {}); };`,
+        `${IMPORTS}function register() { it('keeps behavior', () => {}); register(); }`,
+        `${IMPORTS}function register() { it('keeps behavior', () => {}); }\nif (false) { register(); }`,
+        `${IMPORTS}function register() { it('keeps behavior', () => {}); }\ndescribe.skip('suite', register);`,
+        `${IMPORTS}test('outer', () => { it('keeps behavior', () => {}); });`,
+        `${IMPORTS}helper(() => { it('keeps behavior', () => {}); });`,
+        `${IMPORTS}class Suite { register() { it('keeps behavior', () => {}); } }`,
+        `${IMPORTS}it.each([])('keeps behavior', () => {});`,
+        `${IMPORTS}const rows: string[] = [];\nit.each(rows)('keeps behavior', () => {});`,
+        `${IMPORTS}describe.each([])('suite', () => { it('keeps behavior', () => {}); });`,
+        `${IMPORTS}[].forEach(() => { it('keeps behavior', () => {}); });`,
+        `${IMPORTS}for (const row of []) { it('keeps behavior', () => {}); }`,
         `${IMPORTS}it('keeps behavior');`,
         `${IMPORTS}it('keeps behavior', { timeout: 100 });`,
     ])('rejects non-Vitest, inactive, or unregistered evidence %#', (source) => {
@@ -210,22 +223,73 @@ describe('Vitest binding and execution evidence', () => {
         [
             `${IMPORTS}declare const condition: boolean;`,
             "function register() { if (condition) { return; } it('keeps behavior', () => {}); }",
+            'register();',
         ].join('\n'),
         [
             `${IMPORTS}declare const condition: boolean;`,
             'function register() {',
             " while (condition) { throw new Error('stop'); }",
             " it('keeps behavior', () => {}); }",
+            'register();',
         ].join('\n'),
         [
             `${IMPORTS}declare const condition: boolean;`,
             'function register() {',
             " while (condition) { it('keeps behavior', () => {}); return; } }",
+            'register();',
         ].join('\n'),
+        [
+            `${IMPORTS}const register = () => { it('keeps behavior', () => {}); };`,
+            "describe('suite', () => { register(); });",
+        ].join('\n'),
+        `${IMPORTS}function register() { it('keeps behavior', () => {}); }\ndescribe('suite', register);`,
+        `${IMPORTS}(() => { it('keeps behavior', () => {}); })();`,
+        `${IMPORTS}describe('suite', () => { it('keeps behavior', () => {}); });`,
+        `${IMPORTS}describe.each([1])('suite', () => { it('keeps behavior', () => {}); });`,
+        `${IMPORTS}['a'].forEach(() => { it('keeps behavior', () => {}); });`,
+        `${IMPORTS}for (const row of ['a']) { it('keeps behavior', () => {}); }`,
         `${IMPORTS}for (let index = 0; index < 1; index += 1) { it('keeps behavior', () => {}); }`,
     ])('accepts valid imported, executable evidence %#', (source) => {
         const packageRoot = makePackageRoot(source);
         expect(() => KnownDifferenceRegistryAssertions.validateReferences(makeRegistry(), packageRoot)).not.toThrow();
+    });
+});
+
+describe('syntax case evidence', () => {
+    const CASE = "{ id: 'net-example-001' }";
+    const validate = (group: string, catalog: string): void => {
+        const packageRoot = makePackageRoot('');
+        const cases = path.join(packageRoot, 'test', 'cases');
+        mkdirSync(cases, { recursive: true });
+        writeFileSync(path.join(cases, 'example.cases.ts'), group);
+        writeFileSync(path.join(cases, 'index.ts'), catalog);
+        const registry = makeRegistry();
+        registry.entries[0].regressionTest = 'test/cases/example.cases.ts#net-example-001';
+        KnownDifferenceRegistryAssertions.validateReferences(registry, packageRoot);
+    };
+    const CATALOG = "import example from './example.cases';\nconst catalog = defineCaseCatalog({ example });";
+
+    it.each([
+        [`export default defineCases('example', [${CASE}]);`, CATALOG],
+        [`const cases: readonly Case[] = [${CASE}];\nexport default defineCases('example', cases);`, CATALOG],
+        [`const more = [${CASE}];\nexport default defineCases('example', [...more]);`, CATALOG],
+        [
+            `export default defineCases('example', [${CASE}]);`,
+            "import group from './example.cases';\nconst catalog = defineCaseCatalog({ 'a/b': group });",
+        ],
+    ])('accepts a case of an exported catalog group %#', (group, catalog) => {
+        expect(() => validate(group, catalog)).not.toThrow();
+    });
+
+    it.each([
+        ['an unused import', `export default defineCases('example', [${CASE}]);`,
+            "import example from './example.cases';\nconst catalog = defineCaseCatalog({});"],
+        ['no import', `export default defineCases('example', [${CASE}]);`, 'const catalog = defineCaseCatalog({});'],
+        ['a case outside the group', `const unused = ${CASE};\nexport default defineCases('example', []);`, CATALOG],
+        ['a group without an export', `defineCases('example', [${CASE}]);`, CATALOG],
+        ['a nested identifier', `export default defineCases('example', [{ id: 'other', data: ${CASE} }]);`, CATALOG],
+    ])('rejects a case with %s', (_name, group, catalog) => {
+        expect(() => validate(group, catalog)).toThrow(/declared test/i);
     });
 });
 

@@ -254,7 +254,10 @@ export class CoreLibsRunner {
             try {
                 timings = CoreLibsRunner.parseTimings(parsed.records, options.rules.length);
             } catch (error) {
-                return CoreLibsRunner.failed(error instanceof Error ? error.message : String(error));
+                return CoreLibsRunner.failed(
+                    error instanceof Error ? error.message : String(error),
+                    CoreLibsRunFailure.InvalidOutput,
+                );
             }
         }
         return {

@@ -70,6 +70,16 @@ for (const rule of records) {
                 level: 'L0', workload: 'parser-only', sampleMs: 200, nsPerLine: 100, linesUsed: rules.length,
             }],
         }) + '\\n');
+    } else if (behavior === 'inconsistent-timings') {
+        process.stdout.write(JSON.stringify({
+            cls: 'network',
+            subtype: 'network',
+            accepted: true,
+            exception: rule.startsWith('@@'),
+            timings: [{
+                level: 'L0', workload: 'parser-only', sampleMs: 200, nsPerLine: 100, linesUsed: rules.length + 1,
+            }],
+        }) + '\\n');
     } else if (behavior === 'bogus-timings') {
         process.stdout.write(JSON.stringify({
             cls: 'network',
@@ -255,6 +265,17 @@ describe('optional CoreLibs runner interface', () => {
         expect(result.status).toBe(OperationStatus.Failed);
         expect(result.failure).toBe(CoreLibsRunFailure.InvalidOutput);
         expect(result.message).toMatch(/timing mode/i);
+    });
+
+    it('reports an invalid output category for timing summaries that contradict the input', async () => {
+        const result = await CoreLibsRunner.run({
+            rules: ['||example.com^'],
+            environment: environmentFor(makeAdapter(), 'inconsistent-timings'),
+            mode: CoreLibsRunMode.Timing,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.failure).toBe(CoreLibsRunFailure.InvalidOutput);
     });
 
     it('reports an invalid output category for unknown canonical values', async () => {

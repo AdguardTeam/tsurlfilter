@@ -24,6 +24,12 @@ import { CorpusAcquisition, type CorpusManifest } from './acquisition';
 import { CorpusFileRole, type UboDifferentialLock } from './lock';
 import { BoundedNdjsonReader } from './ndjson';
 import {
+    UboComparativeMode,
+    UboComparativeRecordKind,
+    UboTimingLevel,
+    UboTimingWorkload,
+} from './providers/ubo-comparative-protocol';
+import {
     type UboIncludeRecord,
     type UboLineRecord,
     type UboProbeName,
@@ -32,6 +38,8 @@ import {
     UboSuite,
 } from './providers/ubo-provider';
 import { OperationStatus } from './status';
+
+export { UboTimingLevel, UboTimingWorkload };
 
 const ENTRY_DIRECTORY = fileURLToPath(new URL('./ubo-sandbox/', import.meta.url));
 const CHILD_ENTRY = path.join(ENTRY_DIRECTORY, 'child.mjs');
@@ -476,22 +484,6 @@ export interface UboSandboxSessionOpenResult {
 }
 
 /**
- * Comparison levels supported by the uBO child.
- */
-export enum UboTimingLevel {
-    ParserOnly = 'L0',
-    Extraction = 'L1',
-}
-
-/**
- * Workloads supported by the uBO child.
- */
-export enum UboTimingWorkload {
-    ParserOnly = 'parser-only',
-    Extraction = 'extraction',
-}
-
-/**
  * Sandboxed comparative execution input.
  */
 export interface UboComparativeOptions extends Omit<UboSandboxOptions, 'suite'> {
@@ -506,7 +498,8 @@ export interface UboComparativeOptions extends Omit<UboSandboxOptions, 'suite'> 
     rounds?: number;
 
     /**
-     * Minimum warm-up passes shared with the TypeScript measurement core.
+     * Minimum warm-up passes shared with the TypeScript measurement core. Timing mode requires at least
+     * `UboSandboxRunner.minimumWarmupPasses`, which is also the default.
      */
     warmupPasses?: number;
 
@@ -587,14 +580,6 @@ export interface UboComparativeResult {
 }
 
 /**
- * Internal comparative child operation.
- */
-enum UboComparativeMode {
-    Prepare = 'prepare',
-    Timing = 'timing',
-}
-
-/**
  * Restriction probe input.
  */
 export interface UboSandboxProbeOptions {
@@ -655,6 +640,66 @@ export interface UboSandboxProbeResult {
 }
 
 /**
+ * Sandboxed child entry, read access, and heap limit.
+ */
+interface SandboxChildOptions {
+    /**
+     * Child module path.
+     */
+    entry: string;
+
+    /**
+     * Child module arguments.
+     */
+    entryArguments: string[];
+
+    /**
+     * Allowed filesystem read paths.
+     */
+    readDirectories: string[];
+
+    /**
+     * Node.js executable path.
+     */
+    nodePath: string;
+
+    /**
+     * V8 old-space heap limit in MiB.
+     */
+    heapSizeMb: number;
+}
+
+/**
+ * Limits and input of one complete sandboxed process run.
+ */
+interface SandboxProcessOptions extends SandboxChildOptions {
+    /**
+     * Optional trusted standard input.
+     */
+    input?: string;
+
+    /**
+     * Child timeout in milliseconds.
+     */
+    timeoutMs: number;
+
+    /**
+     * Maximum bytes in one output line.
+     */
+    maxOutputLineBytes: number;
+
+    /**
+     * Maximum bytes in the complete output stream.
+     */
+    maxOutputBytes: number;
+
+    /**
+     * Maximum bytes in the diagnostic stream.
+     */
+    maxDiagnosticBytes: number;
+}
+
+/**
  * Completed sandbox process streams.
  */
 interface SandboxProcessResult {
@@ -702,6 +747,39 @@ export class UboSandboxRunner {
      * Default maximum bytes in the diagnostic stream.
      */
     public static readonly maximumDiagnosticBytes = 8192;
+
+    /**
+     * Minimum warm-up passes of a valid comparative timing run.
+     */
+    public static readonly minimumWarmupPasses = 8;
+
+    /**
+     * Starts a child with Node permissions, a minimal environment, and the operating-system network sandbox.
+     *
+     * Every child that can load parser code starts here, so all entry points share one sandbox boundary.
+     *
+     * @param options Child entry, read access, and heap limit.
+     *
+     * @returns Started child process.
+     *
+     * @throws Error when the platform has no supported sandbox.
+     */
+    public static spawnChild(options: SandboxChildOptions): ChildProcessWithoutNullStreams {
+        const { executable, args } = UboSandboxRunner.createCommand(process.platform, options.nodePath, [
+            '--permission',
+            ...options.readDirectories.map((directory) => `--allow-fs-read=${directory}`),
+            '--disallow-code-generation-from-strings',
+            '--no-experimental-sqlite',
+            `--max-old-space-size=${options.heapSizeMb}`,
+            options.entry,
+            ...options.entryArguments,
+        ]);
+        return spawn(executable, args, {
+            env: MINIMAL_ENVIRONMENT,
+            shell: false,
+            stdio: ['pipe', 'pipe', 'pipe'],
+        });
+    }
 
     /**
      * Constructs the operating-system isolation command.
@@ -973,6 +1051,17 @@ export class UboSandboxRunner {
         options: UboComparativeOptions,
         mode: UboComparativeMode,
     ): Promise<UboComparativeResult> {
+        const warmupPasses = options.warmupPasses ?? UboSandboxRunner.minimumWarmupPasses;
+        if (mode === UboComparativeMode.Timing
+            && (!Number.isInteger(warmupPasses) || warmupPasses < UboSandboxRunner.minimumWarmupPasses)) {
+            return {
+                status: OperationStatus.Failed,
+                error: `Comparative timing requires at least ${UboSandboxRunner.minimumWarmupPasses} warm-up passes`,
+                linesTotal: 0,
+                lines: [],
+                samples: [],
+            };
+        }
         const verified = await CorpusAcquisition.verifyUboStaticClosure({
             lock: options.lock,
             cacheRoot: options.cacheRoot,
@@ -1005,7 +1094,7 @@ export class UboSandboxRunner {
                     stagingDirectory,
                     mode,
                     String(options.rounds ?? 25),
-                    String(options.warmupPasses ?? 8),
+                    String(warmupPasses),
                     String(options.warmupNs ?? 300_000_000),
                     String(options.chunkTargetNs ?? 400_000),
                 ],
@@ -1073,8 +1162,10 @@ export class UboSandboxRunner {
                 linesUsed?: number;
             });
             if (mode === UboComparativeMode.Prepare) {
-                const footer = values.find((value) => value.kind === 'footer');
-                const accepted = values.filter((value) => value.kind === 'input' && typeof value.text === 'string');
+                const footer = values.find((value) => value.kind === UboComparativeRecordKind.Footer);
+                const accepted = values.filter((value) => (
+                    value.kind === UboComparativeRecordKind.Input && typeof value.text === 'string'
+                ));
                 if (!footer || footer.linesUsed !== accepted.length
                     || typeof footer.linesTotal !== 'number' || footer.linesTotal < accepted.length) {
                     throw new Error('uBO comparative preparation returned inconsistent counts');
@@ -1086,7 +1177,9 @@ export class UboSandboxRunner {
                     samples: [],
                 };
             }
-            const samples = values.filter((value) => value.kind === 'timing') as unknown as UboTimingSample[];
+            const samples = values.filter((value) => (
+                value.kind === UboComparativeRecordKind.Timing
+            )) as unknown as UboTimingSample[];
             const parserOnly = samples.filter((sample) => sample.level === UboTimingLevel.ParserOnly);
             const extraction = samples.filter((sample) => sample.level === UboTimingLevel.Extraction);
             const invalidShape = samples.length !== 2 || parserOnly.length !== 1 || extraction.length !== 1;
@@ -1100,7 +1193,7 @@ export class UboSandboxRunner {
                 || !Number.isInteger(sample.linesTotal) || sample.linesTotal < 1
                 || sample.linesUsed !== sample.linesTotal
                 || sample.linesTotal !== samples[0].linesTotal
-                || sample.warmupPasses < 8
+                || sample.warmupPasses < UboSandboxRunner.minimumWarmupPasses
             ));
             if (invalidShape || invalidSamples) {
                 throw new Error('uBO comparative timing returned invalid or incomplete L0/L1 samples');
@@ -1292,43 +1385,13 @@ export class UboSandboxRunner {
      * Runs a child under Node permissions and the operating-system network sandbox.
      *
      * @param options Child entry, read paths, and limits.
-     * @param options.entry Child module path.
-     * @param options.entryArguments Child module arguments.
-     * @param options.input Optional trusted standard input.
-     * @param options.readDirectories Allowed filesystem read directories.
-     * @param options.nodePath Node.js executable path.
-     * @param options.timeoutMs Child timeout in milliseconds.
-     * @param options.heapSizeMb V8 old-space heap limit in MiB.
-     * @param options.maxOutputLineBytes Maximum bytes in one output line.
-     * @param options.maxOutputBytes Maximum bytes in the complete output stream.
-     * @param options.maxDiagnosticBytes Maximum bytes in the diagnostic stream.
      *
      * @returns Process exit and output.
      */
-    private static execute(options: {
-        entry: string;
-        entryArguments: string[];
-        input?: string;
-        readDirectories: string[];
-        nodePath: string;
-        timeoutMs: number;
-        heapSizeMb: number;
-        maxOutputLineBytes: number;
-        maxOutputBytes: number;
-        maxDiagnosticBytes: number;
-    }): Promise<SandboxProcessResult> {
-        const nodeArguments = [
-            '--permission',
-            ...options.readDirectories.map((directory) => `--allow-fs-read=${directory}`),
-            '--disallow-code-generation-from-strings',
-            '--no-experimental-sqlite',
-            `--max-old-space-size=${options.heapSizeMb}`,
-            options.entry,
-            ...options.entryArguments,
-        ];
-        let command: UboSandboxCommand;
+    private static execute(options: SandboxProcessOptions): Promise<SandboxProcessResult> {
+        let child: ChildProcessWithoutNullStreams;
         try {
-            command = UboSandboxRunner.createCommand(process.platform, options.nodePath, nodeArguments);
+            child = UboSandboxRunner.spawnChild(options);
         } catch (error) {
             return Promise.resolve({
                 code: null,
@@ -1337,13 +1400,7 @@ export class UboSandboxRunner {
                 error: error instanceof Error ? error.message : String(error),
             });
         }
-        const { executable, args } = command;
         return new Promise((resolve) => {
-            const child = spawn(executable, args, {
-                env: MINIMAL_ENVIRONMENT,
-                shell: false,
-                stdio: ['pipe', 'pipe', 'pipe'],
-            });
             const reader = new BoundedNdjsonReader(options.maxOutputLineBytes, options.maxOutputBytes);
             const lines: string[] = [];
             const stderrChunks: Buffer[] = [];
@@ -1550,6 +1607,15 @@ interface UboSandboxEvaluationResponse {
 }
 
 /**
+ * Readiness of a persistent session child.
+ */
+enum UboSessionReadyState {
+    Pending = 'pending',
+    Ready = 'ready',
+    Failed = 'failed',
+}
+
+/**
  * Persistent sandboxed uBO evaluator for canonical comparison and minimization.
  *
  * The child stays alive between requests so minimization and fixture corpora do
@@ -1609,7 +1675,7 @@ export class UboSandboxSession implements UboSandboxEvaluator {
     /**
      * Child readiness state for the manifest and parser handshake.
      */
-    private readyState: 'pending' | 'ready' | 'failed' = 'pending';
+    private readyState = UboSessionReadyState.Pending;
 
     /**
      * Failure returned to callers waiting for readiness.
@@ -1647,8 +1713,7 @@ export class UboSandboxSession implements UboSandboxEvaluator {
             }
         });
         child.stdin.on('error', (error) => {
-            child.kill('SIGKILL');
-            this.failAll(
+            this.terminate(
                 this.failure?.status ?? OperationStatus.Failed,
                 `uBO sandbox stdin failed: ${error.message}`,
             );
@@ -1709,26 +1774,12 @@ export class UboSandboxSession implements UboSandboxEvaluator {
             });
             stagingDirectory = await realpath(stagingDirectory);
             await UboSandboxRunner.writeManifest(stagingDirectory, verified.manifest);
-            const nodeArguments = [
-                '--permission',
-                `--allow-fs-read=${stagingDirectory}`,
-                `--allow-fs-read=${ENTRY_DIRECTORY}`,
-                '--disallow-code-generation-from-strings',
-                '--no-experimental-sqlite',
-                `--max-old-space-size=${options.heapSizeMb ?? 512}`,
-                CHILD_ENTRY,
-                'evaluate',
-                stagingDirectory,
-            ];
-            const { executable, args } = UboSandboxRunner.createCommand(
-                process.platform,
+            const child = UboSandboxRunner.spawnChild({
+                entry: CHILD_ENTRY,
+                entryArguments: ['evaluate', stagingDirectory],
+                readDirectories: [stagingDirectory, ENTRY_DIRECTORY],
                 nodePath,
-                nodeArguments,
-            );
-            const child = spawn(executable, args, {
-                env: MINIMAL_ENVIRONMENT,
-                shell: false,
-                stdio: ['pipe', 'pipe', 'pipe'],
+                heapSizeMb: options.heapSizeMb ?? 512,
             });
             const reader = new BoundedNdjsonReader(
                 options.maxOutputLineBytes ?? UboSandboxRunner.maximumOutputLineBytes,
@@ -1771,10 +1822,10 @@ export class UboSandboxSession implements UboSandboxEvaluator {
      * @returns Passed when ready, otherwise the mapped failure state.
      */
     private waitReady(timeoutMs: number): Promise<{ status: OperationStatus; error?: string }> {
-        if (this.readyState === 'ready') {
+        if (this.readyState === UboSessionReadyState.Ready) {
             return Promise.resolve({ status: OperationStatus.Passed });
         }
-        if (this.readyState === 'failed') {
+        if (this.readyState === UboSessionReadyState.Failed) {
             return Promise.resolve(this.readyError ?? {
                 status: OperationStatus.Failed,
                 error: 'The uBO evaluation sandbox failed before readiness',
@@ -1782,13 +1833,10 @@ export class UboSandboxSession implements UboSandboxEvaluator {
         }
         return new Promise((resolve) => {
             const timer = setTimeout(() => {
-                this.failAll(
+                this.terminate(
                     OperationStatus.Failed,
                     'The uBO evaluation sandbox did not become ready in time',
                 );
-                if (!this.exited) {
-                    this.child.kill('SIGKILL');
-                }
             }, timeoutMs);
             timer.unref();
             this.readyWaiters.push((result) => {
@@ -1802,10 +1850,10 @@ export class UboSandboxSession implements UboSandboxEvaluator {
      * Marks the child ready after its manifest and parser handshake.
      */
     private markReady(): void {
-        if (this.readyState !== 'pending') {
+        if (this.readyState !== UboSessionReadyState.Pending) {
             return;
         }
-        this.readyState = 'ready';
+        this.readyState = UboSessionReadyState.Ready;
         for (const waiter of this.readyWaiters.splice(0)) {
             waiter({ status: OperationStatus.Passed });
         }
@@ -1886,10 +1934,7 @@ export class UboSandboxSession implements UboSandboxEvaluator {
      * Ends the child and removes its private staging directory.
      */
     public async close(): Promise<void> {
-        this.failAll(OperationStatus.Failed, 'The uBO sandbox session was closed');
-        if (!this.exited) {
-            this.child.kill('SIGKILL');
-        }
+        this.terminate(OperationStatus.Failed, 'The uBO sandbox session was closed');
         await rm(this.stagingDirectory, { recursive: true, force: true });
     }
 
@@ -1910,21 +1955,15 @@ export class UboSandboxSession implements UboSandboxEvaluator {
             this.nextId += 1;
             return new Promise<UboSandboxEvaluationResponse>((resolve, reject) => {
                 const timer = setTimeout(() => {
-                    this.pending.delete(id);
-                    const error = new Error('The uBO sandbox evaluation timed out');
-                    this.failAll(OperationStatus.Failed, error.message);
-                    reject(error);
+                    this.terminate(OperationStatus.Failed, 'The uBO sandbox evaluation timed out');
                 }, this.requestTimeoutMs);
                 timer.unref();
                 this.pending.set(id, { resolve, reject, timer });
                 try {
                     stdin.write(`${JSON.stringify({ id, text })}\n`);
                 } catch (error) {
-                    clearTimeout(timer);
-                    this.pending.delete(id);
                     const message = error instanceof Error ? error.message : String(error);
-                    this.failAll(OperationStatus.Failed, `uBO sandbox stdin failed: ${message}`);
-                    reject(new Error(message));
+                    this.terminate(OperationStatus.Failed, `uBO sandbox stdin failed: ${message}`);
                 }
             });
         });
@@ -1943,10 +1982,7 @@ export class UboSandboxSession implements UboSandboxEvaluator {
             }
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
-            this.failAll(OperationStatus.Failed, message);
-            if (!this.exited) {
-                this.child.kill('SIGKILL');
-            }
+            this.terminate(OperationStatus.Failed, message);
         }
     }
 
@@ -1960,7 +1996,7 @@ export class UboSandboxSession implements UboSandboxEvaluator {
             return;
         }
         const value = JSON.parse(line) as UboSandboxEvaluationResponse & { kind?: string; error?: string };
-        if (value.kind === 'ready') {
+        if (value.kind === UboRecordKind.Ready) {
             this.markReady();
             return;
         }
@@ -1986,6 +2022,19 @@ export class UboSandboxSession implements UboSandboxEvaluator {
     }
 
     /**
+     * Fails the session and stops its child, because a failed session never uses the child again.
+     *
+     * @param status Public status.
+     * @param error Failure message.
+     */
+    private terminate(status: OperationStatus, error: string): void {
+        this.failAll(status, error);
+        if (!this.exited) {
+            this.child.kill('SIGKILL');
+        }
+    }
+
+    /**
      * Rejects every pending request.
      *
      * @param status Public status.
@@ -1995,8 +2044,8 @@ export class UboSandboxSession implements UboSandboxEvaluator {
         if (!this.failure) {
             this.failure = { status, error };
         }
-        if (this.readyState === 'pending') {
-            this.readyState = 'failed';
+        if (this.readyState === UboSessionReadyState.Pending) {
+            this.readyState = UboSessionReadyState.Failed;
             this.readyError = { status, error };
             for (const waiter of this.readyWaiters.splice(0)) {
                 waiter(this.readyError);

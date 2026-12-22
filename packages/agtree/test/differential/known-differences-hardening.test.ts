@@ -209,6 +209,45 @@ describe('registry narrowing and count hardening', () => {
     });
 });
 
+describe('registry count updates', () => {
+    const source = (count: string): string => (
+        `{\n    "entries": [\n        {\n            "id": "UBO-D001",\n            "count": ${count},\n`
+        + '            "owner":   "kept spacing"\n        }\n    ]\n}\n'
+    );
+
+    it('replaces only the number when the revision is unchanged', () => {
+        expect(KnownDifferenceRegistryCounts.rewrite(source('{"test@1":   3}'), { 'UBO-D001': { 'test@1': 12 } }))
+            .toBe(source('{"test@1":   12}'));
+    });
+
+    it('replaces the revision of a single-line count', () => {
+        const updated = KnownDifferenceRegistryCounts.rewrite(source('{ "test@1": 3 }'), {
+            'UBO-D001': { 'test@2': 4 },
+        });
+
+        expect(updated).toBe(source('{ "test@2": 4 }'));
+        expect(JSON.parse(updated).entries[0].count).toEqual({ 'test@2': 4 });
+    });
+
+    it('keeps the layout of a multi-line count and appends new revisions', () => {
+        const updated = KnownDifferenceRegistryCounts.rewrite(
+            source('{\n                "b@1": 3,\n                "c@1": 1\n            }'),
+            { 'UBO-D001': { 'a@1': 2, 'b@1': 5 } },
+        );
+
+        expect(updated).toBe(source('{\n                "b@1": 5,\n                "a@1": 2\n            }'));
+    });
+
+    it('rejects an empty count object, an unknown entry, and an entry without counts', () => {
+        expect(() => KnownDifferenceRegistryCounts.rewrite(source('{ "test@1": 3 }'), { 'UBO-D001': {} }))
+            .toThrow(/at least one corpus revision/i);
+        expect(() => KnownDifferenceRegistryCounts.rewrite(source('{ "test@1": 3 }'), { 'UBO-D002': { a: 1 } }))
+            .toThrow(/unknown registry entry/i);
+        expect(() => KnownDifferenceRegistryCounts.rewrite(source('3'), { 'UBO-D001': { a: 1 } }))
+            .toThrow(/no count object/i);
+    });
+});
+
 describe('CoreLibs match confidentiality', () => {
     it.each([
         'field',
