@@ -1,6 +1,3 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import {
     afterEach,
     describe,
@@ -9,20 +6,44 @@ import {
     vi,
 } from 'vitest';
 
-import { assertBuiltEntry } from '../../vitest.bench.config';
+import { BenchmarkPackage } from './benchmark-package';
 
-afterEach(() => {
+const temporaryPackages: string[] = [];
+
+afterEach(async () => {
     vi.unstubAllGlobals();
     vi.resetModules();
+    await Promise.all(temporaryPackages.splice(0).map((root) => BenchmarkPackage.remove(root)));
 });
 
 describe('benchmark configuration', () => {
-    it('stops with a build instruction when the package is not built', () => {
-        const missingEntry = path.join(path.dirname(fileURLToPath(import.meta.url)), 'missing-dist', 'index.js');
+    it.each([
+        'vitest.bench.config.ts',
+        'vitest.families.bench.config.ts',
+    ])('stops %s with a build instruction when the package is not built', async (config) => {
+        const root = await BenchmarkPackage.create(false);
+        temporaryPackages.push(root);
 
-        expect(() => assertBuiltEntry(missingEntry)).toThrow(/Missing built package entry.*Build the package first/);
-        expect(() => assertBuiltEntry(fileURLToPath(import.meta.url))).not.toThrow();
-    });
+        await expect(BenchmarkPackage.collect(root, { config, project: 'node*' }))
+            .rejects.toThrow(/Missing built package entry.*Build the package first/);
+    }, 120_000);
+
+    it('collects the same benchmarks for every browser of the browser command', async () => {
+        const root = await BenchmarkPackage.create(true);
+        temporaryPackages.push(root);
+
+        const browsers = await BenchmarkPackage.collect(root, await BenchmarkPackage.command('bench:browser'));
+
+        expect(browsers.map(({ project }) => project)).toEqual([
+            'browser (chromium) (bench)',
+            'browser (firefox) (bench)',
+            'browser (webkit) (bench)',
+        ]);
+        for (const { files } of browsers) {
+            expect(files).toContain('test/parser.bench.ts');
+            expect(files).not.toContain('test/families.bench.ts');
+        }
+    }, 120_000);
 
     it('stops a browser run without cross-origin isolation', async () => {
         vi.stubGlobal('crossOriginIsolated', false);

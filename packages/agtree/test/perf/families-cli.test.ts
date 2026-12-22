@@ -1,7 +1,6 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import {
     afterEach,
@@ -10,67 +9,39 @@ import {
     it,
     vi,
 } from 'vitest';
-import { createVitest } from 'vitest/node';
 
 import { PerformanceUnavailableError } from '../../scripts/perf/artifacts';
 import { BenchmarkList } from '../../scripts/perf/datasets';
 import { FamiliesCli } from '../../scripts/perf/families-cli';
 import { FamilyBenchmarkCompletion } from '../../scripts/perf/family-completion';
 import { PerformanceWorkload } from '../../scripts/perf/method';
-import { NODE_PROJECT } from '../../vitest.bench.config';
-import { FAMILIES_PROJECT } from '../../vitest.families.bench.config';
 
+import { BenchmarkPackage } from './benchmark-package';
 import { writeFrozenFixture } from './frozen-fixture';
 
-const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const temporaryDirectories: string[] = [];
 
-/**
- * Collects the benchmark files of one project without running them.
- *
- * The dependency optimizer is left out because it needs a built package, and
- * tests must work before `dist` exists.
- *
- * @param project Test options of one benchmark project.
- *
- * @returns Sorted package-relative file paths.
- */
-const collectBenchmarks = async (
-    project: typeof NODE_PROJECT.test | typeof FAMILIES_PROJECT.test,
-): Promise<string[]> => {
-    const { name, include, benchmark } = project;
-    const runner = await createVitest({
-        config: false,
-        root: PACKAGE_ROOT,
-        run: true,
-        watch: false,
-        name,
-        include,
-        benchmark: { ...benchmark, enabled: true },
-    });
-    try {
-        const specifications = await runner.globTestSpecifications();
-        return specifications.map(({ moduleId }) => path.relative(PACKAGE_ROOT, moduleId)).sort();
-    } finally {
-        await runner.close();
-    }
-};
-
 afterEach(async () => {
-    await Promise.all(temporaryDirectories.splice(0).map((directory) => (
-        rm(directory, { recursive: true, force: true })
-    )));
+    await Promise.all(temporaryDirectories.splice(0).map((directory) => BenchmarkPackage.remove(directory)));
 });
 
 describe('family benchmark command and configuration', () => {
     it('collects the family matrix only through its own configuration', async () => {
-        const defaultFiles = await collectBenchmarks(NODE_PROJECT.test);
-        const familyFiles = await collectBenchmarks(FAMILIES_PROJECT.test);
+        const root = await BenchmarkPackage.create(true);
+        temporaryDirectories.push(root);
 
-        expect(defaultFiles).toContain('test/parser.bench.ts');
-        expect(defaultFiles).not.toContain('test/families.bench.ts');
-        expect(familyFiles).toEqual(['test/families.bench.ts']);
-    });
+        const [node] = await BenchmarkPackage.collect(root, await BenchmarkPackage.command('bench'));
+        const [families] = await BenchmarkPackage.collect(root, {
+            config: 'vitest.families.bench.config.ts',
+            project: 'node*',
+        });
+
+        expect(node.project).toBe('node (bench)');
+        expect(node.files).toContain('test/parser.bench.ts');
+        expect(node.files).not.toContain('test/families.bench.ts');
+        expect(families.project).toBe('node-families (bench)');
+        expect(families.files).toEqual(['test/families.bench.ts']);
+    }, 120_000);
 
     it('checks the frozen cache and prints acquisition guidance before Vitest starts', async () => {
         const packageRoot = await mkdtemp(path.join(tmpdir(), 'agtree-families-cli-'));

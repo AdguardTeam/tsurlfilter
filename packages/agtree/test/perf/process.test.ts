@@ -1,10 +1,17 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 import {
+    afterEach,
     describe,
     expect,
     it,
     vi,
 } from 'vitest';
 
+import { type PerformanceArtifact, PerformanceArtifactKind } from '../../scripts/perf/artifacts';
+import { BenchmarkFamily, BenchmarkList } from '../../scripts/perf/datasets';
 import { ChunkMeasurement } from '../../scripts/perf/measurement';
 import {
     PerformanceProcesses,
@@ -12,6 +19,11 @@ import {
     type WorkerCellResult,
 } from '../../scripts/perf/process';
 import { PerformanceCellStatus } from '../../scripts/perf/report';
+import { PerformanceWorker } from '../../scripts/perf/worker';
+
+import { writeFrozenFixture } from './frozen-fixture';
+
+const temporaryDirectories: string[] = [];
 
 const makeCell = (impl: string, nsPerLine: number): WorkerCellResult => ({
     family: 'net.plain',
@@ -22,6 +34,13 @@ const makeCell = (impl: string, nsPerLine: number): WorkerCellResult => ({
     linesUsed: 90,
     nsPerLine,
     warmupPasses: 8,
+});
+
+afterEach(async () => {
+    vi.unstubAllEnvs();
+    await Promise.all(temporaryDirectories.splice(0).map((directory) => (
+        rm(directory, { recursive: true, force: true })
+    )));
 });
 
 describe('performance process aggregation', () => {
@@ -92,39 +111,58 @@ describe('performance process aggregation', () => {
         expect(headCell?.ratioTo?.procRatios).toEqual([0.7, 1.11, 1.43, 1.11, 1.11]);
     });
 
-    it('keeps measured families when another family has no accepted lines', async () => {
-        const empty = (impl: string, linesTotal: number): WorkerCellResult => ({
-            ...makeCell(impl, 1),
-            family: linesTotal === 0 ? 'config-comment' : 'invalid',
-            linesTotal,
-            linesUsed: 0,
-            nsPerLine: null,
-            warmupPasses: 0,
-        });
+    it('keeps measured families when the worker finds no accepted lines in another family', async () => {
+        const packageRoot = await mkdtemp(path.join(tmpdir(), 'agtree-worker-'));
+        temporaryDirectories.push(packageRoot);
+        await writeFrozenFixture(packageRoot);
+        // The frozen store finds the fixture cache through this variable.
+        vi.stubEnv('XDG_CACHE_HOME', packageRoot);
+        const entryPath = path.join(packageRoot, 'index.js');
+        await writeFile(entryPath, `export const defaultParserOptions = {};
+            export const RuleParser = {
+                parse(line) {
+                    if (!line.startsWith('!')) { throw new Error('Not a comment'); }
+                    return { line };
+                },
+            };`);
+        const artifact: PerformanceArtifact = {
+            spec: packageRoot,
+            entryPath,
+            kind: PerformanceArtifactKind.V5,
+            revision: 'test',
+            distSha256: 'a'.repeat(64),
+        };
         const transport: PerformanceProcessTransport = {
-            run: async () => ({
-                cells: [
-                    empty('base', 0), empty('head', 0),
-                    empty('base', 5), empty('head', 5),
-                    makeCell('base', 100), makeCell('head', 100),
-                ],
+            run: async (processIndex) => ({
+                cells: await PerformanceWorker.run({
+                    packageRoot,
+                    processIndex,
+                    base: artifact,
+                    head: artifact,
+                    families: [BenchmarkFamily.ConfigComment, BenchmarkFamily.Invalid, BenchmarkFamily.Comment],
+                    lists: [BenchmarkList.Frozen],
+                    rounds: 1,
+                }),
             }),
         };
 
-        const cells = await PerformanceProcesses.aggregate({ processes: 5, rounds: 25, transport });
+        const cells = await PerformanceProcesses.aggregate({ processes: 1, rounds: 1, transport });
 
-        expect(cells.map(({ family, impl, status }) => [family, impl, status])).toEqual([
-            ['config-comment', 'base', PerformanceCellStatus.Unavailable],
-            ['config-comment', 'head', PerformanceCellStatus.Unavailable],
-            ['invalid', 'base', PerformanceCellStatus.Unavailable],
-            ['invalid', 'head', PerformanceCellStatus.Unavailable],
-            ['net.plain', 'base', PerformanceCellStatus.Ok],
-            ['net.plain', 'head', PerformanceCellStatus.Ok],
+        const { Ok, Partial, Unavailable } = PerformanceCellStatus;
+        expect(cells.map((cell) => [cell.family, cell.impl, cell.linesTotal, cell.linesUsed, cell.status])).toEqual([
+            ['config-comment', 'base', 0, 0, Unavailable],
+            ['config-comment', 'head', 0, 0, Unavailable],
+            ['invalid', 'base', 1, 0, Unavailable],
+            ['invalid', 'head', 1, 0, Unavailable],
+            ['comment', 'base', 2, 2, Ok],
+            // One process is too few for a claim.
+            ['comment', 'head', 2, 2, Partial],
         ]);
         expect(cells[0].note).toMatch(/dataset has no lines/);
         expect(cells[2].note).toMatch(/no lines accepted/);
         expect(cells[1].ratioTo).toBeUndefined();
-    });
+        expect(cells[5].ratioTo?.impl).toBe('base');
+    }, 120_000);
 
     it('refuses accepted lines without a measurement', async () => {
         const transport: PerformanceProcessTransport = {
