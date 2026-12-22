@@ -45,7 +45,7 @@ on:
         required: false
         type: string
       dry_run:
-        description: 'Run npm publish with --dry-run: does not publish, but contacts the registry and fails for an already published version'
+        description: 'Run npm publish with --dry-run: does not publish, but contacts the registry and fails if a stable version is already published; a published prerelease or deprecated version still passes'
         required: false
         type: boolean
         default: false
