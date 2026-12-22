@@ -210,8 +210,10 @@ has already been published, re-dispatching is not safe — see
 in `DEPLOYMENT.md` for the right recovery path. Optionally set `dry_run: true`
 to validate the pipeline: it does not publish, tag, or release, but
 `--dry-run` still contacts the registry and fails if the version is already
-published. All versions on `master` are already published, so a green dry-run
-from `master` is not possible. An npm dry-run also still needs approval in the
-`npm` environment; the Artifact Keeper publish is ungated.
+published. In the normal post-release state, all versions on `master` are
+already published, so a dry-run from `master` fails at the publish step; only a
+version left unpublished by a failed pre-publish release can produce a green
+dry-run. An npm dry-run also still needs approval in the `npm` environment; the
+Artifact Keeper publish is ungated.
 
 [`show-release-contents`]: https://github.com/AdGuardSoftwareLimited/ext-shared-actions/tree/master/.github/actions/show-release-contents
