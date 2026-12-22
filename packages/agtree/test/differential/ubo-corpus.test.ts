@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { UboCorpus } from '../../scripts/differential/commands/ubo-corpus';
+import { CorpusRevision } from '../../scripts/differential/commands/revision';
+import { UboCorpus, type UboCorpusDocument } from '../../scripts/differential/commands/ubo-corpus';
 import { CorpusFileRole, LockSchema, type UboDifferentialLock } from '../../scripts/shared/lock';
 import { UboSuite } from '../../scripts/shared/providers';
 
@@ -49,6 +50,15 @@ const FIXTURE = [
     '',
 ].join('\n');
 
+/**
+ * Reads the compared texts of a document.
+ *
+ * @param document Corpus document.
+ *
+ * @returns Logical line texts.
+ */
+const texts = (document: UboCorpusDocument): string[] => document.records.map((record) => record.text);
+
 describe('uBO fixture and mutant corpus', () => {
     it('builds the committed fixture and deterministic mutants', () => {
         const documents = UboCorpus.fromText(FIXTURE);
@@ -60,18 +70,18 @@ describe('uBO fixture and mutant corpus', () => {
             'mutants/ubo-filters.txt#domain',
         ]);
         expect(documents[0]).toMatchObject({
-            revision: UboCorpus.fixtureRevision,
+            revision: CorpusRevision.key('ubo-fixture', CorpusRevision.sha256(FIXTURE)),
             fixture: true,
         });
         expect(documents.slice(1).every((document) => (
-            document.revision === UboCorpus.mutantRevision && document.fixture === false
+            /^ubo-mutants@[0-9a-f]{64}$/u.test(document.revision) && document.fixture === false
         ))).toBe(true);
-        expect(documents[1].lines).toEqual(['||example.com^$third-party']);
-        expect(documents[2].lines).toEqual([
+        expect(texts(documents[1])).toEqual(['||example.com^$third-party']);
+        expect(texts(documents[2])).toEqual([
             '@@||example.com^',
             '@@||example.org^$script',
         ]);
-        expect(documents[3].lines).toEqual([
+        expect(texts(documents[3])).toEqual([
             '||example.com^$domain=example.com|~static.example.org',
             '||example.org^$script,domain=example.com|~static.example.org',
         ]);
@@ -94,9 +104,8 @@ describe('uBO fixture and mutant corpus', () => {
             '/regex$/',
         ].join('\n');
         const documents = UboCorpus.fromText(fixture);
-        const domainLines = documents[3].lines;
+        const domainLines = texts(documents[3]);
 
-        expect(UboCorpus.mutantRevision).toBe('ubo-mutants@4');
         expect(domainLines).not.toContain(
             '||existing.example.com^$domain=example.org,domain=example.com|~static.example.org',
         );
@@ -129,9 +138,8 @@ describe('uBO fixture and mutant corpus', () => {
             '||plain.example.com^',
         ].join('\n');
         const documents = UboCorpus.fromText(fixture);
-        const domainLines = documents[3].lines;
+        const domainLines = texts(documents[3]);
 
-        expect(UboCorpus.mutantRevision).toBe('ubo-mutants@4');
         expect(domainLines).not.toContain(
             '||from.example.com^$from=example.org|~sub.example.org,domain=example.com|~static.example.org',
         );
@@ -158,12 +166,37 @@ describe('uBO fixture and mutant corpus', () => {
         expect(UboCorpus.fromText(FIXTURE)).toEqual(UboCorpus.fromText(FIXTURE));
     });
 
-    it('applies one deterministic total line limit', () => {
-        const documents = UboCorpus.fromText(FIXTURE, 6);
+    it('changes a revision key with the document content and keeps it for a slice or another activity', () => {
+        const documents = UboCorpus.fromText(FIXTURE);
+        const changed = UboCorpus.fromText(`${FIXTURE}||example.net^\n`);
+        const inactive = UboCorpus.fromText(FIXTURE, [0, 0]);
 
-        expect(documents.map((document) => document.lines.length)).toEqual([4, 1, 1]);
-        expect(documents[1].text).toBe('||example.com^$third-party\n');
-        expect(documents[2].text).toBe('@@||example.com^\n');
+        for (const [index, document] of documents.entries()) {
+            expect(changed[index].revision).not.toBe(document.revision);
+            expect(inactive[index].revision).toBe(document.revision);
+            expect(inactive[index].records).toEqual([]);
+            expect(UboCorpus.slice(document, 1).revision).toBe(document.revision);
+            expect(texts(UboCorpus.slice(document, 1))).toEqual(texts(document).slice(0, 1));
+        }
+    });
+
+    it('joins continued lines and keeps the source location and conditions in mutants', () => {
+        const documents = UboCorpus.fromText([
+            '||first.example.com^',
+            '!#if env_firefox',
+            '||second.example.com \\',
+            '    ^$script',
+            '!#endif',
+        ].join('\n'));
+
+        expect(texts(documents[0])).toContain('||second.example.com^$script');
+        expect(documents[2].records.at(-1)).toMatchObject({
+            file: 'mutants/ubo-filters.txt#exception',
+            text: '@@||second.example.com^$script',
+            line: 3,
+            lineEnd: 4,
+            cond: [{ expr: 'env_firefox', branch: 'if' }],
+        });
     });
 
     it('derives the registry revision from the full lock and suite', () => {

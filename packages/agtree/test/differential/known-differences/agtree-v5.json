@@ -226,21 +226,21 @@
                 "field": "released.conversion.ubo",
                 "family": "cosmetic/scriptlet",
                 "signature": "status error->converted forms 0->1 error=Scriptlet '…' is not supported in uBlock Origin.",
-                "inputPattern": "#%#//scriptlet\\((['\"])(?:amazon-apstag|googletagservices-gpt)\\1",
+                "inputPattern": "#%#//scriptlet\\((['\"])amazon-apstag\\1",
                 "aspect": "conversion"
             },
             "class": "agtree-defect",
-            "explanation": "The conversion succeeds with a scriptlet name that uBlock Origin does not have: a stale spelling of amazon_apstag, or googletagservices_gpt that the data marks as removed. The previous version rejects the conversion.",
+            "explanation": "The conversion succeeds, but the output has a stale spelling of the uBlock Origin resource amazon_apstag. The previous version rejects the conversion.",
             "references": [
                 "AG-63802",
                 "https://github.com/gorhill/uBlock/wiki/Resources-Library"
             ],
-            "justification": "AG-63802 corrects the stale uBlock Origin resource names and the use of removed entries.",
+            "justification": "AG-63802 corrects the stale uBlock Origin resource names.",
             "regressionTest": "test/converter/released-differences.test.ts#[AG-63802] uses the uBlock Origin resource name of the amazon-apstag scriptlet",
             "count": {
-                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 7,
-                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 3,
-                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 7
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 2,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 1,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 2
             },
             "owner": "agtree",
             "review": {
@@ -1737,6 +1737,47 @@
                 }
             },
             "changelog": "CHANGELOG.md#The parser, generator and converter stack was rewritten around a zero-AST"
+        },
+        {
+            "id": "V5-D026",
+            "match": {
+                "field": "released.conversion.ubo",
+                "family": "cosmetic/scriptlet",
+                "signature": "status error->converted forms 0->1 error=Scriptlet '…' is not supported in uBlock Origin.",
+                "inputPattern": "#%#//scriptlet\\((['\"])googletagservices-gpt\\1",
+                "aspect": "conversion"
+            },
+            "class": "agtree-defect",
+            "explanation": "The conversion succeeds with googletagservices_gpt, although the compatibility data marks this uBlock Origin scriptlet as removed. The previous version rejects the conversion.",
+            "references": [
+                "AG-63802",
+                "https://github.com/gorhill/uBlock/wiki/Resources-Library"
+            ],
+            "justification": "AG-63802 stops the conversion to removed entries.",
+            "regressionTest": "test/converter/released-differences.test.ts#[AG-63802] does not convert a scriptlet to a removed uBlock Origin scriptlet",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 5,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 2,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 5
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "6.0.0"
+            },
+            "example": {
+                "input": "historicaerials.com#%#//scriptlet('googletagservices-gpt')",
+                "old": {
+                    "status": "error",
+                    "error": "Scriptlet \"googletagservices-gpt\" is not supported in uBlock Origin."
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "historicaerials.com##+js(googletagservices_gpt)"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#Scriptlet compatibility data now covers the current AdGuard Scriptlets,"
         }
     ]
 }

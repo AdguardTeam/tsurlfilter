@@ -4,6 +4,19 @@ import { AdapterAspect } from './adapter';
 import { type ReleasedConversion, type ReleasedDetails, ReleasedVerdict } from './adapters/agtree-released';
 
 /**
+ * Field names of the released aspects in reports and registry matches.
+ */
+export enum ReleasedAspectField {
+    Verdict = 'released.verdict',
+    Type = 'released.type',
+    Syntax = 'released.syntax',
+    Facts = 'released.facts',
+    Text = 'released.text',
+    ConversionAdg = 'released.conversion.adg',
+    ConversionUbo = 'released.conversion.ubo',
+}
+
+/**
  * One released aspect that is compared in addition to the canonical fields.
  */
 export interface ReleasedAspect {
@@ -15,7 +28,7 @@ export interface ReleasedAspect {
     /**
      * Aspect-specific field name stored in registry matches.
      */
-    readonly field: string;
+    readonly field: ReleasedAspectField;
 
     /**
      * Reads the aspect value from one detail record.
@@ -49,7 +62,7 @@ export interface ReleasedAspectDifference {
     /**
      * Aspect-specific field name.
      */
-    readonly field: string;
+    readonly field: ReleasedAspectField;
 
     /**
      * Reference value.
@@ -72,38 +85,38 @@ export class ReleasedAspects {
     public static readonly all: readonly ReleasedAspect[] = [
         {
             aspect: AdapterAspect.Verdict,
-            field: 'released.verdict',
+            field: ReleasedAspectField.Verdict,
             value: (details) => details.verdict,
         },
         {
             aspect: AdapterAspect.Type,
-            field: 'released.type',
+            field: ReleasedAspectField.Type,
             value: (details) => details.type,
         },
         {
             aspect: AdapterAspect.Syntax,
-            field: 'released.syntax',
+            field: ReleasedAspectField.Syntax,
             value: (details) => details.syntax,
         },
         {
             aspect: AdapterAspect.Facts,
-            field: 'released.facts',
+            field: ReleasedAspectField.Facts,
             value: (details) => details.facts,
         },
         {
             aspect: AdapterAspect.Text,
-            field: 'released.text',
+            field: ReleasedAspectField.Text,
             value: (details) => details.generated,
         },
         {
             aspect: AdapterAspect.Conversion,
-            field: 'released.conversion.adg',
+            field: ReleasedAspectField.ConversionAdg,
             value: (details) => details.conversions.adg,
             equal: ReleasedAspects.equalConversions,
         },
         {
             aspect: AdapterAspect.Conversion,
-            field: 'released.conversion.ubo',
+            field: ReleasedAspectField.ConversionUbo,
             value: (details) => details.conversions.ubo,
             equal: ReleasedAspects.equalConversions,
         },

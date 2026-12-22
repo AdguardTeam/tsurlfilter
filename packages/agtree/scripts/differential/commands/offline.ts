@@ -191,6 +191,11 @@ export interface OfflineReportSummary {
     readonly status: OperationStatus;
 
     /**
+     * Whether the registry counts were checked only as upper limits.
+     */
+    readonly partial: boolean;
+
+    /**
      * Run totals.
      */
     readonly totals: DifferentialTotals;
@@ -434,6 +439,7 @@ export class OfflineDifferential {
         const minimize = options.minimize === false
             ? undefined
             : OfflineDifferential.minimizer(released, adapters);
+        const partial = OfflineDifferential.isPartial(options, adapters);
         const metadata = OfflineDifferential.metadata({
             packageRoot,
             distPath,
@@ -442,12 +448,13 @@ export class OfflineDifferential {
             releasedPackageVersion: released.packageVersion,
             adapters,
             options,
+            partial,
         });
         const artifacts = DifferentialReport.create({
             metadata,
             observations,
             registry,
-            partial: OfflineDifferential.isPartial(options, adapters),
+            partial,
             filterListDefects: [...filterListDefects],
             markdownExamplesPerCluster: options.markdownExamplesPerCluster,
             minimize,
@@ -458,6 +465,7 @@ export class OfflineDifferential {
         return {
             reference,
             status: artifacts.report.status,
+            partial,
             totals: artifacts.report.totals,
             clusters: artifacts.report.clusters.length,
             lifecycle: artifacts.report.lifecycle.length,
@@ -763,6 +771,7 @@ export class OfflineDifferential {
      * @param input.releasedPackageVersion Exact released package version.
      * @param input.adapters Selected adapters.
      * @param input.options Run options.
+     * @param input.partial Whether the registry is checked only partially.
      *
      * @returns Shared report metadata.
      */
@@ -774,6 +783,7 @@ export class OfflineDifferential {
         releasedPackageVersion: string;
         adapters: readonly CandidateAdapterName[];
         options: OfflineRunOptions;
+        partial: boolean;
     }) {
         const {
             packageRoot,
@@ -783,6 +793,7 @@ export class OfflineDifferential {
             releasedPackageVersion,
             adapters,
             options,
+            partial,
         } = input;
         const sources = options.metadata;
         return ReportMetadata.collectNode({
@@ -803,6 +814,7 @@ export class OfflineDifferential {
                 adapters: [...adapters],
                 suites: [...new Set(documents.map((document) => document.suite))].sort(),
                 limit: options.limit ?? null,
+                partial,
                 minimize: options.minimize !== false,
                 aspect: 'canonical+released',
                 corpusRevisions: [...new Set(documents.map((document) => document.revision))].sort(),

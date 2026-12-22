@@ -254,9 +254,10 @@ describe('known-difference lifecycle', () => {
 
     it('checks only unexplained clusters and exceeded counts in a partial run', () => {
         const registry = makeRegistry([makeEntry({ count: { [REVISION]: 2 } })]);
-        const evaluate = (observations: ReturnType<typeof makeObservation>[]) => (
-            KnownDifferenceLifecycle.evaluate(registry, observations, { partial: true })
-        );
+        const evaluate = (
+            observations: ReturnType<typeof makeObservation>[],
+            unregisteredRevisions?: string[],
+        ) => KnownDifferenceLifecycle.evaluate(registry, observations, { partial: true, unregisteredRevisions });
 
         expect(evaluate([]).status).toBe(OperationStatus.Passed);
         expect(evaluate([makeObservation({ count: 1 })]).status).toBe(OperationStatus.Passed);
@@ -264,6 +265,14 @@ describe('known-difference lifecycle', () => {
         expect(evaluate([makeObservation({ signature: 'other' })]).issues).toMatchObject([
             { kind: RegistryIssueKind.Unexplained },
         ]);
+
+        const other = makeObservation({ corpusRevision: OTHER_REVISION });
+        expect(evaluate([other]).issues).toMatchObject([
+            { kind: RegistryIssueKind.Drift, observed: { [OTHER_REVISION]: 1 } },
+        ]);
+        expect(evaluate([other], [OTHER_REVISION]).status).toBe(OperationStatus.Passed);
+        const excess = makeObservation({ observationId: 'observation-2', count: 3 });
+        expect(evaluate([other, excess], [OTHER_REVISION]).status).toBe(OperationStatus.Failed);
     });
 
     it('groups several narrow matches of one cause in one entry', () => {

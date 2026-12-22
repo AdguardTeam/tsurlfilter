@@ -255,6 +255,13 @@ if (mode === 'evaluate') {
             })}\n`);
             continue;
         }
+        if (typeof request?.id === 'number' && typeof request?.source === 'string') {
+            process.stdout.write(`${JSON.stringify({
+                id: request.id,
+                keptRanges: parserModule.utils.preparser.splitter(request.source, [...UBO_ENVIRONMENT]),
+            })}\n`);
+            continue;
+        }
         if (typeof request?.id !== 'number' || typeof request?.text !== 'string') {
             process.stdout.write(`${JSON.stringify({
                 id: request?.id ?? null,

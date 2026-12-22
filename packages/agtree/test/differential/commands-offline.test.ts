@@ -28,6 +28,11 @@ import {
 import { OperationStatus } from '../../scripts/shared/status';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+
+/**
+ * Entry point for the report metadata. The commands compare the sources, so the tests need no build.
+ */
+const STUB_DIST = fileURLToPath(new URL('./fixtures/stub-dist.js', import.meta.url));
 const REFERENCE = OfflineReferenceName.V5;
 const INPUT = '! aglint disable seeded-rule-0123abcd';
 const FIXTURE_TEXT = `${INPUT}\n${INPUT}\n||example.com^\n`;
@@ -143,6 +148,7 @@ const registry = (...entries: KnownDifferenceEntry[]): KnownDifferenceRegistryDa
 
 const run = (options: Partial<OfflineRunOptions> = {}) => OfflineDifferential.run({
     packageRoot: PACKAGE_ROOT,
+    distPath: STUB_DIST,
     documents,
     references: [REFERENCE],
     adapters: [CandidateAdapterName.Ast],
@@ -291,7 +297,7 @@ describe('offline differential command', () => {
     });
 
     it('returns infrastructure failure before reading a missing build', () => {
-        const result = run({ distPath: path.join(PACKAGE_ROOT, 'dist', 'missing.js') });
+        const result = run({ distPath: path.join(PACKAGE_ROOT, 'missing', 'index.js') });
 
         expect(result.status).toBe(OperationStatus.InfraUnavailable);
         expect(result.reports).toEqual([]);
@@ -310,6 +316,7 @@ describe('offline differential command exit codes', () => {
         let output = '';
         const code = OfflineCli.main(argv, {
             packageRoot: PACKAGE_ROOT,
+            distPath: STUB_DIST,
             documents,
             references: [REFERENCE],
             adapters: [CandidateAdapterName.Ast],
@@ -342,7 +349,7 @@ describe('offline differential command exit codes', () => {
 
     it('uses two for unavailable infrastructure', () => {
         const { code, output } = main([], {
-            distPath: path.join(PACKAGE_ROOT, 'dist', 'missing.js'),
+            distPath: path.join(PACKAGE_ROOT, 'missing', 'index.js'),
         });
 
         expect(code).toBe(2);

@@ -143,7 +143,7 @@ export interface OfflineDocument {
     readonly file: string;
 
     /**
-     * Corpus revision key used in registry counts.
+     * Corpus revision key used in registry counts. It names the complete document, also after a line limit.
      */
     readonly revision: string;
 
@@ -191,6 +191,11 @@ export interface OfflineCorpusOptions {
      * Selected offline suites.
      */
     readonly suites: readonly OfflineSuite[];
+
+    /**
+     * File names of the committed fixtures to read. Defaults to all of them.
+     */
+    readonly fixtures?: readonly string[];
 
     /**
      * Optional total line limit across all selected documents.
@@ -278,7 +283,8 @@ export class OfflineCorpus {
      */
     public static load(options: OfflineCorpusOptions): OfflineDocument[] {
         const packageRoot = options.packageRoot ?? PACKAGE_ROOT;
-        const fixtures = OFFLINE_CORPUS_FIXTURES.map((descriptor) => {
+        const descriptors = OFFLINE_CORPUS_FIXTURES.filter(({ name }) => options.fixtures?.includes(name) ?? true);
+        const fixtures = descriptors.map((descriptor) => {
             const fixturePath = path.join(packageRoot, FIXTURE_DIRECTORY, descriptor.name);
             if (!existsSync(fixturePath)) {
                 throw new OfflineCorpusError(
@@ -396,6 +402,31 @@ export class OfflineCorpus {
     }
 
     /**
+     * Keeps the first lines of a document.
+     *
+     * The digest belongs to the remaining text, and the revision key still names the complete document. A cut
+     * document can therefore be checked against the registered counts of the complete one.
+     *
+     * @param document Complete document.
+     * @param count Maximum number of lines to keep.
+     *
+     * @returns The same document when it fits, otherwise its cut copy.
+     */
+    public static cut(document: OfflineDocument, count: number): OfflineDocument {
+        if (document.lines.length <= count) {
+            return document;
+        }
+        const lines = document.lines.slice(0, count);
+        const text = `${lines.join('\n')}\n`;
+        return {
+            ...document,
+            text,
+            lines,
+            contentSha256: CorpusRevision.sha256(text),
+        };
+    }
+
+    /**
      * Appends one deterministic adapter document when its suite is selected.
      *
      * @param state Remaining-line and index state.
@@ -452,7 +483,7 @@ export class OfflineCorpus {
     }
 
     /**
-     * Appends one truncated document while maintaining the total line budget.
+     * Appends one document, cut to the remaining lines, while maintaining the total line budget.
      *
      * @param state Remaining-line and index state.
      * @param documents Destination documents.
@@ -474,28 +505,26 @@ export class OfflineCorpus {
         if (state.remaining <= 0) {
             return state;
         }
-        const split = LineSplitter.split(input.text);
-        const take = Math.min(state.remaining, split.length);
-        if (take === 0) {
+        const lines = LineSplitter.split(input.text);
+        if (lines.length === 0) {
             return state;
         }
-        const lines = take === split.length ? split : split.slice(0, take);
-        const text = take === split.length ? input.text : `${lines.join('\n')}\n`;
-        const contentSha256 = CorpusRevision.sha256(text);
-        documents.push({
+        const contentSha256 = CorpusRevision.sha256(input.text);
+        const document = OfflineCorpus.cut({
             suite: input.suite,
             name: input.name,
             file: input.name,
             fixture: input.fixture,
-            text,
+            text: input.text,
             lines,
             contentSha256,
             revision: CorpusRevision.key(input.suite, contentSha256, input.pin),
             provenance: { ...input.provenance, index: state.index },
-        });
+        }, state.remaining);
+        documents.push(document);
         return {
             index: state.index + 1,
-            remaining: state.remaining - take,
+            remaining: state.remaining - document.lines.length,
         };
     }
 

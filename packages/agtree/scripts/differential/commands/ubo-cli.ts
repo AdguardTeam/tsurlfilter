@@ -41,7 +41,7 @@ export class UboDifferentialCli {
         try {
             const parsed = DifferentialCommandOptions.ubo(argv);
             const result = await UboDifferential.run({
-                commandLine: [path.basename(process.execPath), ...argv],
+                commandLine: ['pnpm', 'test:differential:ubo', ...argv],
                 ...parsed,
                 ...dependencies,
             });
@@ -53,6 +53,10 @@ export class UboDifferentialCli {
                     reference: report.reference,
                     side: report.side,
                     status: report.status,
+                    partial: report.partial,
+                    ...(report.unregisteredRevisions.length > 0
+                        ? { unregisteredRevisions: report.unregisteredRevisions }
+                        : {}),
                     totals: report.totals,
                     clusters: report.clusters,
                     lifecycle: report.lifecycle,

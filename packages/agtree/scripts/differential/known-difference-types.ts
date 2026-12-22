@@ -314,4 +314,10 @@ export interface RegistryLifecycleOptions {
      * counts above the registry.
      */
     partial?: boolean;
+
+    /**
+     * Corpus revisions that the registry cannot cover, for example a candidate uBO revision. A partial run does
+     * not check the counts of these revisions. An unexplained difference in them still fails.
+     */
+    unregisteredRevisions?: readonly string[];
 }

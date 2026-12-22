@@ -48,6 +48,7 @@ export class OfflineCli {
                 reports: result.reports.map((report) => ({
                     reference: report.reference,
                     status: report.status,
+                    partial: report.partial,
                     totals: report.totals,
                     clusters: report.clusters,
                     lifecycle: report.lifecycle,
