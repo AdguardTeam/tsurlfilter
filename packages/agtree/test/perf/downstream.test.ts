@@ -10,6 +10,7 @@ import {
     DownstreamBenchmark,
     type DownstreamMemoryProcessResult,
     DownstreamStage,
+    REPLAY_REQUEST_COUNT,
 } from '../../scripts/perf/downstream';
 import { ExternalObservationKind, ExternalPerformanceReport } from '../../scripts/perf/external-report';
 import { PerformanceCellStatus } from '../../scripts/perf/report';
@@ -80,6 +81,30 @@ describe('downstream stage measurement', () => {
         expect(new Set(keys).size).toBe(keys.length);
         expect(cells.filter((cell) => cell.workload.includes('ast-build'))).toHaveLength(2);
         expect(cells.filter((cell) => cell.workload.includes('structural-parse'))).toHaveLength(2);
+    });
+
+    it('replays a fixed request count against the complete list', () => {
+        let clock = 0n;
+        const adapter = makeAdapter('head');
+        const prepare = vi.spyOn(adapter, 'prepare');
+        const result = DownstreamBenchmark.measure({
+            lines,
+            rounds: 1,
+            implementations: [{ name: 'head', adapter }],
+            now: () => {
+                clock += 1_000n;
+                return clock;
+            },
+            warmupPasses: 1,
+            warmupNs: 0,
+        });
+
+        const replay = result.timings.find((cell) => cell.workload === DownstreamStage.Replay)!;
+        expect(replay).toMatchObject({ linesTotal: REPLAY_REQUEST_COUNT, linesUsed: REPLAY_REQUEST_COUNT });
+        expect(replay.note).toContain('per request');
+        const calls = prepare.mock.calls.filter(([stage]) => stage === DownstreamStage.Replay);
+        expect(calls.every(([, input]) => input === lines)).toBe(true);
+        expect(Math.max(...calls.map(([, , , to]) => to))).toBe(REPLAY_REQUEST_COUNT);
     });
 
     it('keeps unavailable APIs explicit and never creates a cross-stage ratio', () => {

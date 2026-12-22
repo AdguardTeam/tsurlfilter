@@ -10,7 +10,9 @@ import { Command, Option } from 'commander';
 import { CliOptions } from '../shared/cli-options';
 import { ReportMetadata } from '../shared/report-metadata';
 
-import { PerformanceArtifacts, PerformanceUnavailableError } from './artifacts';
+import { PerformanceArtifacts } from './artifacts';
+import { ClaimLimits } from './claim-limits';
+import { PerformanceCommandFailure } from './command-failure';
 import { BenchmarkFamily, BenchmarkList, PerformanceDatasets } from './datasets';
 import {
     DownstreamBenchmark,
@@ -30,6 +32,7 @@ import {
     MINIMUM_WARMUP_PASSES,
     NODE_CHUNK_TARGET_NS,
 } from './measurement';
+import { ImplementationRole } from './method';
 import {
     InputPreparation,
     PerformanceCellStatus,
@@ -41,8 +44,6 @@ import { RuntimeKind } from './statistics';
 import { PerformanceCommandStatus } from './status';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const DEFAULT_PROCESSES = 5;
-const RELEASE_PROCESSES = 9;
 
 /**
  * Parsed perf:downstream options.
@@ -110,32 +111,8 @@ export class DownstreamCli {
         const options = command.opts<Omit<DownstreamCommandOptions, 'processes'> & { processes?: number }>();
         return {
             ...options,
-            processes: options.processes ?? (options.release ? RELEASE_PROCESSES : DEFAULT_PROCESSES),
+            processes: options.processes ?? ClaimLimits.defaultProcesses(options.release),
         };
-    }
-
-    /**
-     * Reports every method limit that prevents performance claims.
-     *
-     * @param options Parsed command options.
-     *
-     * @returns Human-readable report warnings.
-     */
-    public static measurementWarnings(options: DownstreamCommandOptions): string[] {
-        const warnings: string[] = [];
-        if (options.processes < DEFAULT_PROCESSES) {
-            warnings.push(`Claims require at least ${DEFAULT_PROCESSES} processes; got ${options.processes}`);
-        }
-        if (options.release && options.processes < RELEASE_PROCESSES) {
-            warnings.push(`Release claims require at least ${RELEASE_PROCESSES} processes; got ${options.processes}`);
-        }
-        if (options.rounds < DEFAULT_ROUNDS) {
-            warnings.push(`Claims require at least ${DEFAULT_ROUNDS} rounds; got ${options.rounds}`);
-        }
-        if (options.maxLines !== undefined) {
-            warnings.push(`Input limited by --max-lines=${options.maxLines}; results are smoke data only`);
-        }
-        return warnings;
     }
 
     /**
@@ -213,8 +190,6 @@ export class DownstreamCli {
                 baseParserEntryPath: baseGraph.entries['@adguard/agtree/parser'],
                 baseGeneratorEntryPath: baseGraph.entries['@adguard/agtree/generator'],
                 baseUtilsEntryPath: baseGraph.entries['@adguard/agtree/utils'],
-                headGraphSha256: headGraph.graphSha256,
-                baseGraphSha256: baseGraph.graphSha256,
             };
             const transport = new NodeDownstreamProcessTransport(configuration);
             const before = loadavg();
@@ -226,7 +201,7 @@ export class DownstreamCli {
             const memoryOutputs: DownstreamMemoryWorkerOutput[] = [];
             const unavailableMemory = new Map<string, string>();
             for (let processIndex = 0; processIndex < options.processes; processIndex += 1) {
-                for (const role of ['base', 'head'] as const) {
+                for (const role of [ImplementationRole.Base, ImplementationRole.Head]) {
                     const output = await transport.runMemory(processIndex, role);
                     memoryOutputs.push(output);
                     if (output.result) {
@@ -290,7 +265,7 @@ export class DownstreamCli {
             const availabilityWarnings = DownstreamCli.availabilityWarnings(timingResults, memoryOutputs);
             metadata.warnings.push(
                 ...headGraph.warnings,
-                ...DownstreamCli.measurementWarnings(options),
+                ...ClaimLimits.warnings(options),
                 ...availabilityWarnings,
             );
             if (options.allowUnavailable && availabilityWarnings.length > 0) {
@@ -306,14 +281,7 @@ export class DownstreamCli {
             process.stderr.write(`${JSON.stringify({ status, warnings: metadata.warnings, ...output })}\n`);
             return status === PerformanceCommandStatus.Ok ? 0 : 2;
         } catch (error) {
-            const status = error instanceof PerformanceUnavailableError
-                ? PerformanceCommandStatus.Unavailable
-                : PerformanceCommandStatus.Failed;
-            process.stderr.write(`${JSON.stringify({
-                status,
-                error: error instanceof Error ? error.message : String(error),
-            })}\n`);
-            return status === PerformanceCommandStatus.Unavailable ? 2 : 1;
+            return PerformanceCommandFailure.report(error);
         }
     }
 
@@ -332,7 +300,10 @@ export class DownstreamCli {
         baseGraph: DownstreamArtifactGraph,
     ): Record<string, string> {
         const references: Record<string, string> = {};
-        for (const [role, expected] of [['head', headGraph], ['base', baseGraph]] as const) {
+        for (const [role, expected] of [
+            [ImplementationRole.Head, headGraph],
+            [ImplementationRole.Base, baseGraph],
+        ] as const) {
             const evidence = results.flatMap((result) => result.graphs ?? []).filter((graph) => graph.role === role);
             for (const graph of evidence) {
                 if (graph.graphSha256 !== expected.graphSha256) {

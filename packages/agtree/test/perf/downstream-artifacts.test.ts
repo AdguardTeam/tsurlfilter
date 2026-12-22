@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
     mkdirSync,
     mkdtempSync,
@@ -59,13 +60,28 @@ describe('downstream artifact layout', () => {
         expect(first.graphSha256).toBe(second.graphSha256);
     });
 
-    it('includes every engine child chunk in the graph hash', () => {
+    it('includes every engine and AGTree chunk in the graph hash', () => {
         const packageRoot = makeLayout();
         const resolved = DownstreamArtifacts.resolveHead(packageRoot, 'dist');
-        const child = path.join(path.dirname(resolved.engineEntryPath), 'child-chunk.js');
-        writeFileSync(child, 'export const child = true;\n');
+        const hashes = new Set([resolved.graphSha256]);
+        for (const directory of [path.dirname(resolved.engineEntryPath), path.join(packageRoot, 'dist')]) {
+            writeFileSync(path.join(directory, 'child-chunk.js'), 'export const child = true;\n');
+            hashes.add(DownstreamArtifacts.resolveHead(packageRoot, 'dist').graphSha256);
+        }
 
-        expect(DownstreamArtifacts.resolveHead(packageRoot, 'dist').graphSha256).not.toBe(resolved.graphSha256);
+        expect(hashes.size).toBe(3);
+    });
+
+    it('warns about uncommitted changes in workspace TSUrlFilter', () => {
+        const packageRoot = makeLayout();
+        const repository = path.resolve(packageRoot, '..', '..');
+        execFileSync('git', ['init', '--quiet'], { cwd: repository });
+
+        expect(DownstreamArtifacts.resolveHead(packageRoot, 'dist').warnings.join('\n'))
+            .toMatch(/uncommitted changes/);
+
+        writeFileSync(path.join(repository, '.gitignore'), 'dist/\n');
+        expect(DownstreamArtifacts.resolveHead(packageRoot, 'dist').warnings).toEqual([]);
     });
 
     it('warns when workspace TSUrlFilter source is newer than its build', () => {

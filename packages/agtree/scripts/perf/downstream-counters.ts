@@ -34,6 +34,11 @@ export class DownstreamCounters {
     private compositeDepth = 0;
 
     /**
+     * Depth of nested AST calls. A legacy rule parser calls other parsers, and only the outermost call counts.
+     */
+    private astDepth = 0;
+
+    /**
      * Number of parser methods replaced by this instrumentation.
      */
     private matchedTargets = 0;
@@ -208,15 +213,21 @@ export class DownstreamCounters {
             } else if (counters.compositeDepth === 0) {
                 if (kind === CounterKind.Structural) {
                     counters.structuralParses += 1;
-                } else {
+                } else if (counters.astDepth === 0) {
                     counters.astBuilds += 1;
                 }
+            }
+            if (kind === CounterKind.Ast) {
+                counters.astDepth += 1;
             }
             try {
                 return method.apply(this, args);
             } finally {
                 if (composite) {
                     counters.compositeDepth -= 1;
+                }
+                if (kind === CounterKind.Ast) {
+                    counters.astDepth -= 1;
                 }
             }
         };

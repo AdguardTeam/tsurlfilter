@@ -310,7 +310,7 @@ describe('performance revision baseline builder', () => {
         )).rejects.toThrow(/--cleanup/);
     });
 
-    it('recovers an interrupted worktree, lock, and staging directory', async () => {
+    it('recovers interrupted files of every revision and keeps verified builds', async () => {
         const packageRoot = makePackageRoot();
         const git = makeGit();
         const worktreePath = path.join(packageRoot, '.perf', 'worktrees', COMMIT);
@@ -320,12 +320,16 @@ describe('performance revision baseline builder', () => {
         mkdirSync(builds, { recursive: true });
         writeFileSync(path.join(worktrees, `${COMMIT}.lock`), 'interrupted');
         mkdirSync(path.join(builds, `.build-${COMMIT}-interrupted`));
+        const otherCommit = 'c'.repeat(40);
+        writeFileSync(path.join(worktrees, `${otherCommit}.lock`), 'interrupted');
+        mkdirSync(path.join(builds, `.build-${otherCommit}-interrupted`));
+        mkdirSync(path.join(builds, otherCommit));
 
-        await BaselineBuilder.cleanup({ packageRoot, revision: 'HEAD' }, { git });
+        await BaselineBuilder.cleanup(packageRoot, { git });
 
         expect(git.removeWorktree).toHaveBeenCalledWith(packageRoot, worktreePath);
         expect(readdirSync(worktrees)).toEqual([]);
-        expect(readdirSync(builds)).toEqual([]);
+        expect(readdirSync(builds)).toEqual([otherCommit]);
     });
 
     it('restores generated wiki files and proves their bytes are stable', async () => {
@@ -406,7 +410,7 @@ describe('performance revision baseline builder', () => {
         const packageRoot = makePackageRoot();
         const git = makeGit();
 
-        await BaselineBuilder.cleanup({ packageRoot, revision: 'HEAD' }, { git });
+        await BaselineBuilder.cleanup(packageRoot, { git });
         await BaselineBuilder.build({ packageRoot, revision: 'HEAD' }, { git, builder: makeBuilder() });
 
         expect(git.pruneWorktrees).toHaveBeenCalledTimes(2);

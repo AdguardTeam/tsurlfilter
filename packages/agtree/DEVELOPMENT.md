@@ -484,7 +484,7 @@ pnpm perf:baseline:input .perf/results/<report>.json --command ab
 pnpm perf:baseline 5.0.1 --label v5.0.1 --input .perf/inputs/ab-<commit>.json
 ```
 
-The baseline hashes the installed npm package, and its `commit` is the commit
+The baseline hashes the JavaScript files of the installed release, and its `commit` is the commit
 of the release tag. The tag must exist in the local clone. Only `ab` and
 `consumer` reports can measure a release. The other commands need the parser
 API of version 6, so their cells stay `unavailable`.
@@ -540,8 +540,8 @@ Stop active builds, report producers, and baseline writers. Then run:
 pnpm perf:baseline HEAD --cleanup
 ```
 
-Cleanup removes generated worktrees, locks, and staging files from the build,
-input, and writer directories. It preserves verified builds, normalized
+Cleanup removes the generated worktrees, locks, and staging files of every
+revision from the build, input, and writer directories. It preserves verified builds, normalized
 inputs, and completed baselines. Lock errors name the stale path and this
 remedy.
 
@@ -550,7 +550,8 @@ remedy.
 Build `dist/` before either command. These commands are explicit developer
 tools. They do not run during `pnpm test` or CI.
 
-Reports use the shared performance schema and metadata. Timed cells use
+Reports use the schema `agtree-external-performance/1` and the shared
+metadata. `pnpm perf:compare` refuses them, because their cells differ. Timed cells use
 0.4 ms chunk minima, at least eight warm-up passes, 300 ms warm-up, and 25
 rounds by default. Absolute values include process ranges. Unavailable cells
 use `null` metrics and an explicit status. They never use a blank or a
@@ -567,12 +568,17 @@ against workspace TSUrlFilter with current AGTree `dist/`. Build workspace
 TSUrlFilter before the run. Node `module.registerHooks` redirects
 `@adguard/agtree`, `./parser`, `./generator`, and `./utils` independently in
 each engine graph. Redirect evidence requires actual engine importers. Facade
-imports are not evidence. The parser entry is optional when unused. A sorted
-content manifest hashes every built engine JavaScript file and the AGTree
-entries. No engine source is changed.
+imports are not evidence. A parser redirect is not required when the engine
+does not import the parser entry. Each measuring process hashes every built
+JavaScript file of the engine and of AGTree after it loads them, so a rebuild
+during the run is detected. Uncommitted changes in workspace TSUrlFilter add a
+warning. No engine source is changed.
 
 The report includes `FilterList`, engine creation from text and converted
 lists, forced materialization, request replay, parser counts, and memory.
+Request replay sends 100 different requests to one engine of the complete list
+and reports the time per request. The engine's result cache is cleared before
+every pass. All other stages report the time per line.
 Preparation stays outside timed regions. Chunk sizing uses run-only warm-up
 durations. Parser counters are disabled outside the count phase.
 Each memory sample uses a fresh process with `--expose-gc`. Cumulative
@@ -735,7 +741,7 @@ The registry has exact counts for the pinned lock and the `small` suite.
 their uAssets lists. Such a run is partial (see
 [Register differences](#register-differences)), and the summary names the
 lists in `unregisteredRevisions`. Unexplained differences still fail. The
-complete `full` suite has some that are not reviewed yet.
+complete `full` suite has some that are not reviewed yet, so it fails.
 
 `--latest` resolves candidate HEAD revisions, acquires the candidate files
 into a separate cache directory, and runs the candidate in the same sandbox.
@@ -858,9 +864,9 @@ The comparison covers AdGuard syntax and the syntax that all products share. A
 rule that AGTree classifies as uBO or ABP syntax only is out of scope: it does
 not reach the adapter and needs no registry entry. The JSON summary and the
 report list the number of these lines for each syntax in `excludedLines`. A run
-without any rule in scope fails. AGTree classifies by the form of the rule, so
-a network rule or an element hiding rule stays in scope, whichever modifiers or
-pseudo-classes it has.
+without any rule in scope fails. Network rules stay in
+scope whichever modifiers they have. Cosmetic rules with uBO-only
+pseudo-classes, such as `:matches-path()`, are left out.
 
 Both sides get the same text: `CoreLibsScope.rule` trims every line once, before
 the adapter and AGTree read it. The order of domains has no meaning, so

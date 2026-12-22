@@ -3,9 +3,11 @@ import { pathToFileURL } from 'node:url';
 
 import type { DownstreamAdapter, DownstreamCounterResult, DownstreamGraphEvidence } from './downstream';
 import { DownstreamStage } from './downstream';
+import { DownstreamArtifacts } from './downstream-artifacts';
 import { DownstreamCounters } from './downstream-counters';
 import { AgTreeResolutionHooks } from './downstream-hook';
 import type { DownstreamMemoryAdapter } from './downstream-memory';
+import { ImplementationRole } from './method';
 
 /**
  * Built TSUrlFilter converted list interface used by the benchmark.
@@ -60,6 +62,11 @@ interface BuiltEngine {
      * Rule storage retained by the engine.
      */
     ruleStorage: BuiltRuleStorage;
+
+    /**
+     * Results of recent requests. The property is private in the engine source.
+     */
+    resultCache: { clear: () => void };
 
     /**
      * Returns the engine rule count.
@@ -226,19 +233,9 @@ export interface DownstreamEngineLoadOptions {
     baseUtilsEntryPath: string;
 
     /**
-     * Multi-entry head graph hash.
-     */
-    headGraphSha256: string;
-
-    /**
-     * Multi-entry base graph hash.
-     */
-    baseGraphSha256: string;
-
-    /**
      * Base or head implementation role.
      */
-    role: 'base' | 'head';
+    role: ImplementationRole;
 
     /**
      * Independent process index.
@@ -250,6 +247,16 @@ export interface DownstreamEngineLoadOptions {
  * Built TSUrlFilter adapter with redirected AGTree modules.
  */
 export class BuiltDownstreamAdapter implements DownstreamAdapter, DownstreamMemoryAdapter {
+    /**
+     * Lines of the prepared replay engine.
+     */
+    private replayLines?: readonly string[];
+
+    /**
+     * Engine reused by every replay range.
+     */
+    private replayEngine?: BuiltEngine;
+
     /**
      * Creates an adapter over one built engine module graph.
      *
@@ -271,7 +278,7 @@ export class BuiltDownstreamAdapter implements DownstreamAdapter, DownstreamMemo
      * @returns Built downstream adapter.
      */
     public static async load(options: DownstreamEngineLoadOptions): Promise<BuiltDownstreamAdapter> {
-        const head = options.role === 'head';
+        const head = options.role === ImplementationRole.Head;
         const rootPath = head ? options.headRootEntryPath : options.baseRootEntryPath;
         const parserPath = head ? options.headParserEntryPath : options.baseParserEntryPath;
         const [root, parser] = await Promise.all([
@@ -285,16 +292,17 @@ export class BuiltDownstreamAdapter implements DownstreamAdapter, DownstreamMemo
         const variant = `${options.role}-${options.processIndex}`;
         const engineFacadePath = head ? options.headEngineFacadePath : options.baseEngineFacadePath;
         const engineEntryPath = head ? options.headEngineEntryPath : options.baseEngineEntryPath;
+        const entries = {
+            '@adguard/agtree': rootPath,
+            '@adguard/agtree/parser': parserPath,
+            '@adguard/agtree/generator': head ? options.headGeneratorEntryPath : options.baseGeneratorEntryPath,
+            '@adguard/agtree/utils': head ? options.headUtilsEntryPath : options.baseUtilsEntryPath,
+        };
         const unregister = AgTreeResolutionHooks.register({
             variant,
             engineRootPath: path.dirname(engineEntryPath),
             facadePath: engineFacadePath,
-            entries: {
-                '@adguard/agtree': rootPath,
-                '@adguard/agtree/parser': parserPath,
-                '@adguard/agtree/generator': head ? options.headGeneratorEntryPath : options.baseGeneratorEntryPath,
-                '@adguard/agtree/utils': head ? options.headUtilsEntryPath : options.baseUtilsEntryPath,
-            },
+            entries,
         });
         try {
             const engineUrl = `${pathToFileURL(engineFacadePath).href}?variant=${variant}`;
@@ -302,7 +310,8 @@ export class BuiltDownstreamAdapter implements DownstreamAdapter, DownstreamMemo
             const evidence = AgTreeResolutionHooks.assertComplete(variant);
             return new BuiltDownstreamAdapter(module, counters, {
                 role: options.role,
-                graphSha256: head ? options.headGraphSha256 : options.baseGraphSha256,
+                // The files are hashed after the import, so a rebuild since the validation is detected.
+                graphSha256: DownstreamArtifacts.graphSha256(engineEntryPath, entries),
                 redirects: evidence.hits,
                 importers: evidence.importers,
             });
@@ -316,8 +325,8 @@ export class BuiltDownstreamAdapter implements DownstreamAdapter, DownstreamMemo
      *
      * @param stage Downstream operation.
      * @param lines Shared source lines.
-     * @param from Inclusive line index.
-     * @param to Exclusive line index.
+     * @param from Inclusive line index, or request index for replay.
+     * @param to Exclusive line index, or request index for replay.
      *
      * @returns Prepared stage input.
      */
@@ -327,6 +336,21 @@ export class BuiltDownstreamAdapter implements DownstreamAdapter, DownstreamMemo
         from: number,
         to: number,
     ): PreparedDownstreamStage {
+        if (stage === DownstreamStage.Replay) {
+            // Every request range uses the same engine of the complete list.
+            if (this.replayLines !== lines) {
+                this.replayEngine = this.createEngine(lines.join('\n'));
+                this.materialize(this.replayEngine);
+                this.replayLines = lines;
+            }
+            const requests = Array.from({ length: to - from }, (_, index) => new this.module.Request(
+                `https://example.com/resource-${from + index}.js`,
+                'https://example.org/',
+                this.module.RequestType.Script,
+            ));
+            return { stage, engine: this.replayEngine, requests };
+        }
+        this.drop();
         const text = lines.slice(from, to).join('\n');
         if (stage === DownstreamStage.FilterList || stage === DownstreamStage.EngineFromText) {
             return { stage, text };
@@ -334,17 +358,7 @@ export class BuiltDownstreamAdapter implements DownstreamAdapter, DownstreamMemo
         if (stage === DownstreamStage.EngineFromList) {
             return { stage, list: this.createList(text) };
         }
-        const engine = this.createEngine(text);
-        if (stage === DownstreamStage.Materialization) {
-            return { stage, engine };
-        }
-        this.materialize(engine);
-        const requests = lines.slice(from, to).map((_, index) => new this.module.Request(
-            `https://example.com/resource-${from + index}.js`,
-            'https://example.org/',
-            this.module.RequestType.Script,
-        ));
-        return { stage, engine, requests };
+        return { stage, engine: this.createEngine(text) };
     }
 
     /**
@@ -369,9 +383,12 @@ export class BuiltDownstreamAdapter implements DownstreamAdapter, DownstreamMemo
         if (input.stage === DownstreamStage.Materialization) {
             return this.materialize(input.engine);
         }
+        const { engine, requests } = input as { engine: BuiltEngine; requests: unknown[] };
+        // Without this, a repeated pass would measure the cache instead of the matching.
+        engine.resultCache.clear();
         let sink = 0;
-        for (const request of input.requests as unknown[]) {
-            sink += input.engine?.matchRequest(request) ? 1 : 0;
+        for (const request of requests) {
+            sink += engine.matchRequest(request) ? 1 : 0;
         }
         return sink + 1;
     }
@@ -412,12 +429,10 @@ export class BuiltDownstreamAdapter implements DownstreamAdapter, DownstreamMemo
 
     /**
      * Releases adapter-owned engine references.
-     *
-     * @returns Nothing.
      */
-    // eslint-disable-next-line class-methods-use-this
     public drop(): void {
-        return undefined;
+        this.replayLines = undefined;
+        this.replayEngine = undefined;
     }
 
     /**
@@ -428,6 +443,7 @@ export class BuiltDownstreamAdapter implements DownstreamAdapter, DownstreamMemo
      * @returns Engine-build parser counts.
      */
     public measureCounts(lines: readonly string[]): DownstreamCounterResult {
+        this.drop();
         return this.counters.runEnabled(() => {
             const list = this.createList(lines.join('\n'));
             this.counters.readAndReset();

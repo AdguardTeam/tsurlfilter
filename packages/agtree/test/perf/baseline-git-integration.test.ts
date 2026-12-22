@@ -89,7 +89,7 @@ describe('real Git revision build integration', () => {
         gitAdapter.addWorktree(packageRoot, worktreePath, commit);
         writeFileSync(path.join(packageRoot, '.perf', 'worktrees', `${commit}.lock`), 'interrupted');
         mkdirSync(path.join(packageRoot, '.perf', 'builds', `.build-${commit}-interrupted`));
-        await BaselineBuilder.cleanup({ packageRoot, revision: 'HEAD' }, { git: gitAdapter });
+        await BaselineBuilder.cleanup(packageRoot, { git: gitAdapter });
 
         expect(existsSync(worktreePath)).toBe(false);
         expect(readdirSync(path.join(packageRoot, '.perf', 'worktrees'))).toEqual([]);
@@ -130,7 +130,7 @@ describe('real Git revision build integration', () => {
         expect(git(repository, ['worktree', 'list', '--porcelain'])).not.toContain(worktreePath);
         gitAdapter.addWorktree(packageRoot, worktreePath, commit);
         rmSync(worktreePath, { recursive: true, force: true });
-        await BaselineBuilder.cleanup({ packageRoot, revision: 'HEAD' }, { git: gitAdapter });
+        await BaselineBuilder.cleanup(packageRoot, { git: gitAdapter });
         expect(git(repository, ['worktree', 'list', '--porcelain'])).not.toContain(worktreePath);
     });
 });

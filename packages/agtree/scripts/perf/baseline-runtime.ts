@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { STALE_SOURCE_WARNING } from '../shared/report-metadata';
-import { RuntimeKind } from '../shared/runtime-kind';
 
 import { PerformanceArtifacts } from './artifacts';
 import { type BaselineGitAdapter, NodeBaselineGitAdapter } from './baseline-git';
@@ -15,15 +14,14 @@ import {
     baselineInputSchema,
     PERFORMANCE_BASELINE_INPUT_SCHEMA,
 } from './baseline-result';
-
-const runtimeMetricSchema = z.object({
-    min: z.number().nonnegative(),
-    median: z.number().nonnegative(),
-    max: z.number().nonnegative(),
-    samples: z.array(z.number().nonnegative()).min(1),
-}).strict();
-
-type RuntimeMetric = z.infer<typeof runtimeMetricSchema>;
+import {
+    PERFORMANCE_RESULT_SCHEMA,
+    PerformanceCellStatus,
+    performanceResultSchema,
+    PerformanceStatistic,
+} from './report';
+import type { RuntimeMetricSummary } from './runtime-metrics';
+import { PerformanceStatistics } from './statistics';
 
 /**
  * Numeric range that must agree with its source samples.
@@ -45,82 +43,13 @@ interface RuntimeRange {
     max: number;
 }
 
-const runtimeCellSchema = z.object({
-    family: z.string().min(1),
-    list: z.string().min(1),
-    workload: z.string().min(1),
-    impl: z.string().min(1),
-    linesTotal: z.number().int().nonnegative(),
-    linesUsed: z.number().int().nonnegative(),
-    nsPerLine: z.object({
-        min: z.number().nonnegative(),
-        median: z.number().nonnegative(),
-        max: z.number().nonnegative().optional(),
-        procMin: z.array(z.number().nonnegative()).min(1),
-    }).strict(),
-    ratioTo: z.object({
-        impl: z.string().min(1),
-        median: z.number().positive(),
-        min: z.number().positive(),
-        max: z.number().positive(),
-        procRatios: z.array(z.number().positive()).min(1).optional(),
-    }).strict().optional(),
-    allocation: z.object({
-        bytesPerLine: runtimeMetricSchema,
-        retainedBytesPerLine: runtimeMetricSchema.optional(),
-    }).passthrough().optional(),
-    status: z.nativeEnum(BaselineCellStatus),
-    note: z.string().min(1),
-}).passthrough();
-
 /**
- * Shared runtime report schema accepted without importing runtime command internals.
+ * Shared performance report with at least one cell.
  */
-export const baselineRuntimeReportSchema = z.object({
-    schema: z.literal('agtree-performance/1'),
-    meta: z.object({
-        agtreeRev: z.string().min(1),
-        distSha256: z.string().regex(/^[0-9a-f]{64}$/),
-        referenceDistSha256: z.string().regex(/^[0-9a-f]{64}$/).optional(),
-        refs: z.record(z.string(), z.string()),
-        corpus: z.array(z.object({
-            name: z.string().min(1),
-            sha256: z.string().regex(/^[0-9a-f]{64}$/),
-            lines: z.number().int().nonnegative(),
-        }).strict()),
-        runtime: z.object({
-            type: z.nativeEnum(RuntimeKind),
-            version: z.string().min(1),
-            v8: z.string().optional(),
-            browser: z.string().nullable(),
-            playwrightRevision: z.string().nullable(),
-        }).strict(),
-        os: z.object({
-            platform: z.string().min(1),
-            release: z.string().min(1),
-            arch: z.string().min(1),
-        }).strict(),
-        cpu: z.object({
-            model: z.string().min(1),
-            cores: z.number().int().positive(),
-        }).strict(),
-        memGb: z.number().positive(),
-        load: z.object({
-            before: z.array(z.number().nonnegative()).length(3),
-            after: z.array(z.number().nonnegative()).length(3),
-        }).strict(),
-        method: z.object({
-            statistic: z.string().min(1),
-            processes: z.number().int().positive(),
-            rounds: z.number().int().positive(),
-            warmupMs: z.number().nonnegative(),
-            chunkTargetMs: z.number().positive().nullable(),
-        }).passthrough(),
-        recordedAt: z.string().datetime(),
-        warnings: z.array(z.string()),
-    }).passthrough(),
-    cells: z.array(runtimeCellSchema).min(1),
-}).passthrough();
+export const baselineRuntimeReportSchema = performanceResultSchema.extend({
+    schema: z.literal(PERFORMANCE_RESULT_SCHEMA),
+    cells: performanceResultSchema.shape.cells.min(1),
+});
 
 /**
  * Validated shared runtime report.
@@ -186,7 +115,7 @@ export class BaselineRuntimeResults {
             throw new Error('Runtime report requires a verified isolated revision build or an installed release');
         }
         for (const cell of report.cells) {
-            if (cell.status !== BaselineCellStatus.Unavailable
+            if (cell.status !== PerformanceCellStatus.Unavailable
                 && cell.nsPerLine.procMin.length !== report.meta.method.processes) {
                 throw new Error('Runtime cell process samples do not match the method process count');
             }
@@ -194,9 +123,9 @@ export class BaselineRuntimeResults {
                 && cell.ratioTo.procRatios.length !== cell.nsPerLine.procMin.length) {
                 throw new Error('Runtime ratio samples do not match absolute process samples');
             }
-            if (cell.status !== BaselineCellStatus.Unavailable) {
+            if (cell.status !== PerformanceCellStatus.Unavailable) {
                 // A failed row has zero placeholders. A baseline must not record them as costs.
-                if (report.meta.method.statistic !== 'gc-free-heap-delta' && cell.nsPerLine.min === 0) {
+                if (report.meta.method.statistic !== PerformanceStatistic.GcFreeHeapDelta && cell.nsPerLine.min === 0) {
                     throw new Error(
                         `Runtime cell ${cell.family} ${cell.workload} has no measured cost. Repeat the measurement`,
                     );
@@ -259,14 +188,14 @@ export class BaselineRuntimeResults {
     private static convertCell(
         cell: BaselineRuntimeReport['cells'][number],
         command: BaselineCommand,
-        statistic: string,
+        statistic: PerformanceStatistic,
     ): BaselineCell[] {
-        const unavailable = cell.status === BaselineCellStatus.Unavailable;
+        const unavailable = cell.status === PerformanceCellStatus.Unavailable;
         const category = BaselineRuntimeResults.category(command, cell.workload);
         const ratio = !unavailable && cell.ratioTo
             ? BaselineRuntimeResults.convertRatio(cell.ratioTo)
             : null;
-        const nsPerLine = unavailable || statistic === 'gc-free-heap-delta'
+        const nsPerLine = unavailable || statistic === PerformanceStatistic.GcFreeHeapDelta
             ? null
             : {
                 min: cell.nsPerLine.min,
@@ -294,7 +223,8 @@ export class BaselineRuntimeResults {
             retainedBytesPerLine,
             linesTotal: cell.linesTotal,
             linesUsed: cell.linesUsed,
-            status: cell.status,
+            // Baselines have no `unsupported` and `not-comparable` rows.
+            status: z.nativeEnum(BaselineCellStatus).parse(cell.status),
             note: BaselineRuntimeResults.sanitizeText(cell.note),
         };
         const cells = [converted];
@@ -346,7 +276,7 @@ export class BaselineRuntimeResults {
      *
      * @returns Normalized metric summary.
      */
-    private static convertMetric(metric: RuntimeMetric): BaselineCell['bytesPerLine'] {
+    private static convertMetric(metric: RuntimeMetricSummary): BaselineCell['bytesPerLine'] {
         BaselineRuntimeResults.assertRange(metric, metric.samples, 'allocation');
         return {
             min: metric.min,
@@ -365,22 +295,10 @@ export class BaselineRuntimeResults {
      */
     private static assertRange(range: RuntimeRange, samples: number[], label: string): void {
         if (range.min !== Math.min(...samples)
-            || range.median !== BaselineRuntimeResults.median(samples)
+            || range.median !== PerformanceStatistics.median(samples)
             || range.max !== Math.max(...samples)) {
             throw new Error(`Runtime ${label} range does not match its samples`);
         }
-    }
-
-    /**
-     * Computes the median used by the shared runtime statistics.
-     *
-     * @param samples Source samples.
-     *
-     * @returns Median sample.
-     */
-    private static median(samples: number[]): number {
-        const sorted = [...samples].sort((left, right) => left - right);
-        return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
     }
 
     /**

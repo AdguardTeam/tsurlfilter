@@ -33,6 +33,7 @@ import {
 } from './baseline-result';
 import { BaselineRevisions } from './baseline-revision';
 import { BaselineResultWriter, type BaselineResultWriterDependencies, type WrittenBaseline } from './baseline-writer';
+import { PerformanceCommandFailure } from './command-failure';
 import { PerformanceCommandStatus } from './status';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -99,7 +100,7 @@ export interface BaselineCliDependencies {
     /**
      * Interrupted build cleanup operation.
      */
-    cleanup?: (options: BaselineBuildOptions) => Promise<void>;
+    cleanup?: (packageRoot: string) => Promise<void>;
 
     /**
      * Writer lock and staging cleanup operation.
@@ -252,7 +253,7 @@ export class BaselineCli {
     }
 
     /**
-     * Removes resources left by an interrupted build.
+     * Removes resources left by interrupted commands of any revision.
      *
      * @param argv Arguments after perf:baseline.
      * @param dependencies Injectable cleanup operation.
@@ -267,7 +268,7 @@ export class BaselineCli {
         const cleanupWriter = dependencies.cleanupWriter ?? BaselineResultWriter.cleanup;
         const cleanupInputs = dependencies.cleanupInputs ?? BaselineInputProducer.cleanup;
         await Promise.all([
-            cleanup({ packageRoot, revision: options.revision }),
+            cleanup(packageRoot),
             cleanupWriter(packageRoot),
             cleanupInputs(packageRoot),
         ]);
@@ -305,11 +306,7 @@ export class BaselineCli {
             })}\n`);
             return 0;
         } catch (error) {
-            process.stderr.write(`${JSON.stringify({
-                status: PerformanceCommandStatus.Failed,
-                error: error instanceof Error ? error.message : String(error),
-            })}\n`);
-            return 1;
+            return PerformanceCommandFailure.report(error);
         }
     }
 
@@ -333,7 +330,7 @@ export class BaselineCli {
             '  --reuse-build      Reuse an existing verified build (default).',
             '  --no-reuse-build   Refuse to reuse an existing verified build.',
             '  --force            Replace an existing baseline file.',
-            '  --cleanup          Remove interrupted build, input, and writer files.',
+            '  --cleanup          Remove interrupted files of every revision.',
             '  --help             Print this help.',
             '',
         ].join('\n');

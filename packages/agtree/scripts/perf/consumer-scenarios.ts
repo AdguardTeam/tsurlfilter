@@ -250,12 +250,21 @@ const RAW_CONVERTER = need(
     'FilterListConversionResult',
 );
 
+/**
+ * Creates the source expression of one loaded entry.
+ *
+ * @param entry Public entry.
+ *
+ * @returns Namespace expression.
+ */
+const apiOf = (entry: ConsumerEntry): string => `api[${JSON.stringify(entry)}]`;
+
 /* Loop source over the v6 contract API. */
 
-const PULL_SETUP = 'const scanner = new api["./cursor"].FilterListScanner();';
+const PULL_SETUP = `const scanner = new ${apiOf(ConsumerEntry.Cursor)}.FilterListScanner();`;
 const VOCABULARY = `const {
         checkModifierAt, ModifierCheck, ProductCode, getValueGrammar, ValueGrammar,
-    } = api["./vocabulary"];
+    } = ${apiOf(ConsumerEntry.Vocabulary)};
     const product = ProductCode.AdgExtChrome;`;
 
 /**
@@ -328,7 +337,8 @@ const structuralAccess = (value = 'reads += 1;'): string => `sink += cursor.isEx
 
 const COSMETIC_EXCEPTION = 'sink += cursor.isException ? 2 : 1;';
 const READ_GRAMMAR = 'const grammar = getValueGrammar(id);';
-const VALUES_SETUP = 'const values = new api["./values"].ValueReader(); const { ValuePart } = api["./values"];';
+const VALUES_SETUP = `const values = new ${apiOf(ConsumerEntry.Values)}.ValueReader();
+    const { ValuePart } = ${apiOf(ConsumerEntry.Values)};`;
 const READ_ADVANCED = `if (grammar === ValueGrammar.RegexSubstitution || grammar === ValueGrammar.RemoveParam) {
         const code = grammar === ValueGrammar.RemoveParam
             ? values.readRemoveParam(cursor.source, start, end)
@@ -348,8 +358,8 @@ const READ_ADVANCED = `if (grammar === ValueGrammar.RegexSubstitution || grammar
             errors += 1;
         }
     }`;
-const LISTS_SETUP = `const lists = new api["./cursor"].ValueListReader();
-    const { DomainItemKind } = api["./cursor"];`;
+const LISTS_SETUP = `const lists = new ${apiOf(ConsumerEntry.Cursor)}.ValueListReader();
+    const { DomainItemKind } = ${apiOf(ConsumerEntry.Cursor)};`;
 const READ_DOMAINS = `if (grammar === ValueGrammar.DomainList) {
         reads += 1;
         if (lists.readDomainList(cursor.source, start, end) === null) {
@@ -366,7 +376,7 @@ const READ_DOMAINS = `if (grammar === ValueGrammar.DomainList) {
         }
     }`;
 const NO_RECORD = 'const put = () => {};';
-const SELECTORS_SETUP = 'const selectors = new api["./cursor"].SelectorReader();';
+const SELECTORS_SETUP = `const selectors = new ${apiOf(ConsumerEntry.Cursor)}.SelectorReader();`;
 const READ_SELECTOR = `const facts = selectors.read(cursor);
     const pseudos = selectors.pseudoCount;
     sink += facts + pseudos;
@@ -424,7 +434,7 @@ const COMPILE_PROGRAM: ConsumerProgram = {
 };
 
 const CONVERT_SETUP = `${PULL_SETUP}
-    const { StructuralConverter, ListConversionBuilder } = api["./converter"];
+    const { StructuralConverter, ListConversionBuilder } = ${apiOf(ConsumerEntry.Converter)};
     const converter = new StructuralConverter();
     const builder = new ListConversionBuilder();
     const convertList = (text, lineCount) => {
@@ -439,7 +449,7 @@ const PREPARE_CONVERSIONS = `${CONVERT_SETUP}
 
 /* Loop source over the callback scanner, the data readers, and the raw converter. */
 
-const CALLBACK_SETUP = `const m = api["."];
+const CALLBACK_SETUP = `const m = ${apiOf(ConsumerEntry.Root)};
     const { RuleKind } = m;
     const scanner = new m.FilterListScanner();`;
 
@@ -571,7 +581,7 @@ const conversionRows = (input: ConsumerInputName): ConsumerRow[] => {
             description: 'listConversionToText on conversions prepared outside timing',
             program: {
                 prelude: PREPARE_CONVERSIONS,
-                step: `const text = api["./converter"].listConversionToText(conversions[index], item);
+                step: `const text = ${apiOf(ConsumerEntry.Converter)}.listConversionToText(conversions[index], item);
                 reads += 1;
                 converted += conversions[index].lines.length;
                 sink += text.length + (text.charCodeAt(text.length >> 1) | 0);
@@ -606,7 +616,7 @@ const conversionRows = (input: ConsumerInputName): ConsumerRow[] => {
             requires: RAW_CONVERTER,
             description: 'RawFilterListConverter.convertToAdg, text to text',
             program: {
-                step: `const result = api["."].RawFilterListConverter.convertToAdg(item);
+                step: `const result = ${apiOf(ConsumerEntry.Root)}.RawFilterListConverter.convertToAdg(item);
                 const text = result.converted;
                 reads += 1;
                 errors += result.errors.length;

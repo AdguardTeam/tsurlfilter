@@ -7,9 +7,16 @@ import {
     type DownstreamWorkerConfiguration,
     DownstreamWorkerMode,
 } from './downstream-worker';
+import { type ImplementationRole } from './method';
 import { NodeProcessExecutor } from './node-process-transport';
 
 const WORKER_PATH = fileURLToPath(new URL('./downstream-worker.ts', import.meta.url));
+
+/**
+ * Child timeout. One timing process measures five stages of both engines over the complete list, which takes
+ * several minutes.
+ */
+const DOWNSTREAM_TIMEOUT_MS = 15 * 60_000;
 
 /**
  * Node child transport for downstream timing and fresh memory processes.
@@ -78,7 +85,7 @@ export class NodeDownstreamProcessTransport {
      */
     public async runMemory(
         processIndex: number,
-        memoryRole: 'base' | 'head',
+        memoryRole: ImplementationRole,
     ): Promise<DownstreamMemoryWorkerOutput> {
         const output = await NodeDownstreamProcessTransport.execute({
             ...this.configuration,
@@ -107,7 +114,7 @@ export class NodeDownstreamProcessTransport {
         const { stdout } = await NodeProcessExecutor.execute({
             cwd: configuration.packageRoot,
             args,
-            timeoutMs: NodeProcessExecutor.timeoutMs,
+            timeoutMs: DOWNSTREAM_TIMEOUT_MS,
             maxStdoutBytes: NodeProcessExecutor.maxStdoutBytes,
             maxStderrBytes: NodeProcessExecutor.maxStderrBytes,
         });

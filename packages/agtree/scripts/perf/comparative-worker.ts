@@ -15,6 +15,7 @@ import {
     type ComparativeProcessResult,
     type ComparativeTimingSample,
     ComparativeWorkload,
+    LEVEL_WORKLOADS,
 } from './comparative';
 import { BuiltAgTreeAdapter } from './comparative-agtree';
 import { BenchmarkFamily } from './datasets';
@@ -22,13 +23,6 @@ import { ComparisonLevel } from './external-report';
 import { MINIMUM_WARMUP_NS, MINIMUM_WARMUP_PASSES, NODE_CHUNK_TARGET_NS } from './measurement';
 import { PerformanceCellStatus } from './report';
 import { PerformanceCommandStatus } from './status';
-
-const LEVEL_WORKLOADS = [
-    [ComparisonLevel.ParserOnly, ComparativeWorkload.ParserOnly],
-    [ComparisonLevel.Extraction, ComparativeWorkload.Extraction],
-    [ComparisonLevel.Validation, ComparativeWorkload.Validation],
-    [ComparisonLevel.EndToEnd, ComparativeWorkload.EndToEnd],
-] as const;
 
 /**
  * One frozen family input shared by every implementation.

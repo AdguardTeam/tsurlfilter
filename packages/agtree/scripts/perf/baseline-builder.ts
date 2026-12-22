@@ -23,6 +23,7 @@ import {
     RevisionBuilds,
 } from './baseline-manifest';
 import { BaselineRevisions } from './baseline-revision';
+import { ConfinedFiles } from './confined-files';
 
 export { type BaselineBuildAdapter, NodeBaselineBuildAdapter } from './baseline-build';
 export { type BaselineGitAdapter, NodeBaselineGitAdapter } from './baseline-git';
@@ -140,18 +141,17 @@ export class BaselineBuilder {
         const builder = dependencies.builder ?? new NodeBaselineBuildAdapter();
         const commit = git.resolveRevision(packageRoot, options.revision);
         BaselineRevisions.validateCommit(commit);
-        const perfRoot = BaselineBuilder.ensureDirectory(packageRoot, '.perf');
-        const worktreesRoot = BaselineBuilder.ensureDirectory(perfRoot, 'worktrees');
-        const buildsRoot = BaselineBuilder.ensureDirectory(perfRoot, 'builds');
+        const worktreesRoot = await ConfinedFiles.ensureDirectory(packageRoot, '.perf', 'worktrees');
+        const buildsRoot = await ConfinedFiles.ensureDirectory(packageRoot, '.perf', 'builds');
         const worktreePath = path.join(worktreesRoot, commit);
         const buildPath = path.join(buildsRoot, commit);
         const lockPath = path.join(worktreesRoot, `${commit}.lock`);
         let lockAcquired = false;
         let stagingPath: string | undefined;
         try {
-            BaselineBuilder.acquireLock(lockPath);
+            await ConfinedFiles.acquireLock(lockPath, 'Build');
             lockAcquired = true;
-            if (BaselineBuilder.pathExists(buildPath)) {
+            if (await ConfinedFiles.pathExists(buildPath)) {
                 if (options.reuseBuild === false) {
                     throw new Error(`Revision build already exists: ${buildPath}`);
                 }
@@ -159,7 +159,7 @@ export class BaselineBuilder {
                 BaselineBuilder.assertMatchingBuild(manifest, commit);
                 return BaselineBuilder.fromManifest(options.revision, worktreePath, buildPath, manifest);
             }
-            if (BaselineBuilder.pathExists(worktreePath)) {
+            if (await ConfinedFiles.pathExists(worktreePath)) {
                 git.removeWorktree(packageRoot, worktreePath);
             } else {
                 git.pruneWorktrees(packageRoot);
@@ -178,11 +178,11 @@ export class BaselineBuilder {
             }
             const wikiPath = path.join(sourcePackageRoot, 'src', 'compatibility-tables', 'wiki');
             const sourceMtimeMs = BaselineBuilder.newestMtime(path.join(sourcePackageRoot, 'src'));
-            const wikiBefore = BaselineBuilder.treeFingerprint(wikiPath);
+            const wikiBefore = await BaselineBuilder.treeFingerprint(wikiPath);
             await builder.build(worktreePath);
-            if (BaselineBuilder.treeFingerprint(wikiPath) !== wikiBefore) {
+            if (await BaselineBuilder.treeFingerprint(wikiPath) !== wikiBefore) {
                 git.restoreGenerated(worktreePath);
-                if (BaselineBuilder.treeFingerprint(wikiPath) !== wikiBefore) {
+                if (await BaselineBuilder.treeFingerprint(wikiPath) !== wikiBefore) {
                     throw new Error('Generated compatibility wiki files did not restore to stable bytes');
                 }
             }
@@ -237,7 +237,7 @@ export class BaselineBuilder {
                 rmSync(stagingPath, { recursive: true, force: true });
             }
             try {
-                if (lockAcquired && BaselineBuilder.pathExists(worktreePath)) {
+                if (lockAcquired && await ConfinedFiles.pathExists(worktreePath)) {
                     git.removeWorktree(packageRoot, worktreePath);
                 }
             } finally {
@@ -249,35 +249,27 @@ export class BaselineBuilder {
     }
 
     /**
-     * Removes resources left by an interrupted build while keeping verified builds.
+     * Removes resources left by interrupted builds of any revision and keeps verified builds.
      *
-     * @param options Revision whose generated resources should be removed.
+     * @param packageRoot Caller AGTree package root.
      * @param dependencies Injectable Git operations.
      */
     public static async cleanup(
-        options: BaselineBuildOptions,
-        dependencies: BaselineBuilderDependencies = {},
+        packageRoot: string,
+        dependencies: Pick<BaselineBuilderDependencies, 'git'> = {},
     ): Promise<void> {
-        BaselineRevisions.validateRevision(options.revision);
-        const packageRoot = path.resolve(options.packageRoot);
+        const root = path.resolve(packageRoot);
         const git = dependencies.git ?? new NodeBaselineGitAdapter();
-        const commit = git.resolveRevision(packageRoot, options.revision);
-        BaselineRevisions.validateCommit(commit);
-        const perfRoot = BaselineBuilder.ensureDirectory(packageRoot, '.perf');
-        const worktreesRoot = BaselineBuilder.ensureDirectory(perfRoot, 'worktrees');
-        const buildsRoot = BaselineBuilder.ensureDirectory(perfRoot, 'builds');
-        const worktreePath = path.join(worktreesRoot, commit);
-        if (BaselineBuilder.pathExists(worktreePath)) {
-            git.removeWorktree(packageRoot, worktreePath);
-        } else {
-            git.pruneWorktrees(packageRoot);
-        }
-        rmSync(path.join(worktreesRoot, `${commit}.lock`), { force: true });
-        for (const entry of readdirSync(buildsRoot)) {
-            if (entry.startsWith(`.build-${commit}-`)) {
-                rmSync(path.join(buildsRoot, entry), { recursive: true, force: true });
+        const worktreesRoot = await ConfinedFiles.ensureDirectory(root, '.perf', 'worktrees');
+        const buildsRoot = await ConfinedFiles.ensureDirectory(root, '.perf', 'builds');
+        for (const entry of readdirSync(worktreesRoot)) {
+            if (/^[0-9a-f]{40}$/.test(entry)) {
+                git.removeWorktree(root, path.join(worktreesRoot, entry));
             }
         }
+        git.pruneWorktrees(root);
+        await ConfinedFiles.cleanup(worktreesRoot, (entry) => /^[0-9a-f]{40}\.lock$/.test(entry));
+        await ConfinedFiles.cleanup(buildsRoot, (entry) => entry.startsWith('.build-'));
     }
 
     /**
@@ -325,24 +317,6 @@ export class BaselineBuilder {
     }
 
     /**
-     * Acquires an inter-process build lock without replacing an active lock.
-     *
-     * @param lockPath Commit-specific lock path.
-     */
-    private static acquireLock(lockPath: string): void {
-        try {
-            writeFileSync(lockPath, `${process.pid}\n`, { flag: 'wx' });
-        } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-                throw new Error(
-                    `Build lock exists: ${lockPath}. Stop the build, then run pnpm perf:baseline HEAD --cleanup`,
-                );
-            }
-            throw error;
-        }
-    }
-
-    /**
      * Detects whether source exports the current parser pipeline API.
      *
      * @param sourcePackageRoot Isolated AGTree package root.
@@ -369,8 +343,8 @@ export class BaselineBuilder {
      *
      * @returns Stable content fingerprint.
      */
-    private static treeFingerprint(sourcePath: string): string {
-        if (!BaselineBuilder.pathExists(sourcePath)) {
+    private static async treeFingerprint(sourcePath: string): Promise<string> {
+        if (!await ConfinedFiles.pathExists(sourcePath)) {
             return 'missing';
         }
         const hash = createHash('sha256');
@@ -391,42 +365,6 @@ export class BaselineBuilder {
         };
         visit(sourcePath, '');
         return hash.digest('hex');
-    }
-
-    /**
-     * Creates a fixed internal directory and rejects symlink substitution.
-     *
-     * @param parent Verified parent directory.
-     * @param name Fixed child directory name.
-     *
-     * @returns Confined child directory.
-     */
-    private static ensureDirectory(parent: string, name: string): string {
-        const directory = path.join(parent, name);
-        if (!BaselineBuilder.pathExists(directory)) {
-            mkdirSync(directory);
-        }
-        RevisionBuilds.assertDirectory(directory);
-        return directory;
-    }
-
-    /**
-     * Tests path existence without following a symbolic link.
-     *
-     * @param target Path to inspect.
-     *
-     * @returns Whether the directory entry exists.
-     */
-    private static pathExists(target: string): boolean {
-        try {
-            lstatSync(target);
-            return true;
-        } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-                return false;
-            }
-            throw error;
-        }
     }
 
     /**

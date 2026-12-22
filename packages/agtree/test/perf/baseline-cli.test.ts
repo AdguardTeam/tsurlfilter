@@ -2,7 +2,6 @@ import {
     mkdirSync,
     mkdtempSync,
     readdirSync,
-    readFileSync,
     rmSync,
     writeFileSync,
 } from 'node:fs';
@@ -17,7 +16,6 @@ import {
     vi,
 } from 'vitest';
 
-import packageJson from '../../package.json';
 import type { BuiltRevision } from '../../scripts/perf/baseline-builder';
 import { BaselineCli } from '../../scripts/perf/baseline-cli';
 import { BaselineArtifactKind } from '../../scripts/perf/baseline-manifest';
@@ -62,8 +60,7 @@ const makeEnvironment = (load: number[]): BaselineEnvironmentMetadata => ({
 });
 
 describe('performance baseline command', () => {
-    it('is exposed as a package script and parses labels, inputs, and policies', () => {
-        expect(packageJson.scripts['perf:baseline']).toBe('tsx scripts/perf/baseline-cli.ts');
+    it('parses labels, inputs, and policies', () => {
         expect(BaselineCli.parseArgs([
             'HEAD~1',
             '--input',
@@ -207,7 +204,7 @@ describe('performance baseline command', () => {
             cleanup,
         });
 
-        expect(cleanup).toHaveBeenCalledWith({ packageRoot: '/caller/package', revision: 'HEAD' });
+        expect(cleanup).toHaveBeenCalledWith('/caller/package');
     });
 
     it('sweeps stale writer and input locks and staging during recovery', async () => {
@@ -234,13 +231,6 @@ describe('performance baseline command', () => {
 
         expect(readdirSync(baselineDirectory)).toEqual(['rewrite-start.json']);
         expect(readdirSync(inputDirectory)).toEqual([`cold-${COMMIT}.json`]);
-    });
-
-    it('ignores stale writer lock and staging names in Git', () => {
-        const ignore = readFileSync(new URL('../../.gitignore', import.meta.url), 'utf8');
-
-        expect(ignore).toContain('test/benchmarks/baselines/.*.lock');
-        expect(ignore).toContain('test/benchmarks/baselines/.baseline-*');
     });
 
     it('prints help without starting a build', async () => {

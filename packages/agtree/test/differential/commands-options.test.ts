@@ -136,12 +136,10 @@ describe('differential command option parsing', () => {
         ['--input', '/etc/passwd'],
         ['--limit=10'],
         ['--limit', '10', '--limit', '20'],
-        ['--latest', '--latest'],
         ['--limit', '100001'],
         ['--adapters', ''],
         ['--adapters', 'ast,'],
         ['--adapters', '--no-minimize'],
-        ['--minimize', '--no-minimize'],
         ['fixtures'],
     ])('rejects unsafe or ambiguous arguments: %j', (...argv) => {
         const error = failure(() => DifferentialCommandOptions.offline(argv));
@@ -152,9 +150,21 @@ describe('differential command option parsing', () => {
 
     it.each([
         ['--suite', 'fixtures'],
-        ['--suite', 'fixtures', '--no-minimize', '--minimize'],
         ['--reference', 'agtree-v5'],
     ])('rejects unsupported uBO arguments: %j', (...argv) => {
         expect(() => DifferentialCommandOptions.ubo(argv)).toThrow(DifferentialCliError);
+    });
+
+    it('rejects a repeated uBO flag', () => {
+        expect(() => DifferentialCommandOptions.ubo(['--latest', '--latest']))
+            .toThrow("option '--latest' cannot be repeated");
+    });
+
+    it.each([
+        ['--minimize', '--no-minimize'],
+        ['--no-minimize', '--minimize'],
+    ])('rejects opposite minimization flags: %j', (...argv) => {
+        expect(() => DifferentialCommandOptions.offline(argv))
+            .toThrow('Options --minimize and --no-minimize are mutually exclusive');
     });
 });

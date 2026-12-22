@@ -38,6 +38,7 @@ pnpm install
 | `agtree` | `test/parse-fixture.bench.ts` | Full filter-list parse vs `agtree-v4` over `test/fixtures/ag-base.txt` |
 | `agtree` | `test/converter-fixture.bench.ts` | Whole-list and per-rule conversion vs `agtree-v4` over `test/fixtures/ubo-filters.txt` (Node + browsers) |
 | `agtree` | `test/families.bench.ts` | Opt-in parse, location, generation, and structural matrix over frozen family datasets (Node only) |
+| `agtree` | `test/consumer.bench.ts` | Consumer scenarios of the built package (browsers only; use `pnpm perf:consumer` in Node) |
 | `css-tokenizer` | `test/tokenizer.bench.ts` | Tokenizer vs `css-tree`, `@csstools/*`, `parse-css`, `csslex` |
 | `tsurlfilter` | `test/engine/*.bench.ts` | Engine startup (network/cosmetic/engine) vs `tsurlfilter-v3`, engine init vs `tsurlfilter-v6`; request matching over the committed request corpus |
 
@@ -173,11 +174,12 @@ versions using npm-alias dev dependencies:
 - `agtree-v5` — published 5.0.1 `@adguard/agtree` release (parse and conversion benches)
 - `tsurlfilter-v3` — older `@adguard/tsurlfilter` release (legacy engine benches)
 - `tsurlfilter-v6` — last published 6.x `@adguard/tsurlfilter` release (engine-init bench)
+- `tsurlfilter-v7` — published 7.0.1 `@adguard/tsurlfilter` release (`pnpm perf:downstream` in `agtree`)
 
 Keep these aliases up to date when new major versions are released. The
-published baselines (`agtree-v4`, `agtree-v5`, `tsurlfilter-v6`) are pinned
-exactly (`4.2.1`, `5.0.1`, `6.0.3`) so comparisons stay stable across
-dependency updates.
+published baselines (`agtree-v4`, `agtree-v5`, `tsurlfilter-v6`,
+`tsurlfilter-v7`) are pinned exactly (`4.2.1`, `5.0.1`, `6.0.3`, `7.0.1`) so
+comparisons stay stable across dependency updates.
 
 ## Common Tasks
 

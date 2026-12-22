@@ -17,7 +17,6 @@ import {
     vi,
 } from 'vitest';
 
-import packageJson from '../../package.json';
 import {
     type BaselineBuildAdapter,
     BaselineBuilder,
@@ -37,6 +36,13 @@ import {
 } from '../../scripts/perf/baseline-result';
 import { type BaselineRuntimeReport, BaselineRuntimeResults } from '../../scripts/perf/baseline-runtime';
 import { BaselineResultWriter } from '../../scripts/perf/baseline-writer';
+import {
+    InputPreparation,
+    PERFORMANCE_RESULT_SCHEMA,
+    PerformanceCellStatus,
+    PerformanceStatistic,
+    ProcessModel,
+} from '../../scripts/perf/report';
 import { RuntimeKind, STALE_SOURCE_WARNING } from '../../scripts/shared/report-metadata';
 
 const COMMIT = 'a'.repeat(40);
@@ -89,7 +95,7 @@ const environment = (): BaselineEnvironmentMetadata => ({
 const makeReport = (built: Pick<BuiltRevision, 'distSha256'>): BaselineRuntimeReport => {
     const machine = environment();
     return {
-        schema: 'agtree-performance/1',
+        schema: PERFORMANCE_RESULT_SCHEMA,
         meta: {
             agtreeRev: 'HEAD',
             dirty: false,
@@ -100,7 +106,7 @@ const makeReport = (built: Pick<BuiltRevision, 'distSha256'>): BaselineRuntimeRe
             corpus: [{ name: 'ag-base', sha256: 'b'.repeat(64), lines: 100 }],
             ...machine,
             method: {
-                statistic: 'chunk-minimum',
+                statistic: PerformanceStatistic.ChunkMinimum,
                 runtime: RuntimeKind.Node,
                 processes: 2,
                 rounds: 25,
@@ -109,8 +115,8 @@ const makeReport = (built: Pick<BuiltRevision, 'distSha256'>): BaselineRuntimeRe
                 chunkTargetMs: 0.4,
                 mode: 'parse',
                 parserReuse: true,
-                inputPreparation: 'outside-timing',
-                processModel: 'sequential',
+                inputPreparation: InputPreparation.OutsideTiming,
+                processModel: ProcessModel.Sequential,
             },
             commandLine: ['node', 'perf:ab'],
             recordedAt: '2026-12-15T01:02:03.000Z',
@@ -125,7 +131,7 @@ const makeReport = (built: Pick<BuiltRevision, 'distSha256'>): BaselineRuntimeRe
                 linesTotal: 100,
                 linesUsed: 90,
                 nsPerLine: { min: 10, median: 12, procMin: [10, 14] },
-                status: BaselineCellStatus.Ok,
+                status: PerformanceCellStatus.Ok,
                 note: 'reference chunk-minimum',
             },
             {
@@ -143,7 +149,7 @@ const makeReport = (built: Pick<BuiltRevision, 'distSha256'>): BaselineRuntimeRe
                     max: 2,
                     procRatios: [2, 1.5],
                 },
-                status: BaselineCellStatus.Ok,
+                status: PerformanceCellStatus.Ok,
                 note: 'synthetic measured row',
             },
         ],
@@ -162,7 +168,7 @@ const makeConsumerReport = (built: BuiltRevision): BaselineRuntimeReport => {
             nsPerLine: {
                 min: 0, median: 0, max: 0, procMin: [0],
             },
-            status: BaselineCellStatus.Unavailable,
+            status: PerformanceCellStatus.Unavailable,
             note: 'missing public API: ./cursor FilterListScanner.open',
         },
         {
@@ -175,6 +181,8 @@ const makeConsumerReport = (built: BuiltRevision): BaselineRuntimeReport => {
                 retainedBytesPerLine: {
                     min: 0, median: 0, max: 0, samples: [0, 0],
                 },
+                acceptedPasses: 2,
+                rejectedGcPasses: 0,
             },
         },
     ];
@@ -273,8 +281,14 @@ describe('baseline runtime input production', () => {
         const coldReport = makeReport(built);
         coldReport.meta.refs = { current: 'HEAD' };
         coldReport.meta.recordedAt = '2026-12-15T01:03:03.000Z';
-        coldReport.meta.method.statistic = 'cold-fresh-process';
-        coldReport.meta.method.chunkTargetMs = null;
+        coldReport.meta.method = {
+            ...coldReport.meta.method,
+            statistic: PerformanceStatistic.ColdFreshProcess,
+            rounds: 1,
+            warmupPasses: 0,
+            warmupMs: 0,
+            chunkTargetMs: null,
+        };
         coldReport.meta.warnings = Array.from({ length: 15 }, (_, index) => `Cold warning ${index}`);
         Reflect.deleteProperty(coldReport.meta, 'referenceDistSha256');
         coldReport.cells = [{
@@ -326,8 +340,12 @@ describe('baseline runtime input production', () => {
         const packageRoot = makePackageRoot();
         const built = await makeBuilt(packageRoot);
         const report = makeReport(built);
-        report.meta.method.statistic = 'gc-free-heap-delta';
-        report.meta.method.chunkTargetMs = null;
+        report.meta.method = {
+            ...report.meta.method,
+            statistic: PerformanceStatistic.GcFreeHeapDelta,
+            warmupMs: 0,
+            chunkTargetMs: null,
+        };
         report.cells = [{
             family: 'net.plain',
             list: 'ag-base',
@@ -346,7 +364,7 @@ describe('baseline runtime input production', () => {
                 acceptedPasses: 3,
                 rejectedGcPasses: 0,
             },
-            status: BaselineCellStatus.Ok,
+            status: PerformanceCellStatus.Ok,
             note: 'allocation only',
         }];
 
@@ -384,7 +402,7 @@ describe('baseline runtime input production', () => {
         })).toThrow(/ratio|process|sample/i);
 
         const inconsistentSamples = makeReport(built);
-        inconsistentSamples.cells[0].nsPerLine.procMin = [12];
+        inconsistentSamples.cells[0].nsPerLine = { min: 12, median: 12, procMin: [12] };
         expect(() => BaselineRuntimeResults.fromReport(inconsistentSamples, {
             packageRoot,
             command: BaselineCommand.Ab,
@@ -450,6 +468,8 @@ describe('baseline runtime input production', () => {
                 retainedBytesPerLine: {
                     min: 200, median: 220, max: 240, samples: [200, 220, 240],
                 },
+                acceptedPasses: 3,
+                rejectedGcPasses: 0,
             };
 
             const input = BaselineRuntimeResults.fromReport(report, {
@@ -507,7 +527,7 @@ describe('baseline runtime input production', () => {
             nsPerLine: {
                 min: 0, median: 0, max: 0, procMin: [0, 0],
             },
-            status: BaselineCellStatus.Invalid,
+            status: PerformanceCellStatus.Invalid,
             note: 'failed in 1/2 processes: not implemented',
         };
 
@@ -583,6 +603,18 @@ describe('baseline runtime input production', () => {
         expect(input.cells[0].note).not.toMatch(/\r|\n|\|\||##/);
     });
 
+    it('rejects a measured cell without used lines', async () => {
+        const packageRoot = makePackageRoot();
+        const report = makeReport(await makeBuilt(packageRoot));
+        report.cells[0].linesUsed = 0;
+
+        expect(() => BaselineRuntimeResults.fromReport(report, {
+            packageRoot,
+            command: BaselineCommand.Ab,
+            git: makeGit(),
+        })).toThrow(/linesUsed must be positive/);
+    });
+
     it('names the stale input lock and recovery command', async () => {
         const packageRoot = makePackageRoot();
         const built = await makeBuilt(packageRoot);
@@ -605,8 +637,7 @@ describe('baseline runtime input production', () => {
         }, { git: makeGit() })).rejects.toThrow(/--cleanup/);
     });
 
-    it('exposes a producer command with command selection, force, and help', () => {
-        expect(packageJson.scripts['perf:baseline:input']).toBe('tsx scripts/perf/baseline-input-cli.ts');
+    it('parses command selection, force, and help', () => {
         expect(BaselineInputCli.parseArgs(['report.json', '--command', 'ab', '--force'])).toEqual({
             reportPath: 'report.json',
             command: BaselineCommand.Ab,
@@ -616,6 +647,8 @@ describe('baseline runtime input production', () => {
         expect(BaselineInputCli.parseArgs(['--help'])).toMatchObject({ help: true });
         expect(() => BaselineInputCli.parseArgs(['report.json', '--command', 'unknown']))
             .toThrow(/command/i);
+        expect(() => BaselineInputCli.parseArgs(['report.json', '--command', BaselineCommand.Downstream]))
+            .toThrow(/Allowed choices are/);
         expect(() => BaselineInputCli.parseArgs(['report.json'])).toThrow(/--command are required/);
         expect(() => BaselineInputCli.parseArgs(['--command', 'ab'])).toThrow(/One report path/);
     });
