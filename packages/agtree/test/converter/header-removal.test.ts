@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { RuleConverter } from '../../src/converter';
-import { HeaderRemovalRuleConverter } from '../../src/converter/cosmetic/header-removal';
 import { RuleConversionError } from '../../src/errors/rule-conversion-error';
 
 import { type ConversionErrorRow, type ConversionRow, expectConversionError } from './conversion-table';
@@ -62,7 +61,7 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
     },
 ];
 
-describe('HeaderRemovalRuleConverter', () => {
+describe('header removal rule conversion', () => {
     describe('rules with a `[$...]` modifier list (F-005)', () => {
         // A `$removeheader` network rule cannot carry cosmetic modifiers; the
         // converter must refuse instead of emitting a broader rule that loses
@@ -73,8 +72,8 @@ describe('HeaderRemovalRuleConverter', () => {
         ])('refuses to convert %s', (rule) => {
             const ast = parser.parse(rule, { parseHtmlFilteringRuleBodies: true });
 
-            expect(() => HeaderRemovalRuleConverter.convertToAdg(ast)).toThrow(RuleConversionError);
-            expect(() => HeaderRemovalRuleConverter.convertToAdg(ast)).toThrow(
+            expect(() => RuleConverter.convertToAdg(ast)).toThrow(RuleConversionError);
+            expect(() => RuleConverter.convertToAdg(ast)).toThrow(
                 /modifier list are not supported/i,
             );
         });
@@ -84,7 +83,7 @@ describe('HeaderRemovalRuleConverter', () => {
                 parseHtmlFilteringRuleBodies: true,
             });
 
-            expect(HeaderRemovalRuleConverter.convertToAdg(ast).result.map((node) => node)).toEqual([
+            expect(RuleConverter.convertToAdg(ast).result.map((node) => node)).toEqual([
                 expect.objectContaining({ type: 'NetworkRule' }),
             ]);
         });

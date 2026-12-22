@@ -686,7 +686,7 @@ describe('ScriptletRuleConverter', () => {
         // eslint-disable-next-line max-len
         const actual = 'example.com##+js(json-prune-fetch-response, a, b, propsToMatch, /foo, unknownKey, /baz)';
 
-        ScriptletRuleConverter.convertToAdg(parser.parse(actual) as ScriptletInjectionRule);
+        RuleConverter.convertToAdg(parser.parse(actual) as ScriptletInjectionRule);
 
         expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('unknownKey'));
         warnSpy.mockRestore();
