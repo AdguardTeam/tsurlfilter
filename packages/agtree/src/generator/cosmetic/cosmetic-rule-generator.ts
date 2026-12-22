@@ -15,18 +15,6 @@ import { CosmeticRuleBodyGenerator } from './cosmetic-rule-body-generator';
 import { CosmeticRulePatternGenerator } from './cosmetic-rule-pattern-generator';
 
 /**
- * Possible error messages for uBO selectors. Formatted with {@link sprintf}.
- */
-export const ERROR_MESSAGES = {
-    EMPTY_RULE_BODY: 'Empty rule body',
-    INVALID_BODY_FOR_SEPARATOR: "Body '%s' is not valid for the '%s' cosmetic rule separator",
-    MISSING_ADGUARD_MODIFIER_LIST_END: "Missing '%s' at the end of the AdGuard modifier list in pattern '%s'",
-    MISSING_ADGUARD_MODIFIER_LIST_MARKER: "Missing '%s' at the beginning of the AdGuard modifier list in pattern '%s'",
-    SYNTAXES_CANNOT_BE_MIXED: "'%s' syntax cannot be mixed with '%s' syntax",
-    SYNTAX_DISABLED: "Parsing '%s' syntax is disabled, but the rule uses it",
-};
-
-/**
  * `CosmeticRuleGenerator` is responsible for generating cosmetic rules from their AST representation.
  *
  * This class takes a parsed cosmetic rule Abstract Syntax Tree (AST) and converts it back into a raw string format.

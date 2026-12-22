@@ -35,6 +35,7 @@ import {
     domainRecordsOffset,
     initParserContext,
 } from '../parser/context';
+import type { ParserContext } from '../parser/context';
 import { CR_DOMAIN_COUNT } from '../parser/cosmetic/constants';
 import { DomainListParser } from '../parser/misc/domain-list';
 import { ModifierParser } from '../parser/misc/modifier';
@@ -302,7 +303,20 @@ const preparseListRecords = (
     value: string,
     separator: DomainListSeparator,
     allowRegex = false,
-): { data: Int32Array; count: number; recordsOffset: number } => {
+): {
+    /**
+     * The data value.
+     */
+    data: Int32Array;
+    /**
+     * The count value.
+     */
+    count: number;
+    /**
+     * The records offset value.
+     */
+    recordsOffset: number;
+} => {
     validateListSyntax(value, separator, allowRegex);
     tokenizeFully(listTokenizer, value);
 
@@ -518,7 +532,16 @@ export const parseModifier = (value: string, isLocIncluded = false): Modifier =>
  */
 export const parseHtmlFilteringBody = (
     body: Raw,
-    options?: { isLocIncluded?: boolean; parseHtmlFilteringRuleBodies?: boolean },
+    options?: {
+        /**
+         * The is loc included value.
+         */
+        isLocIncluded?: boolean;
+        /**
+         * The parse html filtering rule bodies value.
+         */
+        parseHtmlFilteringRuleBodies?: boolean;
+    },
 ): HtmlFilteringRuleBody => {
     // Wrap body value in a dummy rule so the pipeline can parse it
     // NOTE: Triple dollar signs are intentional — the first `$$` is the literal
@@ -539,4 +562,29 @@ export const parseHtmlFilteringBody = (
         // what bounds the retention to the returned AST.
         htmlBodyParser.reset();
     }
+};
+
+/**
+ * Test-only access to the shared list parser buffers.
+ *
+ * @internal
+ */
+export const listParserTestAccess = {
+    /**
+     * Returns the shared list parser context without changing its state.
+     *
+     * @returns Current list parser context.
+     */
+    getContext(): ParserContext {
+        return listCtx;
+    },
+
+    /**
+     * Returns the shared list tokenizer without changing its state.
+     *
+     * @returns Current list tokenizer.
+     */
+    getTokenizer(): Tokenizer {
+        return listTokenizer;
+    },
 };

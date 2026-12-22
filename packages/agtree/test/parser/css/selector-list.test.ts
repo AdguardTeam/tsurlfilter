@@ -69,14 +69,65 @@ function p(source: string): void {
  * @returns Object exposing each child field.
  */
 function child(i: number): {
+    /**
+     * The kind value.
+     */
     kind: ChildKind;
+    /**
+     * The src start value.
+     */
     srcStart: number;
+    /**
+     * The src end value.
+     */
     srcEnd: number;
-    f0: number; f1: number; f2: number; f3: number;
-    f4: number; f5: number; f6: number; f7: number;
+    /**
+     * The f0 value.
+     */
+    f0: number;
+    /**
+     * The f1 value.
+     */
+    f1: number;
+    /**
+     * The f2 value.
+     */
+    f2: number;
+    /**
+     * The f3 value.
+     */
+    f3: number;
+    /**
+     * The f4 value.
+     */
+    f4: number;
+    /**
+     * The f5 value.
+     */
+    f5: number;
+    /**
+     * The f6 value.
+     */
+    f6: number;
+    /**
+     * The f7 value.
+     */
+    f7: number;
+    /**
+     * The src value.
+     */
     src: string;
+    /**
+     * The value str value.
+     */
     valueStr: string;
+    /**
+     * The name str value.
+     */
     nameStr: string;
+    /**
+     * The arg str value.
+     */
     argStr: string | null;
 } {
     const base = SelectorListParser.childBase(

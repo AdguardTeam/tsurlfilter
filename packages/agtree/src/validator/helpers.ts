@@ -15,8 +15,17 @@ export { type ValidationIssue, ValidationContext } from '../compatibility-tables
  * per-call object allocations.
  */
 export type ValidationResult = {
+    /**
+     * The valid value.
+     */
     valid: boolean;
+    /**
+     * Expected error.
+     */
     error?: string;
+    /**
+     * The warn value.
+     */
     warn?: string;
 };
 
@@ -29,17 +38,6 @@ export type ValidationResult = {
  */
 export const getInvalidValidationResult = (error: string): ValidationResult => {
     return { valid: false, error };
-};
-
-/**
- * Returns validation result with a warning.
- *
- * @param warn Warning message.
- *
- * @returns `{ valid: true, warn }`.
- */
-export const getWarningValidationResult = (warn: string): ValidationResult => {
-    return { valid: true, warn };
 };
 
 /**

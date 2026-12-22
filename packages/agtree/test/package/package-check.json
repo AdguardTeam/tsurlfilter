@@ -1,0 +1,40 @@
+{
+    "format": "agtree-package-check/1",
+    "injectedVersion": "0.0.0",
+    "knownRequireFailures": {
+        ".": {
+            "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
+            "issue": "AG-63806"
+        },
+        "./compat": {
+            "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
+            "issue": "AG-63806"
+        },
+        "./parser": {
+            "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
+            "issue": "AG-63806"
+        },
+        "./generator": {
+            "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
+            "issue": "AG-63806"
+        },
+        "./converter": {
+            "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
+            "issue": "AG-63806"
+        },
+        "./utils": {
+            "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
+            "issue": "AG-63806"
+        },
+        "./walker": {
+            "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
+            "issue": "AG-63806"
+        }
+    },
+    "behavior": {
+        "parseInput": "||example.com^$script,domain=example.org",
+        "listInput": "a.com##.x\n! c",
+        "convertInput": "example.com##+js(nowoif)",
+        "convertOutput": "example.com#%#//scriptlet('ubo-nowoif')"
+    }
+}

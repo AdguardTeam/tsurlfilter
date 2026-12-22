@@ -324,7 +324,7 @@ export const UBO_MOD_BIT_REMOVE = 1 << 3;
  * Maximum number of distinct uBO pseudo-class modifiers.
  * One per seenMask bit: matches-path, matches-media, style, remove.
  */
-export const EH_MAX_UBO_MODS = 4;
+const EH_MAX_UBO_MODS = 4;
 
 /**
  * Minimum `ctx.data` slots required by {@link ElementHidingParser} with
@@ -404,11 +404,6 @@ export const HF_ARG_START = 2;
  * (trimmed, exclusive).
  */
 export const HF_ARG_END = 3;
-
-/**
- * Number of reserved slots for responseheader data.
- */
-export const HF_RESPONSEHEADER_SLOTS = 4;
 
 /**
  * Minimum total data slots required by {@link HtmlFilteringParser}: the
@@ -529,7 +524,7 @@ export const CSS_INJ_DL_END_TI = 14;
 /**
  * Number of fixed header slots for CSS injection body data.
  */
-export const CSS_INJ_HEADER_SIZE = 15;
+const CSS_INJ_HEADER_SIZE = 15;
 
 /**
  * Minimum `ctx.data` slots for AdgCssInjectionParser (header only).

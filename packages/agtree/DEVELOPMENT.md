@@ -74,13 +74,48 @@ offline. The default project contains no timing assertions.
 | `pnpm test:e2e` | Run end-to-end parser tests. |
 | `pnpm test:regression` | Run cases marked `known`, `refs`, or `origin`. |
 | `pnpm test:coverage` | Run the default project with Istanbul coverage. |
+| `pnpm test:api-types` | Run `tsd` union, narrowing, and option-key checks. |
+| `pnpm test:corpus` | Check committed corpus samples and mutants. |
+| `pnpm test:fuzz` | Run 20,000 fixed-seed mutation cases. |
+| `pnpm test:grammar` | Run 5,000 generated cases per grammar family. |
+| `pnpm test:dist:safety` | Build and compare every public per-input oracle against `dist`. |
+| `pnpm test:packed:safety` | Compare every public per-input oracle against an unpacked tarball. |
 | `pnpm test:smoke` | Check ESM imports, exports, types, and build stripping. |
+| `pnpm test:package` | Check the packed tarball in an isolated offline consumer. |
 
 The `serial` project runs retention and timing tests in one fork. It never
-runs under coverage. The `complexity` project is reserved for Stage C5.
+runs under coverage. The `complexity` and `allocation` projects run
+deterministic resource checks in parallel worker groups.
 
-See [test/README.md](test/README.md) for the case format, projects, and triage
-steps.
+Use `pnpm test:fuzz --long` or `pnpm test:grammar --long` only for explicit
+long-running checks. Use `pnpm test:corpus --full` for the later downloaded
+corpus integration. These modes are not part of `pnpm test`.
+
+See [test/README.md](test/README.md) for the case format, projects, replay
+commands, baseline updates, release targets, and triage steps.
+
+### Check the Packed Package
+
+Build the package before running the package check:
+
+```bash
+pnpm build
+pnpm test:package
+```
+
+The command packs a temporary version and installs it outside the workspace.
+The install uses only the local pnpm store and disables lifecycle scripts.
+The check covers entry imports, exports, consumer types, browser bundles,
+behavior, and tarball contents. It runs in `test:prod`.
+
+Use `--keep` to retain the temporary consumer for diagnosis:
+
+```bash
+pnpm test:package -- --keep
+```
+
+See [test/README.md](test/README.md#package-checks) for the complete contract
+and current known results.
 
 ### Check Case Expectation Changes
 

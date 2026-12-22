@@ -71,8 +71,18 @@ packages/agtree/
 - `pnpm test:integration` — run compliance, converter, validator, golden and resource tests
 - `pnpm test:e2e` — run end-to-end parser tests
 - `pnpm test:regression` — run cases marked `known`, `refs` or `origin`
+- `pnpm test:corpus` — check committed corpus samples, mutants, and padding
+- `pnpm test:fuzz` — run 20,000 fixed-seed mutation cases
+- `pnpm test:grammar` — run 5,000 generated cases per grammar family
+- `pnpm test:dist:safety` — build and run public-API safety checks on `dist`
+- `pnpm test:packed:safety` — run public-API safety checks on an unpacked tarball
 - `pnpm test:coverage` — run the default project with Istanbul coverage
 - `pnpm test:smoke` — run smoke tests (ESM import + exports validation + build stripping)
+- `pnpm test:api-types` — run `tsd` API union, narrowing, and option-key checks
+- `pnpm test:package` — check the packed tarball in an isolated offline consumer
+- `pnpm docs:drift` — compare committed documentation examples with the latest
+  upstream documents. Use `--pinned` for pinned revisions.
+  Use `--fail-on-added` to reject unreviewed additions
 - `pnpm check:changelog-diff` — check existing case expectation changes against the PR base
 - `pnpm lint` — run ESLint, TypeScript type checking, and markdownlint
 - `pnpm lint:code` — run ESLint only
@@ -163,8 +173,7 @@ You MUST follow the following rules for EVERY task that you perform:
    timing assertions. `serial` runs `test/memory/`,
    `test/resources/selector-complexity.test.ts`, and
    `test/filter-list/pipeline.test.ts` in one fork with `--expose-gc`.
-   `complexity` is reserved for the Stage C5 step counter. Do not add the step
-   counter in Stage A.
+   `complexity` is the only project with the source step counter.
 
 4. **Behavior cases** live under `test/cases/` and use `defineCases`.
    Compliance runners live under `test/compliance/`. Within that code, only
@@ -172,9 +181,14 @@ You MUST follow the following rules for EVERY task that you perform:
    Read [test/README.md](test/README.md) before changing the case format.
 
 5. **Test placement** keeps internal buffer assertions in
-   `test/unit/structural/`. Do not enable the global internal-buffer lint
-   before Stage D. Stage D owns migration and global enforcement.
+   `test/unit/structural/`. The global internal-buffer lint is not enabled
+   until the remaining coupled tests are migrated.
 
 6. **Test-only access** lives in `src/testing/`. Production files must not
    import it. The build excludes it and strips internal declarations. Do not
    split module singletons before their owning tasks.
+
+7. **Ordinary safety-net checks** must stay offline and deterministic. Long
+   fuzz and grammar modes are explicit commands. Run dist and packed-tarball
+   checks for release verification. Follow [test/README.md](test/README.md)
+   for seed replay, baselines, release targets, and triage.

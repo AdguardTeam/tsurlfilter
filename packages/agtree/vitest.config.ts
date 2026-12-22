@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
+import { stepCounterPlugin } from './test/setup/step-counter-plugin';
+
 const SETUP_FILES = [
     './test/setup/custom-matchers/index.ts',
 ];
@@ -23,8 +25,10 @@ export default defineConfig({
                         'test/memory/**',
                         ...SERIAL_TESTS.slice(1),
                         'test/complexity/**',
+                        'test/perf/**',
                     ],
                     setupFiles: SETUP_FILES,
+                    maxWorkers: 8,
                 },
             },
             {
@@ -39,10 +43,36 @@ export default defineConfig({
                 },
             },
             {
+                plugins: [stepCounterPlugin()],
                 test: {
                     name: 'complexity',
-                    include: ['test/complexity/**/*.test.ts'],
+                    include: [
+                        'test/complexity/**/*.test.ts',
+                        'test/perf/work-counts/**/*.test.ts',
+                    ],
                     setupFiles: SETUP_FILES,
+                    pool: 'forks',
+                    fileParallelism: true,
+                    maxWorkers: 8,
+                    testTimeout: 120_000,
+                },
+            },
+            {
+                test: {
+                    name: 'allocation',
+                    include: ['test/perf/allocation/**/*.test.ts'],
+                    setupFiles: SETUP_FILES,
+                    pool: 'forks',
+                    fileParallelism: true,
+                    maxWorkers: 8,
+                    testTimeout: 300_000,
+                    hookTimeout: 300_000,
+                    execArgv: [
+                        '--expose-gc',
+                        '--jitless',
+                        '--min-semi-space-size=1024',
+                        '--max-semi-space-size=1024',
+                    ],
                 },
             },
         ],

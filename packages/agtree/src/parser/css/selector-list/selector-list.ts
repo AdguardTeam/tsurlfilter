@@ -62,7 +62,7 @@ export const SELECTOR_LIST_MAX_COMPLEX_MESSAGE = 'Selector list exceeds maximum 
  * Message of the error thrown when the simple-selector records of a selector
  * list do not fit the fixed region.
  */
-export const SELECTOR_LIST_MAX_CHILD_MESSAGE = 'Selector list exceeds maximum child record capacity';
+const SELECTOR_LIST_MAX_CHILD_MESSAGE = 'Selector list exceeds maximum child record capacity';
 
 /**
  * Whether `error` reports a selector-list capacity overflow.

@@ -34,7 +34,7 @@ export const LE_ROOT = 0;
 /**
  * Buffer index: total number of allocated node records.
  */
-export const LE_COUNT = 1;
+const LE_COUNT = 1;
 
 /**
  * Buffer index of the first node record (all records follow sequentially).
@@ -79,7 +79,7 @@ export const LE_RIGHT = 4;
 /**
  * Maximum number of expression nodes the buffer can hold.
  */
-export const LE_MAX_NODES = 32;
+const LE_MAX_NODES = 32;
 
 /**
  * Maximum nesting depth of a logical expression.
@@ -89,7 +89,7 @@ export const LE_MAX_NODES = 32;
  * pathological input such as 5,000 nested parentheses fails with a syntax
  * error instead of a stack overflow.
  */
-export const LE_MAX_DEPTH = LE_MAX_NODES;
+const LE_MAX_DEPTH = LE_MAX_NODES;
 
 /**
  * Minimum required `Int32Array` length for the output buffer.

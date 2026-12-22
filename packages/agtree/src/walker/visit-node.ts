@@ -293,7 +293,12 @@ export function visitNodeChildren(node: AnyWalkNode, visitChild: VisitChildFn, r
         // === InvalidRule ===
         case NodeType.InvalidRule:
             // InvalidRule has `error: InvalidRuleError` — visit it
-            visitChild((node as { error: AnyWalkNode }).error, node);
+            visitChild((node as {
+                /**
+                 * Expected error.
+                 */
+                error: AnyWalkNode;
+            }).error, node);
             break;
 
         // TypeScript exhaustiveness check — will compile-error if a type is missing

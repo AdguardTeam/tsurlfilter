@@ -76,7 +76,7 @@ export const PL_FLAG_TRANSFORM = 0x04;
 /**
  * Flag bit indicating mustQuote mode violation (unquoted parameter when quoting required).
  */
-export const PL_FLAG_FAILED = 0x08;
+const PL_FLAG_FAILED = 0x08;
 
 /**
  * Total `Int32` slots required for the parameter-list buffer.

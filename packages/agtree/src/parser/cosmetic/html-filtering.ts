@@ -659,7 +659,7 @@ export class AdgHtmlFilteringParser implements CosmeticBodyParser {
 /**
  * Options accepted by {@link UboHtmlFilteringParser.parse}.
  */
-export interface UboHtmlFilteringParserOptions {
+interface UboHtmlFilteringParserOptions {
     /**
      * Whether uBO-specific rules are allowed. When `false`, the parser
      * throws on any rule that uses uBO HTML filtering syntax. Defaults to `true`.

@@ -231,7 +231,16 @@ export class FilterListPipeline {
                             // locations are relative to the rule start.
                             walk(hostRule, {
                                 enter(node) {
-                                    const located = node as { start?: number; end?: number };
+                                    const located = node as {
+                                        /**
+                                         * Start offset.
+                                         */
+                                        start?: number;
+                                        /**
+                                         * End offset.
+                                         */
+                                        end?: number;
+                                    };
                                     if (typeof located.start === 'number') {
                                         located.start += ruleStart;
                                     }

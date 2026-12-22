@@ -188,7 +188,13 @@ export class CosmeticRuleConverter extends RuleConverterBase {
 
                 // For rules with modifiers, apply modifier conversion on top
                 let convertedModifiers: ConversionResult<{
+                    /**
+                     * The modifier list value.
+                     */
                     modifierList: ModifierList;
+                    /**
+                     * The domains value.
+                     */
                     domains?: DomainList;
                 }> | undefined;
 
@@ -237,7 +243,13 @@ export class CosmeticRuleConverter extends RuleConverterBase {
         }
 
         let convertedModifiers: ConversionResult<{
+            /**
+             * The modifier list value.
+             */
             modifierList: ModifierList;
+            /**
+             * The domains value.
+             */
             domains?: DomainList;
         }> | undefined;
 

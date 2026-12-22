@@ -12,7 +12,12 @@
  * The brand prevents accidental assignment of arbitrary numbers.
  * Use the exported SYNTAX_* constants and bitwise OR to construct valid values.
  */
-export type SyntaxFlags = number & { readonly __brand: 'SyntaxFlags' };
+export type SyntaxFlags = number & {
+    /**
+     * The brand value.
+     */
+    readonly __brand: 'SyntaxFlags';
+};
 
 /**
  * No syntax detected — detection incomplete or skipped.

@@ -4,14 +4,35 @@ import { deepFreeze } from '../../src/utils/deep-freeze';
 
 // Sample interface for better type checking in tests
 interface SampleObject {
+    /**
+     * The a value.
+     */
     a: number;
+    /**
+     * The b value.
+     */
     b: {
+        /**
+         * The c value.
+         */
         c: number;
+        /**
+         * The d value.
+         */
         d: {
+            /**
+             * The e value.
+             */
             e: number;
         };
     };
+    /**
+     * The f value.
+     */
     f: () => void;
+    /**
+     * The g value.
+     */
     g: number[];
 }
 

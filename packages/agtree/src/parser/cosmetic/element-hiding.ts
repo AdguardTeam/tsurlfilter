@@ -408,7 +408,7 @@ function findMatchesPathRegexpEnd(
 /**
  * Options accepted by {@link ElementHidingParser.parse}.
  */
-export interface ElementHidingParserOptions {
+interface ElementHidingParserOptions {
     /**
      * Whether to detect uBO modifiers in the rule body. Defaults to `true`.
      */

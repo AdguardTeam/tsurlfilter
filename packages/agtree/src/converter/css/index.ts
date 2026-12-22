@@ -56,7 +56,7 @@ function findClosingQuote(s: string, start: number): number {
     return -1;
 }
 
-export const PseudoClasses = {
+const PseudoClasses = {
     AbpContains: '-abp-contains',
     AbpHas: '-abp-has',
     Contains: 'contains',
@@ -70,16 +70,16 @@ export const PseudoClasses = {
 
 // intentionally naming the variable the same as the type
 // eslint-disable-next-line @typescript-eslint/no-redeclare
-export type PseudoClasses = typeof PseudoClasses[keyof typeof PseudoClasses];
+type PseudoClasses = typeof PseudoClasses[keyof typeof PseudoClasses];
 
-export const PseudoElements = {
+const PseudoElements = {
     After: 'after',
     Before: 'before',
 } as const;
 
 // intentionally naming the variable the same as the type
 // eslint-disable-next-line @typescript-eslint/no-redeclare
-export type PseudoElements = typeof PseudoElements[keyof typeof PseudoElements];
+type PseudoElements = typeof PseudoElements[keyof typeof PseudoElements];
 
 const PSEUDO_ELEMENT_NAMES = new Set<string>([
     PseudoElements.After,
@@ -89,7 +89,7 @@ const PSEUDO_ELEMENT_NAMES = new Set<string>([
 /**
  * Result of `convertToAdg` including Extended CSS detection.
  */
-export interface AdgConversionResult extends ConversionResult<string> {
+interface AdgConversionResult extends ConversionResult<string> {
     /**
      * Whether the selector contains **strict** Extended CSS pseudo-classes
      * (those not natively supported by browsers, as defined by

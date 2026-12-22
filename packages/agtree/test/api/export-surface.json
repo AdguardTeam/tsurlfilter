@@ -1,0 +1,2106 @@
+{
+    "runtime": {
+        ".": {
+            "ADBLOCK_URL_SEPARATOR": {
+                "kind": "string"
+            },
+            "ADBLOCK_URL_SEPARATOR_REGEX": {
+                "kind": "string"
+            },
+            "ADBLOCK_URL_START": {
+                "kind": "string"
+            },
+            "ADBLOCK_URL_START_REGEX": {
+                "kind": "string"
+            },
+            "ADBLOCK_WILDCARD": {
+                "kind": "string"
+            },
+            "ADBLOCK_WILDCARD_REGEX": {
+                "kind": "string"
+            },
+            "ADG_SCRIPTLET_MASK": {
+                "kind": "string"
+            },
+            "AGLINT_COMMAND_PREFIX": {
+                "kind": "string"
+            },
+            "AGTREE_VERSION": {
+                "kind": "string"
+            },
+            "AdblockProduct": {
+                "kind": "object",
+                "keys": [
+                    "Abp",
+                    "Adg",
+                    "Ubo"
+                ]
+            },
+            "AdblockSyntax": {
+                "kind": "object",
+                "keys": [
+                    "Abp",
+                    "Adg",
+                    "Common",
+                    "Ubo"
+                ]
+            },
+            "AdblockSyntaxError": {
+                "kind": "class",
+                "static": [
+                    "captureStackTrace",
+                    "isError",
+                    "prepareStackTrace",
+                    "stackTraceLimit"
+                ],
+                "instance": [
+                    "message",
+                    "name",
+                    "toString"
+                ]
+            },
+            "AttributeSelectorFlagValue": {
+                "kind": "object",
+                "keys": [
+                    "CaseInsensitive",
+                    "CaseSensitive"
+                ]
+            },
+            "AttributeSelectorOperatorValue": {
+                "kind": "object",
+                "keys": [
+                    "DashMatch",
+                    "Exact",
+                    "Includes",
+                    "Prefix",
+                    "Substring",
+                    "Suffix"
+                ]
+            },
+            "COMMA_DOMAIN_LIST_SEPARATOR": {
+                "kind": "string"
+            },
+            "CONVERTER_PARSE_OPTIONS": {
+                "kind": "object",
+                "keys": [
+                    "isLocIncluded",
+                    "parseAbpSpecificRules",
+                    "parseCssDeclarationList",
+                    "parseCssSelectorList",
+                    "parseHtmlFilteringRuleBodies",
+                    "parseUboSpecificRules"
+                ]
+            },
+            "CapacityOverflowError": {
+                "kind": "class",
+                "static": [
+                    "captureStackTrace",
+                    "isError",
+                    "prepareStackTrace",
+                    "stackTraceLimit"
+                ],
+                "instance": [
+                    "message",
+                    "name",
+                    "toString"
+                ]
+            },
+            "CommentMarker": {
+                "kind": "object",
+                "keys": [
+                    "Hashmark",
+                    "Regular"
+                ]
+            },
+            "CommentRuleType": {
+                "kind": "object",
+                "keys": [
+                    "AgentCommentRule",
+                    "CommentRule",
+                    "ConfigCommentRule",
+                    "HintCommentRule",
+                    "MetadataCommentRule",
+                    "PreProcessorCommentRule"
+                ]
+            },
+            "CosmeticRuleDataReader": {
+                "kind": "class",
+                "static": [],
+                "instance": [
+                    "domainCount",
+                    "ensureValid",
+                    "exception",
+                    "flags",
+                    "getBody",
+                    "getDomains",
+                    "getScriptletParams",
+                    "getSeparator",
+                    "hasModifiers",
+                    "isScriptlet",
+                    "separatorKind"
+                ]
+            },
+            "CosmeticRuleSeparator": {
+                "kind": "object",
+                "keys": [
+                    "AbpSnippet",
+                    "AbpSnippetException",
+                    "AdgCssInjection",
+                    "AdgCssInjectionException",
+                    "AdgExtendedCssInjection",
+                    "AdgExtendedCssInjectionException",
+                    "AdgHtmlFiltering",
+                    "AdgHtmlFilteringException",
+                    "AdgJsInjection",
+                    "AdgJsInjectionException",
+                    "ElementHiding",
+                    "ElementHidingException",
+                    "ExtendedElementHiding",
+                    "ExtendedElementHidingException"
+                ]
+            },
+            "CosmeticRuleSeparatorKind": {
+                "kind": "object",
+                "keys": [
+                    "AbpSnippet",
+                    "AdgCssInjection",
+                    "AdgHtmlFiltering",
+                    "AdgJs",
+                    "ElementHiding",
+                    "UboHtmlFiltering"
+                ]
+            },
+            "CosmeticRuleSeparatorUtils": {
+                "kind": "class",
+                "static": [
+                    "find",
+                    "isException",
+                    "isExtendedCssMarker"
+                ],
+                "instance": []
+            },
+            "CosmeticRuleType": {
+                "kind": "object",
+                "keys": [
+                    "CssInjectionRule",
+                    "ElementHidingRule",
+                    "HtmlFilteringRule",
+                    "JsInjectionRule",
+                    "ScriptletInjectionRule"
+                ]
+            },
+            "DomainUtils": {
+                "kind": "class",
+                "static": [
+                    "isValidDomainOrHostname"
+                ],
+                "instance": []
+            },
+            "FilterListConversionResult": {
+                "kind": "class",
+                "static": [
+                    "empty"
+                ],
+                "instance": [
+                    "getConvertedRuleOriginal",
+                    "getOriginalContent",
+                    "getOriginalRuleIndex",
+                    "getOriginalRuleText",
+                    "getRuleText",
+                    "hasOffset",
+                    "isConverted"
+                ]
+            },
+            "FilterListConverter": {
+                "kind": "class",
+                "static": [
+                    "convertToAbp",
+                    "convertToAdg",
+                    "convertToUbo"
+                ],
+                "instance": []
+            },
+            "FilterListGenerator": {
+                "kind": "class",
+                "static": [
+                    "generate"
+                ],
+                "instance": []
+            },
+            "FilterListPipeline": {
+                "kind": "class",
+                "static": [
+                    "buildRuleAst",
+                    "createEmptyRule",
+                    "createFilterList",
+                    "createIgnoredRule",
+                    "createInvalidRule",
+                    "dispatchCosmetic",
+                    "tokenIndexAt"
+                ],
+                "instance": [
+                    "parse",
+                    "reset"
+                ]
+            },
+            "FilterListScanner": {
+                "kind": "class",
+                "static": [
+                    "checkCtxStatus",
+                    "hardCapForRegion"
+                ],
+                "instance": [
+                    "isEmptyRange",
+                    "reset",
+                    "scan"
+                ]
+            },
+            "GenericPlatform": {
+                "kind": "object",
+                "keys": [
+                    "AbpAny",
+                    "AbpExtAny",
+                    "AbpExtChromium",
+                    "AdgAny",
+                    "AdgExtAny",
+                    "AdgExtChromium",
+                    "AdgOsAny",
+                    "AdgSafariAny",
+                    "Any",
+                    "UboAny",
+                    "UboExtAny",
+                    "UboExtChromium"
+                ]
+            },
+            "HINT_MARKER": {
+                "kind": "string"
+            },
+            "IF": {
+                "kind": "string"
+            },
+            "INCLUDE": {
+                "kind": "string"
+            },
+            "ListItemNodeType": {
+                "kind": "object",
+                "keys": [
+                    "App",
+                    "Domain",
+                    "Method",
+                    "StealthOption",
+                    "Unknown"
+                ]
+            },
+            "ListNodeType": {
+                "kind": "object",
+                "keys": [
+                    "AppList",
+                    "DomainList",
+                    "MethodList",
+                    "StealthOptionList",
+                    "Unknown"
+                ]
+            },
+            "LogicalExpressionUtils": {
+                "kind": "class",
+                "static": [
+                    "evaluate",
+                    "getVariables"
+                ],
+                "instance": []
+            },
+            "MAX_DOMAIN_CAPACITY": {
+                "kind": "number"
+            },
+            "MAX_MODIFIER_CAPACITY": {
+                "kind": "number"
+            },
+            "MAX_SCRIPTLET_BODY_CAPACITY": {
+                "kind": "number"
+            },
+            "MAX_TOKEN_CAPACITY": {
+                "kind": "number"
+            },
+            "MODIFIERS_SEPARATOR": {
+                "kind": "string"
+            },
+            "MODIFIER_ASSIGN_OPERATOR": {
+                "kind": "string"
+            },
+            "NATIVE_CSS_PSEUDO_CLASSES": {
+                "kind": "object",
+                "keys": []
+            },
+            "NEGATION_MARKER": {
+                "kind": "string"
+            },
+            "NETWORK_RULE_EXCEPTION_MARKER": {
+                "kind": "string"
+            },
+            "NETWORK_RULE_SEPARATOR": {
+                "kind": "string"
+            },
+            "NetworkRuleDataReader": {
+                "kind": "class",
+                "static": [],
+                "instance": [
+                    "ensureValid",
+                    "exception",
+                    "getModifierName",
+                    "getModifierValue",
+                    "getPattern",
+                    "isModifierNegated",
+                    "modifierCount",
+                    "recordBase"
+                ]
+            },
+            "NetworkRuleType": {
+                "kind": "object",
+                "keys": [
+                    "HostRule",
+                    "NetworkRule"
+                ]
+            },
+            "NodeType": {
+                "kind": "object",
+                "keys": [
+                    "Agent",
+                    "AttributeSelector",
+                    "ClassSelector",
+                    "ComplexSelector",
+                    "ConfigNode",
+                    "CssAtRule",
+                    "CssAtRulePrelude",
+                    "CssBlock",
+                    "CssDeclaration",
+                    "CssDeclarationList",
+                    "CssInjectionRuleBody",
+                    "CssRule",
+                    "ElementHidingRuleBody",
+                    "EmptyRule",
+                    "FilterList",
+                    "Hint",
+                    "HostnameList",
+                    "HtmlFilteringRuleBody",
+                    "IdSelector",
+                    "InvalidRule",
+                    "InvalidRuleError",
+                    "Modifier",
+                    "ModifierList",
+                    "Operator",
+                    "Parameter",
+                    "ParameterList",
+                    "Parenthesis",
+                    "PseudoClassSelector",
+                    "Raw",
+                    "RawRule",
+                    "ScriptletInjectionRuleBody",
+                    "SelectorCombinator",
+                    "SelectorList",
+                    "TypeSelector",
+                    "UboSelector",
+                    "Value",
+                    "Variable"
+                ]
+            },
+            "NotImplementedError": {
+                "kind": "class",
+                "static": [
+                    "captureStackTrace",
+                    "isError",
+                    "prepareStackTrace",
+                    "stackTraceLimit"
+                ],
+                "instance": [
+                    "message",
+                    "name",
+                    "toString"
+                ]
+            },
+            "OperatorValue": {
+                "kind": "object",
+                "keys": [
+                    "And",
+                    "Not",
+                    "Or"
+                ]
+            },
+            "PIPE_MODIFIER_SEPARATOR": {
+                "kind": "string"
+            },
+            "PREPROCESSOR_MARKER": {
+                "kind": "string"
+            },
+            "Platform": {
+                "kind": "class",
+                "static": [
+                    "AbpAny",
+                    "AbpExtAny",
+                    "AbpExtChrome",
+                    "AbpExtChromeMv3",
+                    "AbpExtEdge",
+                    "AbpExtEdgeMv3",
+                    "AbpExtFirefox",
+                    "AbpExtFirefoxMv3",
+                    "AbpExtOpera",
+                    "AbpExtOperaMv3",
+                    "AdgAny",
+                    "AdgCbAndroid",
+                    "AdgCbAny",
+                    "AdgCbIos",
+                    "AdgCbSafari",
+                    "AdgExtAny",
+                    "AdgExtChrome",
+                    "AdgExtChromeMv3",
+                    "AdgExtEdge",
+                    "AdgExtEdgeMv3",
+                    "AdgExtFirefox",
+                    "AdgExtFirefoxMv3",
+                    "AdgExtOpera",
+                    "AdgExtOperaMv3",
+                    "AdgOsAndroid",
+                    "AdgOsAny",
+                    "AdgOsLinux",
+                    "AdgOsMac",
+                    "AdgOsWindows",
+                    "Any",
+                    "UboAny",
+                    "UboExtAny",
+                    "UboExtChrome",
+                    "UboExtChromeMv3",
+                    "UboExtEdge",
+                    "UboExtEdgeMv3",
+                    "UboExtFirefox",
+                    "UboExtFirefoxMv3",
+                    "UboExtOpera",
+                    "UboExtOperaMv3",
+                    "concretePlatformKeysCache",
+                    "concretePlatformsCache",
+                    "getAllConcretePlatforms",
+                    "getConcretePlatformKeys",
+                    "parse"
+                ],
+                "instance": [
+                    "getProductEnum",
+                    "isProduct",
+                    "isWildcard",
+                    "matches",
+                    "toHumanReadable",
+                    "toPath",
+                    "toString"
+                ]
+            },
+            "PlatformExpressionEvaluator": {
+                "kind": "class",
+                "static": [
+                    "evaluate",
+                    "expandPlatforms",
+                    "filterNegated",
+                    "getConcreteMatches",
+                    "optimize",
+                    "optimizeProducts",
+                    "toPlatformStringSet"
+                ],
+                "instance": []
+            },
+            "PositionProvider": {
+                "kind": "class",
+                "static": [],
+                "instance": [
+                    "convertOffsetToPosition"
+                ]
+            },
+            "ProductCode": {
+                "kind": "object",
+                "keys": [
+                    "Abp",
+                    "Adg",
+                    "Any",
+                    "Ubo"
+                ]
+            },
+            "QuoteType": {
+                "kind": "object",
+                "keys": [
+                    "Backtick",
+                    "Double",
+                    "None",
+                    "Single"
+                ]
+            },
+            "QuoteUtils": {
+                "kind": "class",
+                "static": [
+                    "escapeAttributeDoubleQuotes",
+                    "escapeUnescapedOccurrences",
+                    "getStringQuoteType",
+                    "processAttributeDoubleQuotes",
+                    "quoteAndJoinStrings",
+                    "removeQuotes",
+                    "removeQuotesAndUnescape",
+                    "setStringQuoteType",
+                    "unescapeAttributeDoubleQuotes",
+                    "unescapeSingleEscapedOccurrences"
+                ],
+                "instance": []
+            },
+            "REMOVE_PROPERTY": {
+                "kind": "string"
+            },
+            "RawFilterListConverter": {
+                "kind": "class",
+                "static": [
+                    "convertToAbp",
+                    "convertToAdg",
+                    "convertToUbo"
+                ],
+                "instance": []
+            },
+            "RawRuleConverter": {
+                "kind": "class",
+                "static": [
+                    "convertToAbp",
+                    "convertToAdg",
+                    "convertToUbo"
+                ],
+                "instance": []
+            },
+            "RegExpUtils": {
+                "kind": "class",
+                "static": [
+                    "ensureSlashes",
+                    "escapeRegexSpecials",
+                    "getCoreLibsRegexEnd",
+                    "getExactLengthPattern",
+                    "getLengthLookahead",
+                    "getLengthRegexp",
+                    "globToRegExp",
+                    "globToRegExpBody",
+                    "globToUboRegExp",
+                    "isCoreLibsRegexArgument",
+                    "isNegatedRegexPattern",
+                    "isRegexPattern",
+                    "negateRegexPattern",
+                    "parseCoreLibsRegexArgument",
+                    "parseCoreLibsRegexArgumentWithEnd",
+                    "patternToRegexp",
+                    "removeNegationFromRegexPattern"
+                ],
+                "instance": []
+            },
+            "RuleCategorizer": {
+                "kind": "class",
+                "static": [],
+                "instance": [
+                    "categorize"
+                ]
+            },
+            "RuleCategory": {
+                "kind": "object",
+                "keys": [
+                    "Comment",
+                    "Cosmetic",
+                    "Empty",
+                    "Invalid",
+                    "Network",
+                    "Raw"
+                ]
+            },
+            "RuleConversionError": {
+                "kind": "class",
+                "static": [
+                    "captureStackTrace",
+                    "isError",
+                    "prepareStackTrace",
+                    "stackTraceLimit"
+                ],
+                "instance": [
+                    "message",
+                    "name",
+                    "toString"
+                ]
+            },
+            "RuleConverter": {
+                "kind": "class",
+                "static": [
+                    "convertToAbp",
+                    "convertToAdg",
+                    "convertToUbo"
+                ],
+                "instance": []
+            },
+            "RuleGenerator": {
+                "kind": "class",
+                "static": [
+                    "generate"
+                ],
+                "instance": []
+            },
+            "RuleKind": {
+                "kind": "object",
+                "keys": [
+                    "0",
+                    "1",
+                    "2",
+                    "Comment",
+                    "Cosmetic",
+                    "Network"
+                ]
+            },
+            "RuleParser": {
+                "kind": "class",
+                "static": [
+                    "PIPELINE",
+                    "createEmptyRule",
+                    "createInvalidRule",
+                    "getErrorSpan",
+                    "isCommentRule",
+                    "offsetLocations",
+                    "parse"
+                ],
+                "instance": []
+            },
+            "RuleParserPipeline": {
+                "kind": "class",
+                "static": [
+                    "createEmptyRule",
+                    "dispatchCosmetic"
+                ],
+                "instance": [
+                    "buildAst",
+                    "parse",
+                    "parseFromCurrentCtx",
+                    "parseRange",
+                    "parseStructural",
+                    "reset",
+                    "surfaceStructuralOverflow",
+                    "tokenize"
+                ]
+            },
+            "SAFARI_CB_AFFINITY": {
+                "kind": "string"
+            },
+            "SPECIAL_PSEUDO_CLASS_NAMES": {
+                "kind": "array"
+            },
+            "SPECIAL_REGEX_SYMBOLS": {
+                "kind": "object",
+                "keys": []
+            },
+            "SYNTAX_ABP": {
+                "kind": "number"
+            },
+            "SYNTAX_ADG": {
+                "kind": "number"
+            },
+            "SYNTAX_ALL": {
+                "kind": "number"
+            },
+            "SYNTAX_UBO": {
+                "kind": "number"
+            },
+            "SYNTAX_UNKNOWN": {
+                "kind": "number"
+            },
+            "SelectorCombinatorValue": {
+                "kind": "object",
+                "keys": [
+                    "Child",
+                    "Descendant",
+                    "NextSibling",
+                    "SubsequentSibling"
+                ]
+            },
+            "SpecificPlatform": {
+                "kind": "object",
+                "keys": [
+                    "AbpExtChrome",
+                    "AbpExtEdge",
+                    "AbpExtFirefox",
+                    "AbpExtOpera",
+                    "AdgCbAndroid",
+                    "AdgCbIos",
+                    "AdgCbSafari",
+                    "AdgExtChrome",
+                    "AdgExtEdge",
+                    "AdgExtFirefox",
+                    "AdgExtOpera",
+                    "AdgOsAndroid",
+                    "AdgOsMac",
+                    "AdgOsWindows",
+                    "UboExtChrome",
+                    "UboExtEdge",
+                    "UboExtFirefox",
+                    "UboExtOpera"
+                ]
+            },
+            "UBO_SCRIPTLET_MASK": {
+                "kind": "string"
+            },
+            "ValidationContext": {
+                "kind": "class",
+                "static": [],
+                "instance": [
+                    "addError",
+                    "addErrorFromNode",
+                    "addWarning",
+                    "addWarningFromNode"
+                ]
+            },
+            "ValueKind": {
+                "kind": "object",
+                "keys": [
+                    "Csp",
+                    "CssDeclaration",
+                    "CssSelector",
+                    "CssValue",
+                    "DomainList",
+                    "Identifier",
+                    "JavaScript",
+                    "Pattern",
+                    "Regex",
+                    "Resource"
+                ]
+            },
+            "combineSyntax": {
+                "kind": "function"
+            },
+            "conversionSourceMapValidator": {
+                "kind": "object",
+                "keys": [
+                    "_cached",
+                    "_def",
+                    "and",
+                    "array",
+                    "augment",
+                    "brand",
+                    "catch",
+                    "default",
+                    "describe",
+                    "isNullable",
+                    "isOptional",
+                    "nonstrict",
+                    "nullable",
+                    "nullish",
+                    "optional",
+                    "or",
+                    "parse",
+                    "parseAsync",
+                    "pipe",
+                    "promise",
+                    "readonly",
+                    "refine",
+                    "refinement",
+                    "safeParse",
+                    "safeParseAsync",
+                    "spa",
+                    "superRefine",
+                    "transform",
+                    "~standard"
+                ]
+            },
+            "createEmptyConversionSourceMap": {
+                "kind": "function"
+            },
+            "defaultParserOptions": {
+                "kind": "object",
+                "keys": [
+                    "ignoreComments",
+                    "includeRaws",
+                    "isLocIncluded",
+                    "parseAbpSpecificRules",
+                    "parseHostRules",
+                    "parseHtmlFilteringRuleBodies",
+                    "parseUboSpecificRules",
+                    "tolerant"
+                ]
+            },
+            "getHumanReadableProductName": {
+                "kind": "function"
+            },
+            "getModifierAliases": {
+                "kind": "function"
+            },
+            "hasAllProducts": {
+                "kind": "function"
+            },
+            "hasNativeCssPseudoClass": {
+                "kind": "function"
+            },
+            "hasProduct": {
+                "kind": "function"
+            },
+            "isHostRuleCandidate": {
+                "kind": "function"
+            },
+            "isUnknown": {
+                "kind": "function"
+            },
+            "modifierValidator": {
+                "kind": "object",
+                "keys": [
+                    "exists",
+                    "validate"
+                ]
+            },
+            "modifiersCompatibilityTable": {
+                "kind": "object",
+                "keys": [
+                    "data",
+                    "nameTransformer"
+                ]
+            },
+            "parseAppList": {
+                "kind": "function"
+            },
+            "parseDomainList": {
+                "kind": "function"
+            },
+            "parseMethodList": {
+                "kind": "function"
+            },
+            "parseModifier": {
+                "kind": "function"
+            },
+            "parseStealthOptionList": {
+                "kind": "function"
+            },
+            "redirectsCompatibilityTable": {
+                "kind": "object",
+                "keys": [
+                    "data",
+                    "nameTransformer"
+                ]
+            },
+            "scriptletsCompatibilityTable": {
+                "kind": "object",
+                "keys": [
+                    "data",
+                    "nameTransformer"
+                ]
+            }
+        },
+        "./compat": {
+            "RuleParser": {
+                "kind": "class",
+                "static": [
+                    "PIPELINE",
+                    "createEmptyRule",
+                    "createInvalidRule",
+                    "getErrorSpan",
+                    "isCommentRule",
+                    "offsetLocations",
+                    "parse"
+                ],
+                "instance": []
+            },
+            "defaultParserOptions": {
+                "kind": "object",
+                "keys": [
+                    "ignoreComments",
+                    "includeRaws",
+                    "isLocIncluded",
+                    "parseAbpSpecificRules",
+                    "parseHostRules",
+                    "parseHtmlFilteringRuleBodies",
+                    "parseUboSpecificRules",
+                    "tolerant"
+                ]
+            }
+        },
+        "./parser": {
+            "AT_MIN_DATA_SLOTS": {
+                "kind": "number"
+            },
+            "AdgCssInjectionParser": {
+                "kind": "class",
+                "static": [
+                    "MIN_DATA_SLOTS",
+                    "parse"
+                ],
+                "instance": []
+            },
+            "AgentCommentParser": {
+                "kind": "class",
+                "static": [
+                    "agentEnd",
+                    "agentStart",
+                    "count",
+                    "parse"
+                ],
+                "instance": []
+            },
+            "CSS_INJ_MIN_DATA_SLOTS": {
+                "kind": "number"
+            },
+            "CommentKind": {
+                "kind": "object",
+                "keys": [
+                    "0",
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5",
+                    "Agent",
+                    "Config",
+                    "Hint",
+                    "Metadata",
+                    "Preprocessor",
+                    "Simple"
+                ]
+            },
+            "CommentParser": {
+                "kind": "class",
+                "static": [
+                    "MIN_DATA_SLOTS",
+                    "kind",
+                    "parse"
+                ],
+                "instance": []
+            },
+            "CosmeticRuleDataReader": {
+                "kind": "class",
+                "static": [],
+                "instance": [
+                    "domainCount",
+                    "ensureValid",
+                    "exception",
+                    "flags",
+                    "getBody",
+                    "getDomains",
+                    "getScriptletParams",
+                    "getSeparator",
+                    "hasModifiers",
+                    "isScriptlet",
+                    "separatorKind"
+                ]
+            },
+            "CosmeticRuleSeparatorKind": {
+                "kind": "object",
+                "keys": [
+                    "AbpSnippet",
+                    "AdgCssInjection",
+                    "AdgHtmlFiltering",
+                    "AdgJs",
+                    "ElementHiding",
+                    "UboHtmlFiltering"
+                ]
+            },
+            "CssAtRuleParser": {
+                "kind": "class",
+                "static": [
+                    "MIN_DATA_SLOTS",
+                    "blockEndTi",
+                    "blockStartTi",
+                    "closeBracePos",
+                    "closeBraceTi",
+                    "nameEndTi",
+                    "nameSourceEnd",
+                    "nameSourceStart",
+                    "nameStartTi",
+                    "openBracePos",
+                    "openBraceTi",
+                    "parse",
+                    "preludeEndTi",
+                    "preludeSourceEnd",
+                    "preludeSourceStart",
+                    "preludeStartTi",
+                    "sourceStart"
+                ],
+                "instance": []
+            },
+            "DomainListParser": {
+                "kind": "class",
+                "static": [
+                    "MIN_DATA_SLOTS",
+                    "parse",
+                    "skipRegexpFlags"
+                ],
+                "instance": []
+            },
+            "ElementHidingParser": {
+                "kind": "class",
+                "static": [
+                    "MIN_DATA_SLOTS",
+                    "hasUboCandidate",
+                    "parse",
+                    "scanUboModifiers"
+                ],
+                "instance": []
+            },
+            "HintCommentParser": {
+                "kind": "class",
+                "static": [
+                    "count",
+                    "hintNameEnd",
+                    "hintNameStart",
+                    "hintParamsEnd",
+                    "hintParamsStart",
+                    "parse"
+                ],
+                "instance": []
+            },
+            "LogicalExpressionParser": {
+                "kind": "class",
+                "static": [
+                    "MIN_DATA_SLOTS",
+                    "alloc",
+                    "checkDepth",
+                    "nodeCount",
+                    "nodeKind",
+                    "nodeLeft",
+                    "nodeRight",
+                    "nodeSrcEnd",
+                    "nodeSrcStart",
+                    "parse",
+                    "parseExpr",
+                    "parsePrimary",
+                    "rootIndex"
+                ],
+                "instance": []
+            },
+            "MetadataCommentParser": {
+                "kind": "class",
+                "static": [
+                    "headerEnd",
+                    "headerStart",
+                    "markerStart",
+                    "parse",
+                    "valueEnd",
+                    "valueStart"
+                ],
+                "instance": []
+            },
+            "ModifierListParser": {
+                "kind": "class",
+                "static": [
+                    "MIN_DATA_SLOTS",
+                    "findIndex",
+                    "getCount",
+                    "hasNamed",
+                    "parse"
+                ],
+                "instance": []
+            },
+            "ModifierParser": {
+                "kind": "class",
+                "static": [
+                    "MIN_DATA_SLOTS",
+                    "getBounds",
+                    "getName",
+                    "getValue",
+                    "hasValue",
+                    "isNegated",
+                    "nameEquals",
+                    "parse"
+                ],
+                "instance": []
+            },
+            "NetworkRuleDataReader": {
+                "kind": "class",
+                "static": [],
+                "instance": [
+                    "ensureValid",
+                    "exception",
+                    "getModifierName",
+                    "getModifierValue",
+                    "getPattern",
+                    "isModifierNegated",
+                    "modifierCount",
+                    "recordBase"
+                ]
+            },
+            "NetworkRuleParser": {
+                "kind": "class",
+                "static": [
+                    "MIN_DATA_SLOTS",
+                    "findNetSeparator",
+                    "getPattern",
+                    "getPatternEnd",
+                    "getPatternStart",
+                    "getSeparatorIndex",
+                    "hasSeparator",
+                    "isException",
+                    "parse",
+                    "patternEquals"
+                ],
+                "instance": []
+            },
+            "ParameterListParser": {
+                "kind": "class",
+                "static": [
+                    "MIN_DATA_SLOTS",
+                    "checkTransform",
+                    "findNextSeparator",
+                    "parse"
+                ],
+                "instance": []
+            },
+            "PreprocessorCommentParser": {
+                "kind": "class",
+                "static": [
+                    "nameEnd",
+                    "nameStart",
+                    "paramsEnd",
+                    "paramsStart",
+                    "parse"
+                ],
+                "instance": []
+            },
+            "RuleClassifier": {
+                "kind": "class",
+                "static": [
+                    "classify",
+                    "cosmeticSepIndex",
+                    "cosmeticSepTokenCount",
+                    "pack",
+                    "ruleKind"
+                ],
+                "instance": []
+            },
+            "RuleKind": {
+                "kind": "object",
+                "keys": [
+                    "0",
+                    "1",
+                    "2",
+                    "Comment",
+                    "Cosmetic",
+                    "Network"
+                ]
+            },
+            "RuleParser": {
+                "kind": "class",
+                "static": [
+                    "PIPELINE",
+                    "createEmptyRule",
+                    "createInvalidRule",
+                    "getErrorSpan",
+                    "isCommentRule",
+                    "offsetLocations",
+                    "parse"
+                ],
+                "instance": []
+            },
+            "SL_MIN_DATA_SLOTS": {
+                "kind": "number"
+            },
+            "SelectorListParser": {
+                "kind": "class",
+                "static": [
+                    "MIN_DATA_SLOTS",
+                    "childBase",
+                    "childCountInComplex",
+                    "childKind",
+                    "childStartIndex",
+                    "complexCount",
+                    "complexSourceEnd",
+                    "complexSourceStart",
+                    "parse",
+                    "writeComplexRecord"
+                ],
+                "instance": []
+            },
+            "SimpleCommentParser": {
+                "kind": "class",
+                "static": [
+                    "markerStart",
+                    "parse",
+                    "textEnd",
+                    "textStart"
+                ],
+                "instance": []
+            },
+            "StructuralRuleParser": {
+                "kind": "class",
+                "static": [
+                    "MIN_DATA_SLOTS",
+                    "parse"
+                ],
+                "instance": []
+            },
+            "ValueParser": {
+                "kind": "class",
+                "static": [
+                    "isReplaceName",
+                    "parseReplace",
+                    "parseStandard",
+                    "skipUntilSlashRespectingBrackets"
+                ],
+                "instance": []
+            },
+            "cosmeticSepStartIndex": {
+                "kind": "function"
+            },
+            "cosmeticSepTokenCount": {
+                "kind": "function"
+            },
+            "createParserContext": {
+                "kind": "function"
+            },
+            "defaultParserOptions": {
+                "kind": "object",
+                "keys": [
+                    "ignoreComments",
+                    "includeRaws",
+                    "isLocIncluded",
+                    "parseAbpSpecificRules",
+                    "parseHostRules",
+                    "parseHtmlFilteringRuleBodies",
+                    "parseUboSpecificRules",
+                    "tolerant"
+                ]
+            },
+            "findCosmeticSeparator": {
+                "kind": "function"
+            },
+            "initParserContext": {
+                "kind": "function"
+            },
+            "isHostRuleCandidate": {
+                "kind": "function"
+            }
+        },
+        "./generator": {
+            "AdgScriptletInjectionBodyGenerator": {
+                "kind": "class",
+                "static": [
+                    "ERROR_MESSAGES",
+                    "generate",
+                    "generateFromRawParams"
+                ],
+                "instance": []
+            },
+            "CosmeticRuleBodyGenerator": {
+                "kind": "class",
+                "static": [
+                    "generate"
+                ],
+                "instance": []
+            },
+            "CosmeticRuleGenerator": {
+                "kind": "class",
+                "static": [
+                    "generate"
+                ],
+                "instance": []
+            },
+            "FilterListGenerator": {
+                "kind": "class",
+                "static": [
+                    "generate"
+                ],
+                "instance": []
+            },
+            "RuleGenerator": {
+                "kind": "class",
+                "static": [
+                    "generate"
+                ],
+                "instance": []
+            }
+        },
+        "./converter": {
+            "CONVERTER_PARSE_OPTIONS": {
+                "kind": "object",
+                "keys": [
+                    "isLocIncluded",
+                    "parseAbpSpecificRules",
+                    "parseCssDeclarationList",
+                    "parseCssSelectorList",
+                    "parseHtmlFilteringRuleBodies",
+                    "parseUboSpecificRules"
+                ]
+            },
+            "FilterListConversionResult": {
+                "kind": "class",
+                "static": [
+                    "empty"
+                ],
+                "instance": [
+                    "getConvertedRuleOriginal",
+                    "getOriginalContent",
+                    "getOriginalRuleIndex",
+                    "getOriginalRuleText",
+                    "getRuleText",
+                    "hasOffset",
+                    "isConverted"
+                ]
+            },
+            "FilterListConverter": {
+                "kind": "class",
+                "static": [
+                    "convertToAbp",
+                    "convertToAdg",
+                    "convertToUbo"
+                ],
+                "instance": []
+            },
+            "RawFilterListConverter": {
+                "kind": "class",
+                "static": [
+                    "convertToAbp",
+                    "convertToAdg",
+                    "convertToUbo"
+                ],
+                "instance": []
+            },
+            "RawRuleConverter": {
+                "kind": "class",
+                "static": [
+                    "convertToAbp",
+                    "convertToAdg",
+                    "convertToUbo"
+                ],
+                "instance": []
+            },
+            "RuleConverter": {
+                "kind": "class",
+                "static": [
+                    "convertToAbp",
+                    "convertToAdg",
+                    "convertToUbo"
+                ],
+                "instance": []
+            },
+            "conversionSourceMapValidator": {
+                "kind": "object",
+                "keys": [
+                    "_cached",
+                    "_def",
+                    "and",
+                    "array",
+                    "augment",
+                    "brand",
+                    "catch",
+                    "default",
+                    "describe",
+                    "isNullable",
+                    "isOptional",
+                    "nonstrict",
+                    "nullable",
+                    "nullish",
+                    "optional",
+                    "or",
+                    "parse",
+                    "parseAsync",
+                    "pipe",
+                    "promise",
+                    "readonly",
+                    "refine",
+                    "refinement",
+                    "safeParse",
+                    "safeParseAsync",
+                    "spa",
+                    "superRefine",
+                    "transform",
+                    "~standard"
+                ]
+            },
+            "createEmptyConversionSourceMap": {
+                "kind": "function"
+            },
+            "getModifierAliases": {
+                "kind": "function"
+            }
+        },
+        "./utils": {
+            "ADBLOCK_URL_SEPARATOR": {
+                "kind": "string"
+            },
+            "ADBLOCK_URL_SEPARATOR_REGEX": {
+                "kind": "string"
+            },
+            "ADBLOCK_URL_START": {
+                "kind": "string"
+            },
+            "ADBLOCK_URL_START_REGEX": {
+                "kind": "string"
+            },
+            "ADBLOCK_WILDCARD": {
+                "kind": "string"
+            },
+            "ADBLOCK_WILDCARD_REGEX": {
+                "kind": "string"
+            },
+            "ADG_SCRIPTLET_MASK": {
+                "kind": "string"
+            },
+            "AGLINT_COMMAND_PREFIX": {
+                "kind": "string"
+            },
+            "AdblockSyntax": {
+                "kind": "object",
+                "keys": [
+                    "Abp",
+                    "Adg",
+                    "Common",
+                    "Ubo"
+                ]
+            },
+            "COMMA": {
+                "kind": "string"
+            },
+            "COMMA_DOMAIN_LIST_SEPARATOR": {
+                "kind": "string"
+            },
+            "CosmeticRuleSeparatorUtils": {
+                "kind": "class",
+                "static": [
+                    "find",
+                    "isException",
+                    "isExtendedCssMarker"
+                ],
+                "instance": []
+            },
+            "DomainUtils": {
+                "kind": "class",
+                "static": [
+                    "isValidDomainOrHostname"
+                ],
+                "instance": []
+            },
+            "HINT_MARKER": {
+                "kind": "string"
+            },
+            "IF": {
+                "kind": "string"
+            },
+            "INCLUDE": {
+                "kind": "string"
+            },
+            "LogicalExpressionUtils": {
+                "kind": "class",
+                "static": [
+                    "evaluate",
+                    "getVariables"
+                ],
+                "instance": []
+            },
+            "MODIFIERS_SEPARATOR": {
+                "kind": "string"
+            },
+            "MODIFIER_ASSIGN_OPERATOR": {
+                "kind": "string"
+            },
+            "NEGATION_MARKER": {
+                "kind": "string"
+            },
+            "NETWORK_RULE_EXCEPTION_MARKER": {
+                "kind": "string"
+            },
+            "NETWORK_RULE_SEPARATOR": {
+                "kind": "string"
+            },
+            "PIPE": {
+                "kind": "string"
+            },
+            "PIPE_MODIFIER_SEPARATOR": {
+                "kind": "string"
+            },
+            "PREPROCESSOR_MARKER": {
+                "kind": "string"
+            },
+            "PositionProvider": {
+                "kind": "class",
+                "static": [],
+                "instance": [
+                    "convertOffsetToPosition"
+                ]
+            },
+            "QuoteType": {
+                "kind": "object",
+                "keys": [
+                    "Backtick",
+                    "Double",
+                    "None",
+                    "Single"
+                ]
+            },
+            "QuoteUtils": {
+                "kind": "class",
+                "static": [
+                    "escapeAttributeDoubleQuotes",
+                    "escapeUnescapedOccurrences",
+                    "getStringQuoteType",
+                    "processAttributeDoubleQuotes",
+                    "quoteAndJoinStrings",
+                    "removeQuotes",
+                    "removeQuotesAndUnescape",
+                    "setStringQuoteType",
+                    "unescapeAttributeDoubleQuotes",
+                    "unescapeSingleEscapedOccurrences"
+                ],
+                "instance": []
+            },
+            "RegExpUtils": {
+                "kind": "class",
+                "static": [
+                    "ensureSlashes",
+                    "escapeRegexSpecials",
+                    "getCoreLibsRegexEnd",
+                    "getExactLengthPattern",
+                    "getLengthLookahead",
+                    "getLengthRegexp",
+                    "globToRegExp",
+                    "globToRegExpBody",
+                    "globToUboRegExp",
+                    "isCoreLibsRegexArgument",
+                    "isNegatedRegexPattern",
+                    "isRegexPattern",
+                    "negateRegexPattern",
+                    "parseCoreLibsRegexArgument",
+                    "parseCoreLibsRegexArgumentWithEnd",
+                    "patternToRegexp",
+                    "removeNegationFromRegexPattern"
+                ],
+                "instance": []
+            },
+            "RuleCategorizer": {
+                "kind": "class",
+                "static": [],
+                "instance": [
+                    "categorize"
+                ]
+            },
+            "SAFARI_CB_AFFINITY": {
+                "kind": "string"
+            },
+            "SLASH": {
+                "kind": "string"
+            },
+            "SPECIAL_PSEUDO_CLASS_NAMES": {
+                "kind": "array"
+            },
+            "SPECIAL_REGEX_SYMBOLS": {
+                "kind": "object",
+                "keys": []
+            },
+            "UBO_SCRIPTLET_MASK": {
+                "kind": "string"
+            },
+            "cloneAgentCommentRule": {
+                "kind": "function"
+            },
+            "cloneAppList": {
+                "kind": "function"
+            },
+            "cloneCommentRule": {
+                "kind": "function"
+            },
+            "cloneConfigCommentRule": {
+                "kind": "function"
+            },
+            "cloneCssAtRule": {
+                "kind": "function"
+            },
+            "cloneCssAtRulePrelude": {
+                "kind": "function"
+            },
+            "cloneCssBlock": {
+                "kind": "function"
+            },
+            "cloneCssInjectionRule": {
+                "kind": "function"
+            },
+            "cloneCssInjectionRuleBody": {
+                "kind": "function"
+            },
+            "cloneCssRule": {
+                "kind": "function"
+            },
+            "cloneDomainList": {
+                "kind": "function"
+            },
+            "cloneElementHidingRule": {
+                "kind": "function"
+            },
+            "cloneElementHidingRuleBody": {
+                "kind": "function"
+            },
+            "cloneEmptyRule": {
+                "kind": "function"
+            },
+            "cloneExpression": {
+                "kind": "function"
+            },
+            "cloneFilterList": {
+                "kind": "function"
+            },
+            "cloneHintCommentRule": {
+                "kind": "function"
+            },
+            "cloneHostRule": {
+                "kind": "function"
+            },
+            "cloneHtmlFilteringRule": {
+                "kind": "function"
+            },
+            "cloneHtmlFilteringRuleBody": {
+                "kind": "function"
+            },
+            "cloneInvalidRule": {
+                "kind": "function"
+            },
+            "cloneJsInjectionRule": {
+                "kind": "function"
+            },
+            "cloneListItem": {
+                "kind": "function"
+            },
+            "cloneMetadataCommentRule": {
+                "kind": "function"
+            },
+            "cloneMethodList": {
+                "kind": "function"
+            },
+            "cloneModifier": {
+                "kind": "function"
+            },
+            "cloneModifierList": {
+                "kind": "function"
+            },
+            "cloneNetworkRule": {
+                "kind": "function"
+            },
+            "cloneParameter": {
+                "kind": "function"
+            },
+            "cloneParameterList": {
+                "kind": "function"
+            },
+            "clonePreProcessorCommentRule": {
+                "kind": "function"
+            },
+            "cloneRaw": {
+                "kind": "function"
+            },
+            "cloneRule": {
+                "kind": "function"
+            },
+            "cloneScriptletInjectionRule": {
+                "kind": "function"
+            },
+            "cloneScriptletInjectionRuleBody": {
+                "kind": "function"
+            },
+            "cloneSelectorList": {
+                "kind": "function"
+            },
+            "cloneStealthOptionList": {
+                "kind": "function"
+            },
+            "cloneUboSelector": {
+                "kind": "function"
+            },
+            "cloneValue": {
+                "kind": "function"
+            },
+            "collectRegexValueRegions": {
+                "kind": "function"
+            },
+            "findNetworkRuleSeparatorIndex": {
+                "kind": "function"
+            },
+            "getBitCount": {
+                "kind": "function"
+            },
+            "hasNativeCssPseudoClass": {
+                "kind": "function"
+            },
+            "isModifierListStart": {
+                "kind": "function"
+            }
+        },
+        "./walker": {
+            "WalkAction": {
+                "kind": "object",
+                "keys": [
+                    "Skip",
+                    "Stop"
+                ]
+            },
+            "find": {
+                "kind": "function"
+            },
+            "findAll": {
+                "kind": "function"
+            },
+            "findLast": {
+                "kind": "function"
+            },
+            "walk": {
+                "kind": "function"
+            }
+        }
+    },
+    "declared": {
+        ".": {
+            "ADBLOCK_URL_SEPARATOR": "const",
+            "ADBLOCK_URL_SEPARATOR_REGEX": "const",
+            "ADBLOCK_URL_START": "const",
+            "ADBLOCK_URL_START_REGEX": "const",
+            "ADBLOCK_WILDCARD": "const",
+            "ADBLOCK_WILDCARD_REGEX": "const",
+            "ADG_SCRIPTLET_MASK": "const",
+            "AGLINT_COMMAND_PREFIX": "const",
+            "AGTREE_VERSION": "const",
+            "AdblockProduct": "const+type",
+            "AdblockSyntax": "const+type",
+            "AdblockSyntaxError": "class",
+            "Agent": "interface",
+            "AgentCommentRule": "interface",
+            "AnyCommentRule": "type",
+            "AnyCosmeticRule": "type",
+            "AnyExpressionNode": "type",
+            "AnyNetworkRule": "type",
+            "AnyRule": "type",
+            "App": "type",
+            "AppList": "interface",
+            "AttributeSelector": "type",
+            "AttributeSelectorFlagValue": "const+type",
+            "AttributeSelectorOperatorValue": "const+type",
+            "AttributeSelectorWithValue": "interface",
+            "AttributeSelectorWithoutValue": "interface",
+            "COMMA_DOMAIN_LIST_SEPARATOR": "const",
+            "CONVERTER_PARSE_OPTIONS": "const",
+            "CapacityOverflowError": "class",
+            "CapacityRegion": "type",
+            "ClassSelector": "interface",
+            "CommentBase": "interface",
+            "CommentMarker": "const+type",
+            "CommentRule": "interface",
+            "CommentRuleType": "const+type",
+            "ComplexSelector": "interface",
+            "ConfigCommentRule": "interface",
+            "ConversionSourceMap": "type",
+            "CosmeticRule": "interface",
+            "CosmeticRuleDataReader": "class",
+            "CosmeticRuleSeparator": "const+type",
+            "CosmeticRuleSeparatorFinderResult": "interface",
+            "CosmeticRuleSeparatorKind": "const+type",
+            "CosmeticRuleSeparatorUtils": "class",
+            "CosmeticRuleType": "const+type",
+            "CssAtRule": "interface",
+            "CssAtRulePrelude": "interface",
+            "CssBlock": "interface",
+            "CssDeclaration": "interface",
+            "CssDeclarationList": "interface",
+            "CssInjectionRule": "interface",
+            "CssInjectionRuleBody": "interface",
+            "CssRule": "interface",
+            "Domain": "type",
+            "DomainItem": "interface",
+            "DomainList": "interface",
+            "DomainListSeparator": "type",
+            "DomainUtils": "class",
+            "ElementHidingRule": "interface",
+            "ElementHidingRuleBody": "interface",
+            "EmptyLineCallback": "type",
+            "EmptyRule": "interface",
+            "ExpressionOperatorNode": "interface",
+            "ExpressionParenthesisNode": "interface",
+            "ExpressionVariableNode": "interface",
+            "FilterList": "interface",
+            "FilterListConversionError": "interface",
+            "FilterListConversionResult": "class",
+            "FilterListConvertOptions": "interface",
+            "FilterListConverter": "class",
+            "FilterListGenerator": "class",
+            "FilterListParseOptions": "interface",
+            "FilterListPipeline": "class",
+            "FilterListScanner": "class",
+            "GenericPlatform": "const+type",
+            "HINT_MARKER": "const",
+            "Hint": "interface",
+            "HintCommentRule": "interface",
+            "HostRule": "interface",
+            "HostnameList": "interface",
+            "HtmlFilteringRule": "interface",
+            "HtmlFilteringRuleBody": "interface",
+            "IF": "const",
+            "INCLUDE": "const",
+            "IdSelector": "interface",
+            "InvalidRule": "interface",
+            "JsInjectionRule": "interface",
+            "LegacyParserOptions": "interface",
+            "ListItemNodeType": "const+type",
+            "ListNodeType": "const+type",
+            "Location": "interface",
+            "LocationRange": "interface",
+            "LogicalExpressionUtils": "class",
+            "MAX_DOMAIN_CAPACITY": "const",
+            "MAX_MODIFIER_CAPACITY": "const",
+            "MAX_SCRIPTLET_BODY_CAPACITY": "const",
+            "MAX_TOKEN_CAPACITY": "const",
+            "MODIFIERS_SEPARATOR": "const",
+            "MODIFIER_ASSIGN_OPERATOR": "const",
+            "MetadataCommentRule": "interface",
+            "Method": "type",
+            "MethodList": "interface",
+            "Modifier": "interface",
+            "ModifierList": "interface",
+            "NATIVE_CSS_PSEUDO_CLASSES": "const",
+            "NEGATION_MARKER": "const",
+            "NETWORK_RULE_EXCEPTION_MARKER": "const",
+            "NETWORK_RULE_SEPARATOR": "const",
+            "NetworkRule": "interface",
+            "NetworkRuleDataReader": "class",
+            "NetworkRuleType": "const+type",
+            "Node": "interface",
+            "NodeType": "const+type",
+            "NotImplementedError": "class",
+            "OnParseError": "type",
+            "OperatorValue": "const+type",
+            "PIPE_MODIFIER_SEPARATOR": "const",
+            "PREPROCESSOR_MARKER": "const",
+            "Parameter": "interface",
+            "ParameterList": "interface",
+            "ParseOptions": "interface",
+            "ParserCapacity": "interface",
+            "Platform": "class",
+            "PlatformExpressionEvaluator": "class",
+            "Position": "interface",
+            "PositionProvider": "class",
+            "PreProcessorCommentRule": "interface",
+            "ProductCode": "enum",
+            "PseudoClassSelector": "interface",
+            "QuoteType": "const+type",
+            "QuoteUtils": "class",
+            "REMOVE_PROPERTY": "const",
+            "Raw": "interface",
+            "RawFilterListConverter": "class",
+            "RawRule": "interface",
+            "RawRuleConverter": "class",
+            "RegExpUtils": "class",
+            "RegexLiteralParts": "interface",
+            "RuleBase": "interface",
+            "RuleCategorizer": "class",
+            "RuleCategory": "const+type",
+            "RuleConversionError": "class",
+            "RuleConverter": "class",
+            "RuleGenerator": "class",
+            "RuleKind": "enum",
+            "RuleParser": "class",
+            "RuleParserPipeline": "class",
+            "SAFARI_CB_AFFINITY": "const",
+            "SPECIAL_PSEUDO_CLASS_NAMES": "const",
+            "SPECIAL_REGEX_SYMBOLS": "const",
+            "SYNTAX_ABP": "const",
+            "SYNTAX_ADG": "const",
+            "SYNTAX_ALL": "const",
+            "SYNTAX_UBO": "const",
+            "SYNTAX_UNKNOWN": "const",
+            "ScanCallback": "type",
+            "ScanErrorCallback": "type",
+            "ScannedRuleInfo": "interface",
+            "ScriptletInjectionRule": "interface",
+            "ScriptletInjectionRuleBody": "interface",
+            "SelectorCombinator": "interface",
+            "SelectorCombinatorValue": "const+type",
+            "SelectorList": "interface",
+            "SimpleSelector": "type",
+            "SpecificPlatform": "const+type",
+            "StealthOption": "type",
+            "StealthOptionList": "interface",
+            "StructuralParseResult": "interface",
+            "SyntaxFlags": "type",
+            "TypeSelector": "interface",
+            "UBO_SCRIPTLET_MASK": "const",
+            "ValidationContext": "class",
+            "ValidationIssue": "type",
+            "Value": "interface",
+            "ValueKind": "const+type",
+            "VariableTable": "type",
+            "combineSyntax": "function",
+            "conversionSourceMapValidator": "const",
+            "createEmptyConversionSourceMap": "function",
+            "defaultParserOptions": "const",
+            "getHumanReadableProductName": "const",
+            "getModifierAliases": "function",
+            "hasAllProducts": "function",
+            "hasNativeCssPseudoClass": "const",
+            "hasProduct": "function",
+            "isHostRuleCandidate": "function",
+            "isUnknown": "function",
+            "modifierValidator": "const",
+            "modifiersCompatibilityTable": "const",
+            "parseAppList": "const",
+            "parseDomainList": "const",
+            "parseMethodList": "const",
+            "parseModifier": "const",
+            "parseStealthOptionList": "const",
+            "redirectsCompatibilityTable": "const",
+            "scriptletsCompatibilityTable": "const"
+        },
+        "./compat": {
+            "LegacyParserOptions": "interface",
+            "OnParseError": "type",
+            "RuleParser": "class",
+            "defaultParserOptions": "const"
+        },
+        "./parser": {
+            "AT_MIN_DATA_SLOTS": "const",
+            "AdgCssInjectionParser": "class",
+            "AgentCommentParser": "class",
+            "CSS_INJ_MIN_DATA_SLOTS": "const",
+            "CommentKind": "enum",
+            "CommentParser": "class",
+            "CosmeticRuleDataReader": "class",
+            "CosmeticRuleSeparatorKind": "const+type",
+            "CssAtRuleParser": "class",
+            "DomainItem": "interface",
+            "DomainListParser": "class",
+            "ElementHidingParser": "class",
+            "HintCommentParser": "class",
+            "LegacyParserOptions": "interface",
+            "LogicalExpressionParser": "class",
+            "MetadataCommentParser": "class",
+            "ModifierListParser": "class",
+            "ModifierParser": "class",
+            "NetworkRuleDataReader": "class",
+            "NetworkRuleParser": "class",
+            "OnParseError": "type",
+            "ParameterListParser": "class",
+            "ParserContext": "interface",
+            "PreprocessorCommentParser": "class",
+            "RuleClassifier": "class",
+            "RuleKind": "enum",
+            "RuleParser": "class",
+            "RuleParserOptions": "interface",
+            "SL_MIN_DATA_SLOTS": "const",
+            "SelectorListParser": "class",
+            "SimpleCommentParser": "class",
+            "StructuralRuleParser": "class",
+            "ValueParser": "class",
+            "cosmeticSepStartIndex": "function",
+            "cosmeticSepTokenCount": "function",
+            "createParserContext": "function",
+            "defaultParserOptions": "const",
+            "findCosmeticSeparator": "function",
+            "initParserContext": "function",
+            "isHostRuleCandidate": "function"
+        },
+        "./generator": {
+            "AdgScriptletInjectionBodyGenerator": "class",
+            "CosmeticRuleBodyGenerator": "class",
+            "CosmeticRuleGenerator": "class",
+            "FilterListGenerator": "class",
+            "RuleGenerator": "class"
+        },
+        "./converter": {
+            "CONVERTER_PARSE_OPTIONS": "const",
+            "ConversionSourceMap": "type",
+            "FilterListConversionError": "interface",
+            "FilterListConversionResult": "class",
+            "FilterListConvertOptions": "interface",
+            "FilterListConverter": "class",
+            "RawFilterListConverter": "class",
+            "RawRuleConverter": "class",
+            "RuleConverter": "class",
+            "conversionSourceMapValidator": "const",
+            "createEmptyConversionSourceMap": "function",
+            "getModifierAliases": "function"
+        },
+        "./utils": {
+            "ADBLOCK_URL_SEPARATOR": "const",
+            "ADBLOCK_URL_SEPARATOR_REGEX": "const",
+            "ADBLOCK_URL_START": "const",
+            "ADBLOCK_URL_START_REGEX": "const",
+            "ADBLOCK_WILDCARD": "const",
+            "ADBLOCK_WILDCARD_REGEX": "const",
+            "ADG_SCRIPTLET_MASK": "const",
+            "AGLINT_COMMAND_PREFIX": "const",
+            "AdblockSyntax": "const+type",
+            "COMMA": "const",
+            "COMMA_DOMAIN_LIST_SEPARATOR": "const",
+            "CosmeticRuleSeparatorFinderResult": "interface",
+            "CosmeticRuleSeparatorUtils": "class",
+            "DomainUtils": "class",
+            "HINT_MARKER": "const",
+            "IF": "const",
+            "INCLUDE": "const",
+            "LogicalExpressionUtils": "class",
+            "MODIFIERS_SEPARATOR": "const",
+            "MODIFIER_ASSIGN_OPERATOR": "const",
+            "NEGATION_MARKER": "const",
+            "NETWORK_RULE_EXCEPTION_MARKER": "const",
+            "NETWORK_RULE_SEPARATOR": "const",
+            "PIPE": "const",
+            "PIPE_MODIFIER_SEPARATOR": "const",
+            "PREPROCESSOR_MARKER": "const",
+            "Position": "interface",
+            "PositionProvider": "class",
+            "QuoteType": "const+type",
+            "QuoteUtils": "class",
+            "ReadonlyRecord": "type",
+            "RegExpUtils": "class",
+            "RegexLiteralParts": "interface",
+            "RegexValueRegion": "type",
+            "RuleCategorizer": "class",
+            "SAFARI_CB_AFFINITY": "const",
+            "SLASH": "const",
+            "SPECIAL_PSEUDO_CLASS_NAMES": "const",
+            "SPECIAL_REGEX_SYMBOLS": "const",
+            "UBO_SCRIPTLET_MASK": "const",
+            "VariableTable": "type",
+            "cloneAgentCommentRule": "function",
+            "cloneAppList": "function",
+            "cloneCommentRule": "function",
+            "cloneConfigCommentRule": "function",
+            "cloneCssAtRule": "function",
+            "cloneCssAtRulePrelude": "function",
+            "cloneCssBlock": "function",
+            "cloneCssInjectionRule": "function",
+            "cloneCssInjectionRuleBody": "function",
+            "cloneCssRule": "function",
+            "cloneDomainList": "function",
+            "cloneElementHidingRule": "function",
+            "cloneElementHidingRuleBody": "function",
+            "cloneEmptyRule": "function",
+            "cloneExpression": "function",
+            "cloneFilterList": "function",
+            "cloneHintCommentRule": "function",
+            "cloneHostRule": "function",
+            "cloneHtmlFilteringRule": "function",
+            "cloneHtmlFilteringRuleBody": "function",
+            "cloneInvalidRule": "function",
+            "cloneJsInjectionRule": "function",
+            "cloneListItem": "function",
+            "cloneMetadataCommentRule": "function",
+            "cloneMethodList": "function",
+            "cloneModifier": "function",
+            "cloneModifierList": "function",
+            "cloneNetworkRule": "function",
+            "cloneParameter": "function",
+            "cloneParameterList": "function",
+            "clonePreProcessorCommentRule": "function",
+            "cloneRaw": "function",
+            "cloneRule": "function",
+            "cloneScriptletInjectionRule": "function",
+            "cloneScriptletInjectionRuleBody": "function",
+            "cloneSelectorList": "function",
+            "cloneStealthOptionList": "function",
+            "cloneUboSelector": "function",
+            "cloneValue": "function",
+            "collectRegexValueRegions": "function",
+            "findNetworkRuleSeparatorIndex": "function",
+            "getBitCount": "function",
+            "hasNativeCssPseudoClass": "const",
+            "isModifierListStart": "function"
+        },
+        "./walker": {
+            "AnyWalkNode": "type",
+            "FindPredicate": "type",
+            "WalkAction": "const",
+            "WalkActionType": "type",
+            "WalkCallback": "type",
+            "WalkOptions": "interface",
+            "find": "function",
+            "findAll": "function",
+            "findLast": "function",
+            "walk": "function"
+        }
+    }
+}
