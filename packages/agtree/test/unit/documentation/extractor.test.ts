@@ -79,11 +79,10 @@ describe('documentation example extractor', () => {
         ].join('\n'), SOURCE);
 
         expect(result.desyncs).toEqual([]);
-        expect(result.examples.map((example) => example.text)).toEqual(expect.arrayContaining([
+        expect(result.examples.map((example) => example.text)).toEqual([
             '||example.com^$script',
             '||example.org^$image',
-        ]));
-        expect(result.examples.map((example) => example.text)).not.toContain('||example.net^$font');
+        ]);
     });
 
     it('reports a desynchronizing fence and emits no heading prose as a rule', () => {
