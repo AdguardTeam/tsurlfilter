@@ -94,11 +94,11 @@ allocate during the structural parse:
   building temporary strings.
 - AST allocation is deferred to `src/ast-builder/`.
 - There are two exceptions, both for regular expressions:
-  - `collectRegexValueRegions()` allocates a small region array for a network
-    rule that carries a `=/…/` regex value.
-  - `findRegexpLiteralEnd()` stores scan positions and results for a cosmetic
-    rule that carries a regular expression in a raw Extended CSS argument, for
-    example `:contains(/ads/)`. They keep the scan linear.
+    - `collectRegexValueRegions()` allocates a small region array for a network
+      rule that carries a `=/…/` regex value.
+    - `findRegexpLiteralEnd()` stores scan positions and results for a cosmetic
+      rule that carries a regular expression in a raw Extended CSS argument, for
+      example `:contains(/ads/)`. They keep the scan linear.
 
 See [`../../AGENTS.md`](../../AGENTS.md) for the package-wide
 contribution rules.

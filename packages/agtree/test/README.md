@@ -217,13 +217,14 @@ use `passWithNoTests` at the root until their owners add tests.
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm test` | Run all projects. |
+| `pnpm test` | Run all projects. It needs no build. |
 | `pnpm test:unit` | Run unit-level test directories. |
 | `pnpm test:integration` | Run contract-level test directories. |
 | `pnpm test:e2e` | Run `test/e2e`. |
 | `pnpm test:regression` | Select `[regression]` titles and fuzz regressions. |
 | `pnpm test:coverage` | Run `default` with Istanbul coverage. |
-| `pnpm test:api-types` | Run `tsd` union, narrowing, and option-key checks. |
+| `pnpm test:api` | Build, then compare the exports with the snapshot and run the `tsd` type tests. |
+| `pnpm test:api:update` | Build, then update the export snapshot after an intended change. |
 | `pnpm test:corpus` | Check committed corpus samples, mutants, and padding. |
 | `pnpm test:fuzz` | Run 20,000 fixed-seed mutation cases. |
 | `pnpm test:grammar` | Run 5,000 generated cases per grammar family. |
@@ -278,7 +279,7 @@ fixes or reintroduces its defect.
 | `equivalence/structural.test.ts` | Complete cosmetic cursor and materialization checks. |
 | `equivalence/list.test.ts` | List/per-line parity, 17 variants, 8 BOM failures, 8,581 trailing-CR differences. |
 | `converter/consistency.test.ts` | Converter: target, invariant, idempotence, adapter, list, and no-op checks. |
-| `api/` | Seven-entry surface snapshot, `tsd` types, 22 misuse cases with 8 current throws, and error-code inputs. |
+| `api/` | `tsd` types, 22 misuse cases with 8 current throws, and error-code inputs. |
 
 The retained marker scenarios are `uBO style rule`, `domain list`, and
 `domain list throw`. Each scenario is measured before the next parser call.
@@ -292,8 +293,14 @@ pnpm vitest run --project default test/state test/equivalence
 pnpm vitest run --project default test/converter/consistency.test.ts
 pnpm vitest run --project default test/api
 pnpm vitest run --project serial test/memory/retention.test.ts
-pnpm test:api-types
+pnpm test:api
 ```
+
+The export snapshot `test/api/export-surface.json` and the `tsd` tests check the
+built package, so `pnpm test` does not include them. `pnpm test:api` always
+builds first. `pnpm test:api:check` skips the build; `test:ci` uses it, because
+CI builds in an earlier step. After an intended change of the exports run
+`pnpm test:api:update` and review the diff.
 
 The serial project never runs under coverage. Retention tests construct marker
 strings from fragments. They join each marker only after reading the heap
@@ -395,7 +402,7 @@ baseline to hide a regression.
 
 ## Structure check triage
 
-`structure.config.mjs` defines the target import matrix and entry closures.
+`scripts/structure-config.ts` defines the target import matrix and entry closures.
 `structure-path-map.json` assigns every current source file to its target path,
 action, and owning Jira issue. `structure-baseline.json` contains only current
 violations. Each baseline violation has an owning Jira issue.
@@ -409,6 +416,11 @@ The output has these categories:
   in the same change.
 - `NOVEL-ORPHAN` fails for an unreachable file without an owning later issue.
   Delete the file or correct its mapping and entry references.
+
+Rule L4 reports import cycles. A file cycle is one violation. For directories
+every import that belongs to a cycle of any length is its own violation, for
+example `directory cycle edge: parser -> utils`. A new import into an existing
+cycle is therefore `NEW`.
 
 An unmapped file fails rule L1. Add its current path, target path, action, and
 owning issue to the path map. A stale path-map entry also fails. The self-test
@@ -433,7 +445,8 @@ pnpm test:grammar --family lenient --seed 1 --case 0
 The corpus command checks six option sets. It covers the committed fixtures,
 5,000-line stratified samples, 13 edits per sample, and padding variants. Its
 expected rejections include a source hash. A changed error or source hash needs
-review.
+review. A run with `--limit` reports only new problems. It cannot find stale
+expectations.
 
 The selected parser currently ignores `raws`. Raw-source preservation is not a
 passing feature. The raw-list oracle checks the case contract and records

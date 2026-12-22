@@ -30,7 +30,7 @@ class DistSafety {
     ): void {
         const args = ['--import', 'tsx'];
         if (built) {
-            args.push('--loader', path.join(packageDirectory, 'scripts/dist-loader.mjs'));
+            args.push('--loader', path.join(packageDirectory, 'scripts/dist-loader.ts'));
         }
         args.push(
             path.join(packageDirectory, 'scripts/run-safety-worker.ts'),

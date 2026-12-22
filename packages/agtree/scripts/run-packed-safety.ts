@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { withTemporaryVersion } from './run-smoke';
+import { runCommand, withTemporaryVersion } from './run-smoke';
 
 /**
  * Corpus, mutation, and grammar checks against an unpacked release tarball.
@@ -34,11 +34,13 @@ class PackedSafety {
      * @param packageDirectory AGTree package directory.
      * @param temporaryDirectory Temporary pack directory.
      */
-    private static checkTarball(packageDirectory: string, temporaryDirectory: string): void {
+    private static async checkTarball(packageDirectory: string, temporaryDirectory: string): Promise<void> {
         const tarball = path.join(temporaryDirectory, 'agtree.tgz');
         const unpacked = path.join(temporaryDirectory, 'unpacked');
         mkdirSync(unpacked, { recursive: true });
-        PackedSafety.run('pnpm', ['pack', '--out', tarball], packageDirectory);
+        await withTemporaryVersion(packageDirectory, () => (
+            runCommand('pnpm', ['pack', '--out', tarball], { cwd: packageDirectory, stdio: 'inherit' })
+        ));
         PackedSafety.run('tar', ['-xzf', tarball, '-C', unpacked], packageDirectory);
         const env = {
             ...process.env,
@@ -49,7 +51,7 @@ class PackedSafety {
                 '--import',
                 'tsx',
                 '--loader',
-                path.join(packageDirectory, 'scripts/dist-loader.mjs'),
+                path.join(packageDirectory, 'scripts/dist-loader.ts'),
                 path.join(packageDirectory, 'scripts/run-dist-safety.ts'),
                 '--target',
                 target,
@@ -60,15 +62,13 @@ class PackedSafety {
     /**
      * Runs packed-tarball checks and removes temporary files.
      */
-    public static main(): void {
+    public static async main(): Promise<void> {
         const packageDirectory = fileURLToPath(new URL('..', import.meta.url));
         const cacheRoot = path.resolve(packageDirectory, 'node_modules/.cache');
         mkdirSync(cacheRoot, { recursive: true });
         const temporaryDirectory = mkdtempSync(path.join(cacheRoot, 'agtree-packed-'));
         try {
-            withTemporaryVersion(packageDirectory, () => {
-                PackedSafety.checkTarball(packageDirectory, temporaryDirectory);
-            });
+            await PackedSafety.checkTarball(packageDirectory, temporaryDirectory);
         } finally {
             rmSync(temporaryDirectory, { recursive: true, force: true });
         }
@@ -76,5 +76,8 @@ class PackedSafety {
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
-    PackedSafety.main();
+    PackedSafety.main().catch((error: unknown) => {
+        console.error(error);
+        process.exitCode = 1;
+    });
 }
