@@ -136,6 +136,7 @@
         "@vitest/expect": "catalog:",
         "agtree-v4": "catalog:",
         "agtree-v5": "catalog:",
+        "commander": "catalog:",
         "comment-parser": "^1.4.5",
         "esbuild": "catalog:",
         "eslint": "catalog:",

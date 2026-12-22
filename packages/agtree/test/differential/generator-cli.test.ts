@@ -118,8 +118,12 @@ describe('offline generator CLI', () => {
 
     it.each([
         [['--unknown'], /unknown option/i],
-        [['--seed'], /requires a value/i],
-        [['--suite', 'giant'], /unknown generator suite/i],
+        [['--seed'], /argument missing/i],
+        [['--seed', ''], /requires a value/i],
+        [['--seed', '--verify'], /requires a value/i],
+        [['--suite', 'giant'], /argument 'giant' is invalid.*small, full/i],
+        [['--see', 'x'], /unknown option/i],
+        [['extra'], /too many arguments/i],
     ])('rejects invalid run flags %j', async (argv, expectedError) => {
         await expect(GeneratorCli.run(argv, {})).rejects.toThrow(expectedError);
     });

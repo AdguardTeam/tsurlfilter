@@ -2,6 +2,9 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Command } from 'commander';
+
+import { CliOptions } from '../shared/cli-options';
 import { OperationStatus } from '../shared/status';
 
 import { AdapterAspect } from './adapter';
@@ -136,10 +139,7 @@ export class MinimizeCli {
         const write = dependencies.write ?? ((text: string) => process.stdout.write(text));
         const reference = argv[0] ?? '';
         try {
-            if (argv.length !== 2 || !reference) {
-                throw new Error('Use: diff:minimize <reference> "<rule>" with one reference and one rule');
-            }
-            const input = argv[1];
+            const input = MinimizeCli.parseInput(argv);
             const registry = dependencies.registry ?? MinimizeCli.readRegistry(reference, dependencies.packageRoot);
             const evaluate = (candidate: string): readonly MinimizerDifference[] => (
                 MinimizeCli.differences(dependencies.evaluate ?? MinimizeCli.evaluate, reference, candidate)
@@ -195,6 +195,33 @@ export class MinimizeCli {
                 error: error instanceof Error ? error.message : String(error),
             });
         }
+    }
+
+    /**
+     * Checks the command line and gets the input rule.
+     *
+     * @param argv Reference and exactly one input rule. The rule can start with a dash.
+     *
+     * @returns Input rule.
+     *
+     * @throws Error when the command line does not have one reference and one rule.
+     */
+    private static parseInput(argv: readonly string[]): string {
+        const command = new Command()
+            .argument('<reference>', 'Reference identifier')
+            .argument('<rule>', 'Input rule')
+            .passThroughOptions();
+        try {
+            CliOptions.parse(command, argv);
+        } catch (error) {
+            const detail = error instanceof Error ? error.message : String(error);
+            throw new Error(`Use: diff:minimize <reference> "<rule>" with one reference and one rule (${detail})`);
+        }
+        const [reference, input] = command.args;
+        if (!reference) {
+            throw new Error('Use: diff:minimize <reference> "<rule>" with a non-empty reference');
+        }
+        return input;
     }
 
     /**

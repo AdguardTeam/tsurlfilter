@@ -214,6 +214,41 @@ describe('diff:minimize command', () => {
         expect(DifferentialCliError.exitCode(OperationStatus.Skipped)).toBe(3);
     });
 
+    it('takes a rule that starts with dashes as the rule', () => {
+        let output = '';
+
+        expect(MinimizeCli.main(['agtree-v5', '--xab-z'], {
+            evaluate,
+            registry: registry(),
+            write: (text) => {
+                output = text;
+            },
+        })).toBe(0);
+        expect(JSON.parse(output)).toMatchObject({ input: '--xab-z', minimizedInput: 'abz' });
+    });
+
+    it.each([
+        [[]],
+        [['']],
+        [['', 'xxabqyyz']],
+        [['--unknown', 'xxabqyyz']],
+        [['agtree-v5', 'xxabqyyz', 'extra']],
+    ])('rejects the arguments %j', (argv) => {
+        let output = '';
+
+        expect(MinimizeCli.main(argv, {
+            evaluate,
+            registry: registry(),
+            write: (text) => {
+                output = text;
+            },
+        })).toBe(1);
+        expect(JSON.parse(output)).toMatchObject({
+            status: OperationStatus.Failed,
+            error: expect.stringMatching(/^Use: /),
+        });
+    });
+
     it('requires exactly one reference and one rule', async () => {
         let output = '';
 
