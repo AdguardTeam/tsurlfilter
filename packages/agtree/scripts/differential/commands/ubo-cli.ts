@@ -2,7 +2,6 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { OperationStatus } from '../../shared/status';
 import { DifferentialCliError } from '../cli-status';
 
 import { DifferentialCommandOptions } from './options';
@@ -91,14 +90,7 @@ export class UboDifferentialCli {
             })}\n`);
             return DifferentialCliError.exitCode(result.status);
         } catch (error) {
-            const status = error instanceof DifferentialCliError
-                ? error.status
-                : OperationStatus.Failed;
-            output(`${JSON.stringify({
-                status,
-                error: error instanceof Error ? error.message : String(error),
-            })}\n`);
-            return DifferentialCliError.exitCode(status);
+            return DifferentialCliError.report(error, output);
         }
     }
 }

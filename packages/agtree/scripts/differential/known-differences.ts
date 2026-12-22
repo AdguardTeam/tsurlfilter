@@ -3,6 +3,7 @@ export { KnownDifferenceRegistryCounts } from './known-difference-counts';
 export { KnownDifferenceLifecycle } from './known-difference-lifecycle';
 export { KnownDifferenceRegistry } from './known-difference-registry';
 export {
+    LISTS_REVISION,
     RegistryBaseline,
     RegistryIssueKind,
     type KnownDifferenceEntry,

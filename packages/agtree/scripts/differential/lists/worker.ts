@@ -10,6 +10,7 @@ import { AdapterAspect } from '../adapter';
 import { DifferentialCliError } from '../cli-status';
 import { DifferenceClusterer } from '../cluster';
 import { KnownDifferenceRegistry } from '../known-differences';
+import { ReferenceRedaction } from '../redaction';
 
 import { type ListComparison, ListComparisons } from './comparison';
 import { ListTallies } from './tally';
@@ -23,7 +24,6 @@ import {
     type ListJobResult,
     type ListMinimizeJob,
     type ListMinimizeResult,
-    ListReference,
     type ListTally,
 } from './types';
 
@@ -68,7 +68,7 @@ export class ListWorker {
             outcome = {
                 failure: {
                     status: error instanceof DifferentialCliError ? error.status : OperationStatus.Failed,
-                    message: ListWorker.publicMessage(job.reference, error),
+                    message: ReferenceRedaction.errorMessage(job.reference, error),
                 },
             };
         }
@@ -99,9 +99,7 @@ export class ListWorker {
         for (let start = 0; start < entries.length; start += comparison.batchLines) {
             const batch = entries.slice(start, start + comparison.batchLines);
             const compared = await comparison.compare(batch.map((entry) => entry.text), shard.product);
-            tallies.push(ListTallies.create({
-                entries: batch, product: shard.product, ...compared,
-            }, registry, adapters));
+            tallies.push(ListTallies.create({ entries: batch, ...compared }, registry, adapters));
         }
         return {
             kind: ListJobKind.Compare,
@@ -141,27 +139,10 @@ export class ListWorker {
                 if (error instanceof DifferentialCliError && error.status === OperationStatus.InfraUnavailable) {
                     throw error;
                 }
-                results.push({ error: ListWorker.publicMessage(job.reference, error) });
+                results.push({ error: ReferenceRedaction.errorMessage(job.reference, error) });
             }
         }
         return { kind: ListJobKind.Minimize, results };
-    }
-
-    /**
-     * Gets the public message of an error.
-     *
-     * A message from CoreLibs can contain private diagnostics. Only differential command errors are neutral.
-     *
-     * @param reference Compared reference.
-     * @param error Error of the job.
-     *
-     * @returns Message for the report.
-     */
-    private static publicMessage(reference: ListReference, error: unknown): string {
-        if (reference === ListReference.CoreLibs && !(error instanceof DifferentialCliError)) {
-            return 'The CoreLibs job failed';
-        }
-        return error instanceof Error ? error.message : String(error);
     }
 }
 

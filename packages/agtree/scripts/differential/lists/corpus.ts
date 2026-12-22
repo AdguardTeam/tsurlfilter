@@ -28,7 +28,7 @@ export interface ListCorpora {
     readonly ubo?: ListCorpus;
 
     /**
-     * Known list errors, one per rule text.
+     * Known list errors, one per kind of error and rule text.
      */
     readonly defects: readonly FilterListDefect[];
 }
@@ -87,7 +87,7 @@ export class FilterListCorpus {
      * @returns Corpora and known list errors.
      *
      * @throws AcquisitionError when the cache has no verified copy of a list.
-     * @throws DifferentialCliError when no list is selected, or a list cannot be read completely.
+     * @throws DifferentialCliError when a list cannot be read completely.
      */
     public static async build(options: ListCorpusOptions): Promise<ListCorpora> {
         const {
@@ -98,7 +98,6 @@ export class FilterListCorpus {
         const ubo = new UniqueLines();
         const defects = new Map<string, FilterListDefect>();
         const uboFiles: { file: string; sha256: string; text: string; records: UboLineRecord[] }[] = [];
-        let selectedLists = 0;
         for (const [repository, { files }] of Object.entries(lock.repositories)) {
             const isUbo = repository === FilterListRepository.UAssets;
             for (const file of files) {
@@ -124,22 +123,18 @@ export class FilterListCorpus {
                 if (!isSelected(name)) {
                     continue;
                 }
-                selectedLists += 1;
                 all.add({
                     name,
                     sha256: file.sha256,
                     product: isUbo ? ValidatorProduct.UboForFirefox : ValidatorProduct.AdguardForWindows,
                 }, records.map((record) => ({ ...record, active: true })));
-                for (const defect of FilterListDefectDetector.detectLines(name, records.map((record) => record.text))) {
+                for (const defect of FilterListDefectDetector.detectRecords(name, records)) {
                     const key = `${defect.explanation}\0${defect.text}`;
                     if (!defects.has(key)) {
                         defects.set(key, defect);
                     }
                 }
             }
-        }
-        if (selectedLists === 0) {
-            throw new DifferentialCliError(OperationStatus.Failed, 'No list matches the --lists option');
         }
         if (evaluator) {
             const isIncluded = UboProvider.includeActivity(uboFiles);
@@ -159,6 +154,27 @@ export class FilterListCorpus {
             ...(evaluator ? { ubo: ubo.write(directory, 'ubo', shardLines, limit) } : {}),
             defects: [...defects.values()],
         };
+    }
+
+    /**
+     * Checks that every part of the `--lists` option selects a list.
+     *
+     * @param lock Pinned lists.
+     * @param names Parts of list names.
+     *
+     * @throws DifferentialCliError when a part matches no list.
+     */
+    public static checkNames(lock: FilterListsLock, names: readonly string[]): void {
+        const lists = Object.entries(lock.repositories).flatMap(([repository, { files }]) => (
+            files.map((file) => `${repository}/${file.path}`)
+        ));
+        const unknown = names.filter((part) => !lists.some((name) => name.includes(part)));
+        if (unknown.length > 0) {
+            throw new DifferentialCliError(
+                OperationStatus.Failed,
+                `No list matches this part of the --lists option: ${unknown.join(', ')}`,
+            );
+        }
     }
 
     /**

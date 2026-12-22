@@ -1,9 +1,4 @@
-import {
-    existsSync,
-    mkdtempSync,
-    realpathSync,
-    rmSync,
-} from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { availableParallelism, loadavg, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +11,7 @@ import { type NodeReportMetadataDependencies, ReportMetadata } from '../../share
 import { OperationStatus } from '../../shared/status';
 import type { UboSandboxEvaluator } from '../../shared/ubo-sandbox';
 import { DifferentialCliError } from '../cli-status';
+import { BuiltPackage } from '../commands/built-package';
 import { CandidateAdapterName } from '../commands/options';
 import { KnownDifferenceRegistry } from '../known-differences';
 import { DifferentialReport, type DifferentialReportPaths } from '../report';
@@ -206,25 +202,28 @@ export class ListDifferential {
     public static async run(options: ListDifferentialOptions = {}): Promise<ListDifferentialResult> {
         const started = Date.now();
         const packageRoot = realpathSync(options.packageRoot ?? PACKAGE_ROOT);
-        const distPath = path.join(packageRoot, 'dist', 'index.js');
-        if (!existsSync(distPath)) {
-            throw new DifferentialCliError(
-                OperationStatus.InfraUnavailable,
-                'Build the AGTree package before the differential command',
-            );
+        const { distPath, failure } = BuiltPackage.entryPoint(packageRoot);
+        if (failure) {
+            throw new DifferentialCliError(failure.status, failure.reason);
         }
         const selected = options.references ?? Object.values(ListReference);
         const isCoreLibsMissing = CoreLibsRunner.adapterExecutable(options.environment ?? process.env) === undefined;
         const references = selected.filter((reference) => reference !== ListReference.CoreLibs || !isCoreLibsMissing);
-        const skipped: ListReferenceResult[] = selected.length === references.length ? [] : [{
-            reference: ListReference.CoreLibs,
-            status: OperationStatus.Skipped,
-            message: CoreLibsRunner.unavailableMessage,
-        }];
         const size = options.jobs ?? Math.min(MAX_DEFAULT_JOBS, availableParallelism());
         const directory = mkdtempSync(path.join(realpathSync(tmpdir()), 'agtree-lists-'));
+        const pool = new ListWorkerPool(size, options.execute ?? ListWorkerPool.processExecutor(directory));
+        const removeDirectory = (): void => rmSync(directory, { recursive: true, force: true });
+        const onSignal = (signal: NodeJS.Signals): void => {
+            pool.stop();
+            removeDirectory();
+            // Without a listener, the repeated signal ends the process in the default way.
+            process.off('SIGINT', onSignal);
+            process.off('SIGTERM', onSignal);
+            process.kill(process.pid, signal);
+        };
+        process.on('SIGINT', onSignal);
+        process.on('SIGTERM', onSignal);
         try {
-            const pool = new ListWorkerPool(size, options.execute ?? ListWorkerPool.processExecutor(directory));
             const results = references.length === 0
                 ? []
                 : await ListDifferential.compare({
@@ -232,7 +231,13 @@ export class ListDifferential {
                 });
             return {
                 status: ListDifferential.status(results),
-                references: [...results, ...skipped],
+                references: selected.map((reference) => (
+                    results.find((result) => result.reference === reference) ?? {
+                        reference,
+                        status: OperationStatus.Skipped,
+                        message: CoreLibsRunner.unavailableMessage,
+                    }
+                )),
                 resources: {
                     seconds: Math.round((Date.now() - started) / 1000),
                     jobs: size,
@@ -242,7 +247,9 @@ export class ListDifferential {
                 },
             };
         } finally {
-            rmSync(directory, { recursive: true, force: true });
+            process.off('SIGINT', onSignal);
+            process.off('SIGTERM', onSignal);
+            removeDirectory();
         }
     }
 
@@ -275,6 +282,7 @@ export class ListDifferential {
         const adapters = options.adapters ?? Object.values(CandidateAdapterName);
         const load = { before: loadavg(), after: loadavg() };
         const lock = await LockFile.readFilterLists(path.join(packageRoot, LISTS_LOCK));
+        FilterListCorpus.checkNames(lock, options.lists ?? []);
 
         progress('Reading the pinned lists');
         const evaluator = references.includes(ListReference.Ubo)
@@ -352,9 +360,10 @@ export class ListDifferential {
             const meta = ReportMetadata.collectNode({
                 packageRoot,
                 distPath,
-                refs: { reference, ...Object.fromEntries(commits) },
+                refs: { ...Object.fromEntries(commits), ...ListComparisons.releasedVersion(reference) },
                 corpus: [...corpus.lists],
                 method: {
+                    reference,
                     adapters: [...adapters],
                     lists: options.lists ?? null,
                     limit: options.limit ?? null,

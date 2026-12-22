@@ -87,7 +87,7 @@ describe('uBO corpus provider', () => {
         }, {
             file: 'filters/filters-general.txt',
             text: '||included.example.org^',
-        }]);
+        }].map((file) => ({ ...file, records: UboProvider.logicalLines(file) })));
 
         expect(graph).toEqual([{
             file: 'filters/filters.txt',

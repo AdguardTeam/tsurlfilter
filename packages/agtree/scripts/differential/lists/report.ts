@@ -1,17 +1,16 @@
 import { type ReportMetadata as ReportMetadataData } from '../../shared/report-metadata';
 import { OperationStatus } from '../../shared/status';
 import type { KnownDifferenceRegistryData } from '../known-differences';
+import { ReferenceRedaction } from '../redaction';
 import type { DifferentialReportFiles, FilterListDefect } from '../report';
 
-import { type ListCluster, ListReference, type ListTally } from './types';
+import type { ListCluster, ListReference, ListTally } from './types';
 import type { ListCorpusLines } from './unique-lines';
 
 /**
  * Schema of the list report.
  */
 export const LIST_REPORT_SCHEMA = 'agtree-list-differential/1';
-
-const REDACTED = '[redacted]';
 
 /**
  * Unexplained clusters written to the Markdown report. The JSON report has all of them.
@@ -30,7 +29,7 @@ export interface ListReportData {
     /**
      * Report format.
      */
-    readonly schema: string;
+    readonly schema: typeof LIST_REPORT_SCHEMA;
 
     /**
      * `passed` only when a registry entry explains every difference.
@@ -114,7 +113,9 @@ export class ListReport {
             lines: input.lines,
             rules,
             clusterCounts: { explained: clusters.length - unexplained, unexplained },
-            clusters: input.reference === ListReference.CoreLibs ? clusters.map(ListReport.redact) : clusters,
+            clusters: ReferenceRedaction.isSensitive(input.reference)
+                ? clusters.map((cluster) => ListReport.redact(input.reference, cluster))
+                : clusters,
             filterListDefects: input.defects,
         };
     }
@@ -159,16 +160,16 @@ export class ListReport {
     /**
      * Removes the private values of a cluster.
      *
-     * @param cluster Cluster of the CoreLibs reference.
+     * @param reference Sensitive reference.
+     * @param cluster Cluster of the reference.
      *
      * @returns Cluster without reference values.
      */
-    private static redact(cluster: ListCluster): ListCluster {
+    private static redact(reference: ListReference, cluster: ListCluster): ListCluster {
         return {
             ...cluster,
-            key: `${cluster.field} :: ${cluster.family} :: ${REDACTED}`,
-            signature: REDACTED,
-            examples: cluster.examples.map((example) => ({ ...example, reference: REDACTED })),
+            ...ReferenceRedaction.identity(reference, cluster),
+            examples: cluster.examples.map((example) => ({ ...example, reference: ReferenceRedaction.marker })),
         };
     }
 

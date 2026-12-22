@@ -53,6 +53,11 @@ export class ListWorkerPool {
     private readonly execute: ListJobExecutor;
 
     /**
+     * Controller that stops the child processes of the current run.
+     */
+    private controller = new AbortController();
+
+    /**
      * Creates a pool.
      *
      * @param size Number of parallel jobs.
@@ -76,6 +81,8 @@ export class ListWorkerPool {
     public async run(jobs: readonly ListJob[], onDone: () => void = () => {}): Promise<ListJobResult[]> {
         const results = new Array<ListJobResult | undefined>(jobs.length).fill(undefined);
         const controller = new AbortController();
+        this.controller = controller;
+        let firstError: Error | undefined;
         let next = 0;
         const lane = async (): Promise<void> => {
             while (next < jobs.length && !controller.signal.aborted) {
@@ -93,20 +100,27 @@ export class ListWorkerPool {
                 onDone();
             }
         };
-        const lanes = Array.from({ length: Math.min(this.size, jobs.length) }, () => lane().catch((error) => {
+        const lanes = Array.from({ length: Math.min(this.size, jobs.length) }, () => lane().catch((error: unknown) => {
+            // The abort makes the other lanes fail too, so only the first error names the cause.
+            firstError ??= error instanceof Error ? error : new Error(String(error));
             controller.abort();
-            throw error;
         }));
-        const settled = await Promise.allSettled(lanes);
-        const failed = settled.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected');
-        if (failed) {
-            throw failed.reason;
+        await Promise.all(lanes);
+        if (firstError) {
+            throw firstError;
         }
         const completed = results.filter((result) => result !== undefined);
         if (completed.length !== jobs.length) {
             throw new DifferentialCliError(OperationStatus.Failed, 'Some jobs of the list differential did not run');
         }
         return completed;
+    }
+
+    /**
+     * Stops the running child processes.
+     */
+    public stop(): void {
+        this.controller.abort();
     }
 
     /**

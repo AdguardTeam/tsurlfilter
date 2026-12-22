@@ -117,6 +117,7 @@ describe('differential command option parsing', () => {
             jobs: 2,
         });
         expect(() => DifferentialCommandOptions.lists(['--jobs', '0'])).toThrow(DifferentialCliError);
+        expect(() => DifferentialCommandOptions.lists(['--lists', 'easylist,'])).toThrow(DifferentialCliError);
         expect(() => DifferentialCommandOptions.lists(['--suite', 'full'])).toThrow(DifferentialCliError);
     });
 

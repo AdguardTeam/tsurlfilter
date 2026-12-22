@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +22,7 @@ import {
     type FilterListDefect,
 } from '../report';
 
+import { BuiltPackage } from './built-package';
 import { CoreLibsComparison, type CoreLibsRulesRunner } from './corelibs-comparison';
 import { CoreLibsCorpus } from './corelibs-corpus';
 import { CoreLibsScope, type CoreLibsScopeSelection } from './corelibs-scope';
@@ -34,7 +34,7 @@ const CORELIBS_REGISTRY = path.join('test', 'differential', 'known-differences',
 
 const NO_COMPARABLE_RULES = 'CoreLibs comparison produced no comparable rules';
 const DEFAULT_SUITES: readonly OfflineSuite[] = [OfflineSuite.Fixtures, OfflineSuite.Mutants, OfflineSuite.Padding];
-const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = [CandidateAdapterName.Ast, CandidateAdapterName.Validator];
+const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = Object.values(CandidateAdapterName);
 
 /**
  * Metadata sources used by deterministic CoreLibs command tests.
@@ -261,13 +261,9 @@ export class CoreLibsDifferential {
             };
         }
         const packageRoot = options.packageRoot ?? PACKAGE_ROOT;
-        const distPath = options.distPath ?? path.join(packageRoot, 'dist', 'index.js');
-        if (!existsSync(distPath)) {
-            return {
-                status: OperationStatus.InfraUnavailable,
-                reason: 'Build the AGTree package before the differential command',
-                reports: [],
-            };
+        const { distPath, failure } = BuiltPackage.entryPoint(packageRoot, options.distPath);
+        if (failure) {
+            return { ...failure, reports: [] };
         }
         let documents: readonly OfflineDocument[];
         try {

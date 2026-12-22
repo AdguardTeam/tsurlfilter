@@ -44,6 +44,7 @@ import {
 } from '../report';
 
 import { AtomicTextFile } from './atomic-file';
+import { BuiltPackage } from './built-package';
 import { CandidateAdapters } from './candidate-adapters';
 import { CandidateAdapterName } from './options';
 import { UboCanonicalComparison } from './ubo-comparison';
@@ -54,7 +55,7 @@ const PACKAGE_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const UBO_LOCK = path.join('test', 'differential', 'ubo-differential.lock.json');
 const UBO_REGISTRY = path.join('test', 'differential', 'known-differences', 'ubo.json');
 const UBO_DIALECT = 'ublock,firefox';
-const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = [CandidateAdapterName.Ast, CandidateAdapterName.Validator];
+const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = Object.values(CandidateAdapterName);
 const CANDIDATE_DIFF_SCHEMA = 'agtree-ubo-candidate-diff/1';
 
 /**
@@ -439,13 +440,9 @@ export class UboDifferential {
      */
     public static async run(options: UboDifferentialOptions = {}): Promise<UboDifferentialResult> {
         const packageRoot = options.packageRoot ?? PACKAGE_ROOT;
-        const distPath = options.distPath ?? path.join(packageRoot, 'dist', 'index.js');
-        if (!existsSync(distPath)) {
-            return {
-                status: OperationStatus.InfraUnavailable,
-                reason: 'Build the AGTree package before the differential command',
-                reports: [],
-            };
+        const { distPath, failure } = BuiltPackage.entryPoint(packageRoot, options.distPath);
+        if (failure) {
+            return { ...failure, reports: [] };
         }
         const lockPath = options.lockPath ?? path.join(packageRoot, UBO_LOCK);
         const cacheRoot = options.cacheRoot ?? CorpusAcquisition.defaultCacheRoot();

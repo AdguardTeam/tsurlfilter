@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +18,7 @@ import {
     type FilterListDefect,
 } from '../report';
 
+import { BuiltPackage } from './built-package';
 import {
     OfflineCorpus,
     OfflineCorpusError,
@@ -42,10 +42,7 @@ const DEFAULT_SUITES: readonly OfflineSuite[] = [
     OfflineSuite.Conversion,
 ];
 
-const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = [
-    CandidateAdapterName.Ast,
-    CandidateAdapterName.Validator,
-];
+const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = Object.values(CandidateAdapterName);
 
 /**
  * Local metadata sources used by deterministic runs and tests.
@@ -240,21 +237,9 @@ export class OfflineDifferential {
      */
     public static run(options: OfflineRunOptions = {}): OfflineRunResult {
         const packageRoot = options.packageRoot ?? PACKAGE_ROOT;
-        const distPath = options.distPath ?? path.join(packageRoot, 'dist', 'index.js');
-        try {
-            if (!existsSync(distPath)) {
-                return {
-                    status: OperationStatus.InfraUnavailable,
-                    reason: 'Build the AGTree package before the differential command',
-                    reports: [],
-                };
-            }
-        } catch (error) {
-            return {
-                status: OperationStatus.InfraUnavailable,
-                reason: OfflineDifferential.errorMessage('Cannot inspect the built AGTree entry point', error),
-                reports: [],
-            };
+        const { distPath, failure } = BuiltPackage.entryPoint(packageRoot, options.distPath);
+        if (failure) {
+            return { ...failure, reports: [] };
         }
         let documents: readonly OfflineDocument[];
         try {

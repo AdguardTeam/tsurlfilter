@@ -26,6 +26,7 @@ import {
     type UboDifferentialLock,
 } from './lock';
 import { OperationStatus } from './status';
+import { TextOrder } from './text-order';
 import { type AcquisitionTransport, type SparseCheckoutRequest } from './transport';
 import { TransportUnavailableError } from './transport-error';
 
@@ -696,7 +697,7 @@ export class CorpusAcquisition {
                 CorpusAcquisition.refreshDiffPath(candidateLock, platformReferences[0].toString('utf8'));
             }
             for (const repository of Object.values(candidateLock.repositories)) {
-                repository.files.sort((left, right) => left.path.localeCompare(right.path));
+                repository.files.sort((left, right) => TextOrder.compare(left.path, right.path));
             }
             const validated = LockFile.parse(candidateLock);
             cacheDirectory = CorpusAcquisition.cacheDirectory(options.cacheRoot, validated);
@@ -1211,8 +1212,8 @@ export class CorpusAcquisition {
             repositories,
             files: CorpusAcquisition.lockedFiles(lock)
                 .map((file) => ({ ...file }))
-                .sort((left, right) => left.repository.localeCompare(right.repository)
-                    || left.path.localeCompare(right.path)),
+                .sort((left, right) => TextOrder.compare(left.repository, right.repository)
+                    || TextOrder.compare(left.path, right.path)),
         };
     }
 

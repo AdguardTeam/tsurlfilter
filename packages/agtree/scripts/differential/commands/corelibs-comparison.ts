@@ -22,13 +22,6 @@ import { CoreLibsScope, type CoreLibsScopeEntry } from './corelibs-scope';
 import type { CandidateAdapterName } from './options';
 
 /**
- * CoreLibs is the engine of AdGuard products, so the validator candidate judges modifiers for an AdGuard product.
- */
-const VALIDATOR_OPTIONS: AdapterOptions = {
-    platforms: [VALIDATOR_PRODUCT_PLATFORMS[ValidatorProduct.AdguardForWindows]],
-};
-
-/**
  * Adapter function that returns one record per rule.
  */
 export type CoreLibsRulesRunner = (options: {
@@ -42,6 +35,19 @@ export type CoreLibsRulesRunner = (options: {
  * Both sides get the same rule text from `CoreLibsScope.rule`, and both sides have their domain lists compared as sets.
  */
 export class CoreLibsComparison {
+    /**
+     * Product of the validator candidate. CoreLibs is the engine of AdGuard products, so the modifiers are always
+     * judged for an AdGuard product.
+     */
+    public static readonly product = ValidatorProduct.AdguardForWindows;
+
+    /**
+     * Options of the validator candidate.
+     */
+    private static readonly validatorOptions: AdapterOptions = {
+        platforms: [VALIDATOR_PRODUCT_PLATFORMS[CoreLibsComparison.product]],
+    };
+
     /**
      * Builds one observation per compared line and adapter.
      *
@@ -249,6 +255,6 @@ export class CoreLibsComparison {
      * @returns One candidate record per rule.
      */
     private static candidateRecords(adapter: CanonicalAdapter, rules: readonly string[]): CanonicalRecord[] {
-        return adapter.toCanonical(rules, VALIDATOR_OPTIONS).map(CanonicalRecords.withDomainSets);
+        return adapter.toCanonical(rules, CoreLibsComparison.validatorOptions).map(CanonicalRecords.withDomainSets);
     }
 }

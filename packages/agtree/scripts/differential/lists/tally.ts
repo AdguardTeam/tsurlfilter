@@ -5,7 +5,7 @@ import { DifferentialCliError } from '../cli-status';
 import { type AnalyzedDifference, DifferenceClusterer, type DifferenceObservation } from '../cluster';
 import type { CandidateAdapterName } from '../commands/options';
 import { ComparisonState } from '../compare';
-import { KnownDifferenceLifecycle, type KnownDifferenceRegistryData } from '../known-differences';
+import { KnownDifferenceLifecycle, type KnownDifferenceRegistryData, LISTS_REVISION } from '../known-differences';
 
 import type {
     ListCluster,
@@ -13,11 +13,6 @@ import type {
     ListExample,
     ListTally,
 } from './types';
-
-/**
- * Corpus revision name of list observations. No registry has counts for it.
- */
-export const LISTS_REVISION = 'lists';
 
 /**
  * Examples kept for each cluster.
@@ -59,13 +54,6 @@ export interface ListBatch {
  */
 export class ListTallies {
     /**
-     * Tally without lines.
-     */
-    public static readonly empty: ListTally = {
-        matching: 0, differing: 0, notComparable: 0, excluded: {}, unexplained: 0, clusters: [],
-    };
-
-    /**
      * Summarizes one batch and drops its records.
      *
      * @param batch Compared lines and observations.
@@ -93,7 +81,8 @@ export class ListTallies {
                     state === ComparisonState.Match || state === ComparisonState.Differ
                 )));
             }
-            const difference = DifferenceClusterer.analyze(observation);
+            // The analysis validates both records, which is too slow for the large majority of equal lines.
+            const difference = ListTallies.isEqual(observation) ? null : DifferenceClusterer.analyze(observation);
             if (difference) {
                 differences.push(difference);
             }
@@ -206,6 +195,19 @@ export class ListTallies {
      */
     public static clusterId(cluster: Pick<ListCluster, 'key' | 'entry'>): string {
         return `${cluster.key}\0${cluster.entry ?? ''}`;
+    }
+
+    /**
+     * Checks whether an observation has no difference to analyze.
+     *
+     * @param observation Compared line.
+     *
+     * @returns True when no canonical field differs, or the released aspect is equal.
+     */
+    private static isEqual(observation: DifferenceObservation): boolean {
+        return observation.aspect === undefined || observation.aspect === AdapterAspect.Canonical
+            ? !Object.values(observation.comparison).includes(ComparisonState.Differ)
+            : observation.aspectComparison?.equal === true;
     }
 
     /**

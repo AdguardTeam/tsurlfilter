@@ -125,15 +125,14 @@ export class UboProvider {
     /**
      * Records include edges without reading or expanding targets.
      *
-     * @param {import('./provider.d.mts').UboSourceFile[]} files Source files.
+     * @param {import('./provider.d.mts').UboSplitFile[]} files Source files and their logical lines.
      *
      * @returns {import('./provider.d.mts').UboIncludeRecord[]} Include edges in source order.
      */
     static includeGraph(files) {
         const includes = [];
         for (const file of files) {
-            const records = UboProvider.logicalLines(file);
-            for (const record of records) {
+            for (const record of file.records) {
                 const match = /^!#include +(\S+)/.exec(record.text);
                 if (!match) {
                     continue;
@@ -151,10 +150,7 @@ export class UboProvider {
     }
 
     /**
-     * Finds the files that the active include directives of the other files reach.
-     *
-     * A file that no other file includes is active. An included file is active when an active directive of an
-     * active file includes it.
+     * Tells whether a file is active: nothing includes it, or an active directive of an active file does.
      *
      * @param {import('./provider.d.mts').UboSplitFile[]} files Source files and their logical lines.
      *

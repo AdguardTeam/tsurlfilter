@@ -122,8 +122,10 @@ export class NodeAcquisitionTransport implements AcquisitionTransport {
             maxBuffer: 10 * 1024 * 1024,
         });
         if (result.error || result.status !== 0) {
-            const detail = result.error?.message ?? result.stderr.trim() ?? `exit ${result.status}`;
-            throw new TransportUnavailableError(`git ${args[0]} failed: ${detail}`);
+            const detail = result.error?.message || result.stderr.trim() || `exit ${result.status}`;
+            // `-C <directory>` comes before the name of the command.
+            const command = args[0] === '-C' ? args[2] : args[0];
+            throw new TransportUnavailableError(`git ${command} failed: ${detail}`);
         }
         return result.stdout;
     }

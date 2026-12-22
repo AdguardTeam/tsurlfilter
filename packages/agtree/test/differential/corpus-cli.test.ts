@@ -311,6 +311,37 @@ describe('corpus command line interface', () => {
         }
     });
 
+    it.each(['main', 'abc1234', '--upload-pack=example', 'FiltersRegistry=main'])(
+        'rejects the incomplete commit %s before any transport call',
+        async (revision) => {
+            const directory = makeTemporaryDirectory();
+            const lockPath = path.join(directory, 'filter-lists.lock.json');
+            writeFileSync(lockPath, LockFile.stringify({
+                schema: LockSchema.FilterLists,
+                repositories: {
+                    FiltersRegistry: {
+                        url: 'https://example.com/FiltersRegistry.git',
+                        rawUrl: 'https://example.com/FiltersRegistry',
+                        commit: 'b'.repeat(40),
+                        files: [],
+                    },
+                },
+            }));
+            const listFiles = vi.spyOn(NodeAcquisitionTransport.prototype, 'listFiles');
+            try {
+                const rejected = await run([
+                    'acquire', '--latest', '--revision', revision, '--lock', lockPath,
+                    '--cache-root', path.join(directory, 'cache'),
+                ]);
+
+                expect(rejected.code).toBe(1);
+                expect(listFiles).not.toHaveBeenCalled();
+            } finally {
+                listFiles.mockRestore();
+            }
+        },
+    );
+
     it('rejects a revision override for a repository outside the lock', async () => {
         const directory = makeTemporaryDirectory();
         const lockPath = path.join(directory, 'corpus.lock.json');

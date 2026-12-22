@@ -254,7 +254,7 @@ export class DifferentialCommandOptions {
         const references = Object.values(ListReference);
         const command = DifferentialCommandOptions.command()
             .option('--references <names>', 'References', DifferentialCommandOptions.list(references), references)
-            .option('--lists <parts>', 'Parts of the list names', (value: string) => value.split(',').filter(Boolean))
+            .option('--lists <parts>', 'Parts of the list names', DifferentialCommandOptions.nameParts)
             .option('--jobs <count>', 'Parallel processes', CliOptions.positiveInteger(MAXIMUM_JOBS));
         return DifferentialCommandOptions.parse<ListsCommandOptions>(command, argv);
     }
@@ -324,6 +324,23 @@ export class DifferentialCommandOptions {
             }
             return [...new Set(names)];
         };
+    }
+
+    /**
+     * Parses the parts of the list names.
+     *
+     * @param value Comma-separated parts.
+     *
+     * @returns Unique parts in argument order.
+     *
+     * @throws InvalidArgumentError when a part is empty.
+     */
+    private static nameParts(value: string): string[] {
+        const parts = value.split(',');
+        if (parts.includes('')) {
+            throw new InvalidArgumentError('Name parts must not be empty.');
+        }
+        return [...new Set(parts)];
     }
 
     /**

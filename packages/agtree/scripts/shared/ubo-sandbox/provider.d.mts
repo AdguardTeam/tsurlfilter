@@ -109,9 +109,9 @@ export declare class UboProvider {
     static logicalLines(input: UboLogicalLinesInput): UboLineRecord[];
 
     /** Records include edges without reading or expanding targets. */
-    static includeGraph(files: readonly UboSourceFile[]): UboIncludeRecord[];
+    static includeGraph(files: readonly UboSplitFile[]): UboIncludeRecord[];
 
-    /** Finds the files that the active include directives of the other files reach. */
+    /** Tells whether a file is active: nothing includes it, or an active directive of an active file does. */
     static includeActivity(files: readonly UboSplitFile[]): (file: string) => boolean;
 
     /** Selects direct uAssets filter lists for a suite. */

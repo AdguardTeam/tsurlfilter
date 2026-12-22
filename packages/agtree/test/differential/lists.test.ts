@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+    existsSync,
     mkdirSync,
     readdirSync,
     readFileSync,
@@ -17,13 +18,17 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 
 import { AdapterAspect, ValidatorProduct } from '../../scripts/differential/adapter';
 import { AgTreeAstAdapter } from '../../scripts/differential/adapters/agtree-ast';
+import { DifferenceClusterer } from '../../scripts/differential/cluster';
+import { CoreLibsComparison } from '../../scripts/differential/commands/corelibs-comparison';
 import { CandidateAdapterName } from '../../scripts/differential/commands/options';
 import { compare } from '../../scripts/differential/compare';
 import { ReferenceKind } from '../../scripts/differential/explainers';
+import { LISTS_REVISION } from '../../scripts/differential/known-differences';
 import { ListDifferentialCli } from '../../scripts/differential/lists/cli';
 import { type ListComparison, ListComparisons } from '../../scripts/differential/lists/comparison';
 import { FilterListCorpus } from '../../scripts/differential/lists/corpus';
@@ -38,10 +43,13 @@ import {
     ListReference,
 } from '../../scripts/differential/lists/types';
 import { ListWorker } from '../../scripts/differential/lists/worker';
+import { ListWorkerPool } from '../../scripts/differential/lists/worker-pool';
+import { ReferenceRedaction } from '../../scripts/differential/redaction';
 import { CorpusAcquisition } from '../../scripts/shared/acquisition';
 import { type FilterListsLock, LockFile, LockSchema } from '../../scripts/shared/lock';
 import { FilterListRepository } from '../../scripts/shared/providers';
 import { OperationStatus } from '../../scripts/shared/status';
+import { type UboSandboxEvaluator, UboSandboxSession } from '../../scripts/shared/ubo-sandbox';
 
 import { TestPackageRoot } from './fixtures/package-root';
 
@@ -65,17 +73,17 @@ const LISTS: Record<FilterListRepository, Record<string, string>> = {
     [FilterListRepository.UAssets]: {
         'filters/filters.txt': [
             '!#if env_mobile', '!#include mobile.txt', '||inactive.example.com^', '!#endif',
-            'example.org##.a, \\', '    .b', DIFFERING_RULE, '||example.com^',
+            'example.org##.a, \\', '    .b', DIFFERING_RULE, '||example.com^', '||192.0.2.1^$network',
         ].join('\n'),
         'filters/mobile.txt': '||mobile.example.com^\n',
     },
 };
 
-const RULES_REGISTRY = {
-    ubo: ReferenceKind.Ubo,
-    'agtree-v4': ReferenceKind.Released,
-    'agtree-v5': ReferenceKind.Released,
-    corelibs: ReferenceKind.CoreLibs,
+const RULES_REGISTRY: Record<ListReference, ReferenceKind> = {
+    [ListReference.V5]: ReferenceKind.Released,
+    [ListReference.V4]: ReferenceKind.Released,
+    [ListReference.Ubo]: ReferenceKind.Ubo,
+    [ListReference.CoreLibs]: ReferenceKind.CoreLibs,
 };
 
 let root = '';
@@ -115,20 +123,23 @@ const agreeing = (reference: ReferenceKind): ListComparison => {
                         leftRecord,
                         rightRecord: candidate,
                         comparison: compare(leftRecord, candidate),
-                        provenance: { file: 'lists', line: index + 1, text: lines[index] },
-                        corpusRevision: 'lists',
+                        provenance: { file: LISTS_REVISION, line: index + 1, text: lines[index] },
+                        corpusRevision: LISTS_REVISION,
                         aspect: AdapterAspect.Canonical,
                     };
                 })
             )),
             excluded: {},
+            product: reference === ReferenceKind.Ubo ? ValidatorProduct.UboForFirefox : CoreLibsComparison.product,
         }),
         minimize: async () => '||differs^',
     };
 };
 
 const open = async (job: ListJob): Promise<ListComparison> => (
-    job.reference === ListReference.Ubo ? agreeing(ReferenceKind.Ubo) : ListComparisons.open(job)
+    job.reference === ListReference.Ubo || job.reference === ListReference.CoreLibs
+        ? agreeing(RULES_REGISTRY[job.reference])
+        : ListComparisons.open(job)
 );
 
 const execute = async (job: ListJob): Promise<ListJobOutput> => ({
@@ -136,7 +147,7 @@ const execute = async (job: ListJob): Promise<ListJobOutput> => ({
     peakRssBytes: 1024 ** 2,
 });
 
-const writeRegistry = (name: keyof typeof RULES_REGISTRY, entries: object[] = []): void => {
+const writeRegistry = (name: ListReference, entries: object[] = []): void => {
     writeFileSync(path.join(root, 'test', 'differential', 'known-differences', `${name}.json`), JSON.stringify({
         reference: RULES_REGISTRY[name],
         ...(name.startsWith('agtree') ? { baseline: name } : {}),
@@ -206,7 +217,7 @@ describe('list differential', () => {
     });
 
     beforeEach(() => {
-        (Object.keys(RULES_REGISTRY) as (keyof typeof RULES_REGISTRY)[]).forEach((name) => writeRegistry(name));
+        Object.values(ListReference).forEach((name) => writeRegistry(name));
     });
 
     afterAll(() => {
@@ -230,7 +241,7 @@ describe('list differential', () => {
             const { corpora, entries } = await build('sources');
 
             expect(corpora.all.lines).toEqual({
-                physical: 18, joined: 1, blank: 1, inactive: 0, duplicate: 4, unique: 12, selected: 12,
+                physical: 19, joined: 1, blank: 1, inactive: 0, duplicate: 4, unique: 13, selected: 13,
             });
             expect(entries(corpora.all)).toContainEqual({
                 text: '||example.com^', file: 'FiltersRegistry/filters/filter_2_Base/filter.txt', line: 2, count: 5,
@@ -252,11 +263,20 @@ describe('list differential', () => {
             const { corpora, entries } = await build('ubo');
 
             expect(corpora.ubo!.lines).toEqual({
-                physical: 9, joined: 1, blank: 0, inactive: 4, duplicate: 0, unique: 4, selected: 4,
+                physical: 10, joined: 1, blank: 0, inactive: 4, duplicate: 0, unique: 5, selected: 5,
             });
             expect(entries(corpora.ubo!).map(({ text, line }) => [text, line])).toEqual([
                 ['!#endif', 4], ['example.org##.a,.b', 5], [DIFFERING_RULE, 7], ['||example.com^', 8],
+                ['||192.0.2.1^$network', 9],
             ]);
+        });
+
+        it('reports a known list error on its source line after joined lines', async () => {
+            const { corpora } = await build('defects');
+
+            expect(corpora.defects.map(({ provenance }) => provenance)).toEqual([{
+                file: 'uAssets/filters/filters.txt', line: 9, text: '||192.0.2.1^$network',
+            }]);
         });
 
         it('selects lists by name and takes a limited run from the whole corpus', async () => {
@@ -269,7 +289,7 @@ describe('list differential', () => {
 
             const limited = await build('limit', { limit: 4 });
             const files = limited.entries(limited.corpora.all).map(({ file }) => file.split('/')[0]);
-            expect(limited.corpora.all.lines).toMatchObject({ unique: 12, selected: 4 });
+            expect(limited.corpora.all.lines).toMatchObject({ unique: 13, selected: 4 });
             expect(files).toHaveLength(4);
             expect(new Set(files).size).toBeGreaterThan(1);
         });
@@ -288,10 +308,10 @@ describe('list differential', () => {
             [ListReference.CoreLibs, OperationStatus.Skipped],
         ]);
         const ubo = summary.references.find(({ reference }) => reference === ListReference.Ubo)!;
-        expect(ubo.message).toBe('1 rules in 1 clusters differ without an explanation (4 unique lines)');
+        expect(ubo.message).toBe('1 rules in 1 clusters differ without an explanation (5 unique lines)');
         const { report, markdown } = readReport(ubo.report!);
         expect(report.rules).toEqual({
-            matching: 3, differing: 1, notComparable: 0, excluded: {}, unexplained: 1,
+            matching: 4, differing: 1, notComparable: 0, excluded: {}, unexplained: 1,
         });
         expect(report.partial).toBe(false);
         expect(report.clusters).toHaveLength(1);
@@ -320,7 +340,7 @@ describe('list differential', () => {
             path.join(root, 'test', 'differential', 'known.test.ts'),
             "import { it } from 'vitest';\n\nit('is known', () => {});\n",
         );
-        writeRegistry('ubo', [{
+        writeRegistry(ListReference.Ubo, [{
             id: 'UBO-D001',
             match: { field: 'exception', family: 'network/network', signature: 'true->false' },
             class: 'reference-defect',
@@ -328,19 +348,56 @@ describe('list differential', () => {
             references: ['https://example.com'],
             justification: 'Test entry.',
             regressionTest: 'test/differential/known.test.ts#is known',
-            count: { 'other@1': 1 },
+            count: { [LISTS_REVISION]: 1 },
             owner: 'test',
             review: { before: 'test' },
         }]);
 
-        const { code, summary } = await run(['--references', 'ubo', '--limit', '4']);
+        const { code, summary } = await run(['--references', 'ubo', '--limit', '5']);
 
         expect(summary.references[0].message)
-            .toBe('Every difference is explained: 1 rules in 1 clusters (partial run, 4 unique lines)');
+            .toBe('Every difference is explained: 1 rules in 1 clusters (partial run, 5 unique lines)');
         expect(code).toBe(0);
         const { report, markdown } = readReport(summary.references[0].report!);
         expect(report.clusters[0].entry).toBe('UBO-D001');
         expect(markdown).toContain('| UBO-D001 | reference-defect | 1 | 1 | The fake reference reports');
+    });
+
+    it('names the version of a released reference and keeps the order of the references', async () => {
+        const { summary } = await run(['--references', 'corelibs,agtree-v5', '--lists', 'filter_2_Base']);
+
+        expect(summary.references.map(({ reference }) => reference)).toEqual([
+            ListReference.CoreLibs, ListReference.V5,
+        ]);
+        const { meta } = readReport(summary.references[1].report!).report;
+        expect(meta.method.reference).toBe(ListReference.V5);
+        expect(meta.refs).toEqual({
+            FiltersRegistry: 'a'.repeat(40),
+            AdguardFilters: 'a'.repeat(40),
+            uAssets: 'a'.repeat(40),
+            'agtree-v5': expect.stringMatching(/^5\./),
+        });
+    });
+
+    it('redacts the reference values of CoreLibs and records its own product', async () => {
+        const { code, summary } = await run(['--references', 'corelibs', '--lists', 'uAssets'], {
+            environment: { AGTREE_CORELIBS_ADAPTER: process.execPath },
+        });
+
+        expect(code).toBe(1);
+        const { report, markdown } = readReport(summary.references[0].report!);
+        expect(report.clusters).toHaveLength(1);
+        expect(report.clusters[0]).toMatchObject({
+            key: `exception :: network/network :: ${ReferenceRedaction.marker}`,
+            signature: ReferenceRedaction.marker,
+            examples: [{
+                input: DIFFERING_RULE,
+                product: ValidatorProduct.AdguardForWindows,
+                reference: ReferenceRedaction.marker,
+                candidate: 'false',
+            }],
+        });
+        expect(markdown).not.toContain('true->false');
     });
 
     it('returns skipped when CoreLibs is the only reference and has no adapter', async () => {
@@ -350,40 +407,47 @@ describe('list differential', () => {
         expect(summary.status).toBe(OperationStatus.Skipped);
     });
 
-    const incompleteOutputs: [string, (output: ListJobOutput) => ListJobOutput, RegExp][] = [
+    const incompleteOutputs: [string, (output: ListJobOutput) => ListJobOutput, RegExp, number][] = [
         ['reads fewer lines', ({ result, ...output }) => ({
             ...output,
             result: result?.kind === ListJobKind.Compare ? { ...result, lines: result.lines - 1 } : result,
-        }), /not compared completely/],
+        }), /not compared completely/, 1],
+        ['reads another shard', ({ result, ...output }) => ({
+            ...output,
+            result: result?.kind === ListJobKind.Compare ? { ...result, sha256: '0'.repeat(64) } : result,
+        }), /not compared completely/, 1],
         ['loses a line of the tally', ({ result, ...output }) => ({
             ...output,
             result: result?.kind === ListJobKind.Compare
                 ? { ...result, tally: { ...result.tally, matching: result.tally.matching - 1 } }
                 : result,
-        }), /not compared completely/],
-        ['returns no result', ({ peakRssBytes }) => ({ peakRssBytes }), /returned no result/],
+        }), /not compared completely/, 1],
+        ['returns no result', ({ peakRssBytes }) => ({ peakRssBytes }), /returned no result/, 1],
         ['fails', () => ({
             failure: { status: OperationStatus.InfraUnavailable, message: 'no sandbox' }, peakRssBytes: 0,
-        }), /ubo: no sandbox/],
+        }), /ubo: no sandbox/, 2],
     ];
 
-    it.each(incompleteOutputs)('has no result when a child process %s', async (_name, change, message) => {
-        const reports = path.join(root, '.differential', 'lists-ubo');
-        const before = readdirSync(path.dirname(reports), { recursive: true });
+    it.each(incompleteOutputs)('has no result when a child process %s', async (_name, change, message, exitCode) => {
+        const reports = path.join(root, '.differential');
+        mkdirSync(reports, { recursive: true });
+        const before = readdirSync(reports, { recursive: true });
         const { code, summary } = await run(['--references', 'ubo'], {
             execute: async (job) => change(await execute(job)),
         });
 
-        expect(code).toBeGreaterThan(0);
+        expect(code).toBe(exitCode);
         expect(summary.error).toMatch(message);
         expect(summary.references).toBeUndefined();
-        expect(readdirSync(path.dirname(reports), { recursive: true })).toEqual(before);
+        expect(readdirSync(reports, { recursive: true })).toEqual(before);
     });
 
     it('fails for a list filter without a match and for a cold cache', async () => {
-        const unknown = await run(['--lists', 'missing']);
+        const openUbo = vi.fn(async () => evaluator);
+        const unknown = await run(['--lists', 'filter_2_,missing'], { openUbo });
         expect(unknown.code).toBe(1);
-        expect(unknown.summary.error).toBe('No list matches the --lists option');
+        expect(unknown.summary.error).toBe('No list matches this part of the --lists option: missing');
+        expect(openUbo).not.toHaveBeenCalled();
 
         const cold = await run([], { cacheRoot: path.join(root, 'cold-cache') });
         expect(cold.code).toBe(2);
@@ -400,6 +464,103 @@ describe('list differential', () => {
         }, {
             reference: ReferenceKind.Ubo, lock: 'lock.json', entries: [],
         }, [CandidateAdapterName.Ast])).toThrow(/not compared/);
+    });
+
+    it('reports the first failed job, not the jobs that it stopped', async () => {
+        const job = (reference: ListReference): ListJob => ({
+            kind: ListJobKind.Minimize, reference, packageRoot: root, cacheRoot, adapters: [], targets: [],
+        });
+        const failed = (message: string): ListJobOutput => ({
+            failure: { status: OperationStatus.InfraUnavailable, message }, peakRssBytes: 0,
+        });
+        const pool = new ListWorkerPool(2, async ({ reference }, signal) => {
+            if (reference === ListReference.Ubo) {
+                return failed('the real cause');
+            }
+            await new Promise((resolve) => {
+                signal.addEventListener('abort', resolve);
+            });
+            return failed('stopped');
+        });
+
+        // The stopped job is in the first lane, so its error also settles first in the order of the lanes.
+        await expect(pool.run([job(ListReference.V5), job(ListReference.Ubo)])).rejects.toThrow('ubo: the real cause');
+    });
+
+    it('stops the jobs and removes the shards when the run is interrupted', async () => {
+        const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
+        const listeners = process.listenerCount('SIGTERM');
+        try {
+            let shardPath = '';
+            // The shard exists, then its directory is gone, and the jobs are stopped.
+            const states: boolean[] = [];
+            await run(['--references', 'ubo'], {
+                execute: async (job, signal) => {
+                    if (job.kind === ListJobKind.Compare && shardPath === '') {
+                        shardPath = job.shard.path;
+                        states.push(existsSync(shardPath));
+                        process.emit('SIGTERM', 'SIGTERM');
+                        states.push(existsSync(path.dirname(shardPath)), signal.aborted);
+                    }
+                    return { peakRssBytes: 0 };
+                },
+            });
+
+            expect(states).toEqual([true, false, true]);
+            expect(kill).toHaveBeenCalledWith(process.pid, 'SIGTERM');
+            expect(process.listenerCount('SIGTERM')).toBe(listeners);
+        } finally {
+            kill.mockRestore();
+        }
+    });
+
+    describe('uBO minimization', () => {
+        const input = '||a^';
+        const minimize = async (evaluate: UboSandboxEvaluator['evaluate']): Promise<string> => {
+            const session = vi.spyOn(UboSandboxSession, 'open').mockResolvedValue({
+                status: OperationStatus.Passed,
+                evaluator: { ...evaluator, evaluate } as unknown as UboSandboxEvaluator,
+            });
+            try {
+                const comparison = await ListComparisons.open({
+                    packageRoot: PACKAGE_ROOT,
+                    cacheRoot,
+                    reference: ListReference.Ubo,
+                    adapters: [CandidateAdapterName.Ast],
+                });
+                const [candidate] = new AgTreeAstAdapter().toCanonical([input]);
+                const reference = { ...candidate, exception: true };
+                const difference = DifferenceClusterer.analyze({
+                    input,
+                    reference: ReferenceKind.Ubo,
+                    adapter: CandidateAdapterName.Ast,
+                    leftRecord: reference,
+                    rightRecord: candidate,
+                    comparison: compare(reference, candidate),
+                    provenance: { file: LISTS_REVISION, line: 1, text: input },
+                    corpusRevision: LISTS_REVISION,
+                    aspect: AdapterAspect.Canonical,
+                })!;
+                return await comparison.minimize(difference, ValidatorProduct.UboForFirefox);
+            } finally {
+                session.mockRestore();
+            }
+        };
+
+        it('keeps a rule that cannot become shorter', async () => {
+            await expect(minimize(async (lines) => ({
+                status: OperationStatus.Passed,
+                records: new AgTreeAstAdapter().toCanonical(lines).map((canonical, index) => ({
+                    canonical: lines[index] === input ? { ...canonical, exception: true } : canonical,
+                })),
+            }) as unknown as ReturnType<UboSandboxEvaluator['evaluate']>)).resolves.toBe(input);
+        });
+
+        it('fails when the reference cannot be evaluated', async () => {
+            await expect(minimize(async () => ({
+                status: OperationStatus.InfraUnavailable, error: 'the sandbox stopped', records: [],
+            }) as unknown as ReturnType<UboSandboxEvaluator['evaluate']>)).rejects.toThrow('the sandbox stopped');
+        });
     });
 
     it('compares a shard in a real child process', async () => {

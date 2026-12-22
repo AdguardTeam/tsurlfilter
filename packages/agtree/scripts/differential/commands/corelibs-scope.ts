@@ -12,13 +12,18 @@ import { ReleasedSyntax } from '../adapters/agtree-released';
 import { type OfflineDocument } from './corpus';
 
 /**
+ * Document parts that the comparison reads.
+ */
+export type ScopeDocument = Pick<OfflineDocument, 'lines' | 'file' | 'revision' | 'fixture'>;
+
+/**
  * One line compared with CoreLibs.
  */
 export interface CoreLibsScopeEntry {
     /**
      * Document of the line.
      */
-    readonly document: OfflineDocument;
+    readonly document: ScopeDocument;
 
     /**
      * Rule text that both sides get, see `CoreLibsScope.rule`.
@@ -84,7 +89,7 @@ export class CoreLibsScope {
      *
      * @returns Compared lines and excluded line counts.
      */
-    public static select(documents: readonly OfflineDocument[]): CoreLibsScopeSelection {
+    public static select(documents: readonly ScopeDocument[]): CoreLibsScopeSelection {
         const entries: CoreLibsScopeEntry[] = [];
         const excludedLines: Record<string, number> = {};
         let rules = 0;

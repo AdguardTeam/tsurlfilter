@@ -6,6 +6,7 @@ import {
     type KnownDifferenceEntry,
     type KnownDifferenceMatch,
     type KnownDifferenceRegistryData,
+    LISTS_REVISION,
     type RegistryClusterObservation,
     type RegistryIssue,
     RegistryIssueKind,
@@ -133,7 +134,12 @@ export class KnownDifferenceLifecycle {
                 }
                 continue;
             }
+            const { [LISTS_REVISION]: listCount, ...expected } = entry.count;
             if (Object.keys(observed).length === 0) {
+                if (listCount !== undefined && Object.keys(expected).length === 0) {
+                    // Only the list differential can observe this entry.
+                    continue;
+                }
                 issues.push({
                     kind: RegistryIssueKind.Stale,
                     entryId: entry.id,
@@ -142,7 +148,8 @@ export class KnownDifferenceLifecycle {
                 continue;
             }
             for (const candidate of candidates) {
-                if (candidate.entry === entry && !observedMatches.has(candidate)) {
+                // Some matches of an entry with a list count can exist in the public lists only.
+                if (listCount === undefined && candidate.entry === entry && !observedMatches.has(candidate)) {
                     issues.push({
                         kind: RegistryIssueKind.Stale,
                         entryId: entry.id,
@@ -150,12 +157,12 @@ export class KnownDifferenceLifecycle {
                     });
                 }
             }
-            if (!KnownDifferenceLifecycle.equalCounts(entry.count, observed)) {
+            if (!KnownDifferenceLifecycle.equalCounts(expected, observed)) {
                 issues.push({
                     kind: RegistryIssueKind.Drift,
                     entryId: entry.id,
                     message: `Registry count drift for ${entry.id}`,
-                    expected: entry.count,
+                    expected,
                     observed,
                 });
             }

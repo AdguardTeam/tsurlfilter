@@ -4,6 +4,11 @@ import type { AdapterAspect } from './adapter';
 import type { DifferenceClass, ReferenceKind } from './explainers';
 
 /**
+ * Corpus revision name of the public lists in observations and registry counts.
+ */
+export const LISTS_REVISION = 'lists';
+
+/**
  * Released baselines that can own a known-difference registry.
  */
 export enum RegistryBaseline {
@@ -128,7 +133,8 @@ export interface KnownDifferenceEntry {
     regressionTest: string;
 
     /**
-     * Expected occurrence counts keyed by corpus revision.
+     * Expected occurrence counts keyed by corpus revision. The `LISTS_REVISION` key marks an entry that the list
+     * differential found. Its count is not checked, because the public lists change all the time.
      */
     count: Record<string, number>;
 

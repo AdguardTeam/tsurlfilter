@@ -307,11 +307,9 @@ for (const file of files) {
         keptRanges,
     }));
 }
-const includes = UboProvider.includeGraph(files);
-const chainActive = UboProvider.includeActivity(files.map((file) => ({
-    ...file,
-    records: linesByFile.get(file.file) ?? [],
-})));
+const splitFiles = files.map((file) => ({ ...file, records: linesByFile.get(file.file) ?? [] }));
+const includes = UboProvider.includeGraph(splitFiles);
+const chainActive = UboProvider.includeActivity(splitFiles);
 
 const header = {
     kind: UboRecordKind.Header,

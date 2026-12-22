@@ -1,4 +1,5 @@
 import { type JsonNode, JsonNodeKind, RegistryJsonParser } from './known-difference-json-parser';
+import { LISTS_REVISION } from './known-difference-types';
 
 /**
  * One source replacement.
@@ -27,6 +28,8 @@ export class KnownDifferenceRegistryCounts {
     /**
      * Rewrites count values or count objects without adding or removing entries.
      *
+     * An existing count of the public lists is kept, because the other commands never observe it.
+     *
      * @param source Original registry JSON.
      * @param updates Complete observed counts keyed by registry entry identifier.
      *
@@ -53,7 +56,11 @@ export class KnownDifferenceRegistryCounts {
             if (!count || count.kind !== JsonNodeKind.Object) {
                 throw new Error(`Known-difference entry has no count object: ${id}`);
             }
-            KnownDifferenceRegistryCounts.updateCount(source, count, updates[id], replacements);
+            const listCount = KnownDifferenceRegistryCounts.member(count, LISTS_REVISION);
+            KnownDifferenceRegistryCounts.updateCount(source, count, {
+                ...(listCount ? { [LISTS_REVISION]: Number(source.slice(listCount.start, listCount.end)) } : {}),
+                ...updates[id],
+            }, replacements);
         }
         for (const id of Object.keys(updates)) {
             if (!entryIds.has(id)) {

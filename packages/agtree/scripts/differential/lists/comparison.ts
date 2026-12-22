@@ -6,20 +6,21 @@ import { CoreLibsRunner } from '../../shared/corelibs-runner';
 import { LockFile } from '../../shared/lock';
 import { OperationStatus } from '../../shared/status';
 import { type UboSandboxEvaluator, UboSandboxSession } from '../../shared/ubo-sandbox';
-import type { CanonicalAdapter, ValidatorProduct } from '../adapter';
+import { type CanonicalAdapter, ValidatorProduct } from '../adapter';
 import { DifferentialCliError } from '../cli-status';
 import type { AnalyzedDifference, DifferenceObservation } from '../cluster';
 import { CandidateAdapters } from '../commands/candidate-adapters';
 import { CoreLibsComparison } from '../commands/corelibs-comparison';
 import { CoreLibsScope } from '../commands/corelibs-scope';
-import { type OfflineDocument, OfflineSuite } from '../commands/corpus';
-import { type CandidateAdapterName, OfflineReferenceName } from '../commands/options';
+import { CandidateAdapterName, OfflineReferenceName } from '../commands/options';
 import { ReleasedComparison } from '../commands/released-comparison';
 import { UboCanonicalComparison } from '../commands/ubo-comparison';
 import { UboMinimizer } from '../commands/ubo-minimize';
+import { LISTS_REVISION } from '../known-differences';
 
-import { LISTS_REVISION } from './tally';
 import { type ListJobContext, ListReference } from './types';
+
+const UBO_LOCK = 'test/differential/ubo-differential.lock.json';
 
 /**
  * Observations of some lines. The provenance line is the one-based position in the lines.
@@ -34,6 +35,11 @@ export interface ListObservations {
      * Number of lines outside the scope of the reference, by syntax name.
      */
     readonly excluded: Readonly<Record<string, number>>;
+
+    /**
+     * Product whose modifier data the validator adapter used.
+     */
+    readonly product: ValidatorProduct;
 }
 
 /**
@@ -49,7 +55,7 @@ export interface ListComparison {
      * Compares lines.
      *
      * @param lines Line texts.
-     * @param product Product of the validator adapter.
+     * @param product Product of the list. A reference for one product only does not use it.
      *
      * @returns Observations.
      */
@@ -102,6 +108,7 @@ class ReleasedListComparison implements ListComparison {
                 file: LISTS_REVISION, lines, revision: LISTS_REVISION, fixture: false, product,
             }),
             excluded: {},
+            product,
         };
     }
 
@@ -126,9 +133,14 @@ class UboListComparison implements ListComparison {
     private readonly evaluator: UboSandboxEvaluator;
 
     /**
+     * Selected candidate adapters.
+     */
+    private readonly adapters: readonly CandidateAdapterName[];
+
+    /**
      * Candidate adapters by name.
      */
-    private readonly adapters: ReadonlyMap<string, CanonicalAdapter>;
+    private readonly instances: ReadonlyMap<string, CanonicalAdapter>;
 
     /**
      * Creates a comparison.
@@ -138,7 +150,8 @@ class UboListComparison implements ListComparison {
      */
     constructor(evaluator: UboSandboxEvaluator, adapters: readonly CandidateAdapterName[]) {
         this.evaluator = evaluator;
-        this.adapters = CandidateAdapters.createAll(adapters);
+        this.adapters = adapters;
+        this.instances = CandidateAdapters.createAll(adapters);
     }
 
     /** @inheritdoc */
@@ -154,26 +167,39 @@ class UboListComparison implements ListComparison {
             observations: UboCanonicalComparison.observations({
                 side: LISTS_REVISION,
                 records: records.map((record, index) => ({ ...record, file: LISTS_REVISION, line: index + 1 })),
-                adapters: [...this.adapters.keys()] as CandidateAdapterName[],
+                adapters: this.adapters,
                 dialect: 'ubo',
             }),
             excluded: {},
+            product: ValidatorProduct.UboForFirefox,
         };
     }
 
     /** @inheritdoc */
     public async minimize(difference: AnalyzedDifference): Promise<string> {
+        const adapter = this.instances.get(difference.adapter);
+        if (!adapter) {
+            throw new DifferentialCliError(OperationStatus.Failed, `Unknown adapter: ${difference.adapter}`);
+        }
         const outcome = await UboMinimizer.minimize({
             input: difference.input,
-            adapter: this.adapters.get(difference.adapter)!,
+            adapter,
             adapterName: difference.adapter,
             field: difference.field,
             family: difference.family,
             signature: difference.signature,
             evaluate: (lines) => this.evaluator.evaluate(lines),
         });
-        // The minimizer reports an input that is already minimal as a reason without a text.
-        return outcome.input ?? difference.input;
+        if (outcome.input !== undefined) {
+            return outcome.input;
+        }
+        if (outcome.reason === UboMinimizer.notShorterReason) {
+            return difference.input;
+        }
+        throw new DifferentialCliError(
+            OperationStatus.Failed,
+            outcome.reason ?? 'The minimization returned no result',
+        );
     }
 
     /** @inheritdoc */
@@ -220,20 +246,9 @@ class CoreLibsListComparison implements ListComparison {
 
     /** @inheritdoc */
     public async compare(lines: readonly string[]): Promise<ListObservations> {
-        const document: OfflineDocument = {
-            name: LISTS_REVISION,
-            file: LISTS_REVISION,
-            revision: LISTS_REVISION,
-            fixture: false,
-            suite: OfflineSuite.Fixtures,
-            text: '',
-            lines,
-            contentSha256: '',
-            provenance: {
-                source: LISTS_REVISION, generator: '', kind: '', seed: '', index: 0, origin: null, sourceSha256: '',
-            },
-        };
-        const { entries, excludedLines } = CoreLibsScope.select([document]);
+        const { entries, excludedLines } = CoreLibsScope.select([{
+            file: LISTS_REVISION, revision: LISTS_REVISION, fixture: false, lines,
+        }]);
         const outcome = await CoreLibsComparison.referenceRecords(
             (options) => CoreLibsRunner.run(options),
             entries.map((entry) => entry.text),
@@ -251,6 +266,8 @@ class CoreLibsListComparison implements ListComparison {
                 entries, records: outcome.records, adapters: this.adapters,
             }),
             excluded: excludedLines,
+            // CoreLibs is the engine of AdGuard products, also for the lines of uAssets.
+            product: CoreLibsComparison.product,
         };
     }
 
@@ -289,6 +306,20 @@ export class ListComparisons {
     }
 
     /**
+     * Gets the released package version that a reference compares.
+     *
+     * @param reference Reference name.
+     *
+     * @returns Package version by reference name, or an empty record for a reference that is not a released version.
+     */
+    public static releasedVersion(reference: ListReference): Record<string, string> {
+        const released = Object.values(OfflineReferenceName).find((name) => name === String(reference));
+        return released === undefined
+            ? {}
+            : { [reference]: new ReleasedComparison(released, [CandidateAdapterName.Ast]).packageVersion };
+    }
+
+    /**
      * Starts the pinned uBO parser in its sandbox.
      *
      * @param context Package and cache paths.
@@ -300,9 +331,7 @@ export class ListComparisons {
     public static async openUbo(
         context: Pick<ListJobContext, 'packageRoot' | 'cacheRoot'>,
     ): Promise<UboSandboxEvaluator> {
-        const lock = await LockFile.readUbo(
-            path.join(context.packageRoot, 'test', 'differential', 'ubo-differential.lock.json'),
-        );
+        const lock = await LockFile.readUbo(path.join(context.packageRoot, UBO_LOCK));
         const opened = await UboSandboxSession.open({
             lock,
             cacheRoot: context.cacheRoot,
@@ -310,7 +339,11 @@ export class ListComparisons {
             maxOutputBytes: 2 ** 32,
         });
         if (opened.status !== OperationStatus.Passed || !opened.evaluator) {
-            throw new DifferentialCliError(opened.status, opened.error ?? 'The uBO sandbox did not start');
+            throw new DifferentialCliError(
+                opened.status,
+                `The uBO parser pinned in ${UBO_LOCK} did not start: ${opened.error ?? 'no evaluator'}. `
+                + `Its files come from \`pnpm corpus:acquire --lock ${UBO_LOCK}\``,
+            );
         }
         return opened.evaluator;
     }

@@ -483,7 +483,7 @@ export class CorpusCli {
             if (names.length !== 1) {
                 throw new Error('Use repository=commit when the lock has multiple repositories');
             }
-            return { [names[0]]: value };
+            return { [names[0]]: CorpusCli.commit(names[0], value) };
         }
         const revisions: Record<string, string> = {};
         for (const pair of value.split(',')) {
@@ -495,9 +495,26 @@ export class CorpusCli {
             if (!Object.hasOwn(lock.repositories, repository)) {
                 throw new Error(`Unknown repository in --revision: ${repository}`);
             }
-            revisions[repository] = pair.slice(separator + 1);
+            revisions[repository] = CorpusCli.commit(repository, pair.slice(separator + 1));
         }
         return revisions;
+    }
+
+    /**
+     * Checks a commit before it can reach a Git command.
+     *
+     * @param repository Repository name.
+     * @param value Commit argument.
+     *
+     * @returns Valid commit.
+     *
+     * @throws When the value is not a complete commit hash.
+     */
+    private static commit(repository: string, value: string): string {
+        if (!/^[0-9a-f]{40}$/.test(value)) {
+            throw new Error(`Invalid revision override for ${repository}`);
+        }
+        return value;
     }
 
     /**
