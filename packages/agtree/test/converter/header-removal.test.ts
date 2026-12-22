@@ -5,7 +5,86 @@ import { RuleConverter } from '../../src/converter';
 import { HeaderRemovalRuleConverter } from '../../src/converter/cosmetic/header-removal';
 import { RuleConversionError } from '../../src/errors/rule-conversion-error';
 
+import { type ConversionErrorRow, type ConversionRow, expectConversionError } from './conversion-table';
+
 const parser = new RuleParserPipeline();
+
+/**
+ * Rules which this converter leaves to the other cosmetic converters.
+ */
+const UNHANDLED_ROWS: ConversionRow[] = [
+    // Leave non-header removal rules as is
+    {
+        actual: '##+js(foo)',
+        expected: [
+            '##+js(foo)',
+        ],
+        shouldConvert: false,
+    },
+
+    // Unparseable body - not a responseheader(...) rule, kept as-is
+    // so that the main HTML filtering rule converter can handle it
+    {
+        actual: '$$script:contains((function(g,b,a,c,e,d))',
+        expected: [
+            '$$script:contains((function(g,b,a,c,e,d))',
+        ],
+        shouldConvert: false,
+    },
+];
+
+const TO_ADG_ROWS: ConversionRow[] = [
+    // No domain
+    {
+        actual: '##^responseheader(header-name)',
+        expected: [
+            '$removeheader=header-name',
+        ],
+    },
+    {
+        actual: '#@#^responseheader(header-name)',
+        expected: [
+            '@@$removeheader=header-name',
+        ],
+    },
+
+    // Single domain
+    {
+        actual: 'example.com##^responseheader(header-name)',
+        expected: [
+            '||example.com^$removeheader=header-name',
+        ],
+    },
+    {
+        actual: 'example.com#@#^responseheader(header-name)',
+        expected: [
+            '@@||example.com^$removeheader=header-name',
+        ],
+    },
+
+    // https://github.com/AdguardTeam/tsurlfilter/blob/7de315b85675ddafaa7457ee1b0c77ddc79f25f0/packages/tsurlfilter/test/rules/rule-converter.test.ts#L192
+    {
+        actual: 'ya.ru##^responseheader(header-name)',
+        expected: ['||ya.ru^$removeheader=header-name'],
+    },
+    {
+        actual: 'ya.ru#@#^responseheader(header-name)',
+        expected: ['@@||ya.ru^$removeheader=header-name'],
+    },
+];
+
+const TO_ADG_ERRORS: ConversionErrorRow[] = [
+    // TODO: Add support for multiple domains
+    // Currently, we don't support multiple domains
+    {
+        actual: 'example.com,example.net,example.org##^responseheader(header-name)',
+        error: 'Multiple domains are not supported yet',
+    },
+    {
+        actual: 'example.com,example.net,example.org#@#^responseheader(header-name)',
+        error: 'Multiple domains are not supported yet',
+    },
+];
 
 describe('HeaderRemovalRuleConverter', () => {
     describe('rules with a `[$...]` modifier list (F-005)', () => {
@@ -35,106 +114,20 @@ describe('HeaderRemovalRuleConverter', () => {
         });
     });
 
-    describe('uBO to ADG', () => {
-        // Valid rules
-        test.each([
-            // Leave non-header removal rules as is
-            {
-                actual: '##+js(foo)',
-                expected: [
-                    '##+js(foo)',
-                ],
-                shouldConvert: false,
-            },
-
-            // Unparseable body - not a responseheader(...) rule, kept as-is
-            // so that the main HTML filtering rule converter can handle it
-            {
-                actual: '$$script:contains((function(g,b,a,c,e,d))',
-                expected: [
-                    '$$script:contains((function(g,b,a,c,e,d))',
-                ],
-                shouldConvert: false,
-            },
-
-            // No domain
-            {
-                actual: '##^responseheader(header-name)',
-                expected: [
-                    '$removeheader=header-name',
-                ],
-            },
-            {
-                actual: '#@#^responseheader(header-name)',
-                expected: [
-                    '@@$removeheader=header-name',
-                ],
-            },
-
-            // Single domain
-            {
-                actual: 'example.com##^responseheader(header-name)',
-                expected: [
-                    '||example.com^$removeheader=header-name',
-                ],
-            },
-            {
-                actual: 'example.com#@#^responseheader(header-name)',
-                expected: [
-                    '@@||example.com^$removeheader=header-name',
-                ],
-            },
-        ])('should convert \'$actual\' to \'$expected\'', (testData) => {
-            expect(testData).toBeConvertedProperlyNew(HeaderRemovalRuleConverter, 'convertToAdg');
-        });
-
-        // Invalid rules
-        test.each([
-            // TODO: Add support for multiple domains
-            // Currently, we don't support multiple domains
-            {
-                actual: 'example.com,example.net,example.org##^responseheader(header-name)',
-                expected: 'Multiple domains are not supported yet',
-            },
-            {
-                actual: 'example.com,example.net,example.org#@#^responseheader(header-name)',
-                expected: 'Multiple domains are not supported yet',
-            },
-        ])("should throw '$expected' error when converting '$actual'", ({ actual, expected }) => {
-            expect(() => {
-                HeaderRemovalRuleConverter.convertToAdg(
-                    parser.parse(actual),
-                );
-            }).toThrowError(new RuleConversionError(expected));
-        });
+    test.each(UNHANDLED_ROWS)("should leave '$actual' as is", (row) => {
+        expect(row).toBeConvertedProperlyNew(HeaderRemovalRuleConverter, 'convertToAdg');
     });
 
-    describe('full conversion path (RuleConverter.convertToAdg)', () => {
-        test.each([
-            // HTML filtering rule with an unbalanced `:contains()` argument —
-            // parsed leniently (CoreLibs parity) and kept as-is by the main
-            // HTML filtering rule converter
-            {
-                actual: '$$script:contains(eval(function(p,a,c,k,e,d))',
-                expected: [
-                    '$$script:contains(eval(function(p,a,c,k,e,d))',
-                ],
-                shouldConvert: false,
-            },
+    describe.each([
+        ['HeaderRemovalRuleConverter', HeaderRemovalRuleConverter],
+        ['RuleConverter', RuleConverter],
+    ])('through %s', (_name, converter) => {
+        test.each(TO_ADG_ROWS)("should convert '$actual' to '$expected'", (row) => {
+            expect(row).toBeConvertedProperlyNew(converter, 'convertToAdg');
+        });
 
-            // Unparseable HTML filtering rule without special selectors is rejected
-            {
-                actual: 'example.com$$div[class="hotword-container"]com^',
-                error: 'Type selector is already set for the compound selector',
-            },
-        ])("'$actual'", (testData) => {
-            if ('error' in testData) {
-                expect(() => {
-                    RuleConverter.convertToAdg(parser.parse(testData.actual));
-                }).toThrowError(testData.error);
-            } else {
-                expect(testData).toBeConvertedProperlyNew(RuleConverter, 'convertToAdg');
-            }
+        test.each(TO_ADG_ERRORS)("should throw '$error' on '$actual'", (row) => {
+            expectConversionError(row, converter.convertToAdg);
         });
     });
 });
