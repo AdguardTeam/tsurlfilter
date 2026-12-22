@@ -14,7 +14,7 @@ import { cssIdentSequenceLength, cssStringLength } from '../../../css/tokenizer/
 import { isCssWhitespace } from '../../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../../errors/adblock-syntax-error';
 import { TokenType } from '../../../tokenizer/token-types';
-import { isExtendedCssPseudoClass } from '../../../utils/extended-css-pseudo-classes';
+import { isExtendedCssPseudoClass, isXpathPseudoClass } from '../../../utils/extended-css-pseudo-classes';
 import { SPECIAL_PSEUDO_CLASS_NAMES } from '../../../utils/special-pseudo-classes';
 import type { ParserContext } from '../../context';
 import { regionEquals, tokenStart } from '../../context';
@@ -75,7 +75,7 @@ const enum ExtCssMode {
  * @returns The scanning mode for this pseudo-class.
  */
 function detectExtCssMode(source: string, nameStart: number, nameEnd: number): ExtCssMode {
-    if (nameEnd - nameStart === 5 && source.startsWith('xpath', nameStart)) {
+    if (isXpathPseudoClass(source, nameStart, nameEnd)) {
         return ExtCssMode.Xpath;
     }
 

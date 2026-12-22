@@ -22,6 +22,7 @@ import {
     skipWs,
     tokenStart,
 } from '../context';
+import { findRawArgumentEnd, NOT_RAW_ARGUMENT, UNCLOSED_RAW_ARGUMENT } from '../css/extended-css-argument';
 import type { StructuralParser } from '../types';
 
 import {
@@ -58,7 +59,7 @@ const MEDIA_KEYWORD = 'media';
  * Outside parentheses the whole unterminated string is skipped, so a stray
  * quote cannot make an ABP snippet (e.g. `log 'a{b`) look like CSS injection.
  *
- * @param types Token type array.
+ * @param ctx Parser context.
  * @param startTi Start token index.
  * @param endTi Exclusive end.
  * @param targetDepth The brace depth level at which to match (0 = first brace).
@@ -66,16 +67,20 @@ const MEDIA_KEYWORD = 'media';
  * @returns Token index of matching OpenBrace, or -1.
  */
 function findOpenBrace(
-    types: Uint8Array,
+    ctx: ParserContext,
     startTi: number,
     endTi: number,
     targetDepth: number,
 ): number {
+    const { types } = ctx;
     let depth = 0;
     // Parenthesis depth: braces inside pseudo-class arguments (e.g.
     // `:contains(/[\w\W]{30,}/)`) must not be treated as the declaration
     // block, so only braces at parenthesis depth 0 are considered.
     let parenDepth = 0;
+    // Do not scan to the end again after an unclosed raw argument: this keeps
+    // the scan linear.
+    let hasUnclosedRawArgument = false;
     let ti = startTi;
     while (ti < endTi) {
         // Skip CSS strings (Quote/Apostrophe delimited) — reuse the shared
@@ -94,6 +99,14 @@ function findOpenBrace(
         }
         const tt = types[ti];
         if (tt === TokenType.OpenParen) {
+            const rawArgumentEndTi: number = hasUnclosedRawArgument
+                ? NOT_RAW_ARGUMENT
+                : findRawArgumentEnd(ctx, ti, endTi);
+            if (rawArgumentEndTi >= 0) {
+                ti = rawArgumentEndTi + 1;
+                continue;
+            }
+            hasUnclosedRawArgument ||= rawArgumentEndTi === UNCLOSED_RAW_ARGUMENT;
             parenDepth += 1;
         } else if (tt === TokenType.CloseParen) {
             if (parenDepth > 0) {
@@ -125,7 +138,7 @@ function findOpenBrace(
  * skipped as a whole, so a `}` inside it (e.g. `content: '}'`) cannot close
  * the declaration block.
  *
- * @param types Token type array.
+ * @param ctx Parser context.
  * @param startTi Start token index (should be after the corresponding OpenBrace).
  * @param endTi Exclusive end.
  * @param targetDepth The brace depth at which to stop (e.g. 0 for outermost close).
@@ -133,14 +146,18 @@ function findOpenBrace(
  * @returns Token index of matching CloseBrace, or -1.
  */
 function findCloseBrace(
-    types: Uint8Array,
+    ctx: ParserContext,
     startTi: number,
     endTi: number,
     targetDepth: number,
 ): number {
+    const { types } = ctx;
     let depth = targetDepth + 1; // we are inside the brace we want to close
     // Parenthesis depth: braces inside pseudo-class arguments must be ignored.
     let parenDepth = 0;
+    // Do not scan to the end again after an unclosed raw argument: this keeps
+    // the scan linear.
+    let hasUnclosedRawArgument = false;
     let ti = startTi;
     while (ti < endTi) {
         // Skip CSS strings — see the JSDoc above for the parenthesis-limited
@@ -156,6 +173,14 @@ function findCloseBrace(
         }
         const tt = types[ti];
         if (tt === TokenType.OpenParen) {
+            const rawArgumentEndTi: number = hasUnclosedRawArgument
+                ? NOT_RAW_ARGUMENT
+                : findRawArgumentEnd(ctx, ti, endTi);
+            if (rawArgumentEndTi >= 0) {
+                ti = rawArgumentEndTi + 1;
+                continue;
+            }
+            hasUnclosedRawArgument ||= rawArgumentEndTi === UNCLOSED_RAW_ARGUMENT;
             parenDepth += 1;
         } else if (tt === TokenType.CloseParen) {
             if (parenDepth > 0) {
@@ -402,7 +427,7 @@ export class AdgCssInjectionParser implements StructuralParser {
         dataOffset = 0,
         required = true,
     ): boolean {
-        const { types, ends, data } = ctx;
+        const { ends, data } = ctx;
         const bodyStart = startTi > 0 ? ends[startTi - 1] : ctx.sourceStart;
         const bodyEnd = endTi > 0 && endTi <= ctx.tokenCount ? ends[endTi - 1] : bodyStart;
 
@@ -433,7 +458,7 @@ export class AdgCssInjectionParser implements StructuralParser {
             const mqStartTi = skipWs(ctx, afterKeyword);
 
             // Find outer open brace: @media prelude { ... }
-            const outerOpenBraceTi = findOpenBrace(types, mqStartTi, endTi, 0);
+            const outerOpenBraceTi = findOpenBrace(ctx, mqStartTi, endTi, 0);
             if (outerOpenBraceTi < 0) {
                 throw new AdblockSyntaxError(
                     'Missing opening brace after @media prelude',
@@ -459,7 +484,7 @@ export class AdgCssInjectionParser implements StructuralParser {
             data[dataOffset + CSS_INJ_MEDIA_QUERY_END] = ends[mqEndTi];
 
             // Find outer close brace
-            outerCloseBraceTi = findCloseBrace(types, outerOpenBraceTi + 1, endTi, 0);
+            outerCloseBraceTi = findCloseBrace(ctx, outerOpenBraceTi + 1, endTi, 0);
             if (outerCloseBraceTi < 0) {
                 throw new AdblockSyntaxError(
                     'Missing closing brace for @media block',
@@ -479,7 +504,7 @@ export class AdgCssInjectionParser implements StructuralParser {
         // --- Parse CSS rule: selector { declarations } ---
 
         // Find the rule's open brace
-        const innerOpenBraceTi = findOpenBrace(types, ruleStartTi, endTi, 0);
+        const innerOpenBraceTi = findOpenBrace(ctx, ruleStartTi, endTi, 0);
         if (innerOpenBraceTi < 0) {
             // No brace found. If not required (and no @media), return false
             // so the caller can fall back to ABP snippet parsing.
@@ -524,7 +549,7 @@ export class AdgCssInjectionParser implements StructuralParser {
         // Find the rule's close brace
         // When inside @media, search only up to outer close brace
         const closeBraceEndTi = outerCloseBraceTi >= 0 ? outerCloseBraceTi : endTi;
-        const innerCloseBraceTi = findCloseBrace(types, innerOpenBraceTi + 1, closeBraceEndTi, 0);
+        const innerCloseBraceTi = findCloseBrace(ctx, innerOpenBraceTi + 1, closeBraceEndTi, 0);
         if (innerCloseBraceTi < 0) {
             throw new AdblockSyntaxError(
                 'Missing closing brace in CSS injection body',

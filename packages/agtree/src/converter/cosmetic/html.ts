@@ -1368,7 +1368,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
                     }
 
                     case 'PseudoClassSelector': {
-                        const pseudoClassName = selector.name.value;
+                        const pseudoClassName = selector.name.value.toLowerCase();
                         if (isExtendedCssPseudoClass(pseudoClassName, 0, pseudoClassName.length)
                             && !SUPPORTED_HTML_FILTERING_EXTENDED_CSS_PSEUDO_CLASSES.has(pseudoClassName)) {
                             throw new RuleConversionError(sprintf(
