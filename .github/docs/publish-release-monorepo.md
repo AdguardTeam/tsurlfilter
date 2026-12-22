@@ -48,7 +48,7 @@ topological publish order.
 | `team` | string | `extensions` | Team label for runner selection |
 | `environment` | string | `npm` | GitHub environment for npm publish protection rules |
 | `slack_channel` | string | `#adguard-extension-vcs` | Slack channel for release notifications |
-| `dry_run` | boolean | `false` | Run `npm publish` with `--dry-run` (no registry contact). For CI testing. |
+| `dry_run` | boolean | `false` | Run `npm publish` with `--dry-run`: nothing is published, but npm still contacts the registry and fails if the version is already published. For CI testing. |
 | `publish_target` | string | `npm` | Registry to publish to: `npm` (default) or `ak` (internal Artifact Keeper npm registry) |
 
 ## Tag convention
@@ -83,7 +83,9 @@ The `publish` job uses the **`npm`** GitHub environment (input `environment`).
 With `publish_target: ak`, the `publish-ak` job runs with **no environment**
 (`environment: ''`) — the AK publish authenticates with the
 `ARTIFACT_KEEPER_API_KEY` secret instead of npm OIDC and stays ungated (no
-approval), like the stable line's AK publish.
+approval), like the stable line's AK publish. The environment gate applies to
+the job regardless of `dry_run`, so an npm dry-run also needs approval from a
+second reviewer (`prevent_self_review`).
 
 | Setting | Value |
 | --- | --- |
@@ -137,8 +139,10 @@ created with `force: false` (never silently moved) and only **after** the npm
 publish succeeds, so a re-run of an already-completed release fails at the tag
 step instead of rewriting history. This is expected: the version is fully
 released (npm + tag + GitHub Release). To ship the same change again, bump the
-version via the prepare workflow. A `dry_run` re-run never hits this — under
-`dry_run` the tag and mirror-and-release jobs are skipped entirely.
+version via the prepare workflow. A `dry_run` re-run never reaches this: under
+`dry_run` the tag and mirror-and-release jobs are skipped, and for an
+already-published version the publish step fails first since `--dry-run` still
+contacts the registry.
 
 ### Re-running a failed publish
 
@@ -149,4 +153,8 @@ describe a newer version, and an empty `ref` publishes whatever it says. For
 failures after something has already been published, re-dispatching is not
 safe — see ["Re-running a release manually"](../../DEPLOYMENT.md#re-running-a-release-manually)
 in `DEPLOYMENT.md` for the right recovery path. Optionally set `dry_run: true`
-to validate the pipeline without touching the registry.
+to validate the pipeline: it does not publish, tag, or release, but
+`--dry-run` still contacts the registry and fails if the version is already
+published. All versions on `master` are already published, so a green dry-run
+from `master` is not possible. An npm dry-run also still needs approval in the
+`npm` environment; the Artifact Keeper publish is ungated.

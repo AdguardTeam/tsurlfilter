@@ -36,7 +36,7 @@ on:
         required: false
         type: string
       dry_run:
-        description: 'Run npm publish with --dry-run (no registry contact)'
+        description: 'Run npm publish with --dry-run: does not publish, but contacts the registry and fails for an already published version'
         required: false
         type: boolean
         default: false
