@@ -6,6 +6,11 @@ const SETUP_FILES = [
     './test/setup/custom-matchers/index.ts',
 ];
 
+/**
+ * Some tests start child processes, which takes long on a busy CI machine.
+ */
+const DEFAULT_TEST_TIMEOUT_MS = 60_000;
+
 const SERIAL_TESTS = [
     'test/memory/**/*.test.ts',
     'test/resources/selector-complexity.test.ts',
@@ -25,10 +30,13 @@ export default defineConfig({
                         'test/memory/**',
                         ...SERIAL_TESTS.slice(1),
                         'test/complexity/**',
-                        'test/perf/**',
+                        'test/perf/allocation/**',
+                        'test/perf/work-counts/**',
                     ],
                     setupFiles: SETUP_FILES,
                     maxWorkers: 8,
+                    testTimeout: DEFAULT_TEST_TIMEOUT_MS,
+                    hookTimeout: DEFAULT_TEST_TIMEOUT_MS,
                 },
             },
             {

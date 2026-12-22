@@ -81,7 +81,8 @@ describe('Vitest projects and test commands', () => {
             'test/resources/selector-complexity.test.ts',
             'test/filter-list/pipeline.test.ts',
             'test/complexity/**',
-            'test/perf/**',
+            'test/perf/allocation/**',
+            'test/perf/work-counts/**',
         ]));
         expect(serialProject.test.include).toEqual([
             'test/memory/**/*.test.ts',
