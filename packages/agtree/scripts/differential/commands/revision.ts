@@ -23,7 +23,7 @@ export class CorpusRevision {
      * Creates a revision key from a suite, its content hash, and an optional pin.
      *
      * @param suite Corpus suite name, such as `fixtures` or `mutants`.
-     * @param contentSha256 Full SHA-256 digest of the compared document text.
+     * @param contentSha256 Full SHA-256 digest of the complete document text.
      * @param pin Optional full source or generator pin digest.
      *
      * @returns `<suite>@<sha256>` revision key.

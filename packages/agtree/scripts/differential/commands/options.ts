@@ -237,6 +237,13 @@ export class DifferentialCommandOptions {
                 `Options do not accept inline values: ${inline}`,
             );
         }
+        // Both flags set the same Commander attribute, so Commander would report a repeated option.
+        if (argv.includes('--minimize') && argv.includes('--no-minimize')) {
+            throw new DifferentialCliError(
+                OperationStatus.Failed,
+                'Options --minimize and --no-minimize are mutually exclusive',
+            );
+        }
         try {
             CliOptions.parse(command, argv);
         } catch (error) {
