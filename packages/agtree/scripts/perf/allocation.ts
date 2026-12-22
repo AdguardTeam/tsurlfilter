@@ -11,6 +11,21 @@ export const ALLOCATION_WARMUP_PASSES = 8;
 export const ALLOCATION_PROBE_TOLERANCE_BYTES = 7;
 
 /**
+ * Unrecorded sampling passes that warm up the measurement code itself.
+ *
+ * In a new process the first samples contain several kilobytes that the sampling calls allocate once. In
+ * practice this ends after about nine samples.
+ */
+const ALLOCATION_SAMPLING_WARMUP_PASSES = 16;
+
+/**
+ * Minimum samples per known-allocation control.
+ *
+ * A single sample can still contain an unrelated runtime allocation. The median of five samples ignores it.
+ */
+const ALLOCATION_PROBE_MINIMUM_PASSES = 5;
+
+/**
  * Injectable heap, GC, and scheduling operations.
  */
 export interface AllocationEnvironment {
@@ -136,9 +151,44 @@ export interface RetainedMeasurementResult {
 }
 
 /**
+ * Known-allocation probe inputs.
+ */
+export interface AllocationProbeOptions extends AllocationEnvironment {
+    /**
+     * Allocates the expected payload once and returns an observable checksum.
+     */
+    single: () => number;
+
+    /**
+     * Allocates twice the expected payload once and returns an observable checksum.
+     */
+    double: () => number;
+
+    /**
+     * Requested number of GC-free samples per control. A smaller value is raised to five.
+     */
+    passes: number;
+}
+
+/**
  * Measures allocation without accepting passes that contain GC.
  */
 export class AllocationMeasurement {
+    /**
+     * Warms up the sampling calls of the current process. Call it once before the first measurement, so that
+     * one-time costs are not counted as an allocation of the measured workload.
+     *
+     * @param environment Heap, GC, and scheduling operations that the measurements use.
+     */
+    public static async warmUp(environment: AllocationEnvironment): Promise<void> {
+        await AllocationMeasurement.measure({
+            ...environment,
+            run: () => 1,
+            lines: 1,
+            passes: ALLOCATION_SAMPLING_WARMUP_PASSES,
+        });
+    }
+
     /**
      * Measures heap growth for warmed passes over prepared inputs.
      *
@@ -257,21 +307,47 @@ export class AllocationMeasurement {
     }
 
     /**
+     * Measures a known allocation as the difference between a double-size and a single-size control.
+     *
+     * @param options Control workloads and injectable runtime operations.
+     *
+     * @returns Measured payload bytes and accounting for both controls.
+     */
+    public static async measureProbe(options: AllocationProbeOptions): Promise<AllocationMeasurementResult> {
+        const { single, double, ...environment } = options;
+        const passes = Math.max(options.passes, ALLOCATION_PROBE_MINIMUM_PASSES);
+        const singleResult = await AllocationMeasurement.measure({
+            ...environment, run: single, lines: 1, passes,
+        });
+        const doubleResult = await AllocationMeasurement.measure({
+            ...environment, run: double, lines: 1, passes,
+        });
+        return AllocationMeasurement.combineProbeControls(singleResult, doubleResult);
+    }
+
+    /**
      * Combines single-size and double-size known-allocation controls.
      *
      * @param single Single-size control result.
      * @param double Double-size control result.
      *
      * @returns Differential bytes and accounting for both controls.
+     *
+     * @throws If the double-size control allocated less than the single-size control.
      */
     public static combineProbeControls(
         single: AllocationMeasurementResult,
         double: AllocationMeasurementResult,
     ): AllocationMeasurementResult {
+        const bytes = double.bytesPerLine.median - single.bytesPerLine.median;
+        if (bytes < 0) {
+            throw new Error(
+                // eslint-disable-next-line max-len
+                `Known-allocation probe is not usable: the double-size control allocated ${double.bytesPerLine.median} B and the single-size control ${single.bytesPerLine.median} B`,
+            );
+        }
         return {
-            bytesPerLine: RuntimeMetrics.summarize([
-                double.bytesPerLine.median - single.bytesPerLine.median,
-            ]),
+            bytesPerLine: RuntimeMetrics.summarize([bytes]),
             acceptedPasses: single.acceptedPasses + double.acceptedPasses,
             rejectedGcPasses: single.rejectedGcPasses + double.rejectedGcPasses,
             sink: single.sink + double.sink,

@@ -142,8 +142,9 @@ fixture. Use `--families all,comment,net.plain` to add the full list.
 `--max-lines` limits the lines of each family, 10000 by default. The command
 also measures retained AST bytes per line. Cursor retention is unavailable because cursor
 results borrow reused buffers. The command rejects every allocation pass that
-contains GC and checks a known allocation within plus or minus 7 bytes. Its
-package script supplies `--expose-gc` and 1024 MiB minimum and maximum
+contains GC and checks a known allocation within plus or minus 7 bytes. This
+check uses at least five passes, even with a smaller `--passes`. The package
+script supplies `--expose-gc` and 1024 MiB minimum and maximum
 semi-spaces.
 
 `perf:cold` measures module import, the first 1000 rules, and the first 10000

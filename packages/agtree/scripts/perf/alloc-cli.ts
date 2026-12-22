@@ -145,6 +145,7 @@ export class AllocCli {
             const module = await import(pathToFileURL(artifact.entryPath).href) as AgtreeModule;
             const selection = PerformanceDatasets.createSelection(options.lists, options.families, PACKAGE_ROOT);
             const environment = monitor.allocationEnvironment();
+            await AllocationMeasurement.warmUp(environment);
             const cells: PerformanceCell[] = [];
             for (const workload of selection.workloads) {
                 const selected = workload.lines.slice(0, options.maxLines);
@@ -288,7 +289,7 @@ export class AllocCli {
      * Measures a known Smi-array payload against a double-size control.
      *
      * @param bytes Expected payload bytes.
-     * @param passes Required sample count.
+     * @param passes Requested sample count.
      * @param environment Node allocation environment.
      *
      * @returns Probe cell and tolerance verdict.
@@ -307,20 +308,13 @@ export class AllocCli {
                 return elements + 1;
             };`)(holder, elements) as () => number;
         };
-        const payload = await AllocationMeasurement.measure({
-            run: makeRun(bytes / 8),
-            lines: 1,
-            passes,
-            ...environment,
-        });
-        const doublePayload = await AllocationMeasurement.measure({
-            run: makeRun(bytes / 4),
-            lines: 1,
+        const combined = await AllocationMeasurement.measureProbe({
+            single: makeRun(bytes / 8),
+            double: makeRun(bytes / 4),
             passes,
             ...environment,
         });
         holder.value = null;
-        const combined = AllocationMeasurement.combineProbeControls(payload, doublePayload);
         const measured = combined.bytesPerLine.median;
         const withinTolerance = AllocationMeasurement.withinTolerance(measured, bytes);
         const allocation: AllocationMeasurementResult & {

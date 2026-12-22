@@ -114,6 +114,7 @@ export class PipelineRunner {
                 now: process.hrtime.bigint,
             });
             const environment = monitor.allocationEnvironment();
+            await AllocationMeasurement.warmUp(environment);
             const observations: PipelineLayerObservation[] = [];
             for (const measurement of measurements) {
                 const layer = measurement.name as PipelineLayer;

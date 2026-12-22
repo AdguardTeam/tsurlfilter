@@ -120,6 +120,65 @@ describe('GC-free allocation measurement', () => {
         });
     });
 
+    it('keeps one-time sampling costs out of a single-pass measurement after the warm-up', async () => {
+        const oneTimeSamples = 9;
+        let reads = 0;
+        let heap = 0;
+        const environment = {
+            ...makeEnvironment([], []),
+            heapUsed: () => {
+                reads += 1;
+                const endsSample = reads % 2 === 0;
+                heap += endsSample && reads <= oneTimeSamples * 2 ? 16_000 : 0;
+                return heap;
+            },
+        };
+        const allocate = (bytes: number) => () => {
+            heap += bytes;
+            return 1;
+        };
+
+        await AllocationMeasurement.warmUp(environment);
+        const single = await AllocationMeasurement.measure({
+            ...environment, run: allocate(4096), lines: 1, passes: 1,
+        });
+        const double = await AllocationMeasurement.measure({
+            ...environment, run: allocate(8192), lines: 1, passes: 1,
+        });
+
+        expect(AllocationMeasurement.combineProbeControls(single, double).bytesPerLine.median).toBe(4096);
+    });
+
+    it('ignores a single outlier in the known-allocation probe when one pass is requested', async () => {
+        const heapValues = [10_440, 4776, 4776, 4776, 4776, 8872, 8872, 8872, 8872, 8872]
+            .flatMap((bytes) => [0, bytes]);
+
+        const result = await AllocationMeasurement.measureProbe({
+            single: () => 1,
+            double: () => 1,
+            passes: 1,
+            ...makeEnvironment(heapValues, []),
+        });
+
+        expect(result.bytesPerLine.median).toBe(4096);
+        expect(result.acceptedPasses).toBe(10);
+    });
+
+    it('explains a probe whose double-size control allocated less', async () => {
+        const measure = (bytes: number) => AllocationMeasurement.measure({
+            run: () => 1,
+            lines: 1,
+            passes: 1,
+            ...makeEnvironment([0, bytes], []),
+        });
+
+        const single = await measure(9000);
+        const double = await measure(5000);
+
+        expect(() => AllocationMeasurement.combineProbeControls(single, double))
+            .toThrow(/double-size control allocated 5000 B and the single-size control 9000 B/);
+    });
+
     it('rejects a zero observable sink', async () => {
         const environment = makeEnvironment([], []);
 
