@@ -17,7 +17,6 @@ import { AcquisitionError } from './acquisition-error';
 import {
     type CorpusFileRequest,
     CorpusFileRole,
-    corpusLockSchema,
     type DifferentialLock,
     type LockedFile,
     type LockedRepository,
@@ -25,7 +24,6 @@ import {
     LockSchema,
     repositoryNameSchema,
     type UboDifferentialLock,
-    uboDifferentialLockSchema,
 } from './lock';
 import { OperationStatus } from './status';
 import { type AcquisitionTransport, type SparseCheckoutRequest } from './transport';
@@ -700,9 +698,7 @@ export class CorpusAcquisition {
             for (const repository of Object.values(candidateLock.repositories)) {
                 repository.files.sort((left, right) => left.path.localeCompare(right.path));
             }
-            const validated = candidateLock.schema === LockSchema.Corpus
-                ? corpusLockSchema.parse(candidateLock)
-                : uboDifferentialLockSchema.parse(candidateLock);
+            const validated = LockFile.parse(candidateLock);
             cacheDirectory = CorpusAcquisition.cacheDirectory(options.cacheRoot, validated);
             candidateResult.candidateLock = validated;
             candidateResult.cacheDirectory = cacheDirectory;

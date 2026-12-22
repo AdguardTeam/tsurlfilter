@@ -1,0 +1,2024 @@
+{
+    "schema": "agtree-filter-lists-lock/1",
+    "repositories": {
+        "FiltersRegistry": {
+            "url": "https://github.com/AdguardTeam/FiltersRegistry.git",
+            "rawUrl": "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry",
+            "commit": "8607dea419c4431f874e8f1c91e671deb9f7f16d",
+            "files": [
+                {
+                    "path": "filters/filter_1_Russian/filter.txt",
+                    "bytes": 1084882,
+                    "sha256": "f2a1a985d769caac673ab7a8bbaaec85bccff0ce5598bf5a0480e5f981699640",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_10_Useful/filter.txt",
+                    "bytes": 137395,
+                    "sha256": "de6b6f4be2f9c4781dcc6c75192489b056d64e5791004005e3b9e9524caae973",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_11_Mobile/filter.txt",
+                    "bytes": 654180,
+                    "sha256": "4b2fe05d19d713d8d6db9b849dd18ad0fd56d24d6ef82ef406215c9af4bd0e98",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_12_Safari/filter.txt",
+                    "bytes": 19,
+                    "sha256": "c5ea3be6110393c86c9f6067a99f54099fb13c49f092c5ba8e2d3f4a158bbd73",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_13_Turkish/filter.txt",
+                    "bytes": 571845,
+                    "sha256": "37f80815776653dc3f83dddb1d731105554308e408bbdb485cb6ccd6751b1a2b",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_14_Annoyances/filter.txt",
+                    "bytes": 4777576,
+                    "sha256": "b61de410ced8e5c046f89f9eacc13a22e39b4a52b9970a62b78e2fc421f0582c",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_15_DnsFilter/filter.txt",
+                    "bytes": 5313339,
+                    "sha256": "43e34fac4cb2c6f6bb018ff333d2bff298c50d72c8306dcdfa9e83960aa0b56b",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_16_French/filter.txt",
+                    "bytes": 659695,
+                    "sha256": "9b6bb11b53060132d31f92b336eee854e0d5c20c57cb79951c0dc1fe05debbd2",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_17_TrackParam/filter.txt",
+                    "bytes": 191956,
+                    "sha256": "7c4295a25640970b93c161d08b35d798d393a71a755ca45e69d3636da7707521",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_18_Annoyances_Cookies/filter.txt",
+                    "bytes": 1816871,
+                    "sha256": "715d0a895cebe83386817ff162f380c2a8858441ef6f4088cfe1206b30bbbbe8",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_19_Annoyances_Popups/filter.txt",
+                    "bytes": 1567234,
+                    "sha256": "45debd1a3148c09f5839a313d2c04b9fc26767badfe5a6f66009e5a2ded8d173",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_2_Base/filter.txt",
+                    "bytes": 8311580,
+                    "sha256": "3de57f7c5dee67854b29f11ebcd14beb5126f287d1d8089170d9a23f15993e62",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_20_Annoyances_MobileApp/filter.txt",
+                    "bytes": 384901,
+                    "sha256": "9305275b0f53cb477ff7dc4ea007ad7051b9b5edd87b6253144219ea7ce19279",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_21_Annoyances_Other/filter.txt",
+                    "bytes": 852898,
+                    "sha256": "3d568041d2208af1a7348bae6a1ef90e5c315770c986f0ae2e00366922b3425a",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_22_Annoyances_Widgets/filter.txt",
+                    "bytes": 156161,
+                    "sha256": "fe13ebee38a473f7e7b651002216a7abccf933a469f4ee82f5ec07211512ac49",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_224_Chinese/filter.txt",
+                    "bytes": 762232,
+                    "sha256": "2252998b878dcd218d43159a5d3d980d533e9278e5f2c55e017d27a37d4ae87a",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_23_Ukrainian/filter.txt",
+                    "bytes": 235925,
+                    "sha256": "c54879eaf2d2a5c95601f626819007c14a5018a50a217ddbe756ec7d364f8e66",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_24_QuickFixes/filter.txt",
+                    "bytes": 3018,
+                    "sha256": "99dd64ada94975be1e9062412d90f972bcf0ee85e2f0ee8e1841dc1c91840d45",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_25_Mail_Tracking_Protection/filter.txt",
+                    "bytes": 26282,
+                    "sha256": "52fbbba1dbba4c1b8eed3134125815744feb4c7714c77c3ffe85b890cfd96675",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_26_Italian/filter.txt",
+                    "bytes": 279774,
+                    "sha256": "f9ee18fb840d1736f76718ddef58539c44a51d515eab9134ba947a5f1787e79e",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_27_Polish/filter.txt",
+                    "bytes": 777813,
+                    "sha256": "c914143c2cfa565a8aee02c7f97d08bfe103b899953078ba3717e8bd20b28938",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_3_Spyware/filter.txt",
+                    "bytes": 19191240,
+                    "sha256": "6c4feb2b368325a0a145fbae4d7ec548a504c47cf4a477bc257faeb84dcc7700",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_4_Social/filter.txt",
+                    "bytes": 977129,
+                    "sha256": "68d50d5e986e67c0f98982fb10fe2e995cb3b278fc9e91f96b2b04ff6c046e3b",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_5_Experimental/filter.txt",
+                    "bytes": 11005,
+                    "sha256": "8647458c25156436fdcd2ae2ad625655d0ce7a261558bad086d13e148e4f63e7",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_6_German/filter.txt",
+                    "bytes": 723804,
+                    "sha256": "df5d9394f343f25a6a1c42c733c5db1632849b27201f8906172560c9b2a7e382",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_7_Japanese/filter.txt",
+                    "bytes": 808694,
+                    "sha256": "8137e6b1c4fbd95fbe19cf656b10b37e68b9b362c23a5856faaf66b98884dd58",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_8_Dutch/filter.txt",
+                    "bytes": 109331,
+                    "sha256": "1460de28ba116146ec556051787162f584b21ec8394d07e0f2c4d71f3b25826e",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/filter_9_Spanish/filter.txt",
+                    "bytes": 429429,
+                    "sha256": "4cc2672b9e077c7d1459b45325c6e5ab7250ed336b4a28562fed381d2170c1b1",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_101_EasyList/filter.txt",
+                    "bytes": 2287155,
+                    "sha256": "47547889e0a3205ba749b7361803dabbf74a70f047f1a611be411d07b06ee9bd",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_102_ABPindo/filter.txt",
+                    "bytes": 335664,
+                    "sha256": "d8f9c608b25dbe78500a5eebb07cd4318e491ae3958b21864d7dfceaa2e8390a",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_103_BulgarianList/filter.txt",
+                    "bytes": 52987,
+                    "sha256": "78747b80a992f10994a22f9e34ff21440d406f99d77d310412f662b6228f72e9",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_104_EasyListChina/filter.txt",
+                    "bytes": 516593,
+                    "sha256": "a0d01c1dc58eccda49c7bc80f7722ae45f21ec5896dd96e32daef5d975ed06c4",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_105_EasyListCzechAndSlovak/filter.txt",
+                    "bytes": 31836,
+                    "sha256": "603cc3d2bedb31f98f153361f1fcc389ac3c43fdaee931629586b1140c53ed94",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_106_EasyListDutch/filter.txt",
+                    "bytes": 70985,
+                    "sha256": "9aa5d17a87a88c94806a6ea13e40e3c5bb6e55316a2db3278c107a240dd38e16",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_107_EasyListGermany/filter.txt",
+                    "bytes": 288214,
+                    "sha256": "9cea44264b63975fe24cef9a9484c8dc301145623ee09e229f9daeef2b4a7939",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_108_EasyListHebrew/filter.txt",
+                    "bytes": 256399,
+                    "sha256": "a63f88ab6437b191a739156ecfae9bffbceb949d9958c7b75d4ba765472755bd",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_109_EasyListItaly/filter.txt",
+                    "bytes": 194974,
+                    "sha256": "c2d005185ba0c9bf2462b57d5b68213bb59cd0e95d17fda5a3a586c53ea33759",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_110_EasyListLithuania/filter.txt",
+                    "bytes": 55877,
+                    "sha256": "e7d4775316098c90aaa83017428e9ac63e60a490983f26385017134650b48a11",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_111_LatvianList/filter.txt",
+                    "bytes": 16985,
+                    "sha256": "4c9a1e8f621a8f84f528773b08eaa077ad6ab9147dde8abb166685b0d207c1d0",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_112_ListeAR/filter.txt",
+                    "bytes": 63848,
+                    "sha256": "ba0db93ca95de78ac05c22e85d1d05e43eceaf813ce88f317f061a3f5654183b",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_113_ListeFR/filter.txt",
+                    "bytes": 458232,
+                    "sha256": "c2f7cf471a1f5dfc03028d5d09fb2f9de99c4a71d5584fbe6ab60685f1761feb",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_114_ROList/filter.txt",
+                    "bytes": 26821,
+                    "sha256": "1699349e8074046e9ab19f0be3df1444d312d9e040f9b2c8e5b3967823567676",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_115_RUAdList/filter.txt",
+                    "bytes": 1217510,
+                    "sha256": "3b653760c6bf7e4b32f73e3771035844790d8d6bb4e66d6b1b038f629cdf279a",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_116_Wiltteri/filter.txt",
+                    "bytes": 143970,
+                    "sha256": "f5140c84bb966f504b859574fd44e37810e573aabd18bfa4b8b617fd580d74b5",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_117_PolishSubFilters/filter.txt",
+                    "bytes": 402988,
+                    "sha256": "c89837229b8b17dabbc613cc9d36b0300274d495250860b5690fa3a26690bca6",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_118_EasyPrivacy/filter.txt",
+                    "bytes": 1593083,
+                    "sha256": "3fb28c2522f2f73b48fc5f68e4d8091dc133e9eaaa183e2184720af2d2ebada1",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_119_IcelandicABPList/filter.txt",
+                    "bytes": 2886,
+                    "sha256": "ff3add6614c1a029e9f659990be26a9b47a7584fb6d834df3ba5d5ee3f891db7",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_120_AdBlockID/filter.txt",
+                    "bytes": 351248,
+                    "sha256": "d6105031faddbb2db010d6bbd45f076673e02b132762963c514c22ae1684b63c",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_121_VoidGr/filter.txt",
+                    "bytes": 55896,
+                    "sha256": "2f56bef180759e86dec052c936c7f875bcfee318328fc905d0027383bafb55f2",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_122_FanboysAnnoyances/filter.txt",
+                    "bytes": 2745338,
+                    "sha256": "91db8c29f531b0a1c256636e379f80fd07d7416928b7d1a32fede10ade57879d",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_123_FanboysSocialBlockingList/filter.txt",
+                    "bytes": 423752,
+                    "sha256": "b976c8757468f6502e3d973294cc10fdda9870b6d104d268a301acb3bc8adbee",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_124_EasyListPortuguese/filter.txt",
+                    "bytes": 77509,
+                    "sha256": "f1de5ff00b672edea99c1a868caf3ba273a4b125fb1f60a8c1d5ec863868653e",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_200_ABPJapaneseFilters/filter.txt",
+                    "bytes": 15,
+                    "sha256": "336a739bcb033a3d8291bf70d8fd8c0f544d37bdfcdc69b4740b194e852a166b",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_201_WebAnnoyancesUltralist/filter.txt",
+                    "bytes": 1662147,
+                    "sha256": "d9701010d4233f93e809cdfd6a9fe9e28f476227531cc0f0cd8747a7afb64518",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_202_EasyListThailand/filter.txt",
+                    "bytes": 56302,
+                    "sha256": "cef1326e9b510a9eceaacfffd7146ce0e51a69824868baa0238f1e1a2ba7058d",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_203_hufilter/filter.txt",
+                    "bytes": 99714,
+                    "sha256": "24b1f1bb15512d9929534c0f635e60ddc204b61812b69d77f3a70a9db75ccd39",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_204_PeterLowesList/filter.txt",
+                    "bytes": 74619,
+                    "sha256": "44a5d490142501be5b8a84579fe9e571caf63614ba0674b7490ef5a5c3af3e87",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_205_SchacksAdblockPlusListe/filter.txt",
+                    "bytes": 31310,
+                    "sha256": "e7a89f87ab74f333e710e7e8f19646a9ea05ee529fcb3752c7ce477d1a142aa2",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_206_Xfiles/filter.txt",
+                    "bytes": 164353,
+                    "sha256": "898b33b3cfff26fe0eaf76d6e8e7051e762456376c1473381f33e550a7657e35",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_207_AdblockWarningRemovalList/filter.txt",
+                    "bytes": 75858,
+                    "sha256": "511157fb2209cad4cf3c6155c903baf24caffa3eaf3f2a6267004ee9ee86cb51",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_208_Online_Malicious_URL_Blocklist/filter.txt",
+                    "bytes": 2570416,
+                    "sha256": "60ce7d5cf3982783a5f181979ffbda5c0b839c4652da46c27beb1d0aaa31940f",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_209_ADgkMobileChinalist/filter.txt",
+                    "bytes": 364160,
+                    "sha256": "1dfd857bfae7623ddbbfe369d9467c6053f21606b8a3fee390daabee2bdfa047",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_210_Spam404/filter.txt",
+                    "bytes": 160016,
+                    "sha256": "01f33fa98c4989a54fd97ed122aba14f4c28fc08526bac96817a45cb8632007b",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_211_AntiAdblockKillerReek/filter.txt",
+                    "bytes": 154598,
+                    "sha256": "e82df33eb24355dd37c5d7ee2793e6fb6fd91302321d0c118d6e1180ba0d83f8",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_212_RUAdListCounters/filter.txt",
+                    "bytes": 67111,
+                    "sha256": "1c22b9137845cb5e202d8b978bd9e1915edfde8b307fe37df6d1310f79d8238a",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_213_RUAdListBitBlock/filter.txt",
+                    "bytes": 789652,
+                    "sha256": "f290b6a4114efaa168634670cc12bcadba3eb5fec2313f345ac59196dd448f24",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_214_ABPVNList/filter.txt",
+                    "bytes": 103783,
+                    "sha256": "61a93402d14043011cddff3f353977d1907324a3e2453f08d0375c7e0ef2de26",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_215_FanboysEnancedTrackingList/filter.txt",
+                    "bytes": 314,
+                    "sha256": "b2080624021ce9a9a7edd4690677a8b3e66fe5a6215e907c9e1f934e1439781e",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_216_PolskiFiltr/filter.txt",
+                    "bytes": 395791,
+                    "sha256": "acc972383ab837d08a867838f7cbfb240ef1f86b48b31c33cfb17e73592e5b52",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_217_PolskiFiltrCookies/filter.txt",
+                    "bytes": 388005,
+                    "sha256": "a7484fed7e2f534aa6561485de1cd3390865e091ca89db1d703c176e23eae6fc",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_218_EstonianList/filter.txt",
+                    "bytes": 15117,
+                    "sha256": "6406e2fe488ce5659cf3aa25fc708541a3d0789c0d874f0806b6158043cd5be1",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_219_ChinaListAndEasyList/filter.txt",
+                    "bytes": 633228,
+                    "sha256": "153e09108de5b24ced2eff1703f887e7b8cdae53b502358ebd0ca3b5bc11a9d0",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_220_CJXsAnnoyanceList/filter.txt",
+                    "bytes": 58232,
+                    "sha256": "12309a4a821dab8730b3b85a8cb1cfe5cf36bdec29d9e7a14c5113d2e45b2844",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_221_PolskiFiltrSocial/filter.txt",
+                    "bytes": 715833,
+                    "sha256": "9d68cb8041f42dea3f1d2baecbf74624ab596db2e0b9a01501a688fa1fecc9c9",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_222_ABPPersian/filter.txt",
+                    "bytes": 41071,
+                    "sha256": "edf1980ac009d1f873e7a834281b5bf5f1d88515d633e41da0471aa5768fb2d2",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_223_FanboySwedish/filter.txt",
+                    "bytes": 7734,
+                    "sha256": "e6e2c118824c0ec32be81041ebea30b141937e46e7d76146ec1e40c4654c39ca",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_225_fanboyAntifacebook/filter.txt",
+                    "bytes": 4761,
+                    "sha256": "cc653219881e0d2986ebd7e98867bb9978f7c78a34422b2b809ac0d13edaa02b",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_226_FanboyVietnamese/filter.txt",
+                    "bytes": 25849,
+                    "sha256": "b5b71cd3eb111923f8ea6b445443aaebec86a51bd1204caa4d1d100b52d50287",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_227_filterslist-KO/filter.txt",
+                    "bytes": 285191,
+                    "sha256": "ea191ec2c458d68e3251ea35c9da0c939ea83de2a576c24dff3cd6d22349504a",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_228_xinggsf/filter.txt",
+                    "bytes": 36416,
+                    "sha256": "c092c3fafc4645f875a6a7b886dcd5c19d928c3a1e5d6ae596bc7ae619db2804",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_229_IdontCareAboutCookies/filter.txt",
+                    "bytes": 798117,
+                    "sha256": "31241a7bdeb8587aebd45a8ec2bd924ac135ff273e03078c17b8c16a3109711f",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_230_FanboyEspanol/filter.txt",
+                    "bytes": 48588,
+                    "sha256": "79111f562789e6829efcc964bcc37cc0e5277d2ebf9c12634290764c67b3e06f",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_231_EasyListSpanish/filter.txt",
+                    "bytes": 131683,
+                    "sha256": "3396c656f6b57d57b6da5213fddec77e295b8462ca03592ad545faa9033f894d",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_232_KADPrzekrety/filter.txt",
+                    "bytes": 788639,
+                    "sha256": "c7e30a660ef73ad79828abf79272de12109fbae1b58b7911a030af7dcffba209",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_233_AdblockListFinland/filter.txt",
+                    "bytes": 79253,
+                    "sha256": "9aa6110d823d887aabdd6eed34e6eebdfb8b534324d8ef2eda004befa34a3e45",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_234_ROList2/filter.txt",
+                    "bytes": 34090,
+                    "sha256": "4fdf1d949934c4cf7df7c2aa18eeb44fd6cac56140885f9965ebd0e4ef2c949e",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_235_PersianBlocker/filter.txt",
+                    "bytes": 226854,
+                    "sha256": "6fc69a871eb1bb98f84a99da4793169832332a9d74fa01fae2d162fdb7ae117c",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_236_ROad-Block/filter.txt",
+                    "bytes": 98741,
+                    "sha256": "eac5fbd58b02710241a75c2545c8e473be8e4093471bce2853e89b564da41bfb",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_237_PolishAnnoyance/filter.txt",
+                    "bytes": 814460,
+                    "sha256": "42cf3325d7e4d4d6c25765958ebd306cc1b03e97d9ea0620c368f5d60a10abba",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_238_PolskiFiltrAdg/filter.txt",
+                    "bytes": 63045,
+                    "sha256": "7420bef5a9976ef02cf1ec2bab38797052a35a122ff6cbf16436eff5f4218506",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_239_FanboyAntifonts/filter.txt",
+                    "bytes": 3796,
+                    "sha256": "3c4443549a476b48ea3afe6bcf5783d4b39c7ed957cdd99f4021ffc9f4657bba",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_240_BarbBlock/filter.txt",
+                    "bytes": 12500,
+                    "sha256": "d71363f546a0f4a69c4b5ebcf2a9c12dac502445365c32320a0e0eb46a9f6ebc",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_241_FanboyCookiemonster/filter.txt",
+                    "bytes": 1302630,
+                    "sha256": "ddcd6c839c1765ce0f2277909eb8c8d333852ab9b12f4c783b07ac8c3739b143",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_242_NoCoin/filter.txt",
+                    "bytes": 20932,
+                    "sha256": "89d0d40f038fc8e315cacf3028309b2fa22ded8ef4af998863af6e5a6f22bad8",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_243_FrellwitSwedish/filter.txt",
+                    "bytes": 237966,
+                    "sha256": "864e51bad38dffe447041db431e1515748c4dd9398d828e79ed403839349a21b",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_244_YousList/filter.txt",
+                    "bytes": 369382,
+                    "sha256": "5496f5363b9d324f318d0f79c1d9d2e277ecc856afb6745ad936efd488d1d28a",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_245_AlleBlock/filter.txt",
+                    "bytes": 6114,
+                    "sha256": "716f2b51d20f3c832c76d484a77ad216c1b40cd07f40b76e2edc10822cf7c818",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_246_EasyListPolish/filter.txt",
+                    "bytes": 202303,
+                    "sha256": "4f5b6b6e504f2ed31cfaae1b4ce9824e578448d27c5afca6555e36f6bca82299",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_247_PolishRssFilters/filter.txt",
+                    "bytes": 50874,
+                    "sha256": "e1c68ee62a6d10768afeb33bb2f5d7e7e3aabb178aba5eaf91eb66aeb9ba25d5",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_249_NorwegianList/filter.txt",
+                    "bytes": 199112,
+                    "sha256": "a99a03b71edd8e9634e0e794de6c78a6305c8c382eec9f20c6fb331687f6f1d3",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_250_DandelionSproutAnnoyances/filter.txt",
+                    "bytes": 1588339,
+                    "sha256": "b6723bd98677fef191d32c27a7fe08559f2d49075a420129df13e834d3df6043",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_251_LegitimateURLShortener/filter.txt",
+                    "bytes": 316909,
+                    "sha256": "5e1f180c5702862c74c2df9f8f2a05566d7033d7ef81272309cb30f6691ea02f",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_252_DandelionSproutSerboCroatian/filter.txt",
+                    "bytes": 26541,
+                    "sha256": "a4081b6494b3c9be0a41d69999124af440bb45fd6b610b7318256ef000c036f7",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_253_IndianList/filter.txt",
+                    "bytes": 677822,
+                    "sha256": "77adbcbbe8f70c937c057d5fd5c78da17f24186dda3dd24fe8ba43e4f6750589",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_254_MacedonianadBlockFilters/filter.txt",
+                    "bytes": 63893,
+                    "sha256": "98723ea01520bc429407ace4b3321f61c6cb857082ebedb3c16d654515354fdd",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_255_Phishing_URL_Blocklist/filter.txt",
+                    "bytes": 2645345,
+                    "sha256": "6fe19c869a032740a691bc4852d991ee081456bd5b79f512a3e4de0147ed6afc",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_256_Scam_Blocklist/filter.txt",
+                    "bytes": 39496,
+                    "sha256": "862f7d3e024b44ba44b927a084838ea6281af6f6fdc97d0f99568a592b51beeb",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_257_uBlock_Origin_Badware_risks/filter.txt",
+                    "bytes": 371640,
+                    "sha256": "180aed5e8bf303303837ac63a44eccad4485cf9a19a37f5d9b814d1346938fcc",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_258_Block_Outsider_Intrusion_into_LAN/filter.txt",
+                    "bytes": 11464,
+                    "sha256": "907a03a645ee24a255197208e9cc5213b1e6a24ebe33cf932c5accb5f36766bb",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_259_Dandelion_Sprout's_Anti-Malware_List/filter.txt",
+                    "bytes": 513259,
+                    "sha256": "abd856d8f4766eb70056bcccb8d74251ce8637a2d87c2b1684f0d41db43c4880",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "filters/ThirdParty/filter_260_Stevos_AI_Blocklist/filter.txt",
+                    "bytes": 346801,
+                    "sha256": "5ee061396508d3308a7f03dce9c6b34074360a19746e05da2ab0431c44c9cb6c",
+                    "role": "adguard-thirdparty"
+                }
+            ]
+        },
+        "AdguardFilters": {
+            "url": "https://github.com/AdguardTeam/AdguardFilters.git",
+            "rawUrl": "https://raw.githubusercontent.com/AdguardTeam/AdguardFilters",
+            "commit": "2813cb76ebec6556c916792f3aa0b364c88659dc",
+            "files": [
+                {
+                    "path": "AnnoyancesFilter/Cookies/sections/cookies_allowlist.txt",
+                    "bytes": 329710,
+                    "sha256": "6248bde3f68a55e84b958f8df18b3f7ba93beb0bd62621e6296e14c16b9ed530",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Cookies/sections/cookies_general.txt",
+                    "bytes": 50109,
+                    "sha256": "809c8b96c1e82c7b85c726ecf5732c0ae3be479763d9b42e1cdac6e80e3d99bf",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Cookies/sections/cookies_specific.txt",
+                    "bytes": 1410431,
+                    "sha256": "329c911772a57b1c20fc47eca1f1c8937db28b026cd67154e97b034168dac2a9",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/MobileApp/sections/mobile-app_allowlist.txt",
+                    "bytes": 2324,
+                    "sha256": "4f4b53a85821dbe22df23f7101e4579145298ca743c633f27dbd0a35a470bbb2",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/MobileApp/sections/mobile-app_general.txt",
+                    "bytes": 1425,
+                    "sha256": "249b8a539a86af6b598fe96f5bdb8787eb236fdc618062fc175714411710d727",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/MobileApp/sections/mobile-app_specific.txt",
+                    "bytes": 374708,
+                    "sha256": "61efcf3fda34dd36fc48b1d43861641df232b57ef4a0e51551851985d0e4b104",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Other/sections/annoyances.txt",
+                    "bytes": 236350,
+                    "sha256": "b0c9b6a12a3a23f856ee5c40eba183fc293c360c38f990f4824045c74f6b4036",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Other/sections/self-promo.txt",
+                    "bytes": 419584,
+                    "sha256": "ac515cea744ee96b245d20506d11b2b4d5535c8b30d1d64348428a07cc6c7125",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Other/sections/tweaks.txt",
+                    "bytes": 184785,
+                    "sha256": "b599d8247d2408ec2b38f8896062be56888e983068a9ac439d54a86382361cca",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Popups/sections/antiadblock.txt",
+                    "bytes": 262049,
+                    "sha256": "c2b464f000a3279df09de6e3eb20597846003bc7b85eaba0c1197fb2d3963806",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Popups/sections/popups_allowlist.txt",
+                    "bytes": 5112,
+                    "sha256": "6aac94bd6b32e98db62d6fb203b9d686dacf2a21eae3467065809506a0cdd403",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Popups/sections/popups_general.txt",
+                    "bytes": 4313,
+                    "sha256": "f5db2fb10e269244367c4b306d83982342708509109704740ecb83b48f125091",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Popups/sections/popups_specific.txt",
+                    "bytes": 492930,
+                    "sha256": "71b901e7a02acd40186a0aeebd72d6bb861c06662f33d79f93454d6ed4c14aef",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Popups/sections/push-notifications_allowlist.txt",
+                    "bytes": 6337,
+                    "sha256": "3b098fd8d5228dc0f001e2cf54b02fc64f5ed37a46ebb7fc526f3445a7064484",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Popups/sections/push-notifications_general.txt",
+                    "bytes": 11256,
+                    "sha256": "ef77f4616658039f64f2d15ee10b4ce43292fc7ec08c7a987e32e4dae6e6e071",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Popups/sections/push-notifications_specific.txt",
+                    "bytes": 43648,
+                    "sha256": "8ced0d6e4f87d5d0dfed73bf0035e679e7e5554359ce51896ed953af3c35b618",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Popups/sections/subscriptions_allowlist.txt",
+                    "bytes": 2695,
+                    "sha256": "89f66fbee7407a7775a43cb6a23eb38c89f67b6cd1e1e8876652dd6741b6643a",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Popups/sections/subscriptions_general.txt",
+                    "bytes": 3712,
+                    "sha256": "86872d5533961afff72f3aa65134f25735462dc2f0551f480e849439e65dd90a",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Popups/sections/subscriptions_specific.txt",
+                    "bytes": 709678,
+                    "sha256": "f53f2e102ec29c14621fa2e59b575a1aa85f621e029143ce9f1979338496f314",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "AnnoyancesFilter/Widgets/sections/widgets.txt",
+                    "bytes": 152725,
+                    "sha256": "669fb8432c9061f3f6c06c7b3cf417ed15d8f62429b40ef6f9ba24adc372a701",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/adservers_firstparty.txt",
+                    "bytes": 9868,
+                    "sha256": "4be05d05df093afbbd8d87f6b9b221a165f63181da70d82554491908d1433a2c",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/adservers.txt",
+                    "bytes": 37401,
+                    "sha256": "dd291bbd5a50ce4d4650afb471a9e3b7e7b5555b3c113494f764be183641eb3f",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/allowlist_stealth.txt",
+                    "bytes": 212525,
+                    "sha256": "334e18e5e48a116e32011aafcba6e8e4b945c7a0d242668c50cbec5401402933",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/allowlist.txt",
+                    "bytes": 333147,
+                    "sha256": "df90f6b3ba4059f1363c10da0cf6dfe8d600e23c900ae412a6b62c4687aa6000",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/antiadblock.txt",
+                    "bytes": 1135332,
+                    "sha256": "dd3c805f3ba6ee68947d74dfff7b1dab97aedff8271830eba51986b2b9f81b0a",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/banner_sizes.txt",
+                    "bytes": 1254,
+                    "sha256": "b992d660998bbc1cc4d338632818c0605f28513bc6b4a358769a3a42e2851d8a",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/content_blocker.txt",
+                    "bytes": 171792,
+                    "sha256": "b9ca65fe25c8bf97f7adb3983d1a5630cb4ba8918e24e9f2a73b26b4ec23d9b8",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/cryptominers.txt",
+                    "bytes": 3918,
+                    "sha256": "efbb0bed23591bd18dad34125d60274340516c5e72ad17985a89f11e7531e30b",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/foreign.txt",
+                    "bytes": 876617,
+                    "sha256": "d01623494c51fa2edc51e69a979c105f9e7efc5f8b3c76d4842dc14a3cd60168",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/general_elemhide.txt",
+                    "bytes": 14720,
+                    "sha256": "fee5ce0aea4c213ed8223a2c2bfb1a53fa2d4f190718628ae0cee42edd9c302c",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/general_extensions.txt",
+                    "bytes": 577919,
+                    "sha256": "6cc59ee047ff4e3e1cdb1a5111b5987b1fb7de39e47d5966a5ed260449e27b85",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/general_url.txt",
+                    "bytes": 25525,
+                    "sha256": "01fad1387193a0148d1e18bb488fd07fc418c1230050db514645263d2a6ececd",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/replace.txt",
+                    "bytes": 21080,
+                    "sha256": "adfedb2dd3de61d51b427a93df692c6c649f1d6ffff8946712f8ac32ba7003ef",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "BaseFilter/sections/specific.txt",
+                    "bytes": 2121599,
+                    "sha256": "351155c76bfbf89541b8c8f2b768f2bcaa51f195690eab7c1d58215674dacec7",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ChineseFilter/sections/adservers_firstparty.txt",
+                    "bytes": 704,
+                    "sha256": "0b4a370bee9bff47acda9b5b7c29881b326d480832d7a9dc90b11131e26b4bb9",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ChineseFilter/sections/adservers.txt",
+                    "bytes": 5806,
+                    "sha256": "669501147ca535126b63f825a15ab7baf926816dfd99c547d1a3a7a7f45a6406",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ChineseFilter/sections/allowlist.txt",
+                    "bytes": 17278,
+                    "sha256": "a961f9d96d4df41d449699d153e54502a8fd22cce9c87cfbde3c504a0a755640",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ChineseFilter/sections/antiadblock.txt",
+                    "bytes": 43326,
+                    "sha256": "419ca5083cd5f438fcb90260d39ddd3bf22c93d70750dc38e3b19c50168e5287",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ChineseFilter/sections/general_elemhide.txt",
+                    "bytes": 808,
+                    "sha256": "89e317c555a2813df0f1138d5e7ba4ecbac5a5fb8158b67220ba1cd2b9c60fb7",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ChineseFilter/sections/general_extensions.txt",
+                    "bytes": 20474,
+                    "sha256": "39dc143643c3c6859926a9a136d92c65d1bb02743cfd67f7c0e3a1461133bb25",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ChineseFilter/sections/general_url.txt",
+                    "bytes": 1485,
+                    "sha256": "c78fe969bcccf23637d1820e043a58eb68a5d4651bd195cf5ed4bf59e52f52cd",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ChineseFilter/sections/replace.txt",
+                    "bytes": 1654,
+                    "sha256": "e0107e65c4ead16a22022252be1d677b1eb0b4b1bef9b5fb914d35452ed2fd14",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ChineseFilter/sections/specific.txt",
+                    "bytes": 149629,
+                    "sha256": "17d8a1363f094089f4c845ab51cb97a9cc81600817e0562e5717f10f20d124f8",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/Belarusian/sections/filter.txt",
+                    "bytes": 739,
+                    "sha256": "6d42aab494035d698ec2e989acc1f2cef90f80fbc4b0be6022b14749c94cde21",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/Bulgarian/sections/filter.txt",
+                    "bytes": 9419,
+                    "sha256": "9679f4e157b43f52b8497f30771be1847fa900a185341773235950950e6ca06a",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/common-sections/adservers_firstparty.txt",
+                    "bytes": 643,
+                    "sha256": "95f50554e1fb75b6b8b8c66ca562ed49741e7f3d2ced72752ea1238c21393f5f",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/common-sections/adservers.txt",
+                    "bytes": 53093,
+                    "sha256": "6abf93056abbba09631d333ba8b5b19e3c552859ea30bf57294cf4e9610eca1c",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/common-sections/allowlist.txt",
+                    "bytes": 1753,
+                    "sha256": "805bb3962bbec1a946fc3d11f0aa6478afd7789966475872c4eedc693a387d64",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/common-sections/antiadblock.txt",
+                    "bytes": 5756,
+                    "sha256": "bd98dd3ea94a8cc334904a7346a2815be8e8154e0556c06caddf41e6ef17ba0f",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/common-sections/general_elemhide.txt",
+                    "bytes": 11828,
+                    "sha256": "5f6c99fc255000a05d29a9cbb3563634e0064b31d4beea505b5f427a664a404d",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/common-sections/general_extensions.txt",
+                    "bytes": 3724,
+                    "sha256": "7a636b1b4603154f959bc0aa553755924da4089a2e1ace6723707fc23636951f",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/common-sections/general_url.txt",
+                    "bytes": 18660,
+                    "sha256": "650300e43a5bf3f0cfca317a6161197b2b33c1e28e2bf6aa157ed24aaafa5d68",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/common-sections/specific.txt",
+                    "bytes": 45723,
+                    "sha256": "0c665871bde2f0e20955a6b437fadabbf0dcf3e9e3acbfa615ab7827e9c8d572",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/Kazakh/sections/filter.txt",
+                    "bytes": 1153,
+                    "sha256": "a98dfa82550d64e27699d3dda14d23c9856d0724510555084636ba702c8d4434",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/RussianFilter/sections/adservers_firstparty.txt",
+                    "bytes": 3292,
+                    "sha256": "351bae7079c27d1704d3ed688d0a38339acecf9e68d94df5fb80f74ef4a33ee1",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/RussianFilter/sections/allowlist.txt",
+                    "bytes": 52839,
+                    "sha256": "76f0d300b32528064c076090feff3c7ce629ea63de32a243fa81afe52c7243cf",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/RussianFilter/sections/antiadblock.txt",
+                    "bytes": 104087,
+                    "sha256": "8a286a80cb0d1686413f1ac3ce83d3b2f0ec64e913402167712cd9a07c87a6af",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/RussianFilter/sections/general_extensions.txt",
+                    "bytes": 90082,
+                    "sha256": "1c2a858093f252a0e4b4c4b36df07bf5322ff5febc4e120d5d48f9937f089699",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/RussianFilter/sections/replace.txt",
+                    "bytes": 6788,
+                    "sha256": "779bd93eb7ddcccc3e22cfc3ec5f1eb1246b5fe17fda42877400205e3c7d4b8d",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/RussianFilter/sections/specific.txt",
+                    "bytes": 572671,
+                    "sha256": "450b3662275b16c9155d74848942ad5fd2dca96f7fc75abc687cffcdd5eefbdc",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/UkrainianFilter/sections/adservers_firstparty.txt",
+                    "bytes": 556,
+                    "sha256": "3c2b80f0614e5839b69a671219935c37bcb7c1dd2a7515afc443cdff1320bbe9",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/UkrainianFilter/sections/allowlist.txt",
+                    "bytes": 3535,
+                    "sha256": "207dc6f83fd3872e47bcb6f230ab47a483b3b96f500de768c00856a160a493f6",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/UkrainianFilter/sections/antiadblock.txt",
+                    "bytes": 5990,
+                    "sha256": "26cecbf6765063e97875e16c1146372230bc870708cb6cf9460f0589b876c444",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/UkrainianFilter/sections/general_extensions.txt",
+                    "bytes": 8727,
+                    "sha256": "0d27ebb843c0acc2b281dff2a96bf357c08aa123b2b2e699c3a753f048077ea4",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/UkrainianFilter/sections/replace.txt",
+                    "bytes": 948,
+                    "sha256": "67969ec61ae6ef44644483af6ac90a6fe27f8651cb0e4d9f9243795ddd4144e8",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "CyrillicFilters/UkrainianFilter/sections/specific.txt",
+                    "bytes": 66811,
+                    "sha256": "8d0206459ceb5be37db54733a0d9f32fc478bf0eb81ea417a6878348924d9387",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "DutchFilter/sections/adservers_firstparty.txt",
+                    "bytes": 608,
+                    "sha256": "188e46bfb2cdd9e3ed84bb95a89989099c79716954737ffb23ae230f3f5bc898",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "DutchFilter/sections/adservers.txt",
+                    "bytes": 613,
+                    "sha256": "909d30be5bb1eb292c37bf77ee00e69cd577e111dc6d6c9eb994aa0396f78794",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "DutchFilter/sections/allowlist.txt",
+                    "bytes": 3126,
+                    "sha256": "6495ee6ef2bdf9344389b1c573e130b2655256343903990718df62aab4867b17",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "DutchFilter/sections/antiadblock.txt",
+                    "bytes": 10778,
+                    "sha256": "a17f64122241b03d6d4fbf4d884894eb92f315e8cb6cf6f757caf73fadd5857f",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "DutchFilter/sections/general_elemhide.txt",
+                    "bytes": 143,
+                    "sha256": "0c607b61c52861a683469481b447cfca167b413a95f3c1f17d7202e28aad6fe7",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "DutchFilter/sections/general_extensions.txt",
+                    "bytes": 2549,
+                    "sha256": "799474de85cb8466b734ffb2349ed6e79a2e7ad01a119844e15e5b7f95fd5722",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "DutchFilter/sections/general_url.txt",
+                    "bytes": 164,
+                    "sha256": "918d11f40690785a0ac529a20e005adfdee37c935ba191d0f89fc0d29a2ba2d3",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "DutchFilter/sections/replace.txt",
+                    "bytes": 382,
+                    "sha256": "6510bd094c7244fa24a2d1389cd52931e533a083f118407107727191bf475c7d",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "DutchFilter/sections/specific.txt",
+                    "bytes": 19021,
+                    "sha256": "8a8bc674fa94f278a975e02296d1d2942e5d0ddd708aacb50bb27a179383bca3",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/Dangerous/filter.txt",
+                    "bytes": 650,
+                    "sha256": "aded517b3cca810e719cf5c5074ded8a4bc79bbb725792c473d95d31463489da",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/English/advertising_networks.txt",
+                    "bytes": 339,
+                    "sha256": "78ff3f419b6b05544faacc476743d78da01bc365df2cab2bea76591ca9698ea1",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/English/allowlist.txt",
+                    "bytes": 312,
+                    "sha256": "3a5bfff393a1ed1ec776ea49d012ef0cca521b73fa5d63b6492bad43adae60a9",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/English/common_css.txt",
+                    "bytes": 201,
+                    "sha256": "681f12abb8781dd6432f62879af1d54d638a0a9748fd4d376d93fd21ccfd00c9",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/English/common_html.txt",
+                    "bytes": 361,
+                    "sha256": "7ec177906f342816ab6a1a0ad82d09082ab21fdda1de3371953c4795e1a58871",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/English/common_js.txt",
+                    "bytes": 428,
+                    "sha256": "a482a7cff616a2e00b7ca5bef982cd792486bc530d84ab01160629c9b1b8c464",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/English/common_urls_unsorted.txt",
+                    "bytes": 300,
+                    "sha256": "3ca424f993bedc850fdce4e7c02fee3f9c1618507a4c7d3b2b3cbce8c723eca4",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/English/direct_adverts.txt",
+                    "bytes": 228,
+                    "sha256": "d70813b201e5274db965cc36a6e9a0d174ff98454ab6fc497b416827aeb09020",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/English/specific_web_sites.txt",
+                    "bytes": 2504,
+                    "sha256": "93076bd91bf71000115c69c080226418acce6c1ab393564950fc095b852ec2d7",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/Mobile/filter.txt",
+                    "bytes": 103,
+                    "sha256": "810be7140279e4adf48fc6377f74b2f6d452cb44df0ff268dda68d3bbd5a47a1",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/Other/filter.txt",
+                    "bytes": 1431,
+                    "sha256": "893f421e8ecee510649ba9fa246f9a133eb7ce51a13a9e4dfaa5a85121ad6456",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/Russian/advertising_networks.txt",
+                    "bytes": 341,
+                    "sha256": "9bf4f5d49fd4ac31c0e9110e6e9a879b3f7d9ce75fef20075d322c8cd3c5ec91",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/Russian/allowlist.txt",
+                    "bytes": 71,
+                    "sha256": "4f9b61b0609b35d1d5ad165e70689278736dce512e1cac8ad3637f8cfd0c38e4",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/Russian/common_css.txt",
+                    "bytes": 300,
+                    "sha256": "94a34769eb86287c3cfa7532f17aee35a65ce19403181c82d54fc5b408cbfe3f",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/Russian/common_html.txt",
+                    "bytes": 361,
+                    "sha256": "7ec177906f342816ab6a1a0ad82d09082ab21fdda1de3371953c4795e1a58871",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/Russian/common_js.txt",
+                    "bytes": 199,
+                    "sha256": "de9f56554b1a2113b4a9b6b34f1bd51ac5969af85c782146f6c96f8f9eb59020",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/Russian/common_urls_unsorted.txt",
+                    "bytes": 300,
+                    "sha256": "3ca424f993bedc850fdce4e7c02fee3f9c1618507a4c7d3b2b3cbce8c723eca4",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/Russian/direct_adverts.txt",
+                    "bytes": 228,
+                    "sha256": "d70813b201e5274db965cc36a6e9a0d174ff98454ab6fc497b416827aeb09020",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/Russian/specific_web_sites.txt",
+                    "bytes": 200,
+                    "sha256": "8ec6ebddec9b5ea1883c7679329f289e5936fdf3d102fd6d2e4d2367ab7e01f8",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/Social/filter.txt",
+                    "bytes": 67,
+                    "sha256": "6efbfc9aad4d17b8eaa5dc6e91f210f3b2edf523f9d49f243ad73cc9c1583fbc",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ExperimentalFilter/sections/Spyware/filter.txt",
+                    "bytes": 200,
+                    "sha256": "07148ec616542cb591e8d6f3a54a29850c8bf827678cb1d7759cf33af18ff4a4",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "FrenchFilter/sections/adservers_firstparty.txt",
+                    "bytes": 485,
+                    "sha256": "bc38901b48e05a5ec34b74300c1ba5e47795231e09585543037e82ba5c4f2a22",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "FrenchFilter/sections/adservers.txt",
+                    "bytes": 738,
+                    "sha256": "51f8851cc4b2585f25962d0f2254b58fa4f314adc98797e4a7f1af5423542f35",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "FrenchFilter/sections/allowlist.txt",
+                    "bytes": 80005,
+                    "sha256": "5b726fd8df2a7ee733949f58c496868d3dfa4db4542470402b46250da49f49c1",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "FrenchFilter/sections/antiadblock.txt",
+                    "bytes": 48001,
+                    "sha256": "c66538127c802b3e07f14ea87bd6097ec18aebcc26c6d2805fd40f314885bf13",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "FrenchFilter/sections/general_elemhide.txt",
+                    "bytes": 167,
+                    "sha256": "c45ab0c2a58613a5d94e65c0f7fc35fa61ec38717cb8cbb3da1c86569a59fee3",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "FrenchFilter/sections/general_extensions.txt",
+                    "bytes": 21715,
+                    "sha256": "f6a63cc38162112cfa3929c53b0c76f9599f6a78f844832b7f315e264dc9e09b",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "FrenchFilter/sections/general_url.txt",
+                    "bytes": 162,
+                    "sha256": "78287a52c26e5571fa17203e8abe515a61ac40a260b0fd989ae8275b3351c2ac",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "FrenchFilter/sections/replace.txt",
+                    "bytes": 1356,
+                    "sha256": "dc225821d68e8babf9aa76e4e500e57777a782bfa17f76f6cd8c3ce341333d71",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "FrenchFilter/sections/specific.txt",
+                    "bytes": 47011,
+                    "sha256": "0f1aedec2c616462a00695bb823d8f8e365cd854793758f8c72de9c79617adc1",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "GermanFilter/sections/adservers.txt",
+                    "bytes": 1595,
+                    "sha256": "30b27e9ecf71cb0aae950bf17684ecfd3d31c88f7b6e5b960b8bb564bf6b29af",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "GermanFilter/sections/allowlist.txt",
+                    "bytes": 21052,
+                    "sha256": "546fcb02ef47e144d56c834dd9d3abe449442d12add7c8ba7a497aafc5f7f15e",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "GermanFilter/sections/antiadblock.txt",
+                    "bytes": 91897,
+                    "sha256": "ecd90622a2312629885028aafbdc13a0751282c5626248b210ebf3587f6a9aa6",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "GermanFilter/sections/general_elemhide.txt",
+                    "bytes": 180,
+                    "sha256": "adaba4cc65eaa83848f7432bfd6b9b74c714c3982cc500327576a0579e43cab6",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "GermanFilter/sections/general_extensions.txt",
+                    "bytes": 32967,
+                    "sha256": "578133f00d2f790f88ffa2c1a361f61100ef3d66bc8c7518a31323586ed79044",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "GermanFilter/sections/general_url.txt",
+                    "bytes": 278,
+                    "sha256": "850f2a3677d1439913e99d5fd045d028a3d5ea126b8e3848da756b496ed51671",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "GermanFilter/sections/replace.txt",
+                    "bytes": 16303,
+                    "sha256": "b495084c84bae9ae49756bb99117b8d3a85efcaf38c6ed56b93454955d7e8c60",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "GermanFilter/sections/specific.txt",
+                    "bytes": 264348,
+                    "sha256": "068dc29be7ecdd0a70e1b32b2f4c855c8eabe53485d5a7fcc2d5f888f91b0763",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ItalianFilter/sections/adservers_firstparty.txt",
+                    "bytes": 414,
+                    "sha256": "99a5c8610382ac70661e9ad162d3c71f40c6db0a1351deeb38637b252e2ac63f",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ItalianFilter/sections/adservers.txt",
+                    "bytes": 484,
+                    "sha256": "6efe59c74bdcce2d92cff18e7a644411299873cb91c76db77b9d8b7217ddbaf9",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ItalianFilter/sections/allowlist.txt",
+                    "bytes": 221,
+                    "sha256": "0e3e9cf19e56bb4f89f011dd62f15444d4044981394ef2f57aa637c1f06e6191",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ItalianFilter/sections/antiadblock.txt",
+                    "bytes": 1642,
+                    "sha256": "addc9b78b9c457571b54cc233c4004a817f83c0c36c710152ec6f7983671474b",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ItalianFilter/sections/general_elemhide.txt",
+                    "bytes": 146,
+                    "sha256": "652c2db30ccbfc25e8ecb0d0e5d5925692530f825d36a524dec3b4061b738932",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ItalianFilter/sections/general_url.txt",
+                    "bytes": 163,
+                    "sha256": "758a1952f35f8f65e04a191e9f61dc5ae8e323eee234858b573192dd2716c350",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "ItalianFilter/sections/specific.txt",
+                    "bytes": 80779,
+                    "sha256": "824454352e008a36547e485edbc88cd315b7e78b9f6553caf3fdadd2ccb372c4",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "JapaneseFilter/sections/adservers_firstparty.txt",
+                    "bytes": 972,
+                    "sha256": "0a05e253a426b99bc17b4b639669692c32861283c732d7efad25aab92ea60b5e",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "JapaneseFilter/sections/adservers.txt",
+                    "bytes": 10174,
+                    "sha256": "808c22ac78eb14fd201cc9342730de64f6055bbdbf1816056966c0928258ee45",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "JapaneseFilter/sections/allowlist.txt",
+                    "bytes": 38181,
+                    "sha256": "8135d6dbdd69a1ef2d32c6b7beee22b214cc0cb615b708cceb0b3b3c48142c1c",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "JapaneseFilter/sections/antiadblock.txt",
+                    "bytes": 54144,
+                    "sha256": "1ead336f5a6a66e09e848d34b68ee43d8ca4e65781ee4aa7680e92e1d1a7ad5b",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "JapaneseFilter/sections/general_elemhide.txt",
+                    "bytes": 4588,
+                    "sha256": "dcbea2f6965e4a8284ca57683a658a1c794036fb3790f1cf6b671ace9aa3120b",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "JapaneseFilter/sections/general_extensions.txt",
+                    "bytes": 32192,
+                    "sha256": "ec5c24296f10537c3e51c1283bea3ce9d9fed8c014eb513188aca466358079ad",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "JapaneseFilter/sections/general_url.txt",
+                    "bytes": 24445,
+                    "sha256": "20b194f5912eb7148983e448ec8e307effbd71b2d75887b9b30fdf8785b960fb",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "JapaneseFilter/sections/specific.txt",
+                    "bytes": 628795,
+                    "sha256": "92742715d9f97ab280735feb48248648fd2441749495afc2648a261faffe5708",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "MailTrackingFilter/sections/allowlist.txt",
+                    "bytes": 520,
+                    "sha256": "223887776aa544f408da3d6f3377ac94dd2b3a991d20ecd09e7e47946a5d1f0d",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "MailTrackingFilter/sections/general_url.txt",
+                    "bytes": 2314,
+                    "sha256": "2b0b2278ab0a1996c3fa56d966e68361325277f22da86db7453ebdfad626d9e6",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "MailTrackingFilter/sections/specific.txt",
+                    "bytes": 21712,
+                    "sha256": "229902b255c6da23a822c0e41e1a99a62e8f5492e979f4d08656beea981ad126",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "MobileFilter/sections/adservers.txt",
+                    "bytes": 23721,
+                    "sha256": "9893de772332c43fa0232859a3c6f593b02b646a6727007de9bea3386c6f71d7",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "MobileFilter/sections/allowlist_app.txt",
+                    "bytes": 20966,
+                    "sha256": "94566a8cfe5b2977701ba9a390e8415ad7a1b95984e724da3fc8656350d92693",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "MobileFilter/sections/allowlist_web.txt",
+                    "bytes": 21178,
+                    "sha256": "18a71042b731a33ca89233352bee7f095282fa0fd10f5da57b62b6399bf0b6f8",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "MobileFilter/sections/antiadblock.txt",
+                    "bytes": 11433,
+                    "sha256": "24d4f25e82aea122518efc61735941cbeea80edb4c13f84de4bb731d3e72045d",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "MobileFilter/sections/general_elemhide.txt",
+                    "bytes": 1254,
+                    "sha256": "53ccde0791dad7ab02f8fa0321c38332bb9bfa6fee7d066974b435e397bcc938",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "MobileFilter/sections/general_extensions.txt",
+                    "bytes": 40964,
+                    "sha256": "fd8cc3770f49fb5f577788e780e19b15fa9ce49aae8a26dab4c037967eb260c1",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "MobileFilter/sections/general_url.txt",
+                    "bytes": 1722,
+                    "sha256": "63158346fe4079598473d5773767307fb9e9974a31f8eb373ba9455d98d386cf",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "MobileFilter/sections/replace.txt",
+                    "bytes": 2865,
+                    "sha256": "bb174b6f08600acf2c729ad009893840f5e4977fc21544332249b04e80e7f4f1",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "MobileFilter/sections/specific_app.txt",
+                    "bytes": 92903,
+                    "sha256": "1461b16f4ed1e68a24f76e945410ea60bd2e7a5ea08f95a023aa46d844d68b32",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "MobileFilter/sections/specific_web.txt",
+                    "bytes": 425584,
+                    "sha256": "880c8fc578cf42552bea688b86a171f37afbad89ea60d34fab4c18cd81e653fe",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "PolishFilter/sections/adservers_firstparty.txt",
+                    "bytes": 395,
+                    "sha256": "648b66cadf1e2fb199ffeaef9caa44646c7aa6e21d9890d5af622d3bcf5d473f",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "PolishFilter/sections/adservers.txt",
+                    "bytes": 535,
+                    "sha256": "8a527866bdf1ec9f31d95432509c0821ca5f356e2d6a7227f3e65ba31649b546",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "PolishFilter/sections/allowlist.txt",
+                    "bytes": 644,
+                    "sha256": "a49ebb7ce09051f36d4cf53958a4019ebd068d7aaebd809353375d2f43270fa0",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "PolishFilter/sections/antiadblock.txt",
+                    "bytes": 2384,
+                    "sha256": "2dd2c8800bd8e9ba122b8d91912839a6fd54e1092289ee2371df70ee136baf4e",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "PolishFilter/sections/general_elemhide.txt",
+                    "bytes": 167,
+                    "sha256": "958121e4cb85d4b5f67f4e7598257278e4ea10ac6b4811d51a9d14c4825f9a68",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "PolishFilter/sections/general_url.txt",
+                    "bytes": 163,
+                    "sha256": "758a1952f35f8f65e04a191e9f61dc5ae8e323eee234858b573192dd2716c350",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "PolishFilter/sections/specific.txt",
+                    "bytes": 390206,
+                    "sha256": "ce0ce1076ff67f9f42b4b45d91282ba038461361f44fec1f9851ea7ad03b45f3",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SocialFilter/sections/allowlist.txt",
+                    "bytes": 45629,
+                    "sha256": "3c91298c20ac38fe2e46ac27f03dea3ff6d60e31d8468be2476d322f41af1705",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SocialFilter/sections/general_elemhide.txt",
+                    "bytes": 36849,
+                    "sha256": "92cae19941bbc940a9c0bcc85ee1bc29d7359df2cb0587d9281306c34688cbd6",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SocialFilter/sections/general_extensions.txt",
+                    "bytes": 22359,
+                    "sha256": "f0c04665ff5e66a1a7030841eaa7d7a3db65a27427addc6d93b43bac4ad70c89",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SocialFilter/sections/general_url.txt",
+                    "bytes": 3934,
+                    "sha256": "afee4f9aa6abef62d2165e9c9f0dc786defc8e1d1e8b81ce5ec6023e4422cedd",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SocialFilter/sections/popups.txt",
+                    "bytes": 25755,
+                    "sha256": "6ff0606f17d120caf4b906a3f49761e2bff1e0eacbf8b5bc47288ac4f616f51b",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SocialFilter/sections/social_trackers.txt",
+                    "bytes": 5795,
+                    "sha256": "ca8c27a4bf1b1a14b6e98bd162be9af947a696691b7fe988e207951a95fe1abd",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SocialFilter/sections/specific.txt",
+                    "bytes": 817642,
+                    "sha256": "d2e8b3f95675a8ac2d21dc4159b30e8eb5eab0bcc64016fe8bacc467fc64a7ad",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpanishFilter/sections/adservers_firstparty.txt",
+                    "bytes": 668,
+                    "sha256": "5956fbf48e20ff830ea1229a7fb3594b96d8e686dac649d6a8e25e6f28f26e1a",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpanishFilter/sections/adservers.txt",
+                    "bytes": 4514,
+                    "sha256": "3e2284cfe31222735938a3fba640675e268c1dfb06ff0115ee53a008ba24c638",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpanishFilter/sections/allowlist.txt",
+                    "bytes": 23102,
+                    "sha256": "716bb5abffe931b59c2fde1ae19723fcf000fb442d63596611802fbabe7f474e",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpanishFilter/sections/antiadblock.txt",
+                    "bytes": 122185,
+                    "sha256": "41d0c7288deb0e7c7fa091e102faf9ab388efa2254b72e2935ae967e3c573de0",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpanishFilter/sections/general_elemhide.txt",
+                    "bytes": 1907,
+                    "sha256": "413fde2ea124765a3a0d226a64dcb0a602d88f76a72dc4cc8d8b56c803365732",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpanishFilter/sections/general_extensions.txt",
+                    "bytes": 44366,
+                    "sha256": "f10f7757af6b133b02217cdebf98e0ca36894d2f5f088c599d6a45c064819107",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpanishFilter/sections/general_url.txt",
+                    "bytes": 1635,
+                    "sha256": "81c94d4c3761fac438742d8813bf024db0f195348584081660bb56c9ff0ba2b7",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpanishFilter/sections/replace.txt",
+                    "bytes": 1557,
+                    "sha256": "e041d588e651fc3117bb18baa7be907ea8f6043b5c604e4a7755daa4a05065dc",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpanishFilter/sections/specific.txt",
+                    "bytes": 219996,
+                    "sha256": "4b8f866860bcb39ee828d5182c7e05fd8c0a1d856494d48d99da7c024721764e",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpywareFilter/sections/allowlist.txt",
+                    "bytes": 302876,
+                    "sha256": "4d1e97c4db1905b83bc649643e615968e0090b3565ec9ff7b34ca7432cbebf66",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpywareFilter/sections/cookies_allowlist.txt",
+                    "bytes": 4412,
+                    "sha256": "cb89b5a08f2ec780daf4d3a116b4f002efc0ea4348b872ed655fd80c6fe3aaeb",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpywareFilter/sections/cookies_general.txt",
+                    "bytes": 29286,
+                    "sha256": "9b4fb81ad58bb5ba87a075b14c429b4f822352babae481bfa3b9df080064e4fe",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpywareFilter/sections/cookies_specific.txt",
+                    "bytes": 38580,
+                    "sha256": "d154fe57993e655c3db4269fbcbebf0dfc4472f6a969608b092be9efe7bf7e64",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpywareFilter/sections/general_elemhide.txt",
+                    "bytes": 849,
+                    "sha256": "6439c2b95300b2de2ac849db1639bd9f3ed8cc71a0fdcabc5fc556194d8298b2",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpywareFilter/sections/general_extensions.txt",
+                    "bytes": 54402,
+                    "sha256": "01128f811608096c6ce20efc4a7fb07d17b0a402873374f550cb91ae2da0e5c0",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpywareFilter/sections/general_url.txt",
+                    "bytes": 18827,
+                    "sha256": "6587870a219f44c1395355c57311066478222e323b659a980fedc874b4f15dff",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpywareFilter/sections/mobile_allowlist.txt",
+                    "bytes": 5253,
+                    "sha256": "4a110de9414a79d8af5f1e42f4ac7eeebe39ae08ce836b7a1ac943a43408c203",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpywareFilter/sections/mobile.txt",
+                    "bytes": 38023,
+                    "sha256": "40ac8e0ab09e59bc3c56ce3f1e53a3e4e9c782309315faf206b5a6259906166c",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpywareFilter/sections/specific.txt",
+                    "bytes": 271873,
+                    "sha256": "69ef869eed9cad758a42f390951d44267580c0cdec302201a2229f608dbaacca",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpywareFilter/sections/tracking_servers_firstparty.txt",
+                    "bytes": 246610,
+                    "sha256": "87775493839ee506036bb3d9637f23cfe6f50c21e85e404f50a252b78a6dba27",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "SpywareFilter/sections/tracking_servers.txt",
+                    "bytes": 126224,
+                    "sha256": "6cbaed1b904329d173cbd3bd373da729fc50d76d5b71dba0f26103d612837b0c",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "TrackParamFilter/sections/allowlist.txt",
+                    "bytes": 12237,
+                    "sha256": "bf0a4742f93726803c22057171288f34585f890fb0f13cc1759c25e0cc766948",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "TrackParamFilter/sections/general_url.txt",
+                    "bytes": 21344,
+                    "sha256": "2b463cc850784aba99848ff8a7c818d150189621f90a114424cfe4ad28612328",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "TrackParamFilter/sections/specific.txt",
+                    "bytes": 153348,
+                    "sha256": "7d378383f00d29c2f87a4a72148b5bfefbf3a40a29de060a2c53d91245331c97",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "TurkishFilter/sections/adservers_firstparty.txt",
+                    "bytes": 1721,
+                    "sha256": "1482e3b025a5e4c4bad6a72ce76bf4905fee4f6f72266211b4baf1adf7702d4a",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "TurkishFilter/sections/adservers.txt",
+                    "bytes": 4799,
+                    "sha256": "d5cdb3f89021004b516cdab67df0b66284c7d9ca7a4aec8877666eb4ee7422ed",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "TurkishFilter/sections/allowlist.txt",
+                    "bytes": 12179,
+                    "sha256": "7dd9b9f38afa8568c146ca29f90363a3680a7b11617392bd34d44f403cf2b7a1",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "TurkishFilter/sections/antiadblock.txt",
+                    "bytes": 42884,
+                    "sha256": "a3c069b0500fb2a64916cc04e50634ef4d428f93e464b6f195979b4060dba57d",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "TurkishFilter/sections/general_elemhide.txt",
+                    "bytes": 8930,
+                    "sha256": "4c92752c5efe0672522f8908bc80359b94c807ba69df51bda56a63d0ff29a5bd",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "TurkishFilter/sections/general_extensions.txt",
+                    "bytes": 33898,
+                    "sha256": "e9e45cc95f30bdc9d6d5b433b2240aad3cf143e9d31587bd068032168d8372c9",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "TurkishFilter/sections/general_url.txt",
+                    "bytes": 1871,
+                    "sha256": "cda6bd4e19088961c54841f825d225f5ffb0c52af68cf1658eb88f37b4b13c0d",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "TurkishFilter/sections/specific.txt",
+                    "bytes": 455094,
+                    "sha256": "997602752aa21af5081e5ab6c87fe240b80ad01ce09cb8632fb9f1fa07102985",
+                    "role": "adguard-authored"
+                },
+                {
+                    "path": "UsefulAdsFilter/sections/usefulads.txt",
+                    "bytes": 137016,
+                    "sha256": "06e0d1cd274feddb1dde6bbbf86f14ffd6174e975d36d244b5a4bc6e03a71e01",
+                    "role": "adguard-authored"
+                }
+            ]
+        },
+        "uAssets": {
+            "url": "https://github.com/uBlockOrigin/uAssets.git",
+            "rawUrl": "https://raw.githubusercontent.com/uBlockOrigin/uAssets",
+            "commit": "3d6c505c9a7981c96ebd715d00957755725e2556",
+            "files": [
+                {
+                    "path": "filters/annoyances-cookies.txt",
+                    "bytes": 379754,
+                    "sha256": "6a748b67a93d7b9d2808b0af1651cccb551ace3134b88a3b16030b09805cd9e1",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/annoyances-others.txt",
+                    "bytes": 408201,
+                    "sha256": "78a0a6dbbc11cc6d5b7052be80a671d44cad62a2b06856685c376217c01b43ea",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/annoyances.txt",
+                    "bytes": 417,
+                    "sha256": "9bfdede1f588b2f31fb137a837b0cc6e813060cb0368362535a54daf6a3d23df",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/badware.txt",
+                    "bytes": 267935,
+                    "sha256": "687698482efc514d8fbf166b04ca19f0c33cb5cdde8fb9925dd4452cac8100ad",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/experimental.txt",
+                    "bytes": 15126,
+                    "sha256": "872c786ded63b621ba2a251a0c3bb995cc8b4748452ca393ef82033a0b5218d8",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2020.txt",
+                    "bytes": 130241,
+                    "sha256": "3259a1c02c010804204d5f6a25155673fb553fe4dffe17df708b597476259a48",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2021.txt",
+                    "bytes": 159569,
+                    "sha256": "e5cb2ae2ea21b6f6883bf34e2595ddd9a5146424cb71d519fb9e0a0a9b32ae95",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2022.txt",
+                    "bytes": 156751,
+                    "sha256": "f339e7b8bf01580fa03146f7eeaf70dd03e360cf82055d468956a8240799be69",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2023.txt",
+                    "bytes": 215166,
+                    "sha256": "012eb29ebf011c1552ee0f666b5402f436c24af2ded4cbf1e7d959b6c65d664f",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2024.txt",
+                    "bytes": 230195,
+                    "sha256": "78d873e1b7e68d767406280515271414f48eb26b551778d6366300ad1955b604",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2025.txt",
+                    "bytes": 170782,
+                    "sha256": "f4b1ace915632547eaae4a4ba50fb4e17d5234d2259ac1b89b88547e2a11f824",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2026.txt",
+                    "bytes": 126172,
+                    "sha256": "a6bd4c97e0936c42166c6e16f097e03715975815c6344c67d5779a8ea9eadfc3",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-general.txt",
+                    "bytes": 711847,
+                    "sha256": "a5cb99e679806faab26b6fd7d63122107562b749c1957f15ae52bf87f66fed31",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-mobile.txt",
+                    "bytes": 20903,
+                    "sha256": "d47b240a3305d4ff5d401dbe13297cac4500cb60c4758b46e33cc118e6cbe81e",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters.txt",
+                    "bytes": 455117,
+                    "sha256": "56b1d9bca4b32ab6201cc2347e2992faeb6a172f5c0d86b0676b8e33378b1d56",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/lan-block.txt",
+                    "bytes": 10838,
+                    "sha256": "4ceb953201fa09b87584a44adc831771b9c1df93b368b490eb2597101e03a539",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/legacy.txt",
+                    "bytes": 25299,
+                    "sha256": "eca8305a8c7b60323dd4fb0e404998edb8effd6be338f3563f3064a6a33e20e4",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/privacy-removeparam.txt",
+                    "bytes": 182522,
+                    "sha256": "feb11c21d57fc1a0451ecc5b12f84bb206fdb5364dc35440719706b17aae8df6",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/privacy.txt",
+                    "bytes": 186357,
+                    "sha256": "00a7d4331b3ef7320699538604de4cf8357534b3581ffc2106876ea3d5b66f25",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/quick-fixes.txt",
+                    "bytes": 106503,
+                    "sha256": "d445e9ce200a5f6d89f1e10f485f2a13af7f4acd14d9e09c5be37c3c4f897d61",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/resource-abuse.txt",
+                    "bytes": 9256,
+                    "sha256": "1eb1cad657f4dea835f2ccbfaefeaf780b3b3bd218c271e12435fed3fe1a7d64",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/ubo-link-shorteners.txt",
+                    "bytes": 125696,
+                    "sha256": "c8ebd42ab8779981c17502d16946327dacd5958d7bc1ff576a530f5348abb4b5",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/ubol-filters.txt",
+                    "bytes": 35191,
+                    "sha256": "5b42245ed5d9a21232e80d0e6438b2c07e81e856b56a887647cd0982506f2fe8",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/unbreak.txt",
+                    "bytes": 282275,
+                    "sha256": "2d63bbfc481a195c2254059a92a0ae1733a2996e329d8f5254e8a6de319f697a",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-ai.txt",
+                    "bytes": 14932,
+                    "sha256": "29fb2e8c22282564452d679634bafc3dc4eb3197c5cb5a6682fb586fb32451bf",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-annoyances.txt",
+                    "bytes": 165365,
+                    "sha256": "6d744648154b900cc5948ad8930a705cc9dc0e30329d0dbc44430e82865a02d9",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-chat.txt",
+                    "bytes": 10222,
+                    "sha256": "0d2874c3a46d9ec5261b09361fcf5f8a85d553f65c69350db3737e6a46675c89",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-cookies.txt",
+                    "bytes": 1223515,
+                    "sha256": "428cb4a59f4b6f76d807914c84cb3829a15a9f7610da107f02dcdc9a8d99a962",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-newsletters.txt",
+                    "bytes": 305662,
+                    "sha256": "36d6d8c5b1b098cb653952dc13920e09dfbb3b6187be2d350958f804ba5587e8",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-notifications.txt",
+                    "bytes": 77405,
+                    "sha256": "b0a7cb77468384bd56daeb0434e2df282751a372e2189a583d64b26ae68755a5",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-social.txt",
+                    "bytes": 409851,
+                    "sha256": "a7cca598388bb513fd700dd92e06345b421f0976edd02420432b5d62d6f15eee",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist.txt",
+                    "bytes": 2206835,
+                    "sha256": "49daf615574110045e57715f315006453d6e4c21e01ee3eb1ae852b88dc6ba2a",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "thirdparties/easylist/easyprivacy.txt",
+                    "bytes": 1522538,
+                    "sha256": "99ca5dfc965d090ef020be2a08041f1c198805865a22e29ff929239d28cd76f2",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "thirdparties/urlhaus-filter/urlhaus-filter-online.txt",
+                    "bytes": 46418,
+                    "sha256": "64f1a519d60eafdc9a319b0f036213c2d3c05bcc8363d237b5defae6c7b7b708",
+                    "role": "ubo-list"
+                }
+            ]
+        }
+    }
+}

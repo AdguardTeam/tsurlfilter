@@ -1,7 +1,9 @@
 /* eslint-disable class-methods-use-this -- Network methods implement the injectable transport interface. */
 
 import { spawnSync } from 'node:child_process';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 import {
     type AcquisitionRequestOptions,
@@ -49,6 +51,29 @@ export class NodeAcquisitionTransport implements AcquisitionTransport {
             throw new Error(`Unexpected git ls-remote output for ${url}`);
         }
         return commit;
+    }
+
+    /**
+     * Lists the file paths of one commit without downloading the files.
+     *
+     * @param url Repository URL.
+     * @param commit Exact commit.
+     *
+     * @returns Repository-relative paths.
+     */
+    public async listFiles(url: string, commit: string): Promise<string[]> {
+        const directory = await mkdtemp(path.join(tmpdir(), 'agtree-list-files-'));
+        try {
+            NodeAcquisitionTransport.runGit(['init', '--quiet', '--bare', directory]);
+            NodeAcquisitionTransport.runGit([
+                '-C', directory, 'fetch', '--quiet', '--depth', '1', '--filter=blob:none', url, commit,
+            ]);
+            return NodeAcquisitionTransport.runGit(['-C', directory, 'ls-tree', '-r', '--name-only', '-z', commit])
+                .split('\0')
+                .filter((filePath) => filePath !== '');
+        } finally {
+            await rm(directory, { recursive: true, force: true });
+        }
     }
 
     /**

@@ -7,6 +7,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
     afterEach,
@@ -26,7 +27,7 @@ import {
     LockSchema,
     uboDifferentialLockSchema,
 } from '../../scripts/shared/lock';
-import { AdGuardEngineProvider } from '../../scripts/shared/providers';
+import { AdGuardEngineProvider, FilterListRepository, FilterListsProvider } from '../../scripts/shared/providers';
 import { OperationStatus } from '../../scripts/shared/status';
 
 const CORPUS_LOCK_PATH = new URL('corpus.lock.json', import.meta.url);
@@ -84,6 +85,18 @@ describe('differential lock schemas', () => {
         expect(repository.files.every((file) => file.bytes > 0)).toBe(true);
         expect(lock.repositories.uAssets.files.every((file) => file.role === CorpusFileRole.UboList)).toBe(true);
         expect(lock.repositories.uAssets.files.some((file) => file.path === 'filters/badlists.txt')).toBe(false);
+    });
+
+    it('loads the pinned public filter lists', async () => {
+        const lock = await LockFile.readFilterLists(fileURLToPath(new URL('filter-lists.lock.json', import.meta.url)));
+
+        expect(Object.keys(lock.repositories)).toEqual(Object.values(FilterListRepository));
+        for (const [name, { files }] of Object.entries(lock.repositories)) {
+            const paths = files.map((file) => file.path);
+            expect(paths.length).toBeGreaterThan(0);
+            // Every locked file is a list that the discovery finds again.
+            expect(FilterListsProvider.select(name, paths)).toHaveLength(paths.length);
+        }
     });
 
     it('rejects a different lock format', () => {
