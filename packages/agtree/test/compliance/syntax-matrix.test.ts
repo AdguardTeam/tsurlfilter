@@ -4,6 +4,7 @@ import * as z from 'zod';
 import { allCases } from '../cases';
 import fixtureJson from '../fixtures/doc-examples.json';
 import { parseAst } from '../helpers/parse';
+import { KnownIssue } from '../known-issues';
 
 import sourcesJson from './sources.json';
 import matrixJson from './syntax-matrix.json';
@@ -87,7 +88,7 @@ const matrix = z.object({
         missingCoverage: z.string().nullable(),
         intentionalLimitation: z.string().nullable(),
         dialectDifferences: z.string().nullable(),
-        gap: z.string().nullable(),
+        gap: z.nativeEnum(KnownIssue).nullable(),
         disposition: z.enum(DISPOSITIONS),
         notes: z.string().nullable(),
         releaseNote: z.string().optional(),
@@ -106,7 +107,7 @@ const fixture = z.object({
     examples: z.array(z.object({
         id: z.string(),
         role: z.string(),
-        known: z.record(z.string(), z.string()).optional(),
+        known: z.record(z.string(), z.nativeEnum(KnownIssue)).optional(),
     }).passthrough()),
 }).parse(fixtureJson);
 

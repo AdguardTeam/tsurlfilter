@@ -297,7 +297,7 @@ export const DOC_ERROR_EXPECTATIONS: Readonly<Record<string, ExampleExpectation>
  * @param source Source identifier.
  * @param text Example text.
  *
- * @returns Jira keys by failing check, or `undefined` when every check passes.
+ * @returns Known issues by failing check, or `undefined` when every check passes.
  */
 export function knownChecksFor(source: string, text: string): KnownChecks | undefined {
     const checks = DOCUMENTATION_DEFECTS[`${source}:${text}`] ?? DOCUMENTATION_DEFECTS[text];

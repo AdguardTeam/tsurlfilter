@@ -16,7 +16,7 @@ export interface ComplexityShape {
     id: string;
 
     /**
-     * Deterministic measure that exposes the AG-63802 defect.
+     * Deterministic measure that exposes the quadratic defect.
      */
     quadraticMetric?: QuadraticMetric;
 

@@ -7,6 +7,7 @@ import {
 
 import { NotImplementedError } from '../../src/errors/not-implemented-error';
 import { hasProduct, SYNTAX_UBO } from '../../src/utils/syntax-flags';
+import { KnownIssues } from '../known-issues';
 import { readFixtureLines } from '../state/fixtures';
 
 import { ConversionTarget, currentConverterAdapter } from './consistency-adapter';
@@ -18,7 +19,9 @@ import {
     runListConsistency,
     runRuleConsistency,
 } from './consistency-runner';
-import known from './known-violations.json';
+import knownViolations from './known-violations.json';
+
+const known = KnownIssues.checkRecords(knownViolations);
 
 const SYNTHETIC_INPUTS = [
     'example.com##.ad:matches-media((min-width: 800px))',

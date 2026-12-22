@@ -19,6 +19,7 @@ import cosmeticBasic from '../test/cases/cosmetic/basic.cases';
 import modifierErrors from '../test/cases/errors/modifier.cases';
 import networkBasic from '../test/cases/network/basic.cases';
 import whitespace from '../test/cases/whitespace.cases';
+import { KnownIssue } from '../test/known-issues';
 
 import { CONVERSION_CASE_OVERRIDES, CONVERSION_CASES } from './conversion-edge-cases';
 import { DOCUMENTED_ROUND_TRIP } from './doc-example-review';
@@ -1033,11 +1034,11 @@ function scriptletDialects(row: GeneratedRow): Case['dialects'] {
 }
 
 /**
- * Tests whether a case contains a current AG-63802 expectation failure.
+ * Tests whether a case contains an expectation that fails because of a library defect.
  *
  * @param testCase Case to inspect.
  *
- * @returns Whether an AG-63802 marker is present.
+ * @returns Whether a library-defect marker is present.
  */
 function hasBehaviorDefect(testCase: Partial<Case> | CaseDraft | undefined): boolean {
     if (!testCase) {
@@ -1134,7 +1135,7 @@ function generatedDisposition(data: GeneratedRow): Disposition {
  * @returns Release note.
  */
 function defectNote(row: RowBase): string {
-    return `${row.construct} does not yet match the pinned documentation. AG-63802 tracks the correction.`;
+    return `${row.construct} does not yet match the pinned documentation. The correction is planned for AGTree v6.`;
 }
 
 /**
@@ -1389,7 +1390,10 @@ function build(
                 missingCoverage,
                 intentionalLimitation: generatedLimitation(data),
                 dialectDifferences: null,
-                gap: disposition === Disposition.SupportedDefective || missingCoverage ? 'AG-63802' : null,
+                gap:
+                    disposition === Disposition.SupportedDefective || missingCoverage
+                        ? 'AG-63802'
+                        : null,
                 disposition,
                 notes: data.trusted ? 'Trust policy is a runtime concern.' : null,
             },
@@ -1575,6 +1579,20 @@ const { matrix, cases, edgeCases } = build(documents, fixture);
 await writeFile(join(PACKAGE, 'test/compliance/syntax-matrix.json'), `${JSON.stringify(matrix, null, 2)}\n`);
 
 /**
+ * Turns issue names of serialized cases into `KnownIssue` members.
+ *
+ * @param text Serialized fragment with quoted issue names.
+ *
+ * @returns Fragment with enum members.
+ */
+function withKnownIssueMembers(text: string): string {
+    return Object.entries(KnownIssue).reduce(
+        (result, [member, value]) => result.replaceAll(`"${value}"`, `KnownIssue.${member}`),
+        text,
+    );
+}
+
+/**
  * Serializes behavior cases as formatted TypeScript.
  *
  * @param fileName Output file under test/cases/upstream.
@@ -1596,6 +1614,7 @@ async function writeCases(
         imports.splice(1, 0, 'ConversionTarget');
     }
     const banner = '/* eslint-disable max-len */\n'
+        + "import { KnownIssue } from '../../known-issues';\n"
         + `import { ${imports.join(', ')} } from '../_schema';\n\n`
         + '/**\n'
         + ` * ${description} Run scripts/build-syntax-matrix.ts to update.\n`
@@ -1614,7 +1633,8 @@ async function writeCases(
             /"verdict": "(ok|warning|error)"/g,
             (_match, verdict) => `"verdict": ValidationVerdict.${verdict[0].toUpperCase()}${verdict.slice(1)}`,
         )
-        .replace(/"target": "adg"/g, '"target": ConversionTarget.AdGuard');
+        .replace(/"target": "adg"/g, '"target": ConversionTarget.AdGuard')
+        .replace(/"(?:known|factsKnown|roundTripKnown)": "[^"]+"|"refs": \[[^\]]*\]/g, withKnownIssueMembers);
     const formatted = await format(
         `${banner}${serialized};\n\nexport default defineCases('${group}', cases);\n`,
         {

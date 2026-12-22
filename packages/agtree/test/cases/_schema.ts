@@ -2,6 +2,7 @@ import * as z from 'zod';
 
 import { CosmeticRuleType, NetworkRuleType, RuleCategory } from '../../src/nodes';
 import { AdblockSyntax } from '../../src/utils/adblockers';
+import { type JiraKey, KnownIssue } from '../known-issues';
 
 const JIRA_KEY_PATTERN = /^[A-Z][A-Z0-9]*-\d+$/;
 const CASE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*-\d{3}$/;
@@ -87,6 +88,10 @@ const VALIDATED_RULE_TYPES: ReadonlySet<string> = new Set([
     CosmeticRuleType.ScriptletInjectionRule,
 ]);
 
+const knownIssueSchema = z.nativeEnum(KnownIssue, {
+    errorMap: () => ({ message: 'Known must be a name from test/known-issues.ts' }),
+});
+
 const factSchema = z.object({
     kind: z.nativeEnum(RuleCategory),
     type: z.string().min(1),
@@ -132,7 +137,7 @@ const validationExpectationSchema = z.object({
     platform: z.nativeEnum(ValidationPlatform),
     verdict: z.nativeEnum(ValidationVerdict),
     message: z.string().min(1).optional(),
-    known: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
+    known: knownIssueSchema.optional(),
 }).strict().superRefine((value, context) => {
     if (value.kind !== ValidationKind.Rule && !value.name) {
         context.addIssue({
@@ -155,7 +160,7 @@ const conversionExpectationSchema = z.object({
     output: z.array(z.string()).optional(),
     error: z.literal(true).optional(),
     isConverted: z.boolean().optional(),
-    known: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
+    known: knownIssueSchema.optional(),
 }).strict().superRefine((value, context) => {
     if (Boolean(value.output) === Boolean(value.error)) {
         context.addIssue({
@@ -171,9 +176,9 @@ const dialectExpectationSchema = z.object({
     loc: locationSchema.optional(),
     roundTrip: z.enum(['exact', 'whitespace', 'none']).optional(),
     roundTripOutput: z.string().optional(),
-    known: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
-    factsKnown: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
-    roundTripKnown: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
+    known: knownIssueSchema.optional(),
+    factsKnown: knownIssueSchema.optional(),
+    roundTripKnown: knownIssueSchema.optional(),
 }).strict().superRefine((value, context) => {
     if (Boolean(value.facts) === Boolean(value.error)) {
         context.addIssue({
@@ -200,11 +205,14 @@ const caseSchema = z.object({
         'adguard+abp': dialectExpectationSchema.optional(),
         'ubo+abp': dialectExpectationSchema.optional(),
     }).strict().optional(),
-    known: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
-    factsKnown: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
-    roundTripKnown: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
+    known: knownIssueSchema.optional(),
+    factsKnown: knownIssueSchema.optional(),
+    roundTripKnown: knownIssueSchema.optional(),
     options: optionsSchema.optional(),
-    refs: z.array(z.string().regex(JIRA_KEY_PATTERN, 'Reference must be a Jira key')).optional(),
+    refs: z.array(z.union([
+        knownIssueSchema,
+        z.string().regex(JIRA_KEY_PATTERN, 'Reference must be a known issue or a Jira key'),
+    ])).optional(),
     origin: z.string().regex(ORIGIN_PATTERN, 'Origin has an invalid format').optional(),
     validation: z.array(validationExpectationSchema).optional(),
     conversion: conversionExpectationSchema.optional(),
@@ -362,19 +370,19 @@ interface CaseBase {
     dialects?: Partial<Record<Exclude<DialectConfiguration, DialectConfiguration.Default>, DialectExpectation>>;
 
     /**
-     * Jira key for a known failure in every layer.
+     * Issue behind a known failure in every layer.
      */
-    known?: string;
+    known?: KnownIssue;
 
     /**
-     * Jira key for a known failure in AST, cursor, list, and dialect layers.
+     * Issue behind a known failure in AST, cursor, list, and dialect layers.
      */
-    factsKnown?: string;
+    factsKnown?: KnownIssue;
 
     /**
-     * Jira key for a known failure in the round-trip layer.
+     * Issue behind a known failure in the round-trip layer.
      */
-    roundTripKnown?: string;
+    roundTripKnown?: KnownIssue;
 
     /**
      * Planned parser options for the case.
@@ -382,9 +390,9 @@ interface CaseBase {
     options?: CaseOptions;
 
     /**
-     * Related Jira issue keys.
+     * Related known issues or Jira keys.
      */
-    refs?: string[];
+    refs?: (KnownIssue | JiraKey)[];
 
     /**
      * Regression provenance.
@@ -419,19 +427,19 @@ export type DialectExpectation = {
      */
     roundTripOutput?: string;
     /**
-     * Known-failure issue key for every layer.
+     * Issue behind a known failure in every layer.
      */
-    known?: string;
+    known?: KnownIssue;
 
     /**
-     * Known-failure issue key for AST, cursor, list, and dialect layers.
+     * Issue behind a known failure in AST, cursor, list, and dialect layers.
      */
-    factsKnown?: string;
+    factsKnown?: KnownIssue;
 
     /**
-     * Known-failure issue key for the round-trip layer.
+     * Issue behind a known failure in the round-trip layer.
      */
-    roundTripKnown?: string;
+    roundTripKnown?: KnownIssue;
 } & ({
     /**
      * Expected behavior facts.

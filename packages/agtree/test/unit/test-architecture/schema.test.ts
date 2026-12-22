@@ -71,8 +71,8 @@ describe('case schema', () => {
         }])).toThrow(/occurrence/i);
         expect(() => defineCases('network/basic', [{
             ...validCase,
-            known: 'not-a-jira-key',
-        }])).toThrow(/Jira/i);
+            known: 'not-a-known-issue',
+        } as unknown as Case])).toThrow(/Known must be a name/);
     });
 
     it('validates location substrings against the input', () => {

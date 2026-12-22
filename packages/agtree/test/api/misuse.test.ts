@@ -8,8 +8,11 @@ import { RuleGenerator } from '../../src/generator/rule-generator';
 import type { NetworkRule } from '../../src/nodes';
 import { CosmeticRuleDataReader, NetworkRuleDataReader, RuleKind } from '../../src/parser';
 import { modifierValidator } from '../../src/validator';
+import { type KnownIssue, KnownIssues } from '../known-issues';
 
-import known from './known-violations.json';
+import knownViolations from './known-violations.json';
+
+const known = KnownIssues.checkRecords(knownViolations);
 
 /**
  * Contract assigned to a lifetime or misuse case.
@@ -56,9 +59,9 @@ interface MisuseCase {
     verify?: (value: unknown) => boolean;
 
     /**
-     * Fixing issue for a current contract failure.
+     * Issue behind a current contract failure.
      */
-    known?: string;
+    known?: KnownIssue;
 }
 
 /**

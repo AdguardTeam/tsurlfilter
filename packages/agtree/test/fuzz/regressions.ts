@@ -1,5 +1,6 @@
 import type { CorpusOption } from '../corpus/options';
 import type { InvariantId } from '../invariants/invariants';
+import { type KnownIssue, KnownIssues } from '../known-issues';
 
 import cap from './regressions/CAP.json';
 import gen from './regressions/GEN-OK.json';
@@ -39,9 +40,9 @@ export interface RegressionCase {
     signature: string;
 
     /**
-     * Owning production-fix issue.
+     * Issue behind the defect.
      */
-    issue: string;
+    issue: KnownIssue;
 
     /**
      * Whether the defect is current or fixed.
@@ -57,9 +58,9 @@ export interface RegressionCase {
 /**
  * All committed replay records.
  */
-export const REGRESSION_CASES = [
+export const REGRESSION_CASES = KnownIssues.checkRecords([
     ...text,
     ...gen,
     ...cap,
     ...pad,
-] as RegressionCase[];
+]) as RegressionCase[];

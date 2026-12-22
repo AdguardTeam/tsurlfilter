@@ -2,7 +2,8 @@
 import { ExampleCheck } from './doc-example-types';
 
 /**
- * Exact documentation examples and the checks in which they expose AG-63802 at the pinned revision.
+ * Exact documentation examples and the checks that currently fail for them because of library defects.
+ * The rule texts come from the pinned documentation revision.
  */
 export const DOCUMENTATION_DEFECTS: Readonly<Record<string, readonly ExampleCheck[]>> = {
     '#@#+js(no-floc)': [ExampleCheck.Validator],

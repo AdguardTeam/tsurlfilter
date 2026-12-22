@@ -123,7 +123,7 @@ describe('error-code contract', () => {
         });
     }
 
-    it.fails('[AG-63806] ParserLimitError exposes limit, max, and actual — remove `known` if this passes', () => {
+    it.fails('[AG-63806] ParserLimitError exposes limit, max, and actual — remove `known` if fixed', () => {
         const error = new CapacityOverflowError('tokens', 1025, 1024) as unknown as Record<string, unknown>;
 
         expect(error).toMatchObject({

@@ -1,5 +1,5 @@
 /**
- * @file Reviewed conversion cases from AG-63802.
+ * @file Reviewed conversion cases.
  */
 
 import { type ConversionExpectation, ConversionTarget, type Facts } from '../test/cases/_schema';
@@ -30,7 +30,11 @@ function convert(
         input,
         spec,
         facts,
-        conversion: { target: ConversionTarget.AdGuard, ...(pin ? {} : { known: 'AG-63802' }), ...behavior },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            ...(pin ? {} : { known: 'AG-63802' }),
+            ...behavior,
+        },
     };
 }
 

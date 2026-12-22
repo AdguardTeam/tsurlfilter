@@ -10,7 +10,7 @@ import type { KnownViolation } from '../test/invariants/violation-counts';
  */
 interface CorpusArguments {
     /**
-     * Whether the unavailable AG-63808 full-corpus mode was requested.
+     * Whether the full-corpus mode was requested. It is unavailable until the comparison tools provide the corpora.
      */
     full: boolean;
 

@@ -53,7 +53,7 @@ describe('special syntax edges', () => {
         expect(ast.body.selectorList).toMatchObject({ type: NodeType.Raw, value: '.x,' });
     });
 
-    it.fails('[AG-63802] rejects a trailing selector comma in parsed body mode — remove `known` if this passes', () => {
+    it.fails('[AG-63802] rejects a trailing selector comma in parsed body mode — remove `known` if fixed', () => {
         const input = 'example.com##.x,';
         expect(() => parseAst(input, { bodies: { selectors: true } })).toThrowSyntaxError(input, {
             code: 'AdblockSyntaxError',
@@ -107,15 +107,15 @@ describe('special syntax edges', () => {
         expect(fromAst(list.children[1]).pattern).toBe('b');
     });
 
-    it.fails('[AG-63802] trims a trailing carriage return in the rule API — remove `known` if this passes', () => {
+    it.fails('[AG-63802] trims a trailing carriage return in the rule API — remove `known` if fixed', () => {
         expect(fromAst(parseAst('||example.com^\r')).pattern).toBe('||example.com^');
     });
 
-    it.fails('[AG-63802] removes a trailing carriage return during generation — remove `known` if this passes', () => {
+    it.fails('[AG-63802] removes a trailing carriage return during generation — remove `known` if fixed', () => {
         expect(generateRule(parseAst('||example.com^\r'))).toBe('||example.com^');
     });
 
-    it.fails('[AG-63802] treats a final carriage return as a line terminator — remove `known` if this passes', () => {
+    it.fails('[AG-63802] treats a final carriage return as a line terminator — remove `known` if fixed', () => {
         const list = parseList('||example.com^\r');
         expect(list.children).toHaveLength(1);
         expect(fromAst(list.children[0]).pattern).toBe('||example.com^');
@@ -132,7 +132,7 @@ describe('special syntax edges', () => {
         expect(generateList(converted.result).split('\n')).toHaveLength(1);
     });
 
-    it.fails('[AG-63802] reports or converts a form-feed rule without mangling — remove `known` if this passes', () => {
+    it.fails('[AG-63802] reports or converts a form-feed rule without mangling — remove `known` if fixed', () => {
         const input = 'a.com##+js(nowoif)\fb.com##+js(nowoif)';
         const result = RawFilterListConverter.convertToAdg(input);
         if (result.errors.length > 0) {

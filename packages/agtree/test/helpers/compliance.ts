@@ -6,6 +6,7 @@ import {
     DialectConfiguration,
     type DialectExpectation,
 } from '../cases/_schema';
+import type { KnownIssue } from '../known-issues';
 
 import { formatCaseDiagnostic } from './diagnostics';
 import { rangeForSubstring, type SourceRange } from './ranges';
@@ -50,19 +51,19 @@ export interface ResolvedExpectation {
     roundTripOutput?: DefinedCase['roundTripOutput'];
 
     /**
-     * Jira key for a known failure in every layer.
+     * Issue behind a known failure in every layer.
      */
-    known?: string;
+    known?: KnownIssue;
 
     /**
-     * Jira key for a known failure in AST, cursor, list, and dialect layers.
+     * Issue behind a known failure in AST, cursor, list, and dialect layers.
      */
-    factsKnown?: string;
+    factsKnown?: KnownIssue;
 
     /**
-     * Jira key for a known failure in the round-trip layer.
+     * Issue behind a known failure in the round-trip layer.
      */
-    roundTripKnown?: string;
+    roundTripKnown?: KnownIssue;
 }
 
 /**
@@ -203,9 +204,9 @@ export function caseTitle(testCase: DefinedCase, configuration: DialectConfigura
  * @param expected Resolved case expectation.
  * @param layer Compliance layer.
  *
- * @returns Applicable Jira key, if any.
+ * @returns Issue behind the known failure, if any.
  */
-function knownFailureFor(expected: ResolvedExpectation, layer: ComplianceLayer): string | undefined {
+function knownFailureFor(expected: ResolvedExpectation, layer: ComplianceLayer): KnownIssue | undefined {
     if (expected.known) {
         return expected.known;
     }

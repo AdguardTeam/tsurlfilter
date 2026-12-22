@@ -1,3 +1,5 @@
+import { type KnownIssue, KnownIssues } from '../known-issues';
+
 import type { InvariantId, Violation } from './invariants';
 import knownViolations from './known-violations.json';
 
@@ -21,12 +23,12 @@ export interface KnownViolation {
     count: number;
 
     /**
-     * Issue that owns the production fix.
+     * Issue behind the violations.
      */
-    issue: string;
+    issue: KnownIssue;
 }
 
-const KNOWN = knownViolations as KnownViolation[];
+const KNOWN = KnownIssues.checkRecords(knownViolations) as KnownViolation[];
 
 /**
  * Counts violations by invariant and narrow family.

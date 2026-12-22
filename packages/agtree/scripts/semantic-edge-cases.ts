@@ -1,9 +1,10 @@
 /**
- * @file Reviewed validator and compatibility-data edge cases from AG-63802.
+ * @file Reviewed validator and compatibility-data edge cases.
  */
 
 /* eslint-disable max-len -- a rule text cannot be wrapped. */
 import { ValidationKind, ValidationPlatform, ValidationVerdict } from '../test/cases/_schema';
+import { type KnownIssue } from '../test/known-issues';
 
 import type { CaseOverride, EdgeCase, RuleValidation } from './syntax-matrix-types';
 
@@ -27,7 +28,7 @@ const ADG_UNSUPPORTED = [ValidationPlatform.AdgExtChrome, ValidationPlatform.Adg
  *
  * @param platforms Product codes.
  * @param verdict Expected verdict.
- * @param known Optional fixing issue.
+ * @param known Optional issue behind a current failure.
  * @param message Optional diagnostic substring.
  *
  * @returns Validation expectations.
@@ -35,7 +36,7 @@ const ADG_UNSUPPORTED = [ValidationPlatform.AdgExtChrome, ValidationPlatform.Adg
 function rules(
     platforms: readonly ValidationPlatform[],
     verdict: ValidationVerdict,
-    known?: string,
+    known?: KnownIssue,
     message?: string,
 ): RuleValidation[] {
     return platforms.map((platform) => ({
@@ -86,7 +87,12 @@ export const SEMANTIC_CASE_OVERRIDES: Readonly<Record<string, CaseOverride>> = {
     'doc-network-019': {
         validation: [
             ...rules(ADG_OS, ValidationVerdict.Warning, 'AG-63802', 'lower case'),
-            ...rules([ValidationPlatform.AdgExtChrome], ValidationVerdict.Error, 'AG-63802', 'case-sensitive'),
+            ...rules(
+                [ValidationPlatform.AdgExtChrome],
+                ValidationVerdict.Error,
+                'AG-63802',
+                'case-sensitive',
+            ),
         ],
     },
     'doc-network-025': {
@@ -170,7 +176,12 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         ['RES-02', 'RES-07'],
         rules(ADG_OS, ValidationVerdict.Error),
     ),
-    network('doc-validation-012', '||example.com^$hls', ['RES-02'], rules(ADG_OS, ValidationVerdict.Error, 'AG-63802')),
+    network(
+        'doc-validation-012',
+        '||example.com^$hls',
+        ['RES-02'],
+        rules(ADG_OS, ValidationVerdict.Error, 'AG-63802'),
+    ),
     network(
         'doc-validation-013',
         '||example.com^$jsonprune',
@@ -237,7 +248,10 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         'doc-validation-025',
         '||example.com^$popunder',
         ['RES-07'],
-        [...rules(ADG_OS, ValidationVerdict.Ok, 'AG-63802'), ...rules(ADG_UNSUPPORTED, ValidationVerdict.Error)],
+        [
+            ...rules(ADG_OS, ValidationVerdict.Ok, 'AG-63802'),
+            ...rules(ADG_UNSUPPORTED, ValidationVerdict.Error),
+        ],
     ),
     network(
         'doc-validation-026',
@@ -496,7 +510,12 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         ['doc-validation-072', '||example.com^$network'],
         ['doc-validation-073', 'example.com$network'],
         ['doc-validation-074', '1.2.3.4$network,third-party'],
-    ].map(([id, input]) => network(id, input, ['RES-02'], rules(ADG_OS, ValidationVerdict.Error, 'AG-63802'))),
+    ].map(([id, input]) => network(
+        id,
+        input,
+        ['RES-02'],
+        rules(ADG_OS, ValidationVerdict.Error, 'AG-63802'),
+    )),
     ...[
         ['doc-validation-075', '1.2.3.4$network'],
         ['doc-validation-076', '|1.2.3.4:80^$network'],
@@ -512,7 +531,12 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         ['MODG-09'],
         [
             ...rules(ADG_OS, ValidationVerdict.Warning, 'AG-63802', 'lower case'),
-            ...rules([ValidationPlatform.AdgExtChrome], ValidationVerdict.Error, 'AG-63802', 'case-sensitive'),
+            ...rules(
+                [ValidationPlatform.AdgExtChrome],
+                ValidationVerdict.Error,
+                'AG-63802',
+                'case-sensitive',
+            ),
         ],
     ),
     network(

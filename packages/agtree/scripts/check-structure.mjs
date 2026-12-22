@@ -14,6 +14,8 @@ import {
     layerOf,
 } from '../structure.config.mjs';
 
+import { KnownIssueNames } from './shared/known-issue-names.mjs';
+
 const PKG = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const require = createRequire(path.join(PKG, 'package.json'));
 const ts = require('typescript');
@@ -30,7 +32,9 @@ const PUBLIC_ENTRIES = [
 ];
 const RULES = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7'];
 const ACTIONS = new Set(['keep', 'rename', 'move', 'merge', 'split', 'replace', 'remove']);
-const ISSUE_PATTERN = /^AG-\d+$/;
+const PUBLIC_API = KnownIssueNames.check('public-api');
+const TEST_ARCHITECTURE = KnownIssueNames.check('test-architecture');
+const V6_ARCHITECTURE = KnownIssueNames.check('v6-architecture');
 
 /**
  * Converts a path to the repository's portable format.
@@ -95,7 +99,7 @@ function readPathMap(file) {
         if (typeof entry.current !== 'string'
             || (entry.target !== null && typeof entry.target !== 'string')
             || !ACTIONS.has(entry.action)
-            || !ISSUE_PATTERN.test(entry.issue)) {
+            || !KnownIssueNames.has(entry.issue)) {
             throw new Error(`Invalid structure path-map entry: ${JSON.stringify(entry)}`);
         }
         if (mapping.has(entry.current)) {
@@ -523,7 +527,7 @@ function readBaseline(file) {
         if (!RULES.includes(entry.rule)
             || typeof entry.file !== 'string'
             || typeof entry.detail !== 'string'
-            || !ISSUE_PATTERN.test(entry.issue)) {
+            || !KnownIssueNames.has(entry.issue)) {
             throw new Error(`Invalid structure baseline entry: ${JSON.stringify(entry)}`);
         }
         const key = violationKey(entry);
@@ -659,7 +663,7 @@ function scanOrphans(files, references, pathMap) {
             continue;
         }
         const mapping = pathMap.get(file);
-        if (mapping?.action === 'remove' && mapping.issue !== 'AG-63810') {
+        if (mapping?.action === 'remove' && mapping.issue !== TEST_ARCHITECTURE) {
             later.push({ file, issue: mapping.issue });
         } else if (testReachable.has(file) && file.endsWith('/index.ts')) {
             testOnly.push(file);
@@ -681,7 +685,7 @@ function selfTestMap(targets) {
     return new Map(Object.entries(targets).map(([current, target]) => [current, {
         target,
         action: target === null ? 'remove' : 'keep',
-        issue: 'AG-63806',
+        issue: V6_ARCHITECTURE,
     }]));
 }
 
@@ -781,7 +785,7 @@ function runSelfTest() {
     found.L6 = l6Violations.length === 3;
     const missing = RULES.filter((rule) => !found[rule]);
 
-    const baselineViolation = { rule: 'L5', file: 'src/shared/a.ts', detail: "export * from './b'", issue: 'AG-63804' };
+    const baselineViolation = { rule: 'L5', file: 'src/shared/a.ts', detail: "export * from './b'", issue: PUBLIC_API };
     const seeded = analyze(cases.L5.files, selfTestMap(cases.L5.targets)).violations;
     const novelComparison = compareBaseline(seeded, []);
     const knownComparison = compareBaseline(seeded, [baselineViolation]);
@@ -805,7 +809,7 @@ function runSelfTest() {
         'src/shared/later.ts': null,
         'src/shared/new.ts': 'src/shared/new.ts',
     });
-    orphanMap.get('src/shared/later.ts').issue = 'AG-63804';
+    orphanMap.get('src/shared/later.ts').issue = PUBLIC_API;
     const orphanReport = scanOrphans(
         orphanFiles,
         new Map([['test/orphan.test.ts', "import { tested } from '../src/shared/tested';"]]),

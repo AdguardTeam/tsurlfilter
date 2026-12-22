@@ -89,7 +89,7 @@ const MIXED_SOURCES = WORK_COUNT_FAMILIES.map((family) => FAMILY_DATASETS[family
 /**
  * Frozen interim datasets derived from the committed fixtures.
  * The mixed dataset contains 2,000 rules from every work-count family.
- * AG-63808 will replace them with the benchmark datasets.
+ * The benchmark datasets of the comparison tools will replace them.
  */
 export const PERFORMANCE_DATASETS: Readonly<Record<PerformanceFamily, readonly string[]>> = Object.freeze({
     ...FAMILY_DATASETS,

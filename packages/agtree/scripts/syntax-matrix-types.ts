@@ -3,6 +3,7 @@
  */
 
 import type { Case, CaseOptions, ValidationExpectation } from '../test/cases/_schema';
+import type { KnownIssue } from '../test/known-issues';
 
 import type { DocDialect, SourceRegistryEntry } from './doc-example-types';
 
@@ -183,7 +184,7 @@ export interface RowBase {
     missingCoverage: string | null;
     intentionalLimitation: string | null;
     dialectDifferences: string | null;
-    gap: string | null;
+    gap: KnownIssue | null;
     disposition: Disposition;
     notes: string | null;
     /**

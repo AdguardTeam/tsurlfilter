@@ -15,6 +15,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { KnownIssueNames } from '../shared/known-issue-names.mjs';
+
 const packageDirectory = fileURLToPath(new URL('../../', import.meta.url));
 const repositoryRoot = resolve(packageDirectory, '../..');
 const require = createRequire(join(packageDirectory, 'package.json'));
@@ -27,6 +29,9 @@ const snapshot = JSON.parse(readFileSync(
     join(packageDirectory, 'test/api/export-surface.json'),
     'utf8',
 ));
+for (const { issue } of Object.values(config.knownRequireFailures)) {
+    KnownIssueNames.check(issue);
+}
 const results = [];
 const sizes = {};
 
@@ -566,7 +571,9 @@ try {
                     throw outcome;
                 }
                 if (knownFailure) {
-                    throw new Error(`remove known require failure ${knownFailure.issue}`);
+                    throw new Error(
+                        `require() works now (${knownFailure.issue}): remove "${subpath}" from knownRequireFailures`,
+                    );
                 }
                 if (JSON.stringify(outcome.surface) !== JSON.stringify(snapshot.runtime[subpath])) {
                     throw new Error('require export surface differs from the snapshot');
