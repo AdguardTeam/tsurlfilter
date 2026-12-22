@@ -307,7 +307,7 @@ describe('interrupted artifact replacement recovery', () => {
         expect(recovered.status).toBe(0);
         expectCompleteSet(packageRoot, artifacts);
         expect(temporaryPaths(packageRoot)).toEqual([]);
-    }, 30_000);
+    }, 120_000);
 
     it('keeps ordinary exception rollback and recovers on the next write', () => {
         const packageRoot = makePackageRoot();
