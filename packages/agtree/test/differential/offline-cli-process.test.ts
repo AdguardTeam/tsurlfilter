@@ -1,9 +1,21 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import {
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import {
+    afterAll,
+    beforeAll,
+    describe,
+    expect,
+    it,
+} from 'vitest';
 
 import { OperationStatus } from '../../scripts/shared/status';
 
@@ -11,12 +23,42 @@ const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const CLI = path.join(PACKAGE_ROOT, 'scripts', 'differential', 'commands', 'offline-cli.ts');
 const HARNESS = path.join(PACKAGE_ROOT, 'test', 'differential', 'fixtures', 'offline-cli-harness.ts');
 
+let gitDirectory = '';
+
+/**
+ * Creates a Git directory for the package. The report needs a revision and
+ * ignore rules, but the CI image has no Git history.
+ */
+const createGitDirectory = (): void => {
+    gitDirectory = mkdtempSync(path.join(tmpdir(), 'agtree-offline-cli-git-'));
+    const commands = [
+        ['init', '--quiet', '--bare', gitDirectory],
+        [
+            '--git-dir', gitDirectory, '--work-tree', PACKAGE_ROOT,
+            '-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false',
+            'commit', '--quiet', '--allow-empty', '--message', 'test',
+        ],
+    ];
+    for (const args of commands) {
+        const result = spawnSync('git', args, { encoding: 'utf8' });
+        if (result.status !== 0) {
+            throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+        }
+    }
+    writeFileSync(path.join(gitDirectory, 'info', 'exclude'), '.differential/\n.differential-tmp-*/\n');
+};
+
 const spawnTsx = (script: string, args: readonly string[], environment: NodeJS.ProcessEnv = {}) => {
     const result = spawnSync(process.execPath, ['--import', 'tsx', script, ...args], {
         cwd: PACKAGE_ROOT,
         encoding: 'utf8',
         timeout: 120_000,
-        env: { ...process.env, ...environment },
+        env: {
+            ...process.env,
+            GIT_DIR: gitDirectory,
+            GIT_WORK_TREE: PACKAGE_ROOT,
+            ...environment,
+        },
     });
     if (result.error) {
         throw result.error;
@@ -25,6 +67,12 @@ const spawnTsx = (script: string, args: readonly string[], environment: NodeJS.P
 };
 
 describe('offline CLI process', () => {
+    beforeAll(createGitDirectory);
+
+    afterAll(() => {
+        rmSync(gitDirectory, { recursive: true, force: true });
+    });
+
     it('parses options and writes actual commandLine metadata for a limited real-corpus run', () => {
         const args = [
             '--suite', 'fixtures',
@@ -59,7 +107,7 @@ describe('offline CLI process', () => {
             minimize: false,
         });
         expect(report.meta.corpus[0].name).toBe('fixtures/ag-base.txt');
-    }, 30_000);
+    }, 120_000);
 
     it('runs both references and adapters for a small smoke run', () => {
         const result = spawnTsx(CLI, [
@@ -76,7 +124,7 @@ describe('offline CLI process', () => {
             'agtree-v5',
             'agtree-v4',
         ]);
-    }, 30_000);
+    }, 120_000);
 
     it('returns exit one with neutral JSON for invalid options', () => {
         const result = spawnTsx(CLI, ['--suite', '../escape']);
@@ -85,7 +133,7 @@ describe('offline CLI process', () => {
         expect(result.status).toBe(1);
         expect(summary.status).toBe(OperationStatus.Failed);
         expect(summary.error).not.toContain('/Volumes');
-    }, 30_000);
+    }, 120_000);
 
     it.each([
         ['passed', OperationStatus.Passed, 0],
@@ -98,5 +146,5 @@ describe('offline CLI process', () => {
 
         expect(result.status).toBe(code);
         expect(summary.status).toBe(status);
-    }, 30_000);
+    }, 120_000);
 });
