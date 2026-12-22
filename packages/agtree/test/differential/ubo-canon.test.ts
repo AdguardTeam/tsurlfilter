@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { AgTreeAstAdapter } from '../../scripts/differential/adapters/agtree-ast';
 import { CanonicalField } from '../../scripts/differential/canon';
 import {
     UboCanon,
@@ -139,6 +140,30 @@ describe('uBO canonical extraction', () => {
             ['xhr', false, null],
         ]);
         expect(record[UboCanonField.NetTypes]).toEqual(['xmlhttprequest']);
+    });
+
+    it.each([
+        ['|', String.raw`/example\.(com|org)$/`],
+        ['|', 'a.com|/x(a|b)/|b.com'],
+        ['|', '~/x(a|b)/|c.com'],
+        ['|', '/a[/|]b/|c.com'],
+        ['|', String.raw`/a\/|b/|c.com`],
+        ['|', 'a.com|~b.com'],
+        [',', '/a{1,2}/,b.com'],
+        [',', '~a.com,/x(a,b)/'],
+    ])('splits the domain list with separator %s like AGTree: %s', (separator, raw) => {
+        const isModifier = separator === '|';
+        const rule = isModifier ? `||example.com^$domain=${raw}` : `${raw}##.advert`;
+        const record = new AgTreeAstAdapter().toCanonical([rule])[0];
+        const expected = isModifier
+            ? (record[CanonicalField.NetDomainLists] as [string, unknown][])[0][1]
+            : record[CanonicalField.CosDomains];
+
+        expect(UboCanon.domains(raw, separator)).toEqual(expected);
+    });
+
+    it('splits an unclosed regular expression as plain text', () => {
+        expect(UboCanon.domains('/a|b', '|')).toEqual([['/a', false], ['b', false]]);
     });
 
     it('keeps negated cosmetic domains and raw separator', () => {

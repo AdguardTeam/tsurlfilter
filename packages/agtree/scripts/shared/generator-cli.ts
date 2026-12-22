@@ -2,10 +2,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { GeneratedCorpusCache, type GeneratedCorpusCacheResult, type GeneratedCorpusSource } from './generator-cache';
-import { GeneratorSuite, SeededGenerators } from './generators';
+import {
+    DEFAULT_GENERATOR_SEED,
+    GENERATOR_SOURCE,
+    GeneratorSuite,
+    SeededGenerators,
+} from './generators';
 import { OperationStatus } from './status';
-
-const GENERATOR_REVISION = 'seeded-generators/1';
 
 /**
  * Parsed explicit generator command options.
@@ -104,7 +107,7 @@ export class GeneratorCli {
      * @returns Local source identity.
      */
     private static sources(suite: GeneratorSuite): GeneratedCorpusSource[] {
-        return [{ id: `AG-63808/${suite}`, revision: GENERATOR_REVISION }];
+        return [{ id: `${GENERATOR_SOURCE}/${suite}`, revision: SeededGenerators.revision() }];
     }
 
     /**
@@ -116,7 +119,7 @@ export class GeneratorCli {
      */
     private static parseFlags(flags: string[]): GeneratorCliOptions {
         const options: GeneratorCliOptions = {
-            seed: '20261211',
+            seed: DEFAULT_GENERATOR_SEED,
             suite: GeneratorSuite.Small,
             verify: false,
         };

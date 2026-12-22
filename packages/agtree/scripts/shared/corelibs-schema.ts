@@ -4,6 +4,7 @@ import {
     CanonicalClass,
     CanonicalField,
     CanonicalSentinel,
+    CanonicalStyleAction,
     CanonicalSubtype,
 } from '../differential/canon';
 
@@ -68,8 +69,8 @@ export const coreLibsTimingSummarySchema: z.ZodType<CoreLibsTimingSummary> = z.o
  *
  * The envelope declares every canonical comparison field. The four
  * classification fields are required and use strict types, so an adapter
- * cannot omit them or replace them with a not-exposed sentinel. Other fields
- * are optional and default to not-exposed. Nested objects and timing summaries
+ * cannot omit them or replace them with a not-exposed sentinel. The adapter can
+ * omit any other field, and parsing sets it to the not-exposed sentinel. Nested objects and timing summaries
  * are strict. Unknown keys and unknown values fail the run. The AST candidate
  * does not expose `net.anchors` or `net.types`, so those reference fields are
  * out-of-contract for that candidate and remain not-exposed in comparison.
@@ -98,12 +99,12 @@ export const coreLibsCanonicalRecordSchema = z.object({
     /**
      * Raw network pattern.
      */
-    [CanonicalField.NetPattern]: z.union([z.string(), sentinelSchema]).optional(),
+    [CanonicalField.NetPattern]: z.union([z.string(), sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Whether the network pattern is a regular expression.
      */
-    [CanonicalField.NetIsRegex]: z.union([z.boolean(), sentinelSchema]).optional(),
+    [CanonicalField.NetIsRegex]: z.union([z.boolean(), sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Network anchor flags. Unknown nested keys fail the contract.
@@ -126,7 +127,7 @@ export const coreLibsCanonicalRecordSchema = z.object({
             right: z.boolean(),
         }).strict(),
         sentinelSchema,
-    ]).optional(),
+    ]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Ordered raw modifiers.
@@ -134,12 +135,12 @@ export const coreLibsCanonicalRecordSchema = z.object({
     [CanonicalField.NetModifiers]: z.union([
         z.array(z.tuple([z.string(), z.boolean(), z.string().nullable()])),
         sentinelSchema,
-    ]).optional(),
+    ]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Semantic network content types.
      */
-    [CanonicalField.NetTypes]: z.union([z.array(z.string()), sentinelSchema]).optional(),
+    [CanonicalField.NetTypes]: z.union([z.array(z.string()), sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Ordered domain lists grouped by raw modifier name.
@@ -147,70 +148,70 @@ export const coreLibsCanonicalRecordSchema = z.object({
     [CanonicalField.NetDomainLists]: z.union([
         z.array(z.tuple([z.string(), z.union([z.array(domainSchema), z.string()])])),
         sentinelSchema,
-    ]).optional(),
+    ]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Ordered cosmetic domains.
      */
-    [CanonicalField.CosDomains]: z.union([z.array(domainSchema), sentinelSchema]).optional(),
+    [CanonicalField.CosDomains]: z.union([z.array(domainSchema), sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Cosmetic separator as written.
      */
-    [CanonicalField.CosSeparator]: z.union([z.string(), sentinelSchema]).optional(),
+    [CanonicalField.CosSeparator]: z.union([z.string(), sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Raw cosmetic body.
      */
-    [CanonicalField.CosBody]: z.union([z.string(), sentinelSchema]).optional(),
+    [CanonicalField.CosBody]: z.union([z.string(), sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * CSS action components.
      */
     [CanonicalField.CosStyle]: z.union([
-        z.tuple([z.string(), z.string(), z.string()]),
+        z.tuple([z.string(), z.nativeEnum(CanonicalStyleAction), z.string()]),
         sentinelSchema,
-    ]).optional(),
+    ]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Scriptlet name.
      */
-    [CanonicalField.ScrName]: z.union([z.string(), sentinelSchema]).optional(),
+    [CanonicalField.ScrName]: z.union([z.string(), sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Raw scriptlet arguments, including their quotes and escapes.
      */
-    [CanonicalField.ScrArgsRaw]: z.union([parametersSchema, sentinelSchema]).optional(),
+    [CanonicalField.ScrArgsRaw]: z.union([parametersSchema, sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Parsed scriptlet arguments.
      */
-    [CanonicalField.ScrArgs]: z.union([parametersSchema, sentinelSchema]).optional(),
+    [CanonicalField.ScrArgs]: z.union([parametersSchema, sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Quote characters for scriptlet arguments.
      */
-    [CanonicalField.ScrQuotes]: z.union([parametersSchema, sentinelSchema]).optional(),
+    [CanonicalField.ScrQuotes]: z.union([parametersSchema, sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Raw HTML filtering body.
      */
-    [CanonicalField.HtmlBody]: z.union([z.string(), sentinelSchema]).optional(),
+    [CanonicalField.HtmlBody]: z.union([z.string(), sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Response header name.
      */
-    [CanonicalField.RhHeader]: z.union([z.string(), sentinelSchema]).optional(),
+    [CanonicalField.RhHeader]: z.union([z.string(), sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Preprocessor directive name.
      */
-    [CanonicalField.PreDirective]: z.union([z.string(), sentinelSchema]).optional(),
+    [CanonicalField.PreDirective]: z.union([z.string(), sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Raw bytes after the directive delimiter, including outer whitespace.
      */
-    [CanonicalField.PreValue]: z.union([z.string(), sentinelSchema]).optional(),
+    [CanonicalField.PreValue]: z.union([z.string(), sentinelSchema]).default(CanonicalSentinel.NotExposed),
 
     /**
      * Whether the adapter marks the rule as unsupported.

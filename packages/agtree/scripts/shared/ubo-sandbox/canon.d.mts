@@ -170,6 +170,9 @@ export declare class UboCanon {
     /** Creates the sentinel-default record. */
     static blank(): UboCanonicalPayload;
 
+    /** Splits a domain list and keeps each regular expression as one item. */
+    static domains(raw: string, separator: string): [string, boolean][];
+
     /** Splits an option list on top-level commas. */
     static splitList(raw: string): string[];
 

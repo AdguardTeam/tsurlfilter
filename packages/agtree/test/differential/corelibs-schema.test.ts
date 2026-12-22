@@ -3,9 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
     CanonicalClass,
     CanonicalField,
+    type CanonicalRecord,
     CanonicalSentinel,
+    CanonicalStyleAction,
     CanonicalSubtype,
 } from '../../scripts/differential/canon';
+import { DifferenceClusterer } from '../../scripts/differential/cluster';
+import { compare } from '../../scripts/differential/compare';
+import { ReferenceKind } from '../../scripts/differential/explainers';
 import { type CoreLibsCanonicalRecord, coreLibsCanonicalRecordSchema } from '../../scripts/shared/corelibs-schema';
 
 const fullRecord = (): CoreLibsCanonicalRecord => ({
@@ -22,7 +27,7 @@ const fullRecord = (): CoreLibsCanonicalRecord => ({
     [CanonicalField.CosDomains]: [['example.org', false]],
     [CanonicalField.CosSeparator]: '##',
     [CanonicalField.CosBody]: '.advert',
-    [CanonicalField.CosStyle]: ['.advert', 'style', 'display: none'],
+    [CanonicalField.CosStyle]: ['.advert', CanonicalStyleAction.Style, 'display: none'],
     [CanonicalField.ScrName]: 'abort-on-property-read',
     [CanonicalField.ScrArgsRaw]: ['"abort-on-property-read"', '"advert"'],
     [CanonicalField.ScrArgs]: ['abort-on-property-read', 'advert'],
@@ -43,6 +48,39 @@ describe('CoreLibs public canonical schema', () => {
             expect(keys.has(field)).toBe(true);
             expect(parsed).toHaveProperty(field);
         }
+    });
+
+    it('sets omitted fields to not-exposed, so the record can be compared', () => {
+        const parsed = coreLibsCanonicalRecordSchema.parse({
+            cls: CanonicalClass.Network,
+            subtype: CanonicalSubtype.Network,
+            accepted: true,
+            exception: false,
+        });
+        for (const field of Object.values(CanonicalField).slice(4)) {
+            expect(parsed[field]).toBe(CanonicalSentinel.NotExposed);
+        }
+
+        const leftRecord: CanonicalRecord = { ...parsed, unsupported: false };
+        const rightRecord: CanonicalRecord = { ...fullRecord(), unsupported: false, exception: true };
+        const analyzed = DifferenceClusterer.analyze({
+            input: '||example.com^',
+            reference: ReferenceKind.CoreLibs,
+            adapter: 'ast',
+            leftRecord,
+            rightRecord,
+            comparison: compare(leftRecord, rightRecord),
+            provenance: { file: 'filters/test.txt', line: 1, text: '||example.com^' },
+            corpusRevision: 'test@1',
+        });
+
+        expect(analyzed?.differingFields).toEqual([CanonicalField.Exception]);
+    });
+
+    it('rejects an unknown style action', () => {
+        const record = { ...fullRecord(), [CanonicalField.CosStyle]: ['.advert', 'unknown', ''] };
+
+        expect(coreLibsCanonicalRecordSchema.safeParse(record).success).toBe(false);
     });
 
     it('accepts every optional canonical sentinel', () => {

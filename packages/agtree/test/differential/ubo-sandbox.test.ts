@@ -1,4 +1,6 @@
+import { type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import {
     chmodSync,
     mkdtempSync,
@@ -27,7 +29,12 @@ import {
 } from '../../scripts/shared/lock';
 import { UboProbeName, UboSuite } from '../../scripts/shared/providers';
 import { OperationStatus } from '../../scripts/shared/status';
-import { UboSandboxRunner, UboSandboxSession } from '../../scripts/shared/ubo-sandbox';
+import {
+    UboSandboxRunner,
+    UboSandboxSession,
+    UboTimingLevel,
+    UboTimingWorkload,
+} from '../../scripts/shared/ubo-sandbox';
 
 const COMMIT = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const ENTRY_PATH = 'src/js/static-filtering-parser.js';
@@ -556,6 +563,31 @@ ${parserSource}`;
         expect(closed.status).toBe(OperationStatus.Failed);
     });
 
+    itOnDarwin('stops a child that hangs on one line', async () => {
+        const parser = parserSource.replace(
+            '    parse(raw) {',
+            "    parse(raw) {\n        while (raw === 'hang') { this.raw = raw; }",
+        );
+        const lock = makeLock(parser);
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot, parser);
+        const opened = await UboSandboxSession.open({
+            lock,
+            cacheRoot,
+            timeoutMs: 10_000,
+            heapSizeMb: 128,
+        });
+        expect(opened.status, opened.error).toBe(OperationStatus.Passed);
+        const { child } = opened.evaluator as unknown as { child: ChildProcess };
+        const stopped = once(child, 'exit');
+
+        const evaluation = await opened.evaluator!.evaluate(['hang']);
+
+        expect(evaluation.status).toBe(OperationStatus.Failed);
+        expect(evaluation.error).toMatch(/timed out/i);
+        expect(await stopped).toEqual([null, 'SIGKILL']);
+    }, 120_000);
+
     itOnDarwin('fails to open a session when the child exits before readiness', async () => {
         const parser = `throw new Error('broken parser module');\n${parserSource}`;
         const lock = makeLock(parser);
@@ -774,4 +806,103 @@ ${parserSource}`;
             }
         }
     }, 120_000);
+});
+
+describe('comparative uBO execution', () => {
+    const comparativeParser = parserSource
+        .replace('interactive: true,', 'interactive: false,')
+        .replace('hasError() { return false; }', "hasError() { return this.raw === 'rejected'; }")
+        .replace('    finish() {}', [
+            '    isNetworkFilter() { return true; }',
+            '    getNetPattern() { return this.raw; }',
+            '    isScriptletFilter() { return false; }',
+            '    finish() {}',
+        ].join('\n'));
+    const inputText = [
+        '||example.com^',
+        '!#if env_never',
+        '||inactive.example.org^',
+        '!#endif',
+        'rejected',
+        '||example.org^',
+        '',
+    ].join('\n');
+    const prepareCache = async () => {
+        const lock = makeLock(comparativeParser);
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot, comparativeParser);
+        return { lock, cacheRoot };
+    };
+    const sample = (level: UboTimingLevel, workload: UboTimingWorkload, overrides: object = {}): string => (
+        JSON.stringify({
+            kind: 'timing',
+            level,
+            workload,
+            linesTotal: 2,
+            linesUsed: 2,
+            nsPerLine: 100,
+            warmupPasses: 8,
+            ...overrides,
+        })
+    );
+
+    itOnDarwin('returns the active lines that the parser accepts', async () => {
+        const result = await UboSandboxRunner.prepareComparative({
+            ...await prepareCache(),
+            inputText,
+            timeoutMs: 60_000,
+        });
+
+        expect(result.status, result.error).toBe(OperationStatus.Passed);
+        expect(result.lines).toEqual(['||example.com^', '||example.org^']);
+        expect(result.linesTotal).toBe(3);
+        expect(result.samples).toEqual([]);
+    }, 120_000);
+
+    itOnDarwin('measures both levels in the sandbox', async () => {
+        const result = await UboSandboxRunner.runComparativeTiming({
+            ...await prepareCache(),
+            inputText: '||example.com^\n||example.org^\n',
+            rounds: 2,
+            warmupNs: 1,
+            timeoutMs: 60_000,
+        });
+
+        expect(result.status, result.error).toBe(OperationStatus.Passed);
+        expect(result.samples.map(({ level, workload, linesUsed }) => ({ level, workload, linesUsed }))).toEqual([
+            { level: UboTimingLevel.ParserOnly, workload: UboTimingWorkload.ParserOnly, linesUsed: 2 },
+            { level: UboTimingLevel.Extraction, workload: UboTimingWorkload.Extraction, linesUsed: 2 },
+        ]);
+        expect(result.samples.every(({ warmupPasses }) => warmupPasses >= UboSandboxRunner.minimumWarmupPasses))
+            .toBe(true);
+    }, 120_000);
+
+    it.each([0, 7, 8.5])('rejects %s warm-up passes before it reads the cache', async (warmupPasses) => {
+        const result = await UboSandboxRunner.runComparativeTiming({
+            lock: makeLock(),
+            cacheRoot: path.join(makeTemporaryDirectory(), 'missing-cache'),
+            inputText: '||example.com^\n',
+            warmupPasses,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.error).toMatch(/at least 8 warm-up passes/i);
+    });
+
+    it('accepts one sample for each level and rejects incomplete or inconsistent output', () => {
+        const parserOnly = sample(UboTimingLevel.ParserOnly, UboTimingWorkload.ParserOnly);
+        const extraction = sample(UboTimingLevel.Extraction, UboTimingWorkload.Extraction);
+
+        expect(UboSandboxRunner.parseComparativeTimingOutput([parserOnly, extraction]).status)
+            .toBe(OperationStatus.Passed);
+        for (const lines of [
+            [parserOnly],
+            [parserOnly, parserOnly],
+            [parserOnly, sample(UboTimingLevel.Extraction, UboTimingWorkload.ParserOnly)],
+            [parserOnly, sample(UboTimingLevel.Extraction, UboTimingWorkload.Extraction, { warmupPasses: 7 })],
+            [parserOnly, 'not-json'],
+        ]) {
+            expect(UboSandboxRunner.parseComparativeTimingOutput(lines).status).toBe(OperationStatus.Failed);
+        }
+    });
 });

@@ -1,5 +1,8 @@
 /* eslint-disable no-await-in-loop -- Adapters and documents are wrapped sequentially in stable source order. */
 
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
 /**
  * Available generated corpus sizes.
  */
@@ -216,8 +219,16 @@ export interface CorpusAdapter {
     generate(context: CorpusAdapterContext): Iterable<ExternalCorpusDocument> | AsyncIterable<ExternalCorpusDocument>;
 }
 
-const DEFAULT_SEED = '20261211';
-const SOURCE = 'AG-63808';
+/**
+ * Seed used when a caller does not select one.
+ */
+export const DEFAULT_GENERATOR_SEED = '20261211';
+
+/**
+ * Source identity recorded in the provenance and in the cache key of local documents.
+ */
+export const GENERATOR_SOURCE = 'AG-63808';
+
 const SYNTHETIC_SETS = [
     SyntheticSet.Invalid,
     SyntheticSet.Host,
@@ -243,6 +254,19 @@ const WORST_CASE_SCALES = [WorstCaseScale.Real, WorstCaseScale.Four, WorstCaseSc
  */
 export class SeededGenerators {
     /**
+     * Gets the implementation revision used in the cache key of generated documents.
+     *
+     * The revision is the hash of this module, which has no local imports. Every generator change therefore
+     * selects a new cache directory, and nobody has to update a version constant.
+     *
+     * @returns Implementation revision.
+     */
+    public static revision(): string {
+        const source = readFileSync(new URL(import.meta.url));
+        return `seeded-generators/${createHash('sha256').update(source).digest('hex')}`;
+    }
+
+    /**
      * Generates local documents in stable suite order.
      *
      * @param options Seed and suite selection.
@@ -267,7 +291,7 @@ export class SeededGenerators {
      * @yields One local catalog entry.
      */
     public static* catalog(options: SeededGeneratorOptions = {}): Generator<GeneratedCorpusCatalogEntry> {
-        const seed = options.seed ?? DEFAULT_SEED;
+        const seed = options.seed ?? DEFAULT_GENERATOR_SEED;
         const suite = options.suite ?? GeneratorSuite.Small;
         let index = 0;
         for (const entry of SeededGenerators.syntheticCatalog(seed)) {
@@ -371,7 +395,7 @@ export class SeededGenerators {
             index += 1;
             yield { ...entry, text: SeededGenerators.documentText(entry) };
         }
-        for await (const document of SeededGenerators.wrap(options.seed ?? DEFAULT_SEED, adapters)) {
+        for await (const document of SeededGenerators.wrap(options.seed ?? DEFAULT_GENERATOR_SEED, adapters)) {
             document.provenance.index = index;
             index += 1;
             yield document;
@@ -398,7 +422,7 @@ export class SeededGenerators {
             index += 1;
             yield entry;
         }
-        for await (const entry of SeededGenerators.wrapCatalog(options.seed ?? DEFAULT_SEED, adapters)) {
+        for await (const entry of SeededGenerators.wrapCatalog(options.seed ?? DEFAULT_GENERATOR_SEED, adapters)) {
             entry.provenance.index = index;
             index += 1;
             yield entry;
@@ -421,7 +445,7 @@ export class SeededGenerators {
             yield {
                 name: `worst-case/${shape}-${scale}x.txt`,
                 provenance: {
-                    source: SOURCE,
+                    source: GENERATOR_SOURCE,
                     generator: shape,
                     kind: shape,
                     seed,
@@ -504,7 +528,7 @@ export class SeededGenerators {
             yield {
                 name: `synthetic/${set}.txt`,
                 provenance: {
-                    source: SOURCE,
+                    source: GENERATOR_SOURCE,
                     generator: `synthetic/${set}`,
                     kind: set,
                     seed,
@@ -521,7 +545,7 @@ export class SeededGenerators {
             yield {
                 name: `synthetic/line-endings-${suffix}.txt`,
                 provenance: {
-                    source: SOURCE,
+                    source: GENERATOR_SOURCE,
                     generator: `synthetic/${SyntheticSet.LineEndings}`,
                     kind: SyntheticSet.LineEndings,
                     seed,
