@@ -9,6 +9,8 @@
 import * as AGTreeV4 from 'agtree-v4';
 import * as AGTreeV5 from 'agtree-v5';
 
+import { MEASUREMENT_PARSE_OPTIONS } from '../scripts/perf/parse-options';
+
 /**
  * Rules covering the rule families the parse and convert comparisons exercise.
  */
@@ -28,13 +30,7 @@ export const RULES: readonly string[] = [
  * pipeline does not generate the optional raw source fields exposed by the
  * released parsers.
  */
-export const CURRENT_PARSE_OPTIONS = {
-    isLocIncluded: false,
-    parseAbpSpecificRules: true,
-    parseUboSpecificRules: true,
-    parseHostRules: false,
-    parseHtmlFilteringRuleBodies: false,
-};
+export const CURRENT_PARSE_OPTIONS = MEASUREMENT_PARSE_OPTIONS;
 
 /**
  * Options for the released v4 parser. Released parsers replace their defaults

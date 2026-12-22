@@ -64,7 +64,7 @@ const transportFor = (results: PipelineRunResult[]): PipelineProcessTransport =>
 };
 
 describe('derived pipeline evidence aggregation', () => {
-    it('uses valid samples when negative-derived workers lack optional evidence', async () => {
+    it('uses only the timing and metrics of valid workers', async () => {
         const valid = makeAstResult(false);
         const invalid = makeAstResult(true);
         expect(invalid.cells[0].status).toBe(PerformanceCellStatus.Invalid);
@@ -80,7 +80,9 @@ describe('derived pipeline evidence aggregation', () => {
         const cell = result.cells[0];
         expect(cell.status).toBe(PerformanceCellStatus.Partial);
         expect(cell.note).toMatch(/inconclusive|valid/i);
-        expect(cell.nsPerLine.procMin).toEqual([20, 0]);
+        expect(cell.nsPerLine).toEqual({
+            min: 20, median: 20, max: 20, procMin: [20],
+        });
         expect(cell.allocation?.bytesPerLine.samples).toEqual([10]);
         expect(cell.allocation?.acceptedPasses).toBe(1);
         expect(cell.gcCounts?.scavenge.samples).toEqual([1]);

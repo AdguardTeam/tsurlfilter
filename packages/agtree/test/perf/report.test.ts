@@ -672,6 +672,19 @@ describe('performance report comparison', () => {
         });
     });
 
+    it('compares a partial cell with fewer samples than processes without a ratio', () => {
+        const valid = makeReport([1, 1, 1, 1, 1]);
+        const partial = makeReport([1, 1, 1], PerformanceCellStatus.Partial);
+
+        for (const comparison of [
+            PerformanceReport.compare(valid, partial),
+            PerformanceReport.compare(partial, valid),
+        ]) {
+            expect(comparison.rows[0]).toMatchObject({ verdict: 'inconclusive', ratio: null });
+        }
+        expect(() => PerformanceReport.compare(valid, makeReport([1, 1, 1]))).toThrow(/invalid process samples/i);
+    });
+
     it('preserves allocation, GC, tokenized-character, and cold-process fields', () => {
         const metadata = makeMetadata();
         metadata.method = {

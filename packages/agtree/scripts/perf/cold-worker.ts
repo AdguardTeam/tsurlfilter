@@ -5,15 +5,8 @@ import type * as Agtree from '../../src/index';
 
 import { type ColdSampleResult, ColdWorkload } from './cold';
 import { BenchmarkList, PerformanceDatasets } from './datasets';
+import { MEASUREMENT_PARSE_OPTIONS } from './parse-options';
 import { PerformanceCommandStatus } from './status';
-
-const PARSE_OPTIONS = {
-    isLocIncluded: false,
-    parseAbpSpecificRules: true,
-    parseUboSpecificRules: true,
-    parseHostRules: false,
-    parseHtmlFilteringRuleBodies: false,
-};
 
 type AgtreeModule = typeof Agtree;
 
@@ -72,7 +65,7 @@ export class ColdWorker {
         let sink = 1;
         for (const line of lines) {
             try {
-                sink += parser.parse(line, PARSE_OPTIONS).type.toString().length;
+                sink += parser.parse(line, MEASUREMENT_PARSE_OPTIONS).type.toString().length;
             } catch {
                 sink += 1;
             }

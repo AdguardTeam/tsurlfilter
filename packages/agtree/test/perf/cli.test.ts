@@ -8,10 +8,11 @@ import {
 
 import { AbCli } from '../../scripts/perf/ab-cli';
 import { AllocCli } from '../../scripts/perf/alloc-cli';
-import { PerformanceArtifacts } from '../../scripts/perf/artifacts';
+import { PerformanceArtifacts, PerformanceUnavailableError } from '../../scripts/perf/artifacts';
 import { ColdCli } from '../../scripts/perf/cold-cli';
 import { CompareCli } from '../../scripts/perf/compare-cli';
 import { BenchmarkFamily, BenchmarkList } from '../../scripts/perf/datasets';
+import { NodeGcMonitor } from '../../scripts/perf/node-runtime';
 import { PipelineCli } from '../../scripts/perf/pipeline-cli';
 
 const originalResolve = PerformanceArtifacts.resolve;
@@ -105,6 +106,36 @@ describe('performance command arguments', () => {
         expect(cli.parseArgs(['--head', 'HEAD~1']).head).toBe('HEAD~1');
         expect(cli.parseArgs([]).head).toBe('dist');
         expect(() => cli.parseArgs(['--head'])).toThrow(/requires a value/i);
+    });
+
+    it.each([
+        { cli: AbCli, args: ['--base', 'dist', '--head', 'missing/dist'] },
+        { cli: AllocCli, args: ['--head', 'missing/dist'] },
+        { cli: ColdCli, args: ['--head', 'missing/dist'] },
+        { cli: PipelineCli, args: ['--head', 'missing/dist'] },
+    ])('maps a missing artifact to unavailable status and exit code 2 in $cli.name', async ({ cli, args }) => {
+        const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+        vi.spyOn(NodeGcMonitor, 'assertAllocationFlags').mockImplementation(() => {});
+        vi.spyOn(PerformanceArtifacts, 'resolve').mockImplementation((spec) => {
+            throw new PerformanceUnavailableError(`Artifact ${spec} is unavailable`);
+        });
+
+        const exitCode = await cli.main(args);
+        const output = stderr.mock.calls.map(([chunk]) => String(chunk)).join('');
+
+        expect(exitCode).toBe(2);
+        expect(JSON.parse(output)).toMatchObject({ status: 'unavailable' });
+    });
+
+    it.each([AbCli, AllocCli, ColdCli, PipelineCli])('maps invalid arguments to exit code 1 in $name', async (cli) => {
+        const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+        vi.spyOn(NodeGcMonitor, 'assertAllocationFlags').mockImplementation(() => {});
+
+        const exitCode = await cli.main(['--unknown', 'value']);
+        const output = stderr.mock.calls.map(([chunk]) => String(chunk)).join('');
+
+        expect(exitCode).toBe(1);
+        expect(JSON.parse(output)).toEqual({ status: 'failed', error: 'Unknown option: --unknown' });
     });
 
     it('parses comparison paths and Markdown format', () => {

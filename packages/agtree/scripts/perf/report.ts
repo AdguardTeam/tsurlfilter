@@ -485,8 +485,8 @@ export class PerformanceReport {
                 continue;
             }
             let evidenceCell = earlyEvidenceCell;
-            if (evidenceCell.nsPerLine.procMin.length !== reference.meta.method.processes
-                || headCell.nsPerLine.procMin.length !== reference.meta.method.processes) {
+            const { processes } = reference.meta.method;
+            if ([evidenceCell, headCell].some((cell) => !PerformanceReport.hasProcessSamples(cell, processes))) {
                 throw new Error(`Performance comparison refused: invalid process samples for ${key}`);
             }
             const status = PerformanceReport.comparisonStatus([
@@ -727,6 +727,23 @@ export class PerformanceReport {
         }
         lines.push('');
         return lines.join('\n');
+    }
+
+    /**
+     * Tests whether a cell has the timing samples its status requires.
+     *
+     * An OK cell needs one sample per process. A partial or invalid cell can
+     * have fewer, because invalid processes supply no timing sample. Such a
+     * cell never gets a ratio.
+     *
+     * @param cell Cell to check.
+     * @param processes Number of processes in the report.
+     *
+     * @returns Whether the sample count is valid.
+     */
+    private static hasProcessSamples(cell: PerformanceCell, processes: number): boolean {
+        const samples = cell.nsPerLine.procMin.length;
+        return cell.status === PerformanceCellStatus.Ok ? samples === processes : samples <= processes;
     }
 
     /**

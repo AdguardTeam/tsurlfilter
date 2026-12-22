@@ -184,7 +184,7 @@ export class PerformanceArtifacts {
             if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
                 throw new PerformanceUnavailableError(
                     `No verified revision build for ${spec}. The artifact is unavailable. `
-                    + `Run pnpm perf:baseline ${spec} --label <label> first`,
+                    + 'Build that revision in its own checkout and use the path of its dist directory',
                 );
             }
             const detail = error instanceof Error ? `: ${error.message}` : '';

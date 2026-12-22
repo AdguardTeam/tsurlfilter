@@ -6,16 +6,9 @@ import { type BenchmarkFamily, type BenchmarkList, PerformanceDatasets } from '.
 import { ChunkMeasurement } from './measurement';
 import { ImplementationRole, PerformanceWorkload } from './method';
 import { ArtifactModuleLoader } from './module-loader';
+import { MEASUREMENT_PARSE_OPTIONS } from './parse-options';
 import type { WorkerCellResult } from './process';
 import { PerformanceCommandStatus } from './status';
-
-const PARSE_OPTIONS = {
-    isLocIncluded: false,
-    parseAbpSpecificRules: true,
-    parseUboSpecificRules: true,
-    parseHostRules: false,
-    parseHtmlFilteringRuleBodies: false,
-};
 
 /**
  * Serializable worker configuration.
@@ -99,7 +92,20 @@ export class PerformanceWorker {
             const headPreparation = PerformanceWorker.createLoop(headModule, configuration.head, workload.lines);
             const lines = workload.lines.filter((line) => basePreparation.accept(line) && headPreparation.accept(line));
             if (lines.length === 0) {
-                throw new Error(`No lines accepted by both implementations for ${workload.list}/${workload.family}`);
+                // One empty family must not discard the results of the others.
+                for (const impl of Object.values(ImplementationRole)) {
+                    cells.push({
+                        family: workload.family,
+                        list: workload.list,
+                        workload: PerformanceWorkload.Parse,
+                        impl,
+                        linesTotal: workload.lines.length,
+                        linesUsed: 0,
+                        nsPerLine: null,
+                        warmupPasses: 0,
+                    });
+                }
+                continue;
             }
             const base = PerformanceWorker.createLoop(baseModule, configuration.base, lines);
             const head = PerformanceWorker.createLoop(headModule, configuration.head, lines);
@@ -180,7 +186,7 @@ export class PerformanceWorker {
             };`;
         // Separate Function objects prevent shared loop feedback between artifacts.
         // eslint-disable-next-line no-new-func, @typescript-eslint/no-implied-eval
-        return new Function('m', 'lines', 'supplied', source)(module, lines, PARSE_OPTIONS) as ParserLoop;
+        return new Function('m', 'lines', 'supplied', source)(module, lines, MEASUREMENT_PARSE_OPTIONS) as ParserLoop;
     }
 }
 

@@ -123,10 +123,14 @@ export class PipelineProcesses {
             || cell.nsPerLine.procMin.length !== 1)) {
             throw new Error(`Pipeline process evidence differs for ${first.workload}`);
         }
-        const costs = RuntimeMetrics.summarize(cells.map((cell) => cell.nsPerLine.median));
         const measuredCells = cells.filter((cell) => cell.status !== PerformanceCellStatus.Invalid);
         const invalidCount = cells.length - measuredCells.length;
         const allInvalid = measuredCells.length === 0;
+        // An invalid worker carries a placeholder cost. It is used only when no
+        // worker is valid, because a cell needs at least one timing sample.
+        const costs = RuntimeMetrics.summarize(
+            (allInvalid ? cells : measuredCells).map((cell) => cell.nsPerLine.median),
+        );
         const mixedInvalid = invalidCount > 0 && !allInvalid;
         const insufficient = processes < MINIMUM_CLAIM_PROCESSES || rounds < MINIMUM_CLAIM_ROUNDS
             || cells.some((cell) => cell.status === PerformanceCellStatus.Partial);
@@ -137,8 +141,8 @@ export class PipelineProcesses {
             note = `invalid in every fresh process; ${first.note}`;
         } else if (mixedInvalid) {
             status = PerformanceCellStatus.Partial;
-            note = `inconclusive: ${measuredCells.length}/${processes} valid workers supplied optional evidence; `
-                + `${invalidCount} invalid workers were excluded from optional metrics`;
+            note = `inconclusive: ${measuredCells.length}/${processes} valid workers; `
+                + `${invalidCount} invalid workers were excluded from timing and optional metrics`;
         } else if (insufficient) {
             status = PerformanceCellStatus.Partial;
             note = `inconclusive: ${processes} processes and ${rounds} rounds; `

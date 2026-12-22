@@ -92,6 +92,49 @@ describe('performance process aggregation', () => {
         expect(headCell?.ratioTo?.procRatios).toEqual([0.7, 1.11, 1.43, 1.11, 1.11]);
     });
 
+    it('keeps measured families when another family has no accepted lines', async () => {
+        const empty = (impl: string, linesTotal: number): WorkerCellResult => ({
+            ...makeCell(impl, 1),
+            family: linesTotal === 0 ? 'config-comment' : 'invalid',
+            linesTotal,
+            linesUsed: 0,
+            nsPerLine: null,
+            warmupPasses: 0,
+        });
+        const transport: PerformanceProcessTransport = {
+            run: async () => ({
+                cells: [
+                    empty('base', 0), empty('head', 0),
+                    empty('base', 5), empty('head', 5),
+                    makeCell('base', 100), makeCell('head', 100),
+                ],
+            }),
+        };
+
+        const cells = await PerformanceProcesses.aggregate({ processes: 5, rounds: 25, transport });
+
+        expect(cells.map(({ family, impl, status }) => [family, impl, status])).toEqual([
+            ['config-comment', 'base', PerformanceCellStatus.Unavailable],
+            ['config-comment', 'head', PerformanceCellStatus.Unavailable],
+            ['invalid', 'base', PerformanceCellStatus.Unavailable],
+            ['invalid', 'head', PerformanceCellStatus.Unavailable],
+            ['net.plain', 'base', PerformanceCellStatus.Ok],
+            ['net.plain', 'head', PerformanceCellStatus.Ok],
+        ]);
+        expect(cells[0].note).toMatch(/dataset has no lines/);
+        expect(cells[2].note).toMatch(/no lines accepted/);
+        expect(cells[1].ratioTo).toBeUndefined();
+    });
+
+    it('refuses accepted lines without a measurement', async () => {
+        const transport: PerformanceProcessTransport = {
+            run: async () => ({ cells: [makeCell('base', 100), { ...makeCell('head', 100), nsPerLine: null }] }),
+        };
+
+        await expect(PerformanceProcesses.aggregate({ processes: 1, rounds: 25, transport }))
+            .rejects.toThrow(/missing measurement/i);
+    });
+
     it('refuses inconsistent workloads between processes', async () => {
         const transport: PerformanceProcessTransport = {
             run: async (processIndex) => ({

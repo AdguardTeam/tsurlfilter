@@ -14,8 +14,10 @@ import {
 } from './allocation';
 import { AllocationLoopFactory } from './allocation-loop';
 import { PerformanceArtifacts } from './artifacts';
+import { PerformanceCommandFailure } from './command-failure';
 import { BenchmarkFamily, BenchmarkList, PerformanceDatasets } from './datasets';
 import { NodeGcMonitor } from './node-runtime';
+import { MEASUREMENT_PARSE_OPTIONS } from './parse-options';
 import { PipelineCells } from './pipeline';
 import {
     InputPreparation,
@@ -34,13 +36,6 @@ const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DEFAULT_MAX_LINES = 10_000;
 const DEFAULT_PASSES = 5;
 const DEFAULT_PROBE_BYTES = 4096;
-const PARSE_OPTIONS = {
-    isLocIncluded: false,
-    parseAbpSpecificRules: true,
-    parseUboSpecificRules: true,
-    parseHostRules: false,
-    parseHtmlFilteringRuleBodies: false,
-};
 
 type AgtreeModule = typeof Agtree;
 
@@ -198,11 +193,7 @@ export class AllocCli {
             })}\n`);
             return probe.withinTolerance ? 0 : 1;
         } catch (error) {
-            process.stderr.write(`${JSON.stringify({
-                status: PerformanceCommandStatus.Failed,
-                error: error instanceof Error ? error.message : String(error),
-            })}\n`);
-            return 1;
+            return PerformanceCommandFailure.report(error);
         } finally {
             monitor.disconnect();
         }
@@ -234,8 +225,8 @@ export class AllocCli {
             const accepted = lines.filter((line) => {
                 try {
                     return ast
-                        ? Boolean(parser.parse(line, PARSE_OPTIONS))
-                        : Boolean(parser.parseStructural(line, PARSE_OPTIONS));
+                        ? Boolean(parser.parse(line, MEASUREMENT_PARSE_OPTIONS))
+                        : Boolean(parser.parseStructural(line, MEASUREMENT_PARSE_OPTIONS));
                 } catch {
                     return false;
                 }
@@ -251,7 +242,7 @@ export class AllocCli {
                 }));
                 continue;
             }
-            const loop = AllocationLoopFactory.create(parser, accepted, ast, PARSE_OPTIONS);
+            const loop = AllocationLoopFactory.create(parser, accepted, ast, MEASUREMENT_PARSE_OPTIONS);
             // Samples from one path finish before the next path starts.
             // eslint-disable-next-line no-await-in-loop
             const allocation = await AllocationMeasurement.measure({

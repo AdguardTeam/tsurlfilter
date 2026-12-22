@@ -9,17 +9,10 @@ import { AllocationMeasurement } from './allocation';
 import { BenchmarkList, PerformanceDatasets } from './datasets';
 import { ChunkMeasurement } from './measurement';
 import { NodeGcKind, NodeGcMonitor } from './node-runtime';
+import { MEASUREMENT_PARSE_OPTIONS } from './parse-options';
 import { PipelineCells, type PipelineLayer, type PipelineLayerObservation } from './pipeline';
 import { PipelineLoopFactory, type PreparedListChunk } from './pipeline-loops';
 import type { PerformanceCell } from './report';
-
-const PARSE_OPTIONS = {
-    isLocIncluded: false,
-    parseAbpSpecificRules: true,
-    parseUboSpecificRules: true,
-    parseHostRules: false,
-    parseHtmlFilteringRuleBodies: false,
-};
 
 type AgtreeModule = typeof Agtree;
 type TokenizerModule = typeof MainTokenizer;
@@ -180,9 +173,9 @@ export class PipelineRunner {
         const parser = new module.RuleParserPipeline();
         return lines.filter((line) => {
             try {
-                parser.parseStructural(line, PARSE_OPTIONS);
-                parser.parse(line, PARSE_OPTIONS);
-                parser.parse(line, { ...PARSE_OPTIONS, isLocIncluded: true });
+                parser.parseStructural(line, MEASUREMENT_PARSE_OPTIONS);
+                parser.parse(line, MEASUREMENT_PARSE_OPTIONS);
+                parser.parse(line, { ...MEASUREMENT_PARSE_OPTIONS, isLocIncluded: true });
                 return true;
             } catch {
                 return false;

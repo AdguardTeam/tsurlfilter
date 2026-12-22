@@ -97,6 +97,15 @@ describe('performance built revision artifact resolution', () => {
         expect(base.entryPath).toBe(path.join(packageRoot, '.perf', 'builds', COMMIT, 'dist', 'index.js'));
     });
 
+    it('explains how to measure a revision without a verified build', () => {
+        const packageRoot = mkdtempSync(path.join(tmpdir(), 'agtree-baseline-unbuilt-'));
+        temporaryDirectories.push(packageRoot);
+
+        expect(() => PerformanceArtifacts.resolve('HEAD', packageRoot, {
+            resolveRevision: () => COMMIT,
+        })).toThrow(/No verified revision build for HEAD.*path of its dist directory/);
+    });
+
     it('refuses a built revision when its artifact bytes changed', () => {
         const packageRoot = mkdtempSync(path.join(tmpdir(), 'agtree-baseline-tampered-'));
         temporaryDirectories.push(packageRoot);

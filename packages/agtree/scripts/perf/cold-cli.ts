@@ -7,6 +7,7 @@ import { ReportMetadata } from '../shared/report-metadata';
 import { PerformanceArtifacts } from './artifacts';
 import { ColdProcesses } from './cold';
 import { NodeColdProcessTransport } from './cold-process-transport';
+import { PerformanceCommandFailure } from './command-failure';
 import { BenchmarkList, PerformanceDatasets } from './datasets';
 import {
     InputPreparation,
@@ -122,11 +123,7 @@ export class ColdCli {
             process.stderr.write(`${JSON.stringify({ status: PerformanceCommandStatus.Ok, ...output })}\n`);
             return 0;
         } catch (error) {
-            process.stderr.write(`${JSON.stringify({
-                status: PerformanceCommandStatus.Failed,
-                error: error instanceof Error ? error.message : String(error),
-            })}\n`);
-            return 1;
+            return PerformanceCommandFailure.report(error);
         }
     }
 }

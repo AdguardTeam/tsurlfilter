@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 import { ReportMetadata } from '../shared/report-metadata';
 
-import { PerformanceArtifacts, PerformanceUnavailableError } from './artifacts';
+import { PerformanceArtifacts } from './artifacts';
+import { PerformanceCommandFailure } from './command-failure';
 import { BenchmarkFamily, BenchmarkList, PerformanceDatasets } from './datasets';
 import {
     DEFAULT_ROUNDS,
@@ -187,14 +188,7 @@ export class AbCli {
             process.stderr.write(`${JSON.stringify({ status: PerformanceCommandStatus.Ok, ...output })}\n`);
             return 0;
         } catch (error) {
-            const status = error instanceof PerformanceUnavailableError
-                ? PerformanceCommandStatus.Unavailable
-                : PerformanceCommandStatus.Failed;
-            process.stderr.write(`${JSON.stringify({
-                status,
-                error: error instanceof Error ? error.message : String(error),
-            })}\n`);
-            return status === PerformanceCommandStatus.Unavailable ? 2 : 1;
+            return PerformanceCommandFailure.report(error);
         }
     }
 

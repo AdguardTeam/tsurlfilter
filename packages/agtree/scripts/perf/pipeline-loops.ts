@@ -1,16 +1,10 @@
 import type * as Agtree from '../../src/index';
 import type { Tokenizer } from '../../src/tokenizer/tokenizer';
 
+import { MEASUREMENT_PARSE_OPTIONS } from './parse-options';
 import { PipelineLayer } from './pipeline';
 
-const PARSE_OPTIONS = {
-    isLocIncluded: false,
-    parseAbpSpecificRules: true,
-    parseUboSpecificRules: true,
-    parseHostRules: false,
-    parseHtmlFilteringRuleBodies: false,
-};
-const PARSE_LOCATION_OPTIONS = { ...PARSE_OPTIONS, isLocIncluded: true };
+const PARSE_LOCATION_OPTIONS = { ...MEASUREMENT_PARSE_OPTIONS, isLocIncluded: true };
 
 type AgtreeModule = typeof Agtree;
 type TokenizerConstructor = typeof Tokenizer;
@@ -218,7 +212,15 @@ export class PipelineLoopFactory {
                     return sink;
                 },
             };`,
-        )(module, tokenizer, lines, chunks, chunkSize, PARSE_OPTIONS, PARSE_LOCATION_OPTIONS) as PipelineLoop;
+        )(
+            module,
+            tokenizer,
+            lines,
+            chunks,
+            chunkSize,
+            MEASUREMENT_PARSE_OPTIONS,
+            PARSE_LOCATION_OPTIONS,
+        ) as PipelineLoop;
     }
 
     /**
@@ -265,6 +267,6 @@ export class PipelineLoopFactory {
                     return sink;
                 },
             };`,
-        )(module, tokenizer, lines, chunks, chunkSize, PARSE_OPTIONS) as PipelineLoop;
+        )(module, tokenizer, lines, chunks, chunkSize, MEASUREMENT_PARSE_OPTIONS) as PipelineLoop;
     }
 }

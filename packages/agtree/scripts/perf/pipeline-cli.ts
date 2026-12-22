@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { ReportMetadata } from '../shared/report-metadata';
 
 import { PerformanceArtifacts } from './artifacts';
+import { PerformanceCommandFailure } from './command-failure';
 import {
     DEFAULT_ROUNDS,
     MINIMUM_WARMUP_NS,
@@ -191,11 +192,7 @@ export class PipelineCli {
             })}\n`);
             return valid ? 0 : 1;
         } catch (error) {
-            process.stderr.write(`${JSON.stringify({
-                status: PerformanceCommandStatus.Failed,
-                error: error instanceof Error ? error.message : String(error),
-            })}\n`);
-            return 1;
+            return PerformanceCommandFailure.report(error);
         }
     }
 

@@ -23,6 +23,7 @@ import {
     NODE_CHUNK_TARGET_NS,
 } from '../scripts/perf/measurement';
 import { PerformanceStatistic, PerformanceWorkload, ProcessModel } from '../scripts/perf/method';
+import { MEASUREMENT_PARSE_OPTIONS } from '../scripts/perf/parse-options';
 import {
     InputPreparation,
     type PerformanceCell,
@@ -55,13 +56,8 @@ const STORE = new FrozenDatasetStore(PACKAGE_ROOT);
 const LOAD_BEFORE = loadavg();
 const ROWS: FamilyBenchmarkRow[] = [];
 
-const CURRENT_OPTIONS = {
-    isLocIncluded: false,
-    parseAbpSpecificRules: true,
-    parseUboSpecificRules: true,
-    parseHostRules: true,
-    parseHtmlFilteringRuleBodies: false,
-};
+// The frozen families were classified with host rules enabled.
+const CURRENT_OPTIONS = { ...MEASUREMENT_PARSE_OPTIONS, parseHostRules: true };
 const V4_OPTIONS = {
     ...AGTreeV4.defaultParserOptions,
     ...CURRENT_OPTIONS,
