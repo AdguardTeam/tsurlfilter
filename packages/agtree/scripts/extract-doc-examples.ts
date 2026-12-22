@@ -4,22 +4,29 @@ import {
     realpath,
     writeFile,
 } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import {
+    basename,
+    dirname,
+    join,
+    resolve,
+} from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildDocExamplesFixture } from './doc-examples-lib.mjs';
-import { loadSourceDocuments, sourceRegistryEntry } from './doc-source-io.mjs';
-import { documentationSources } from './doc-sources.mjs';
+import { ReviewState } from './doc-example-types';
+import { assertInspectedDesyncs, buildDocExamplesFixture } from './doc-examples-lib';
+import { loadSourceDocuments, sourceRegistryEntry } from './doc-source-io';
+import { documentationSources } from './doc-sources';
 
 const PACKAGE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
  * Reads a command-line option value.
  *
- * @param {string} name Option name.
- * @returns {string|undefined} Option value.
+ * @param name Option name.
+ *
+ * @returns Option value.
  */
-function option(name) {
+function option(name: string): string | undefined {
     const index = process.argv.indexOf(name);
     return index < 0 ? undefined : process.argv[index + 1];
 }
@@ -27,20 +34,26 @@ function option(name) {
 /**
  * Resolves an output path and its inode through symlinks and missing components.
  *
- * @param {string} path Output path.
- * @param {Set<string>} seen Visited symbolic links.
- * @returns {Promise<{ path: string, dev?: number, ino?: number }>} Portable canonical output identity.
+ * @param path Output path.
+ * @param seen Visited symbolic links.
+ *
+ * @returns Portable canonical output identity.
  */
-async function outputIdentity(path, seen = new Set()) {
+async function outputIdentity(
+    path: string,
+    seen = new Set<string>(),
+): Promise<{ path: string; dev?: number; ino?: number }> {
     const absolute = resolve(path);
     let current = absolute;
-    const missing = [];
+    const missing: string[] = [];
+    // Each step depends on the previous one.
+    /* eslint-disable no-await-in-loop */
     while (true) {
         let stats;
         try {
             stats = await lstat(current);
         } catch (error) {
-            if (error.code !== 'ENOENT') {
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
                 throw error;
             }
             missing.unshift(basename(current));
@@ -62,6 +75,7 @@ async function outputIdentity(path, seen = new Set()) {
             ...(missing.length === 0 ? { dev: stats.dev, ino: stats.ino } : {}),
         };
     }
+    /* eslint-enable no-await-in-loop */
 }
 
 const sourceDir = option('--source-dir');
@@ -92,12 +106,10 @@ const documents = await loadSourceDocuments(sources, {
     registryPath: option('--registry'),
 });
 for (const document of documents) {
-    const unexpected = document.desyncs.filter((line) => !(document.source.acceptedDesyncs ?? []).includes(line));
-    if (unexpected.length > 0) {
-        throw new Error(`${document.source.id}: desynchronized fences at ${unexpected.join(', ')}`);
-    }
+    assertInspectedDesyncs(document.source, document.desyncs);
     if (document.desyncs.length > 0) {
-        console.warn(`Inspected ${document.source.id} fence desync at lines ${document.desyncs.join(', ')}`);
+        const lines = document.desyncs.map(({ line }) => line).join(', ');
+        console.warn(`Inspected ${document.source.id} fence desync at lines ${lines}`);
     }
 }
 const fixture = buildDocExamplesFixture(documents);
@@ -107,9 +119,17 @@ const registry = {
 };
 await writeFile(fixturePath, `${JSON.stringify(fixture, null, 2)}\n`);
 await writeFile(sourcesPath, `${JSON.stringify(registry, null, 2)}\n`);
-const roles = fixture.examples.reduce((counts, example) => {
-    counts[example.role] = (counts[example.role] ?? 0) + 1;
-    return counts;
-}, {});
+const roles: Record<string, number> = {};
+for (const { role } of fixture.examples) {
+    roles[role] = (roles[role] ?? 0) + 1;
+}
+const headingCount = registry.sources.reduce((sum, source) => sum + source.headings.length, 0);
 console.log(`Wrote ${fixture.examples.length} examples: ${JSON.stringify(roles)}`);
-console.log(`Wrote ${registry.sources.length} sources and ${registry.sources.reduce((sum, source) => sum + source.headings.length, 0)} headings`);
+console.log(`Wrote ${registry.sources.length} sources and ${headingCount} headings`);
+const unreviewed = fixture.examples.filter((example) => example.review === ReviewState.Unreviewed);
+if (unreviewed.length > 0) {
+    console.warn(`${unreviewed.length} examples need a review in scripts/doc-example-reviewed-roles.json:`);
+    for (const example of unreviewed) {
+        console.warn(`UNREVIEWED ${example.id} ${example.role} ${JSON.stringify(example.text)}`);
+    }
+}

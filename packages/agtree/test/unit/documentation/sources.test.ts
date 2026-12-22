@@ -1,37 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
-// eslint-disable-next-line import/extensions
-import { documentationSources } from '../../../scripts/doc-sources.mjs';
-
-interface GitSource {
-    /**
-     * Source identifier.
-     */
-    id: string;
-    /**
-     * Remote Git repository.
-     */
-    gitRepository: string;
-    /**
-     * Pinned Git revision.
-     */
-    gitRevision: string;
-    /**
-     * File path within the repository.
-     */
-    gitPath: string;
-}
+import { documentationSources } from '../../../scripts/doc-sources';
 
 describe('documentation sources', () => {
-    it('provides Git metadata for uBlock Origin wiki documents', () => {
-        const sources = (documentationSources() as GitSource[]).filter((source) => (
-            ['UBO', 'PCF', 'RES'].includes(source.id)
-        ));
-        expect(sources).toHaveLength(3);
+    it('uses one consistent pin for every document from Git', () => {
+        const sources = documentationSources().filter((source) => source.gitRevision !== undefined);
+        expect(sources.map((source) => source.id)).toEqual(expect.arrayContaining(['UBO', 'PCF', 'RES']));
         for (const source of sources) {
-            expect(source.gitRepository).toBe('https://github.com/gorhill/uBlock.wiki.git');
-            expect(source.gitRevision).toBe('ddb461b39f3ee5eb31d6e502790fd9a5a35e9ee2');
-            expect(source.gitPath).toMatch(/\.md$/);
+            expect(source.gitRevision, source.id).toMatch(/^[0-9a-f]{40}$/);
+            expect(source.revision, source.id).toContain(source.gitRevision);
+            expect(source.gitRepository, source.id).toMatch(/^https:\/\/.*\.git$/);
+            expect(source.gitPath, source.id).toMatch(/\.md$/);
         }
+    });
+
+    it('pins every document to a commit or an archived copy when one exists', () => {
+        const unpinned = documentationSources().filter((source) => (
+            source.gitRevision === undefined
+            && !/\/[0-9a-f]{40}\/|web\.archive\.org\/web\/\d{14}id_\//.test(source.pinnedRawUrl)
+        ));
+        // No archived copy has the pinned text of this page. The stored hash still detects a change.
+        expect(unpinned.map((source) => source.id)).toEqual(['ABPO']);
     });
 });

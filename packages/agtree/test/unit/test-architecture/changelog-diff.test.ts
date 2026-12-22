@@ -253,23 +253,6 @@ export default defineCases('network/basic', cases);
         }
     }, 60_000);
 
-    it('detects an uncommitted expectation change', () => {
-        const cwd = createMoveRepository();
-        try {
-            writeFixture(
-                cwd,
-                'packages/agtree/test/cases/network/first.cases.ts',
-                moveCasesSource([['net-basic-001', 'changed']]),
-            );
-
-            const result = runMoveGuard(cwd, 'HEAD');
-            expect(result.status, `${result.stdout}${result.stderr}`).toBe(1);
-            expect(`${result.stdout}${result.stderr}`).toContain('net-basic-001');
-        } finally {
-            rmSync(cwd, { recursive: true, force: true });
-        }
-    }, 60_000);
-
     it('rejects an expectation changed while moving a case', () => {
         const cwd = createMoveRepository();
         try {

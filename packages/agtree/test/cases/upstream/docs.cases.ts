@@ -9,7 +9,7 @@ import {
 } from '../_schema';
 
 /**
- * Generated reviewed Stage B edge cases. Run scripts/build-syntax-matrix.mjs to update.
+ * Generated reviewed edge cases. Run scripts/build-syntax-matrix.ts to update.
  */
 const cases: Case[] = [
     {
@@ -458,6 +458,16 @@ const cases: Case[] = [
         },
         roundTrip: 'whitespace',
         roundTripOutput: '$unknown',
+    },
+    {
+        id: 'doc-network-041',
+        input: '@@',
+        spec: ['NET-06'],
+        error: {
+            code: 'AdblockSyntaxError',
+            at: '@@',
+        },
+        known: 'AG-63806',
     },
     {
         id: 'doc-cosmetic-002',
@@ -1610,6 +1620,21 @@ const cases: Case[] = [
         },
     },
     {
+        id: 'doc-cosmetic-063',
+        input: 'example.org$$div::before',
+        spec: ['HTML-04'],
+        error: {
+            code: 'AdblockSyntaxError',
+            at: '::',
+        },
+        known: 'AG-63806',
+        options: {
+            bodies: {
+                html: true,
+            },
+        },
+    },
+    {
         id: 'doc-comment-001',
         input: '! aglint-disable some-rule',
         spec: ['CMT-05'],
@@ -1798,6 +1823,46 @@ const cases: Case[] = [
             type: 'NetworkRule',
             syntax: 'Common',
             pattern: 'abc',
+        },
+    },
+    {
+        id: 'doc-comment-023',
+        input: '!#include',
+        spec: ['PRE-01'],
+        error: {
+            code: 'AdblockSyntaxError',
+            at: 'include',
+        },
+        known: 'AG-63806',
+    },
+    {
+        id: 'doc-comment-024',
+        input: '!#if',
+        spec: ['PRE-03'],
+        error: {
+            code: 'AdblockSyntaxError',
+            at: 'if',
+        },
+        known: 'AG-63806',
+    },
+    {
+        id: 'doc-comment-025',
+        input: '!#if false',
+        spec: ['PRE-05'],
+        facts: {
+            kind: 'Comment',
+            type: 'PreProcessorCommentRule',
+            syntax: 'Common',
+        },
+    },
+    {
+        id: 'doc-comment-026',
+        input: '!#if cap_html_filtering',
+        spec: ['PRE-05'],
+        facts: {
+            kind: 'Comment',
+            type: 'PreProcessorCommentRule',
+            syntax: 'Common',
         },
     },
     {
@@ -3798,31 +3863,6 @@ const cases: Case[] = [
             syntax: 'AdGuard',
             domains: [],
         },
-        validation: [
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgOsWindows,
-                verdict: ValidationVerdict.Error,
-                known: 'AG-63802',
-            },
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgOsMac,
-                verdict: ValidationVerdict.Error,
-                known: 'AG-63802',
-            },
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgOsAndroid,
-                verdict: ValidationVerdict.Error,
-                known: 'AG-63802',
-            },
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgExtChrome,
-                verdict: ValidationVerdict.Ok,
-            },
-        ],
     },
     {
         id: 'doc-validation-086',

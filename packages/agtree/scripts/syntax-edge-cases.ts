@@ -1,7 +1,11 @@
 /**
- * Reviewed Stage B edge cases. The matrix builder emits cases whose inputs are
+ * @file Reviewed syntax edge cases. The matrix builder emits cases whose inputs are
  * not already covered and links every case to its construct rows.
  */
+
+import type { Facts } from '../test/cases/_schema';
+
+import type { EdgeCase } from './syntax-matrix-types';
 
 const NETWORK = 'Network';
 const NETWORK_RULE = 'NetworkRule';
@@ -10,12 +14,13 @@ const COMMON = 'Common';
 /**
  * Creates a network-rule expectation.
  *
- * @param {string} pattern Expected pattern text.
- * @param {string[]} modifiers Expected modifier texts.
- * @param {boolean} exception Whether this is an exception rule.
- * @returns {object} Behavior facts.
+ * @param pattern Expected pattern text.
+ * @param modifiers Expected modifier texts.
+ * @param exception Whether this is an exception rule.
+ *
+ * @returns Behavior facts.
  */
-function networkFacts(pattern, modifiers = [], exception = false) {
+function networkFacts(pattern: string, modifiers: string[] = [], exception = false): Facts {
     return {
         kind: NETWORK,
         type: NETWORK_RULE,
@@ -29,26 +34,33 @@ function networkFacts(pattern, modifiers = [], exception = false) {
 /**
  * Creates a cosmetic-rule expectation.
  *
- * @param {string} type Expected rule node type.
- * @param {string} syntax Expected syntax flag.
- * @param {object} extra Additional behavior facts.
- * @returns {object} Behavior facts.
+ * @param type Expected rule node type.
+ * @param syntax Expected syntax flag.
+ * @param extra Additional behavior facts.
+ *
+ * @returns Behavior facts.
  */
-function cosmeticFacts(type, syntax = COMMON, extra = {}) {
-    return { kind: 'Cosmetic', type, syntax, ...extra };
+function cosmeticFacts(type: string, syntax: Facts['syntax'] = COMMON, extra: Partial<Facts> = {}): Facts {
+    return {
+        kind: 'Cosmetic', type, syntax, ...extra,
+    };
 }
 
 /**
  * Creates a comment-rule expectation.
  *
- * @param {string} type Expected comment node type.
- * @returns {object} Behavior facts.
+ * @param type Expected comment node type.
+ *
+ * @returns Behavior facts.
  */
-function commentFacts(type) {
+function commentFacts(type: string): Facts {
     return { kind: 'Comment', type, syntax: COMMON };
 }
 
-export const EDGE_CASES = [
+/**
+ * Reviewed edge cases.
+ */
+export const EDGE_CASES: readonly EdgeCase[] = [
     {
         id: 'doc-network-001',
         input: '/affiliates/banner$image',
@@ -244,7 +256,7 @@ export const EDGE_CASES = [
         id: 'doc-network-030',
         input: '||example.com^$',
         spec: ['MODG-08'],
-        error: { code: 'AdblockSyntaxError', at: '$' },
+        error: { code: 'MissingDelimiter', at: '$' },
     },
     {
         id: 'doc-network-031',
@@ -317,6 +329,13 @@ export const EDGE_CASES = [
         facts: networkFacts('', ['unknown']),
         roundTrip: 'whitespace',
         roundTripOutput: '$unknown',
+    },
+    {
+        id: 'doc-network-041',
+        input: '@@',
+        spec: ['NET-06'],
+        error: { code: 'AdblockSyntaxError', at: '@@' },
+        known: 'AG-63806',
     },
     {
         id: 'doc-cosmetic-001',
@@ -715,6 +734,14 @@ export const EDGE_CASES = [
         loc: { 'args[1]': ["''", 1] },
     },
     {
+        id: 'doc-cosmetic-063',
+        input: 'example.org$$div::before',
+        spec: ['HTML-04'],
+        error: { code: 'AdblockSyntaxError', at: '::' },
+        known: 'AG-63806',
+        options: { bodies: { html: true } },
+    },
+    {
         id: 'doc-comment-001',
         input: '! aglint-disable some-rule',
         spec: ['CMT-05'],
@@ -843,6 +870,32 @@ export const EDGE_CASES = [
         input: 'abc',
         spec: ['NET-07'],
         facts: networkFacts('abc'),
+    },
+    {
+        id: 'doc-comment-023',
+        input: '!#include',
+        spec: ['PRE-01'],
+        error: { code: 'AdblockSyntaxError', at: 'include' },
+        known: 'AG-63806',
+    },
+    {
+        id: 'doc-comment-024',
+        input: '!#if',
+        spec: ['PRE-03'],
+        error: { code: 'AdblockSyntaxError', at: 'if' },
+        known: 'AG-63806',
+    },
+    {
+        id: 'doc-comment-025',
+        input: '!#if false',
+        spec: ['PRE-05'],
+        facts: commentFacts('PreProcessorCommentRule'),
+    },
+    {
+        id: 'doc-comment-026',
+        input: '!#if cap_html_filtering',
+        spec: ['PRE-05'],
+        facts: commentFacts('PreProcessorCommentRule'),
     },
     {
         id: 'doc-list-001',

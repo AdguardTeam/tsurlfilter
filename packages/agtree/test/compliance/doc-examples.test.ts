@@ -1,24 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import * as z from 'zod';
 
+import {
+    DocDialect,
+    ExampleCheck,
+    ExampleRole,
+    ParseVerdict,
+    ReviewState,
+    RoundTripMode,
+    ValidatorVerdict,
+} from '../../scripts/doc-example-types';
 import { Platform } from '../../src/compatibility-tables/platform';
 import { scriptletsCompatibilityTable } from '../../src/compatibility-tables/scriptlets';
-import { CosmeticRuleType, NetworkRuleType } from '../../src/nodes';
+import { type AnyRule, CosmeticRuleType, NetworkRuleType } from '../../src/nodes';
 import { modifierValidator } from '../../src/validator';
 import { DialectConfiguration } from '../cases/_schema';
 import fixtureJson from '../fixtures/doc-examples.json';
 import { generateRule, parseAst } from '../helpers/parse';
 
 const PLATFORM = {
-    adg: Platform.AdgAny,
-    ubo: Platform.UboAny,
-    abp: Platform.AbpAny,
+    [DocDialect.AdGuard]: Platform.AdgAny,
+    [DocDialect.Ubo]: Platform.UboAny,
+    [DocDialect.Abp]: Platform.AbpAny,
 } as const;
 
 const CONFIGURATION = {
-    adg: DialectConfiguration.AdGuard,
-    ubo: DialectConfiguration.Ubo,
-    abp: DialectConfiguration.Abp,
+    [DocDialect.AdGuard]: DialectConfiguration.AdGuard,
+    [DocDialect.Ubo]: DialectConfiguration.Ubo,
+    [DocDialect.Abp]: DialectConfiguration.Abp,
 } as const;
 
 const exampleSchema = z.object({
@@ -26,17 +35,17 @@ const exampleSchema = z.object({
     source: z.enum(['KB', 'UBO', 'PCF', 'RES', 'SCR', 'TSCR', 'RED', 'SCT', 'ABP', 'ABPS', 'ABPO']),
     anchor: z.string().min(1),
     text: z.string().min(1),
-    role: z.enum(['rule', 'template', 'non-rule', 'invalid-syntax', 'invalid-semantic', 'doc-error']),
+    role: z.nativeEnum(ExampleRole),
     expect: z.object({
-        parse: z.enum(['ok', 'error']),
+        parse: z.nativeEnum(ParseVerdict),
         type: z.string().min(1).optional(),
-        roundTrip: z.enum(['exact', 'whitespace', 'normalized', 'none']).optional(),
+        roundTrip: z.nativeEnum(RoundTripMode).optional(),
         roundTripOutput: z.string().optional(),
-        validator: z.enum(['ok', 'error']).optional(),
+        validator: z.nativeEnum(ValidatorVerdict).optional(),
     }).strict(),
-    review: z.literal('reviewed'),
+    review: z.nativeEnum(ReviewState),
     reason: z.string().min(1),
-    known: z.literal('AG-63802').optional(),
+    known: z.record(z.nativeEnum(ExampleCheck), z.literal('AG-63802')).optional(),
     manual: z.literal(true).optional(),
 }).strict();
 
@@ -45,26 +54,37 @@ const fixture = z.object({
     sources: z.record(z.string(), z.object({
         url: z.string().url(),
         revision: z.string().min(1),
-        dialect: z.enum(['adg', 'ubo', 'abp']),
+        dialect: z.nativeEnum(DocDialect),
         licence: z.string().min(1),
     }).strict()),
     examples: z.array(exampleSchema),
 }).strict().parse(fixtureJson);
 
 /**
- * Checks the source-product validator verdict for a parsed network rule.
+ * Example stored in the fixture.
+ */
+type FixtureExample = z.infer<typeof exampleSchema>;
+
+/**
+ * Checks the source-product validator verdict for a parsed rule.
  *
- * @param text Documentation example text.
+ * @param ast Parsed rule.
  * @param dialect Source dialect.
  * @param expected Expected validator verdict.
  */
-function expectValidator(text: string, dialect: 'adg' | 'ubo' | 'abp', expected: 'ok' | 'error'): void {
-    const ast = parseAst(text, {}, CONFIGURATION[dialect]);
+function expectValidator(ast: AnyRule, dialect: DocDialect, expected: ValidatorVerdict): void {
     let invalid: string[] = [];
+    const warnings: string[] = [];
     if (ast.type === NetworkRuleType.NetworkRule) {
-        invalid = (ast.modifiers?.children ?? []).filter((modifier) => (
-            !modifierValidator.validate([PLATFORM[dialect]], modifier, ast.exception).valid
-        )).map((modifier) => modifier.name.value);
+        for (const modifier of ast.modifiers?.children ?? []) {
+            const result = modifierValidator.validate([PLATFORM[dialect]], modifier, ast.exception);
+            if (!result.valid) {
+                invalid.push(modifier.name.value);
+            }
+            if (result.warn) {
+                warnings.push(result.warn);
+            }
+        }
     } else if (ast.type === CosmeticRuleType.ScriptletInjectionRule) {
         invalid = ast.body.children.map((call) => call.children[0]?.value ?? '').filter((name) => (
             name && scriptletsCompatibilityTable.query(name, PLATFORM[dialect]) === null
@@ -72,24 +92,58 @@ function expectValidator(text: string, dialect: 'adg' | 'ubo' | 'abp', expected:
     } else {
         throw new Error(`Validator expectation is not supported for ${ast.type}`);
     }
-    if (expected === 'ok') {
-        expect(invalid, text).toEqual([]);
-    } else {
-        expect(invalid.length, text).toBeGreaterThan(0);
+    if (expected === ValidatorVerdict.Error) {
+        expect(invalid).not.toEqual([]);
+        return;
     }
+    expect(invalid).toEqual([]);
+    if (expected === ValidatorVerdict.Warning) {
+        expect(warnings).not.toEqual([]);
+    } else {
+        expect(warnings).toEqual([]);
+    }
+}
+
+/**
+ * Builds one callback for every check that applies to an example.
+ *
+ * @param example Documentation example.
+ *
+ * @returns Callbacks by check.
+ */
+function checksFor(example: FixtureExample): Partial<Record<ExampleCheck, () => void>> {
+    const { text, expect: expected } = example;
+    const { dialect } = fixture.sources[example.source];
+    const parse = (): AnyRule => parseAst(text, {}, CONFIGURATION[dialect]);
+    if (expected.parse === ParseVerdict.Error) {
+        return { [ExampleCheck.Parse]: () => expect(parse).toThrow() };
+    }
+    const checks: Partial<Record<ExampleCheck, () => void>> = {
+        [ExampleCheck.Parse]: () => expect(parse).not.toThrow(),
+        [ExampleCheck.Type]: () => expect(parse().type).toBe(expected.type),
+    };
+    if (expected.roundTrip && expected.roundTrip !== RoundTripMode.None) {
+        const output = expected.roundTrip === RoundTripMode.Exact ? text : expected.roundTripOutput;
+        checks[ExampleCheck.RoundTrip] = () => expect(generateRule(parse())).toBe(output);
+    }
+    const { validator } = expected;
+    if (validator) {
+        checks[ExampleCheck.Validator] = () => expectValidator(parse(), dialect, validator);
+    }
+    return checks;
 }
 
 describe('documentation examples', () => {
     it('has unique, fully reviewed rows and counts every role', () => {
         expect(new Set(fixture.examples.map((example) => example.id)).size).toBe(fixture.examples.length);
-        expect(fixture.examples.every((example) => example.review === 'reviewed')).toBe(true);
+        expect(
+            fixture.examples.filter((example) => example.review !== ReviewState.Reviewed).map((example) => example.id),
+            'Review these examples and add them to scripts/doc-example-reviewed-roles.json',
+        ).toEqual([]);
         expect(Object.keys(fixture.sources).sort()).toEqual([
             'ABP', 'ABPO', 'ABPS', 'KB', 'PCF', 'RED', 'RES', 'SCR', 'SCT', 'TSCR', 'UBO',
         ]);
-        const roles = new Set(fixture.examples.map((example) => example.role));
-        expect(roles).toEqual(new Set([
-            'rule', 'template', 'non-rule', 'invalid-syntax', 'invalid-semantic', 'doc-error',
-        ]));
+        expect(new Set(fixture.examples.map((example) => example.role))).toEqual(new Set(Object.values(ExampleRole)));
     });
 
     it.each([
@@ -99,8 +153,8 @@ describe('documentation examples', () => {
     ])('treats %s as a complete CSS injection rule', (id) => {
         const example = fixture.examples.find((candidate) => candidate.id === id);
         expect(example).toMatchObject({
-            role: 'rule',
-            expect: { parse: 'ok', type: 'CssInjectionRule' },
+            role: ExampleRole.Rule,
+            expect: { parse: ParseVerdict.Ok, type: 'CssInjectionRule' },
         });
     });
 
@@ -110,7 +164,7 @@ describe('documentation examples', () => {
             && /^(?:extended-css-|remove-pseudos|html-filtering)/.test(example.anchor)
         ));
         expect(selectorBodies.filter((example) => (
-            example.role === 'rule' && example.expect.type === 'NetworkRule'
+            example.role === ExampleRole.Rule && example.expect.type === 'NetworkRule'
         ))).toEqual([]);
     });
 
@@ -147,40 +201,39 @@ describe('documentation examples', () => {
         expect(examples).toHaveLength(2);
         for (const example of examples) {
             expect(example.expect.validator).toBeUndefined();
-            expect(example.expect.roundTrip).toBe('exact');
-            expect(example.known).toBe('AG-63802');
+            expect(example.expect.roundTrip).toBe(RoundTripMode.Exact);
+            expect(example.known).toEqual({ [ExampleCheck.RoundTrip]: 'AG-63802' });
+        }
+    });
+
+    it('expects a validator error for every semantically invalid rule', () => {
+        const invalid = fixture.examples.filter((example) => example.role === ExampleRole.InvalidSemantic);
+        expect(invalid.filter((example) => example.expect.validator !== ValidatorVerdict.Error)).toEqual([]);
+    });
+
+    it('marks only checks that exist', () => {
+        for (const example of fixture.examples) {
+            const checks = Object.keys(checksFor(example));
+            expect(checks, example.id).toEqual(expect.arrayContaining(Object.keys(example.known ?? {})));
         }
     });
 
     for (const example of fixture.examples) {
-        if (!['rule', 'invalid-syntax', 'invalid-semantic'].includes(example.role)) {
+        if (example.role === ExampleRole.Template || example.role === ExampleRole.NonRule) {
             continue;
         }
         const title = `[${example.id}] ${example.source}#${example.anchor} ${JSON.stringify(example.text)}`;
-        const callback = (): void => {
-            const source = fixture.sources[example.source];
-            if (example.role === 'invalid-syntax') {
-                expect(() => parseAst(example.text, {}, CONFIGURATION[source.dialect]), example.text).toThrow();
-                return;
+        const checks = checksFor(example);
+        const known = (Object.keys(checks) as ExampleCheck[]).filter((check) => example.known?.[check]);
+        it(title, () => {
+            for (const [check, run] of Object.entries(checks)) {
+                if (!known.includes(check as ExampleCheck)) {
+                    run();
+                }
             }
-            const ast = parseAst(example.text, {}, CONFIGURATION[source.dialect]);
-            expect(ast.type, example.text).toBe(example.expect.type);
-            if (example.expect.roundTrip === 'exact') {
-                expect(generateRule(ast), example.text).toBe(example.text);
-            } else if (example.expect.roundTrip === 'whitespace' || example.expect.roundTrip === 'normalized') {
-                expect(generateRule(ast), example.text).toBe(example.expect.roundTripOutput);
-            }
-            if (example.expect.validator) {
-                expectValidator(example.text, source.dialect, example.expect.validator);
-            }
-            if (example.role === 'invalid-semantic') {
-                expect(example.expect.validator, example.text).toBe('error');
-            }
-        };
-        if (example.known) {
-            it.fails(`${title} — remove \`known\` if this passes`, callback);
-        } else {
-            it(title, callback);
+        });
+        for (const check of known) {
+            it.fails(`${title} ${check} — remove \`known\` if this passes`, checks[check]!);
         }
     }
 });

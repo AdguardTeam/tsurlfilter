@@ -23,7 +23,8 @@ import {
 } from 'vitest';
 
 const PACKAGE = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const COMMAND = join(PACKAGE, 'scripts/extract-doc-examples.mjs');
+const COMMAND = join(PACKAGE, 'scripts/extract-doc-examples.ts');
+const TSX = join(PACKAGE, 'node_modules/.bin/tsx');
 const REVISION = 'KnowledgeBase@832f402813c0390fee2cfe31fe04c48893061897';
 const temporaryDirectories: string[] = [];
 
@@ -96,7 +97,7 @@ function withOutputs(args: string[], output: string, sourcesOutput: string): str
  * @returns Extraction process result.
  */
 function runExtraction(directory: string, args: string[]): ReturnType<typeof spawnSync> {
-    return spawnSync(process.execPath, [COMMAND, ...args], {
+    return spawnSync(TSX, [COMMAND, ...args], {
         cwd: directory,
         encoding: 'utf8',
     });
@@ -123,6 +124,7 @@ describe('documentation extraction command', () => {
         args.splice(args.indexOf('--output'), 2);
         args.splice(args.indexOf('--sources-output'), 2);
         await cp(join(PACKAGE, 'scripts'), join(directory, 'scripts'), { recursive: true });
+        await writeFile(join(directory, 'package.json'), JSON.stringify({ type: 'module' }));
         const defaultFixture = join(directory, 'test/fixtures/doc-examples.json');
         const defaultSources = join(directory, 'test/compliance/sources.json');
         await Promise.all([
@@ -137,9 +139,9 @@ describe('documentation extraction command', () => {
             readFile(defaultFixture),
             readFile(defaultSources),
         ]);
-        const isolatedCommand = join(directory, 'scripts/extract-doc-examples.mjs');
+        const isolatedCommand = join(directory, 'scripts/extract-doc-examples.ts');
         const runIsolated = (commandArgs: string[]): ReturnType<typeof spawnSync> => spawnSync(
-            process.execPath,
+            TSX,
             [isolatedCommand, ...commandArgs],
             { cwd: directory, encoding: 'utf8' },
         );

@@ -1,6 +1,6 @@
 import * as z from 'zod';
 
-import { RuleCategory } from '../../src/nodes';
+import { CosmeticRuleType, NetworkRuleType, RuleCategory } from '../../src/nodes';
 import { AdblockSyntax } from '../../src/utils/adblockers';
 
 const JIRA_KEY_PATTERN = /^[A-Z][A-Z0-9]*-\d+$/;
@@ -78,6 +78,14 @@ export enum ValidationVerdict {
 export enum ConversionTarget {
     AdGuard = 'adg',
 }
+
+/**
+ * Rule types for which a rule-level semantic check exists.
+ */
+const VALIDATED_RULE_TYPES: ReadonlySet<string> = new Set([
+    NetworkRuleType.NetworkRule,
+    CosmeticRuleType.ScriptletInjectionRule,
+]);
 
 const factSchema = z.object({
     kind: z.nativeEnum(RuleCategory),
@@ -224,6 +232,16 @@ const caseSchema = z.object({
             code: z.ZodIssueCode.custom,
             message: 'roundTripOutput is allowed only for whitespace round trips',
             path: ['roundTripOutput'],
+        });
+    }
+    if (
+        value.validation?.some((expectation) => expectation.kind === ValidationKind.Rule)
+        && !VALIDATED_RULE_TYPES.has(value.facts?.type ?? '')
+    ) {
+        context.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Rule-level validation is available only for network and scriptlet rules',
+            path: ['validation'],
         });
     }
     for (const [dialect, expectation] of Object.entries(value.dialects ?? {})) {

@@ -1,50 +1,67 @@
 /**
- * Reviewed conversion cases from AG-63802.
+ * @file Reviewed conversion cases from AG-63802.
  */
+
+import { type ConversionExpectation, ConversionTarget, type Facts } from '../test/cases/_schema';
+
+import type { CaseOverride, EdgeCase } from './syntax-matrix-types';
 
 /**
  * Creates a conversion case.
  *
- * @param {string} id Case ID.
- * @param {string} input Source rule.
- * @param {string[]} spec Matrix row IDs.
- * @param {object} facts Behavior facts.
- * @param {object} expectation Conversion output or error.
- * @returns {object} Case definition.
+ * @param id Case ID.
+ * @param input Source rule.
+ * @param spec Matrix row IDs.
+ * @param facts Behavior facts.
+ * @param expectation Conversion output or error.
+ *
+ * @returns Case definition.
  */
-function convert(id, input, spec, facts, expectation) {
+function convert(
+    id: string,
+    input: string,
+    spec: string[],
+    facts: Facts,
+    expectation: Omit<ConversionExpectation, 'target' | 'known'> & { pin?: boolean },
+): EdgeCase {
     const { pin = false, ...behavior } = expectation;
     return {
         id,
         input,
         spec,
         facts,
-        conversion: { target: 'adg', ...(pin ? {} : { known: 'AG-63802' }), ...behavior },
+        conversion: { target: ConversionTarget.AdGuard, ...(pin ? {} : { known: 'AG-63802' }), ...behavior },
     };
 }
 
 /**
  * Creates network facts for a conversion case.
  *
- * @returns {object} Behavior facts.
+ * @returns Behavior facts.
  */
-function networkFacts() {
+function networkFacts(): Facts {
     return { kind: 'Network', type: 'NetworkRule', syntax: 'Common' };
 }
 
 /**
  * Creates cosmetic facts for a conversion case.
  *
- * @param {string} type Rule node type.
- * @param {string} syntax Syntax flag.
- * @param {string[]} domains Domain texts.
- * @returns {object} Behavior facts.
+ * @param type Rule node type.
+ * @param syntax Syntax flag.
+ * @param domains Domain texts.
+ *
+ * @returns Behavior facts.
  */
-function cosmeticFacts(type, syntax, domains = ['example.com']) {
-    return { kind: 'Cosmetic', type, syntax, domains };
+function cosmeticFacts(type: string, syntax: Facts['syntax'], domains = ['example.com']): Facts {
+    return {
+        kind: 'Cosmetic', type, syntax, domains,
+    };
 }
 
-export const CONVERSION_CASE_OVERRIDES = {
+/**
+ * Additional expectations for the edge cases of this and other files.
+ */
+export const CONVERSION_CASE_OVERRIDES: Readonly<Record<string, CaseOverride>> = {
     'doc-conversion-001': { roundTripKnown: 'AG-63802' },
     'doc-conversion-003': { roundTripKnown: 'AG-63802' },
     'doc-conversion-028': {
@@ -53,7 +70,7 @@ export const CONVERSION_CASE_OVERRIDES = {
     },
     'doc-cosmetic-010': {
         conversion: {
-            target: 'adg',
+            target: ConversionTarget.AdGuard,
             output: ["[$path=/page]example.com#%#//scriptlet('ubo-aopr', 'a')"],
             isConverted: true,
             known: 'AG-63802',
@@ -61,7 +78,10 @@ export const CONVERSION_CASE_OVERRIDES = {
     },
 };
 
-export const CONVERSION_CASES = [
+/**
+ * Edge cases with conversion expectations.
+ */
+export const CONVERSION_CASES: readonly EdgeCase[] = [
     convert(
         'doc-conversion-001',
         'example.com##.ad:matches-media((min-width: 800px))',
@@ -76,7 +96,8 @@ export const CONVERSION_CASES = [
         'doc-conversion-002',
         'example.com##.ad:remove-attr(onclick)',
         ['UACT-03'],
-        cosmeticFacts('ElementHidingRule', 'UblockOrigin'),
+        // Both AdGuard and uBO document this pseudo-class.
+        cosmeticFacts('ElementHidingRule', 'Common'),
         { error: true },
     ),
     convert(

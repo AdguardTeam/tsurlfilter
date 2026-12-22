@@ -77,10 +77,14 @@ function checkValidation(testCase: Case, expectation: ValidationExpectation): vo
         invalid.push(...ast.body.children.map((call) => call.children[0]?.value ?? '').filter((name) => (
             name && scriptletsCompatibilityTable.query(name, platform) === null
         )));
+    } else {
+        throw new Error(`No rule-level semantic check exists for ${ast.type}`);
     }
     expect(invalid).toEqual(supported ? [] : expect.arrayContaining([expect.any(String)]));
     if (expectation.verdict === ValidationVerdict.Warning) {
         expect(warnings).toEqual(expect.arrayContaining([expect.any(String)]));
+    } else if (expectation.verdict === ValidationVerdict.Ok) {
+        expect(warnings).toEqual([]);
     }
     if (expectation.message) {
         expect(diagnostics.join('\n')).toContain(expectation.message);

@@ -1,8 +1,8 @@
 # AGTree test architecture
 
-Stage A defines behavior cases, compliance runners, and test projects. It does
-not migrate the existing tests. Stage B adds the documentation matrix and
-edge cases. Stage C adds the safety-net checks. Stage D migrates the old tests.
+The behavior cases, the compliance runners, and the documentation matrix
+describe the expected syntax. The older tests stay next to them until they are
+migrated. Rows marked as planned below have no tests yet.
 
 Run every command from `packages/agtree/`. Ordinary commands are deterministic
 and work offline.
@@ -20,23 +20,23 @@ and work offline.
 | `validator/` | Validation tests. |
 | `compatibility-tables/` | Compatibility-data tests. |
 | `e2e/` | End-to-end parser scenarios. |
-| `package/` | Stage C package checks. |
-| `state/` | Stage C instance-state checks. |
-| `invariants/` | Stage C invariants. |
-| `fuzz/` | Stage C fixed-seed fuzz and regressions. |
-| `complexity/` | Stage C5 instrumented complexity checks. |
-| `perf/` | Stage C5 work and allocation checks. |
+| `package/` | Package checks (planned). |
+| `state/` | Instance-state checks (planned). |
+| `invariants/` | Invariants (planned). |
+| `fuzz/` | Fixed-seed fuzz and regressions (planned). |
+| `complexity/` | Instrumented complexity checks (planned). |
+| `perf/` | Work and allocation checks (planned). |
 
 `cases/network/`, `cases/cosmetic/`, `cases/comment/`, and `cases/errors/`
 contain seed cases. `cases/upstream/matrix.cases.ts` contains generated
 name-level cases. `cases/upstream/docs.cases.ts` contains generated edge cases.
-Run `node scripts/build-syntax-matrix.mjs` to update both files. The
+Run `pnpm tsx scripts/build-syntax-matrix.ts` to update both files. The
 `corelibs-derived.cases.ts` group must never contain CoreLibs material. Each
 future case in that file needs a confidentiality review.
 
 `unit/structural/` is the only permitted home for internal buffer assertions.
-The global placement lint belongs to Stage D. Stage A does not enable it.
-Existing coupled tests remain in place until Stage D.
+The global placement lint is not enabled yet. Existing coupled tests remain in
+place until they are migrated.
 
 ## Case format
 
@@ -46,7 +46,7 @@ Use `defineCases` and `satisfies Case`. `defineCaseCatalog` checks all groups.
 const cases = [{
     id: 'cos-scriptlet-ubo-001',
     input: 'example.com##+js(set-constant, a, 1)',
-    spec: ['ubo:scriptlet-injection'],
+    spec: ['SCRG-06'],
     facts: {
         kind: 'Cosmetic',
         type: 'ScriptletInjectionRule',
@@ -89,22 +89,24 @@ Fields have these rules:
 - `known` contains the Jira key of the fixing issue. It marks every layer.
   `factsKnown` marks AST, cursor, list, and dialect layers. `roundTripKnown`
   marks only generation. A passing known test fails and prints
-  `remove \`known\`` in its title.
+  ``remove `known` `` in its title.
 - `options` uses the planned test vocabulary. Helpers map it to current APIs.
 - `refs` contains related Jira keys. `origin` records regression provenance.
 - `validation` contains rule, modifier, scriptlet, or redirect expectations.
-  Rule expectations support `ok`, `warning`, and `error` verdicts. An optional
-  `message` checks a diagnostic substring.
+  Rule expectations support `ok`, `warning`, and `error` verdicts. `ok` also
+  means that there are no warnings. An optional `message` checks a diagnostic
+  substring. Rule expectations are rejected for rule types without a semantic
+  check. Only network and scriptlet rules have one.
 - `conversion` contains an AdGuard output array or an expected error. The
   optional `isConverted` field checks the conversion flag. Every returned rule
   is parsed again as AdGuard syntax.
 
 A new fact key needs at least two cases. Otherwise, register its golden test
 with `goldenFactKeys`. `defineCaseCatalog` checks every `spec` reference
-against the Stage B matrix ids.
+against the matrix ids.
 
 Current production errors have no codes. Target-coded seeds therefore remain
-known failures tied to `AG-63806`. Stage A adds no production error taxonomy.
+known failures tied to `AG-63806`.
 
 Current `SyntaxFlags` values map to `Common`, `AdGuard`, `UblockOrigin`, and
 `AdblockPlus` only in `cases/_facts.ts` and test helpers. Production vocabulary
@@ -152,7 +154,7 @@ runners go through those two modules.
 
 ## Matchers and diagnostics
 
-Use these Stage A matchers:
+Use these matchers:
 
 - `toHaveFacts(expected)` compares a fact subset.
 - `toThrowSyntaxError(input, { code, at })` checks a code and exact range.
@@ -190,12 +192,10 @@ behavior change. Use the changelog guard for existing case expectations.
 - `test/resources/selector-complexity.test.ts`
 - `test/filter-list/pipeline.test.ts`
 
-The serial project never runs under coverage. Stage C will add retention and
-allocation checks there.
+The serial project never runs under coverage.
 
-`complexity` is the only project reserved for the Stage C5 step counter. No
-step counter exists in Stage A. Empty later categories use `passWithNoTests`
-at the root until their owners add tests.
+`complexity` is reserved for a step counter, which does not exist yet. Empty
+categories use `passWithNoTests` at the root until they get tests.
 
 ## Commands
 
@@ -227,8 +227,7 @@ Coverage includes `src/**/*.ts`. It excludes declarations and `src/testing/**`.
 Reporters are `text-summary`, `json-summary`, `json`, and `html`.
 `reportOnFailure` is enabled. No thresholds are set.
 
-Stage C will add corpus, fuzz, and package commands. The documentation checks
-add no CI workflow or Docker stage.
+The documentation checks add no CI workflow or Docker stage.
 
 ## Changelog guard
 
@@ -252,8 +251,7 @@ and it does not run in the Docker test stage.
 
 Added cases are exempt. Removed cases and changed existing expectations need
 a `packages/agtree/CHANGELOG.md` diff. Metadata-only changes to `known`,
-`refs`, and `origin` are exempt. This internal Stage A work needs no changelog
-entry.
+`refs`, and `origin` are exempt.
 
 ## Placement rules
 
@@ -273,11 +271,11 @@ Do not add tests only to increase coverage. Do not duplicate one input across
 unrelated layers. Shared compliance cases are the intended exception.
 
 Keep issue keys in `known` or `refs`. A direct `it.fails` contract may use the
-`[<key>]` form. Stage D owns migration of old issue keys and coupled tests.
+`[<key>]` form.
 
 ## Test-only access
 
-`src/testing/index.ts` contains the Stage A scaffold. It provides `poison` and
+`src/testing/index.ts` provides `poison` and
 independent minimal capacity overrides. Later owning tasks add module-specific
 `TestAccess` objects. Do not split singleton modules before those tasks.
 
@@ -297,18 +295,45 @@ compile loop, and fresh one-shot parsing from a scanner callback.
 `compliance/sources.json` stores pinned revisions, text hashes, and headings.
 `compliance/syntax-matrix.json` links each documented construct to real case
 ids. Its `supported-defective` rows have known cases and individual release
-notes. The matrix has no `supported-missing-test` rows.
+notes. A `supported-missing-test` row has no case for the documented behavior,
+and its `missingCoverage` field names what is missing.
 
 The following commands fetch the pinned sources and regenerate their outputs:
 
 ```bash
-node scripts/extract-doc-examples.mjs
-node scripts/build-syntax-matrix.mjs
+pnpm tsx scripts/extract-doc-examples.ts
+pnpm tsx scripts/build-syntax-matrix.ts
 ```
 
 Do not edit generated files directly. Run extraction twice and compare the
 outputs before committing. The builder also regenerates `upstream/docs` and
-`upstream/matrix` cases from the reviewed manifests in `scripts/`.
+`upstream/matrix` cases from the reviewed manifests in `scripts/`. It fails when
+two cases with the same input expect different things.
+
+### Example review
+
+`scripts/doc-example-reviewed-roles.json` lists the reviewed examples by source
+and id, with their role. An example that is new, or whose role changed, is
+`unreviewed`, and `compliance/doc-examples.test.ts` fails until it is added to
+the list. The extraction command prints the ids to review. The initial list
+accepts the examples of the first import together. It is not a record of a
+separate review of each one.
+
+`scripts/doc-example-known-defects.ts` names the checks that fail for an example:
+`parse`, `type`, `roundTrip`, or `validator`. Only these checks are known
+failures. Every other check of the example must pass.
+
+### Pinned sources
+
+Documents from Git are pinned to a commit. The two Adblock Plus pages `ABP` and
+`ABPS` are pinned to a Wayback Machine copy with the same normalized text. The
+archive often refuses requests from scripts. The command then reads the live
+page, and the stored hash still has to match. If the live page has changed, save
+the archived page as `<id>.html` and pass its directory with `--source-dir`.
+
+No archived copy matches the pinned text of `ABPO`, so its pin is the live page
+and the stored hash. If that page changes, the pinned commands fail for `ABPO`
+until its text is reviewed and the hash is updated.
 
 Pinned commands load `compliance/sources.json` before reading source content.
 They reject revision mismatches and normalized text hash mismatches. HTML is
@@ -341,7 +366,8 @@ pnpm docs:drift -- --source KB
 pnpm docs:drift -- --pinned --source-dir <directory>
 ```
 
-A source directory contains one `<id>.md` file per selected source. Local files
+A source directory contains one `<id>.md` file per selected source, or a saved
+`<id>.html` page for `ABP`, `ABPS`, and `ABPO`. Local files
 make the command offline. Ordinary tests never fetch documents.
 
 ## Triage
@@ -354,6 +380,4 @@ make the command offline. Ordinary tests never fetch documents.
 6. Run `pnpm check:changelog-diff` before submitting a case change.
 7. Run `pnpm lint` and `pnpm test` before submitting the PR.
 
-Do not weaken an expectation to make a test pass. Stage B owns exhaustive
-syntax cases. Stage C owns corpus, fuzz, state, complexity, and package checks.
-Stage D owns migration and global internal-buffer lint enforcement.
+Do not weaken an expectation to make a test pass.

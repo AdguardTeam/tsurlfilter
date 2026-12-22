@@ -9,7 +9,7 @@ import {
 } from '../_schema';
 
 /**
- * Generated documentation-matrix cases. Run scripts/build-syntax-matrix.mjs to update.
+ * Generated documentation-matrix cases. Run scripts/build-syntax-matrix.ts to update.
  */
 const cases: Case[] = [
     {
@@ -3118,14 +3118,6 @@ const cases: Case[] = [
             syntax: 'Common',
             domains: ['d142.example.com'],
         },
-        validation: [
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgAny,
-                verdict: ValidationVerdict.Error,
-                known: 'AG-63802',
-            },
-        ],
         refs: ['AG-63802'],
     },
     {
@@ -14482,26 +14474,6 @@ const cases: Case[] = [
         },
         known: 'AG-63802',
         refs: ['AG-63802'],
-        validation: [
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgAny,
-                verdict: ValidationVerdict.Error,
-                known: 'AG-63802',
-            },
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.UboAny,
-                verdict: ValidationVerdict.Error,
-                known: 'AG-63802',
-            },
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AbpAny,
-                verdict: ValidationVerdict.Error,
-                known: 'AG-63802',
-            },
-        ],
     },
     {
         id: 'doc-matrix-531',
@@ -14511,6 +14483,8 @@ const cases: Case[] = [
             kind: 'Network',
             type: 'NetworkRule',
             syntax: 'Common',
+            pattern: '||example.org^',
+            modifiers: ['replace=/price/$$5/'],
         },
         factsKnown: 'AG-63802',
         refs: ['AG-63802'],
@@ -14650,14 +14624,10 @@ const cases: Case[] = [
             kind: 'Network',
             type: 'NetworkRule',
             syntax: 'Common',
+            pattern: '||example.com^',
+            modifiers: ['SCRIPT'],
         },
         validation: [
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgOsWindows,
-                verdict: ValidationVerdict.Ok,
-                known: 'AG-63802',
-            },
             {
                 kind: ValidationKind.Rule,
                 platform: ValidationPlatform.AdgExtChrome,
@@ -14808,7 +14778,7 @@ const cases: Case[] = [
         spec: ['COS-07'],
         error: {
             code: 'AdblockSyntaxError',
-            at: '~',
+            at: '~~',
         },
         known: 'AG-63802',
         refs: ['AG-63802'],
@@ -14894,24 +14864,26 @@ const cases: Case[] = [
             kind: 'Cosmetic',
             type: 'ElementHidingRule',
             syntax: 'Common',
+            domains: [],
         },
         factsKnown: 'AG-63802',
         refs: ['AG-63802'],
     },
     {
         id: 'doc-matrix-557',
-        input: 'example.org##.advert',
+        input: 'example.org##.a[',
         spec: ['COS-14'],
-        facts: {
-            kind: 'Cosmetic',
-            type: 'ElementHidingRule',
-            syntax: 'Common',
+        error: {
+            code: 'AdblockSyntaxError',
+            at: '[',
         },
+        known: 'AG-63802',
         options: {
             bodies: {
                 selectors: true,
             },
         },
+        refs: ['AG-63802'],
     },
     {
         id: 'doc-matrix-558',
@@ -15019,6 +14991,7 @@ const cases: Case[] = [
             kind: 'Cosmetic',
             type: 'ElementHidingRule',
             syntax: 'Common',
+            domains: ['example.com'],
         },
         conversion: {
             target: ConversionTarget.AdGuard,
@@ -15143,19 +15116,6 @@ const cases: Case[] = [
             type: 'HtmlFilteringRule',
             syntax: 'AdGuard',
         },
-        validation: [
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgOsWindows,
-                verdict: ValidationVerdict.Error,
-                known: 'AG-63802',
-            },
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgExtChrome,
-                verdict: ValidationVerdict.Ok,
-            },
-        ],
         refs: ['AG-63802'],
     },
     {
@@ -15549,6 +15509,7 @@ const cases: Case[] = [
             type: 'ScriptletInjectionRule',
             syntax: 'AdblockPlus',
             args: ['log', 'abc'],
+            domains: ['example.com'],
         },
         factsKnown: 'AG-63802',
         roundTripKnown: 'AG-63802',
@@ -15616,7 +15577,7 @@ const cases: Case[] = [
         spec: ['SCRG-17'],
         error: {
             code: 'AdblockSyntaxError',
-            at: '#',
+            at: 'body',
         },
         known: 'AG-63802',
         refs: ['AG-63802'],
@@ -15888,12 +15849,6 @@ const cases: Case[] = [
             syntax: 'Common',
         },
         validation: [
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AbpAny,
-                verdict: ValidationVerdict.Ok,
-                known: 'AG-63802',
-            },
             {
                 kind: ValidationKind.Rule,
                 platform: ValidationPlatform.AbpAny,
