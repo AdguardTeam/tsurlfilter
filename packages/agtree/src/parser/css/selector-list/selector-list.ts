@@ -5,7 +5,9 @@
  *
  * `SelectorListParser.parse()` consumes adblock tokens directly (no
  * `CssTokenStream`, no `@adguard/css-tokenizer`) and writes structural offset
- * records to a region of `ctx.data` with zero heap allocations.
+ * records to a region of `ctx.data` without heap allocations. The only
+ * exception is a regular expression in a raw Extended CSS argument, see
+ * `findExtendedCssCloseParenOffset()`.
  *
  * Architecture:
  *   - One complex-selector record per comma-separated entry.
@@ -84,8 +86,8 @@ export function isSelectorListCapacityError(error: unknown): boolean {
  * CSS selector list parser.
  *
  * Performs a single-pass structural analysis of a CSS selector list encoded
- * as adblock tokens. Writes all output to `ctx.data` with zero heap
- * allocations.
+ * as adblock tokens. Writes all output to `ctx.data`. It allocates only for a
+ * regular expression in a raw Extended CSS argument.
  */
 export class SelectorListParser implements StructuralParser {
     /**

@@ -15,7 +15,7 @@ and work offline.
 | `compliance/` | Seven runners over the shared cases. |
 | `golden/` | Literal full-AST and fact fixtures. |
 | `unit/` | Unit tests and architecture self-tests. |
-| `api/` | Planned public API, type, misuse, and error tests. |
+| `api/` | Public export, type, misuse, and error tests. |
 | `converter/` | Conversion tests. |
 | `validator/` | Validation tests. |
 | `compatibility-tables/` | Compatibility-data tests. |
@@ -447,7 +447,7 @@ difference is intentional. Treat BOM and leading-whitespace differences as
 regressions.
 
 The grammar command covers seven families: network, cosmetic, comment, host,
-large-body, lenient-regex, and cross-family. Ordinary mode runs 5,000 cases per
+large-body, lenient, and cross-family. Ordinary mode runs 5,000 cases per
 family. It checks 12 network patterns, 75 modifier forms, 23 cosmetic forms,
 and 11 comment forms. The large-body family exceeds 1,024 tokens. The lenient
 family uses `fast-check` only for regex values and regex shrinking.
