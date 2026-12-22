@@ -208,11 +208,11 @@ export class RegExpUtils {
      * expression.
      *
      * This predicate covers the normal CoreLibs form parsed by
-     * {@link RegExpUtils.parseCoreLibsRegexArgument} and arguments with only
-     * ASCII lowercase letters after the leading slash, e.g. `/ads`. CoreLibs
-     * does not match such an argument as literal text, but it has no usable
-     * pattern, so {@link RegExpUtils.parseCoreLibsRegexArgument} returns
-     * `null` for it.
+     * {@link RegExpUtils.parseCoreLibsRegexArgument} and arguments with two or
+     * more ASCII lowercase letters and nothing else after the leading slash,
+     * e.g. `/ads`. CoreLibs does not match such an argument as literal text,
+     * but it has no usable pattern, so
+     * {@link RegExpUtils.parseCoreLibsRegexArgument} returns `null` for it.
      *
      * Use this predicate when the caller only needs to know whether CoreLibs
      * matches the argument as literal text. Use
@@ -240,7 +240,7 @@ export class RegExpUtils {
             return false;
         }
 
-        // `/` followed only by lowercase letters, see the method docs.
+        // `/` followed by two or more lowercase letters only, see the method docs.
         return RegExpUtils.getCoreLibsRegexEnd(argument) === 1;
     }
 

@@ -536,8 +536,7 @@ export class SimpleRegex {
      * because the HTML filtering engine evaluates it with JavaScript. A
      * pattern that JavaScript rejects stays a string, e.g. the PCRE2-only
      * `/a++/` (AG-61623), as do arguments that CoreLibs itself rejects, e.g.
-     * `/a\/` and `/a[b/` (AG-61628). This is the pre-existing engine
-     * behavior; only the split is shared with CoreLibs.
+     * `/a\/` and `/a[b/` (AG-61628).
      *
      * Only the flags `i`, `s`, `u`, and `v` are kept. The `g` and `y` flags
      * make `RegExp.test()` stateful because they advance `lastIndex`, so they
@@ -553,8 +552,8 @@ export class SimpleRegex {
     public static fromLiteral(literal: string): string | RegExp {
         const parts = RegExpUtils.parseCoreLibsRegexArgument(literal);
 
-        // No representable pattern: plain text, an empty pattern, `/` followed
-        // only by lowercase letters, or an argument CoreLibs matches literally.
+        // No usable pattern: CoreLibs matches the argument literally, or only
+        // lowercase letters follow the leading `/`.
         if (parts === null) {
             return literal;
         }
