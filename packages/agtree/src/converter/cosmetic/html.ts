@@ -1673,9 +1673,8 @@ export class HtmlRuleConverter extends RuleConverterBase {
             // delimiter and ignores escapes and character classes, so values
             // such as `/a++/`, `/a\/`, and `///` are escaped too. The check
             // also covers `/` followed only by lowercase letters, e.g.
-            // `/ads`: CoreLibs strips those letters as flags, reads the
-            // leading slash as the delimiter, and takes the regexp branch. A
-            // value that CoreLibs matches as literal text stays raw.
+            // `/ads`, which CoreLibs does not match as literal text. A value
+            // that CoreLibs matches as literal text stays raw.
             const argument = RegExpUtils.isCoreLibsRegexArgument(literal)
                 ? `${SLASH}${RegExpUtils.escapeRegexSpecials(literal)}${SLASH}`
                 : literal;
