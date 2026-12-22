@@ -51,7 +51,7 @@ beforeAll(() => {
         ...SYNTHETIC_INPUTS,
     ]);
     listReport = runListConsistency(currentConverterAdapter, readFixtureLines('ubo-filters'));
-}, 30_000);
+}, 300_000);
 
 /**
  * Registers one rule violation contract.

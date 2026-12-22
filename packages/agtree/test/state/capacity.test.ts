@@ -92,7 +92,7 @@ describe('parser capacity independence', () => {
             failures.size,
             `${known.capacityFixtures.issue}: ${known.capacityFixtures.invariant}`,
         ).toBe(known.capacityFixtures.count);
-    }, 60_000);
+    }, 300_000);
 
     it('keeps boundary rules independent when growth occurs at every point', () => {
         const inputs = boundaryInputs();

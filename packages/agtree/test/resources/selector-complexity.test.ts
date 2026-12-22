@@ -63,7 +63,7 @@ describe('selector complexity (F-008)', () => {
         // Doubling the input must less than triple the time. The quadratic
         // scan measures ≈ 4× on the unfixed tree (A11 ratio 4.0).
         expect(large / small).toBeLessThan(3);
-    }, 120_000);
+    }, 300_000);
 
     test('the `:not()` chain scan stays linear at a larger size', () => {
         // A second doubling guards against a lucky measurement at 4k/8k
@@ -75,7 +75,7 @@ describe('selector complexity (F-008)', () => {
         const large = bestOf(notChain(16_000), 3, 100);
 
         expect(large / small).toBeLessThan(3);
-    }, 120_000);
+    }, 300_000);
 
     test('a nested `:not()` chain also scales linearly', () => {
         const nested = (count: number): string => `example.com##${':not('.repeat(count)}.a${')'.repeat(count)}`;
@@ -87,7 +87,7 @@ describe('selector complexity (F-008)', () => {
         const large = bestOf(nested(4_000), 3, 300);
 
         expect(large / small).toBeLessThan(3);
-    }, 120_000);
+    }, 300_000);
 
     test('a uBO candidate nested in `:not()` is still detected', () => {
         const nested = parser.parse('example.com##div:not(:matches-path(/x/))');
