@@ -263,9 +263,20 @@ or behavioral changes, verify downstream packages still build and pass tests.
 
 ### Differential commands
 
-Build `dist/` before the previous-AGTree and CoreLibs commands. The commands
-exit with `0` (passed), `1` (failed), `2` (infra-unavailable), or `3`
-(skipped). Each command prints one JSON summary line.
+Build `dist/` before the previous-AGTree, uBO, and CoreLibs commands. Without
+it they return `infra-unavailable`. The commands exit with `0` (passed), `1`
+(failed), `2` (infra-unavailable), or `3` (skipped). Each command prints one
+JSON summary line.
+
+`pnpm test` and CI check the commands themselves on small inputs, with a stub
+build and a temporary report directory. They do not run the complete
+comparisons.
+
+Reports go to the ignored `.differential/<slot>/` directory. The slot is
+`agtree-v5`, `agtree-v4`, `ubo`, `ubo-candidate`, or `corelibs`. A run writes
+`report.json`, `report.md`, and `discrepancies.jsonl` into
+`.differential/<slot>/generation-<sha256>/`, and `current.json` in the slot
+names the current generation. Do not commit these files.
 
 #### Previous-AGTree differential
 
@@ -299,15 +310,13 @@ Use `--suite fixtures`, `--suite mutants`, `--suite padding`,
 `--suite conversion`, or `--suite all`, `--references agtree-v5,agtree-v4`,
 `--adapters ast,validator`, `--limit <n>`, and `--no-minimize` for smoke runs.
 The limit counts total lines. Option values are restricted to declared names
-and safe values. A derived corpus document is content-addressed: its registry
+and safe values. A corpus document is content-addressed: its registry
 count key is `<suite>@<full-sha256>`, so changed fixture content or a changed
-generator pin invalidates the old counts instead of silently reusing them.
+generator pin invalidates the old counts instead of silently reusing them. The
+key names the complete document, so a run with `--limit` is still checked
+against the registered counts.
 Committed fixtures are read byte-for-byte; derived suites are generated
 deterministically from the same sources.
-
-Reports go to the ignored `.differential/<reference>/` directory. Each report
-has `report.json`, `report.md`, and `discrepancies.jsonl`, selected by an
-atomic `current.json` manifest. Do not commit these files.
 
 A failure reports unexplained, stale, drift, or minimization lifecycle issues.
 An empty registry can make the command fail with unexplained differences. This
@@ -318,8 +327,10 @@ reported as a failed lifecycle issue instead of silently reusing the original
 input. Missing built `dist/` or missing committed corpus fixtures return
 `infra-unavailable`; an invalid registry, schema, or report returns `failed`.
 
-Automatic filter-list defect detection runs on every compared list and writes
-the separate `filterListDefects` report section. It currently recognizes the
+Every differential command also checks its committed fixture lists for known
+filter-list defects and writes them to the separate `filterListDefects` report
+section. Documents that are derived from a fixture and the uAssets lists are
+not checked. The detection currently recognizes the
 reviewed `scrip-src` CSP typo, `removeheader` in a privacy-oriented list, and
 `||<IPv4>^$network` rules (including the two in `ag-base.txt`). Defects never
 become registry entries.
@@ -340,7 +351,22 @@ pnpm corpus:acquire --lock test/differential/ubo-differential.lock.json
 pnpm corpus:verify --lock test/differential/ubo-differential.lock.json
 ```
 
-A missing cache returns `infra-unavailable` with exit code `2`.
+A missing cache returns `infra-unavailable` with exit code `2`. The same
+happens without a usable sandbox: macOS needs `/usr/bin/sandbox-exec`, and
+Linux needs `unshare` with user namespaces.
+
+The command compares the uAssets lists of the suite, the committed uBO fixture,
+and mutants of the fixture. All of them go through the uBO preparser and line
+joining first, so rules in an inactive `!#if` block are not compared. `--limit`
+counts the active lines that are left.
+
+The registry has exact counts for the pinned lock and the `small` suite.
+`--suite full` and a changed `--latest` candidate have no registered counts for
+their uAssets lists. Such a run is partial (see
+[Register differences](#register-differences)), and the summary names the
+lists in `unregisteredRevisions`. Unexplained differences still fail. The
+complete `full` suite has some that are not reviewed yet.
+
 `--latest` resolves candidate HEAD revisions, acquires the candidate files
 into a separate cache directory, and runs the candidate in the same sandbox.
 It writes `candidate.lock.json` and `candidate.diff.json` below the ignored
@@ -376,12 +402,26 @@ response header, and preprocessor fields. Required fields use strict types.
 Nested objects and timing summaries use strict schemas. Unknown keys and
 unknown values fail the run. The AST candidate does not expose `net.anchors` or
 `net.types`, so those reference fields are out-of-contract for that candidate
-and remain `not-exposed` in comparison.
+and remain `not-exposed` in comparison. `cls` and `accepted` always need a real
+value. `subtype` and `exception` accept the `not-applicable` and `not-exposed`
+sentinels, for example for comments and blank lines.
 
 The command reads the committed AdGuard Base list `test/fixtures/ag-base.txt`
-and the selected offline suites. Use `--limit <n>` for a smoke run. The corpus
-revision key is a SHA-256 hash of the complete selected corpus and does not
-change when `--limit` truncates the run. Build `dist/` before the command.
+and its mutation and padding variants (`--suite fixtures,mutants,padding`). Add
+`--ubo-list` to compare the uBO fixture and its variants too. The registry has
+no counts for them, so that run is partial. Use `--limit <n>` for a smoke run.
+The documents have the same count keys as in the previous-AGTree differential.
+The adapter gets the rules in batches, one process per batch. A batch that
+fails or returns a wrong number of records fails the run. The `validator`
+adapter checks the modifiers for an AdGuard product.
+
+The comparison covers AdGuard syntax and the syntax that all products share. A
+rule that AGTree classifies as uBO or ABP syntax only is out of scope: it does
+not reach the adapter and needs no registry entry. The JSON summary and the
+report list the number of these lines for each syntax in `excludedLines`. A run
+without any rule in scope fails. AGTree classifies by the form of the rule, so
+a network rule or an element hiding rule stays in scope, whichever modifiers or
+pseudo-classes it has.
 
 Minimization is enabled by default. Use `--no-minimize` to disable it.
 Minimization re-queries the adapter for each candidate and preserves the
@@ -393,8 +433,7 @@ redact CoreLibs reference records, outputs, signatures, and metadata values.
 Keep adapter paths, binary names, revisions, private output, stderr, and private
 diagnostics out of public reports and the registry. Do not track or share
 CoreLibs binaries, revisions, output, or reports without review. Source-list
-defects remain separate from the known-difference registry. Pass a shared
-detector through `filterListDefectDetector` when one is available.
+defects remain separate from the known-difference registry.
 
 #### Engine-acceptance drift register
 
@@ -423,13 +462,29 @@ Previous-AGTree entries require narrow `match` properties, `class`,
 `explanation`, `references`, `justification`, `regressionTest`, exact `count`
 values for each content-addressed corpus revision, `owner`, `review.before`,
 `match.aspect`, `example`, and an existing `changelog` pointer. Use
-`pnpm diff:update-counts` to rewrite counts only. Fixture clusters require
+`pnpm diff:update-counts <registry.json> <observed-counts.json>` to rewrite
+counts only. The second file has the new counts of each changed entry. They are
+in the `observed` field of the `drift` issues in the `lifecycle` section of
+`report.json`:
+
+```json
+{
+    "V5-D006": {
+        "fixtures@<sha256>": 2,
+        "mutants@<sha256>": 1
+    }
+}
+```
+
+Fixture clusters require
 exact `input` or narrow `inputPattern` evidence. `match.aspect` is `canonical`
 for canonical fields, or the released aspect that produced the difference
 (`verdict`, `type`, `syntax`, `facts`, `text`, or `conversion`); use
 `match.field` values such as `released.conversion.adg` for aspect-specific
 clusters. Count keys are `<suite>@<full-sha256>`; never use hand-written
-ordinal keys such as `fixtures@1`.
+ordinal keys such as `fixtures@1`. In the uBO registry, `ubo-fixture` and
+`ubo-mutants` keys follow the same rule, and `ubo:<lock hash>:<suite>` names the
+uAssets lists of a pinned lock.
 
 One entry describes one cause. `match` is one object, or a list of objects when
 the cause appears in several clusters. Every match must be used, and one
@@ -440,9 +495,12 @@ AGTree defect use an `it.fails` test or a `known` case with the Jira key of the
 fixing issue.
 
 The counts are for a full run. A run with `--limit`, or with a part of the
-suites or adapters, cannot check exact counts. It still fails on unexplained
-clusters and on counts above the registry, but not on lower counts or unused
-matches. Run the full command before you change a registry.
+suites or adapters, cannot check exact counts. The summary and the report mark
+it with `partial: true`. It still fails on unexplained clusters and on counts
+above the registry, but not on lower counts or unused matches. A document
+without a registered count allows no difference. The only exception is a corpus
+listed in `unregisteredRevisions`, where only unexplained clusters fail. Run the
+full command before you change a registry.
 
 Source-list defects belong in the separate filter-list-defects report section.
 They never belong in a registry entry. Do not add fixture files or reports to a
