@@ -92,10 +92,12 @@
         "verify-compat": "tsx scripts/compatibility-data-extractor/extractor.ts --scriptlets && tsx scripts/compatibility-data-extractor/validate.ts",
         "corpus:acquire": "tsx scripts/shared/corpus-cli.ts acquire",
         "corpus:verify": "tsx scripts/shared/corpus-cli.ts verify",
+        "corpus:generate": "tsx scripts/shared/generator-cli.ts",
         "corpus:ubo": "tsx scripts/shared/ubo-cli.ts run",
         "corpus:ubo:probe": "tsx scripts/shared/ubo-cli.ts probe",
         "perf:ab": "tsx scripts/perf/ab-cli.ts",
-        "perf:compare": "tsx scripts/perf/compare-cli.ts"
+        "perf:compare": "tsx scripts/perf/compare-cli.ts",
+        "diff:minimize": "tsx scripts/differential/minimize-cli.ts"
     },
     "dependencies": {
         "camelcase-keys": "^7.0.2",

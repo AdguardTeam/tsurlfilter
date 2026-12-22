@@ -27,7 +27,7 @@ import {
 } from '../../scripts/shared/lock';
 import { UboProbeName, UboSuite } from '../../scripts/shared/providers';
 import { OperationStatus } from '../../scripts/shared/status';
-import { UboSandboxRunner } from '../../scripts/shared/ubo-sandbox';
+import { UboSandboxRunner, UboSandboxSession } from '../../scripts/shared/ubo-sandbox';
 
 const COMMIT = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const ENTRY_PATH = 'src/js/static-filtering-parser.js';
@@ -35,7 +35,35 @@ const temporaryDirectories: string[] = [];
 
 const parserSource = `
 export const AST_TYPE_NONE = 0;
+export const AST_TYPE_NETWORK = 1;
+export const AST_TYPE_COMMENT = 2;
+export const AST_TYPE_EXTENDED = 4;
 export const AST_TYPE_UNKNOWN = -1;
+export const AST_TYPE_NETWORK_PATTERN_ANY = 0;
+export const AST_TYPE_NETWORK_PATTERN_PLAIN = 1;
+export const AST_TYPE_NETWORK_PATTERN_HOSTNAME = 2;
+export const AST_TYPE_NETWORK_PATTERN_REGEX = 3;
+export const AST_TYPE_NETWORK_PATTERN_GENERIC = 4;
+export const AST_TYPE_NETWORK_PATTERN_BAD = 5;
+export const AST_TYPE_EXTENDED_COSMETIC = 6;
+export const AST_TYPE_EXTENDED_SCRIPTLET = 7;
+export const AST_TYPE_EXTENDED_HTML = 8;
+export const AST_TYPE_EXTENDED_RESPONSEHEADER = 9;
+export const AST_TYPE_COMMENT_PREPARSER = 10;
+export const AST_FLAG_NET_PATTERN_LEFT_HNANCHOR = 1;
+export const AST_FLAG_NET_PATTERN_LEFT_ANCHOR = 2;
+export const AST_FLAG_NET_PATTERN_RIGHT_ANCHOR = 4;
+export const AST_FLAG_EXT_SCRIPTLET_ADG = 8;
+export const NODE_TYPE_NET_PATTERN_RAW = 1;
+export const NODE_TYPE_NET_OPTIONS = 2;
+export const NODE_TYPE_NET_OPTION_RAW = 3;
+export const NODE_TYPE_EXT_OPTIONS = 4;
+export const NODE_TYPE_EXT_OPTIONS_ANCHOR = 5;
+export const NODE_TYPE_EXT_PATTERN_COSMETIC = 6;
+export const NODE_TYPE_EXT_PATTERN_RAW = 7;
+export const NODE_TYPE_EXT_PATTERN_SCRIPTLET = 8;
+export const NODE_TYPE_EXT_PATTERN_HTML = 9;
+export const NODE_TYPE_EXT_PATTERN_RESPONSEHEADER = 10;
 export const utils = { preparser: { splitter(content, env) {
     const start = content.indexOf('!#if env_never');
     if (start === -1) return [0, content.length];
@@ -43,6 +71,24 @@ export const utils = { preparser: { splitter(content, env) {
     const end = content.indexOf(endMarker, start) + endMarker.length + 1;
     return [0, start, end, content.length];
 } } };
+const optionFixtures = new Map([
+    ['||example.com^$replace=/a,b/c/,domain=x.com', {
+        pattern: '||example.com^',
+        patternNodeText: '||example.com^$replace=/a,b/c/,domain=x.com',
+        options: ['replace=/a,b/c/', 'domain=x.com'],
+        leftHostname: true,
+    }],
+    ['||example.com^$replace=/a{1,3}/', {
+        pattern: '||example.com^',
+        options: ['replace=/a{1,3}/'],
+        leftHostname: true,
+    }],
+    ['||example.com^$script,~third-party,domain=a.com|~b.com', {
+        pattern: '||example.com^',
+        options: ['script', '~third-party', 'domain=a.com|~b.com'],
+        leftHostname: true,
+    }],
+]);
 export class AstFilterParser {
     constructor(options) {
         const expected = {
@@ -53,14 +99,66 @@ export class AstFilterParser {
             interactive: true,
         };
         if (JSON.stringify(options) !== JSON.stringify(expected)) throw new Error('Wrong parser options');
+        this.astType = 0;
         this.astTypeFlavor = 0;
         this.astError = 0;
+        this.flags = 0;
+        this.nodes = new Map();
+        this.branches = new Map();
+        this.walkers = new Map();
+        this.nextNode = 1;
     }
-    parse(raw) { this.raw = raw; }
+    parse(raw) {
+        this.raw = raw;
+        this.nodes.clear();
+        this.branches.clear();
+        this.walkers.clear();
+        this.nextNode = 1;
+        this.flags = 0;
+        this.astError = 0;
+        const trimmed = raw.trim();
+        if (trimmed === '') {
+            this.astType = 0;
+            this.astTypeFlavor = 0;
+            return;
+        }
+        this.astType = 1;
+        this.astTypeFlavor = 1;
+        const fixture = optionFixtures.get(trimmed);
+        if (!fixture) { return; }
+        this.flags = fixture.leftHostname ? 1 : 0;
+        const addNode = (type, text, beg, end) => {
+            const id = this.nextNode++;
+            this.nodes.set(id, { type, text, beg, end });
+            return id;
+        };
+        const optionsBeg = raw.indexOf('$') + 1;
+        const patternText = fixture.patternNodeText ?? fixture.pattern;
+        this.branches.set(1, addNode(1, patternText, 0, patternText.length));
+        const optionsNode = addNode(2, fixture.options.join(','), optionsBeg, raw.length);
+        const optionNodes = fixture.options.map((text) => addNode(3, text, optionsBeg, raw.length));
+        this.branches.set(2, optionsNode);
+        this.walkers.set(optionsNode, optionNodes);
+    }
     hasError() { return false; }
     isUnsupported() { return false; }
     isException() { return this.raw.startsWith('@@'); }
-    getType() { return this.raw.trim() === '' ? 0 : 1; }
+    getType() { return this.astType; }
+    getFlags() { return this.flags; }
+    isHtmlFilter() { return false; }
+    isResponseheaderFilter() { return false; }
+    getResponseheaderName() { return ''; }
+    getBranchFromType(type) { return this.branches.get(type) ?? 0; }
+    getNodeString(node) { return this.nodes.get(node)?.text ?? ''; }
+    getNodeStringBeg(node) { return this.nodes.get(node)?.beg ?? 0; }
+    getNodeStringEnd(node) { return this.nodes.get(node)?.end ?? 0; }
+    getNodeType(node) { return this.nodes.get(node)?.type ?? 0; }
+    getWalker(from) {
+        const ids = this.walkers.get(from) ?? [];
+        let index = 0;
+        return { next() { return ids[index++] ?? 0; }, dispose() {} };
+    }
+    getScriptletArgs() { return []; }
     finish() {}
 }
 `;
@@ -388,6 +486,148 @@ ${parserSource}`;
         expect(result.error).toMatch(/total.*limit|output.*limit/i);
     });
 
+    itOnDarwin('evaluates lines through one persistent canonical session', async () => {
+        const lock = makeLock();
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot);
+        const opened = await UboSandboxSession.open({
+            lock,
+            cacheRoot,
+            timeoutMs: 10_000,
+            heapSizeMb: 128,
+        });
+
+        expect(opened.status, opened.error).toBe(OperationStatus.Passed);
+        expect(opened.evaluator).toBeDefined();
+        const evaluation = await opened.evaluator!.evaluate([
+            '||example.com^',
+            'example.com##.ad',
+            '! comment',
+        ]);
+
+        expect(evaluation.status, evaluation.error).toBe(OperationStatus.Passed);
+        expect(evaluation.records.map((record) => record.text)).toEqual([
+            '||example.com^',
+            'example.com##.ad',
+            '! comment',
+        ]);
+        expect(evaluation.records.every((record) => typeof record.canonical === 'object')).toBe(true);
+        await opened.evaluator!.close();
+        const closed = await opened.evaluator!.evaluate(['||example.com^']);
+        expect(closed.status).toBe(OperationStatus.Failed);
+    });
+
+    it('returns infra-unavailable when the configured node executable does not exist', async () => {
+        const lock = makeLock();
+        const root = makeTemporaryDirectory();
+        const cacheRoot = path.join(root, 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot);
+        const opened = await UboSandboxSession.open({
+            lock,
+            cacheRoot,
+            nodePath: path.join(root, 'missing-node'),
+            timeoutMs: 5000,
+        });
+
+        expect(opened.status, opened.error).toBe(OperationStatus.InfraUnavailable);
+        expect(opened.evaluator).toBeUndefined();
+    });
+
+    itOnDarwin('maps a child that exits during evaluation to a failed result without stdin errors', async () => {
+        const parser = parserSource.replace(
+            '    parse(raw) {',
+            "    parse(raw) {\n        if (raw === 'exit-now') process.exit(0);",
+        );
+        const lock = makeLock(parser);
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot, parser);
+        const opened = await UboSandboxSession.open({
+            lock,
+            cacheRoot,
+            timeoutMs: 5000,
+            heapSizeMb: 128,
+        });
+        expect(opened.status, opened.error).toBe(OperationStatus.Passed);
+        const exited = await opened.evaluator!.evaluate(['exit-now']);
+        const closed = await opened.evaluator!.evaluate(['||example.com^']);
+        await opened.evaluator!.close();
+
+        expect(exited.status).toBe(OperationStatus.Failed);
+        expect(closed.status).toBe(OperationStatus.Failed);
+    });
+
+    itOnDarwin('fails to open a session when the child exits before readiness', async () => {
+        const parser = `throw new Error('broken parser module');\n${parserSource}`;
+        const lock = makeLock(parser);
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot, parser);
+        const opened = await UboSandboxSession.open({
+            lock,
+            cacheRoot,
+            timeoutMs: 5000,
+            heapSizeMb: 128,
+        });
+
+        expect(opened.status, opened.error).toBe(OperationStatus.Failed);
+        expect(opened.evaluator).toBeUndefined();
+        expect(opened.error).toMatch(/exited|ready/i);
+    });
+
+    it('returns infra-unavailable when a session cache is cold', async () => {
+        const opened = await UboSandboxSession.open({
+            lock: makeLock(),
+            cacheRoot: path.join(makeTemporaryDirectory(), 'cache'),
+        });
+
+        expect(opened.status).toBe(OperationStatus.InfraUnavailable);
+        expect(opened.evaluator).toBeUndefined();
+    });
+
+    itOnDarwin('keeps parser option boundaries for regex commas and quantifiers', async () => {
+        const lock = makeLock();
+        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
+        await acquireSyntheticCorpus(lock, cacheRoot);
+        const opened = await UboSandboxSession.open({
+            lock,
+            cacheRoot,
+            timeoutMs: 10_000,
+            heapSizeMb: 128,
+        });
+        expect(opened.status, opened.error).toBe(OperationStatus.Passed);
+        const evaluation = await opened.evaluator!.evaluate([
+            '||example.com^$replace=/a,b/c/,domain=x.com',
+            '||example.com^$replace=/a{1,3}/',
+            '||example.com^$script,~third-party,domain=a.com|~b.com',
+        ]);
+        await opened.evaluator!.close();
+
+        expect(evaluation.status, evaluation.error).toBe(OperationStatus.Passed);
+        const [regexComma, quantifier, ordered] = evaluation.records.map(
+            (record) => record.canonical as Record<string, unknown>,
+        );
+        expect(regexComma['net.pattern']).toBe('||example.com^');
+        expect(regexComma['net.modifiers']).toEqual([
+            ['replace', false, '/a,b/c/'],
+            ['domain', false, 'x.com'],
+        ]);
+        expect(regexComma['net.domainLists']).toEqual([
+            ['domain', [['x.com', false]]],
+        ]);
+        expect(regexComma['net.anchors']).toEqual({ leftHostname: true, left: false, right: false });
+        expect(quantifier['net.modifiers']).toEqual([
+            ['replace', false, '/a{1,3}/'],
+        ]);
+        expect(ordered['net.modifiers']).toEqual([
+            ['script', false, null],
+            ['third-party', true, null],
+            ['domain', false, 'a.com|~b.com'],
+        ]);
+        expect(ordered['net.types']).toEqual(['script']);
+        expect(ordered['net.domainLists']).toEqual([
+            ['domain', [['a.com', false], ['b.com', true]]],
+        ]);
+    });
+
     itOnSandbox('proves network, writes, SQLite, children, workers, eval, and outside reads are refused', async () => {
         const result = await UboSandboxRunner.probe({ timeoutMs: 10_000 });
 
@@ -428,9 +668,6 @@ ${parserSource}`;
     });
 
     it('kills a fake child that closes stdin early', async () => {
-        const lock = makePaddedLock();
-        const cacheRoot = path.join(makeTemporaryDirectory(), 'cache');
-        await acquireSyntheticCorpus(lock, cacheRoot);
         const pidFile = path.join(makeTemporaryDirectory(), 'pid');
         const script = writeFakeNode([
             `echo $$ > '${pidFile}'`,
@@ -441,17 +678,36 @@ ${parserSource}`;
             executable: script,
             args: [],
         });
+        const { execute } = (UboSandboxRunner as unknown as {
+            execute: (options: {
+                entry: string;
+                entryArguments: string[];
+                input?: string;
+                readDirectories: string[];
+                nodePath: string;
+                timeoutMs: number;
+                heapSizeMb: number;
+                maxOutputLineBytes: number;
+                maxOutputBytes: number;
+                maxDiagnosticBytes: number;
+            }) => Promise<{ code: number | null; error?: string }>;
+        });
         let pid: number | undefined;
         try {
-            const result = await UboSandboxRunner.run({
-                lock,
-                cacheRoot,
-                suite: UboSuite.Small,
+            const result = await execute({
+                entry: 'unused',
+                entryArguments: [],
+                input: 'x'.repeat(1024 * 1024),
+                readDirectories: [],
                 nodePath: script,
                 timeoutMs: 5000,
+                heapSizeMb: 128,
+                maxOutputLineBytes: 1024,
+                maxOutputBytes: 2048,
+                maxDiagnosticBytes: 2048,
             });
 
-            expect(result.status).toBe(OperationStatus.Failed);
+            expect(result.code).not.toBe(0);
             expect(result.error).toMatch(/stdin/i);
             pid = Number(readFileSync(pidFile, 'utf8'));
             await new Promise((resolve) => {

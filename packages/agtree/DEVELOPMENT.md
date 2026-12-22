@@ -160,6 +160,13 @@ network makes the result unavailable. `corpus:verify` needs a cache filled by
 a previous `corpus:acquire`, either in this checkout or through a shared
 `--cache-root`.
 
+To clear a cache, delete its directory. The default location is
+`$XDG_CACHE_HOME/agtree-differential`, or
+`packages/agtree/node_modules/.cache/agtree-differential` when
+`XDG_CACHE_HOME` is unset. Delete only the cache directory. Keep the lock files
+in `test/differential/`. A cold cache needs network access for
+`corpus:acquire`. `corpus:verify` never uses the network.
+
 Flags (all of them are optional):
 
 - `--lock <path>` — lock file to read. Defaults to
