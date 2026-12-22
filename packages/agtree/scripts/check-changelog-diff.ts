@@ -81,6 +81,9 @@ function readLiteral(expression: ts.Expression): Literal {
     if (value.kind === ts.SyntaxKind.NullKeyword) {
         return null;
     }
+    if (ts.isPropertyAccessExpression(value) && ts.isIdentifier(value.expression)) {
+        return value.getText();
+    }
     if (ts.isPrefixUnaryExpression(value) && value.operator === ts.SyntaxKind.MinusToken) {
         return -Number(readLiteral(value.operand));
     }
@@ -114,7 +117,7 @@ function expectationOnly(value: Literal): Literal {
     if (value && typeof value === 'object') {
         const result: { [key: string]: Literal } = {};
         for (const [key, item] of Object.entries(value)) {
-            if (key !== 'id' && key !== 'known' && key !== 'refs' && key !== 'origin') {
+            if (!['id', 'spec', 'known', 'factsKnown', 'roundTripKnown', 'refs', 'origin'].includes(key)) {
                 result[key] = expectationOnly(item);
             }
         }

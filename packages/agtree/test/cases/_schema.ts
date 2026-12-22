@@ -32,6 +32,53 @@ export enum DialectConfiguration {
     UboAbp = 'ubo+abp',
 }
 
+/**
+ * Product or product group used by a semantic expectation.
+ */
+export enum ValidationPlatform {
+    AdgAny = 'AdgAny',
+    AdgOsWindows = 'AdgOsWindows',
+    AdgOsLinux = 'AdgOsLinux',
+    AdgOsMac = 'AdgOsMac',
+    AdgOsAndroid = 'AdgOsAndroid',
+    AdgExtChrome = 'AdgExtChrome',
+    AdgExtFirefox = 'AdgExtFirefox',
+    AdgExtChromeMv3 = 'AdgExtChromeMv3',
+    AdgCbAndroid = 'AdgCbAndroid',
+    AdgCbIos = 'AdgCbIos',
+    AdgCbSafari = 'AdgCbSafari',
+    UboAny = 'UboAny',
+    UboExtChrome = 'UboExtChrome',
+    UboExtFirefox = 'UboExtFirefox',
+    AbpAny = 'AbpAny',
+}
+
+/**
+ * Semantic compatibility check kind.
+ */
+export enum ValidationKind {
+    Rule = 'rule',
+    Modifier = 'modifier',
+    Scriptlet = 'scriptlet',
+    Redirect = 'redirect',
+}
+
+/**
+ * Expected semantic verdict.
+ */
+export enum ValidationVerdict {
+    Ok = 'ok',
+    Warning = 'warning',
+    Error = 'error',
+}
+
+/**
+ * Conversion target dialect.
+ */
+export enum ConversionTarget {
+    AdGuard = 'adg',
+}
+
 const factSchema = z.object({
     kind: z.nativeEnum(RuleCategory),
     type: z.string().min(1),
@@ -48,6 +95,7 @@ const factSchema = z.object({
 const errorSchema = z.object({
     code: z.string().min(1),
     at: z.string().min(1),
+    occurrence: z.number().int().refine((value) => value !== 0, 'Error occurrence must be non-zero').optional(),
 }).strict();
 
 const locationSchema = z.record(
@@ -70,6 +118,45 @@ const optionsSchema = z.object({
     }).strict().optional(),
 }).strict();
 
+const validationExpectationSchema = z.object({
+    kind: z.nativeEnum(ValidationKind),
+    name: z.string().min(1).optional(),
+    platform: z.nativeEnum(ValidationPlatform),
+    verdict: z.nativeEnum(ValidationVerdict),
+    message: z.string().min(1).optional(),
+    known: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
+}).strict().superRefine((value, context) => {
+    if (value.kind !== ValidationKind.Rule && !value.name) {
+        context.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Compatibility checks require a name',
+            path: ['name'],
+        });
+    }
+    if (value.kind !== ValidationKind.Rule && (value.message || value.verdict === ValidationVerdict.Warning)) {
+        context.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Diagnostics and warnings require a rule-level check',
+            path: ['verdict'],
+        });
+    }
+});
+
+const conversionExpectationSchema = z.object({
+    target: z.nativeEnum(ConversionTarget),
+    output: z.array(z.string()).optional(),
+    error: z.literal(true).optional(),
+    isConverted: z.boolean().optional(),
+    known: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
+}).strict().superRefine((value, context) => {
+    if (Boolean(value.output) === Boolean(value.error)) {
+        context.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Exactly one of conversion output or error is required',
+        });
+    }
+});
+
 const dialectExpectationSchema = z.object({
     facts: factSchema.optional(),
     error: errorSchema.optional(),
@@ -77,6 +164,8 @@ const dialectExpectationSchema = z.object({
     roundTrip: z.enum(['exact', 'whitespace', 'none']).optional(),
     roundTripOutput: z.string().optional(),
     known: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
+    factsKnown: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
+    roundTripKnown: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
 }).strict().superRefine((value, context) => {
     if (Boolean(value.facts) === Boolean(value.error)) {
         context.addIssue({
@@ -104,9 +193,13 @@ const caseSchema = z.object({
         'ubo+abp': dialectExpectationSchema.optional(),
     }).strict().optional(),
     known: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
+    factsKnown: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
+    roundTripKnown: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
     options: optionsSchema.optional(),
     refs: z.array(z.string().regex(JIRA_KEY_PATTERN, 'Reference must be a Jira key')).optional(),
     origin: z.string().regex(ORIGIN_PATTERN, 'Origin has an invalid format').optional(),
+    validation: z.array(validationExpectationSchema).optional(),
+    conversion: conversionExpectationSchema.optional(),
 }).strict().superRefine((value, context) => {
     if (Boolean(value.facts) === Boolean(value.error)) {
         context.addIssue({
@@ -202,6 +295,16 @@ export type ErrorExpectation = z.infer<typeof errorSchema>;
 export type CaseOptions = z.infer<typeof optionsSchema>;
 
 /**
+ * Semantic compatibility expectation checked independently of parsing.
+ */
+export type ValidationExpectation = z.infer<typeof validationExpectationSchema>;
+
+/**
+ * Conversion expectation checked independently of parsing.
+ */
+export type ConversionExpectation = z.infer<typeof conversionExpectationSchema>;
+
+/**
  * Fields shared by successful and unsuccessful syntax cases.
  */
 interface CaseBase {
@@ -241,9 +344,19 @@ interface CaseBase {
     dialects?: Partial<Record<Exclude<DialectConfiguration, DialectConfiguration.Default>, DialectExpectation>>;
 
     /**
-     * Jira key for a known failure.
+     * Jira key for a known failure in every layer.
      */
     known?: string;
+
+    /**
+     * Jira key for a known failure in AST, cursor, list, and dialect layers.
+     */
+    factsKnown?: string;
+
+    /**
+     * Jira key for a known failure in the round-trip layer.
+     */
+    roundTripKnown?: string;
 
     /**
      * Planned parser options for the case.
@@ -259,6 +372,16 @@ interface CaseBase {
      * Regression provenance.
      */
     origin?: string;
+
+    /**
+     * Semantic compatibility checks for the case.
+     */
+    validation?: ValidationExpectation[];
+
+    /**
+     * Expected conversion result for the case.
+     */
+    conversion?: ConversionExpectation;
 }
 
 /**
@@ -278,9 +401,19 @@ export type DialectExpectation = {
      */
     roundTripOutput?: string;
     /**
-     * Known-failure issue key.
+     * Known-failure issue key for every layer.
      */
     known?: string;
+
+    /**
+     * Known-failure issue key for AST, cursor, list, and dialect layers.
+     */
+    factsKnown?: string;
+
+    /**
+     * Known-failure issue key for the round-trip layer.
+     */
+    roundTripKnown?: string;
 } & ({
     /**
      * Expected behavior facts.

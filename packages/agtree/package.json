@@ -70,6 +70,7 @@
         "build-types": "tsc --project tsconfig.build.json && tsx scripts/transform-dts.ts",
         "build-compatibility-tables-wiki": "tsx scripts/build-compatibility-tables-wiki.ts",
         "clean": "rimraf dist",
+        "docs:drift": "node scripts/check-doc-examples-drift.mjs",
         "check:changelog-diff": "tsx scripts/check-changelog-diff.ts",
         "lint": "pnpm lint:code && pnpm lint:types && pnpm lint:types:bench && pnpm lint:md",
         "lint:code": "eslint . --cache --ext .ts",

@@ -2,7 +2,7 @@
 
 Stage A defines behavior cases, compliance runners, and test projects. It does
 not migrate the existing tests. Stage B adds the documentation matrix and
-corpus. Stage C adds the safety-net checks. Stage D migrates the old tests.
+edge cases. Stage C adds the safety-net checks. Stage D migrates the old tests.
 
 Run every command from `packages/agtree/`. Ordinary commands are deterministic
 and work offline.
@@ -12,7 +12,7 @@ and work offline.
 | Path | Contents |
 | --- | --- |
 | `cases/` | Literal behavior cases and their schema. |
-| `compliance/` | Six runners over the shared cases. |
+| `compliance/` | Seven runners over the shared cases. |
 | `golden/` | Literal full-AST and fact fixtures. |
 | `unit/` | Unit tests and architecture self-tests. |
 | `api/` | Planned public API, type, misuse, and error tests. |
@@ -28,7 +28,9 @@ and work offline.
 | `perf/` | Stage C5 work and allocation checks. |
 
 `cases/network/`, `cases/cosmetic/`, `cases/comment/`, and `cases/errors/`
-contain seed cases. `cases/upstream/` contains empty Stage B groups. Its
+contain seed cases. `cases/upstream/matrix.cases.ts` contains generated
+name-level cases. `cases/upstream/docs.cases.ts` contains generated edge cases.
+Run `node scripts/build-syntax-matrix.mjs` to update both files. The
 `corelibs-derived.cases.ts` group must never contain CoreLibs material. Each
 future case in that file needs a confidentiality review.
 
@@ -73,7 +75,9 @@ Fields have these rules:
 - `spec` contains matrix ids or documentation anchors. It can be empty only
   for a regression case with `known`, `refs`, or `origin`.
 - Exactly one of `facts` and `error` is required.
-- `error` contains `{ code, at }`. `at` must occur in `input`.
+- `error` contains `{ code, at }`. `at` must occur in `input`. An optional
+  `occurrence` selects a later match. Positive occurrences start at one, and
+  negative occurrences count from the end.
 - `loc` contains `[substring, occurrence]`. Positive occurrences start at one.
   Negative occurrences count from the end. Numeric offsets are forbidden.
 - `roundTrip` is `exact`, `whitespace`, or `none`. The default is `exact`.
@@ -82,15 +86,22 @@ Fields have these rules:
   arguments, regular expressions, metadata, or other literal contents.
 - `dialects` contains only configurations with different expectations. Other
   configurations inherit the base expectation.
-- `known` contains the Jira key of the fixing issue. It is allowed on a case or
-  a dialect override. A passing known test fails and its title asks to remove
-  the `known` marker.
+- `known` contains the Jira key of the fixing issue. It marks every layer.
+  `factsKnown` marks AST, cursor, list, and dialect layers. `roundTripKnown`
+  marks only generation. A passing known test fails and prints
+  `remove \`known\`` in its title.
 - `options` uses the planned test vocabulary. Helpers map it to current APIs.
 - `refs` contains related Jira keys. `origin` records regression provenance.
+- `validation` contains rule, modifier, scriptlet, or redirect expectations.
+  Rule expectations support `ok`, `warning`, and `error` verdicts. An optional
+  `message` checks a diagnostic substring.
+- `conversion` contains an AdGuard output array or an expected error. The
+  optional `isConverted` field checks the conversion flag. Every returned rule
+  is parsed again as AdGuard syntax.
 
 A new fact key needs at least two cases. Otherwise, register its golden test
-with `goldenFactKeys`. Matrix reference checks activate when Stage B supplies
-`specIds`.
+with `goldenFactKeys`. `defineCaseCatalog` checks every `spec` reference
+against the Stage B matrix ids.
 
 Current production errors have no codes. Target-coded seeds therefore remain
 known failures tied to `AG-63806`. Stage A adds no production error taxonomy.
@@ -119,6 +130,7 @@ The parsing runners run every case under seven configurations:
 | `roundtrip.test.ts` | Exact input or explicit whitespace output, or only a string return from generation. |
 | `dialects.test.ts` | Declared overrides differ from the default; unlisted configurations inherit it. |
 | `locations.test.ts` | Root ranges, fact ranges, and unlocated equivalence. |
+| `semantics.test.ts` | Compatibility data, rule validation, and conversion. |
 
 The current API cannot disable AdGuard. The `ubo` and `ubo+abp` adapters keep
 AdGuard enabled. They disable only the available uBO or ABP options. Target
@@ -194,6 +206,7 @@ at the root until their owners add tests.
 | `pnpm test:integration` | Run contract-level test directories. |
 | `pnpm test:e2e` | Run `test/e2e`. |
 | `pnpm test:regression` | Select `[regression]` titles in `test/compliance`. |
+| `pnpm docs:drift` | Compare committed examples with the latest upstream documents. |
 | `pnpm test:coverage` | Run `default` with Istanbul coverage. |
 | `pnpm test:smoke` | Check package imports, exports, types, and test-code stripping. |
 | `pnpm check:changelog-diff` | Check existing expectation changes against the PR base. |
@@ -214,9 +227,8 @@ Coverage includes `src/**/*.ts`. It excludes declarations and `src/testing/**`.
 Reporters are `text-summary`, `json-summary`, `json`, and `html`.
 `reportOnFailure` is enabled. No thresholds are set.
 
-Stage B and Stage C will add corpus, fuzz, package, browser, and drift
-commands. Stage A does not add those commands. It also adds no CI workflow or
-Docker stage.
+Stage C will add corpus, fuzz, and package commands. The documentation checks
+add no CI workflow or Docker stage.
 
 ## Changelog guard
 
@@ -278,6 +290,59 @@ Poisoning, re-entrancy, and retention tests run on `src` only.
 
 `e2e/parsing.test.ts` covers list generation from parsed rules, a scanner
 compile loop, and fresh one-shot parsing from a scanner callback.
+
+## Documentation matrix and drift
+
+`fixtures/doc-examples.json` stores reviewed rule examples and source metadata.
+`compliance/sources.json` stores pinned revisions, text hashes, and headings.
+`compliance/syntax-matrix.json` links each documented construct to real case
+ids. Its `supported-defective` rows have known cases and individual release
+notes. The matrix has no `supported-missing-test` rows.
+
+The following commands fetch the pinned sources and regenerate their outputs:
+
+```bash
+node scripts/extract-doc-examples.mjs
+node scripts/build-syntax-matrix.mjs
+```
+
+Do not edit generated files directly. Run extraction twice and compare the
+outputs before committing. The builder also regenerates `upstream/docs` and
+`upstream/matrix` cases from the reviewed manifests in `scripts/`.
+
+Pinned commands load `compliance/sources.json` before reading source content.
+They reject revision mismatches and normalized text hash mismatches. HTML is
+normalized before its hash check. Use `--registry <path>` to select another
+registry. Extraction also accepts `--source <id>`. Targeted extraction requires
+explicit `--output` and `--sources-output` paths. Both output paths must refer
+to different files.
+
+Run this networked command before each release:
+
+```bash
+pnpm docs:drift
+```
+
+The drift command compares exact rule texts with the latest upstream documents.
+It reports `added`, `removed`, `changed`, and `moved` examples. Changed pairs
+use Levenshtein similarity of at least 0.6 within one anchor. Additions need
+review. Other drift types do not change the exit code by default.
+
+Use these options when needed:
+
+```bash
+# Reject unreviewed additions.
+pnpm docs:drift -- --fail-on-added
+
+# Check one source.
+pnpm docs:drift -- --source KB
+
+# Verify pinned documents with local normalized Markdown files.
+pnpm docs:drift -- --pinned --source-dir <directory>
+```
+
+A source directory contains one `<id>.md` file per selected source. Local files
+make the command offline. Ordinary tests never fetch documents.
 
 ## Triage
 

@@ -26,6 +26,19 @@ describe('Stage A matchers', () => {
         expect(throwError).toThrowSyntaxError(input, { code: 'UnexpectedText', at: '$' });
     });
 
+    it('matches an error substring at the requested occurrence', () => {
+        const input = '$script,,image';
+        const throwError = (): never => {
+            throw Object.assign(new SyntaxError('synthetic'), {
+                code: 'EmptyModifier',
+                start: 8,
+                end: 9,
+            });
+        };
+
+        expect(throwError).toThrowSyntaxError(input, { code: 'EmptyModifier', at: ',', occurrence: 2 });
+    });
+
     it('prints expected and actual ranges for an error mismatch', () => {
         const input = '||example.com^$';
         const throwError = (): never => {

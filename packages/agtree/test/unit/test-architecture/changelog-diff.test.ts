@@ -25,6 +25,7 @@ const baseSource = `
 
 const tsxBinary = fileURLToPath(new URL('../../../node_modules/.bin/tsx', import.meta.url));
 const guardScript = fileURLToPath(new URL('../../../scripts/check-changelog-diff.ts', import.meta.url));
+const guardTimeout = 60_000;
 
 /**
  * Runs git in a temporary repository. Global signing and hooks configuration
@@ -125,6 +126,7 @@ function runMoveGuard(cwd: string, base = 'HEAD~1'): ReturnType<typeof spawnSync
     return spawnSync(tsxBinary, [guardScript, '--base', base], {
         cwd,
         encoding: 'utf8',
+        timeout: guardTimeout,
     });
 }
 
@@ -150,12 +152,35 @@ describe('changelog diff guard', () => {
         expect(compareCaseSources(baseSource, 'const cases = [] satisfies Case[];')).toEqual(['net-basic-001']);
     });
 
+    it('compares enum values in expectations', () => {
+        const withValidation = baseSource.replace(
+            "        facts: { kind: 'Network',",
+            '        validation: [{ kind: ValidationKind.Rule, verdict: ValidationVerdict.Ok }],\n'
+                + "        facts: { kind: 'Network',",
+        );
+
+        expect(compareCaseSources(withValidation, withValidation)).toEqual([]);
+        expect(compareCaseSources(
+            withValidation,
+            withValidation.replace('ValidationVerdict.Ok', 'ValidationVerdict.Error'),
+        )).toEqual(['net-basic-001']);
+    });
+
+    it('treats spec-only reference remaps as metadata without hiding expectation changes', () => {
+        const remapped = baseSource.replace("spec: ['NET-1']", "spec: ['NET-2']");
+        expect(compareCaseSources(baseSource, remapped)).toEqual([]);
+
+        const changedExpectation = remapped.replace("pattern: '||example.com^'", "pattern: 'example.com'");
+        expect(compareCaseSources(baseSource, changedExpectation)).toEqual(['net-basic-001']);
+    });
+
     it('does not require a changelog for metadata-only changes', () => {
         const withMetadata = baseSource.replace(
             "spec: ['NET-1'],",
-            "spec: ['NET-1'], refs: ['AG-63802'], known: 'AG-63806',",
+            "spec: ['NET-1'], refs: ['AG-63802'], known: 'AG-63806',"
+                + " factsKnown: 'AG-63802', roundTripKnown: 'AG-63802',",
         );
-        const changedMetadata = withMetadata.replace('AG-63802', 'AG-63810');
+        const changedMetadata = withMetadata.replaceAll('AG-63802', 'AG-63810');
 
         expect(compareCaseSources(withMetadata, changedMetadata)).toEqual([]);
     });
@@ -209,6 +234,23 @@ export default defineCases('network/basic', cases);
         } finally {
             rmSync(cwd, { recursive: true, force: true });
         }
+    }, guardTimeout);
+
+    it('detects an uncommitted expectation change', () => {
+        const cwd = createMoveRepository();
+        try {
+            writeFixture(
+                cwd,
+                'packages/agtree/test/cases/network/first.cases.ts',
+                moveCasesSource([['net-basic-001', 'changed']]),
+            );
+
+            const result = runMoveGuard(cwd, 'HEAD');
+            expect(result.status, `${result.stdout}${result.stderr}`).toBe(1);
+            expect(`${result.stdout}${result.stderr}`).toContain('net-basic-001');
+        } finally {
+            rmSync(cwd, { recursive: true, force: true });
+        }
     }, 60_000);
 
     it('detects an uncommitted expectation change', () => {
@@ -251,5 +293,5 @@ export default defineCases('network/basic', cases);
         } finally {
             rmSync(cwd, { recursive: true, force: true });
         }
-    }, 60_000);
+    }, guardTimeout);
 });
