@@ -284,12 +284,12 @@ export class MatchingResult {
     /**
      * Picks the rule to keep in a single-rule slot.
      *
-     * Four slots keep exactly one rule and therefore compare priorities on
-     * insert: `basicRule`, `cosmeticExceptionRule`, `popupRule` and
-     * `urlblockAllowlistRule`. Without the comparison the winner would be the
-     * last matched rule, i.e. the result would depend on the order of rules in
-     * the filter lists. Slots that keep an array select their rules in the
-     * getters.
+     * Single-rule slots compare priorities on insert: `basicRule`,
+     * `cosmeticExceptionRule`, `popupRule` and `urlblockAllowlistRule`.
+     * `getStealthRule()` uses the same comparison to select one of the
+     * `stealthRules`. Without the comparison the winner would depend on the
+     * order of rules in the filter lists. Slots that keep an array select
+     * their rules in the getters.
      *
      * @param current Rule currently kept in the slot.
      * @param candidate Rule matched for the same request.
@@ -422,7 +422,8 @@ export class MatchingResult {
     /**
      * Returns a single stealth rule, that is corresponding to the given option.
      * If no option is given, returns a rule that disables stealth completely if any.
-     * If several rules match, the first matching rule is returned, regardless of priority.
+     * If several rules match, returns the highest-priority one, keeping the first
+     * matched rule on equal priority.
      *
      * @param stealthOption Stealth option name.
      *
@@ -433,19 +434,26 @@ export class MatchingResult {
             return null;
         }
 
-        return this.stealthRules.find((r: NetworkRule) => {
-            const stealthModifier = r.getStealthModifier();
+        let result: NetworkRule | null = null;
+
+        for (const rule of this.stealthRules) {
+            const stealthModifier = rule.getStealthModifier();
             if (!stealthModifier) {
-                logger.debug(`[tsurl.MatchingResult.getStealthRule]: stealth rule without stealth modifier: ${r}`);
-                return false;
-            }
-            if (stealthOption) {
-                return stealthModifier.hasStealthOption(stealthOption);
+                logger.debug(`[tsurl.MatchingResult.getStealthRule]: stealth rule without stealth modifier: ${rule}`);
+                continue;
             }
 
-            // $stealth rules without values are globally disabling stealth mode
-            return !stealthModifier.hasValues();
-        }) ?? null;
+            const matches = stealthOption
+                ? stealthModifier.hasStealthOption(stealthOption)
+                // $stealth rules without values are globally disabling stealth mode
+                : !stealthModifier.hasValues();
+
+            if (matches) {
+                result = MatchingResult.pickWithHigherPriority(result, rule);
+            }
+        }
+
+        return result;
     }
 
     /**

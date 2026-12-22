@@ -845,6 +845,49 @@ describe('MatchingResult constructor handling stealth modifier', () => {
         expect(result.getStealthRule(StealthOptionName.DoNotTrack)).toBe(multipleOptionsRule);
     });
 
+    it('returns the highest-priority stealth rule regardless of rule order', () => {
+        const lowPriorityRule = createNetworkRule(
+            `@@||example.org^$stealth=${StealthOptionName.ThirdPartyCookies}`,
+            0,
+        );
+        const highPriorityRule = createNetworkRule(
+            `@@||example.org^$important,stealth=${StealthOptionName.ThirdPartyCookies}`,
+            0,
+        );
+
+        const lowFirstResult = new MatchingResult([lowPriorityRule, highPriorityRule], null);
+        expect(lowFirstResult.getStealthRule(StealthOptionName.ThirdPartyCookies))
+            .toBe(highPriorityRule);
+
+        const highFirstResult = new MatchingResult([highPriorityRule, lowPriorityRule], null);
+        expect(highFirstResult.getStealthRule(StealthOptionName.ThirdPartyCookies))
+            .toBe(highPriorityRule);
+    });
+
+    it('keeps the first stealth rule when priorities are equal', () => {
+        const firstRule = createNetworkRule(
+            `@@||example.org^$stealth=${StealthOptionName.ThirdPartyCookies}`,
+            0,
+        );
+        const secondRule = createNetworkRule(
+            `@@||example.org^$stealth=${StealthOptionName.ThirdPartyCookies}`,
+            0,
+        );
+
+        const result = new MatchingResult([firstRule, secondRule], null);
+
+        expect(result.getStealthRule(StealthOptionName.ThirdPartyCookies)).toBe(firstRule);
+    });
+
+    it('returns the highest-priority globally disabling stealth rule', () => {
+        const lowPriorityRule = createNetworkRule('@@||example.org^$stealth', 0);
+        const highPriorityRule = createNetworkRule('@@||example.org^$important,stealth', 0);
+
+        const result = new MatchingResult([lowPriorityRule, highPriorityRule], null);
+
+        expect(result.getStealthRule()).toBe(highPriorityRule);
+    });
+
     it('works if stealth rule is found with an other rule', () => {
         const ruleText = '||example.org^';
         const stealthRuleText = '@@||example.org^$stealth';
