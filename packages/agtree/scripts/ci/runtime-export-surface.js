@@ -19,20 +19,38 @@ export function runtimeKind(value) {
 }
 
 /**
- * Collects public static and prototype members through inheritance chains.
+ * Tells whether a constructor is built into the JavaScript runtime.
  *
  * @param constructor Class constructor.
  *
- * @returns Sorted static and instance member names.
+ * @returns True for native constructors, such as `Error`.
+ */
+function isNativeConstructor(constructor) {
+    return /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(constructor));
+}
+
+/**
+ * Collects public static and prototype members through inheritance chains.
+ * The members of a native base class depend on the Node.js version, so only
+ * the name of that class is recorded.
+ *
+ * @param constructor Class constructor.
+ *
+ * @returns Sorted static and instance member names, and the native base class, if any.
  */
 function collectClassMembers(constructor) {
     const staticMembers = new Set();
     const instanceMembers = new Set();
+    let nativeBase;
     for (
         let current = constructor;
         current && current !== Function.prototype && current !== Object.prototype;
         current = Object.getPrototypeOf(current)
     ) {
+        if (isNativeConstructor(current)) {
+            nativeBase = current;
+            break;
+        }
         for (const name of Object.getOwnPropertyNames(current)) {
             if (!['length', 'name', 'prototype'].includes(name)) {
                 staticMembers.add(name);
@@ -41,7 +59,7 @@ function collectClassMembers(constructor) {
     }
     for (
         let current = constructor.prototype;
-        current && current !== Object.prototype;
+        current && current !== Object.prototype && current !== nativeBase?.prototype;
         current = Object.getPrototypeOf(current)
     ) {
         for (const name of Object.getOwnPropertyNames(current)) {
@@ -53,6 +71,7 @@ function collectClassMembers(constructor) {
     return {
         static: [...staticMembers].sort(),
         instance: [...instanceMembers].sort(),
+        ...(nativeBase ? { nativeBase: nativeBase.name } : {}),
     };
 }
 

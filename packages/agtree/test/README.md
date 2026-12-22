@@ -313,7 +313,8 @@ The check covers these contracts:
 - Tarball export targets, declarations, LICENSE, and forbidden files.
 - No `src/testing`, `TestAccess`, test code, or `tsbuildinfo` in `dist`.
 - ESM imports and CommonJS `require()` for every entry, compared with the full
-  API snapshot. The comparison includes inherited static and prototype members.
+  API snapshot. The comparison includes inherited static and prototype members,
+  except those of native classes, which depend on the Node.js version.
   The seven current `require()` failures print as `KNOWN`.
 - TypeScript 5.0.4 and the catalog compiler under `node16` and `bundler`, with
   `skipLibCheck: false`.

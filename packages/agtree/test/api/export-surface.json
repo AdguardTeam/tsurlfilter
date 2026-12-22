@@ -47,17 +47,9 @@
             },
             "AdblockSyntaxError": {
                 "kind": "class",
-                "static": [
-                    "captureStackTrace",
-                    "isError",
-                    "prepareStackTrace",
-                    "stackTraceLimit"
-                ],
-                "instance": [
-                    "message",
-                    "name",
-                    "toString"
-                ]
+                "static": [],
+                "instance": [],
+                "nativeBase": "SyntaxError"
             },
             "AttributeSelectorFlagValue": {
                 "kind": "object",
@@ -93,17 +85,9 @@
             },
             "CapacityOverflowError": {
                 "kind": "class",
-                "static": [
-                    "captureStackTrace",
-                    "isError",
-                    "prepareStackTrace",
-                    "stackTraceLimit"
-                ],
-                "instance": [
-                    "message",
-                    "name",
-                    "toString"
-                ]
+                "static": [],
+                "instance": [],
+                "nativeBase": "Error"
             },
             "CommentMarker": {
                 "kind": "object",
@@ -405,17 +389,9 @@
             },
             "NotImplementedError": {
                 "kind": "class",
-                "static": [
-                    "captureStackTrace",
-                    "isError",
-                    "prepareStackTrace",
-                    "stackTraceLimit"
-                ],
-                "instance": [
-                    "message",
-                    "name",
-                    "toString"
-                ]
+                "static": [],
+                "instance": [],
+                "nativeBase": "Error"
             },
             "OperatorValue": {
                 "kind": "object",
@@ -608,17 +584,9 @@
             },
             "RuleConversionError": {
                 "kind": "class",
-                "static": [
-                    "captureStackTrace",
-                    "isError",
-                    "prepareStackTrace",
-                    "stackTraceLimit"
-                ],
-                "instance": [
-                    "message",
-                    "name",
-                    "toString"
-                ]
+                "static": [],
+                "instance": [],
+                "nativeBase": "Error"
             },
             "RuleConverter": {
                 "kind": "class",

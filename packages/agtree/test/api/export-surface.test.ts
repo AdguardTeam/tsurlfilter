@@ -81,7 +81,7 @@ beforeAll(async () => {
 }, 30_000);
 
 describe('declared package surface', () => {
-    it('compares inherited static and prototype members on dist', async () => {
+    it('collects inherited members, but not the members of native classes', async () => {
         const converter = await import(pathToFileURL(join(packageDirectory, 'dist/converter/index.js')).href);
         const root = await import(pathToFileURL(join(packageDirectory, 'dist/index.js')).href);
         expect(Object.getOwnPropertyNames(Object.getPrototypeOf(converter.RuleConverter))).toContain('convertToAbp');
@@ -94,13 +94,19 @@ describe('declared package surface', () => {
         }>;
         const rootSurface = collectRuntimeEntry(root) as Record<string, {
             /**
-             * Prototype class members.
+             * Static class members.
              */
-            instance: string[];
+            static: string[];
+
+            /**
+             * Native base class.
+             */
+            nativeBase?: string;
         }>;
 
         expect(converterSurface.RuleConverter.static).toContain('convertToAbp');
-        expect(rootSurface.AdblockSyntaxError.instance).toContain('toString');
+        expect(rootSurface.AdblockSyntaxError.nativeBase).toBe('SyntaxError');
+        expect(rootSurface.AdblockSyntaxError.static).not.toContain('captureStackTrace');
     });
 
     it('matches the runtime export snapshot for every entry', () => {

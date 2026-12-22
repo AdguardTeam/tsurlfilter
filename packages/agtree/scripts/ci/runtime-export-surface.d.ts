@@ -16,6 +16,12 @@ export interface RuntimeClassSurface {
      * Public prototype members, including inherited members.
      */
     instance: string[];
+
+    /**
+     * Name of the native base class. Its members are not listed, because they
+     * depend on the Node.js version.
+     */
+    nativeBase?: string;
 }
 
 /**
