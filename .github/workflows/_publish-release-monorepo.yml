@@ -39,7 +39,7 @@ on:
         type: string
         default: npm
       dry_run:
-        description: 'Run npm publish with --dry-run (no registry contact). For CI testing.'
+        description: 'Run npm publish with --dry-run: does not publish, but contacts the registry and fails for an already published version. For CI testing.'
         type: boolean
         default: false
       publish_target:

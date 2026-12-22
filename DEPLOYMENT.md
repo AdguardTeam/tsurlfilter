@@ -67,8 +67,11 @@ derived from the package changelog and injected temporarily by
 There is no version-increment workflow. Start the next release by dispatching
 `prepare-release.yml` with the next version.
 
-For a dry-run of the publish pipeline without touching the registry, dispatch
-`publish-release.yml` with `dry_run: true`.
+For a dry-run of the publish pipeline, dispatch `publish-release.yml` with
+`dry_run: true`. It does not publish, tag, or release, but `--dry-run` still
+contacts the registry and fails if the version is already published; an npm
+dry-run also still needs approval in the `npm` environment (Artifact Keeper
+publish is ungated).
 
 ### Re-running a release manually
 
