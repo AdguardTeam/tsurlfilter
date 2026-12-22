@@ -99,6 +99,80 @@ Added cases are exempt. An existing expectation change needs a diff in
 `packages/agtree/CHANGELOG.md`. Internal test architecture changes need no
 changelog entry.
 
+### Running Browser Benchmarks
+
+Build the package before running browser benchmarks. Then install the pinned
+Playwright browsers and run the benchmarks:
+
+```bash
+pnpm build
+pnpm bench:browser:install
+pnpm bench:browser
+```
+
+The install command installs Chromium 1243, Firefox 1543, and WebKit 2359.
+Set `PLAYWRIGHT_BROWSERS_PATH` before the install and benchmark commands if you
+use a custom browser cache. On Linux, install the system dependencies with the
+browsers:
+
+```bash
+pnpm bench:browser:install -- --with-deps
+```
+
+Browser installation runs only through the explicit install command.
+`pnpm test` and `pnpm bench:browser` do not download browsers. The browser
+setup asserts cross-origin isolation in every browser before benchmarks.
+Results go to the git-ignored `.vitest/bench/agtree-browser.json` file.
+
+### Node Runtime Measurements
+
+Build `dist/` before running these commands. They use built artifacts and run
+only when invoked. Ordinary tests and CI do not run them or access the network.
+Use Node.js 22.23.5 for a development record on that runtime.
+
+```bash
+pnpm perf:alloc --max-lines 10000 --passes 5 --probe-bytes 4096
+pnpm perf:cold --samples 5
+pnpm perf:pipeline --max-lines 10000 --processes 5 --rounds 25 --chunk-size 256
+```
+
+`perf:alloc` measures allocated bytes per rule for the cursor and AST paths on
+the full list, ordinary comments, and plain network rules. It also measures
+retained AST bytes per line. Cursor retention is unavailable because cursor
+results borrow reused buffers. The command rejects every allocation pass that
+contains GC and checks a known allocation within plus or minus 7 bytes. Its
+package script supplies `--expose-gc` and 1024 MiB minimum and maximum
+semi-spaces.
+
+`perf:cold` measures module import, the first 1000 rules, and the first 10000
+rules. Each sample and workload uses a new process. Reports contain absolute
+values and ranges without paired ratios.
+
+`perf:pipeline` measures tokenization, structural parsing, AST parsing with
+and without locations, AST construction from a hot record, list scanning,
+list parsing, a data-reader compile proxy, and conversion. It reports
+allocation, GC counts, and characters tokenized per line. Timing uses at
+least eight warm-up passes, 300 ms of warm-up, and rotating chunk minima.
+Allocation uses the same 1024 MiB semi-space configuration as `perf:alloc`.
+The GC counts describe that configuration, not the default V8 heap. Use
+`--allocation-passes` and `--gc-passes` to change their sample counts.
+Five fresh worker processes are the default. Development claims require at
+least five processes and 25 rounds. Release rows require nine processes.
+Smaller samples remain `partial` and `inconclusive`. Stored structural-record
+restoration remains an explicit unavailable cell.
+
+These three commands measure `dist/`. Use `--head <rev>` to measure a revision
+build of `perf:baseline`. A baseline accepts only reports of such a build.
+
+`perf:compare` emits unavailable cells without costs or ratios. Allocation-only
+reports are `not-comparable`: their zero timing placeholders and byte values
+do not produce timing ratios.
+
+All commands write JSON and Markdown below `.perf/results/`. This directory
+is ignored. Reports include the artifact hash, corpus hash, runtime, command,
+machine, and load metadata. Do not make baseline, release, or comparative
+claims from a smoke run or a machine with high load.
+
 ### Building for Production
 
 ```bash
@@ -207,6 +281,27 @@ cleanup; lock a filter's `exclude.txt` as another roleless file.
 `@adguard/agtree` is a dependency of `@adguard/tsurlfilter`,
 `@adguard/tswebextension`, and `@adguard/dnr-rulesets`. After making breaking
 or behavioral changes, verify downstream packages still build and pass tests.
+
+## Benchmarks
+
+Benchmarks and performance commands are development tools. They do not run in
+`pnpm test` or CI. Use a quiet machine for any baseline, release, or
+comparative claim. A machine with load above the core count gives unreliable
+results. A smoke run is not a valid basis for a claim.
+
+- `pnpm bench` runs the Node Vitest benchmarks and writes
+  `.vitest/bench/agtree.json`.
+- `pnpm bench:browser` runs Chromium, Firefox, and WebKit benchmarks and writes
+  `.vitest/bench/agtree-browser.json`.
+- `pnpm bench:families` runs the opt-in frozen family matrix.
+- `pnpm perf:ab`, `pnpm perf:compare`, `pnpm perf:alloc`, `pnpm perf:cold`,
+  and `pnpm perf:pipeline` run the command-based measurements and write
+  `.perf/results/`.
+
+Timed cells use 0.4 ms chunk minima, at least eight warm-up passes, 300 ms of
+warm-up, and 25 rotating rounds by default. Reports include artifact hashes,
+corpus hashes, runtime, command, machine, and load metadata. Do not commit
+`.vitest/` or `.perf/` output.
 
 ### Differential commands
 
@@ -406,6 +501,24 @@ corpus. Run `test:differential:ubo` for syntax or classification changes. Run
 request must state the exact command, limit, reference, adapter, and resulting
 status, and must not commit `.differential` output, candidate locks, or
 downloaded corpora.
+
+### Performance-Sensitive Changes
+
+For a change to tokenization, parsing, AST construction, storage, generation,
+conversion, or another hot path:
+
+1. Build `dist/` before the measurement.
+2. Run a same-artifact A/A check and confirm that every workload is within the
+   accepted range.
+3. Run `pnpm perf:ab --base <base-rev> --head <head-rev>` for paired evidence.
+4. Run `pnpm perf:compare` when you need to compare saved reports.
+5. Run `pnpm perf:alloc`, `pnpm perf:cold`, or `pnpm perf:pipeline` when the
+   change affects memory, startup, or pipeline layers.
+6. Attach the report summary to the pull request. State the command, options,
+   process count, round count, and machine load.
+7. Update a baseline only with `pnpm perf:baseline` on a quiet machine when the
+   issue, release, or measurement method requires it. Do not edit a baseline by
+   hand.
 
 ## Troubleshooting
 

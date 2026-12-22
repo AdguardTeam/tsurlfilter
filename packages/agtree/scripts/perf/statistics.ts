@@ -1,4 +1,8 @@
+/* eslint-disable import/extensions -- The plain module is shared with the restricted Node child. */
+
 import { RuntimeKind } from '../shared/runtime-kind';
+
+import { chunkMinima as sharedChunkMinima } from './chunk-minimum-core.mjs';
 
 export { RuntimeKind } from '../shared/runtime-kind';
 
@@ -116,6 +120,8 @@ export enum PerformanceVerdict {
     NoDifference = 'no-difference',
     Inconclusive = 'inconclusive',
     Invalid = 'invalid',
+    Unavailable = 'unavailable',
+    NotComparable = 'not-comparable',
 }
 
 /**
@@ -173,24 +179,7 @@ export class PerformanceStatistics {
      * @returns One minimum duration per chunk.
      */
     public static chunkMinima(rounds: readonly (readonly number[])[]): number[] {
-        if (rounds.length === 0) {
-            throw new Error('Chunk minima require at least one round');
-        }
-        const chunkCount = rounds[0].length;
-        if (chunkCount === 0) {
-            throw new Error('Chunk minima require at least one chunk');
-        }
-        const minima = Array.from({ length: chunkCount }, () => Number.POSITIVE_INFINITY);
-        for (const round of rounds) {
-            if (round.length !== chunkCount) {
-                throw new Error('Every round must have the same chunk count');
-            }
-            PerformanceStatistics.assertSamples(round, 'finite chunk samples');
-            for (let index = 0; index < chunkCount; index += 1) {
-                minima[index] = Math.min(minima[index], round[index]);
-            }
-        }
-        return minima;
+        return sharedChunkMinima(rounds);
     }
 
     /**

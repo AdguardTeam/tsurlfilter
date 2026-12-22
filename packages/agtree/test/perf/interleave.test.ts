@@ -23,6 +23,7 @@ describe('Vitest interleave helper', () => {
         }> = [];
         let compareOptions: unknown;
         let replayed: number[][] = [];
+        let observed: string[] = [];
         const benchFunction = (name: string, options: unknown, fn: () => { overriddenDuration: number }) => {
             const registration = { name, options, fn };
             registrations.push(registration);
@@ -54,8 +55,15 @@ describe('Vitest interleave helper', () => {
                     return 1;
                 },
             },
-        }, { rounds: 2, now });
+        }, {
+            rounds: 2,
+            now,
+            onMeasured: (measurements) => {
+                observed = measurements.map((measurement) => measurement.name);
+            },
+        });
 
+        expect(observed).toEqual(['a', 'b']);
         expect(order.filter((entry) => !entry.endsWith(':0:16'))).toEqual([
             'a:0:8',
             'a:8:16',
@@ -74,6 +82,39 @@ describe('Vitest interleave helper', () => {
         expect(replayed).toEqual([[2, 2], [2, 2]]);
     });
 
+    it('runs one structural variant without calling compare', async () => {
+        let clock = 0;
+        const now = (): number => {
+            const value = clock;
+            clock += 1;
+            return value;
+        };
+        let compareCalled = false;
+        let runOptions: unknown;
+        const registration = {
+            name: 'current',
+            options: {},
+            fn: () => ({ overriddenDuration: 1 }),
+            run: async (options: unknown) => {
+                runOptions = options;
+                return {};
+            },
+        };
+        const bench = Object.assign(() => registration, {
+            compare: async () => {
+                compareCalled = true;
+                return {};
+            },
+        }) as unknown as Bench;
+
+        await InterleavedBenchmark.compare(bench, {
+            current: { size: 1, run: () => 1 },
+        }, { rounds: 1, now });
+
+        expect(compareCalled).toBe(false);
+        expect(runOptions).toEqual({ warmup: false, time: 0, iterations: 1 });
+    });
+
     it('repeats a tiny chunk until it reaches the target with a coarse clock', async () => {
         let actualNs = 0;
         const now = (): number => {
@@ -84,7 +125,7 @@ describe('Vitest interleave helper', () => {
             fn: () => { overriddenDuration: number };
         }> = [];
         const benchFunction = (_name: string, _options: unknown, fn: () => { overriddenDuration: number }) => {
-            const registration = { fn };
+            const registration = { fn, run: async () => ({}) };
             registrations.push(registration);
             return registration;
         };
@@ -104,6 +145,31 @@ describe('Vitest interleave helper', () => {
 
         const duration = registrations[0].fn().overriddenDuration;
         expect(duration).toBeGreaterThan(0);
+    });
+
+    it('keeps a fixed chunk size, so a chunk never splits an input group', async () => {
+        const ranges = new Set<string>();
+        let clock = 0;
+        const bench = (() => ({ run: async () => ({}) })) as unknown as Bench;
+
+        await InterleavedBenchmark.compare(bench, {
+            grouped: {
+                size: 10,
+                run: (from, to) => {
+                    ranges.add(`${from}:${to}`);
+                    return 1;
+                },
+            },
+        }, {
+            rounds: 1,
+            chunkSize: 4,
+            now: () => {
+                clock += 1;
+                return clock;
+            },
+        });
+
+        expect([...ranges]).toEqual(['0:10', '0:4', '4:8', '8:10']);
     });
 
     it('rejects a zero-sink variant even when another variant is live', async () => {

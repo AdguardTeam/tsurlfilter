@@ -3,6 +3,26 @@ import { describe, expect, it } from 'vitest';
 import { NodeProcessExecutor } from '../../scripts/perf/node-process-transport';
 
 describe('bounded Node process execution', () => {
+    it('stops a child at the configured timeout', async () => {
+        await expect(NodeProcessExecutor.execute({
+            cwd: process.cwd(),
+            args: ['-e', 'setTimeout(() => {}, 1000)'],
+            timeoutMs: 20,
+            maxStdoutBytes: 1024,
+            maxStderrBytes: 1024,
+        })).rejects.toThrow(/timed out/i);
+    });
+
+    it('bounds standard output instead of buffering without a limit', async () => {
+        await expect(NodeProcessExecutor.execute({
+            cwd: process.cwd(),
+            args: ['-e', "process.stdout.write('x'.repeat(10000))"],
+            timeoutMs: 5000,
+            maxStdoutBytes: 128,
+            maxStderrBytes: 1024,
+        })).rejects.toThrow(/stdout.*limit|output.*limit/i);
+    });
+
     it('times out a child with its process index and captured stderr', async () => {
         await expect(NodeProcessExecutor.execute({
             cwd: process.cwd(),

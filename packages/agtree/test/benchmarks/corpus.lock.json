@@ -1,0 +1,297 @@
+{
+    "schema": "agtree-corpus-lock/1",
+    "repositories": {
+        "FiltersRegistry": {
+            "url": "https://github.com/AdguardTeam/FiltersRegistry.git",
+            "rawUrl": "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry",
+            "commit": "d03feb527ce0f91efa78685a64571de4607278bb",
+            "files": [
+                {
+                    "path": "filters/filter_2_Base/filter.txt",
+                    "bytes": 8216763,
+                    "sha256": "f586b3ef57a187884b755fcfc5f97de949b986e5d62cbf068d6c8ce310a28558",
+                    "role": "adguard-intermediate"
+                },
+                {
+                    "path": "platforms/windows/filters/1.txt",
+                    "bytes": 964772,
+                    "sha256": "278b2b0df6a71e23ff857726b25539bef2ac93f1dbf8665fee3a591ecda6cefb",
+                    "role": "adguard-platform"
+                },
+                {
+                    "path": "platforms/windows/filters/11.txt",
+                    "bytes": 628352,
+                    "sha256": "9bcbce6204fdf5a146b3364dddbfe31fe1be9f9ac0551a6fd338c15d3cf3190f",
+                    "role": "adguard-platform"
+                },
+                {
+                    "path": "platforms/windows/filters/17.txt",
+                    "bytes": 186030,
+                    "sha256": "88877c0a30e96c9dda6905046e71c6d73ac6123cf5da0250f3783644b9a50701",
+                    "role": "adguard-platform"
+                },
+                {
+                    "path": "platforms/windows/filters/18.txt",
+                    "bytes": 1783326,
+                    "sha256": "cd03a37a5b16ea13139c97bc73b23df49d72175450660845c1fa6baa8a712201",
+                    "role": "adguard-platform"
+                },
+                {
+                    "path": "platforms/windows/filters/19.txt",
+                    "bytes": 1504058,
+                    "sha256": "277f855d11362c872698fd9a03b70ab5ec2053e06a325c5d4ea3ff2f6cdadf9f",
+                    "role": "adguard-platform"
+                },
+                {
+                    "path": "platforms/windows/filters/2.txt",
+                    "bytes": 7485360,
+                    "sha256": "f265d07218d06d8dadb311bbea2fdf9ed02f77dab371762490af578ee48959af",
+                    "role": "adguard-platform"
+                },
+                {
+                    "path": "platforms/windows/filters/21.txt",
+                    "bytes": 851015,
+                    "sha256": "050db3d154871ebc720c55f309d28ec3934503f38e25143694f52df39ceb9102",
+                    "role": "adguard-platform"
+                },
+                {
+                    "path": "platforms/windows/filters/22.txt",
+                    "bytes": 155724,
+                    "sha256": "00b7addf25f18a6613b0112b4cc2d7d758bf4d13731179571b730d9f38126f75",
+                    "role": "adguard-platform"
+                },
+                {
+                    "path": "platforms/windows/filters/224.txt",
+                    "bytes": 741556,
+                    "sha256": "95e33f2868e3fdcd26d1faf5eb1e3365fc698331d2669fa0abf20bd155db4531",
+                    "role": "adguard-platform"
+                },
+                {
+                    "path": "platforms/windows/filters/3.txt",
+                    "bytes": 18630077,
+                    "sha256": "d638514130a19f57f9020bd683e67f09a5563c1a2f8e921904794fda3447b115",
+                    "role": "adguard-platform"
+                },
+                {
+                    "path": "platforms/windows/filters/4.txt",
+                    "bytes": 967978,
+                    "sha256": "49fb059f47e83232cd9be4b0d8bf02805206eeb3c574051a1cd337923036d8c4",
+                    "role": "adguard-platform"
+                },
+                {
+                    "path": "platforms/windows/filters/7.txt",
+                    "bytes": 777636,
+                    "sha256": "377787a81738c81199e1a3f72a226494f04f6cb444ce52644a8b3bbbc13e6b74",
+                    "role": "adguard-platform"
+                }
+            ]
+        },
+        "uAssets": {
+            "url": "https://github.com/uBlockOrigin/uAssets.git",
+            "rawUrl": "https://raw.githubusercontent.com/uBlockOrigin/uAssets",
+            "commit": "52470d6a8e5d50ebd65963dc9ec7ce30e7cc8957",
+            "files": [
+                {
+                    "path": "filters/annoyances-cookies.txt",
+                    "bytes": 379227,
+                    "sha256": "6efd2774bb06519c99de2fe85e856e79435f9c0beb889fa5e3640aa8ef7101c5",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/annoyances-others.txt",
+                    "bytes": 408069,
+                    "sha256": "f1c23f5d86a2dc7bd5ca1e31b5e3948559cfede6250ed910bf17ffd90796c56e",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/badware.txt",
+                    "bytes": 267330,
+                    "sha256": "0de30e8d3423340f902647ee2381b506c5fe1b22247e8b4f944598c795ce8fb5",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2020.txt",
+                    "bytes": 130241,
+                    "sha256": "3259a1c02c010804204d5f6a25155673fb553fe4dffe17df708b597476259a48",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2021.txt",
+                    "bytes": 160879,
+                    "sha256": "74d7c324d7185f075d037e1f5fb02d8507cea0e218b3c794b2d5e478151977b8",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2022.txt",
+                    "bytes": 157169,
+                    "sha256": "f6bf8f8da1ad1d322bf782c35d386e1695fe1d336dad686598c7a1524e352be8",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2023.txt",
+                    "bytes": 215150,
+                    "sha256": "17c26898216b86fcb5bcc785aa5fc4f72a5c76965ffdd8e5eb81bdbfa0655031",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2024.txt",
+                    "bytes": 231232,
+                    "sha256": "b3dd9e1dfed1985f0fc33df6060bd137d65ed318ca32c2787f7ab91d5a66bb53",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2025.txt",
+                    "bytes": 170966,
+                    "sha256": "d858d6a5cca5391e255147029d7dc540e3edf02684dda399114d8440b1d0cbd2",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-2026.txt",
+                    "bytes": 122104,
+                    "sha256": "d805e159e5166917924678c886853b800af45480258fc53f6fb90230606cb817",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-general.txt",
+                    "bytes": 703205,
+                    "sha256": "46e4ab77ac0fe39c6adb38fe6413ea4eba6cb654acbf8528ac3a1448bb292a31",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters-mobile.txt",
+                    "bytes": 20903,
+                    "sha256": "d47b240a3305d4ff5d401dbe13297cac4500cb60c4758b46e33cc118e6cbe81e",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/filters.txt",
+                    "bytes": 455159,
+                    "sha256": "0bf1f37f2104ce480ac7559097a06da6a0925154cf305596900013bc04a4600e",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/legacy.txt",
+                    "bytes": 25299,
+                    "sha256": "eca8305a8c7b60323dd4fb0e404998edb8effd6be338f3563f3064a6a33e20e4",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/privacy-removeparam.txt",
+                    "bytes": 182518,
+                    "sha256": "c7d4e2295262e9e509a522ba689cada33119ce05ddffb2cd18a2af00a641bf53",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/privacy.txt",
+                    "bytes": 186142,
+                    "sha256": "0d4a6e2536452d77e64b32528ae3515b096590fb8e6bdfd9b4c9bf3c4d629fc5",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/quick-fixes.txt",
+                    "bytes": 77862,
+                    "sha256": "af287e0488fc11988f6ac0a2f0bd13409c63ca08f7a5c9b3d6c34ce4b28b0cb7",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/ubo-link-shorteners.txt",
+                    "bytes": 129459,
+                    "sha256": "26c13d006e921f72ee74c635b952df291b2d2f92325429502f3211f3d3c46559",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/ubol-filters.txt",
+                    "bytes": 35191,
+                    "sha256": "5b42245ed5d9a21232e80d0e6438b2c07e81e856b56a887647cd0982506f2fe8",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "filters/unbreak.txt",
+                    "bytes": 282179,
+                    "sha256": "2de14fb3ee6e304b7b4efd8bb44ab9afe21a8011c484936adb82372f801da629",
+                    "role": "ubo-list"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-ai.txt",
+                    "bytes": 14764,
+                    "sha256": "756dd5503b730bc59980fc4e3d255f73f237be8dd4a1f39d37360feeb2505c46",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-annoyances.txt",
+                    "bytes": 165024,
+                    "sha256": "ff35fca72b08e3b241cd73b0431ca6cc6487d7c607a5ff11f5ec4957bff77300",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-chat.txt",
+                    "bytes": 10222,
+                    "sha256": "0d2874c3a46d9ec5261b09361fcf5f8a85d553f65c69350db3737e6a46675c89",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-cookies.txt",
+                    "bytes": 1223267,
+                    "sha256": "aa1bcf5e72c9b35012cfcd5015fbdf1e8ff668c9a08affed344b0db4a4330afe",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-newsletters.txt",
+                    "bytes": 305235,
+                    "sha256": "e935cded7049640986d483117f7b12aaccd5a76c8f251e01fa2c4a68e12752a4",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-notifications.txt",
+                    "bytes": 77279,
+                    "sha256": "388d4404f86604cafb35e1156ff836761131bd7633dfc689cafca89a478dc8af",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist-social.txt",
+                    "bytes": 409486,
+                    "sha256": "9a01fa1478f4445d1ca74d59147a1b99609b7c1f564ef99394218ad19e06afd5",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "thirdparties/easylist/easylist.txt",
+                    "bytes": 2171620,
+                    "sha256": "e37bb10fb180d27e4078e43285e8dc4077ce88b53efffe2f348e5793979ef0ec",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "thirdparties/easylist/easyprivacy.txt",
+                    "bytes": 1518065,
+                    "sha256": "02e0c999556db61d7fb8af5428936a6cb18a2807fb71bf17156b748ea7b87418",
+                    "role": "adguard-thirdparty"
+                },
+                {
+                    "path": "thirdparties/urlhaus-filter/urlhaus-filter-online.txt",
+                    "bytes": 42829,
+                    "sha256": "fce2012304dae43315a121bed3c1c4f175739d68060f200dc2742cde6d2686ef",
+                    "role": "adguard-thirdparty"
+                }
+            ]
+        },
+        "abp-filters-anti-cv": {
+            "url": "https://gitlab.com/eyeo/anti-cv/abp-filters-anti-cv.git",
+            "rawUrl": "https://gitlab.com/eyeo/anti-cv/abp-filters-anti-cv/-/raw",
+            "commit": "e7f18bcadf1d2c2a0c48ef5b86ccc93078c836ef",
+            "files": [
+                {
+                    "path": "english.txt",
+                    "bytes": 424824,
+                    "sha256": "96fe3ad04a8bf19ad240bed8657946b474c79d8fd17d438edb1eeceeb9ab6b1c",
+                    "role": "abp-list"
+                },
+                {
+                    "path": "RM.txt",
+                    "bytes": 111511,
+                    "sha256": "ec7227a32b261bddbea6bdc0aff4e3fffb56aaaf1a425d1da5e8dd13f587f300",
+                    "role": "abp-list"
+                }
+            ]
+        }
+    },
+    "providers": {}
+}

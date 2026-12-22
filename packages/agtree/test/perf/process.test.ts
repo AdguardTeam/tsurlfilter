@@ -120,6 +120,59 @@ describe('performance process aggregation', () => {
 });
 
 describe('measurement warm-up', () => {
+    it('uses prepared fixed-size chunks for list workloads', () => {
+        let clock = 0n;
+        const now = (): bigint => {
+            const value = clock;
+            clock += 1000n;
+            return value;
+        };
+        const ranges: Array<[number, number]> = [];
+        const run = (): number => 1;
+
+        ChunkMeasurement.measure([{
+            name: 'list',
+            size: 4,
+            run,
+            prepare: (from, to) => ranges.push([from, to]),
+        }], {
+            rounds: 1,
+            now,
+            warmupPasses: 8,
+            warmupNs: 0,
+            chunkSize: 2,
+        });
+
+        expect(ranges.slice(-2)).toEqual([[0, 2], [2, 4]]);
+    });
+
+    it('sizes chunks from run time instead of slow preparation time', () => {
+        let clock = 0n;
+        const prepare = vi.fn(() => {
+            clock += 10_000_000n;
+        });
+        const run = (from: number, to: number): number => {
+            clock += BigInt(to - from) * 8_000n;
+            return 1;
+        };
+
+        const [result] = ChunkMeasurement.measure([{
+            name: 'slow-prepare',
+            size: 100,
+            prepare,
+            run,
+        }], {
+            rounds: 1,
+            now: () => clock,
+            warmupPasses: 1,
+            warmupNs: 1,
+            chunkTargetNs: 400_000,
+        });
+
+        expect(result.chunkSize).toBe(50);
+        expect(prepare).toHaveBeenCalled();
+    });
+
     it('uses an injected clock and reaches both minimum pass and time limits', () => {
         let clock = 0n;
         const now = (): bigint => {

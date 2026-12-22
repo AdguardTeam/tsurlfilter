@@ -7,9 +7,12 @@ import {
 } from 'vitest';
 
 import { AbCli } from '../../scripts/perf/ab-cli';
+import { AllocCli } from '../../scripts/perf/alloc-cli';
 import { PerformanceArtifacts } from '../../scripts/perf/artifacts';
+import { ColdCli } from '../../scripts/perf/cold-cli';
 import { CompareCli } from '../../scripts/perf/compare-cli';
 import { BenchmarkFamily, BenchmarkList } from '../../scripts/perf/datasets';
+import { PipelineCli } from '../../scripts/perf/pipeline-cli';
 
 const originalResolve = PerformanceArtifacts.resolve;
 
@@ -42,6 +45,20 @@ describe('performance command arguments', () => {
             lists: [BenchmarkList.AdGuardBase],
         });
         expect(smoke).toMatchObject({ processes: 2, rounds: 3 });
+
+        expect(AbCli.parseArgs([
+            '--base',
+            'dist',
+            '--head',
+            'dist',
+            '--lists',
+            'frozen',
+            '--families',
+            'net.mod1,ov.scr.args4+',
+        ])).toMatchObject({
+            lists: [BenchmarkList.Frozen],
+            families: [BenchmarkFamily.NetworkModifier1, BenchmarkFamily.ScriptletArguments4],
+        });
     });
 
     it('rejects invalid process counts and unknown options', () => {
@@ -49,6 +66,45 @@ describe('performance command arguments', () => {
             .toThrow(/processes/i);
         expect(() => AbCli.parseArgs(['--base', 'dist', '--head', 'dist', '--unknown', 'value']))
             .toThrow(/unknown option/i);
+    });
+
+    it('parses allocation smoke limits and requires a byte-aligned probe', () => {
+        expect(AllocCli.parseArgs(['--max-lines', '100', '--passes', '1', '--probe-bytes', '1024']))
+            .toMatchObject({ maxLines: 100, passes: 1, probeBytes: 1024 });
+        expect(() => AllocCli.parseArgs(['--probe-bytes', '1023'])).toThrow(/multiple of 8/i);
+    });
+
+    it('parses cold sample counts and rejects warm-up options', () => {
+        expect(ColdCli.parseArgs(['--samples', '1'])).toEqual({ head: 'dist', samples: 1 });
+        expect(() => ColdCli.parseArgs(['--samples', '0'])).toThrow(/samples/i);
+        expect(() => ColdCli.parseArgs(['--rounds', '25'])).toThrow(/unknown option/i);
+    });
+
+    it('parses pipeline smoke controls', () => {
+        expect(PipelineCli.parseArgs([
+            '--max-lines', '100',
+            '--processes', '2',
+            '--rounds', '2',
+            '--chunk-size', '50',
+            '--allocation-passes', '1',
+            '--gc-passes', '1',
+        ])).toEqual({
+            head: 'dist',
+            maxLines: 100,
+            processes: 2,
+            rounds: 2,
+            chunkSize: 50,
+            allocationPasses: 1,
+            gcPasses: 1,
+        });
+        expect(PipelineCli.parseArgs([])).toMatchObject({ processes: 5 });
+        expect(() => PipelineCli.parseArgs(['--processes', '0'])).toThrow(/processes/i);
+    });
+
+    it.each([AllocCli, ColdCli, PipelineCli])('selects a revision build in $name', (cli) => {
+        expect(cli.parseArgs(['--head', 'HEAD~1']).head).toBe('HEAD~1');
+        expect(cli.parseArgs([]).head).toBe('dist');
+        expect(() => cli.parseArgs(['--head'])).toThrow(/requires a value/i);
     });
 
     it('parses comparison paths and Markdown format', () => {

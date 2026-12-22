@@ -1,6 +1,11 @@
 import { type Bench, type BenchRegistration, type BenchRunOptions } from 'vitest';
 
-import { ChunkMeasurement, DEFAULT_ROUNDS, NODE_CHUNK_TARGET_NS } from './measurement';
+import {
+    ChunkMeasurement,
+    DEFAULT_ROUNDS,
+    type ImplementationMeasurement,
+    NODE_CHUNK_TARGET_NS,
+} from './measurement';
 
 /**
  * One ranged Vitest benchmark variant.
@@ -35,6 +40,16 @@ export interface InterleaveOptions {
      * Target chunk duration in milliseconds.
      */
     chunkTargetMs?: number;
+
+    /**
+     * Fixed chunk size for variants that accept only whole input groups.
+     */
+    chunkSize?: number;
+
+    /**
+     * Receives chunk-minimum measurements before tinybench replay.
+     */
+    onMeasured?: (measurements: readonly ImplementationMeasurement[]) => void;
 }
 
 /**
@@ -67,7 +82,9 @@ export class InterleavedBenchmark {
             chunkTargetNs: options.chunkTargetMs === undefined
                 ? NODE_CHUNK_TARGET_NS
                 : options.chunkTargetMs * 1e6,
+            chunkSize: options.chunkSize,
         });
+        options.onMeasured?.(measurements);
         const zeroSink = measurements.find((measurement) => measurement.sink === 0);
         if (zeroSink) {
             throw new Error(`Interleaved benchmark variant ${zeroSink.name} produced no observable results`);
@@ -85,9 +102,13 @@ export class InterleavedBenchmark {
             { async: false },
             () => ({ overriddenDuration: measurement.compositeNs / 1e6 }),
         ));
+        const runOptions: BenchRunOptions = { warmup: false, time: 0, iterations: rounds };
+        if (registrations.length === 1) {
+            return registrations[0].run(runOptions);
+        }
         const compare = bench.compare as unknown as (
             ...args: [...BenchRegistration<string>[], BenchRunOptions]
         ) => Promise<unknown>;
-        return compare(...registrations, { warmup: false, time: 0, iterations: rounds });
+        return compare(...registrations, runOptions);
     }
 }

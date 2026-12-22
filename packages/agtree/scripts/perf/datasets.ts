@@ -6,21 +6,17 @@ import { LineSplitter } from '../shared/lines';
 import type { CorpusMetadata } from '../shared/report-metadata';
 
 import { PerformanceUnavailableError } from './artifacts';
+import { BenchmarkFamily } from './families';
+import { FrozenDatasetStore } from './frozen-store';
+
+export { BenchmarkFamily } from './families';
 
 /**
- * Rule families supported by the performance commands.
- */
-export enum BenchmarkFamily {
-    All = 'all',
-    Comment = 'comment',
-    NetworkPlain = 'net.plain',
-}
-
-/**
- * Committed fixture lists.
+ * Committed fixture lists and the frozen corpus.
  */
 export enum BenchmarkList {
     AdGuardBase = 'ag-base',
+    Frozen = 'frozen',
 }
 
 /**
@@ -74,11 +70,11 @@ export interface PerformanceDatasetSelection {
 }
 
 /**
- * Loads fixtures and selects the minimal benchmark families.
+ * Loads fixtures and selects frozen benchmark families.
  */
 export class PerformanceDatasets {
     /**
-     * Selects one supported family without consulting the build under test.
+     * Selects one committed-fixture fallback family without consulting the build under test.
      *
      * @param lines Source lines.
      * @param family Family identifier.
@@ -95,7 +91,7 @@ export class PerformanceDatasets {
         if (family === BenchmarkFamily.NetworkPlain) {
             return lines.filter((line) => /^\|{1,2}[^\s$#]+$/.test(line));
         }
-        throw new PerformanceUnavailableError(`Family ${family} is unavailable in the minimal dataset`);
+        throw new PerformanceUnavailableError(`Family ${family} requires the frozen dataset`);
     }
 
     /**
@@ -108,7 +104,7 @@ export class PerformanceDatasets {
      */
     public static load(list: BenchmarkList, packageRoot: string): LoadedCorpus {
         if (list !== BenchmarkList.AdGuardBase) {
-            throw new PerformanceUnavailableError(`List ${list} is unavailable in the minimal dataset`);
+            throw new PerformanceUnavailableError(`List ${list} requires the frozen dataset store`);
         }
         const fixture = path.join(packageRoot, 'test', 'fixtures', 'ag-base.txt');
         const body = readFileSync(fixture);
@@ -137,19 +133,55 @@ export class PerformanceDatasets {
         families: BenchmarkFamily[],
         packageRoot: string,
     ): PerformanceDatasetSelection {
-        const corpus: CorpusMetadata[] = [];
+        const corpus = new Map<string, CorpusMetadata>();
         const workloads: WorkloadDataset[] = [];
+        let frozen: FrozenDatasetStore | undefined;
         for (const list of lists) {
-            const loaded = PerformanceDatasets.load(list, packageRoot);
-            corpus.push(loaded.metadata);
-            workloads.push({ family: BenchmarkFamily.All, list, lines: loaded.lines });
-            for (const family of families) {
-                if (family !== BenchmarkFamily.All) {
-                    workloads.push({ family, list, lines: PerformanceDatasets.select(loaded.lines, family) });
+            if (list === BenchmarkList.Frozen) {
+                frozen ??= new FrozenDatasetStore(packageRoot);
+                for (const metadata of frozen.corpusMetadata()) {
+                    corpus.set(metadata.name, metadata);
+                }
+                for (const family of families) {
+                    workloads.push({
+                        family,
+                        list,
+                        lines: family === BenchmarkFamily.All
+                            ? frozen.suite('comprehensive')
+                            : frozen.family(family),
+                    });
+                }
+            } else {
+                const loaded = PerformanceDatasets.load(list, packageRoot);
+                corpus.set(loaded.metadata.name, loaded.metadata);
+                for (const family of families) {
+                    workloads.push({
+                        family,
+                        list,
+                        lines: PerformanceDatasets.select(loaded.lines, family),
+                    });
                 }
             }
         }
-        return { corpus, workloads };
+        return {
+            corpus: [...corpus.values()].sort(PerformanceDatasets.compareCorpus),
+            workloads,
+        };
+    }
+
+    /**
+     * Compares corpus metadata by code-unit name order.
+     *
+     * @param left Left corpus metadata.
+     * @param right Right corpus metadata.
+     *
+     * @returns Negative, zero, or positive ordering value.
+     */
+    private static compareCorpus(left: CorpusMetadata, right: CorpusMetadata): number {
+        if (left.name === right.name) {
+            return 0;
+        }
+        return left.name < right.name ? -1 : 1;
     }
 
     /**

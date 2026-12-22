@@ -207,7 +207,7 @@ export class AbCli {
      */
     private static parseFamilies(value: string): BenchmarkFamily[] {
         const families = value.split(',') as BenchmarkFamily[];
-        const supported = [BenchmarkFamily.Comment, BenchmarkFamily.NetworkPlain];
+        const supported = Object.values(BenchmarkFamily);
         if (families.length === 0 || families.some((family) => !supported.includes(family))) {
             throw new Error(`Unsupported families: ${value}`);
         }
@@ -226,7 +226,8 @@ export class AbCli {
      */
     private static parseLists(value: string): BenchmarkList[] {
         const lists = value.split(',') as BenchmarkList[];
-        if (lists.length === 0 || lists.some((list) => list !== BenchmarkList.AdGuardBase)) {
+        const supported = Object.values(BenchmarkList);
+        if (lists.length === 0 || lists.some((list) => !supported.includes(list))) {
             throw new Error(`Unsupported lists: ${value}`);
         }
         if (new Set(lists).size !== lists.length) {
