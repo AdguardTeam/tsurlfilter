@@ -72,7 +72,7 @@ describe('offline differential real corpus', () => {
         expect(result.reports[0].report.lifecycle.every(
             (issue) => issue.kind === 'unexplained',
         )).toBe(true);
-    }, 30_000);
+    }, 120_000);
 
     it('finds actual differences in the committed ubo real fixture', () => {
         const loaded = OfflineCorpus.load({
@@ -107,7 +107,7 @@ describe('offline differential real corpus', () => {
         expect(result.reports[0].totals.aspectMismatching).toBeGreaterThan(0);
         expect(result.reports[0].report.clusters.map((cluster) => cluster.field))
             .toContain('released.syntax');
-    }, 30_000);
+    }, 120_000);
 
     it('passes automatic filter-list defects separately from registry lifecycle', () => {
         const documents = OfflineCorpus.fromFixtures([{

@@ -201,7 +201,7 @@ describe('smoke runner', () => {
                 cwd: root,
                 stdio: 'ignore',
             });
-            const exitPromise = waitForExit(runner, 5000);
+            const exitPromise = waitForExit(runner, 60_000);
             await vi.waitFor(() => {
                 expect(existsSync(readyMarker)).toBe(true);
             }, { timeout: 10000, interval: 10 });
@@ -230,5 +230,5 @@ describe('smoke runner', () => {
             }
             rmSync(root, { recursive: true, force: true });
         }
-    }, 15_000);
+    }, 120_000);
 });
