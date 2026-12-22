@@ -518,7 +518,8 @@ describe('CoreLibs differential command', () => {
     });
 
     it('sends the corpus to the adapter in batches', async () => {
-        const count = CoreLibsDifferential.batchSize + 1;
+        const batchSize = 3;
+        const count = batchSize + 1;
         const sizes: number[] = [];
         const runWith = (failingBatch?: number, missingRecords = 0) => {
             sizes.length = 0;
@@ -528,6 +529,7 @@ describe('CoreLibs differential command', () => {
                     text: '||example.com^\n'.repeat(count),
                 }], [OfflineSuite.Fixtures]),
                 captureArtifacts: false,
+                batchSize,
                 runner: async ({ rules }: { rules: readonly string[] }) => {
                     sizes.push(rules.length);
                     const failed = sizes.length === failingBatch;
@@ -547,7 +549,7 @@ describe('CoreLibs differential command', () => {
 
         const passed = await runWith();
         expect(passed.status, passed.reason).toBe(OperationStatus.Passed);
-        expect(sizes).toEqual([CoreLibsDifferential.batchSize, 1]);
+        expect(sizes).toEqual([batchSize, 1]);
         expect(passed.reports[0].totals.lines).toBe(count);
 
         expect(await runWith(2)).toEqual({
@@ -555,8 +557,8 @@ describe('CoreLibs differential command', () => {
             reason: 'The adapter timed out',
             reports: [],
         });
-        expect((await runWith(undefined, 1)).reason).toMatch(/line count mismatch: expected 100000, received 99999/i);
-    }, 120_000);
+        expect((await runWith(undefined, 1)).reason).toMatch(/line count mismatch: expected 3, received 2/i);
+    });
 
     it('compares comments and blank lines when the reference has no subtype or exception flag for them', async () => {
         const lines = ['! comment', '', '||example.com^'];

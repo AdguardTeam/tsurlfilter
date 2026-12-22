@@ -1072,7 +1072,7 @@
                 {
                     "field": "net.modifiers",
                     "family": "network/network",
-                    "signature": "value replace -+,a}\\}\\}\\)\\}\\)\\}\\}//",
+                    "signature": "value replace -+,a}\\}\\}\\)\\}\\)\\}\\}//, reference-only 3}\\}\\}\\)\\}\\)\\}\\}//",
                     "inputPattern": "\\$script,replace=/[^,]*\\{\\d+,\\d+\\}[^,]*//(?:,|$)",
                     "aspect": "canonical"
                 },
@@ -1215,35 +1215,35 @@
                 {
                     "field": "net.pattern",
                     "family": "network/network",
-                    "signature": "-+$a\\,a=/\\(a\\)/(a)/; net.modifiers: count reference-more",
+                    "signature": "-+$a\\,a=/\\(a\\)/(a)/; net.modifiers: reference-only document\\,replace=/\\(a\\)/(a)/",
                     "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
                     "aspect": "canonical"
                 },
                 {
                     "field": "net.pattern",
                     "family": "network/network",
-                    "signature": "-+$a\\,a=/a:\\{a:\\{a:\\{a:!a/; net.modifiers: count reference-more",
+                    "signature": "-+$a\\,a=/a:\\{a:\\{a:\\{a:!a/; net.modifiers: reference-only script\\,replace=/a:\\{a:\\{a:\\{a:!a/a:{a:{",
                     "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
                     "aspect": "canonical"
                 },
                 {
                     "field": "net.pattern",
                     "family": "network/network",
-                    "signature": "-+$a\\,a\\,a=/\"a\"/\"a\"/; net.modifiers: count reference-more",
+                    "signature": "-+$a\\,a\\,a=/\"a\"/\"a\"/; net.modifiers: reference-only xhr\\,1p\\,replace=/\"a\"/\"a\"/",
                     "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
                     "aspect": "canonical"
                 },
                 {
                     "field": "net.pattern",
                     "family": "network/network",
-                    "signature": "-+$a\\,a\\,a=/a a = \\{.*?'a'; net.modifiers: count reference-more",
+                    "signature": "-+$a\\,a\\,a=/a a = \\{.*?'a'; net.modifiers: reference-only script\\,1p\\,replace=/a a = \\{.*?'a': 'a\\.a'\\",
                     "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
                     "aspect": "canonical"
                 },
                 {
                     "field": "net.pattern",
                     "family": "network/network",
-                    "signature": "-+$a\\,a\\,a=/a a=\\{'a'.*?'a; net.modifiers: count reference-more",
+                    "signature": "-+$a\\,a\\,a=/a a=\\{'a'.*?'a; net.modifiers: reference-only script\\,1p\\,replace=/a a=\\{'a'.*?'a':'a'\\};a",
                     "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
                     "aspect": "canonical"
                 },
@@ -1351,7 +1351,7 @@
                 {
                     "field": "net.modifiers",
                     "family": "network/network",
-                    "signature": "value replace -,a}\\.\\a{a\\\\,a}\\.\\a{a\\\\,a+",
+                    "signature": "value replace -,a}\\.\\a{a\\\\,a}\\.\\a{a\\\\,a+, candidate-only 3, candidate-only 3, candidate-only 3, candidate-only 3",
                     "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d\\{1\\\\\\\\,3\\}",
                     "aspect": "canonical"
                 },

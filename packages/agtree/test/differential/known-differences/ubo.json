@@ -222,7 +222,7 @@
                 {
                     "field": "net.pattern",
                     "family": "network/network",
-                    "signature": "-$a=a:a+; net.modifiers: count candidate-more",
+                    "signature": "-$a=a:a+; net.modifiers: candidate-only removeheader=a:a",
                     "inputPattern": "\\$removeheader=request:"
                 }
             ],

@@ -171,6 +171,11 @@ export interface CoreLibsDifferentialOptions {
      * Injectable runner used by tests.
      */
     readonly runner?: CoreLibsRulesRunner;
+
+    /**
+     * Rules sent to one adapter process. Defaults to `CoreLibsDifferential.batchSize`.
+     */
+    readonly batchSize?: number;
 }
 
 /**
@@ -318,7 +323,12 @@ export class CoreLibsDifferential {
         }
         const rules = scope.entries.map((entry) => entry.text);
         const runner = options.runner ?? ((input) => CoreLibsRunner.run(input));
-        const outcome = await CoreLibsDifferential.referenceRecords(runner, rules, environment);
+        const outcome = await CoreLibsDifferential.referenceRecords(
+            runner,
+            rules,
+            environment,
+            options.batchSize ?? CoreLibsDifferential.batchSize,
+        );
         if (!('records' in outcome)) {
             return { ...outcome, reports: [] };
         }
@@ -540,6 +550,7 @@ export class CoreLibsDifferential {
      * @param runner Adapter function.
      * @param rules Rules of the whole corpus.
      * @param environment Process environment containing the adapter.
+     * @param batchSize Rules sent to one adapter process.
      *
      * @returns One record per rule, or the outcome of the first batch that did not complete.
      */
@@ -547,10 +558,11 @@ export class CoreLibsDifferential {
         runner: CoreLibsRulesRunner,
         rules: readonly string[],
         environment: NodeJS.ProcessEnv,
+        batchSize: number,
     ): Promise<{ records: CoreLibsCanonicalRecord[] } | { status: OperationStatus; reason?: string }> {
         const records: CoreLibsCanonicalRecord[] = [];
-        for (let start = 0; start < rules.length; start += CoreLibsDifferential.batchSize) {
-            const batch = rules.slice(start, start + CoreLibsDifferential.batchSize);
+        for (let start = 0; start < rules.length; start += batchSize) {
+            const batch = rules.slice(start, start + batchSize);
             const result = await runner({ rules: batch, environment });
             if (result.status !== OperationStatus.Passed) {
                 return {
