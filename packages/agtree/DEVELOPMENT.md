@@ -136,9 +136,11 @@ pnpm perf:cold --samples 5
 pnpm perf:pipeline --max-lines 10000 --processes 5 --rounds 25 --chunk-size 256
 ```
 
-`perf:alloc` measures allocated bytes per rule for the cursor and AST paths on
-the full list, ordinary comments, and plain network rules. It also measures
-retained AST bytes per line. Cursor retention is unavailable because cursor
+`perf:alloc` measures allocated bytes per rule for the cursor and AST paths. By
+default it measures the `comment` and `net.plain` families of the AdGuard Base
+fixture. Use `--families all,comment,net.plain` to add the full list.
+`--max-lines` limits the lines of each family, 10000 by default. The command
+also measures retained AST bytes per line. Cursor retention is unavailable because cursor
 results borrow reused buffers. The command rejects every allocation pass that
 contains GC and checks a known allocation within plus or minus 7 bytes. Its
 package script supplies `--expose-gc` and 1024 MiB minimum and maximum
@@ -161,17 +163,19 @@ least five processes and 25 rounds. Release rows require nine processes.
 Smaller samples remain `partial` and `inconclusive`. Stored structural-record
 restoration remains an explicit unavailable cell.
 
-These three commands measure `dist/`. Use `--head <rev>` to measure a revision
-build of `perf:baseline`. A baseline accepts only reports of such a build.
+These three commands measure `dist/`. Use `--head <path>` to measure another
+built `dist` directory. A missing artifact gives the status `unavailable` and
+exit code `2`. Any other failure gives `failed` and exit code `1`.
 
 `perf:compare` emits unavailable cells without costs or ratios. Allocation-only
 reports are `not-comparable`: their zero timing placeholders and byte values
 do not produce timing ratios.
 
-All commands write JSON and Markdown below `.perf/results/`. This directory
-is ignored. Reports include the artifact hash, corpus hash, runtime, command,
-machine, and load metadata. Do not make baseline, release, or comparative
-claims from a smoke run or a machine with high load.
+The measurement commands write JSON and Markdown below `.perf/results/`. This
+directory is ignored. `perf:compare` writes only to standard output. Reports include
+the artifact hash, corpus hash, runtime, command, machine, and load metadata. Do
+not make baseline, release, or comparative claims from a smoke run or a machine
+with high load.
 
 ### Building for Production
 
@@ -294,9 +298,11 @@ results. A smoke run is not a valid basis for a claim.
 - `pnpm bench:browser` runs Chromium, Firefox, and WebKit benchmarks and writes
   `.vitest/bench/agtree-browser.json`.
 - `pnpm bench:families` runs the opt-in frozen family matrix.
-- `pnpm perf:ab`, `pnpm perf:compare`, `pnpm perf:alloc`, `pnpm perf:cold`,
-  and `pnpm perf:pipeline` run the command-based measurements and write
+- `pnpm perf:ab`, `pnpm perf:alloc`, `pnpm perf:cold`, and
+  `pnpm perf:pipeline` run the command-based measurements and write
   `.perf/results/`.
+- `pnpm perf:compare` compares two saved reports and prints JSON or Markdown to
+  standard output.
 
 Timed cells use 0.4 ms chunk minima, at least eight warm-up passes, 300 ms of
 warm-up, and 25 rotating rounds by default. Reports include artifact hashes,
@@ -510,15 +516,13 @@ conversion, or another hot path:
 1. Build `dist/` before the measurement.
 2. Run a same-artifact A/A check and confirm that every workload is within the
    accepted range.
-3. Run `pnpm perf:ab --base <base-rev> --head <head-rev>` for paired evidence.
+3. Run `pnpm perf:ab --base <base-dist> --head <head-dist>` for paired evidence.
+   Use the paths of two built `dist` directories.
 4. Run `pnpm perf:compare` when you need to compare saved reports.
 5. Run `pnpm perf:alloc`, `pnpm perf:cold`, or `pnpm perf:pipeline` when the
    change affects memory, startup, or pipeline layers.
 6. Attach the report summary to the pull request. State the command, options,
    process count, round count, and machine load.
-7. Update a baseline only with `pnpm perf:baseline` on a quiet machine when the
-   issue, release, or measurement method requires it. Do not edit a baseline by
-   hand.
 
 ## Troubleshooting
 

@@ -291,14 +291,6 @@ module.exports = {
         tsconfigRootDir: path.join(__dirname),
         project: 'tsconfig.json',
     },
-    overrides: [
-        {
-            files: ['test/**/*.bench.ts', 'test/bench-support.ts'],
-            parserOptions: {
-                project: 'tsconfig.bench.json',
-            },
-        },
-    ],
     plugins: [
         'import',
         'import-newlines',

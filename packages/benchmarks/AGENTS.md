@@ -19,7 +19,8 @@ benchmark packages; it only holds the benchmark development guide
   and `pnpm perf:compare` in `packages/agtree`
 - **Linting**: ESLint (airbnb-typescript base), markdownlint
 - **Target Platform**: Node.js; browser numbers via a Vitest `browser` project
-  (`pnpm bench:browser`, Chromium and Firefox via the Playwright provider)
+  (`pnpm bench:browser` via the Playwright provider): Chromium, Firefox, and
+  WebKit for `agtree`, Chromium for `css-tokenizer`
 - **Not published**: benchmark files are development/measurement tools
 
 ## Where benchmarks live
@@ -51,7 +52,7 @@ Key files:
   `@adguard/agtree` bundle
 - `packages/agtree/test/converter-fixture.bench.ts` — whole-list and per-rule
   conversion vs `agtree-v4` over the committed uBO fixture, importing the
-  **built** `@adguard/agtree` bundle (Node + Chromium/Firefox)
+  **built** `@adguard/agtree` bundle (Node + browsers)
 - `packages/agtree/test/families.bench.ts` — opt-in frozen family matrix,
   Node only
 - `packages/css-tokenizer/test/tokenizer.bench.ts` — tokenizer vs competitors
