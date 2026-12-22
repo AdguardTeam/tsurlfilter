@@ -155,7 +155,6 @@
         "eslint-plugin-import-newlines": "catalog:",
         "eslint-plugin-jsdoc": "catalog:",
         "eslint-plugin-n": "catalog:",
-        "esbuild": "catalog:",
         "fs-extra": "catalog:",
         "fast-check": "catalog:",
         "javascript-stringify": "^2.1.0",
