@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { AdapterAspect } from '../../scripts/differential/adapter';
 import {
     CanonicalClass,
+    type CanonicalDomain,
     CanonicalField,
+    type CanonicalModifier,
     type CanonicalRecord,
     CanonicalRecords,
     CanonicalSentinel,
@@ -99,6 +101,98 @@ describe('difference signatures', () => {
             .toBe('negation ~third-party->third-party');
     });
 
+    it.each<[string, CanonicalModifier[], CanonicalModifier[], string]>([
+        [
+            'one negation',
+            [['third-party', true, null], ['image', false, null]],
+            [['third-party', false, null], ['image', false, null]],
+            'negation ~third-party->third-party',
+        ],
+        [
+            'two negations',
+            [['third-party', true, null], ['image', false, null]],
+            [['third-party', false, null], ['image', true, null]],
+            'negation ~third-party->third-party, negation image->~image',
+        ],
+        [
+            'one modifier with another negation and value',
+            [['domain', false, 'example.com']],
+            [['domain', true, 'example.com|']],
+            'negation domain->~domain, value domain -+|',
+        ],
+        [
+            'one modifier with another name and value',
+            [['from', false, 'example.com']],
+            [['to', false, 'example.com|']],
+            'name from->to, value from -+|',
+        ],
+        [
+            'an additional modifier before a changed one',
+            [['image', false, null]],
+            [['script', false, null], ['image', true, null]],
+            'candidate-only script, negation image->~image',
+        ],
+        [
+            'an additional modifier with a value',
+            [['image', false, null], ['domain', true, 'example.com']],
+            [['image', false, null]],
+            'reference-only ~domain=a.a',
+        ],
+        [
+            'another order',
+            [['image', false, null], ['script', false, null]],
+            [['script', false, null], ['image', false, null]],
+            'reference-only image, candidate-only image',
+        ],
+    ])('covers every differing modifier: %s', (_name, reference, candidate, signature) => {
+        expect(DifferenceSignature.forField(
+            CanonicalField.NetModifiers,
+            networkRecord({ [CanonicalField.NetModifiers]: reference }),
+            networkRecord({ [CanonicalField.NetModifiers]: candidate }),
+        )).toBe(signature);
+    });
+
+    it('names every differing content type', () => {
+        const signature = (reference: string[], candidate: string[]): string => DifferenceSignature.forField(
+            CanonicalField.NetTypes,
+            networkRecord({ [CanonicalField.NetTypes]: reference }),
+            networkRecord({ [CanonicalField.NetTypes]: candidate }),
+        );
+
+        expect(signature(['image'], ['image', 'popup'])).toBe('candidate-only popup');
+        expect(signature(['image'], ['script', 'popup'])).toBe('name image->script, candidate-only popup');
+    });
+
+    it('keeps the direction of a domain negation', () => {
+        const cosmetic = (...domains: CanonicalDomain[]): CanonicalRecord => (
+            networkRecord({ [CanonicalField.CosDomains]: domains })
+        );
+        const network = (...domains: CanonicalDomain[]): CanonicalRecord => (
+            networkRecord({ [CanonicalField.NetDomainLists]: [['domain', domains]] })
+        );
+        for (const [field, record] of [
+            [CanonicalField.CosDomains, cosmetic],
+            [CanonicalField.NetDomainLists, network],
+        ] as const) {
+            const plain = record(['example.com', false]);
+            const negated = record(['example.com', true]);
+
+            expect(DifferenceSignature.forField(field, plain, negated)).toBe('-+~');
+            expect(DifferenceSignature.forField(field, negated, plain)).toBe('-~+');
+        }
+    });
+
+    it('covers the changed items of lists with different lengths', () => {
+        const signature = (...domains: CanonicalDomain[]): string => DifferenceSignature.forField(
+            CanonicalField.CosDomains,
+            networkRecord({ [CanonicalField.CosDomains]: [['example.com', false], ['example.org', false]] }),
+            networkRecord({ [CanonicalField.CosDomains]: domains }),
+        );
+
+        expect(signature(['example.org', false])).toBe('length 2->1 -a.a+');
+        expect(signature(['example.com', true])).toBe('length 2->1 -+~ -a.a+');
+    });
+
     it('bounds work on long values after trimming common edges', () => {
         const left = `prefix-${'a'.repeat(3000)}-suffix`;
         const right = `prefix-${'b'.repeat(3000)}-suffix`;
@@ -130,6 +224,18 @@ describe('difference clustering', () => {
         const { clusters } = DifferenceClusterer.cluster([
             observation(networkRecord(), networkRecord(pattern)),
             observation(networkRecord(), networkRecord({ ...pattern, exception: true })),
+        ]);
+
+        expect(clusters).toHaveLength(2);
+    });
+
+    it('separates an additional differing modifier from the registered shape', () => {
+        const modifiers = (thirdParty: boolean, image: boolean): CanonicalRecord => networkRecord({
+            [CanonicalField.NetModifiers]: [['third-party', thirdParty, null], ['image', image, null]],
+        });
+        const { clusters } = DifferenceClusterer.cluster([
+            observation(modifiers(true, false), modifiers(false, false)),
+            observation(modifiers(true, false), modifiers(false, true)),
         ]);
 
         expect(clusters).toHaveLength(2);
