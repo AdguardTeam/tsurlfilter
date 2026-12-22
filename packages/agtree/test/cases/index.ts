@@ -5,6 +5,7 @@ import modifierErrors from './errors/modifier.cases';
 import networkBasic from './network/basic.cases';
 import corelibsDerived from './upstream/corelibs-derived.cases';
 import documentation from './upstream/docs.cases';
+import released from './upstream/released.cases';
 import ubo from './upstream/ubo.cases';
 import whitespace from './whitespace.cases';
 
@@ -15,6 +16,7 @@ const catalog = defineCaseCatalog({
     'network/basic': networkBasic,
     'upstream/corelibs-derived': corelibsDerived,
     'upstream/docs': documentation,
+    'upstream/released': released,
     'upstream/ubo': ubo,
     whitespace,
 });

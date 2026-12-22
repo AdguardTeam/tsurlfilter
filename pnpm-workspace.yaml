@@ -49,6 +49,7 @@ catalog:
   '@vitest/browser-playwright': ^5.0.0
   agtree-v4: npm:@adguard/agtree@4.2.1
   agtree-v5: npm:@adguard/agtree@5.0.1
+  tsurlfilter-v7: npm:@adguard/tsurlfilter@7.0.1
   archiver: ^7.0.1
   axios: ^1.15.0
   bowser: 2.11.0
