@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
     mkdirSync,
@@ -10,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { PerformanceArtifacts, PerformanceUnavailableError } from './artifacts';
+import { ImplementationRole } from './method';
 
 /**
  * Four AGTree entry points used by the downstream engine graph.
@@ -56,7 +58,7 @@ export interface DownstreamArtifactGraph {
     entries: DownstreamAgTreeEntries;
 
     /**
-     * SHA-256 over a sorted content manifest of the engine and AGTree entries.
+     * SHA-256 over a sorted content manifest of the engine and AGTree builds.
      */
     graphSha256: string;
 
@@ -88,7 +90,7 @@ export class DownstreamArtifacts {
             '@adguard/agtree/utils': path.join(distDirectory, 'utils', 'index.js'),
         };
         const engineEntryPath = path.resolve(packageRoot, '..', 'tsurlfilter', 'dist', 'es', 'index.js');
-        return DownstreamArtifacts.resolveGraph(packageRoot, 'head', engineEntryPath, entries);
+        return DownstreamArtifacts.resolveGraph(packageRoot, ImplementationRole.Head, engineEntryPath, entries);
     }
 
     /**
@@ -106,7 +108,7 @@ export class DownstreamArtifacts {
             '@adguard/agtree/utils': fileURLToPath(import.meta.resolve('agtree-v5/utils')),
         };
         const engineEntryPath = fileURLToPath(import.meta.resolve('tsurlfilter-v7'));
-        return DownstreamArtifacts.resolveGraph(packageRoot, 'base', engineEntryPath, entries);
+        return DownstreamArtifacts.resolveGraph(packageRoot, ImplementationRole.Base, engineEntryPath, entries);
     }
 
     /**
@@ -121,7 +123,7 @@ export class DownstreamArtifacts {
      */
     private static resolveGraph(
         packageRoot: string,
-        role: 'base' | 'head',
+        role: ImplementationRole,
         engineEntryPath: string,
         entries: DownstreamAgTreeEntries,
     ): DownstreamArtifactGraph {
@@ -136,21 +138,7 @@ export class DownstreamArtifacts {
                 `Downstream ${role} layout is unavailable. Build workspace TSUrlFilter and all four AGTree entries`,
             );
         }
-        const engineRoot = path.dirname(engineEntryPath);
-        const engineFiles = DownstreamArtifacts.javaScriptFiles(engineRoot);
-        const hash = createHash('sha256');
-        for (const file of engineFiles) {
-            const relative = path.relative(engineRoot, file).split(path.sep).join('/');
-            const body = readFileSync(file);
-            hash.update(`engine/${relative}\0${body.length}\0`);
-            hash.update(body);
-        }
-        for (const specifier of Object.keys(entries).sort()) {
-            const body = readFileSync(entries[specifier as keyof DownstreamAgTreeEntries]);
-            hash.update(`${specifier}\0${body.length}\0`);
-            hash.update(body);
-        }
-        const graphSha256 = hash.digest('hex');
+        const graphSha256 = DownstreamArtifacts.graphSha256(engineEntryPath, entries);
         const inputDirectory = path.join(packageRoot, '.perf', 'inputs');
         mkdirSync(inputDirectory, { recursive: true });
         const engineFacadePath = path.join(inputDirectory, `downstream-${role}-${graphSha256.slice(0, 16)}.mjs`);
@@ -165,10 +153,32 @@ export class DownstreamArtifacts {
             engineFacadePath,
             entries,
             graphSha256,
-            warnings: role === 'head'
-                ? DownstreamArtifacts.workspaceWarnings(packageRoot, engineFiles)
+            warnings: role === ImplementationRole.Head
+                ? DownstreamArtifacts.workspaceWarnings(packageRoot, engineEntryPath)
                 : [],
         };
+    }
+
+    /**
+     * Hashes every JavaScript file of the engine build and of the AGTree build.
+     *
+     * @param engineEntryPath Built engine entry point.
+     * @param entries Selected AGTree entry points.
+     *
+     * @returns SHA-256 that does not depend on the location of the files.
+     */
+    public static graphSha256(engineEntryPath: string, entries: DownstreamAgTreeEntries): string {
+        const hash = createHash('sha256');
+        for (const [label, entry] of [['engine', engineEntryPath], ['agtree', entries['@adguard/agtree']]]) {
+            const root = path.dirname(entry);
+            for (const file of DownstreamArtifacts.javaScriptFiles(root)) {
+                const relative = path.relative(root, file).split(path.sep).join('/');
+                const body = readFileSync(file);
+                hash.update(`${label}/${relative}\0${body.length}\0`);
+                hash.update(body);
+            }
+        }
+        return hash.digest('hex');
     }
 
     /**
@@ -194,25 +204,41 @@ export class DownstreamArtifacts {
     }
 
     /**
-     * Warns when workspace TSUrlFilter source is newer than its built files.
+     * Warns when workspace TSUrlFilter has uncommitted changes or is newer than its built files.
      *
      * @param packageRoot AGTree package root.
-     * @param engineFiles Built engine JavaScript files.
+     * @param engineEntryPath Built engine entry point.
      *
-     * @returns Zero or one stale-build warning.
+     * @returns Warnings about the identity of the built engine.
      */
-    private static workspaceWarnings(packageRoot: string, engineFiles: readonly string[]): string[] {
-        const sourceDirectory = path.resolve(packageRoot, '..', 'tsurlfilter', 'src');
+    private static workspaceWarnings(packageRoot: string, engineEntryPath: string): string[] {
+        const engineRoot = path.resolve(packageRoot, '..', 'tsurlfilter');
+        const warnings: string[] = [];
+        let changes: string | undefined;
+        try {
+            changes = execFileSync('git', ['status', '--porcelain', '--', '.'], {
+                cwd: engineRoot,
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'ignore'],
+            });
+        } catch {
+            warnings.push('Git state of workspace TSUrlFilter is unknown; the engine revision is not verified');
+        }
+        if (changes) {
+            warnings.push('Workspace TSUrlFilter has uncommitted changes; headEngineRevision does not identify it');
+        }
         let sourceMtime: number;
         try {
-            sourceMtime = DownstreamArtifacts.newestMtime(sourceDirectory);
+            sourceMtime = DownstreamArtifacts.newestMtime(path.join(engineRoot, 'src'));
         } catch {
-            return [];
+            return warnings;
         }
-        const buildMtime = Math.max(...engineFiles.map((file) => statSync(file).mtimeMs));
-        return sourceMtime > buildMtime
-            ? ['Workspace TSUrlFilter source is newer than dist/es; rebuild before downstream claims']
-            : [];
+        const buildMtime = Math.max(...DownstreamArtifacts.javaScriptFiles(path.dirname(engineEntryPath))
+            .map((file) => statSync(file).mtimeMs));
+        if (sourceMtime > buildMtime) {
+            warnings.push('Workspace TSUrlFilter source is newer than dist/es; rebuild before downstream claims');
+        }
+        return warnings;
     }
 
     /**

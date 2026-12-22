@@ -5,6 +5,7 @@ import type { DownstreamProcessResult } from '../../scripts/perf/downstream';
 import { DownstreamStage } from '../../scripts/perf/downstream';
 import { DownstreamCli } from '../../scripts/perf/downstream-cli';
 import { type DownstreamMemoryWorkerOutput, DownstreamWorkerMode } from '../../scripts/perf/downstream-worker';
+import { ImplementationRole } from '../../scripts/perf/method';
 import { PerformanceCommandStatus } from '../../scripts/perf/status';
 
 describe('perf:downstream arguments', () => {
@@ -32,38 +33,27 @@ describe('perf:downstream arguments', () => {
         });
     });
 
-    it('defaults release runs to nine processes and warns about every limited method', () => {
+    it('defaults release runs to nine processes', () => {
         expect(DownstreamCli.parseArgs(['--release'])).toMatchObject({ release: true, processes: 9 });
-        const warnings = DownstreamCli.measurementWarnings({
-            head: 'dist',
-            processes: 6,
-            rounds: 24,
-            list: BenchmarkList.AdGuardBase,
-            maxLines: 8,
-            release: true,
-        });
-
-        expect(warnings.join('\n')).toMatch(/9 processes/);
-        expect(warnings.join('\n')).toMatch(/25 rounds/);
-        expect(warnings.join('\n')).toMatch(/max-lines|maxLines/);
     });
 
     it('returns non-ok evidence when a required implementation or memory sample is unavailable', () => {
-        const timings = ['base', 'head'].flatMap((impl) => Object.values(DownstreamStage).map((workload) => ({
+        const stages = Object.values(DownstreamStage);
+        const timings = Object.values(ImplementationRole).flatMap((impl) => stages.map((workload) => ({
             family: 'all',
             list: BenchmarkList.AdGuardBase,
             workload,
             impl,
             linesTotal: 1,
-            linesUsed: impl === 'head' ? 0 : 1,
-            nsPerLine: impl === 'head' ? null : 1,
+            linesUsed: impl === ImplementationRole.Head ? 0 : 1,
+            nsPerLine: impl === ImplementationRole.Head ? null : 1,
             warmupPasses: 8,
-            note: impl === 'head' ? 'synthetic unavailable head' : 'ok',
+            note: impl === ImplementationRole.Head ? 'synthetic unavailable head' : 'ok',
         })));
         const results: DownstreamProcessResult[] = [{ timings, observations: [] }];
         const memory: DownstreamMemoryWorkerOutput[] = [{
             mode: DownstreamWorkerMode.Memory,
-            impl: 'base',
+            impl: ImplementationRole.Base,
             unavailableNote: 'synthetic unavailable memory',
         }];
 

@@ -112,6 +112,57 @@ describe('downstream parser counters', () => {
         )).toThrow(/target|NetworkRuleParser|CosmeticRuleParser/i);
     });
 
+    it('counts one AST build for a legacy rule parser that calls other parsers', () => {
+        /**
+         * Synthetic value parser called by the rule parsers.
+         */
+        class ModifierParser {
+            /**
+             * Returns the parsed source.
+             *
+             * @param source Source text.
+             *
+             * @returns Source text.
+             */
+            public static parse(source: string): string {
+                if (source === 'invalid') {
+                    throw new Error('Invalid modifier');
+                }
+                return source;
+            }
+        }
+        /**
+         * Synthetic network parser with nested calls.
+         */
+        class NetworkRuleParser {
+            /**
+             * Parses the rule and its modifiers.
+             *
+             * @param source Source text.
+             *
+             * @returns Source text.
+             */
+            public static parse(source: string): string {
+                ModifierParser.parse(source);
+                return ModifierParser.parse(source);
+            }
+        }
+        /**
+         * Synthetic required cosmetic parser export.
+         */
+        class CosmeticRuleParser extends ModifierParser {}
+        const counters = DownstreamCounters.instrumentLegacy(
+            {},
+            { ModifierParser, NetworkRuleParser, CosmeticRuleParser },
+        );
+
+        NetworkRuleParser.parse('||example.com^');
+        expect(() => NetworkRuleParser.parse('invalid')).toThrow('Invalid modifier');
+        NetworkRuleParser.parse('||example.org^');
+
+        expect(counters.readAndReset()).toEqual({ structuralParses: null, astBuilds: 3 });
+    });
+
     it('counts each legacy parser call once even when root and parser entries share a class', () => {
         /**
          * Synthetic legacy static parser.

@@ -121,8 +121,10 @@ export class ConsumerRunner {
             NodeGcMonitor.assertAllocationFlags();
             const api = await ConsumerEntries.load(configuration.distPath);
             const prepared = ConsumerFixtures.load(configuration.packageRoot, configuration.maxLines);
+            const environment = ConsumerRunner.withArrayBuffers(monitor.allocationEnvironment());
+            await AllocationMeasurement.warmUp(environment);
             const cells = await ConsumerRunner.measure(api, prepared, configuration, {
-                environment: ConsumerRunner.withArrayBuffers(monitor.allocationEnvironment()),
+                environment,
                 timing: { now: process.hrtime.bigint },
             });
             await ConsumerRunner.noteAstModules(cells, configuration.distPath);

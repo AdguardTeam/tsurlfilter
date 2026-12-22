@@ -1,8 +1,9 @@
 import { BenchmarkFamily, BenchmarkList } from './datasets';
 import { ExternalObservationKind, type ExternalPerformanceCell, ExternalUnit } from './external-report';
 import { ChunkMeasurement, MINIMUM_WARMUP_NS, MINIMUM_WARMUP_PASSES } from './measurement';
+import { ImplementationRole } from './method';
 import { PerformanceCellStatus } from './report';
-import { PerformanceStatistics, RuntimeKind } from './statistics';
+import { PerformanceStatistics, PerformanceVerdict, RuntimeKind } from './statistics';
 
 /**
  * Downstream operations measured independently.
@@ -14,6 +15,12 @@ export enum DownstreamStage {
     Materialization = 'materialization',
     Replay = 'replay',
 }
+
+/**
+ * Requests replayed against the engine of the complete list. The count does not depend on the list, because one
+ * request can take more than ten milliseconds on a large list.
+ */
+export const REPLAY_REQUEST_COUNT = 100;
 
 /**
  * Memory workloads measured in dedicated fresh processes.
@@ -68,7 +75,8 @@ export interface DownstreamCounterResult {
  */
 export interface DownstreamAdapter {
     /**
-     * Prepares one stage and range outside the measured region.
+     * Prepares one stage and range outside the measured region. The range selects lines, or requests in the
+     * replay stage.
      */
     prepare: (stage: DownstreamStage, lines: readonly string[], from: number, to: number) => unknown;
 
@@ -270,7 +278,7 @@ export interface DownstreamGraphEvidence {
     /**
      * Base or head role.
      */
-    role: 'base' | 'head';
+    role: ImplementationRole;
 
     /**
      * SHA-256 over the engine and four AGTree entries.
@@ -357,10 +365,12 @@ export class DownstreamBenchmark {
         const observations: DownstreamObservationSample[] = [];
         for (const stage of Object.values(DownstreamStage)) {
             const preparedByImplementation = new Map<string, unknown>();
+            const isReplay = stage === DownstreamStage.Replay;
+            const size = isReplay ? REPLAY_REQUEST_COUNT : options.lines.length;
             const available = options.implementations.filter((item) => item.adapter !== undefined);
             const measurements = available.length === 0 ? [] : ChunkMeasurement.measure(available.map((item) => ({
                 name: item.name,
-                size: options.lines.length,
+                size,
                 prepare: (from, to) => {
                     const adapter = item.adapter as DownstreamAdapter;
                     const prepared = adapter.prepare(stage, options.lines, from, to);
@@ -384,12 +394,14 @@ export class DownstreamBenchmark {
                     list: BenchmarkList.AdGuardBase,
                     workload: stage,
                     impl: item.name,
-                    linesTotal: options.lines.length,
-                    linesUsed: item.adapter ? options.lines.length : 0,
+                    linesTotal: size,
+                    linesUsed: item.adapter ? size : 0,
                     nsPerLine: measurement?.nsPerLine ?? null,
                     warmupPasses: measurement?.warmupPasses ?? 0,
-                    referenceImpl: item.name === 'head' ? 'base' : undefined,
-                    note: item.unavailableNote ?? `${stage} chunk-minimum`,
+                    referenceImpl: item.name === ImplementationRole.Head ? ImplementationRole.Base : undefined,
+                    note: item.unavailableNote ?? (isReplay
+                        ? `${stage} chunk-minimum per request; ${size} requests, ${options.lines.length} engine lines`
+                        : `${stage} chunk-minimum`),
                 });
             }
             if (measurements.some((measurement) => measurement.sink === 0)) {
@@ -485,10 +497,10 @@ export class DownstreamBenchmark {
                     max: decision.max,
                     procRatios: ratios,
                 };
-                note = `${decision.verdict}; range ${decision.range.toFixed(4)}`;
-                if (decision.verdict === 'invalid') {
+                note = `${first.note}; ${decision.verdict}; range ${decision.range.toFixed(4)}`;
+                if (decision.verdict === PerformanceVerdict.Invalid) {
                     status = PerformanceCellStatus.Invalid;
-                } else if (decision.verdict === 'inconclusive') {
+                } else if (decision.verdict === PerformanceVerdict.Inconclusive) {
                     status = PerformanceCellStatus.Partial;
                 }
             }

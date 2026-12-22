@@ -99,7 +99,7 @@ describe('atomic external report output', () => {
 
         expect(path.dirname(output.json)).toBe(path.dirname(output.markdown));
         expect(readdirSync(path.dirname(output.json)).sort()).toEqual(['report.json', 'report.md']);
-        expect(JSON.parse(readFileSync(output.json, 'utf8')).schema).toBe('agtree-performance/1');
+        expect(JSON.parse(readFileSync(output.json, 'utf8')).schema).toBe('agtree-external-performance/1');
         expect(readFileSync(output.markdown, 'utf8')).toContain('Claims require');
         const runNames = readdirSync(path.join(directory, '.perf', 'results'));
         expect(runNames.some((name) => name.includes('partial'))).toBe(false);
@@ -118,6 +118,6 @@ describe('atomic external report output', () => {
         const output = await ExternalPerformanceOutput.write(directory, 'downstream', report);
 
         expect(readdirSync(path.dirname(output.json)).sort()).toEqual(['report.json', 'report.md']);
-        expect(JSON.parse(readFileSync(output.json, 'utf8')).schema).toBe('agtree-performance/1');
+        expect(JSON.parse(readFileSync(output.json, 'utf8')).schema).toBe('agtree-external-performance/1');
     });
 });

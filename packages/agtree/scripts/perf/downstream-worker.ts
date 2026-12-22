@@ -6,6 +6,7 @@ import type { DownstreamMemoryProcessResult, DownstreamProcessResult } from './d
 import { DownstreamBenchmark } from './downstream';
 import { BuiltDownstreamAdapter, type DownstreamEngineLoadOptions } from './downstream-engine';
 import { DownstreamMemory } from './downstream-memory';
+import { ImplementationRole } from './method';
 import { PerformanceCommandStatus } from './status';
 
 /**
@@ -48,7 +49,7 @@ export interface DownstreamWorkerConfiguration extends Omit<DownstreamEngineLoad
     /**
      * Implementation measured in memory mode.
      */
-    memoryRole?: 'base' | 'head';
+    memoryRole?: ImplementationRole;
 }
 
 /**
@@ -78,7 +79,7 @@ export interface DownstreamMemoryWorkerOutput {
     /**
      * Measured implementation role.
      */
-    impl: 'base' | 'head';
+    impl: ImplementationRole;
 
     /**
      * Numeric memory sample when the API is compatible.
@@ -112,10 +113,10 @@ export class DownstreamWorker {
             if (!role) {
                 throw new Error('Memory mode requires an implementation role');
             }
-            return DownstreamWorker.measureMemory(configuration, role, selectedLines.length);
+            return DownstreamWorker.measureMemory(configuration, role, selectedLines);
         }
-        const base = await DownstreamWorker.loadImplementation(configuration, 'base');
-        const head = await DownstreamWorker.loadImplementation(configuration, 'head');
+        const base = await DownstreamWorker.loadImplementation(configuration, ImplementationRole.Base);
+        const head = await DownstreamWorker.loadImplementation(configuration, ImplementationRole.Head);
         const result = DownstreamBenchmark.measure({
             lines: selectedLines,
             rounds: configuration.rounds,
@@ -160,7 +161,7 @@ export class DownstreamWorker {
      */
     private static async loadImplementation(
         configuration: DownstreamWorkerConfiguration,
-        role: 'base' | 'head',
+        role: ImplementationRole,
     ): Promise<{ name: string; adapter?: BuiltDownstreamAdapter; unavailableNote?: string }> {
         try {
             const adapter = await BuiltDownstreamAdapter.load({
@@ -179,14 +180,14 @@ export class DownstreamWorker {
      *
      * @param configuration Worker configuration.
      * @param role Base or head role.
-     * @param linesUsed Number of input lines.
+     * @param lines Selected input lines.
      *
      * @returns Memory sample or explicit unavailable note.
      */
     private static async measureMemory(
         configuration: DownstreamWorkerConfiguration,
-        role: 'base' | 'head',
-        linesUsed: number,
+        role: ImplementationRole,
+        lines: readonly string[],
     ): Promise<DownstreamMemoryWorkerOutput> {
         try {
             const collect = globalThis.gc;
@@ -198,13 +199,11 @@ export class DownstreamWorker {
                 role,
                 processIndex: configuration.processIndex,
             });
-            const { lines } = PerformanceDatasets.load(BenchmarkList.AdGuardBase, configuration.packageRoot);
-            const selectedLines = lines.slice(0, configuration.maxLines);
             const runtimeMemory = process.memoryUsage() as NodeJS.MemoryUsage & { allocatedBytes?: number };
             const allocationCounter = typeof runtimeMemory.allocatedBytes === 'number'
                 ? () => (process.memoryUsage() as NodeJS.MemoryUsage & { allocatedBytes: number }).allocatedBytes
                 : undefined;
-            const sample = DownstreamMemory.measure(adapter, selectedLines.join('\n'), {
+            const sample = DownstreamMemory.measure(adapter, lines.join('\n'), {
                 collect,
                 heapUsed: () => process.memoryUsage().heapUsed,
                 allocatedBytes: allocationCounter,
@@ -216,8 +215,8 @@ export class DownstreamWorker {
                     impl: role,
                     family: BenchmarkFamily.All,
                     list: BenchmarkList.AdGuardBase,
-                    linesTotal: selectedLines.length,
-                    linesUsed,
+                    linesTotal: lines.length,
+                    linesUsed: lines.length,
                     ...sample,
                 },
             };
@@ -253,8 +252,6 @@ export class DownstreamWorker {
             baseParserEntryPath: configuration.baseParserEntryPath,
             baseGeneratorEntryPath: configuration.baseGeneratorEntryPath,
             baseUtilsEntryPath: configuration.baseUtilsEntryPath,
-            headGraphSha256: configuration.headGraphSha256,
-            baseGraphSha256: configuration.baseGraphSha256,
         };
     }
 

@@ -10,14 +10,16 @@ import { CliOptions } from '../shared/cli-options';
 import { ReportMetadata } from '../shared/report-metadata';
 import { OperationStatus } from '../shared/status';
 
-import { PerformanceArtifacts, PerformanceUnavailableError } from './artifacts';
+import { PerformanceArtifacts } from './artifacts';
+import { ClaimLimits } from './claim-limits';
+import { PerformanceCommandFailure } from './command-failure';
 import {
     ComparativeBenchmark,
     ComparativeImplementation,
     ComparativeProcesses,
     type ComparativeProcessResult,
     type ComparativeTimingSample,
-    ComparativeWorkload,
+    LEVEL_WORKLOADS,
 } from './comparative';
 import { ComparativePreparation } from './comparative-preparation';
 import { NodeComparativeProcessTransport } from './comparative-transport';
@@ -43,14 +45,6 @@ import { PerformanceCommandStatus } from './status';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DEFAULT_LOCK_PATH = path.join(PACKAGE_ROOT, 'test', 'differential', 'ubo-differential.lock.json');
-const DEFAULT_PROCESSES = 5;
-const RELEASE_PROCESSES = 9;
-const LEVEL_WORKLOADS = [
-    [ComparisonLevel.ParserOnly, ComparativeWorkload.ParserOnly],
-    [ComparisonLevel.Extraction, ComparativeWorkload.Extraction],
-    [ComparisonLevel.Validation, ComparativeWorkload.Validation],
-    [ComparisonLevel.EndToEnd, ComparativeWorkload.EndToEnd],
-] as const;
 
 /**
  * Parsed bench:comparative options.
@@ -142,32 +136,8 @@ export class ComparativeCli {
         const options = command.opts<Omit<ComparativeCommandOptions, 'processes'> & { processes?: number }>();
         return {
             ...options,
-            processes: options.processes ?? (options.release ? RELEASE_PROCESSES : DEFAULT_PROCESSES),
+            processes: options.processes ?? ClaimLimits.defaultProcesses(options.release),
         };
-    }
-
-    /**
-     * Reports every method limit that prevents performance claims.
-     *
-     * @param options Parsed command options.
-     *
-     * @returns Human-readable report warnings.
-     */
-    public static measurementWarnings(options: ComparativeCommandOptions): string[] {
-        const warnings: string[] = [];
-        if (options.processes < DEFAULT_PROCESSES) {
-            warnings.push(`Claims require at least ${DEFAULT_PROCESSES} processes; got ${options.processes}`);
-        }
-        if (options.release && options.processes < RELEASE_PROCESSES) {
-            warnings.push(`Release claims require at least ${RELEASE_PROCESSES} processes; got ${options.processes}`);
-        }
-        if (options.rounds < DEFAULT_ROUNDS) {
-            warnings.push(`Claims require at least ${DEFAULT_ROUNDS} rounds; got ${options.rounds}`);
-        }
-        if (options.maxLines !== undefined) {
-            warnings.push(`Input limited by --max-lines=${options.maxLines}; results are smoke data only`);
-        }
-        return warnings;
     }
 
     /**
@@ -310,17 +280,17 @@ export class ComparativeCli {
             });
             metadata.measurementId = randomUUID();
             metadata.warnings.push(
-                ...ComparativeCli.measurementWarnings(options),
+                ...ClaimLimits.warnings(options),
                 ...referenceStatuses.warnings,
             );
             const result = ExternalPerformanceReport.create(metadata, cells);
             const output = await ExternalPerformanceOutput.write(PACKAGE_ROOT, 'comparative', result);
-            let status: OperationStatus | PerformanceCommandStatus = PerformanceCommandStatus.Ok;
+            let status = PerformanceCommandStatus.Ok;
             if (referenceStatuses.ubo === OperationStatus.InfraUnavailable) {
-                status = OperationStatus.InfraUnavailable;
+                status = PerformanceCommandStatus.Unavailable;
             } else if (referenceStatuses.ubo === OperationStatus.Failed
                 || referenceStatuses.corelibs === OperationStatus.Failed) {
-                status = OperationStatus.Failed;
+                status = PerformanceCommandStatus.Failed;
             }
             process.stdout.write(`${JSON.stringify(result)}\n`);
             process.stderr.write(`${JSON.stringify({
@@ -332,19 +302,12 @@ export class ComparativeCli {
                 warnings: metadata.warnings,
                 ...output,
             })}\n`);
-            if (status === OperationStatus.InfraUnavailable) {
+            if (status === PerformanceCommandStatus.Unavailable) {
                 return 2;
             }
-            return status === OperationStatus.Failed ? 1 : 0;
+            return status === PerformanceCommandStatus.Failed ? 1 : 0;
         } catch (error) {
-            const status = error instanceof PerformanceUnavailableError
-                ? PerformanceCommandStatus.Unavailable
-                : PerformanceCommandStatus.Failed;
-            process.stderr.write(`${JSON.stringify({
-                status,
-                error: error instanceof Error ? error.message : String(error),
-            })}\n`);
-            return status === PerformanceCommandStatus.Unavailable ? 2 : 1;
+            return PerformanceCommandFailure.report(error);
         }
     }
 

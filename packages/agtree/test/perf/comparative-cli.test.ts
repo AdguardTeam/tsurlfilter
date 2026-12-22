@@ -77,21 +77,8 @@ describe('bench:comparative arguments', () => {
         });
     });
 
-    it('defaults release runs to nine processes and warns about limited methods', () => {
+    it('defaults release runs to nine processes', () => {
         expect(ComparativeCli.parseArgs(['--release'])).toMatchObject({ release: true, processes: 9 });
-        const warnings = ComparativeCli.measurementWarnings({
-            head: 'dist',
-            list: BenchmarkList.AdGuardBase,
-            families: [BenchmarkFamily.NetworkPlain],
-            processes: 6,
-            rounds: 24,
-            maxLines: 4,
-            release: true,
-        });
-
-        expect(warnings.join('\n')).toMatch(/9 processes/);
-        expect(warnings.join('\n')).toMatch(/25 rounds/);
-        expect(warnings.join('\n')).toMatch(/max-lines|maxLines/);
     });
 
     it('derives uBO status from measured worker cells instead of preparation', () => {

@@ -1,18 +1,10 @@
-import {
-    rename as fsRename,
-    lstat,
-    mkdir,
-    mkdtemp,
-    readdir,
-    readFile,
-    rm,
-    writeFile,
-} from 'node:fs/promises';
+import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { type BaselineGitAdapter } from './baseline-git';
 import { BaselineCommand, type BaselineInput } from './baseline-result';
 import { BaselineRuntimeResults } from './baseline-runtime';
+import { ConfinedFiles } from './confined-files';
 
 /**
  * Normalized input production request.
@@ -96,39 +88,17 @@ export class BaselineInputProducer {
             command: options.command,
             git: dependencies.git,
         });
-        const root = path.resolve(options.packageRoot);
-        const perfRoot = await BaselineInputProducer.ensureDirectory(root, '.perf');
-        const directory = await BaselineInputProducer.ensureDirectory(perfRoot, 'inputs');
-        const basename = `${options.command}-${input.commit}`;
-        const outputPath = path.join(directory, `${basename}.json`);
-        const lockPath = path.join(directory, `.${basename}.lock`);
-        let lockAcquired = false;
-        let stagingDirectory: string | undefined;
-        try {
-            await BaselineInputProducer.acquireLock(lockPath);
-            lockAcquired = true;
-            if (await BaselineInputProducer.pathExists(outputPath)) {
-                if (!options.force) {
-                    throw new Error(`Normalized input already exists: ${outputPath}. Use --force to replace it`);
-                }
-                const outputMetadata = await lstat(outputPath);
-                if (!outputMetadata.isFile() || outputMetadata.isSymbolicLink()) {
-                    throw new Error(`Expected a regular normalized input without symlinks: ${outputPath}`);
-                }
-            }
-            stagingDirectory = await mkdtemp(path.join(directory, '.input-'));
-            const stagingPath = path.join(stagingDirectory, 'result.json');
-            await writeFile(stagingPath, `${JSON.stringify(input, null, 2)}\n`, { flag: 'wx' });
-            await (dependencies.rename ?? fsRename)(stagingPath, outputPath);
-            return { input, path: outputPath };
-        } finally {
-            if (stagingDirectory) {
-                await rm(stagingDirectory, { recursive: true, force: true });
-            }
-            if (lockAcquired) {
-                await rm(lockPath, { force: true });
-            }
-        }
+        const directory = await ConfinedFiles.ensureDirectory(path.resolve(options.packageRoot), '.perf', 'inputs');
+        const outputPath = await ConfinedFiles.write({
+            directory,
+            basename: `${options.command}-${input.commit}`,
+            content: `${JSON.stringify(input, null, 2)}\n`,
+            stagingPrefix: '.input-',
+            noun: 'Normalized input',
+            force: options.force,
+            rename: dependencies.rename,
+        });
+        return { input, path: outputPath };
     }
 
     /**
@@ -138,75 +108,7 @@ export class BaselineInputProducer {
      */
     public static async cleanup(packageRoot: string): Promise<void> {
         const directory = path.join(path.resolve(packageRoot), '.perf', 'inputs');
-        if (!await BaselineInputProducer.pathExists(directory)) {
-            return;
-        }
-        const metadata = await lstat(directory);
-        if (!metadata.isDirectory() || metadata.isSymbolicLink()) {
-            throw new Error(`Expected a real input directory without symlinks: ${directory}`);
-        }
-        const entries = await readdir(directory);
         const lockPattern = new RegExp(`^\\.(?:${Object.values(BaselineCommand).join('|')})-[0-9a-f]{40}\\.lock$`);
-        await Promise.all(entries.filter((entry) => (
-            lockPattern.test(entry)
-            || entry.startsWith('.input-')
-        )).map((entry) => rm(path.join(directory, entry), { recursive: true, force: true })));
-    }
-
-    /**
-     * Acquires an inter-process producer lock.
-     *
-     * @param lockPath Input-specific lock path.
-     */
-    private static async acquireLock(lockPath: string): Promise<void> {
-        try {
-            await writeFile(lockPath, `${process.pid}\n`, { flag: 'wx' });
-        } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-                throw new Error(
-                    `Input lock exists: ${lockPath}. Stop the producer, then run pnpm perf:baseline HEAD --cleanup`,
-                );
-            }
-            throw error;
-        }
-    }
-
-    /**
-     * Creates a fixed internal directory and rejects symlink substitution.
-     *
-     * @param parent Verified parent directory.
-     * @param name Fixed child directory name.
-     *
-     * @returns Confined child directory.
-     */
-    private static async ensureDirectory(parent: string, name: string): Promise<string> {
-        const directory = path.join(parent, name);
-        if (!await BaselineInputProducer.pathExists(directory)) {
-            await mkdir(directory);
-        }
-        const metadata = await lstat(directory);
-        if (!metadata.isDirectory() || metadata.isSymbolicLink()) {
-            throw new Error(`Expected a real input directory without symlinks: ${directory}`);
-        }
-        return directory;
-    }
-
-    /**
-     * Tests path existence without following a symbolic link.
-     *
-     * @param target Path to inspect.
-     *
-     * @returns Whether the directory entry exists.
-     */
-    private static async pathExists(target: string): Promise<boolean> {
-        try {
-            await lstat(target);
-            return true;
-        } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-                return false;
-            }
-            throw error;
-        }
+        await ConfinedFiles.cleanup(directory, (entry) => lockPattern.test(entry) || entry.startsWith('.input-'));
     }
 }

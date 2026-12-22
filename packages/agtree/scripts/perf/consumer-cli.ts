@@ -7,7 +7,8 @@ import { Command, Option } from 'commander';
 import { CliOptions } from '../shared/cli-options';
 import { ReportMetadata } from '../shared/report-metadata';
 
-import { PerformanceArtifacts, PerformanceUnavailableError } from './artifacts';
+import { PerformanceArtifacts } from './artifacts';
+import { PerformanceCommandFailure } from './command-failure';
 import type { ConsumerRunnerConfiguration, ConsumerRunResult } from './consumer-runner';
 import { ConsumerScenario, ConsumerWorkload } from './consumer-scenarios';
 import {
@@ -187,14 +188,7 @@ export class ConsumerCli {
             })}\n`);
             return failed ? 1 : 0;
         } catch (error) {
-            const status = error instanceof PerformanceUnavailableError
-                ? PerformanceCommandStatus.Unavailable
-                : PerformanceCommandStatus.Failed;
-            process.stderr.write(`${JSON.stringify({
-                status,
-                error: error instanceof Error ? error.message : String(error),
-            })}\n`);
-            return status === PerformanceCommandStatus.Unavailable ? 2 : 1;
+            return PerformanceCommandFailure.report(error);
         }
     }
 

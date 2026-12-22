@@ -2,12 +2,13 @@ import { z } from 'zod';
 
 import { ReportMetadata, type ReportMetadata as ReportMetadataData } from '../shared/report-metadata';
 
-import {
-    PERFORMANCE_RESULT_SCHEMA,
-    PerformanceCellStatus,
-    performanceMetadataSchema,
-    performanceMethodSchema,
-} from './report';
+import { ClaimLimits } from './claim-limits';
+import { PerformanceCellStatus, performanceMetadataSchema, performanceMethodSchema } from './report';
+
+/**
+ * Result schema of the downstream and comparative reports. Their cells differ from the shared result schema.
+ */
+export const EXTERNAL_PERFORMANCE_RESULT_SCHEMA = 'agtree-external-performance/1';
 
 /**
  * Comparison levels whose work must never share a ratio.
@@ -116,10 +117,10 @@ export const externalPerformanceCellSchema = z.object({
 });
 
 /**
- * External result using the shared schema identity and report metadata.
+ * External result with its own schema identity and the shared report metadata.
  */
 export const externalPerformanceResultSchema = z.object({
-    schema: z.literal(PERFORMANCE_RESULT_SCHEMA),
+    schema: z.literal(EXTERNAL_PERFORMANCE_RESULT_SCHEMA),
     meta: performanceMetadataSchema,
     cells: z.array(externalPerformanceCellSchema),
 }).strict();
@@ -152,7 +153,7 @@ export class ExternalPerformanceReport {
     ): ExternalPerformanceResult {
         const redacted = ReportMetadata.redact(metadata);
         return ExternalPerformanceReport.parse({
-            schema: PERFORMANCE_RESULT_SCHEMA,
+            schema: EXTERNAL_PERFORMANCE_RESULT_SCHEMA,
             meta: { ...redacted, method: performanceMethodSchema.parse(redacted.method) },
             cells,
         });
@@ -227,7 +228,7 @@ export class ExternalPerformanceReport {
             `- Load before: ${result.meta.load.before.join(', ')}`,
             `- Load after: ${result.meta.load.after.join(', ')}`,
             `- Recorded at: ${result.meta.recordedAt}`,
-            '- Claims require at least 5 processes and 25 rounds. Release rows require 9 processes and 25 rounds.',
+            `- ${ClaimLimits.summary}`,
             `- Command: ${result.meta.commandLine.join(' ')}`,
             `- Warnings: ${result.meta.warnings.length > 0 ? result.meta.warnings.join('; ') : 'none'}`,
             '',

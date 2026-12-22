@@ -7,7 +7,13 @@ import { CliOptions } from '../shared/cli-options';
 
 import { BaselineInputProducer, type BaselineInputProducerDependencies } from './baseline-input-producer';
 import { BaselineCommand } from './baseline-result';
+import { PerformanceCommandFailure } from './command-failure';
 import { PerformanceCommandStatus } from './status';
+
+/**
+ * Commands whose reports can be converted. Downstream reports have another cell format.
+ */
+const REPORT_COMMANDS = Object.values(BaselineCommand).filter((command) => command !== BaselineCommand.Downstream);
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -51,7 +57,7 @@ export class BaselineInputCli {
         const parser = new Command()
             .argument('[report]', 'Runtime report path')
             .addOption(new Option('--command <command>', 'Measurement command')
-                .choices(Object.values(BaselineCommand)))
+                .choices(REPORT_COMMANDS))
             .option('--force', 'Replace an existing normalized input', false)
             .option('--help', 'Print the help', false);
         CliOptions.parse(parser, argv);
@@ -93,7 +99,7 @@ export class BaselineInputCli {
             if (options.help) {
                 process.stdout.write([
                     'Usage: pnpm perf:baseline:input <report> --command <command>',
-                    `Commands: ${Object.values(BaselineCommand).join(', ')}`,
+                    `Commands: ${REPORT_COMMANDS.join(', ')}`,
                     'Options: --force, --help',
                     '',
                 ].join('\n'));
@@ -115,11 +121,7 @@ export class BaselineInputCli {
             })}\n`);
             return 0;
         } catch (error) {
-            process.stderr.write(`${JSON.stringify({
-                status: PerformanceCommandStatus.Failed,
-                error: error instanceof Error ? error.message : String(error),
-            })}\n`);
-            return 1;
+            return PerformanceCommandFailure.report(error);
         }
     }
 }

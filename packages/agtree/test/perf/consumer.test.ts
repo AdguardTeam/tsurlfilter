@@ -14,13 +14,21 @@ import {
     it,
 } from 'vitest';
 
-import { ConsumerApis, ConsumerCursor, ConsumerEntry } from '../../scripts/perf/consumer-api';
+import {
+    type ConsumerApi,
+    ConsumerApis,
+    ConsumerCursor,
+    ConsumerEntry,
+} from '../../scripts/perf/consumer-api';
 import { ConsumerEntries } from '../../scripts/perf/consumer-entries';
 import { ConsumerInputFactory, ConsumerInputName, type ConsumerInputs } from '../../scripts/perf/consumer-input';
 import { ConsumerLoopFactory } from '../../scripts/perf/consumer-loops';
 import { ConsumerRunner, type ConsumerRuntime } from '../../scripts/perf/consumer-runner';
 import { CONSUMER_ROWS, ConsumerScenario, ConsumerWorkload } from '../../scripts/perf/consumer-scenarios';
 import { PerformanceCellStatus } from '../../scripts/perf/report';
+// The development rows need the whole public root entry.
+// eslint-disable-next-line boundaries/element-types
+import * as currentSource from '../../src';
 
 import { ADGUARD_LINES, createContractApi, UBO_LINES } from './consumer-fixture';
 
@@ -198,6 +206,18 @@ describe('consumer rows', () => {
         expect(loop.retain()).toBe(sink);
         loop.drop();
         expect(loop.prepareRetention()).toBe(true);
+    });
+
+    it.each(DEVELOPMENT_ROWS)('runs $scenario $workload on $input through the current source', (row) => {
+        const api: ConsumerApi = { [ConsumerEntry.Root]: currentSource };
+        const input = prepare().inputs[row.input];
+        const loop = ConsumerLoopFactory.create(row.program, api, input);
+
+        expect(ConsumerApis.missing(api, row.requires)).toEqual([]);
+        expect(loop.inspect()).toMatchObject({ errors: 0 });
+        const sink = loop.run(0, input.size);
+        expect(sink).toBeGreaterThan(0);
+        expect(loop.run(0, input.size)).toBe(sink);
     });
 
     it('counts converted lines', () => {

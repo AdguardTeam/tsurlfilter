@@ -1,8 +1,8 @@
 /* eslint-disable max-classes-per-file -- Scheduling and aggregation share one comparison contract. */
 
-import { type ComparisonLevel, type ExternalPerformanceCell, ExternalPerformanceReport } from './external-report';
+import { ComparisonLevel, type ExternalPerformanceCell, ExternalPerformanceReport } from './external-report';
 import { PerformanceCellStatus } from './report';
-import { PerformanceStatistics, RuntimeKind } from './statistics';
+import { PerformanceStatistics, PerformanceVerdict, RuntimeKind } from './statistics';
 
 /**
  * External implementations in the comparative matrix.
@@ -23,6 +23,16 @@ export enum ComparativeWorkload {
     Validation = 'validation',
     EndToEnd = 'end-to-end',
 }
+
+/**
+ * Workload of each comparison level.
+ */
+export const LEVEL_WORKLOADS = [
+    [ComparisonLevel.ParserOnly, ComparativeWorkload.ParserOnly],
+    [ComparisonLevel.Extraction, ComparativeWorkload.Extraction],
+    [ComparisonLevel.Validation, ComparativeWorkload.Validation],
+    [ComparisonLevel.EndToEnd, ComparativeWorkload.EndToEnd],
+] as const;
 
 /**
  * One comparative timing or unavailable sample.
@@ -310,9 +320,9 @@ export class ComparativeBenchmark {
                         procRatios: ratios,
                     };
                     note = `${identity.note}; ${decision.verdict}; range ${decision.range.toFixed(4)}`;
-                    if (decision.verdict === 'invalid') {
+                    if (decision.verdict === PerformanceVerdict.Invalid) {
                         status = PerformanceCellStatus.Invalid;
-                    } else if (decision.verdict === 'inconclusive') {
+                    } else if (decision.verdict === PerformanceVerdict.Inconclusive) {
                         status = PerformanceCellStatus.Partial;
                     }
                 }
