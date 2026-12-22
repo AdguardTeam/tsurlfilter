@@ -4,7 +4,11 @@ import { AdapterAspect } from '../../scripts/differential/adapter';
 import { CanonicalField } from '../../scripts/differential/canon';
 import { DifferentialCliError } from '../../scripts/differential/cli-status';
 import { DifferenceClass, ReferenceKind } from '../../scripts/differential/explainers';
-import { type KnownDifferenceRegistryData, RegistryBaseline } from '../../scripts/differential/known-differences';
+import {
+    type KnownDifferenceEntry,
+    type KnownDifferenceRegistryData,
+    RegistryBaseline,
+} from '../../scripts/differential/known-differences';
 import type { MinimizerDifference } from '../../scripts/differential/minimize';
 import { MinimizeCli } from '../../scripts/differential/minimize-cli';
 import { OperationStatus } from '../../scripts/shared/status';
@@ -25,6 +29,25 @@ const registry = (): KnownDifferenceRegistryData => ({
 const evaluate = (_reference: string, input: string): MinimizerDifference | null => (
     input.includes('ab') && input.endsWith('z') ? TARGET : null
 );
+
+const registeredEntry = (id: string): KnownDifferenceEntry => ({
+    id,
+    match: {
+        ...TARGET,
+        aspect: AdapterAspect.Canonical,
+        inputPattern: 'ab',
+    },
+    class: DifferenceClass.NormalizationDifference,
+    explanation: 'The released parser intentionally retains a different raw value.',
+    references: ['CHANGELOG.md#An intentional change'],
+    justification: 'The change is covered by an existing regression test.',
+    regressionTest: 'test/differential/minimize-cli.test.ts#registered difference',
+    count: { 'cli@unpinned': 1 },
+    owner: 'test-owner',
+    review: { before: '7.0.0' },
+    example: { input: 'xxabqyyz', old: 'a', new: 'b' },
+    changelog: 'CHANGELOG.md#An intentional change',
+});
 
 describe('diff:minimize command', () => {
     it('prints a deterministic minimized unexplained input without changing the registry', async () => {
@@ -77,24 +100,7 @@ describe('diff:minimize command', () => {
 
     it('skips an already registered difference instead of printing it as unexplained', async () => {
         const knownDifferences = registry();
-        knownDifferences.entries.push({
-            id: 'AGTREE-D001',
-            match: {
-                ...TARGET,
-                aspect: AdapterAspect.Canonical,
-                inputPattern: 'ab',
-            },
-            class: DifferenceClass.NormalizationDifference,
-            explanation: 'The released parser intentionally retains a different raw value.',
-            references: ['CHANGELOG.md#An intentional change'],
-            justification: 'The change is covered by an existing regression test.',
-            regressionTest: 'test/differential/minimize-cli.test.ts#registered difference',
-            count: { 'cli@unpinned': 1 },
-            owner: 'test-owner',
-            review: { before: '7.0.0' },
-            example: { input: 'xxabqyyz', old: 'a', new: 'b' },
-            changelog: 'CHANGELOG.md#An intentional change',
-        });
+        knownDifferences.entries.push(registeredEntry('AGTREE-D001'));
         let output = '';
 
         const code = await MinimizeCli.main(['agtree-v5', 'xxabqyyz'], {
@@ -107,6 +113,81 @@ describe('diff:minimize command', () => {
 
         expect(code).toBe(3);
         expect(JSON.parse(output)).toMatchObject({ status: OperationStatus.Skipped, unexplained: false });
+    });
+
+    it('fails on a difference that matches more than one registry entry', () => {
+        const knownDifferences = registry();
+        for (const id of ['AGTREE-D001', 'AGTREE-D002']) {
+            knownDifferences.entries.push(registeredEntry(id));
+        }
+        let output = '';
+
+        const code = MinimizeCli.main(['agtree-v5', 'xxabqyyz'], {
+            evaluate,
+            registry: knownDifferences,
+            write: (text) => {
+                output = text;
+            },
+        });
+
+        expect(code).toBe(1);
+        expect(JSON.parse(output)).toMatchObject({
+            status: OperationStatus.Failed,
+            error: expect.stringMatching(/more than one registry entry/i),
+        });
+        expect(JSON.parse(output)).not.toHaveProperty('minimizedInput');
+    });
+
+    it('minimizes the first unregistered difference of an input', () => {
+        const knownDifferences = registry();
+        knownDifferences.entries.push(registeredEntry('AGTREE-D001'));
+        const verdict: MinimizerDifference = { ...TARGET, field: 'released.verdict', aspect: AdapterAspect.Verdict };
+        let output = '';
+
+        const code = MinimizeCli.main(['agtree-v5', 'xxabqyyz'], {
+            evaluate: (_reference, input) => [
+                ...(input.includes('ab') ? [{ ...TARGET, aspect: AdapterAspect.Canonical }] : []),
+                ...(input.includes('q') ? [verdict] : []),
+            ],
+            registry: knownDifferences,
+            write: (text) => {
+                output = text;
+            },
+        });
+
+        expect(code).toBe(0);
+        expect(JSON.parse(output)).toMatchObject({ minimizedInput: 'q', cluster: verdict });
+    });
+
+    it('finds released differences outside the canonical fields', () => {
+        let output = '';
+
+        const code = MinimizeCli.main(['agtree-v5', 'example.com##^script:has-text(ads)'], {
+            registry: registry(),
+            write: (text) => {
+                output = text;
+            },
+        });
+
+        expect(code, output).toBe(0);
+        expect(JSON.parse(output).cluster.field).toMatch(/^released\./);
+    });
+
+    it('redacts an unexpected evaluator error of a sensitive reference', () => {
+        let output = '';
+
+        expect(MinimizeCli.main(['corelibs', '||example.com^'], {
+            evaluate: () => {
+                throw new Error('/Volumes/private/adapter failed');
+            },
+            registry: { ...registry(), reference: ReferenceKind.CoreLibs, baseline: undefined },
+            write: (text) => {
+                output = text;
+            },
+        })).toBe(1);
+
+        expect(output).not.toContain('/Volumes/private');
+        expect(JSON.parse(output).error).toContain('[redacted]');
     });
 
     it('distinguishes failed, skipped, and infra-unavailable statuses', async () => {

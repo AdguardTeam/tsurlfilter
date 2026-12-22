@@ -17,9 +17,11 @@ import { fileURLToPath } from 'node:url';
 import { ReportMetadata } from '../shared/report-metadata';
 import type { ReportMetadata as ReportMetadataData } from '../shared/report-metadata';
 import { OperationStatus } from '../shared/status';
+import { TextOrder } from '../shared/text-order';
 
 import { AdapterAspect } from './adapter';
 import { CANONICAL_FIELDS, type CanonicalField, type CanonicalRecord } from './canon';
+import { DifferentialCliError } from './cli-status';
 import {
     type AnalyzedDifference,
     type DifferenceCluster,
@@ -45,6 +47,7 @@ const MANIFEST_SCHEMA = 'agtree-differential-manifest/1';
 const GENERATION_PREFIX = 'generation-';
 const TEMPORARY_PREFIX = '.tmp-';
 const LEGACY_TEMPORARY_PREFIX = '.differential-tmp-';
+const REDACTED = '[redacted]';
 const FAILPOINT_VARIABLE = 'AGTREE_DIFFERENTIAL_FAILPOINT';
 const ARTIFACTS = [
     { content: 'reportJson', file: 'report.json' },
@@ -66,10 +69,17 @@ enum WriteFailpoint {
 export const DIFFERENTIAL_REPORT_SCHEMA = 'agtree-differential/1';
 
 /**
- * Class used for a discrepancy that has no registry entry.
+ * Classes that a report uses in addition to the registered difference classes.
  */
 export enum DifferentialDisposition {
+    /**
+     * Discrepancy without a registry entry and without an explanation.
+     */
     Unexplained = 'unexplained',
+
+    /**
+     * Cluster whose members have different classes, also when every member has a registry entry.
+     */
     Mixed = 'mixed',
 }
 
@@ -223,7 +233,7 @@ export interface DifferentialClusterSummary {
     registryEntries: string[];
 
     /**
-     * B1 explanation, when present.
+     * Explanation, when present.
      */
     explanation: Explanation | null;
 }
@@ -293,7 +303,7 @@ export interface DifferentialDiscrepancy {
     rightRecord: CanonicalRecord | string;
 
     /**
-     * Complete B1 comparison result.
+     * Complete field comparison result.
      */
     comparison: ComparisonResult;
 
@@ -323,7 +333,7 @@ export interface DifferentialDiscrepancy {
     key: string;
 
     /**
-     * B1 explanation, when present.
+     * Explanation, when present.
      */
     explanation: Explanation | null;
 
@@ -413,7 +423,7 @@ export interface DifferentialReportData {
     clusters: DifferentialClusterSummary[];
 
     /**
-     * Unexplained, stale, and drift failures.
+     * Unexplained, stale, drift, and minimization failures.
      */
     lifecycle: RegistryIssue[];
 
@@ -443,8 +453,9 @@ export interface DifferentialReportInput {
     registry?: KnownDifferenceRegistryData;
 
     /**
-     * Whether the run covers only a part of the corpus or of the adapters. Such a run cannot
-     * prove an exact count, so it reports unexplained differences and counts above the registry only.
+     * Whether the run covers only a part of the corpus or of the adapters. Such a run cannot prove an exact
+     * count, so it does not report stale entries and counts below the registry. Every other lifecycle issue
+     * is still reported.
      */
     partial?: boolean;
 
@@ -576,7 +587,7 @@ export class DifferentialReport {
                             difference.minimizedInput = minimized;
                         }
                     } catch (error) {
-                        const message = error instanceof Error ? error.message : String(error);
+                        const message = DifferentialReport.minimizationMessage(difference, error);
                         difference.minimizationError = message;
                         minimizationIssues.push({
                             kind: RegistryIssueKind.Minimization,
@@ -588,11 +599,11 @@ export class DifferentialReport {
             }
         }
         const orderedDifferences = [...analysis.differences].sort((a, b) => (
-            a.key.localeCompare(b.key)
-            || a.provenance.file.localeCompare(b.provenance.file)
+            TextOrder.compare(a.key, b.key)
+            || TextOrder.compare(a.provenance.file, b.provenance.file)
             || a.provenance.line - b.provenance.line
-            || a.adapter.localeCompare(b.adapter)
-            || a.input.localeCompare(b.input)
+            || TextOrder.compare(a.adapter, b.adapter)
+            || TextOrder.compare(a.input, b.input)
         ));
         const renderedDifferences = orderedDifferences.map((difference) => ({
             key: difference.key,
@@ -900,7 +911,7 @@ export class DifferentialReport {
                 }
             }
         }
-        return [...new Set(recoveryPaths)].sort((a, b) => a.length - b.length || a.localeCompare(b));
+        return [...new Set(recoveryPaths)].sort((a, b) => a.length - b.length || TextOrder.compare(a, b));
     }
 
     /**
@@ -1078,9 +1089,9 @@ export class DifferentialReport {
             fixture: difference.fixture,
             dialect: difference.dialect,
             aspect: difference.aspect,
-            leftOutput: sensitive ? '[redacted]' : difference.leftOutput ?? 'unavailable',
+            leftOutput: sensitive ? REDACTED : difference.leftOutput ?? 'unavailable',
             rightOutput: difference.rightOutput ?? 'unavailable',
-            leftRecord: sensitive ? '[redacted]' : difference.leftRecord,
+            leftRecord: sensitive ? REDACTED : difference.leftRecord,
             rightRecord: difference.rightRecord,
             comparison: difference.comparison,
             differingFields: difference.differingFields,
@@ -1106,11 +1117,29 @@ export class DifferentialReport {
     private static identity(difference: AnalyzedDifference): { signature: string; key: string } {
         if (difference.reference === ReferenceKind.CoreLibs) {
             return {
-                signature: '[redacted]',
-                key: `${difference.field} :: ${difference.family} :: [redacted]`,
+                signature: REDACTED,
+                key: `${difference.field} :: ${difference.family} :: ${REDACTED}`,
             };
         }
         return { signature: difference.signature, key: difference.key };
+    }
+
+    /**
+     * Gets the public message of a failed minimization.
+     *
+     * A message from a sensitive reference can contain its paths or diagnostics. Only the differential command
+     * error is documented to have a neutral message, so every other message is redacted.
+     *
+     * @param difference Difference that could not be minimized.
+     * @param error Error thrown by the minimizer.
+     *
+     * @returns Error message, or a redaction marker.
+     */
+    private static minimizationMessage(difference: AnalyzedDifference, error: unknown): string {
+        if (difference.reference === ReferenceKind.CoreLibs && !(error instanceof DifferentialCliError)) {
+            return REDACTED;
+        }
+        return error instanceof Error ? error.message : String(error);
     }
 
     /**
@@ -1160,7 +1189,7 @@ export class DifferentialReport {
             key: safeKey ?? cluster.key,
             field: cluster.field,
             family: cluster.family,
-            signature: safeKey === undefined ? cluster.signature : '[redacted]',
+            signature: safeKey === undefined ? cluster.signature : REDACTED,
             count: cluster.count,
             active: cluster.active,
             class: classes.length === 1 ? classes[0] : DifferentialDisposition.Mixed,
@@ -1171,7 +1200,7 @@ export class DifferentialReport {
     }
 
     /**
-     * Counts all B1 states for every adapter and canonical field.
+     * Counts all field states for every adapter and canonical field.
      *
      * @param observations Compared lines.
      *
@@ -1315,7 +1344,7 @@ export class DifferentialReport {
             DifferentialReport.increment(groupings.cluster, difference.key);
         }
         for (const group of Object.values(groupings)) {
-            for (const [key, value] of Object.entries(group).sort(([a], [b]) => a.localeCompare(b))) {
+            for (const [key, value] of Object.entries(group).sort(([a], [b]) => TextOrder.compare(a, b))) {
                 delete group[key];
                 Object.assign(group, { [key]: value });
             }
@@ -1368,6 +1397,7 @@ export class DifferentialReport {
             '',
             ...DifferentialReport.fieldStateLines(report.fieldStates),
             ...DifferentialReport.groupingLines(report.groupings),
+            ...DifferentialReport.lifecycleLines(report.lifecycle),
             '## Clusters',
             '',
             '| Count | Active | Class | Registry entry | Key |',
@@ -1483,6 +1513,39 @@ export class DifferentialReport {
             lines.push('');
         }
         return lines;
+    }
+
+    /**
+     * Renders every lifecycle issue, so that a failed status always has a visible reason.
+     *
+     * @param issues Public lifecycle issues.
+     *
+     * @returns Markdown lifecycle lines.
+     */
+    private static lifecycleLines(issues: readonly RegistryIssue[]): string[] {
+        if (issues.length === 0) {
+            return ['## Lifecycle issues', '', 'None.', ''];
+        }
+        // One cluster gives one unexplained issue per observation, so equal rows are counted.
+        const rows = new Map<string, number>();
+        for (const issue of issues) {
+            const row = [
+                issue.kind,
+                issue.entryId ?? '-',
+                DifferentialReport.escape(issue.message),
+                issue.expected === undefined ? '-' : DifferentialReport.escape(JSON.stringify(issue.expected)),
+                issue.observed === undefined ? '-' : DifferentialReport.escape(JSON.stringify(issue.observed)),
+            ].join(' | ');
+            rows.set(row, (rows.get(row) ?? 0) + 1);
+        }
+        return [
+            '## Lifecycle issues',
+            '',
+            '| Count | Kind | Registry entry | Message | Expected counts | Observed counts |',
+            '| ---: | --- | --- | --- | --- | --- |',
+            ...[...rows].map(([row, count]) => `| ${count} | ${row} |`),
+            '',
+        ];
     }
 
     /**

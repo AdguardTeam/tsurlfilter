@@ -36,7 +36,7 @@ export interface KnownDifferenceMatch {
     family: string;
 
     /**
-     * Direction-aware cluster signature.
+     * Direction-aware cluster signature. It covers every differing field.
      */
     signature: string;
 
@@ -122,7 +122,8 @@ export interface KnownDifferenceEntry {
     justification: string;
 
     /**
-     * Existing regression test path and optional test name after a hash.
+     * Regression test as `<path>#<name>`. The path is a `.test.ts` file with the test name, or a syntax case
+     * file (`.cases.ts` below `test/cases/`) with the case id. The part after the hash is required.
      */
     regressionTest: string;
 
@@ -307,8 +308,10 @@ export interface RegistryLifecycleOptions {
     packageRoot?: string;
 
     /**
-     * Whether the run covers only a part of the corpus or of the adapters. Such a run cannot
-     * prove an exact count, so it reports unexplained differences and counts above the registry only.
+     * Whether the run covers only a part of the corpus or of the adapters. Such a run cannot prove an exact
+     * count, so it does not report stale entries and counts below the registry. It still reports unexplained
+     * differences, clusters that match more than one entry, fixture matches without input evidence, and
+     * counts above the registry.
      */
     partial?: boolean;
 }

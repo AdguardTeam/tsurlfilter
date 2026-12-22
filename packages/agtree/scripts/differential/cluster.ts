@@ -1,3 +1,5 @@
+import { TextOrder } from '../shared/text-order';
+
 import { AdapterAspect } from './adapter';
 import {
     CANONICAL_FIELDS,
@@ -124,7 +126,7 @@ export interface DifferenceObservation {
     rightRecord: CanonicalRecord;
 
     /**
-     * B1 field comparison result.
+     * Field comparison result.
      */
     comparison: ComparisonResult;
 
@@ -184,7 +186,7 @@ export interface DifferenceObservation {
  */
 export interface AnalyzedDifference extends DifferenceObservation {
     /**
-     * Every differing canonical field in B1 comparison order.
+     * Every differing canonical field in comparison order.
      */
     differingFields: CanonicalField[];
 
@@ -199,7 +201,7 @@ export interface AnalyzedDifference extends DifferenceObservation {
     family: string;
 
     /**
-     * Direction-aware LCS signature.
+     * Direction-aware signature of every differing field.
      */
     signature: string;
 
@@ -209,7 +211,7 @@ export interface AnalyzedDifference extends DifferenceObservation {
     key: string;
 
     /**
-     * B1 explanation computed before clustering.
+     * Explanation computed before clustering.
      */
     explanation: Explanation | null;
 
@@ -259,7 +261,7 @@ export interface DifferenceCluster {
     active: number;
 
     /**
-     * B1 explanation shared by the first example, when present.
+     * Explanation of the first example, when present.
      */
     explanation: Explanation | null;
 
@@ -285,11 +287,14 @@ export interface DifferenceClusterResult {
 }
 
 /**
- * B1 explainer integration and deterministic discrepancy clustering.
+ * Explainer integration and deterministic discrepancy clustering.
  */
 export class DifferenceClusterer {
     /**
-     * Runs explainers before deriving a first-field cluster key.
+     * Runs explainers before deriving the cluster key.
+     *
+     * The first differing field names the cluster, and the signature covers every differing field. A new
+     * difference on an already registered line therefore gives another key and matches no registry entry.
      *
      * @param observation Compared input line.
      *
@@ -346,8 +351,8 @@ export class DifferenceClusterer {
             rightRecord: observation.rightRecord,
         });
         const family = observation.family ?? DifferenceClusterer.family(observation.leftRecord);
-        const signature = DifferenceSignature.forField(
-            field,
+        const signature = DifferenceSignature.forFields(
+            differingFields,
             observation.leftRecord,
             observation.rightRecord,
             observation.reference,
@@ -364,7 +369,7 @@ export class DifferenceClusterer {
     }
 
     /**
-     * Analyzes and groups discrepancies without changing B1 comparison states.
+     * Analyzes and groups discrepancies without changing the field comparison states.
      *
      * @param observations Compared input lines.
      *
@@ -399,12 +404,12 @@ export class DifferenceClusterer {
         }
         return {
             differences,
-            clusters: [...clusters.values()].sort((a, b) => b.count - a.count || a.key.localeCompare(b.key)),
+            clusters: [...clusters.values()].sort((a, b) => b.count - a.count || TextOrder.compare(a.key, b.key)),
         };
     }
 
     /**
-     * Reproduces the prototype class/subtype family without normalizing sentinels.
+     * Builds the class/subtype family label. A subtype sentinel becomes a dash.
      *
      * @param record Reference canonical record.
      *

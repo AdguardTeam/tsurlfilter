@@ -89,6 +89,16 @@ describe('difference signatures', () => {
         expect(signature()).toBe('reference-rejects(err=0)');
     });
 
+    it('keeps the direction of a modifier negation', () => {
+        const plain = networkRecord({ [CanonicalField.NetModifiers]: [['third-party', false, null]] });
+        const negated = networkRecord({ [CanonicalField.NetModifiers]: [['third-party', true, null]] });
+
+        expect(DifferenceSignature.forField(CanonicalField.NetModifiers, plain, negated))
+            .toBe('negation third-party->~third-party');
+        expect(DifferenceSignature.forField(CanonicalField.NetModifiers, negated, plain))
+            .toBe('negation ~third-party->third-party');
+    });
+
     it('bounds work on long values after trimming common edges', () => {
         const left = `prefix-${'a'.repeat(3000)}-suffix`;
         const right = `prefix-${'b'.repeat(3000)}-suffix`;
@@ -98,7 +108,7 @@ describe('difference signatures', () => {
 });
 
 describe('difference clustering', () => {
-    it('uses only the first differing field and the prototype family shape', () => {
+    it('names the cluster after the first differing field and signs every differing field', () => {
         const left = networkRecord();
         const right = networkRecord({
             [CanonicalField.NetPattern]: '||example.org^',
@@ -112,7 +122,17 @@ describe('difference clustering', () => {
             family: 'network/network',
             differingFields: [CanonicalField.NetPattern, CanonicalField.NetIsRegex],
         });
-        expect(analyzed?.key).toBe(`${CanonicalField.NetPattern} :: network/network :: -a+ -a+a`);
+        expect(analyzed?.key).toBe('net.pattern :: network/network :: -a+ -a+a; net.isRegex: false->true');
+    });
+
+    it('separates a line with an additional differing field from the registered shape', () => {
+        const pattern = { [CanonicalField.NetPattern]: '||example.org^' };
+        const { clusters } = DifferenceClusterer.cluster([
+            observation(networkRecord(), networkRecord(pattern)),
+            observation(networkRecord(), networkRecord({ ...pattern, exception: true })),
+        ]);
+
+        expect(clusters).toHaveLength(2);
     });
 
     it('groups equal shapes deterministically and keeps the first examples', () => {
@@ -142,7 +162,7 @@ describe('difference clustering', () => {
             .toBe(result.clusters[0].key);
     });
 
-    it('runs B1 explainers before assigning the cluster', () => {
+    it('runs explainers before assigning the cluster', () => {
         const left = networkRecord({
             cls: CanonicalClass.Cosmetic,
             subtype: CanonicalSubtype.Elemhide,

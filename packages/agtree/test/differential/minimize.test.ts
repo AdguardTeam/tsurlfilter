@@ -62,6 +62,16 @@ describe('difference minimization', () => {
         expect(candidates).toContain("example.com#%#//scriptlet('first', 'third')");
     });
 
+    it('orders candidates of equal length without locale rules', () => {
+        const candidates = DifferenceMinimizer.tokenCandidates('||example.com^$b,B,ä');
+
+        expect(candidates.filter((candidate) => candidate.length === '||example.com^$b,B'.length)).toEqual([
+            '||example.com^$B,ä',
+            '||example.com^$b,B',
+            '||example.com^$b,ä',
+        ]);
+    });
+
     it('never deletes text required by the predicate and reaches one-minimality', () => {
         const predicate = (candidate: string): boolean => candidate.includes('keep');
         const result = DifferenceMinimizer.minimize('prefix-keep-suffix', predicate);
