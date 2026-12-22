@@ -64,7 +64,7 @@ topological publish order.
 | `ref` | string | `''` | Ref to publish (merge commit SHA) — pin to the release PR merge commit; an empty ref checks out the current `master` tip. |
 | `team` | string | `extensions` | Team label for runner selection |
 | `environment` | string | `npm` | GitHub environment for npm publish protection rules |
-| `dry_run` | boolean | `false` | Run `npm publish` with `--dry-run`: nothing is published, but npm still contacts the registry and fails if a stable version is already published; a published prerelease or deprecated version still passes. For CI testing. |
+| `dry_run` | boolean | `false` | Run `npm publish` with `--dry-run`: nothing is published, but npm still contacts the registry and fails if a non-deprecated stable version is already published; a published prerelease or deprecated version still passes. For CI testing. |
 | `publish_target` | string | `npm` | Registry to publish to: `npm` (default) or `ak` (internal Artifact Keeper npm registry) |
 
 ## Outputs
@@ -155,9 +155,10 @@ release heading. Every publishable changelog must use bracket version headings
 
 ### npm publish fails with a duplicate-version error
 
-For a stable version, npm rejects a duplicate client-side with
+For a non-deprecated stable version, npm rejects a duplicate client-side with
 `You cannot publish over the previously published versions: <version>` (no
-HTTP 409). The right recovery depends on what completed before the failure:
+HTTP 409). A re-publish of a prerelease passes this check and is then rejected
+by the registry with `E403`.
 
 - **Partial publish** (npm publish succeeded but the tag, the private release,
   or the mirror leg failed transiently): do **not** bump the version. Re-run
@@ -165,13 +166,6 @@ HTTP 409). The right recovery depends on what completed before the failure:
   release complete for the already published version — a fresh dispatch would
   rebuild and fail at the publish step without ever re-attempting the
   tag/release.
-- **Nothing was published** (e.g. a genuine pre-publish failure): do **not**
-  bump the version. Re-dispatch the publish pinned to the release commit (the
-  merge commit SHA of the release PR) — see
-  ["Re-running a release manually"](../../DEPLOYMENT.md#re-running-a-release-manually).
-  Bump the version via the prepare workflow instead when the release cannot be
-  completed for the same version (for example, the tag already points at
-  another commit, see below).
 
 ### Tag already exists
 
@@ -199,8 +193,9 @@ action, and the action never moves or rewrites a tag.
   `dry_run`.
 
 A `dry_run` re-run never reaches this: under `dry_run` the tag, gh-release, and
-mirror-and-release jobs are skipped. A stable already-published version fails
-earlier at the publish step, since `--dry-run` still contacts the registry.
+mirror-and-release jobs are skipped. A published non-deprecated stable version
+fails earlier at the publish step, since `--dry-run` still contacts the
+registry.
 
 ### Re-running a failed publish
 
@@ -214,15 +209,23 @@ workflow file comes from the git ref the run is dispatched from, not from the
 commit SHA of the release PR) in the `ref` input. For failures after something
 has already been published, re-dispatching is not safe — see
 ["Re-running a release manually"](../../DEPLOYMENT.md#re-running-a-release-manually)
-in `DEPLOYMENT.md` for the right recovery path. Optionally set `dry_run: true`
-to validate the pipeline: it does not publish, tag, or release, but
-`--dry-run` still contacts the registry and fails if a stable version is
-already published; a published prerelease or deprecated version still passes.
-In the normal post-release state, stable versions on the `master` tip (empty
-`ref`) are already published, so a dry-run of an already-released stable
-version against the `master` tip fails at the publish step; a version left
-unpublished by a failed pre-publish release can also pass. An npm dry-run also
-still needs approval in the `npm` environment; the Artifact Keeper publish is
-ungated.
+in `DEPLOYMENT.md` for the right recovery path.
+
+- **Nothing was published** (e.g. a genuine pre-publish failure): for a
+  transient failure do **not** bump the version; re-dispatch the publish
+  pinned to the release commit (the merge commit SHA of the release PR). An
+  identical pinned re-dispatch only helps with transient failures; a
+  deterministic build or test failure needs a fix and a new release (bump the
+  version via the prepare workflow).
+
+Optionally set `dry_run: true` to validate the pipeline: it does not publish,
+tag, or release, but `--dry-run` still contacts the registry and fails if a
+non-deprecated stable version is already published; a published prerelease or
+deprecated version still passes. In the normal post-release state,
+non-deprecated stable versions on the `master` tip (empty `ref`) are already
+published, so a dry-run of such a version against the `master` tip fails at
+the publish step; a version left unpublished by a failed pre-publish release
+can also pass. An npm dry-run also still needs approval in the `npm`
+environment; the Artifact Keeper publish is ungated.
 
 [`show-release-contents`]: https://github.com/AdGuardSoftwareLimited/ext-shared-actions/tree/master/.github/actions/show-release-contents
