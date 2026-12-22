@@ -318,6 +318,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   removed too.
 - In MV3, the filtering log no longer shows the open page's script rules for a
   page that Chrome prefetched.
+- Fixed the `Cookie sameSite is invalid` error in MV2: `$cookie` rules now
+  apply to a cookie whose `SameSite` value is surrounded by spaces or tabs, and
+  an unrecognized `SameSite` value is ignored, as in browsers
+  [AdguardBrowserExtension#2791].
+- Fixed `$cookie` rules dropping a cookie attribute, e.g. `Secure` or
+  `HttpOnly`, whose name is followed by a space or a tab.
+- Fixed the loss of the other response header changes in MV2 when a `$cookie`
+  rule cannot rewrite a cookie in the `Set-Cookie` header, e.g. a cookie with
+  a non-Latin value.
 - Fixed `$replace` and `$urltransform` rules with an escaped comma: `\,` is now
   a literal comma in the regexp and in the replacement, e.g.
   `||example.org^$replace=/Example Domain/Example\, Domain/` inserts
@@ -326,6 +335,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+[AdguardBrowserExtension#2791]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/2791
 [AdguardBrowserExtension#3019]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3019
 
 ## [8.0.2] - 2026-12-21
