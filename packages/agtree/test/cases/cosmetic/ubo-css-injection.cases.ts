@@ -2166,7 +2166,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTrip: 'whitespace',
+    roundTrip: 'normalized',
     roundTripOutput: '##body:remove()',
     dialects: {
         adguard: {

@@ -1820,19 +1820,19 @@
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/Modifier",
-    "count": 82,
+    "count": 81,
     "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/ModifierList",
-    "count": 82,
+    "count": 81,
     "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/NetworkRule",
-    "count": 1188,
+    "count": 1187,
     "issue": "library-defect"
   },
   {

@@ -8,7 +8,6 @@
 import 'vitest';
 
 import { type ErrorExpectation, type Facts } from '../test/cases/_schema';
-import { type ToBeConvertedProperly } from '../test/setup/custom-matchers/check-conversion';
 import { type ToBeConvertedProperlyNew } from '../test/setup/custom-matchers/check-conversion-new';
 import { type ConversionTarget } from '../test/setup/custom-matchers/to-convert-to';
 
@@ -21,11 +20,6 @@ declare module 'vitest' {
     // declaration merging, and are otherwise unused by this matcher.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     interface Matchers<R, T> {
-        /**
-         * Checks conversion with the legacy comparison helper.
-         */
-        toBeConvertedProperly: RemoveFirstArg<ToBeConvertedProperly>;
-
         /**
          * Checks conversion with the current comparison helper.
          */

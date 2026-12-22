@@ -15452,7 +15452,7 @@ const cases: Case[] = [
             syntax: 'UblockOrigin',
             args: ['nobab.js'],
         },
-        roundTrip: 'whitespace',
+        roundTrip: 'normalized',
         roundTripOutput: 'example.com##+js(nobab.js)',
         dialects: {
             adguard: {

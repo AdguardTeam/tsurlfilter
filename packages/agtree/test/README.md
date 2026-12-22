@@ -81,10 +81,11 @@ Fields have these rules:
   negative occurrences count from the end.
 - `loc` contains `[substring, occurrence]`. Positive occurrences start at one.
   Negative occurrences count from the end. Numeric offsets are forbidden.
-- `roundTrip` is `exact`, `whitespace`, or `none`. The default is `exact`.
-- `roundTripOutput` is required for `whitespace` and rejected for `exact` or
-  `none`. It encodes permitted separator changes without normalizing quoted
-  arguments, regular expressions, metadata, or other literal contents.
+- `roundTrip` is `exact`, `whitespace`, `normalized`, or `none`. The default is
+  `exact`. Use `whitespace` when only spaces change, and `normalized` when the
+  generator rewrites the rule, e.g. `script:inject(a)` to `+js(a)`.
+- `roundTripOutput` is the exact generated text. It is required for `whitespace`
+  and `normalized`, and rejected for `exact` and `none`.
 - `dialects` contains only configurations with different expectations. Other
   configurations inherit the base expectation.
 - `known` names the issue behind a known failure. It marks every layer.
@@ -130,8 +131,13 @@ name in it.
 To add a marker:
 
 1. Choose the name that describes the reason.
-2. Add it to `known`, `factsKnown`, or `roundTripKnown` of the case. For a test
-   without a case, use `it.fails` and start the title with the name in brackets.
+2. Add it where the failing check reads it:
+   - `known`, `factsKnown`, or `roundTripKnown` of the case for a parser or
+     generator check.
+   - `known` of the entry in `validation` for a validation check.
+   - `conversion.known` for a conversion check.
+   - For a test without a case, use `it.fails` and start the title with the name
+     in brackets.
 3. For a case under `cases/upstream/`, change the input of
    `scripts/build-syntax-matrix.ts` and run the script.
 
@@ -140,8 +146,11 @@ asks to remove the marker. Delete the marker in the same PR. For a recorded
 count, change or delete the entry in the JSON file.
 
 Add a new name only for a reason that no existing name describes. Add the enum
-member with a description, and its key to `known-issue-keys.json`. If an issue is
-split or replaced in Jira, only `known-issue-keys.json` changes.
+member with a description, and its key to `known-issue-keys.json`.
+
+If one Jira issue replaces another, change only `known-issue-keys.json`. If an
+issue is split, add a name for every new issue and update the markers of the
+defects that moved, because different defects can share a name.
 
 ## Compliance runners
 
@@ -728,7 +737,7 @@ make the command offline. Ordinary tests never fetch documents.
 1. Run the documented command for the failing layer.
 2. Use the case id with `pnpm vitest run test/compliance -t <id>`.
 3. Read the configuration, input, spec anchors, and source ranges.
-4. Keep a current defect as a known failure with its fixing Jira key.
+4. Keep a current defect as a known failure, see [Known issues](#known-issues).
 5. Remove `known` in the same change that fixes the defect.
 6. Run `pnpm check:changelog-diff` before submitting a case change.
 7. Run `pnpm lint` and `pnpm test` before submitting the PR.

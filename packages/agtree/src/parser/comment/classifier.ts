@@ -13,7 +13,7 @@
  */
 
 import { TokenType } from '../../tokenizer/token-types';
-import { isAgentComment } from '../classifier';
+import { RuleClassifier } from '../classifier';
 import type { ParserContext } from '../context';
 import { skipWs, tokenStart } from '../context';
 import type { StructuralParser } from '../types';
@@ -63,7 +63,7 @@ export class CommentParser implements StructuralParser {
 
         const t0 = types[ti];
 
-        if (isAgentComment(ctx, ti, endTi)) {
+        if (RuleClassifier.isAgentComment(ctx, ti, endTi)) {
             AgentCommentParser.parse(ctx, startTi, endTi, dataOffset);
             return;
         }

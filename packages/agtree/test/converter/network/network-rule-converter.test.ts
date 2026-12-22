@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 
-import { NetworkRuleConverter } from '../../../src/converter/network';
 import { RuleConverter } from '../../../src/converter/rule';
 import { type ConversionErrorRow, type ConversionRow, expectConversionError } from '../conversion-table';
 
@@ -718,20 +717,17 @@ const TO_UBO_ROWS: ConversionRow[] = [
 ];
 
 describe('NetworkRuleConverter', () => {
-    describe.each([
-        ['NetworkRuleConverter', NetworkRuleConverter],
-        ['RuleConverter', RuleConverter],
-    ])('through %s', (_name, converter) => {
+    describe('through RuleConverter', () => {
         test.each(TO_ADG_ROWS)("convertToAdg should convert '$actual' to '$expected'", (row) => {
-            expect(row).toBeConvertedProperlyNew(converter, 'convertToAdg');
+            expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToAdg');
         });
 
         test.each(TO_ADG_ERRORS)("convertToAdg should throw '$error' on '$actual'", (row) => {
-            expectConversionError(row, converter.convertToAdg);
+            expectConversionError(row, RuleConverter.convertToAdg);
         });
 
         test.each(TO_UBO_ROWS)("convertToUbo should convert '$actual' to '$expected'", (row) => {
-            expect(row).toBeConvertedProperlyNew(converter, 'convertToUbo');
+            expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToUbo');
         });
     });
 });

@@ -25,7 +25,7 @@ describe('round-trip compliance', () => {
                     context.actual = generated;
                     if (context.expected.roundTrip === 'exact') {
                         expect(generated).toBe(testCase.input);
-                    } else if (context.expected.roundTrip === 'whitespace') {
+                    } else if (context.expected.roundTripOutput !== undefined) {
                         expect(generated).toBe(context.expected.roundTripOutput);
                     } else {
                         expect(generated).toBeTypeOf('string');

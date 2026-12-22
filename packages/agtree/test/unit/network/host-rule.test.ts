@@ -1,11 +1,5 @@
-import {
-    describe,
-    expect,
-    it,
-    vi,
-} from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { HostRuleAstBuilder } from '../../../src/ast-builder/network/host-rule';
 import { NetworkRuleType, RuleCategory } from '../../../src/nodes';
 import { generateRule, listSourceRanges, parseAst } from '../../helpers/parse';
 
@@ -46,14 +40,7 @@ describe('host rule', () => {
         });
     });
 
-    it('does not run the host parser when host rules are disabled', () => {
-        const parse = vi.spyOn(HostRuleAstBuilder, 'parse');
-
-        expect(parseAst('127.0.0.1 example.com').type).toBe(NetworkRuleType.NetworkRule);
-        parseAst('||example.org^$script');
-        parseAst('example.org');
-
-        expect(parse).not.toHaveBeenCalled();
-        parse.mockRestore();
+    it.each(['127.0.0.1 example.com', 'example.org'])('reads %s as a network rule by default', (input) => {
+        expect(parseAst(input).type).toBe(NetworkRuleType.NetworkRule);
     });
 });

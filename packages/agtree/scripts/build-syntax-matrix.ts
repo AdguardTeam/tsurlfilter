@@ -19,6 +19,7 @@ import cosmeticBasic from '../test/cases/cosmetic/basic.cases';
 import modifierErrors from '../test/cases/errors/modifier.cases';
 import networkBasic from '../test/cases/network/basic.cases';
 import whitespace from '../test/cases/whitespace.cases';
+import { DocExamplesReader } from '../test/helpers/doc-examples';
 import { KnownIssue } from '../test/known-issues';
 
 import { CONVERSION_CASE_OVERRIDES, CONVERSION_CASES } from './conversion-edge-cases';
@@ -1030,10 +1031,7 @@ function curatedCase(row: Construct): CaseDraft | null {
         result.roundTripKnown = KnownIssue.LibraryDefect;
     }
     if (DOCUMENTED_ROUND_TRIP[input]) {
-        if (DOCUMENTED_ROUND_TRIP[input].mode !== RoundTripMode.Whitespace) {
-            throw new Error(`${row.id}: a case cannot express a normalized round trip`);
-        }
-        result.roundTrip = 'whitespace';
+        result.roundTrip = DOCUMENTED_ROUND_TRIP[input].mode;
         result.roundTripOutput = DOCUMENTED_ROUND_TRIP[input].output;
     }
     if (row.id === 'COS-06') {
@@ -1048,7 +1046,7 @@ function curatedCase(row: Construct): CaseDraft | null {
         result.dialects = dialectRejections(ABP_DISABLED, ABP_CURATED.get(row.id)!);
     }
     if (override.roundTripOutput !== undefined) {
-        result.roundTrip = 'whitespace';
+        result.roundTrip = RoundTripMode.Normalized;
         result.roundTripOutput = override.roundTripOutput;
     }
     return result;
@@ -1606,9 +1604,9 @@ const storedSources = JSON.parse(await readFile(join(PACKAGE, 'test/compliance/s
 if (JSON.stringify(registry) !== JSON.stringify(storedSources)) {
     throw new Error('The extracted sources.json differs from the loaded documents');
 }
-const fixture = JSON.parse(
+const fixture = DocExamplesReader.read(JSON.parse(
     await readFile(join(PACKAGE, 'test/fixtures/doc-examples.json'), 'utf8'),
-) as DocExamplesFixture;
+));
 const { matrix, cases, edgeCases } = build(documents, fixture);
 await writeFile(join(PACKAGE, 'test/compliance/syntax-matrix.json'), `${JSON.stringify(matrix, null, 2)}\n`);
 

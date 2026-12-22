@@ -188,7 +188,7 @@ const cases = [{
         domains: ['example.com'],
         args: ['foo'],
     },
-    roundTrip: 'whitespace',
+    roundTrip: 'normalized',
     roundTripOutput: 'example.com##+js(foo)',
     dialects: {
         adguard: {

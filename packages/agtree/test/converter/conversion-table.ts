@@ -6,10 +6,19 @@ import { expect } from 'vitest';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { RuleConversionError } from '../../src/errors/rule-conversion-error';
 import { type AnyRule } from '../../src/nodes';
-import { type RuleParserOptions } from '../../src/parser/options';
 
 /**
- * Successful conversion, checked with `toBeConvertedProperlyNew`.
+ * Parser options that a row can depend on.
+ */
+interface ConversionParserOptions {
+    /**
+     * Whether HTML filtering rule bodies are parsed before the conversion.
+     */
+    parseHtmlFilteringRuleBodies?: boolean;
+}
+
+/**
+ * Successful conversion.
  */
 export interface ConversionRow {
     /**
@@ -60,7 +69,7 @@ const parser = new RuleParserPipeline();
 export function expectConversionError<T extends AnyRule>(
     row: ConversionErrorRow,
     convert: (rule: T) => unknown,
-    options: RuleParserOptions = {},
+    options: ConversionParserOptions = {},
 ): void {
     let error: unknown;
 

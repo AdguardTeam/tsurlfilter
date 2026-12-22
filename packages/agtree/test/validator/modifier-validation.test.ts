@@ -2,17 +2,13 @@
  * @file Modifier validation table. Every row runs through the public validator
  * and through the compatibility table, which must agree on the verdict.
  */
-import { sprintf } from 'sprintf-js';
 import { describe, expect, test } from 'vitest';
 
-import { LIST_PARSE_ERROR_PREFIX, parseModifier } from '../../src/ast-utils/parsing';
+import { parseModifier } from '../../src/ast-utils/parsing';
 import { Platform } from '../../src/compatibility-tables';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
 import { ValidationContext } from '../../src/compatibility-tables/validators/validation-context';
-import { type Modifier } from '../../src/nodes';
-import { StringUtils } from '../../src/utils/string';
 import { modifierValidator } from '../../src/validator';
-import { VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
 
 /**
  * Rejected modifier.
@@ -27,7 +23,7 @@ interface InvalidModifierRow {
      * Error of the public validator. It is a prefix unless the group sets
      * `exactError`.
      */
-    error?: string;
+    error: string;
 
     /**
      * Message id of the first compatibility table issue.
@@ -91,55 +87,55 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'not-existent',
-                error: VALIDATION_ERROR_PREFIX.NOT_EXISTENT,
+                error: 'Non-existent modifier',
             },
             {
                 raw: 'protobuf',
-                error: VALIDATION_ERROR_PREFIX.NOT_EXISTENT,
+                error: 'Non-existent modifier',
             },
             {
                 raw: 'popunder',
-                error: sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, Platform.AdgOsWindows.toHumanReadable()),
+                error: 'AdGuard System-level App for Windows does not support the modifier',
             },
             {
                 raw: 'object-subrequest',
-                error: VALIDATION_ERROR_PREFIX.REMOVED,
+                error: 'Removed and no longer supported modifier',
             },
             {
                 raw: 'webrtc',
-                error: VALIDATION_ERROR_PREFIX.REMOVED,
+                error: 'Removed and no longer supported modifier',
             },
             {
                 raw: '~popup',
-                error: VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER,
+                error: 'Non-negatable modifier',
             },
             {
                 raw: '~domain=example.com',
-                error: VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER,
+                error: 'Non-negatable modifier',
             },
             {
                 raw: '~app',
-                error: VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER,
+                error: 'Non-negatable modifier',
             },
             {
                 raw: 'domain',
-                error: VALIDATION_ERROR_PREFIX.VALUE_REQUIRED,
+                error: 'Value is required for the modifier',
             },
             {
                 raw: 'denyallow',
-                error: VALIDATION_ERROR_PREFIX.VALUE_REQUIRED,
+                error: 'Value is required for the modifier',
             },
             {
                 raw: 'network=8.8.8.8',
-                error: VALIDATION_ERROR_PREFIX.VALUE_FORBIDDEN,
+                error: 'Value is not allowed for the modifier',
             },
             {
                 raw: 'third-party=true',
-                error: VALIDATION_ERROR_PREFIX.VALUE_FORBIDDEN,
+                error: 'Value is not allowed for the modifier',
             },
             {
                 raw: '__noop__',
-                error: VALIDATION_ERROR_PREFIX.INVALID_NOOP,
+                error: 'Invalid noop modifier',
             },
         ],
     },
@@ -157,43 +153,43 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'content',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'extension',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'elemhide',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'genericblock',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'generichide',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'jsinject',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'specifichide',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'stealth',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'urlblock',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'popunder',
-                error: sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, Platform.AdgOsWindows.toHumanReadable()),
+                error: 'AdGuard System-level App for Windows does not support the modifier',
             },
         ],
     },
@@ -208,7 +204,7 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'all',
-                error: VALIDATION_ERROR_PREFIX.BLOCK_ONLY,
+                error: 'Only blocking rules may contain the modifier',
             },
         ],
     },
@@ -233,35 +229,35 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'csp',
-                error: VALIDATION_ERROR_PREFIX.VALUE_REQUIRED,
-                issue: `${VALIDATION_ERROR_PREFIX.VALUE_REQUIRED}: 'csp'`,
+                error: 'Value is required for the modifier',
+                issue: "Value is required for the modifier: 'csp'",
             },
             {
                 raw: 'permissions',
-                error: VALIDATION_ERROR_PREFIX.VALUE_REQUIRED,
+                error: 'Value is required for the modifier',
             },
             {
                 raw: 'redirect',
-                error: VALIDATION_ERROR_PREFIX.VALUE_REQUIRED,
-                issue: `${VALIDATION_ERROR_PREFIX.VALUE_REQUIRED}: 'redirect'`,
+                error: 'Value is required for the modifier',
+                issue: "Value is required for the modifier: 'redirect'",
             },
             {
                 raw: 'redirect-rule',
-                error: VALIDATION_ERROR_PREFIX.VALUE_REQUIRED,
-                issue: `${VALIDATION_ERROR_PREFIX.VALUE_REQUIRED}: 'redirect-rule'`,
+                error: 'Value is required for the modifier',
+                issue: "Value is required for the modifier: 'redirect-rule'",
             },
             {
                 raw: 'removeheader',
-                error: VALIDATION_ERROR_PREFIX.VALUE_REQUIRED,
-                issue: `${VALIDATION_ERROR_PREFIX.VALUE_REQUIRED}: 'removeheader'`,
+                error: 'Value is required for the modifier',
+                issue: "Value is required for the modifier: 'removeheader'",
             },
             {
                 raw: 'replace',
-                error: VALIDATION_ERROR_PREFIX.VALUE_REQUIRED,
+                error: 'Value is required for the modifier',
             },
             {
                 raw: 'urltransform',
-                error: VALIDATION_ERROR_PREFIX.VALUE_REQUIRED,
+                error: 'Value is required for the modifier',
             },
         ],
     },
@@ -331,56 +327,56 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'domain=|example.com|example.org',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING,
+                error: 'Value list cannot start with a separator',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING },
+                data: { message: 'Value list cannot start with a separator' },
             },
             {
                 raw: 'domain=example.com||example.org',
-                error: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                error: 'Empty value specified in the list',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM },
+                data: { message: 'Empty value specified in the list' },
             },
             {
                 raw: 'domain=example.com| |example.org',
-                error: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                error: 'Empty value specified in the list',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM },
+                data: { message: 'Empty value specified in the list' },
             },
             {
                 raw: 'domain=example.com|example.org|',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END,
+                error: 'Value list cannot end with a separator',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END },
+                data: { message: 'Value list cannot end with a separator' },
             },
             {
                 raw: 'domain=~~example.com',
-                error: LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION,
+                error: 'Exception marker cannot be followed by another exception marker',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION },
+                data: { message: 'Exception marker cannot be followed by another exception marker' },
             },
             {
                 raw: 'domain=example.org|~|example.com',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION,
+                error: 'Exception marker cannot be followed by a separator',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION },
+                data: { message: 'Exception marker cannot be followed by a separator' },
             },
             {
                 raw: 'domain=~ example.com',
-                error: LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION,
+                error: 'Exception marker cannot be followed by whitespace',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION },
+                data: { message: 'Exception marker cannot be followed by whitespace' },
             },
             {
                 raw: 'domain=example.com|example..org',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'domain': 'example..org'`,
+                error: "Invalid values for the modifier: 'domain': 'example..org'",
                 issue: 'INVALID_DOMAIN_LIST_VALUES',
                 data: { values: ['example..org'] },
             },
             {
                 raw: 'domain=exam[le.org|example.com|example,org|example or',
                 // eslint-disable-next-line max-len
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'domain': 'exam[le.org', 'example,org', 'example or'`,
+                error: "Invalid values for the modifier: 'domain': 'exam[le.org', 'example,org', 'example or'",
                 issue: 'INVALID_DOMAIN_LIST_VALUES',
                 data: { values: ['exam[le.org', 'example,org', 'example or'] },
             },
@@ -397,81 +393,81 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'denyallow=|example.com|example.org',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING,
+                error: 'Value list cannot start with a separator',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING },
+                data: { message: 'Value list cannot start with a separator' },
             },
             {
                 raw: 'denyallow=example.com||example.org',
-                error: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                error: 'Empty value specified in the list',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM },
+                data: { message: 'Empty value specified in the list' },
             },
             {
                 raw: 'denyallow=example.com| |example.org',
-                error: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                error: 'Empty value specified in the list',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM },
+                data: { message: 'Empty value specified in the list' },
             },
             {
                 raw: 'denyallow=example.com|example.org|',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END,
+                error: 'Value list cannot end with a separator',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END },
+                data: { message: 'Value list cannot end with a separator' },
             },
             {
                 raw: 'denyallow=~~example.com',
-                error: LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION,
+                error: 'Exception marker cannot be followed by another exception marker',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION },
+                data: { message: 'Exception marker cannot be followed by another exception marker' },
             },
             {
                 raw: 'denyallow=example.org|~|example.com',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION,
+                error: 'Exception marker cannot be followed by a separator',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION },
+                data: { message: 'Exception marker cannot be followed by a separator' },
             },
             {
                 raw: 'denyallow=~ example.com',
-                error: LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION,
+                error: 'Exception marker cannot be followed by whitespace',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION },
+                data: { message: 'Exception marker cannot be followed by whitespace' },
             },
             {
                 raw: 'denyallow=example.com|example..org',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'denyallow': 'example..org'`,
+                error: "Invalid values for the modifier: 'denyallow': 'example..org'",
                 issue: 'INVALID_DOMAIN_LIST_VALUES',
                 data: { values: ['example..org'] },
             },
             {
                 raw: 'denyallow=exam[le.org|example.com|example,org|example or',
                 // eslint-disable-next-line max-len
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'denyallow': 'exam[le.org', 'example,org', 'example or'`,
+                error: "Invalid values for the modifier: 'denyallow': 'exam[le.org', 'example,org', 'example or'",
                 issue: 'INVALID_DOMAIN_LIST_VALUES',
                 data: { values: ['exam[le.org', 'example,org', 'example or'] },
             },
             // due to $denyallow restrictions: no wildcard tld, no negation
             {
                 raw: 'denyallow=example.*',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'denyallow': 'example.*'`,
+                error: "Invalid values for the modifier: 'denyallow': 'example.*'",
                 issue: 'INVALID_DOMAIN_LIST_VALUES',
                 data: { values: ['example.*'] },
             },
             {
                 raw: 'denyallow=example.org|test-example.*',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'denyallow': 'test-example.*'`,
+                error: "Invalid values for the modifier: 'denyallow': 'test-example.*'",
                 issue: 'INVALID_DOMAIN_LIST_VALUES',
                 data: { values: ['test-example.*'] },
             },
             {
                 raw: 'denyallow=~example.com',
-                error: `${VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_VALUE}: 'denyallow': 'example.com'`,
+                error: "Values cannot be negated for the modifier: 'denyallow': 'example.com'",
                 issue: 'NEGATED_DOMAIN_VALUES',
                 data: { values: ['example.com'] },
             },
             {
                 raw: 'denyallow=example.com|~example.org',
-                error: `${VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_VALUE}: 'denyallow': 'example.org'`,
+                error: "Values cannot be negated for the modifier: 'denyallow': 'example.org'",
                 issue: 'NEGATED_DOMAIN_VALUES',
                 data: { values: ['example.org'] },
             },
@@ -491,69 +487,69 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'app=|Example.exe|com.example.app',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING,
+                error: 'Value list cannot start with a separator',
                 issue: 'APP_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING },
+                data: { message: 'Value list cannot start with a separator' },
             },
             {
                 raw: 'app=Example.exe||com.example.app',
-                error: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                error: 'Empty value specified in the list',
                 issue: 'APP_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM },
+                data: { message: 'Empty value specified in the list' },
             },
             {
                 raw: 'app=Example.exe| |com.example.app',
-                error: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                error: 'Empty value specified in the list',
                 issue: 'APP_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM },
+                data: { message: 'Empty value specified in the list' },
             },
             {
                 raw: 'app=Example.exe|com.example.app|',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END,
+                error: 'Value list cannot end with a separator',
                 issue: 'APP_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END },
+                data: { message: 'Value list cannot end with a separator' },
             },
             {
                 raw: 'app=~~Example.exe',
-                error: LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION,
+                error: 'Exception marker cannot be followed by another exception marker',
                 issue: 'APP_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION },
+                data: { message: 'Exception marker cannot be followed by another exception marker' },
             },
             {
                 raw: 'app=Example.exe|~|com.example.app',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION,
+                error: 'Exception marker cannot be followed by a separator',
                 issue: 'APP_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION },
+                data: { message: 'Exception marker cannot be followed by a separator' },
             },
             {
                 raw: 'app=~ Example.exe',
-                error: LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION,
+                error: 'Exception marker cannot be followed by whitespace',
                 issue: 'APP_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION },
+                data: { message: 'Exception marker cannot be followed by whitespace' },
             },
             {
                 raw: 'app=Example.exe|com.example..app',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'app': 'com.example..app'`,
+                error: "Invalid values for the modifier: 'app': 'com.example..app'",
                 issue: 'INVALID_APP_LIST_VALUES',
                 data: { values: ['com.example..app'] },
             },
             {
                 raw: 'app=Exam[le.exe|com.example.app|Example,exe|Example exe',
                 // eslint-disable-next-line max-len
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'app': 'Exam[le.exe', 'Example,exe', 'Example exe'`,
+                error: "Invalid values for the modifier: 'app': 'Exam[le.exe', 'Example,exe', 'Example exe'",
                 issue: 'INVALID_APP_LIST_VALUES',
                 data: { values: ['Exam[le.exe', 'Example,exe', 'Example exe'] },
             },
             // due to $app restrictions: no wildcard tld
             {
                 raw: 'app=Example.*',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'app': 'Example.*'`,
+                error: "Invalid values for the modifier: 'app': 'Example.*'",
                 issue: 'INVALID_APP_LIST_VALUES',
                 data: { values: ['Example.*'] },
             },
             {
                 raw: 'app=Example.exe|com.example.*',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'app': 'com.example.*'`,
+                error: "Invalid values for the modifier: 'app': 'com.example.*'",
                 issue: 'INVALID_APP_LIST_VALUES',
                 data: { values: ['com.example.*'] },
             },
@@ -571,69 +567,71 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'method=|get|post',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING,
+                error: 'Value list cannot start with a separator',
                 issue: 'METHOD_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING },
+                data: { message: 'Value list cannot start with a separator' },
             },
             {
                 raw: 'method=get||post',
-                error: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                error: 'Empty value specified in the list',
                 issue: 'METHOD_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM },
+                data: { message: 'Empty value specified in the list' },
             },
             {
                 raw: 'method=get| |post',
-                error: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                error: 'Empty value specified in the list',
                 issue: 'METHOD_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM },
+                data: { message: 'Empty value specified in the list' },
             },
             {
                 raw: 'method=get|post|',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END,
+                error: 'Value list cannot end with a separator',
                 issue: 'METHOD_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END },
+                data: { message: 'Value list cannot end with a separator' },
             },
             {
                 raw: 'method=~~get',
-                error: LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION,
+                error: 'Exception marker cannot be followed by another exception marker',
                 issue: 'METHOD_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION },
+                data: { message: 'Exception marker cannot be followed by another exception marker' },
             },
             {
                 raw: 'method=get|~|put',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION,
+                error: 'Exception marker cannot be followed by a separator',
                 issue: 'METHOD_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION },
+                data: { message: 'Exception marker cannot be followed by a separator' },
             },
             {
                 raw: 'method=~ get',
-                error: LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION,
+                error: 'Exception marker cannot be followed by whitespace',
                 issue: 'METHOD_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION },
+                data: { message: 'Exception marker cannot be followed by whitespace' },
             },
             {
                 raw: 'method=get|connect|disconnect',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'method': 'disconnect'`,
+                error: "Invalid values for the modifier: 'method': 'disconnect'",
                 issue: 'INVALID_METHOD_LIST_VALUES',
                 data: { values: ['disconnect'] },
             },
             // despite the method is matched case-insensitively, the value should be lowercased
             {
                 raw: 'method=GET',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'method': 'GET'`,
+                error: "Invalid values for the modifier: 'method': 'GET'",
                 issue: 'INVALID_METHOD_LIST_VALUES',
                 data: { values: ['GET'] },
             },
             // due to $method restrictions: no mixed negated and not negated values
             {
                 raw: 'method=get|~post',
-                error: `${VALIDATION_ERROR_PREFIX.MIXED_NEGATIONS}: 'method': 'post'`,
+                // eslint-disable-next-line max-len
+                error: "Simultaneous usage of negated and not negated values is forbidden for the modifier: 'method': 'post'",
                 issue: 'MIXED_METHOD_NEGATIONS',
                 data: { values: ['post'] },
             },
             {
                 raw: 'method=~get|post|put',
-                error: `${VALIDATION_ERROR_PREFIX.MIXED_NEGATIONS}: 'method': 'post', 'put'`,
+                // eslint-disable-next-line max-len
+                error: "Simultaneous usage of negated and not negated values is forbidden for the modifier: 'method': 'post', 'put'",
                 issue: 'MIXED_METHOD_NEGATIONS',
                 data: { values: ['post', 'put'] },
             },
@@ -656,68 +654,68 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'stealth=|donottrack|ip',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING,
+                error: 'Value list cannot start with a separator',
                 issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING },
+                data: { message: 'Value list cannot start with a separator' },
             },
             {
                 raw: 'stealth=ip||useragent',
-                error: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                error: 'Empty value specified in the list',
                 issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM },
+                data: { message: 'Empty value specified in the list' },
             },
             {
                 raw: 'stealth=ip| |useragent',
-                error: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                error: 'Empty value specified in the list',
                 issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM },
+                data: { message: 'Empty value specified in the list' },
             },
             {
                 raw: 'stealth=useragent|dpi|',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END,
+                error: 'Value list cannot end with a separator',
                 issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END },
+                data: { message: 'Value list cannot end with a separator' },
             },
             {
                 raw: 'stealth=~~searchqueries',
-                error: LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION,
+                error: 'Exception marker cannot be followed by another exception marker',
                 issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION },
+                data: { message: 'Exception marker cannot be followed by another exception marker' },
             },
             {
                 raw: 'stealth=useragent|~|dpi',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION,
+                error: 'Exception marker cannot be followed by a separator',
                 issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION },
+                data: { message: 'Exception marker cannot be followed by a separator' },
             },
             {
                 raw: 'stealth=~ dpi',
-                error: LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION,
+                error: 'Exception marker cannot be followed by whitespace',
                 issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION },
+                data: { message: 'Exception marker cannot be followed by whitespace' },
             },
             {
                 raw: 'stealth=3p-auth|mp3',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'stealth': 'mp3'`,
+                error: "Invalid values for the modifier: 'stealth': 'mp3'",
                 issue: 'INVALID_STEALTH_OPTION_LIST_VALUES',
                 data: { values: ['mp3'] },
             },
             // due to $stealth restrictions: values should be lowercased, no negate values
             {
                 raw: 'stealth=PUSH',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'stealth': 'PUSH'`,
+                error: "Invalid values for the modifier: 'stealth': 'PUSH'",
                 issue: 'INVALID_STEALTH_OPTION_LIST_VALUES',
                 data: { values: ['PUSH'] },
             },
             {
                 raw: 'stealth=~ip',
-                error: `${VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_VALUE}: 'stealth': 'ip'`,
+                error: "Values cannot be negated for the modifier: 'stealth': 'ip'",
                 issue: 'NEGATED_STEALTH_OPTION_VALUES',
                 data: { values: ['ip'] },
             },
             {
                 raw: 'stealth=~searchqueries|dpi',
-                error: `${VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_VALUE}: 'stealth': 'searchqueries'`,
+                error: "Values cannot be negated for the modifier: 'stealth': 'searchqueries'",
                 issue: 'NEGATED_STEALTH_OPTION_VALUES',
                 data: { values: ['searchqueries'] },
             },
@@ -757,47 +755,47 @@ const GROUPS: ModifierGroup[] = [
             // because modifier value is trimmed during parsing into Modifier AST node
             {
                 raw: 'csp= ;',
-                error: `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'csp': ";"`,
+                error: 'Value is invalid for the modifier: \'csp\': ";"',
                 issue: 'NO_CSP_DIRECTIVES',
             },
             {
                 raw: 'csp=none',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_CSP_DIRECTIVES}: 'csp': "none"`,
+                error: 'Invalid CSP directives for the modifier: \'csp\': "none"',
                 issue: 'INVALID_CSP_DIRECTIVES',
                 data: { directives: ['none'] },
             },
             {
                 raw: 'csp=default',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_CSP_DIRECTIVES}: 'csp': "default"`,
+                error: 'Invalid CSP directives for the modifier: \'csp\': "default"',
                 issue: 'INVALID_CSP_DIRECTIVES',
                 data: { directives: ['default'] },
             },
             {
                 raw: "csp='child-src' 'none'",
-                error: `${VALIDATION_ERROR_PREFIX.NO_CSP_DIRECTIVE_QUOTE}: 'csp': 'child-src'`,
+                error: "CSP directives should no be quoted for the modifier: 'csp': 'child-src'",
                 issue: 'CSP_DIRECTIVE_QUOTED',
                 data: { directive: 'child-src' },
             },
             {
                 raw: "csp=child-src 'none'; frame src 'self' *; workers 'none'",
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_CSP_DIRECTIVES}: 'csp': "frame", "workers"`,
+                error: 'Invalid CSP directives for the modifier: \'csp\': "frame", "workers"',
                 issue: 'INVALID_CSP_DIRECTIVES',
                 data: { directives: ['frame', 'workers'] },
             },
             {
                 raw: "csp=child-src 'none'; ; worker-src 'none'",
-                error: `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'csp': "child-src 'none'; ; worker-src 'none'"`,
+                error: 'Value is invalid for the modifier: \'csp\': "child-src \'none\'; ; worker-src \'none\'"',
                 issue: 'EMPTY_CSP_DIRECTIVE',
             },
             {
                 raw: 'csp=script-src',
-                error: `${VALIDATION_ERROR_PREFIX.NO_CSP_VALUE}: 'csp': 'script-src'`,
+                error: "No CSP value for the modifier and the directive: 'csp': 'script-src'",
                 issue: 'CSP_DIRECTIVE_NO_VALUE',
                 data: { directive: 'script-src' },
             },
             {
                 raw: "csp=child-src 'none'; frame-src; worker-src 'none'",
-                error: `${VALIDATION_ERROR_PREFIX.NO_CSP_VALUE}: 'csp': 'frame-src'`,
+                error: "No CSP value for the modifier and the directive: 'csp': 'frame-src'",
                 issue: 'CSP_DIRECTIVE_NO_VALUE',
                 data: { directive: 'frame-src' },
             },
@@ -827,135 +825,150 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'permissions=wi-fi=()',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_DIRECTIVE}: 'permissions': 'wi-fi'`,
+                error: "Invalid Permissions-Policy directive for the modifier: 'permissions': 'wi-fi'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid permission directive' },
             },
             {
                 raw: 'permissions=autoplay=self',
-                error: `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'permissions'`,
+                error: "Value is invalid for the modifier: 'permissions'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid allowlist format' },
             },
             {
                 raw: 'permissions=autoplay=none',
-                error: `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'permissions'`,
+                error: "Value is invalid for the modifier: 'permissions'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid allowlist format' },
             },
             // quotes are checked first
             {
                 raw: "permissions=autoplay=('*')",
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES}: 'permissions': 'autoplay': '*'`,
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': '*'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Double quotes should be used for origins' },
             },
             // so after quotes are corrected, the origin is being validated
             {
                 raw: 'permissions=autoplay=("*")',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGINS}: 'permissions': 'autoplay': '*'`,
+                // eslint-disable-next-line max-len
+                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': '*'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
             {
                 raw: 'permissions=autoplay=(',
-                error: `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'permissions'`,
+                error: "Value is invalid for the modifier: 'permissions'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid allowlist format' },
             },
             {
                 raw: 'permissions=autoplay=)',
-                error: `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'permissions'`,
+                error: "Value is invalid for the modifier: 'permissions'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid allowlist format' },
             },
             {
                 raw: 'permissions=autoplay=())',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES}: 'permissions': 'autoplay': ')'`,
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': ')'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Double quotes should be used for origins' },
             },
             {
                 raw: 'permissions=autoplay=(() "https://example.com")',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES}: 'permissions': 'autoplay': '()'`,
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': '()'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Double quotes should be used for origins' },
             },
             {
                 raw: 'permissions=autoplay=(* "https://example.com")',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES}: 'permissions': 'autoplay': '*'`,
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': '*'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Double quotes should be used for origins' },
             },
             {
                 raw: 'permissions=autoplay=(* self)',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES}: 'permissions': 'autoplay': '*'`,
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': '*'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Double quotes should be used for origins' },
             },
             {
                 raw: 'permissions=autoplay=(hello "https://example.com")',
                 // eslint-disable-next-line max-len
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES}: 'permissions': 'autoplay': 'hello'`,
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': 'hello'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Double quotes should be used for origins' },
             },
             {
                 raw: 'permissions=autoplay=("hello" "https://example.com")',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGINS}: 'permissions': 'autoplay': 'hello'`,
+                // eslint-disable-next-line max-len
+                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
             {
                 raw: 'permissions=autoplay=("hello" "world")',
                 // eslint-disable-next-line max-len
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGINS}: 'permissions': 'autoplay': 'hello', 'world'`,
+                // eslint-disable-next-line max-len
+                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello', 'world'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
             {
                 raw: 'permissions=geolocation=(https://example.com https://*.example.com)',
                 // eslint-disable-next-line max-len
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES}: 'permissions': 'geolocation': 'https://example.com'`,
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'geolocation': 'https://example.com'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Double quotes should be used for origins' },
             },
             {
                 raw: "permissions=geolocation=('https://example.com' 'https://*.example.com')",
                 // eslint-disable-next-line max-len
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES}: 'permissions': 'geolocation': 'https://example.com'`,
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'geolocation': 'https://example.com'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Double quotes should be used for origins' },
             },
             {
                 raw: "permissions=autoplay=()\\, geolocation=('self')",
                 // eslint-disable-next-line max-len
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES}: 'permissions': 'geolocation': 'self'`,
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'geolocation': 'self'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Double quotes should be used for origins' },
             },
             {
                 raw: 'permissions=autoplay=(() self))',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES}: 'permissions': 'autoplay': '()'`,
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': '()'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Double quotes should be used for origins' },
             },
             {
                 raw: 'permissions=autoplay=("()" self)',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGINS}: 'permissions': 'autoplay': '()'`,
+                // eslint-disable-next-line max-len
+                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': '()'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
             {
                 raw: 'permissions=geolocation=("https://example.com", "https://*.example.com")',
                 // eslint-disable-next-line max-len
-                error: `${VALIDATION_ERROR_PREFIX.NO_UNESCAPED_PERMISSION_COMMA}: 'permissions': 'geolocation=("https://example.com", "https://*.example.com")'`,
+                // eslint-disable-next-line max-len
+                error: 'Unescaped comma in the value is not allowed for the modifier: \'permissions\': \'geolocation=("https://example.com", "https://*.example.com")\'',
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Unescaped comma in permission' },
             },
             {
                 raw: 'permissions=storage-access=()\\, \\, camera=()',
-                error: `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'permissions'`,
+                error: "Value is invalid for the modifier: 'permissions'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Empty permission' },
             },
@@ -986,23 +999,23 @@ const GROUPS: ModifierGroup[] = [
             {
                 raw: 'referrerpolicy=autoplay=self',
                 // eslint-disable-next-line max-len
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_REFERRER_POLICY_DIRECTIVE}: 'referrerpolicy': 'autoplay=self'`,
+                error: "Invalid Referrer-Policy directive for the modifier: 'referrerpolicy': 'autoplay=self'",
                 issue: 'INVALID_REFERRER_POLICY_DIRECTIVE',
             },
             {
                 raw: 'referrerpolicy=no-origin',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_REFERRER_POLICY_DIRECTIVE}: 'referrerpolicy': 'no-origin'`,
+                error: "Invalid Referrer-Policy directive for the modifier: 'referrerpolicy': 'no-origin'",
                 issue: 'INVALID_REFERRER_POLICY_DIRECTIVE',
             },
             // non-latin "o" in "origin"
             {
                 raw: 'referrerpolicy=оrigin',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_REFERRER_POLICY_DIRECTIVE}: 'referrerpolicy': 'оrigin'`,
+                error: "Invalid Referrer-Policy directive for the modifier: 'referrerpolicy': 'оrigin'",
                 issue: 'INVALID_REFERRER_POLICY_DIRECTIVE',
             },
             {
                 raw: '~referrerpolicy=same-origin',
-                error: `${VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER}: 'referrerpolicy'`,
+                error: "Non-negatable modifier: 'referrerpolicy'",
             },
         ],
     },
@@ -1022,34 +1035,44 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'redirect=nonexistent',
+                error: "Value is invalid for the modifier: 'redirect'",
             },
             {
                 raw: 'redirect=hd-main.js',
+                error: "Value is invalid for the modifier: 'redirect'",
             },
             {
                 raw: 'redirect-rule=nonexistent',
+                error: "Value is invalid for the modifier: 'redirect-rule'",
             },
             // Domain-form aliases are declared by the uBO entry only.
             {
                 raw: 'redirect=google-analytics.com/analytics.js',
+                error: "Value is invalid for the modifier: 'redirect'",
             },
             {
                 raw: 'redirect=static.chartbeat.com/chartbeat.js',
+                error: "Value is invalid for the modifier: 'redirect'",
             },
             {
                 raw: 'redirect=nonexistent-resource',
+                error: "Value is invalid for the modifier: 'redirect'",
             },
             {
                 raw: 'redirect=scorecardresearch.com/beacon.js',
+                error: "Value is invalid for the modifier: 'redirect'",
             },
             {
                 raw: 'redirect=nowebrtc',
+                error: "Value is invalid for the modifier: 'redirect'",
             },
             {
                 raw: 'redirect=no-topics',
+                error: "Value is invalid for the modifier: 'redirect'",
             },
             {
                 raw: 'redirect=no-protected-audience',
+                error: "Value is invalid for the modifier: 'redirect'",
             },
         ],
     },
@@ -1066,55 +1089,55 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'not-existent',
-                error: VALIDATION_ERROR_PREFIX.NOT_EXISTENT,
+                error: 'Non-existent modifier',
             },
             {
                 raw: 'protobuf',
-                error: VALIDATION_ERROR_PREFIX.NOT_EXISTENT,
+                error: 'Non-existent modifier',
             },
             {
                 raw: 'webrtc',
-                error: VALIDATION_ERROR_PREFIX.REMOVED,
+                error: 'Removed and no longer supported modifier',
             },
             {
                 raw: 'genericblock',
-                error: sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, Platform.UboExtFirefox.toHumanReadable()),
+                error: 'uBlock Origin Browser Extension for Firefox does not support the modifier',
             },
             {
                 raw: 'object-subrequest',
-                error: sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, Platform.UboExtFirefox.toHumanReadable()),
+                error: 'uBlock Origin Browser Extension for Firefox does not support the modifier',
             },
             {
                 raw: 'app=com.test.app',
-                error: sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, Platform.UboExtFirefox.toHumanReadable()),
+                error: 'uBlock Origin Browser Extension for Firefox does not support the modifier',
             },
             {
                 raw: 'jsinject',
-                error: sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, Platform.UboExtFirefox.toHumanReadable()),
+                error: 'uBlock Origin Browser Extension for Firefox does not support the modifier',
             },
             {
                 raw: '~popup',
-                error: VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER,
+                error: 'Non-negatable modifier',
             },
             {
                 raw: '~domain=example.com',
-                error: VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER,
+                error: 'Non-negatable modifier',
             },
             {
                 raw: 'domain',
-                error: VALIDATION_ERROR_PREFIX.VALUE_REQUIRED,
+                error: 'Value is required for the modifier',
             },
             {
                 raw: 'denyallow',
-                error: VALIDATION_ERROR_PREFIX.VALUE_REQUIRED,
+                error: 'Value is required for the modifier',
             },
             {
                 raw: 'third-party=true',
-                error: VALIDATION_ERROR_PREFIX.VALUE_FORBIDDEN,
+                error: 'Value is not allowed for the modifier',
             },
             {
                 raw: '__-__',
-                error: VALIDATION_ERROR_PREFIX.INVALID_NOOP,
+                error: 'Invalid noop modifier',
             },
         ],
     },
@@ -1129,19 +1152,19 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'cname',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'ehide',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'generichide',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'specifichide',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
         ],
     },
@@ -1156,7 +1179,7 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'popunder',
-                error: VALIDATION_ERROR_PREFIX.BLOCK_ONLY,
+                error: 'Only blocking rules may contain the modifier',
             },
         ],
     },
@@ -1172,56 +1195,56 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'domain=|example.com|example.org',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING,
+                error: 'Value list cannot start with a separator',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING },
+                data: { message: 'Value list cannot start with a separator' },
             },
             {
                 raw: 'domain=example.com||example.org',
-                error: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                error: 'Empty value specified in the list',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM },
+                data: { message: 'Empty value specified in the list' },
             },
             {
                 raw: 'domain=example.com| |example.org',
-                error: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                error: 'Empty value specified in the list',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM },
+                data: { message: 'Empty value specified in the list' },
             },
             {
                 raw: 'domain=example.com|example.org|',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END,
+                error: 'Value list cannot end with a separator',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END },
+                data: { message: 'Value list cannot end with a separator' },
             },
             {
                 raw: 'domain=~~example.com',
-                error: LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION,
+                error: 'Exception marker cannot be followed by another exception marker',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION },
+                data: { message: 'Exception marker cannot be followed by another exception marker' },
             },
             {
                 raw: 'domain=example.org|~|example.com',
-                error: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION,
+                error: 'Exception marker cannot be followed by a separator',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION },
+                data: { message: 'Exception marker cannot be followed by a separator' },
             },
             {
                 raw: 'domain=~ example.com',
-                error: LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION,
+                error: 'Exception marker cannot be followed by whitespace',
                 issue: 'DOMAIN_LIST_PARSE_ERROR',
-                data: { message: LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION },
+                data: { message: 'Exception marker cannot be followed by whitespace' },
             },
             {
                 raw: 'domain=example.com|example..org',
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'domain': 'example..org'`,
+                error: "Invalid values for the modifier: 'domain': 'example..org'",
                 issue: 'INVALID_DOMAIN_LIST_VALUES',
                 data: { values: ['example..org'] },
             },
             {
                 raw: 'domain=exam[le.org|example.com|example,org|example or',
                 // eslint-disable-next-line max-len
-                error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'domain': 'exam[le.org', 'example,org', 'example or'`,
+                error: "Invalid values for the modifier: 'domain': 'exam[le.org', 'example,org', 'example or'",
                 issue: 'INVALID_DOMAIN_LIST_VALUES',
                 data: { values: ['exam[le.org', 'example,org', 'example or'] },
             },
@@ -1248,13 +1271,16 @@ const GROUPS: ModifierGroup[] = [
             // `chartbeat` is the AdGuard name, uBO calls it `chartbeat.js` (F-025).
             {
                 raw: 'redirect=chartbeat',
+                error: "Value is invalid for the modifier: 'redirect'",
             },
             {
                 raw: 'redirect=1x1-transparent-gif',
+                error: "Value is invalid for the modifier: 'redirect'",
             },
             // A non-numeric suffix is not a priority
             {
                 raw: 'redirect=noop.js:abc',
+                error: "Value is invalid for the modifier: 'redirect'",
             },
         ],
     },
@@ -1271,55 +1297,55 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'not-existent',
-                error: VALIDATION_ERROR_PREFIX.NOT_EXISTENT,
+                error: 'Non-existent modifier',
             },
             {
                 raw: 'protobuf',
-                error: VALIDATION_ERROR_PREFIX.NOT_EXISTENT,
+                error: 'Non-existent modifier',
             },
             {
                 raw: 'object-subrequest',
-                error: sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, Platform.AbpExtChrome.toHumanReadable()),
+                error: 'Adblock Plus Browser Extension for Chrome does not support the modifier',
             },
             {
                 raw: 'app=com.test.app',
-                error: sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, Platform.AbpExtChrome.toHumanReadable()),
+                error: 'Adblock Plus Browser Extension for Chrome does not support the modifier',
             },
             {
                 raw: 'jsinject',
-                error: sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, Platform.AbpExtChrome.toHumanReadable()),
+                error: 'Adblock Plus Browser Extension for Chrome does not support the modifier',
             },
             {
                 raw: 'denyallow',
-                error: sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, Platform.AbpExtChrome.toHumanReadable()),
+                error: 'Adblock Plus Browser Extension for Chrome does not support the modifier',
             },
             {
                 raw: '~popup',
-                error: VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER,
+                error: 'Non-negatable modifier',
             },
             {
                 raw: '~domain=example.com',
-                error: VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER,
+                error: 'Non-negatable modifier',
             },
             {
                 raw: 'domain',
-                error: VALIDATION_ERROR_PREFIX.VALUE_REQUIRED,
+                error: 'Value is required for the modifier',
             },
             {
                 raw: 'third-party=true',
-                error: VALIDATION_ERROR_PREFIX.VALUE_FORBIDDEN,
+                error: 'Value is not allowed for the modifier',
             },
             {
                 raw: '___',
-                error: sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, Platform.AbpExtChrome.toHumanReadable()),
+                error: 'Adblock Plus Browser Extension for Chrome does not support the modifier',
             },
             {
                 raw: 'rewrite',
-                error: VALIDATION_ERROR_PREFIX.VALUE_REQUIRED,
+                error: 'Value is required for the modifier',
             },
             {
                 raw: '~rewrite=abp-resource:blank-js',
-                error: VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER,
+                error: 'Non-negatable modifier',
             },
         ],
     },
@@ -1334,15 +1360,15 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'elemhide',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'genericblock',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
             {
                 raw: 'generichide',
-                error: VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY,
+                error: 'Only exception rules may contain the modifier',
             },
         ],
     },
@@ -1353,9 +1379,11 @@ const GROUPS: ModifierGroup[] = [
             // `blank-js` is the ABP name only.
             {
                 raw: 'rewrite=abp-resource:noopjs',
+                error: "Value is invalid for the modifier: 'rewrite'",
             },
             {
                 raw: 'rewrite=abp-resource:nonexistent',
+                error: "Value is invalid for the modifier: 'rewrite'",
             },
         ],
     },
@@ -1370,13 +1398,16 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'no-such-modifier',
+                error: "Non-existent modifier: 'no-such-modifier'",
             },
             {
                 raw: 'redirect=no-such-resource',
+                error: "Value is invalid for the modifier: 'redirect'",
             },
             // Removed in AdGuard but supported by ABP
             {
                 raw: 'webrtc',
+                error: "Removed and no longer supported modifier: 'webrtc'",
             },
         ],
     },
@@ -1398,6 +1429,7 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'no-such-modifier',
+                error: 'Non-existent modifier',
             },
         ],
     },
@@ -1456,11 +1488,10 @@ describe('modifier validation', () => {
             expect(ctx.issues).toBeNull();
         });
 
-        test.each(invalid)('validator rejects %s', (raw, { error = '' }) => {
+        test.each(invalid)('validator rejects %s', (raw, { error }) => {
             const result = modifierValidator.validate([platform], parseModifier(raw), isException);
 
             expect(result.valid).toBe(false);
-            expect(result.error).toBeDefined();
             expect(exactError ? result.error : result.error?.slice(0, error.length)).toBe(error);
         });
 
@@ -1541,17 +1572,6 @@ describe('validation is skipped for several products', () => {
 });
 
 describe('ModifierValidator.exists', () => {
-    /**
-     * Returns the modifier node of a row.
-     *
-     * @param modifier Modifier text or node.
-     *
-     * @returns Modifier node.
-     */
-    const toModifier = (modifier: string | Modifier): Modifier => (
-        StringUtils.isString(modifier) ? parseModifier(modifier) : modifier
-    );
-
     test.each([
         'app',
         'badfilter',
@@ -1625,7 +1645,7 @@ describe('ModifierValidator.exists', () => {
         // and should be skipped during the validation
         'object-subrequest',
     ])('%s exists', (raw) => {
-        expect(modifierValidator.exists(toModifier(raw))).toBe(true);
+        expect(modifierValidator.exists(parseModifier(raw))).toBe(true);
     });
 
     test.each([
@@ -1634,39 +1654,17 @@ describe('ModifierValidator.exists', () => {
         // few modifiers are not supported
         'third-party,important',
     ])('%s does not exist', (raw) => {
-        expect(modifierValidator.exists(toModifier(raw))).toBe(false);
+        expect(modifierValidator.exists(parseModifier(raw))).toBe(false);
     });
 
     test.each([
-        {
-            name: 'app=com.test.app',
-            node: {
-                type: 'Modifier',
-                name: { type: 'Value', value: 'app' },
-                value: { type: 'Value', value: 'com.test.app' },
-                exception: false,
-            },
-            exists: true,
-        },
-        {
-            name: '~third-party',
-            node: {
-                type: 'Modifier',
-                name: { type: 'Value', value: 'third-party' },
-                exception: true,
-            },
-            exists: true,
-        },
-        {
-            name: 'protobuf',
-            node: {
-                type: 'Modifier',
-                name: { type: 'Value', value: 'protobuf' },
-                exception: false,
-            },
-            exists: false,
-        },
-    ])('modifier node without a location: $name', ({ node, exists }) => {
-        expect(modifierValidator.exists(toModifier(node as Modifier))).toBe(exists);
+        ['app=com.test.app', true],
+        ['~third-party', true],
+        ['protobuf', false],
+    ])('%s without a location', (raw, exists) => {
+        const modifier = parseModifier(raw);
+
+        expect(modifier).not.toHaveProperty('start');
+        expect(modifierValidator.exists(modifier)).toBe(exists);
     });
 });

@@ -164,7 +164,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTrip: 'whitespace',
+    roundTrip: 'normalized',
     roundTripOutput: '##:matches-path(/path) .foo',
     dialects: {
         adguard: {
@@ -191,7 +191,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTrip: 'whitespace',
+    roundTrip: 'normalized',
     roundTripOutput: '##:not(:matches-path(/path)) .foo',
     dialects: {
         adguard: {
@@ -243,7 +243,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTrip: 'whitespace',
+    roundTrip: 'normalized',
     roundTripOutput: '##:matches-media((min-width: 1024px)) .ad',
     dialects: {
         adguard: {
@@ -270,7 +270,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTrip: 'whitespace',
+    roundTrip: 'normalized',
     roundTripOutput: '##:not(:matches-media((min-width: 1024px))) .ad',
     dialects: {
         adguard: {

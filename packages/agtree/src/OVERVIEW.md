@@ -694,7 +694,11 @@ export class FooPipelineParser {
 
 ### Step 7: Add tests
 
-- `test/parser/foo/foo.test.ts` — structural parser unit tests.
-- `test/ast-builder/foo/foo-parser.test.ts` — pipeline parser tests including
-  `parseRange()`.
+- `test/cases/foo/*.cases.ts` — behavior cases with rule text and expected facts.
+  The compliance tests run them through every parser layer.
+- `test/unit/foo/*.test.ts` — details of the public AST which a case cannot
+  express, e.g. node locations.
+- `test/unit/structural/*.test.ts` — record layout and buffer capacity only.
+
+See `test/README.md` for the case format.
 
