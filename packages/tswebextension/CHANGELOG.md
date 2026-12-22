@@ -17,10 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+### Security
+
+## [8.0.3] - 2026-12-22
+
+### Fixed
+
 - Fixed cosmetic, script and scriptlet rules sometimes not being applied to a
   newly opened page in Firefox MV2.
 
-### Security
+[8.0.3]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tswebextension-v8.0.3
 
 ## [8.0.2] - 2026-12-21
 
