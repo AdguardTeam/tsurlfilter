@@ -25,6 +25,7 @@ import {
     CanonicalClass,
     CanonicalField,
     CanonicalSentinel,
+    CanonicalStyleAction,
     CanonicalSubtype,
 } from '../../scripts/differential/canon';
 import type { CoreLibsMetadataOptions } from '../../scripts/differential/commands/corelibs';
@@ -196,7 +197,7 @@ const FIELD_MISMATCHES: readonly {
     {
         field: CanonicalField.CosStyle,
         rule: 'example.com#$#.ad { display: none }',
-        value: ['.ad', 'style', 'display: block'],
+        value: ['.ad', CanonicalStyleAction.Style, 'display: block'],
     },
     {
         field: CanonicalField.ScrName,
@@ -337,7 +338,7 @@ describe('CoreLibs differential command', () => {
             [CanonicalField.CosDomains]: [['example.org', false]],
             [CanonicalField.CosSeparator]: '#%#',
             [CanonicalField.CosBody]: '.advert',
-            [CanonicalField.CosStyle]: ['.advert', 'style', 'display: none'],
+            [CanonicalField.CosStyle]: ['.advert', CanonicalStyleAction.Style, 'display: none'],
             [CanonicalField.ScrName]: 'abort-on-property-read',
             [CanonicalField.ScrArgsRaw]: ['"abort-on-property-read"', '"advert"'],
             [CanonicalField.ScrArgs]: ['abort-on-property-read', 'advert'],

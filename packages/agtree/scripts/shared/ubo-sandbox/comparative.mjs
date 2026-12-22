@@ -1,73 +1,38 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { chunkSizeFor, sumChunkMinima } from '../../perf/chunk-minimum-core.mjs';
-import { UboProvider } from './provider.mjs';
 
-const ENV = Object.freeze(['ublock', 'firefox', 'html_filtering', 'native_css_has']);
-const cacheDirectory = path.resolve(process.argv[2] ?? '');
-const mode = process.argv[3];
+import {
+    UboComparativeMode,
+    UboComparativeRecordKind,
+    UboTimingLevel,
+    UboTimingWorkload,
+} from './protocol.mjs';
+import { UboProvider } from './provider.mjs';
+import { UBO_ENVIRONMENT, UboStaging } from './staging.mjs';
+
+const mode = /** @type {import('./protocol.d.mts').UboComparativeMode} */ (process.argv[3]);
 const rounds = Number(process.argv[4] ?? '25');
 const warmupPasses = Number(process.argv[5] ?? '8');
 const warmupNs = Number(process.argv[6] ?? '300000000');
 const chunkTargetNs = Number(process.argv[7] ?? '400000');
 
-if (!cacheDirectory || !['prepare', 'timing'].includes(mode) || !Number.isInteger(rounds) || rounds < 1
+if (!Object.values(UboComparativeMode).includes(mode) || !Number.isInteger(rounds) || rounds < 1
     || !Number.isInteger(warmupPasses) || warmupPasses < 1
     || !Number.isFinite(warmupNs) || warmupNs < 1
     || !Number.isFinite(chunkTargetNs) || chunkTargetNs < 1) {
-    throw new Error('Use: comparative.mjs <cache-directory> <prepare|timing> [rounds] [warmupPasses] [warmupNs] [chunkTargetNs]');
+    throw new Error(
+        'Use: comparative.mjs <staging-directory> <prepare|timing> '
+        + '[rounds] [warmupPasses] [warmupNs] [chunkTargetNs]',
+    );
 }
 
-/**
- * Builds a confined path inside the verified staging directory.
- *
- * @param {...string} segments Path segments.
- * @returns {string} Confined absolute path.
- */
-const cachePath = (...segments) => {
-    const resolved = path.resolve(cacheDirectory, ...segments);
-    const relative = path.relative(cacheDirectory, resolved);
-    if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
-        throw new Error('Path escapes the verified staging directory');
-    }
-    return resolved;
-};
-
-/**
- * Reads a locked parser module and verifies its size and SHA-256.
- *
- * @param {object} file Locked manifest file.
- * @returns {Buffer} Verified bytes.
- */
-const readVerified = (file) => {
-    const body = readFileSync(cachePath('repositories', 'uBO', ...file.path.split('/')));
-    const sha256 = createHash('sha256').update(body).digest('hex');
-    if (body.length !== file.bytes || sha256 !== file.sha256) {
-        throw new Error(`Cached file failed integrity verification: ${file.path}`);
-    }
-    return body;
-};
-
+const staging = new UboStaging(process.argv[2]);
+/** @type {import('./staging.mjs').StagedManifest} */
 const manifest = JSON.parse(readFileSync(0, 'utf8'));
-for (const file of manifest.files.filter((candidate) => (
-    candidate.repository === 'uBO' && candidate.role === 'ubo-module'
-))) {
-    readVerified(file);
-}
-const parserEntry = manifest.repositories.uBO?.entry;
-if (!parserEntry) {
-    throw new Error('The trusted manifest has no uBO parser entry');
-}
-const parserModule = await import(pathToFileURL(cachePath(
-    'repositories',
-    'uBO',
-    ...parserEntry.split('/'),
-)).href);
-const text = readFileSync(cachePath('comparative-input.txt'), 'utf8');
-const keptRanges = parserModule.utils.preparser.splitter(text, [...ENV]);
+const parserModule = await staging.importParser(manifest);
+const text = readFileSync(staging.path('comparative-input.txt'), 'utf8');
+const keptRanges = parserModule.utils.preparser.splitter(text, [...UBO_ENVIRONMENT]);
 const logical = UboProvider.logicalLines({ file: 'comparative-input.txt', text, keptRanges });
 const lines = logical
     .filter((record) => record.active !== false && record.text.trim() !== '')
@@ -84,7 +49,7 @@ const parser = new parserModule.AstFilterParser({
     interactive: false,
 });
 
-if (mode === 'prepare') {
+if (mode === UboComparativeMode.Prepare) {
     let linesUsed = 0;
     for (const line of lines) {
         try {
@@ -94,14 +59,14 @@ if (mode === 'prepare') {
                 && parser.getType() !== parserModule.AST_TYPE_UNKNOWN;
             if (accepted) {
                 linesUsed += 1;
-                process.stdout.write(`${JSON.stringify({ kind: 'input', text: line })}\n`);
+                process.stdout.write(`${JSON.stringify({ kind: UboComparativeRecordKind.Input, text: line })}\n`);
             }
         } catch {
             // Rejected lines are excluded before any measured process starts.
         }
     }
     process.stdout.write(`${JSON.stringify({
-        kind: 'footer',
+        kind: UboComparativeRecordKind.Footer,
         linesTotal: lines.length,
         linesUsed,
     })}\n`);
@@ -123,6 +88,7 @@ if (mode === 'prepare') {
      * @param {string} level Comparison level.
      * @param {number} from Inclusive line index.
      * @param {number} to Exclusive line index.
+     *
      * @returns {number} Observable checksum.
      */
     const run = (level, from, to) => {
@@ -130,7 +96,7 @@ if (mode === 'prepare') {
         for (let index = from; index < to; index += 1) {
             parser.parse(lines[index]);
             sink += parser.getType() + 1;
-            if (level === 'L1') {
+            if (level === UboTimingLevel.Extraction) {
                 if (parser.isNetworkFilter()) {
                     sink += parser.getNetPattern().length;
                 } else if (parser.isScriptletFilter()) {
@@ -158,6 +124,7 @@ if (mode === 'prepare') {
      * Warms one level to the shared lower bounds.
      *
      * @param {string} level Comparison level.
+     *
      * @returns {{lastPass: bigint, passes: number}} Last pass duration and pass count.
      */
     const warmUp = (level) => {
@@ -175,14 +142,14 @@ if (mode === 'prepare') {
         return { lastPass, passes };
     };
 
-    const prepared = ['L0', 'L1'].map((level) => {
+    const prepared = [UboTimingLevel.ParserOnly, UboTimingLevel.Extraction].map((level) => {
         const warmup = warmUp(level);
         const chunkSize = chunkSizeFor(Number(warmup.lastPass), lines.length, chunkTargetNs);
         return {
             level,
             chunkSize,
             chunkCount: Math.ceil(lines.length / chunkSize),
-            samples: [],
+            samples: /** @type {number[][]} */ ([]),
             warmupPasses: warmup.passes,
         };
     });
@@ -206,9 +173,11 @@ if (mode === 'prepare') {
     for (const item of prepared) {
         const compositeNs = sumChunkMinima(item.samples);
         process.stdout.write(`${JSON.stringify({
-            kind: 'timing',
+            kind: UboComparativeRecordKind.Timing,
             level: item.level,
-            workload: item.level === 'L0' ? 'parser-only' : 'extraction',
+            workload: item.level === UboTimingLevel.ParserOnly
+                ? UboTimingWorkload.ParserOnly
+                : UboTimingWorkload.Extraction,
             linesTotal: lines.length,
             linesUsed: lines.length,
             nsPerLine: compositeNs / lines.length,

@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -18,6 +21,14 @@ const documentsByName = (seed: string): Map<string, string> => new Map(
 );
 
 describe('seeded synthetic generators', () => {
+    it('derives the revision from the generator source and keeps the source free of local imports', () => {
+        const source = readFileSync(new URL('../../scripts/shared/generators.ts', import.meta.url), 'utf8');
+
+        expect(SeededGenerators.revision())
+            .toBe(`seeded-generators/${createHash('sha256').update(source).digest('hex')}`);
+        expect(source).not.toMatch(/from '\./);
+    });
+
     it('repeats every byte and changes output for an independent seed', () => {
         const first = [...SeededGenerators.generate({ seed: 'repeatable', suite: GeneratorSuite.Small })];
         const repeated = [...SeededGenerators.generate({ seed: 'repeatable', suite: GeneratorSuite.Small })];

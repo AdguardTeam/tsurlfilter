@@ -324,8 +324,11 @@ describe('known-difference lifecycle', () => {
     it('accepts a syntax case of the catalog as the regression test', () => {
         const root = makePackageRoot();
         mkdirSync(path.join(root, 'test', 'cases', 'network'), { recursive: true });
-        writeFileSync(path.join(root, 'test', 'cases', 'index.ts'), "import basic from './network/basic.cases';\n");
-        const source = "export default [{ id: 'net-basic-001' }];\n";
+        writeFileSync(path.join(root, 'test', 'cases', 'index.ts'), [
+            "import basic from './network/basic.cases';",
+            "const catalog = defineCaseCatalog({ 'network/basic': basic });\n",
+        ].join('\n'));
+        const source = "export default defineCases('network/basic', [{ id: 'net-basic-001' }]);\n";
         writeFileSync(path.join(root, 'test', 'cases', 'network', 'basic.cases.ts'), source);
         writeFileSync(path.join(root, 'test', 'cases', 'network', 'unused.cases.ts'), source);
         const validate = (regressionTest: string) => () => KnownDifferenceRegistryAssertions.validateReferences(

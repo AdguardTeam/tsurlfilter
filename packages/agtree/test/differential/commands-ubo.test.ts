@@ -722,8 +722,12 @@ describe('uBO differential command', () => {
         const original = '||example.com^$third-party';
         const minimized = '||example.com^';
         const reference = networkCanonical({ 'net.pattern': '||other.example^' });
+        const originalReference = networkCanonical({
+            'net.pattern': '||other.example^',
+            'net.modifiers': [['third-party', false, null]],
+        });
         const evaluatorResult = evaluator({
-            [original]: reference,
+            [original]: originalReference,
             [minimized]: reference,
         });
         const { evaluate } = (evaluatorResult.evaluator!);
@@ -748,7 +752,7 @@ describe('uBO differential command', () => {
             captureArtifacts: true,
             metadata: METADATA,
             commandLine: ['pnpm', 'test:differential:ubo'],
-            runSandbox: async () => sandbox(record({ text: original, canonical: reference })),
+            runSandbox: async () => sandbox(record({ text: original, canonical: originalReference })),
             openEvaluator: async () => evaluatorResult,
         });
 

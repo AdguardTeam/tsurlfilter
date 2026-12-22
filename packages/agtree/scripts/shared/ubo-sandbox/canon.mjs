@@ -103,7 +103,7 @@ const METADATA_HEADERS = Object.freeze([
 /**
  * Network option names that expose request content types.
  *
- * Values are the canonical content-type names used for report metadata. uBO
+ * Values are the canonical content-type names used for report metadata. UBO
  * reports request types only through these option names, so the ordered list of
  * names is the closest exposed representation.
  */
@@ -130,29 +130,8 @@ const CONTENT_TYPE_OPTIONS = new Map([
     ['xmlhttprequest', 'xmlhttprequest'],
 ]);
 
-/**
- * Parser values supplied by the sandbox child for one logical line.
- *
- * @typedef {object} UboCanonReader
- * @property {string} kind Parsed kind: `comment`, `network`, `extended`, `unknown`, or `none`.
- * @property {string|null} flavor Parser flavor name, or null.
- * @property {boolean} accepted Whether uBO accepted the line.
- * @property {boolean} exception Whether the line is an exception.
- * @property {string|number|null} error Parser error code or thrown error name.
- * @property {boolean} unsupported Whether uBO marked the line unsupported.
- * @property {{leftHostname: boolean, left: boolean, right: boolean}|undefined} [anchors] Raw pattern anchors.
- * @property {string|undefined} [netPatternRaw] Raw pattern including anchors.
- * @property {string|undefined} [netOptionsRaw] Raw text after the network option anchor.
- * @property {string[]|undefined} [netOptions] Raw option slices from parser option nodes.
- * @property {string|undefined} [cosmeticDomainsRaw] Raw cosmetic domain list.
- * @property {string|undefined} [cosmeticSeparator] Raw cosmetic separator.
- * @property {string|undefined} [cosmeticBodyRaw] Raw cosmetic body.
- * @property {string|undefined} [htmlBodyRaw] Raw HTML filtering body without the leading `^`.
- * @property {string|null|undefined} [responseHeader] Response header name.
- * @property {string|undefined} [scriptletArgsRaw] Raw scriptlet argument text without delimiters.
- * @property {boolean|undefined} [scriptletMustQuote] Whether the anchor requires quoted arguments.
- * @property {string[]|undefined} [scriptletArgs] Normalized scriptlet arguments.
- */
+/** @typedef {import('./canon.d.mts').UboCanonReader} UboCanonReader */
+/** @typedef {import('./canon.d.mts').UboCanonicalPayload} UboCanonicalPayload */
 
 /**
  * Converts raw parser values to one canonical record.
@@ -163,7 +142,8 @@ export class UboCanon {
      *
      * @param {string} text Original logical line text.
      * @param {UboCanonReader} read Parser values for the line.
-     * @returns {object} Canonical record with every shared field.
+     *
+     * @returns {UboCanonicalPayload} Canonical record with every shared field.
      */
     static record(text, read) {
         const record = UboCanon.blank();
@@ -196,7 +176,7 @@ export class UboCanon {
     /**
      * Creates the sentinel-default record shared with the TypeScript adapters.
      *
-     * @returns {object} Blank canonical record.
+     * @returns {UboCanonicalPayload} Blank canonical record.
      */
     static blank() {
         const none = UboCanonSentinel.NotApplicable;
@@ -229,7 +209,7 @@ export class UboCanon {
     /**
      * Fills comment, hint, metadata, and preprocessor fields.
      *
-     * @param {object} record Canonical record.
+     * @param {UboCanonicalPayload} record Canonical record.
      * @param {string} text Original logical line text.
      */
     static fillComment(record, text) {
@@ -243,8 +223,8 @@ export class UboCanon {
                 record[UboCanonField.PreValue] = '';
                 return;
             }
-            record[UboCanonField.PreDirective] = match[1];
-            const rest = match[2];
+            const [, directive, rest] = match;
+            record[UboCanonField.PreDirective] = directive;
             record[UboCanonField.PreValue] = rest.startsWith(' ') || rest.startsWith('\t')
                 ? rest.slice(1)
                 : rest;
@@ -265,6 +245,7 @@ export class UboCanon {
      * Tests the narrow `! Header: value` metadata form used by AGTree.
      *
      * @param {string} text Trimmed comment line.
+     *
      * @returns {boolean} Whether the comment is a metadata header.
      */
     static isMetadataComment(text) {
@@ -278,7 +259,7 @@ export class UboCanon {
     /**
      * Fills network pattern, anchors, modifiers, types, and domain lists.
      *
-     * @param {object} record Canonical record.
+     * @param {UboCanonicalPayload} record Canonical record.
      * @param {UboCanonReader} read Parser values.
      */
     static fillNetwork(record, read) {
@@ -293,8 +274,11 @@ export class UboCanon {
         };
         const raw = read.netOptionsRaw ?? '';
         const parts = read.netOptions ?? (raw === '' ? [] : UboCanon.splitList(raw));
+        /** @type {[string, boolean, string | null][]} */
         const modifiers = [];
+        /** @type {string[]} */
         const types = [];
+        /** @type {[string, [string, boolean][]][]} */
         const domainLists = [];
         for (const part of parts) {
             const modifier = UboCanon.modifier(part);
@@ -316,7 +300,7 @@ export class UboCanon {
     /**
      * Fills cosmetic domains, separator, body, subtype, and action fields.
      *
-     * @param {object} record Canonical record.
+     * @param {UboCanonicalPayload} record Canonical record.
      * @param {UboCanonReader} read Parser values.
      */
     static fillCosmetic(record, read) {
@@ -357,7 +341,7 @@ export class UboCanon {
     /**
      * Fills scriptlet name, raw arguments, parsed arguments, and quote kinds.
      *
-     * @param {object} record Canonical record.
+     * @param {UboCanonicalPayload} record Canonical record.
      * @param {UboCanonReader} read Parser values.
      */
     static fillScriptlet(record, read) {
@@ -389,6 +373,7 @@ export class UboCanon {
      * Recognizes a trailing `:style(...)` or `:remove()` action.
      *
      * @param {string} body Raw cosmetic body.
+     *
      * @returns {[string, string, string]|null} Selector, action, and trimmed value.
      */
     static style(body) {
@@ -417,6 +402,7 @@ export class UboCanon {
      *
      * @param {string} body Raw cosmetic body.
      * @param {string} token Action token such as `:style(`.
+     *
      * @returns {number} Token start, or -1.
      */
     static lastTopLevelAction(body, token) {
@@ -463,26 +449,70 @@ export class UboCanon {
     /**
      * Splits one raw cosmetic or network domain list without changing spelling.
      *
+     * A `/.../` regular expression stays one item, because it can contain the separator.
+     *
      * @param {string} raw Raw list text.
      * @param {string} separator List separator.
-     * @returns {Array<[string, boolean]>} Raw domain items and negation flags.
+     *
+     * @returns {[string, boolean][]} Raw domain items and negation flags.
      */
     static domains(raw, separator) {
+        /** @type {[string, boolean][]} */
         const items = [];
-        for (const part of raw.split(separator)) {
-            if (part === '') {
-                continue;
+        let start = 0;
+        while (start < raw.length) {
+            const next = raw.indexOf(separator, UboCanon.regexItemEnd(raw, start));
+            const end = next === -1 ? raw.length : next;
+            const part = raw.slice(start, end);
+            if (part !== '') {
+                const negated = part.startsWith('~');
+                items.push([negated ? part.slice(1) : part, negated]);
             }
-            const negated = part.startsWith('~');
-            items.push([negated ? part.slice(1) : part, negated]);
+            start = end + 1;
         }
         return items;
+    }
+
+    /**
+     * Finds the end of a regular expression at the start of a list item.
+     *
+     * @param {string} raw Raw list text.
+     * @param {number} start Item start.
+     *
+     * @returns {number} Offset after the closing slash, or the item start when the item has no closed expression.
+     */
+    static regexItemEnd(raw, start) {
+        let open = start;
+        while (raw[open] === ' ') {
+            open += 1;
+        }
+        if (raw[open] === '~') {
+            open += 1;
+        }
+        if (raw[open] !== '/') {
+            return start;
+        }
+        let inClass = false;
+        for (let index = open + 1; index < raw.length; index += 1) {
+            const character = raw[index];
+            if (character === '\\') {
+                index += 1;
+            } else if (character === '[') {
+                inClass = true;
+            } else if (character === ']') {
+                inClass = false;
+            } else if (character === '/' && !inClass) {
+                return index + 1;
+            }
+        }
+        return start;
     }
 
     /**
      * Splits one modifier list into raw name, negation flag, and raw value.
      *
      * @param {string} raw Raw option text.
+     *
      * @returns {{name: string, negated: boolean, value: string|null}} Parsed modifier.
      */
     static modifier(raw) {
@@ -510,6 +540,7 @@ export class UboCanon {
      * their commas inside the option value.
      *
      * @param {string} raw Raw option text.
+     *
      * @returns {string[]} Raw parts in source order.
      */
     static splitList(raw) {
@@ -581,6 +612,7 @@ export class UboCanon {
      * @param {string} raw Raw option text.
      * @param {number} optionStart Current option start.
      * @param {number} slashIndex Slash offset.
+     *
      * @returns {boolean} Whether the slash opens a regex value.
      */
     static startsRegexValue(raw, optionStart, slashIndex) {
@@ -595,6 +627,7 @@ export class UboCanon {
      * Splits raw scriptlet arguments into raw text, unquoted value, and quote.
      *
      * @param {string} raw Raw argument text without delimiters.
+     *
      * @returns {Array<{raw: string, value: string, quote: string}|null>} Arguments with empty slots.
      */
     static splitArguments(raw) {
@@ -628,6 +661,7 @@ export class UboCanon {
      * Gets the outer quote kind only for a properly closed quoted argument.
      *
      * @param {string} text Argument text.
+     *
      * @returns {string} Quote character or an empty string.
      */
     static quoteKind(text) {
@@ -658,6 +692,7 @@ export class UboCanon {
      * Tests whether a raw list ends with an unescaped comma.
      *
      * @param {string} raw Raw list text.
+     *
      * @returns {boolean} Whether a trailing empty argument is present.
      */
     static endsWithSeparator(raw) {
@@ -681,6 +716,7 @@ export class UboCanon {
      *
      * @param {string} raw Raw argument list.
      * @param {number} from Search start.
+     *
      * @returns {{start: number, end: number, next: number}|null} Argument bounds or null at the end.
      */
     static nextListArgument(raw, from) {

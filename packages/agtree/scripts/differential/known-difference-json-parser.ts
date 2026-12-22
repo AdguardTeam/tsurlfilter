@@ -1,11 +1,22 @@
 /**
+ * JSON value kinds.
+ */
+export enum JsonNodeKind {
+    Object = 'object',
+    Array = 'array',
+    String = 'string',
+    Number = 'number',
+    Literal = 'literal',
+}
+
+/**
  * Parsed JSON node with source offsets used for byte-preserving count updates.
  */
 export interface JsonNode {
     /**
      * JSON value kind.
      */
-    kind: 'object' | 'array' | 'string' | 'number' | 'literal';
+    kind: JsonNodeKind;
 
     /**
      * Inclusive source offset.
@@ -114,7 +125,7 @@ export class RegistryJsonParser {
         if (this.source[this.offset] === '}') {
             this.offset += 1;
             return {
-                kind: 'object', start, end: this.offset, members,
+                kind: JsonNodeKind.Object, start, end: this.offset, members,
             };
         }
         while (this.offset < this.source.length) {
@@ -131,7 +142,7 @@ export class RegistryJsonParser {
             if (this.source[this.offset] === '}') {
                 this.offset += 1;
                 return {
-                    kind: 'object', start, end: this.offset, members,
+                    kind: JsonNodeKind.Object, start, end: this.offset, members,
                 };
             }
             this.expect(',');
@@ -153,7 +164,7 @@ export class RegistryJsonParser {
         if (this.source[this.offset] === ']') {
             this.offset += 1;
             return {
-                kind: 'array', start, end: this.offset, elements,
+                kind: JsonNodeKind.Array, start, end: this.offset, elements,
             };
         }
         while (this.offset < this.source.length) {
@@ -162,7 +173,7 @@ export class RegistryJsonParser {
             if (this.source[this.offset] === ']') {
                 this.offset += 1;
                 return {
-                    kind: 'array', start, end: this.offset, elements,
+                    kind: JsonNodeKind.Array, start, end: this.offset, elements,
                 };
             }
             this.expect(',');
@@ -190,7 +201,7 @@ export class RegistryJsonParser {
             } else if (character === '"') {
                 const raw = this.source.slice(start, this.offset);
                 return {
-                    kind: 'string',
+                    kind: JsonNodeKind.String,
                     start,
                     end: this.offset,
                     value: JSON.parse(raw) as string,
@@ -212,7 +223,7 @@ export class RegistryJsonParser {
             throw new Error(`Invalid JSON number at offset ${start}`);
         }
         this.offset += match[0].length;
-        return { kind: 'number', start, end: this.offset };
+        return { kind: JsonNodeKind.Number, start, end: this.offset };
     }
 
     /**
@@ -225,7 +236,7 @@ export class RegistryJsonParser {
         for (const literal of ['true', 'false', 'null']) {
             if (this.source.startsWith(literal, start)) {
                 this.offset += literal.length;
-                return { kind: 'literal', start, end: this.offset };
+                return { kind: JsonNodeKind.Literal, start, end: this.offset };
             }
         }
         throw new Error(`Invalid JSON value at offset ${start}`);

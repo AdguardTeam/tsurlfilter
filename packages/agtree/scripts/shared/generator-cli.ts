@@ -1,11 +1,17 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { GeneratedCorpusCache, type GeneratedCorpusCacheResult, type GeneratedCorpusSource } from './generator-cache';
-import { GeneratorSuite, SeededGenerators } from './generators';
-import { OperationStatus } from './status';
+import { Command, Option } from 'commander';
 
-const GENERATOR_REVISION = 'seeded-generators/1';
+import { CliOptions } from './cli-options';
+import { GeneratedCorpusCache, type GeneratedCorpusCacheResult, type GeneratedCorpusSource } from './generator-cache';
+import {
+    DEFAULT_GENERATOR_SEED,
+    GENERATOR_SOURCE,
+    GeneratorSuite,
+    SeededGenerators,
+} from './generators';
+import { OperationStatus } from './status';
 
 /**
  * Parsed explicit generator command options.
@@ -104,7 +110,7 @@ export class GeneratorCli {
      * @returns Local source identity.
      */
     private static sources(suite: GeneratorSuite): GeneratedCorpusSource[] {
-        return [{ id: `AG-63808/${suite}`, revision: GENERATOR_REVISION }];
+        return [{ id: `${GENERATOR_SOURCE}/${suite}`, revision: SeededGenerators.revision() }];
     }
 
     /**
@@ -115,37 +121,15 @@ export class GeneratorCli {
      * @returns Validated command options.
      */
     private static parseFlags(flags: string[]): GeneratorCliOptions {
-        const options: GeneratorCliOptions = {
-            seed: '20261211',
-            suite: GeneratorSuite.Small,
-            verify: false,
-        };
-        for (let index = 0; index < flags.length; index += 1) {
-            const flag = flags[index];
-            if (flag === '--verify') {
-                options.verify = true;
-                continue;
-            }
-            if (!['--seed', '--suite', '--cache-root'].includes(flag)) {
-                throw new Error(`Unknown option: ${flag}`);
-            }
-            const value = flags[index + 1];
-            if (!value || value.startsWith('--')) {
-                throw new Error(`Option requires a value: ${flag}`);
-            }
-            if (flag === '--seed') {
-                options.seed = value;
-            } else if (flag === '--suite') {
-                if (!Object.values(GeneratorSuite).includes(value as GeneratorSuite)) {
-                    throw new Error(`Unknown generator suite: ${value}`);
-                }
-                options.suite = value as GeneratorSuite;
-            } else {
-                options.cacheRoot = value;
-            }
-            index += 1;
-        }
-        return options;
+        const command = new Command()
+            .option('--seed <text>', 'Exact generation seed', DEFAULT_GENERATOR_SEED)
+            .addOption(new Option('--suite <suite>', 'Generator suite')
+                .choices(Object.values(GeneratorSuite))
+                .default(GeneratorSuite.Small))
+            .option('--cache-root <directory>', 'Cache root override')
+            .option('--verify', 'Verify an existing cache instead of generating it', false);
+        CliOptions.parse(command, flags);
+        return command.opts<GeneratorCliOptions>();
     }
 
     /**

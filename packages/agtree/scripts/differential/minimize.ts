@@ -1,6 +1,8 @@
 /* eslint-disable no-await-in-loop -- Batched evaluation waits for each round before choosing. */
 /* eslint-disable @typescript-eslint/no-loop-func -- Closures read the current round state. */
 
+import { TextOrder } from '../shared/text-order';
+
 import { type AdapterAspect } from './adapter';
 
 /**
@@ -18,7 +20,7 @@ export interface MinimizerDifference {
     family: string;
 
     /**
-     * Direction-aware signature.
+     * Direction-aware signature of every differing field.
      */
     signature: string;
 
@@ -91,12 +93,23 @@ export class DifferenceMinimizer {
     ): MinimizerPredicate {
         return (input) => {
             const candidate = evaluate(input);
-            return candidate !== null
-                && candidate.field === target.field
-                && candidate.family === target.family
-                && candidate.signature === target.signature
-                && (target.aspect === undefined || candidate.aspect === target.aspect);
+            return candidate !== null && DifferenceMinimizer.isSameDifference(candidate, target);
         };
+    }
+
+    /**
+     * Compares the directed identity of two discrepancies.
+     *
+     * @param candidate Discrepancy of a candidate input.
+     * @param target Original discrepancy identity.
+     *
+     * @returns Whether both have the same field, family, signature, and aspect.
+     */
+    public static isSameDifference(candidate: MinimizerDifference, target: MinimizerDifference): boolean {
+        return candidate.field === target.field
+            && candidate.family === target.family
+            && candidate.signature === target.signature
+            && (target.aspect === undefined || candidate.aspect === target.aspect);
     }
 
     /**
@@ -298,7 +311,7 @@ export class DifferenceMinimizer {
         }
         return [...candidates]
             .filter((candidate) => candidate.length < input.length)
-            .sort((a, b) => a.length - b.length || a.localeCompare(b));
+            .sort((a, b) => a.length - b.length || TextOrder.compare(a, b));
     }
 
     /**

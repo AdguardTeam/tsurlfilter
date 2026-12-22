@@ -12,7 +12,7 @@ import {
 
 import { GeneratedCorpusCacheState } from '../../scripts/shared/generator-cache';
 import { GeneratorCli } from '../../scripts/shared/generator-cli';
-import { GeneratorSuite } from '../../scripts/shared/generators';
+import { GENERATOR_SOURCE, GeneratorSuite, SeededGenerators } from '../../scripts/shared/generators';
 import { OperationStatus } from '../../scripts/shared/status';
 
 const temporaryDirectories: string[] = [];
@@ -68,6 +68,10 @@ describe('offline generator CLI', () => {
         expect(warm.state).toBe(GeneratedCorpusCacheState.Warm);
         expect(verified.state).toBe(GeneratedCorpusCacheState.Warm);
         expect(verified.manifest).toEqual(cold.manifest);
+        expect(cold.manifest.sources).toEqual([{
+            id: `${GENERATOR_SOURCE}/${GeneratorSuite.Small}`,
+            revision: SeededGenerators.revision(),
+        }]);
         expect(cold.manifest.files).toHaveLength(11);
         expect(cold.manifest.files.reduce((total, file) => total + file.lines, 0)).toBe(48);
     });
@@ -114,8 +118,12 @@ describe('offline generator CLI', () => {
 
     it.each([
         [['--unknown'], /unknown option/i],
-        [['--seed'], /requires a value/i],
-        [['--suite', 'giant'], /unknown generator suite/i],
+        [['--seed'], /argument missing/i],
+        [['--seed', ''], /requires a value/i],
+        [['--seed', '--verify'], /requires a value/i],
+        [['--suite', 'giant'], /argument 'giant' is invalid.*small, full/i],
+        [['--see', 'x'], /unknown option/i],
+        [['extra'], /too many arguments/i],
     ])('rejects invalid run flags %j', async (argv, expectedError) => {
         await expect(GeneratorCli.run(argv, {})).rejects.toThrow(expectedError);
     });
