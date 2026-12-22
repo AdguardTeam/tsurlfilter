@@ -191,7 +191,7 @@ export class AllocCli {
      *
      * @returns Cursor, AST, and unavailable cursor-retention cells.
      */
-    private static async measureFamily(
+    public static async measureFamily(
         module: AgtreeModule,
         family: BenchmarkFamily,
         list: BenchmarkList,
@@ -217,7 +217,7 @@ export class AllocCli {
                     list,
                     layer: ast ? 'alloc-ast' : 'alloc-cursor',
                     linesTotal: lines.length,
-                    linesUsed: 1,
+                    linesUsed: 0,
                     note: 'No input lines were accepted',
                 }));
                 continue;

@@ -425,8 +425,11 @@ export class PerformanceReport {
             const referenceKey = PerformanceReport.cellKey(referenceCell);
             const headCell = headCellsByKey.get(referenceKey);
             if (headCell) {
-                if (referenceCell.linesTotal !== headCell.linesTotal
-                    || referenceCell.linesUsed !== headCell.linesUsed) {
+                // An unavailable cell has no measurement, so its line counts cannot make a comparison wrong.
+                const measured = referenceCell.status !== PerformanceCellStatus.Unavailable
+                    && headCell.status !== PerformanceCellStatus.Unavailable;
+                if (measured && (referenceCell.linesTotal !== headCell.linesTotal
+                    || referenceCell.linesUsed !== headCell.linesUsed)) {
                     throw new Error(`Performance comparison refused: line counts differ for ${referenceKey}`);
                 }
                 continue;
@@ -456,10 +459,8 @@ export class PerformanceReport {
             if (!earlyEvidenceCell) {
                 throw new Error(`Performance comparison refused: missing cell ${key}`);
             }
-            const unavailable = headCell.status === PerformanceCellStatus.Unavailable
-                || earlyEvidenceCell.status === PerformanceCellStatus.Unavailable
-                || recordedBase?.status === PerformanceCellStatus.Unavailable
-                || referenceBase?.status === PerformanceCellStatus.Unavailable;
+            const unavailable = [headCell, earlyEvidenceCell, recordedBase, referenceBase]
+                .find((cell) => cell?.status === PerformanceCellStatus.Unavailable);
             const allocationOnly = head.meta.method.statistic === PerformanceStatistic.GcFreeHeapDelta;
             if (unavailable || allocationOnly) {
                 rows.push({
@@ -479,7 +480,7 @@ export class PerformanceReport {
                     reported: false,
                     flagged: false,
                     note: unavailable
-                        ? headCell.note
+                        ? unavailable.note
                         : 'allocation-only measurements have no timing ratio; byte values are not compared',
                 });
                 continue;

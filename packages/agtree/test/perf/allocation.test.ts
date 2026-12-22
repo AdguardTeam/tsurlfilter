@@ -5,7 +5,10 @@ import {
     vi,
 } from 'vitest';
 
+import { AllocCli } from '../../scripts/perf/alloc-cli';
 import { AllocationMeasurement } from '../../scripts/perf/allocation';
+import { BenchmarkFamily, BenchmarkList } from '../../scripts/perf/datasets';
+import { PerformanceCellStatus } from '../../scripts/perf/report';
 
 const makeEnvironment = (heapValues: number[], gcValues: number[]) => {
     let gcIndex = 0;
@@ -21,6 +24,50 @@ const makeEnvironment = (heapValues: number[], gcValues: number[]) => {
         settle: vi.fn(async () => {}),
     };
 };
+
+const reject = (): never => {
+    throw new Error('Rejected');
+};
+
+/**
+ * Parser of a built module that accepts no line.
+ */
+class RejectingParser {
+    /**
+     * Rejects the AST path.
+     */
+    public parse = reject;
+
+    /**
+     * Rejects the cursor path.
+     */
+    public parseStructural = reject;
+}
+
+describe('allocation command', () => {
+    it.each([
+        ['rejected', ['||example.com^', '||example.org^']],
+        ['missing', []],
+    ])('uses no line of a family when every line is %s', async (_name, lines) => {
+        const cells = await AllocCli.measureFamily(
+            { RuleParserPipeline: RejectingParser } as never,
+            BenchmarkFamily.NetworkPlain,
+            BenchmarkList.AdGuardBase,
+            lines,
+            1,
+            makeEnvironment([], []),
+        );
+
+        expect(cells.map(({ workload }) => workload)).toEqual(['alloc-cursor', 'alloc-ast']);
+        for (const cell of cells) {
+            expect(cell).toMatchObject({
+                linesTotal: lines.length,
+                linesUsed: 0,
+                status: PerformanceCellStatus.Unavailable,
+            });
+        }
+    });
+});
 
 describe('GC-free allocation measurement', () => {
     it('rejects every pass containing GC instead of using it as a fallback', async () => {

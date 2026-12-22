@@ -563,6 +563,41 @@ describe('performance report comparison', () => {
         expect(() => PerformanceReport.compare(reference, head)).toThrow(/line counts differ/i);
     });
 
+    it.each(['reference', 'head'])('keeps the other rows when a family is unavailable in the %s report', (side) => {
+        const measured = makePairedReport(
+            [100, 110, 120, 130, 140],
+            [110, 115.5, 126, 136.5, 147],
+            [1.1, 1.05, 1.05, 1.05, 1.05],
+        );
+        for (const cell of structuredClone(measured.cells)) {
+            cell.family = 'config-comment';
+            measured.cells.push(cell);
+        }
+        const partial = structuredClone(measured);
+        for (const cell of partial.cells.filter(({ family }) => family === 'config-comment')) {
+            cell.linesUsed = 0;
+            cell.nsPerLine = PerformanceStatistics.absolute([0]);
+            cell.status = PerformanceCellStatus.Unavailable;
+            cell.note = 'nothing was measured';
+            delete cell.ratioTo;
+        }
+
+        const { rows } = side === 'reference'
+            ? PerformanceReport.compare(partial, measured)
+            : PerformanceReport.compare(measured, partial);
+
+        expect(rows.find(({ family }) => family === 'net.plain')).toMatchObject({
+            impl: 'head',
+            verdict: 'slower',
+            ratio: { median: 1.05 },
+        });
+        const unavailable = rows.filter(({ family }) => family === 'config-comment');
+        expect(unavailable.map(({ impl }) => impl)).toContain('head');
+        for (const row of unavailable) {
+            expect(row).toMatchObject({ verdict: 'unavailable', ratio: null, note: 'nothing was measured' });
+        }
+    });
+
     it('refuses absolute fallback when base evidence covers different lines', () => {
         const headCell = makeCell(
             [110, 115.5, 126, 136.5, 147],
