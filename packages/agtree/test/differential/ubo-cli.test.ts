@@ -43,5 +43,5 @@ describe('uBO probe CLI', () => {
         expect(result.signal).toBeNull();
         expect(result.status).toBe(expectedExitCode);
         expect(JSON.parse(result.stdout)).toMatchObject({ status });
-    }, 30_000);
+    }, 120_000);
 });

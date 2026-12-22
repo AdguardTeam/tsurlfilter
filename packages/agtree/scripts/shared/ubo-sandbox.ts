@@ -754,7 +754,11 @@ export class UboSandboxRunner {
         if (errorCode === 'ENOENT') {
             return true;
         }
-        const diagnosticPrefix = /^unshare: (?:unshare failed|unshare\(0x[\da-f]+\)): /i.exec(stderr);
+        const mapping = String.raw`write failed \/proc\/self\/(?:uid_map|gid_map|setgroups)`;
+        const diagnosticPrefix = new RegExp(
+            String.raw`^unshare: (?:unshare failed|unshare\(0x[\da-f]+\)|${mapping}): `,
+            'i',
+        ).exec(stderr);
         const diagnosticError = diagnosticPrefix ? stderr.slice(diagnosticPrefix[0].length) : '';
         const namespaceError = /^(?:operation not permitted|permission denied)(?:\r?\n|$)/i;
         return code !== null && code !== 0 && namespaceError.test(diagnosticError);
