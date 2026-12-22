@@ -40,6 +40,30 @@ describe('canonical record schema', () => {
     });
 });
 
+describe('domain lists as sets', () => {
+    const withDomains = (domains: [string, boolean][]): CanonicalRecord => CanonicalRecords.withDomainSets(
+        networkRecord({
+            [CanonicalField.CosDomains]: domains,
+            [CanonicalField.NetDomainLists]: [['domain', domains]],
+        }),
+    );
+
+    it('ignores the order and repeated domains, but not negation', () => {
+        const record = withDomains([['b.example.com', false], ['a.example.com', true], ['b.example.com', false]]);
+
+        expect(record).toEqual(withDomains([['a.example.com', true], ['b.example.com', false]]));
+        expect(record).not.toEqual(withDomains([['a.example.com', false], ['b.example.com', false]]));
+        expect(withDomains([['a.example.com', false], ['a.example.com', true]])[CanonicalField.CosDomains])
+            .toHaveLength(2);
+    });
+
+    it('keeps records without domain lists', () => {
+        const record = CanonicalRecords.blank();
+
+        expect(CanonicalRecords.withDomainSets(record)).toEqual(record);
+    });
+});
+
 describe('compare', () => {
     it('keeps modifier order, spelling, negation, and raw values significant', () => {
         const modifiers: CanonicalRecord[CanonicalField.NetModifiers] = [

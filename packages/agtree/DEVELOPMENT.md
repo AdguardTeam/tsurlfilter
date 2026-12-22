@@ -752,6 +752,9 @@ license and the report before external sharing.
 pnpm test:differential:corelibs
 ```
 
+The script starts Node.js with a larger heap, because the default suites have
+more than a million lines.
+
 Set `AGTREE_CORELIBS_ADAPTER` only to an approved external adapter. An absent
 or empty variable returns `skipped` with the reason `CoreLibs reference
 unavailable` and exit code `3`. A configured adapter that is missing or cannot
@@ -787,6 +790,11 @@ report list the number of these lines for each syntax in `excludedLines`. A run
 without any rule in scope fails. AGTree classifies by the form of the rule, so
 a network rule or an element hiding rule stays in scope, whichever modifiers or
 pseudo-classes it has.
+
+Both sides get the same text: `CoreLibsScope.rule` trims every line once, before
+the adapter and AGTree read it. The order of domains has no meaning, so
+cosmetic domains and the domain lists of network modifiers are compared as
+sets. A domain and its negation stay different.
 
 Minimization is enabled by default. Use `--no-minimize` to disable it.
 Minimization re-queries the adapter for each candidate and preserves the
