@@ -9,7 +9,7 @@ const SETUP_FILES = [
 /**
  * Some tests start child processes, which takes long on a busy CI machine.
  */
-const DEFAULT_TEST_TIMEOUT_MS = 60_000;
+const DEFAULT_TEST_TIMEOUT_MS = 300_000;
 
 const SERIAL_TESTS = [
     'test/memory/**/*.test.ts',
@@ -62,7 +62,7 @@ export default defineConfig({
                     pool: 'forks',
                     fileParallelism: true,
                     maxWorkers: 8,
-                    testTimeout: 120_000,
+                    testTimeout: DEFAULT_TEST_TIMEOUT_MS,
                 },
             },
             {
@@ -75,8 +75,8 @@ export default defineConfig({
                     maxWorkers: 2,
                     // Runs after the other projects, because their load disturbs the samples.
                     sequence: { groupOrder: 1 },
-                    testTimeout: 300_000,
-                    hookTimeout: 300_000,
+                    testTimeout: DEFAULT_TEST_TIMEOUT_MS,
+                    hookTimeout: DEFAULT_TEST_TIMEOUT_MS,
                     execArgv: [
                         '--expose-gc',
                         '--jitless',

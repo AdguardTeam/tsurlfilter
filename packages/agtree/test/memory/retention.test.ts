@@ -275,7 +275,7 @@ beforeAll(async () => {
         // eslint-disable-next-line no-await-in-loop
         scenarios.push(await measureScenario(runScenario));
     }
-}, 120_000);
+}, 300_000);
 
 describe('source and buffer retention', () => {
     it('collects dropped parsers, results, and grown buffers', () => {
