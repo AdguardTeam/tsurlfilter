@@ -957,7 +957,7 @@ export function parseScriptletComponent(
 /**
  * Source range of a node: its type, its source text, and its offsets.
  */
-export type SourceRange = [type: string, text: string, start: number, end: number];
+export type NodeRange = [type: string, text: string, start: number, end: number];
 
 /**
  * Lists the source range of a node and of every located node below it.
@@ -967,9 +967,9 @@ export type SourceRange = [type: string, text: string, start: number, end: numbe
  *
  * @returns Source ranges, parents before their children.
  */
-export function listSourceRanges(input: string, node: Node): SourceRange[] {
+export function listSourceRanges(input: string, node: Node): NodeRange[] {
     const { type, start, end } = node;
-    const own: SourceRange[] = start !== undefined && end !== undefined
+    const own: NodeRange[] = start !== undefined && end !== undefined
         ? [[type, input.slice(start, end), start, end]]
         : [];
     const children = Object.values(node)

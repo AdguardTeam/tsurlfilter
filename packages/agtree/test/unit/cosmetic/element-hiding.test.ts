@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { CosmeticRuleType, NodeType, ValueKind } from '../../../src/nodes';
-import { listSourceRanges, parseAst, type SourceRange } from '../../helpers/parse';
+import {
+    CosmeticRuleType,
+    ListItemNodeType,
+    ListNodeType,
+    NodeType,
+    RuleCategory,
+    ValueKind,
+} from '../../../src/nodes';
+import { SYNTAX_ALL } from '../../../src/utils/syntax-flags';
+import { listSourceRanges, type NodeRange, parseAst } from '../../helpers/parse';
 
 describe('element hiding rule', () => {
     it.each([
@@ -34,7 +42,7 @@ describe('element hiding rule', () => {
         });
     });
 
-    it.each<[string, SourceRange[]]>([
+    it.each<[string, NodeRange[]]>([
         [
             'example.com##.ads',
             [
@@ -141,13 +149,13 @@ describe('element hiding rule', () => {
     it('adds no locations by default', () => {
         expect(parseAst('example.com##.ads')).toEqual({
             type: CosmeticRuleType.ElementHidingRule,
-            category: 'Cosmetic',
-            syntax: 7,
+            category: RuleCategory.Cosmetic,
+            syntax: SYNTAX_ALL,
             exception: false,
             domains: {
-                type: 'DomainList',
+                type: ListNodeType.DomainList,
                 separator: ',',
-                children: [{ type: 'Domain', value: 'example.com', exception: false }],
+                children: [{ type: ListItemNodeType.Domain, value: 'example.com', exception: false }],
             },
             separator: { type: NodeType.Value, value: '##' },
             body: {

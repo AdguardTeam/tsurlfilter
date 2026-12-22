@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
 import { NodeType, type ParameterList } from '../../../src/nodes';
+import { PL_MAX_PARAMS } from '../../../src/parser/misc/parameter-list';
 import { QuoteType } from '../../../src/utils/quotes';
 import { ParameterComponentDialect, parseParameterComponent } from '../../helpers/parse';
 
@@ -9,8 +10,6 @@ import { ParameterComponentDialect, parseParameterComponent } from '../../helper
  * Expected parameter as value and range, or null for an empty one.
  */
 type ExpectedParameter = [value: string, start: number, end: number] | null;
-
-const MAX_PARAMETERS = 32;
 
 /**
  * Parses a comma-separated list of unquoted or quoted parameters.
@@ -94,11 +93,11 @@ describe('comma-separated parameter list parsing', () => {
     });
 
     test('accepts the maximum number of parameters', () => {
-        expect(parse(new Array(MAX_PARAMETERS).fill('a').join(',')).children).toHaveLength(MAX_PARAMETERS);
+        expect(parse(new Array(PL_MAX_PARAMS).fill('a').join(',')).children).toHaveLength(PL_MAX_PARAMS);
     });
 
     test('rejects more parameters than the maximum and reports the list range', () => {
-        const input = new Array(MAX_PARAMETERS + 1).fill('a').join(',');
+        const input = new Array(PL_MAX_PARAMS + 1).fill('a').join(',');
 
         expect(() => parse(input)).toThrow(AdblockSyntaxError);
         expect(() => parse(input)).toThrow(expect.objectContaining({

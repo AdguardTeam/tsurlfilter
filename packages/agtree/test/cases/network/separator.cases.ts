@@ -1,7 +1,7 @@
 /* eslint-disable max-len */
-import { type Case, defineCases } from '../_schema';
+import { defineCases } from '../_schema';
 
-const cases: Case[] = [{
+export default defineCases('network/separator', [{
     id: 'net-separator-001',
     input: '||example.org^$third-party',
     spec: ['NET-03', 'MODG-01'],
@@ -349,6 +349,4 @@ const cases: Case[] = [{
         pattern: ['||example.org^', 1],
         'modifiers[0]': ['replace=/a=b$c/good/', 1],
     },
-}];
-
-export default defineCases('network/separator', cases);
+}]);

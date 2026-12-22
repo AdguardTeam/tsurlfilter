@@ -14,8 +14,8 @@ import { DialectConfiguration } from '../../cases/_schema';
 import {
     type CaseParseOptions,
     listSourceRanges,
+    type NodeRange,
     parseAst,
-    type SourceRange,
 } from '../../helpers/parse';
 
 /**
@@ -561,7 +561,7 @@ describe('uBO CSS injection with parsed selectors', () => {
 
 describe('uBO CSS injection locations', () => {
     // Ranges refer to the original rule, also after a modifier is cut out.
-    it.each<[string, BodyOptions, SourceRange[]]>([
+    it.each<[string, BodyOptions, NodeRange[]]>([
         [
             '##body:style(padding: 0;)',
             { selectors: false, declarations: false },
@@ -1042,7 +1042,7 @@ describe('uBO CSS injection locations', () => {
         const rule = parseRule(input, { bodies, locations: true });
 
         const ranges = listSourceRanges(input, rule);
-        const walked: SourceRange[] = [];
+        const walked: NodeRange[] = [];
         walk(rule, {
             enter: ({ type, start, end }) => {
                 if (start !== undefined && end !== undefined) {

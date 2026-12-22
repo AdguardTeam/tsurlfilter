@@ -20,7 +20,7 @@ const cases = [{
         type: 'HostRule',
         syntax: 'Common',
     },
-    roundTrip: 'whitespace',
+    roundTrip: 'normalized',
     roundTripOutput: '0.0.0.0 example.org',
 }, {
     id: 'net-hosts-003',

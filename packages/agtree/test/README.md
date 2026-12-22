@@ -81,10 +81,11 @@ Fields have these rules:
   negative occurrences count from the end.
 - `loc` contains `[substring, occurrence]`. Positive occurrences start at one.
   Negative occurrences count from the end. Numeric offsets are forbidden.
-- `roundTrip` is `exact`, `whitespace`, or `none`. The default is `exact`.
-- `roundTripOutput` is required for `whitespace` and rejected for `exact` or
-  `none`. It encodes permitted separator changes without normalizing quoted
-  arguments, regular expressions, metadata, or other literal contents.
+- `roundTrip` is `exact`, `whitespace`, `normalized`, or `none`. The default is
+  `exact`. Use `whitespace` when only spaces change, and `normalized` when the
+  generator rewrites the rule, e.g. `script:inject(a)` to `+js(a)`.
+- `roundTripOutput` is the exact generated text. It is required for `whitespace`
+  and `normalized`, and rejected for `exact` and `none`.
 - `dialects` contains only configurations with different expectations. Other
   configurations inherit the base expectation.
 - `known` contains the Jira key of the fixing issue. It marks every layer.
