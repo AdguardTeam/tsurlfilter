@@ -124,6 +124,20 @@ const EXPECTED_GENERATED_ROWS = [
         'jsonl-edit-xhr-response', 'jsonl-edit-fetch-response',
     ].map((name) => `SCRIPTLET-ubo-${name}`),
 ];
+/**
+ * Tested rows with a semantic part that no validator or compatibility table covers.
+ */
+const ROWS_WITHOUT_SEMANTIC_CHECK = new Set([
+    // AGTree has no table of cosmetic modifier names, so the rows claim no name check.
+    'CMOD-adg-app',
+    'CMOD-adg-domain',
+    'CMOD-adg-path',
+    'CMOD-adg-url',
+    // The parser rejects the pseudo-element, and a linked case checks that.
+    'HTML-04',
+    // The parser accepts any condition name, and the linked cases check that.
+    'PRE-05',
+]);
 const CATCH_ALL_IGNORE_REASONS = new Set([
     'Narrative, product, or grouping section. Its construct rows carry the syntax references.',
     'Parameter, usage, example, or alias subsection of a mapped parent construct.',
@@ -234,6 +248,16 @@ describe('syntax traceability matrix', () => {
                 }
             }
         }
+    });
+
+    it('links a semantic check to every tested row that claims one', () => {
+        const unchecked = matrix.rows.filter((row) => (
+            row.disposition === 'supported-and-tested'
+            && row.responsibility.includes('semantic')
+            && !row.tests.some((id) => caseById.get(id)?.validation?.length || caseById.get(id)?.conversion)
+        )).map((row) => row.id);
+
+        expect(new Set(unchecked)).toEqual(ROWS_WITHOUT_SEMANTIC_CHECK);
     });
 
     it('includes every reviewed generated construct row', () => {

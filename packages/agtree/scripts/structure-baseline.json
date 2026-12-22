@@ -148,31 +148,181 @@
         {
             "rule": "L4",
             "file": "ast-builder",
-            "detail": "directory cycle: ast-builder -> compatibility-tables -> ast-builder",
+            "detail": "directory cycle edge: ast-builder -> common",
             "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "ast-builder",
-            "detail": "directory cycle: ast-builder -> parser -> compat -> ast-builder",
+            "detail": "directory cycle edge: ast-builder -> compatibility-tables",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "ast-builder",
+            "detail": "directory cycle edge: ast-builder -> parser",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "ast-builder",
+            "detail": "directory cycle edge: ast-builder -> utils",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "ast-utils",
+            "detail": "directory cycle edge: ast-utils -> ast-builder",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "ast-utils",
+            "detail": "directory cycle edge: ast-utils -> parser",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "ast-utils",
+            "detail": "directory cycle edge: ast-utils -> utils",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "common",
+            "detail": "directory cycle edge: common -> utils",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "compat",
+            "detail": "directory cycle edge: compat -> ast-builder",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "compat",
+            "detail": "directory cycle edge: compat -> utils",
             "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "compatibility-tables",
-            "detail": "directory cycle: compatibility-tables -> validator -> compatibility-tables",
+            "detail": "directory cycle edge: compatibility-tables -> ast-builder",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "compatibility-tables",
+            "detail": "directory cycle edge: compatibility-tables -> ast-utils",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "compatibility-tables",
+            "detail": "directory cycle edge: compatibility-tables -> utils",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "compatibility-tables",
+            "detail": "directory cycle edge: compatibility-tables -> validator",
             "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "converter",
-            "detail": "directory cycle: converter -> utils -> converter",
+            "detail": "directory cycle edge: converter -> ast-builder",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "converter",
+            "detail": "directory cycle edge: converter -> ast-utils",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "converter",
+            "detail": "directory cycle edge: converter -> common",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "converter",
+            "detail": "directory cycle edge: converter -> compatibility-tables",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "converter",
+            "detail": "directory cycle edge: converter -> generator",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "converter",
+            "detail": "directory cycle edge: converter -> parser",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "converter",
+            "detail": "directory cycle edge: converter -> utils",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "generator",
+            "detail": "directory cycle edge: generator -> common",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "generator",
+            "detail": "directory cycle edge: generator -> utils",
             "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "parser",
-            "detail": "directory cycle: parser -> utils -> parser",
+            "detail": "directory cycle edge: parser -> common",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "parser",
+            "detail": "directory cycle edge: parser -> compat",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "parser",
+            "detail": "directory cycle edge: parser -> utils",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "utils",
+            "detail": "directory cycle edge: utils -> converter",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "utils",
+            "detail": "directory cycle edge: utils -> parser",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "validator",
+            "detail": "directory cycle edge: validator -> compatibility-tables",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "validator",
+            "detail": "directory cycle edge: validator -> utils",
             "issue": "v6-architecture"
         },
         {

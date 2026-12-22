@@ -3,6 +3,11 @@
  *
  * Extended CSS arguments are not necessarily valid CSS. A right parenthesis
  * inside a quoted value or a complete regular expression is plain text.
+ *
+ * The scan allocates only when the argument contains a possible regular
+ * expression: {@link findRegexpLiteralEnd} then stores the positions of the
+ * structural characters and the results of earlier scans. Without them the
+ * scan of repeated literals would not be linear.
  */
 
 import { isExtendedCssPseudoClass, isXpathPseudoClass } from '../../utils/extended-css-pseudo-classes';

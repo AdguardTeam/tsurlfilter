@@ -3,6 +3,8 @@
  * raw text rather than CSS selector syntax.
  */
 
+import { SPECIAL_PSEUDO_CLASS_NAMES } from './special-pseudo-classes';
+
 /**
  * Compares `source` at `start` with a lowercase ASCII name, ignoring ASCII case.
  *
@@ -15,7 +17,7 @@
  *
  * @returns `true` if the name matches.
  */
-function startsWithName(source: string, start: number, name: string): boolean {
+export function startsWithName(source: string, start: number, name: string): boolean {
     // Almost every name is already lowercase
     if (source.startsWith(name, start)) {
         return true;
@@ -45,6 +47,26 @@ function startsWithName(source: string, start: number, name: string): boolean {
  */
 export function isXpathPseudoClass(source: string, start: number, end: number): boolean {
     return end - start === 5 && startsWithName(source, start, 'xpath');
+}
+
+/**
+ * Checks whether the pseudo-class name at `source[start..end)` is one of
+ * {@link SPECIAL_PSEUDO_CLASS_NAMES}, ignoring ASCII case.
+ *
+ * @param source Source string.
+ * @param start Start offset of the pseudo-class name.
+ * @param end End offset of the pseudo-class name (exclusive).
+ *
+ * @returns `true` if the name is a special pseudo-class in any case.
+ */
+export function isSpecialPseudoClass(source: string, start: number, end: number): boolean {
+    for (const name of SPECIAL_PSEUDO_CLASS_NAMES) {
+        if (end - start === name.length && startsWithName(source, start, name)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**

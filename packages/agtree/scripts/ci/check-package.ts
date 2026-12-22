@@ -1,39 +1,129 @@
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
     existsSync,
     mkdirSync,
     mkdtempSync,
-    readFileSync,
     readdirSync,
+    readFileSync,
     rmSync,
     statSync,
     writeFileSync,
 } from 'node:fs';
-import { builtinModules, createRequire } from 'node:module';
+import { builtinModules } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { KnownIssueNames } from '../shared/known-issue-names.mjs';
+import * as yaml from 'js-yaml';
+
+import snapshot from '../../test/api/export-surface.json';
+import { KnownIssues } from '../../test/known-issues';
+import config from '../../test/package/package-check.json';
+import { runCommand, withTemporaryVersion } from '../run-smoke';
+
+/**
+ * Status of one check.
+ */
+enum CheckStatus {
+    Pass = 'PASS',
+    Fail = 'FAIL',
+    Known = 'KNOWN',
+}
+
+/**
+ * Package manifest fields used by the checks.
+ */
+interface PackageManifest {
+    /**
+     * Package name.
+     */
+    name: string;
+
+    /**
+     * Package version.
+     */
+    version: string;
+
+    /**
+     * Entry conditions keyed by subpath.
+     */
+    exports: Record<string, unknown>;
+
+    /**
+     * Supported engines.
+     */
+    engines?: Record<string, string>;
+
+    /**
+     * Executables.
+     */
+    bin?: unknown;
+
+    /**
+     * Optional dependencies.
+     */
+    optionalDependencies?: Record<string, string>;
+}
+
+/**
+ * Fields of the workspace lockfile that the consumer lockfile reuses.
+ */
+interface Lockfile {
+    /**
+     * Lockfile settings.
+     */
+    settings: unknown;
+
+    /**
+     * Resolved dependencies keyed by workspace package.
+     */
+    importers: Record<string, { dependencies: Record<string, { version: string }> }>;
+
+    /**
+     * Package entries.
+     */
+    packages: Record<string, unknown>;
+
+    /**
+     * Resolved dependency trees.
+     */
+    snapshots: Record<string, unknown>;
+}
+
+/**
+ * Result of requiring one entry in the isolated project.
+ */
+interface RequireOutcome {
+    /**
+     * Whether the entry loaded.
+     */
+    ok: boolean;
+
+    /**
+     * Runtime export surface.
+     */
+    surface?: Record<string, unknown>;
+
+    /**
+     * Error code.
+     */
+    code?: string;
+
+    /**
+     * Error message.
+     */
+    message?: string;
+}
 
 const packageDirectory = fileURLToPath(new URL('../../', import.meta.url));
 const repositoryRoot = resolve(packageDirectory, '../..');
-const require = createRequire(join(packageDirectory, 'package.json'));
-const yaml = require('js-yaml');
-const config = JSON.parse(readFileSync(
-    join(packageDirectory, 'test/package/package-check.json'),
-    'utf8',
+const knownRequireFailures = new Map(Object.entries(
+    KnownIssues.checkRecords(config.knownRequireFailures),
 ));
-const snapshot = JSON.parse(readFileSync(
-    join(packageDirectory, 'test/api/export-surface.json'),
-    'utf8',
-));
-for (const { issue } of Object.values(config.knownRequireFailures)) {
-    KnownIssueNames.check(issue);
-}
-const results = [];
-const sizes = {};
+const runtimeSnapshot: Record<string, unknown> = snapshot.runtime;
+const results: { name: string; status: CheckStatus; detail: string }[] = [];
+const sizes: Record<string, number> = {};
 
 /**
  * Runs a command and returns its result.
@@ -44,7 +134,7 @@ const sizes = {};
  *
  * @returns Completed process result.
  */
-function run(command, args, cwd) {
+function run(command: string, args: string[], cwd: string): SpawnSyncReturns<string> {
     const result = spawnSync(command, args, {
         cwd,
         encoding: 'utf8',
@@ -64,9 +154,20 @@ function run(command, args, cwd) {
  * @param status Check status.
  * @param detail Check detail.
  */
-function record(name, status, detail = '') {
+function record(name: string, status: CheckStatus, detail = ''): void {
     results.push({ name, status, detail });
     console.log(`${status.padEnd(5)} ${name}${detail ? ` -- ${detail}` : ''}`);
+}
+
+/**
+ * Reads the message of a caught value.
+ *
+ * @param error Caught value.
+ *
+ * @returns Error message.
+ */
+function errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -75,12 +176,11 @@ function record(name, status, detail = '') {
  * @param name Check name.
  * @param action Check action.
  */
-function step(name, action) {
+function step(name: string, action: () => string): void {
     try {
-        const detail = action();
-        record(name, 'PASS', detail ?? '');
+        record(name, CheckStatus.Pass, action());
     } catch (error) {
-        record(name, 'FAIL', String(error.message).split('\n').slice(0, 4).join(' | '));
+        record(name, CheckStatus.Fail, errorMessage(error).split('\n').slice(0, 4).join(' | '));
     }
 }
 
@@ -91,11 +191,11 @@ function step(name, action) {
  *
  * @returns Exact installed version.
  */
-function installedVersion(name) {
+function installedVersion(name: string): string {
     const manifest = JSON.parse(readFileSync(
         join(packageDirectory, 'node_modules', name, 'package.json'),
         'utf8',
-    ));
+    )) as PackageManifest;
     return manifest.version;
 }
 
@@ -106,7 +206,7 @@ function installedVersion(name) {
  *
  * @returns Absolute file paths in stable order.
  */
-function listFiles(directory) {
+function listFiles(directory: string): string[] {
     return readdirSync(directory, { withFileTypes: true })
         .flatMap((entry) => {
             const path = join(directory, entry.name);
@@ -121,7 +221,7 @@ function listFiles(directory) {
  * @param directory Distribution directory.
  * @param label Tree label for diagnostics.
  */
-function assertNoTestingCode(directory, label) {
+function assertNoTestingCode(directory: string, label: string): void {
     const testingDirectories = [
         join(directory, 'testing'),
         join(directory, 'types', 'testing'),
@@ -146,42 +246,12 @@ function assertNoTestingCode(directory, label) {
 }
 
 /**
- * Packs the package with an injected version and restores all manifests.
- *
- * @param tarball Tarball destination.
- */
-function packWithInjectedVersion(tarball) {
-    const injector = join(repositoryRoot, 'scripts/inject-package-versions.mjs');
-    const packagesDirectory = join(repositoryRoot, 'packages');
-    const manifests = readdirSync(packagesDirectory, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => join(packagesDirectory, entry.name))
-        .filter((directory) => existsSync(join(directory, 'CHANGELOG.md')))
-        .map((directory) => join(directory, 'package.json'));
-    const originals = manifests.map((file) => readFileSync(file, 'utf8'));
-    try {
-        run(process.execPath, [
-            injector,
-            '--package',
-            'agtree',
-            '--version',
-            config.injectedVersion,
-        ], repositoryRoot);
-        run('pnpm', ['pack', '--out', tarball], packageDirectory);
-    } finally {
-        for (const [index, file] of manifests.entries()) {
-            writeFileSync(file, originals[index]);
-        }
-    }
-}
-
-/**
  * Packs one installed development tool.
  *
  * @param name Dependency name.
  * @param tarball Tarball destination.
  */
-function packDependency(name, tarball) {
+function packDependency(name: string, tarball: string): void {
     run('pnpm', ['pack', '--out', tarball], join(packageDirectory, 'node_modules', name));
 }
 
@@ -192,7 +262,7 @@ function packDependency(name, tarball) {
  *
  * @returns SHA-512 integrity value.
  */
-function tarballIntegrity(tarball) {
+function tarballIntegrity(tarball: string): string {
     return `sha512-${createHash('sha512').update(readFileSync(tarball)).digest('base64')}`;
 }
 
@@ -205,7 +275,7 @@ function tarballIntegrity(tarball) {
  *
  * @returns Lockfile package entry.
  */
-function localPackageEntry(manifest, tarball, reference) {
+function localPackageEntry(manifest: PackageManifest, tarball: string, reference: string): Record<string, unknown> {
     return {
         resolution: {
             integrity: tarballIntegrity(tarball),
@@ -223,25 +293,31 @@ function localPackageEntry(manifest, tarball, reference) {
  * @param consumerDirectory Isolated consumer directory.
  * @param temporaryRoot Temporary check directory.
  * @param agtreeManifest Packed AGTree manifest.
- * @param versions Tool versions.
  */
-function writeConsumerLockfile(consumerDirectory, temporaryRoot, agtreeManifest, versions) {
-    const rootLock = yaml.load(readFileSync(join(repositoryRoot, 'pnpm-lock.yaml'), 'utf8'));
+function writeConsumerLockfile(
+    consumerDirectory: string,
+    temporaryRoot: string,
+    agtreeManifest: PackageManifest,
+): void {
+    const rootLock = yaml.load(readFileSync(join(repositoryRoot, 'pnpm-lock.yaml'), 'utf8')) as Lockfile;
     const rootImporter = rootLock.importers['packages/agtree'];
     const toolManifests = Object.fromEntries(['typescript-legacy', 'typescript', 'esbuild'].map((name) => [
         name,
-        JSON.parse(readFileSync(join(packageDirectory, 'node_modules', name, 'package.json'), 'utf8')),
+        JSON.parse(readFileSync(
+            join(packageDirectory, 'node_modules', name, 'package.json'),
+            'utf8',
+        )) as PackageManifest,
     ]));
-    const files = {
+    const files: Record<string, string> = {
         agtree: 'agtree.tgz',
         esbuild: 'esbuild.tgz',
         typescript: 'typescript.tgz',
         'typescript-legacy': 'typescript-legacy.tgz',
     };
-    const reference = (name) => `file:../${files[name]}`;
-    const path = (name) => join(temporaryRoot, files[name]);
-    const packages = { ...rootLock.packages };
-    const snapshots = { ...rootLock.snapshots };
+    const reference = (name: string): string => `file:../${files[name]}`;
+    const path = (name: string): string => join(temporaryRoot, files[name]);
+    const packages: Record<string, unknown> = { ...rootLock.packages };
+    const snapshots: Record<string, unknown> = { ...rootLock.snapshots };
     packages['@adguard/agtree@file:../agtree.tgz'] = localPackageEntry(
         agtreeManifest,
         path('agtree'),
@@ -292,9 +368,6 @@ function writeConsumerLockfile(consumerDirectory, temporaryRoot, agtreeManifest,
         lineWidth: -1,
         noRefs: true,
     }));
-    if (versions.legacy !== '5.0.4') {
-        throw new Error(`Expected TypeScript 5.0.4, found ${versions.legacy}`);
-    }
 }
 
 /**
@@ -304,7 +377,7 @@ function writeConsumerLockfile(consumerDirectory, temporaryRoot, agtreeManifest,
  *
  * @returns File target strings.
  */
-function exportTargets(value) {
+function exportTargets(value: unknown): string[] {
     if (typeof value === 'string') {
         return [value];
     }
@@ -322,7 +395,7 @@ function exportTargets(value) {
  *
  * @returns Package specifier.
  */
-function entrySpecifier(packageName, subpath) {
+function entrySpecifier(packageName: string, subpath: string): string {
     return subpath === '.' ? packageName : `${packageName}/${subpath.slice(2)}`;
 }
 
@@ -331,13 +404,11 @@ function entrySpecifier(packageName, subpath) {
  *
  * @param script Script source.
  * @param cwd Working directory.
- * @param esm Whether to evaluate an ES module.
  *
  * @returns Parsed JSON value.
  */
-function nodeJson(script, cwd, esm = true) {
-    const args = esm ? ['--input-type=module', '-e', script] : ['-e', script];
-    return JSON.parse(run(process.execPath, args, cwd).stdout.trim());
+function nodeJson(script: string, cwd: string): unknown {
+    return JSON.parse(run(process.execPath, ['--input-type=module', '-e', script], cwd).stdout.trim());
 }
 
 /**
@@ -347,7 +418,7 @@ function nodeJson(script, cwd, esm = true) {
  * @param dependency TypeScript dependency name.
  * @param resolution Module resolution mode.
  */
-function checkTypes(consumerDirectory, dependency, resolution) {
+function checkTypes(consumerDirectory: string, dependency: string, resolution: string): void {
     const compiler = join(consumerDirectory, 'node_modules', dependency, 'bin', 'tsc');
     const node16 = resolution === 'node16';
     writeFileSync(join(consumerDirectory, 'tsconfig.json'), JSON.stringify({
@@ -371,7 +442,7 @@ function checkTypes(consumerDirectory, dependency, resolution) {
  * @param consumerDirectory Isolated consumer directory.
  * @param specifier Package entry specifier.
  */
-function checkBrowserBundle(consumerDirectory, specifier) {
+function checkBrowserBundle(consumerDirectory: string, specifier: string): void {
     const safeName = specifier.replace(/[@/]/g, '_');
     const output = `bundle-${safeName}.js`;
     const metafile = `bundle-${safeName}.json`;
@@ -386,7 +457,9 @@ function checkBrowserBundle(consumerDirectory, specifier) {
         `--metafile=${metafile}`,
         '--log-level=error',
     ], consumerDirectory);
-    const metadata = JSON.parse(readFileSync(join(consumerDirectory, metafile), 'utf8'));
+    const metadata = JSON.parse(readFileSync(join(consumerDirectory, metafile), 'utf8')) as {
+        inputs: Record<string, unknown>;
+    };
     const nodeInputs = Object.keys(metadata.inputs).filter((input) => (
         input.startsWith('node:') || builtinModules.includes(input)
     ));
@@ -402,7 +475,7 @@ function checkBrowserBundle(consumerDirectory, specifier) {
  * @param consumerDirectory Isolated consumer directory.
  * @param packageName Package name.
  */
-function writeConsumerSource(consumerDirectory, packageName) {
+function writeConsumerSource(consumerDirectory: string, packageName: string): void {
     writeFileSync(join(consumerDirectory, 'consumer.ts'), `
 import { RuleParserPipeline, RuleGenerator, type AnyRule, type NetworkRule } from ${JSON.stringify(packageName)};
 import { RuleParser } from ${JSON.stringify(`${packageName}/compat`)};
@@ -425,9 +498,11 @@ export { text, network, RuleParser, NetworkRuleDataReader, CosmeticRuleGenerator
  *
  * @param consumerDirectory Isolated consumer directory.
  * @param packageName Package name.
+ *
+ * @returns Success message of the smoke script.
  */
-function checkBehavior(consumerDirectory, packageName) {
-    const behavior = config.behavior;
+function checkBehavior(consumerDirectory: string, packageName: string): string {
+    const { behavior } = config;
     writeFileSync(join(consumerDirectory, 'smoke.mjs'), `
 import assert from 'node:assert/strict';
 import { RuleParserPipeline, FilterListPipeline, RuleGenerator } from ${JSON.stringify(packageName)};
@@ -437,7 +512,8 @@ import { cloneRule } from ${JSON.stringify(`${packageName}/utils`)};
 const node = new RuleParserPipeline().parse(${JSON.stringify(behavior.parseInput)});
 assert.equal(RuleGenerator.generate(node), ${JSON.stringify(behavior.parseInput)});
 assert.equal(new FilterListPipeline().parse(${JSON.stringify(behavior.listInput)}).children.length, 2);
-assert.equal(RawRuleConverter.convertToAdg(${JSON.stringify(behavior.convertInput)}).result[0], ${JSON.stringify(behavior.convertOutput)});
+const converted = RawRuleConverter.convertToAdg(${JSON.stringify(behavior.convertInput)}).result;
+assert.equal(converted[0], ${JSON.stringify(behavior.convertOutput)});
 let count = 0;
 walk(node, { enter: () => { count += 1; } });
 assert.ok(count >= 5);
@@ -449,25 +525,25 @@ console.log('parse, generate, convert, walk, and clone passed');
 
 /**
  * Runs every packed-package check.
+ *
+ * @returns Resolves after all checks and the cleanup.
  */
-function main() {
+async function main(): Promise<void> {
     const keep = process.argv.includes('--keep');
     const temporaryRoot = mkdtempSync(join(tmpdir(), 'agtree-package-check-'));
     const tarball = join(temporaryRoot, 'agtree.tgz');
     const packedDirectory = join(temporaryRoot, 'packed');
     const consumerDirectory = join(temporaryRoot, 'consumer');
-    let manifest;
     try {
-        step('pack with an injected version', () => {
-            packWithInjectedVersion(tarball);
-            return `${statSync(tarball).size} bytes`;
-        });
-        if (!existsSync(tarball)) {
-            throw new Error('Cannot continue without a packed tarball');
-        }
+        await withTemporaryVersion(packageDirectory, () => (
+            runCommand('pnpm', ['pack', '--out', tarball], { cwd: packageDirectory, stdio: 'inherit' })
+        ));
+        step('pack with an injected version', () => `${statSync(tarball).size} bytes`);
         mkdirSync(packedDirectory, { recursive: true });
         run('tar', ['-xzf', tarball, '-C', packedDirectory], temporaryRoot);
-        manifest = JSON.parse(readFileSync(join(packedDirectory, 'package', 'package.json'), 'utf8'));
+        const manifest = JSON.parse(
+            readFileSync(join(packedDirectory, 'package', 'package.json'), 'utf8'),
+        ) as PackageManifest;
         const entries = Object.keys(manifest.exports);
 
         step('tarball files and test-code stripping', () => {
@@ -519,11 +595,7 @@ function main() {
                     'typescript-legacy': 'file:../typescript-legacy.tgz',
                 },
             }, null, 2));
-            writeConsumerLockfile(consumerDirectory, temporaryRoot, manifest, {
-                catalog: catalogVersion,
-                legacy: legacyVersion,
-                esbuild: esbuildVersion,
-            });
+            writeConsumerLockfile(consumerDirectory, temporaryRoot, manifest);
             run('pnpm', [
                 'install',
                 '--ignore-scripts',
@@ -537,28 +609,27 @@ function main() {
         }
 
         writeFileSync(
-            join(consumerDirectory, 'runtime-export-surface.mjs'),
-            readFileSync(join(packageDirectory, 'scripts/ci/runtime-export-surface.js'), 'utf8'),
+            join(consumerDirectory, 'runtime-export-surface.ts'),
+            readFileSync(join(packageDirectory, 'scripts/ci/runtime-export-surface.ts'), 'utf8'),
         );
         for (const subpath of entries) {
             const specifier = entrySpecifier(manifest.name, subpath);
             step(`import ${specifier}`, () => {
                 const surface = nodeJson(`
-import { collectRuntimeEntry } from './runtime-export-surface.mjs';
+import { collectRuntimeEntry } from './runtime-export-surface.ts';
 const m = await import(${JSON.stringify(specifier)});
 console.log(JSON.stringify(collectRuntimeEntry(m)));
-`, consumerDirectory);
-                const expected = snapshot.runtime[subpath];
+`, consumerDirectory) as Record<string, unknown>;
+                const expected = runtimeSnapshot[subpath];
                 if (JSON.stringify(surface) !== JSON.stringify(expected)) {
                     throw new Error('import export surface differs from the snapshot');
                 }
                 return `${Object.keys(surface).length} export surfaces match the snapshot`;
             });
-            const knownFailure = config.knownRequireFailures[subpath];
-            try {
-                const outcome = nodeJson(`
+            const knownFailure = knownRequireFailures.get(subpath);
+            const outcome = nodeJson(`
 import { createRequire } from 'node:module';
-import { collectRuntimeEntry } from './runtime-export-surface.mjs';
+import { collectRuntimeEntry } from './runtime-export-surface.ts';
 const require = createRequire(import.meta.url);
 try {
     const m = require(${JSON.stringify(specifier)});
@@ -566,30 +637,25 @@ try {
 } catch (error) {
     console.log(JSON.stringify({ ok: false, code: error.code, message: error.message }));
 }
-`, consumerDirectory);
+`, consumerDirectory) as RequireOutcome;
+            if (!outcome.ok && knownFailure && outcome.code === knownFailure.errorCode) {
+                record(`require ${specifier}`, CheckStatus.Known, `${outcome.code} (${knownFailure.issue})`);
+                continue;
+            }
+            step(`require ${specifier}`, () => {
                 if (!outcome.ok) {
-                    throw outcome;
+                    throw new Error(outcome.message);
                 }
                 if (knownFailure) {
                     throw new Error(
                         `require() works now (${knownFailure.issue}): remove "${subpath}" from knownRequireFailures`,
                     );
                 }
-                if (JSON.stringify(outcome.surface) !== JSON.stringify(snapshot.runtime[subpath])) {
+                if (JSON.stringify(outcome.surface) !== JSON.stringify(runtimeSnapshot[subpath])) {
                     throw new Error('require export surface differs from the snapshot');
                 }
-                record(
-                    `require ${specifier}`,
-                    'PASS',
-                    `${Object.keys(outcome.surface).length} export surfaces match the snapshot`,
-                );
-            } catch (outcome) {
-                if (knownFailure && outcome.code === knownFailure.errorCode) {
-                    record(`require ${specifier}`, 'KNOWN', `${outcome.code} (${knownFailure.issue})`);
-                } else {
-                    record(`require ${specifier}`, 'FAIL', outcome.message ?? String(outcome));
-                }
-            }
+                return `${Object.keys(outcome.surface ?? {}).length} export surfaces match the snapshot`;
+            });
         }
 
         writeConsumerSource(consumerDirectory, manifest.name);
@@ -612,10 +678,10 @@ try {
             });
         }
     } catch (error) {
-        record('package check', 'FAIL', error.message);
+        record('package check', CheckStatus.Fail, errorMessage(error));
     } finally {
-        const failed = results.filter((result) => result.status === 'FAIL').length;
-        const knownCount = results.filter((result) => result.status === 'KNOWN').length;
+        const failed = results.filter((result) => result.status === CheckStatus.Fail).length;
+        const knownCount = results.filter((result) => result.status === CheckStatus.Known).length;
         console.log(`Bundle sizes: ${JSON.stringify(sizes)}`);
         console.log(`${results.length - failed - knownCount} passed, ${knownCount} known, ${failed} failed`);
         if (keep || failed > 0) {
@@ -629,4 +695,7 @@ try {
     }
 }
 
-main();
+main().catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+});

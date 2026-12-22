@@ -95,6 +95,40 @@ describe('shared invariant checker', () => {
         expect(ViolationCounts.compare(new Map(), known)).toHaveLength(1);
     });
 
+    it('reports only counts above the allowance for a part of the inputs', () => {
+        const key = `${InvariantId.Clone}|self-test/NetworkRule`;
+        const known = [{
+            invariant: InvariantId.Clone,
+            family: 'self-test/NetworkRule',
+            count: 2,
+            issue: KnownIssue.LibraryDefect,
+        }];
+        const compare = (count: number): string[] => (
+            ViolationCounts.compare(new Map([[key, count]]), known, undefined, true)
+        );
+        expect(compare(1)).toEqual([]);
+        expect(compare(2)).toEqual([]);
+        expect(compare(3)).toHaveLength(1);
+        expect(ViolationCounts.compare(new Map([[key, 1]]), [], undefined, true)).toHaveLength(1);
+    });
+
+    it('keeps the issue of a known violation in new baseline records', () => {
+        const counts = new ViolationCounts();
+        const violation = InvariantChecker.violation(InvariantId.Clone, 'NetworkRule', 'detail');
+        counts.add('known', [violation], 'input');
+        counts.add('new', [violation], 'input');
+        const known = [{
+            invariant: InvariantId.Clone,
+            family: 'known/NetworkRule',
+            count: 5,
+            issue: KnownIssue.V6Architecture,
+        }];
+        expect(counts.records(known).map(({ family, count, issue }) => ({ family, count, issue }))).toEqual([
+            { family: 'known/NetworkRule', count: 1, issue: KnownIssue.V6Architecture },
+            { family: 'new/NetworkRule', count: 1, issue: KnownIssue.LibraryDefect },
+        ]);
+    });
+
     it('keeps corpus option scopes inside the corpus namespace', () => {
         const differences = new ViolationCounts().differences(':default/');
         expect(differences.length).toBeGreaterThan(0);

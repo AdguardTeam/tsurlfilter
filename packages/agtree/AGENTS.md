@@ -66,11 +66,12 @@ packages/agtree/
 
 - `pnpm build` — full build: clean, build metadata, build compatibility tables
   wiki, bundle via Rollup, emit types
-- `pnpm test` — run all Vitest projects offline (no cache)
+- `pnpm test` — run all Vitest projects offline (no cache, no build needed)
 - `pnpm test:unit` — run unit-level test directories
 - `pnpm test:integration` — run compliance, converter, validator, golden and resource tests
 - `pnpm test:e2e` — run end-to-end parser tests
-- `pnpm test:regression` — run cases marked `known`, `refs` or `origin`
+- `pnpm test:regression` — run tests with `[regression]` in the title from
+  `test/compliance` and `test/fuzz/regressions`
 - `pnpm test:corpus` — check committed corpus samples, mutants, and padding
 - `pnpm test:fuzz` — run 20,000 fixed-seed mutation cases
 - `pnpm test:grammar` — run 5,000 generated cases per grammar family
@@ -78,15 +79,21 @@ packages/agtree/
 - `pnpm test:packed:safety` — run public-API safety checks on an unpacked tarball
 - `pnpm test:coverage` — run the default project with Istanbul coverage
 - `pnpm test:smoke` — run smoke tests (ESM import + exports validation + build stripping)
-- `pnpm test:api-types` — run `tsd` API union, narrowing, and option-key checks
+- `pnpm test:api` — build, then compare the exports with the committed snapshot
+  and run the `tsd` type tests
+- `pnpm test:api:update` — build, then update the export snapshot after an
+  intended change
 - `pnpm test:package` — check the packed tarball in an isolated offline consumer
 - `pnpm docs:drift` — compare committed documentation examples with the latest
   upstream documents. Use `--pinned` for pinned revisions.
   Use `--fail-on-added` to reject unreviewed additions
 - `pnpm check:changelog-diff` — check existing case expectation changes against the PR base
-- `pnpm lint` — run ESLint, TypeScript type checking, and markdownlint
+- `pnpm lint` — run ESLint, TypeScript type checking (including benchmarks),
+  structure checks, and markdownlint
 - `pnpm lint:code` — run ESLint only
 - `pnpm lint:types` — run TypeScript type checking only
+- `pnpm lint:structure` — check imports between source directories and find
+  unused source files
 - `pnpm lint:md` — run markdownlint only
 
 ## Contribution Instructions
@@ -94,7 +101,7 @@ packages/agtree/
 You MUST follow the following rules for EVERY task that you perform:
 
 - You MUST verify your changes pass `pnpm lint` (ESLint + type checking +
-  markdownlint) before completing a task.
+  structure checks + markdownlint) before completing a task.
 
 - You MUST run `pnpm test` to verify your changes do not break existing
   functionality.

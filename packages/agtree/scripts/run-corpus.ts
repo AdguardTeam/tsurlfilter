@@ -101,7 +101,7 @@ if (args.full) {
         const result = await runCorpus(option, args.limit);
         const differences = [
             ...result.rejectionDifferences,
-            ...result.counts.differences(`:${option}/`),
+            ...result.countDifferences,
         ];
         console.log(JSON.stringify({
             option,

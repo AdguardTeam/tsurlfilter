@@ -6,6 +6,7 @@ import { AnchorStyle, DocDialect, ExampleRole } from '../../../scripts/doc-examp
 import {
     assertInspectedDesyncs,
     buildDocExamplesFixture,
+    compareCodeUnits,
     exampleId,
     extractExamples,
     guessRole,
@@ -61,11 +62,18 @@ describe('documentation example extractor', () => {
     });
 
     it('sorts examples by code units instead of the system locale', () => {
-        const markdown = '```adblock\nexample.com##.b\nexample.com##.B\nexample.com##.a\n```';
-        const ids = buildDocExamplesFixture([{ source: SOURCE, markdown }], {}).examples.map(({ id }) => id);
+        // An English locale puts `a` before `B`, and a Danish one puts `aa` after `z`.
+        const names = ['z', 'aa', 'B', 'a'];
 
-        expect(ids).toHaveLength(3);
-        expect(ids).toEqual([...ids].sort());
+        expect([...names].sort(compareCodeUnits)).toEqual(['B', 'a', 'aa', 'z']);
+
+        const inputs = names.map((id) => ({
+            source: { ...SOURCE, id },
+            markdown: '```adblock\n||example.com^$script\n```',
+        }));
+        const { examples } = buildDocExamplesFixture(inputs, {});
+
+        expect(examples.map(({ source }) => source)).toEqual(['B', 'a', 'aa', 'z']);
     });
 
     it('closes a fence only with a marker at least as long as the opening one', () => {

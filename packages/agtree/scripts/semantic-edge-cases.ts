@@ -602,4 +602,21 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         ['RES-03'],
         rules([ValidationPlatform.AdgAny], ValidationVerdict.Error, KnownIssue.LibraryDefect),
     ),
+    network(
+        'doc-validation-093',
+        '||example.com^$~domain=example.org',
+        ['MODG-02'],
+        rules(
+            [ValidationPlatform.AdgAny, ValidationPlatform.UboAny, ValidationPlatform.AbpAny],
+            ValidationVerdict.Error,
+            undefined,
+            'Non-negatable',
+        ),
+    ),
+    network(
+        'doc-validation-094',
+        '||example.com^$_=value',
+        ['MODG-10'],
+        rules([ValidationPlatform.AdgAny, ValidationPlatform.UboAny], ValidationVerdict.Error),
+    ),
 ];

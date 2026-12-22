@@ -68,13 +68,14 @@ offline. The default project contains no timing assertions.
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm test` | Run all Vitest projects. |
+| `pnpm test` | Run all Vitest projects. It needs no build. |
 | `pnpm test:unit` | Run unit-level test directories. |
 | `pnpm test:integration` | Run compliance, converter, validator, golden and resource tests. |
 | `pnpm test:e2e` | Run end-to-end parser tests. |
-| `pnpm test:regression` | Run cases marked `known`, `refs`, or `origin`. |
+| `pnpm test:regression` | Run tests with `[regression]` in the title. |
 | `pnpm test:coverage` | Run the default project with Istanbul coverage. |
-| `pnpm test:api-types` | Run `tsd` union, narrowing, and option-key checks. |
+| `pnpm test:api` | Build, then compare the exports with the snapshot and run the `tsd` type tests. |
+| `pnpm test:api:update` | Build, then update the export snapshot after an intended change. |
 | `pnpm test:corpus` | Check committed corpus samples and mutants. |
 | `pnpm test:fuzz` | Run 20,000 fixed-seed mutation cases. |
 | `pnpm test:grammar` | Run 5,000 generated cases per grammar family. |

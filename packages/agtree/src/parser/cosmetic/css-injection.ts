@@ -6,7 +6,9 @@
  * Parses CSS injection rule bodies of the forms:
  *   `selector { declarations }` and `@media prelude { selector { declarations } }`.
  *
- * Writes structural offsets to ctx.data with zero heap allocations.
+ * Writes structural offsets to ctx.data without heap allocations. The only
+ * exception is a regular expression in a raw Extended CSS argument, see
+ * {@link findRawArgumentEnd}.
  */
 
 import { cssStringLength, isCssStringUnterminated } from '../../css/tokenizer/css-token-mapping';
@@ -392,7 +394,7 @@ function matchAtMedia(ctx: ParserContext, ti: number, endTi: number): number {
  * - `@media prelude { selector { declarations } }` — @media wrapped.
  *
  * Writes 15-slot CSS injection header to ctx.data at dataOffset.
- * Zero heap allocations.
+ * It allocates only for a regular expression in a raw Extended CSS argument.
  *
  * Returns `true` when the body was successfully parsed as CSS injection.
  * When `required` is `false` and the body has no top-level brace (and no

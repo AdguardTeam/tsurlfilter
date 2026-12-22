@@ -1,7 +1,7 @@
 /**
  * Target import matrix. A layer may also import itself. The `(entry)` layer may import everything.
  */
-export const LAYERS = Object.freeze({
+export const LAYERS: Readonly<Record<string, readonly string[] | '*'>> = Object.freeze({
     shared: [],
     vocabulary: ['shared'],
     errors: ['shared', 'vocabulary'],
@@ -40,7 +40,9 @@ export const LAYERS = Object.freeze({
     '(entry)': '*',
 });
 
-/** Source files that no other source file may import. */
+/**
+ * Source files that no other source file may import.
+ */
 export const ENTRY_ONLY_FILES = new Set([
     'src/index.ts',
     'src/utils/index.ts',
@@ -49,17 +51,67 @@ export const ENTRY_ONLY_FILES = new Set([
 const PARSING_LAYERS = ['tokenizer', 'structural', 'ast-builder', 'cursor', 'parser'];
 const TEST_ONLY_LAYERS = ['testing'];
 
-/** Runtime-closure restrictions for current and planned public entry files. */
-export const ENTRY_FORBIDDEN = Object.freeze({
+/**
+ * Files and packages that an entry must not load at runtime.
+ */
+interface EntryRestriction {
+    /**
+     * Forbidden layers.
+     */
+    layers: readonly string[];
+
+    /**
+     * Forbidden npm packages.
+     */
+    externals?: readonly string[];
+
+    /**
+     * Whether generated vocabulary data is forbidden.
+     */
+    generatedVocabulary?: boolean;
+}
+
+/**
+ * Runtime-closure restrictions for current and planned public entry files.
+ */
+export const ENTRY_FORBIDDEN: Readonly<Record<string, EntryRestriction>> = Object.freeze({
     'src/cursor/index.ts': {
-        layers: ['parser', 'generator', 'converter', 'validator', 'compatibility-tables', 'walker', 'values', ...TEST_ONLY_LAYERS],
+        layers: [
+            'parser',
+            'generator',
+            'converter',
+            'validator',
+            'compatibility-tables',
+            'walker',
+            'values',
+            ...TEST_ONLY_LAYERS,
+        ],
     },
     'src/vocabulary/index.ts': {
-        layers: [...PARSING_LAYERS, 'ast', 'values', 'generator', 'converter', 'validator', 'compatibility-tables', 'walker', ...TEST_ONLY_LAYERS],
+        layers: [
+            ...PARSING_LAYERS,
+            'ast',
+            'values',
+            'generator',
+            'converter',
+            'validator',
+            'compatibility-tables',
+            'walker',
+            ...TEST_ONLY_LAYERS,
+        ],
         externals: ['zod', 'tldts'],
     },
     'src/values/index.ts': {
-        layers: [...PARSING_LAYERS, 'ast', 'generator', 'converter', 'validator', 'compatibility-tables', 'walker', ...TEST_ONLY_LAYERS],
+        layers: [
+            ...PARSING_LAYERS,
+            'ast',
+            'generator',
+            'converter',
+            'validator',
+            'compatibility-tables',
+            'walker',
+            ...TEST_ONLY_LAYERS,
+        ],
         externals: ['zod', 'tldts'],
         generatedVocabulary: true,
     },
@@ -80,10 +132,15 @@ export const ENTRY_FORBIDDEN = Object.freeze({
     },
 });
 
-/** Constructor names forbidden at module scope. */
+/**
+ * Constructor names forbidden at module scope.
+ */
+// eslint-disable-next-line max-len
 export const MODULE_LEVEL_CONSTRUCTORS = /^(?:Tokenizer|\w*Parser|\w*Pipeline|\w*Scanner|CssCursor|(?:Int|Uint)(?:8|16|32)(?:Clamped)?Array|Float(?:32|64)Array|BigInt64Array|BigUint64Array)$/;
 
-/** File that may hold one lazy parser instance. */
+/**
+ * File that may hold one lazy parser instance.
+ */
 export const ONE_SHOT_FILE = 'src/parser/one-shot.ts';
 
 /**
@@ -93,7 +150,7 @@ export const ONE_SHOT_FILE = 'src/parser/one-shot.ts';
  *
  * @returns Layer name.
  */
-export function layerOf(sourcePath) {
+export function layerOf(sourcePath: string): string {
     const parts = sourcePath.split('/');
     if (parts.length === 2) {
         return parts[1] === 'version.ts' ? 'shared' : '(entry)';
@@ -111,6 +168,6 @@ export function layerOf(sourcePath) {
  *
  * @returns True for generated vocabulary data.
  */
-export function isGeneratedVocabularyPath(sourcePath) {
+export function isGeneratedVocabularyPath(sourcePath: string): boolean {
     return sourcePath.startsWith('src/vocabulary/generated/');
 }

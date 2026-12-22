@@ -952,7 +952,7 @@ export const CONSTRUCTS: readonly Construct[] = [
         resp: ['syntax', 'semantic', 'runtime'],
         ex: ["example.org#%#//scriptlet('trusted-set-cookie', 'a', 'b')"],
         type: 'ScriptletInjectionRule',
-        val: 'name lookup only; trust is runtime policy',
+        val: 'the scriptlet table knows the name; trust is runtime policy',
         disp: 'supported-and-tested',
     },
     {
@@ -1042,7 +1042,7 @@ export const CONSTRUCTS: readonly Construct[] = [
         resp: 'syntax',
         ex: ['example.com##script:inject(nobab.js)'],
         type: 'ScriptletInjectionRule',
-        note: 'not in the current pages; regenerated as `+js()`',
+        note: 'not in the current pages; generated as `+js()`',
         disp: 'supported-and-tested',
     },
     {
@@ -1073,7 +1073,7 @@ export const CONSTRUCTS: readonly Construct[] = [
             "example.com#$#abort-on-property-read Object.prototype.loadImage; hide-if-contains-visible-text 'Sponsored'; prevent-listener beforeunload ();",
         ],
         type: 'ScriptletInjectionRule',
-        gap: 'trailing `;` dropped on generation (round-trip diff, new in pass 3); `#$#;` parses but generation throws',
+        gap: 'trailing `;` dropped on generation (round-trip diff); `#$#;` parses but generation throws',
         disp: 'supported-defective',
     },
     {

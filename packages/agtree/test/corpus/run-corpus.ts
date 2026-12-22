@@ -47,6 +47,11 @@ export interface CorpusRunResult {
     rejectionDifferences: string[];
 
     /**
+     * Invariant counts that differ from the known violations.
+     */
+    countDifferences: string[];
+
+    /**
      * Number of processed inputs.
      */
     cases: number;
@@ -147,7 +152,8 @@ function sameVerdict(expected: ParseVerdict, actual: ParseVerdict): boolean {
  * Runs every committed-corpus oracle for one option set.
  *
  * @param option Corpus option set.
- * @param caseLimit Optional development-only case limit.
+ * @param caseLimit Optional development-only case limit. A limited run reports
+ * only new problems, because it cannot tell whether an expectation is stale.
  * @param observe Optional per-input outcome observer.
  *
  * @returns Counts, expected errors, and verdict totals.
@@ -159,6 +165,7 @@ export async function runCorpus(
 ): Promise<CorpusRunResult> {
     const allCases = await CommittedCorpus.cases(option);
     const cases = allCases.slice(0, caseLimit);
+    const isPartial = cases.length < allCases.length;
     const counts = new ViolationCounts();
     const expectedErrors = new ExpectedErrors();
     const parser = createAstParser();
@@ -279,7 +286,8 @@ export async function runCorpus(
     return {
         counts,
         expectedErrors: expectedErrors.records(),
-        rejectionDifferences: expectedErrors.differences(option),
+        rejectionDifferences: expectedErrors.differences(option, isPartial),
+        countDifferences: counts.differences(`:${option}/`, isPartial),
         cases: cases.length,
         accepted,
         rejected,
