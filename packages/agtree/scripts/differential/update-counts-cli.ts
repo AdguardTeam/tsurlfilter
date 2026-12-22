@@ -2,6 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Command } from 'commander';
+
+import { CliOptions } from '../shared/cli-options';
 import { OperationStatus } from '../shared/status';
 
 import { KnownDifferenceRegistryCounts } from './known-difference-counts';
@@ -24,10 +27,11 @@ export class UpdateCountsCli {
         write: (text: string) => unknown = (text) => process.stdout.write(text),
     ): number {
         try {
-            if (argv.length !== 2) {
-                throw new Error('Use: diff:update-counts <registry.json> <observed-counts.json>');
-            }
-            const [registryPath, countsPath] = argv;
+            const command = new Command()
+                .argument('<registry>', 'Known-difference registry path')
+                .argument('<observed-counts>', 'Observed-count JSON path');
+            CliOptions.parse(command, argv);
+            const [registryPath, countsPath] = command.args;
             const source = readFileSync(registryPath, 'utf8');
             KnownDifferenceRegistry.parse(JSON.parse(source));
             const updates = JSON.parse(readFileSync(countsPath, 'utf8')) as Record<string, Record<string, number>>;

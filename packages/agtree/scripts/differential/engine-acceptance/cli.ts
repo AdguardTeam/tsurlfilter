@@ -6,6 +6,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { Command } from 'commander';
+
+import { CliOptions } from '../../shared/cli-options';
 import { OperationStatus } from '../../shared/status';
 
 import { CurrentAgTreeAcceptanceAdapter } from './agtree';
@@ -134,9 +137,7 @@ export class EngineAcceptanceCli {
             ...overrides,
         };
         try {
-            if (argv.length > 0) {
-                throw new Error(`Unexpected arguments: ${argv.join(' ')}`);
-            }
+            CliOptions.parse(new Command(), argv);
             const releasedModule = await EngineAcceptanceCli.infra(
                 'Load the released-engine adapter',
                 dependencies.loadReleasedEngine,

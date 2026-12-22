@@ -13,9 +13,7 @@ import {
     AgTreeReleasedAdapter,
     RELEASED_NORMALIZATIONS,
     type ReleasedCanonicalRecord,
-    type ReleasedConversion,
     type ReleasedDetails,
-    ReleasedVerdict,
     ReleasedVersion,
 } from '../adapters/agtree-released';
 import { AgTreeWorkspaceDetails } from '../adapters/agtree-workspace';
@@ -26,6 +24,7 @@ import { ReferenceKind } from '../explainers';
 import { FilterListDefectDetector } from '../filter-defects';
 import { KnownDifferenceRegistry, type KnownDifferenceRegistryData } from '../known-differences';
 import { DifferenceMinimizer } from '../minimize';
+import { type ReleasedAspectDifference, ReleasedAspects } from '../released-aspects';
 import {
     DifferentialReport,
     type DifferentialReportArtifacts,
@@ -65,99 +64,6 @@ const DEFAULT_SUITES: readonly OfflineSuite[] = [
 const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = [
     CandidateAdapterName.Ast,
     CandidateAdapterName.Validator,
-];
-
-/**
- * One non-canonical released aspect compared by the offline runner.
- */
-interface ReleasedAspect {
-    /**
-     * Aspect name stored in registry matches.
-     */
-    readonly aspect: AdapterAspect;
-
-    /**
-     * Aspect-specific field name stored in registry matches.
-     */
-    readonly field: string;
-
-    /**
-     * Reads the aspect value from one detail record.
-     *
-     * @param details Released or workspace detail record.
-     *
-     * @returns Aspect value.
-     */
-    readonly value: (details: ReleasedDetails) => unknown;
-
-    /**
-     * Compares two aspect values. The default is deep equality.
-     *
-     * @param left Reference value.
-     * @param right Candidate value.
-     *
-     * @returns Whether the values are equal.
-     */
-    readonly equal?: (left: unknown, right: unknown) => boolean;
-}
-
-/**
- * Compares conversion status, forms, and form count. Error texts are diagnostics and are not compared.
- *
- * @param left Reference conversion.
- * @param right Candidate conversion.
- *
- * @returns Whether both conversions have the same outcome.
- */
-const equalConversions = (left: unknown, right: unknown): boolean => {
-    const a = left as ReleasedConversion;
-    const b = right as ReleasedConversion;
-    return a.status === b.status
-        && a.formCount === b.formCount
-        && isDeepStrictEqual(a.forms, b.forms);
-};
-
-/**
- * Released aspects compared after canonical fields.
- */
-const RELEASED_ASPECTS: readonly ReleasedAspect[] = [
-    {
-        aspect: AdapterAspect.Verdict,
-        field: 'released.verdict',
-        value: (details) => details.verdict,
-    },
-    {
-        aspect: AdapterAspect.Type,
-        field: 'released.type',
-        value: (details) => details.type,
-    },
-    {
-        aspect: AdapterAspect.Syntax,
-        field: 'released.syntax',
-        value: (details) => details.syntax,
-    },
-    {
-        aspect: AdapterAspect.Facts,
-        field: 'released.facts',
-        value: (details) => details.facts,
-    },
-    {
-        aspect: AdapterAspect.Text,
-        field: 'released.text',
-        value: (details) => details.generated,
-    },
-    {
-        aspect: AdapterAspect.Conversion,
-        field: 'released.conversion.adg',
-        value: (details) => details.conversions.adg,
-        equal: equalConversions,
-    },
-    {
-        aspect: AdapterAspect.Conversion,
-        field: 'released.conversion.ubo',
-        value: (details) => details.conversions.ubo,
-        equal: equalConversions,
-    },
 ];
 
 /**
@@ -648,43 +554,15 @@ export class OfflineDifferential {
         } = input;
         const familyRecord = leftRecord.cls === CanonicalSentinel.NotExposed ? rightRecord : leftRecord;
         const family = DifferenceClusterer.family(familyRecord);
-        if (left.verdict !== right.verdict) {
-            const verdict = RELEASED_ASPECTS[0];
-            return [OfflineDifferential.aspectObservation({
-                document,
-                adapter,
-                index,
-                leftRecord,
-                rightRecord,
-                family,
-                aspect: verdict,
-                left: verdict.value(left),
-                right: verdict.value(right),
-            })];
-        }
-        if (left.verdict !== ReleasedVerdict.Accepted) {
-            return [];
-        }
-        const observations: DifferenceObservation[] = [];
-        for (const aspect of RELEASED_ASPECTS.slice(1)) {
-            const leftValue = aspect.value(left);
-            const rightValue = aspect.value(right);
-            if ((aspect.equal ?? isDeepStrictEqual)(leftValue, rightValue)) {
-                continue;
-            }
-            observations.push(OfflineDifferential.aspectObservation({
-                document,
-                adapter,
-                index,
-                leftRecord,
-                rightRecord,
-                family,
-                aspect,
-                left: leftValue,
-                right: rightValue,
-            }));
-        }
-        return observations;
+        return ReleasedAspects.differences(left, right).map((difference) => OfflineDifferential.aspectObservation({
+            document,
+            adapter,
+            index,
+            leftRecord,
+            rightRecord,
+            family,
+            difference,
+        }));
     }
 
     /**
@@ -697,9 +575,7 @@ export class OfflineDifferential {
      * @param input.leftRecord Reference canonical record.
      * @param input.rightRecord Candidate canonical record.
      * @param input.family Rule family derived from the accepted side.
-     * @param input.aspect Aspect descriptor.
-     * @param input.left Reference aspect value.
-     * @param input.right Candidate aspect value.
+     * @param input.difference Differing aspect with both values.
      *
      * @returns Differing aspect observation.
      */
@@ -710,12 +586,10 @@ export class OfflineDifferential {
         leftRecord: CanonicalRecord;
         rightRecord: CanonicalRecord;
         family: string;
-        aspect: ReleasedAspect;
-        left: unknown;
-        right: unknown;
+        difference: ReleasedAspectDifference;
     }): DifferenceObservation {
         const {
-            document, adapter, index, leftRecord, rightRecord, family, aspect, left, right,
+            document, adapter, index, leftRecord, rightRecord, family, difference,
         } = input;
         return {
             input: document.lines[index],
@@ -723,8 +597,8 @@ export class OfflineDifferential {
             adapter,
             leftRecord,
             rightRecord,
-            leftOutput: left,
-            rightOutput: right,
+            leftOutput: difference.left,
+            rightOutput: difference.right,
             comparison: OfflineDifferential.notApplicableComparison(),
             provenance: {
                 file: document.file,
@@ -733,11 +607,11 @@ export class OfflineDifferential {
             },
             corpusRevision: document.revision,
             fixture: document.fixture,
-            aspect: aspect.aspect,
-            aspectField: aspect.field,
+            aspect: difference.aspect,
+            aspectField: difference.field,
             aspectComparison: {
-                left,
-                right,
+                left: difference.left,
+                right: difference.right,
                 equal: false,
             },
             family,
@@ -828,7 +702,7 @@ export class OfflineDifferential {
                 const [leftRecord] = leftRecords;
                 const [rightRecord] = rightRecords;
                 const aspect = difference.aspect !== undefined && difference.aspect !== AdapterAspect.Canonical
-                    ? RELEASED_ASPECTS.find((entry) => entry.field === difference.field)
+                    ? ReleasedAspects.all.find((entry) => entry.field === difference.field)
                     : undefined;
                 if (aspect) {
                     const leftValue = aspect.value(leftRecord.released);

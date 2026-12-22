@@ -135,7 +135,30 @@ describe('performance command arguments', () => {
         const output = stderr.mock.calls.map(([chunk]) => String(chunk)).join('');
 
         expect(exitCode).toBe(1);
-        expect(JSON.parse(output)).toEqual({ status: 'failed', error: 'Unknown option: --unknown' });
+        expect(JSON.parse(output)).toEqual({
+            status: 'failed',
+            error: expect.stringMatching(/unknown option.*--unknown/i),
+        });
+    });
+
+    it.each([
+        ['a missing head', ['--base', 'dist'], /--head/],
+        ['an empty base', ['--base', '', '--head', 'dist'], /requires a value/],
+        ['a repeated option', ['--base', 'dist', '--head', 'dist', '--rounds', '2', '--rounds', '3'], /repeated/],
+        ['an unsupported family', ['--base', 'dist', '--head', 'dist', '--families', 'css'], /unsupported families/i],
+        ['a repeated list', ['--base', 'dist', '--head', 'dist', '--lists', 'ag-base,ag-base'], /duplicate lists/i],
+        ['an extra argument', ['--base', 'dist', '--head', 'dist', 'extra'], /too many arguments/],
+    ])('rejects A/B arguments with %s', (_name, argv, message) => {
+        expect(() => AbCli.parseArgs(argv)).toThrow(message);
+    });
+
+    it.each([
+        ['one path', ['a.json'], /missing required argument/],
+        ['three paths', ['a.json', 'b.json', 'c.json'], /too many arguments/],
+        ['an unknown format', ['a.json', 'b.json', '--format', 'html'], /json, md/],
+        ['an unknown option', ['a.json', 'b.json', '--output', 'x'], /unknown option/],
+    ])('rejects comparison arguments with %s', (_name, argv, message) => {
+        expect(() => CompareCli.parseArgs(argv)).toThrow(message);
     });
 
     it('parses comparison paths and Markdown format', () => {
