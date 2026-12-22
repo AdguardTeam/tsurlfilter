@@ -11,7 +11,7 @@ import { ChunkMeasurement } from './measurement';
 import { NodeGcKind, NodeGcMonitor } from './node-runtime';
 import { MEASUREMENT_PARSE_OPTIONS } from './parse-options';
 import { PipelineCells, type PipelineLayer, type PipelineLayerObservation } from './pipeline';
-import { PipelineLoopFactory, type PreparedListChunk } from './pipeline-loops';
+import { PipelineLoopFactory } from './pipeline-loops';
 import type { PerformanceCell } from './report';
 
 type AgtreeModule = typeof Agtree;
@@ -190,13 +190,12 @@ export class PipelineRunner {
      * @param lines Accepted input strings.
      * @param chunkSize Fixed lines per chunk.
      *
-     * @returns Prepared list chunks.
+     * @returns List text of every line range.
      */
-    private static prepareChunks(lines: string[], chunkSize: number): PreparedListChunk[] {
-        const chunks: PreparedListChunk[] = [];
+    private static prepareChunks(lines: string[], chunkSize: number): string[] {
+        const chunks: string[] = [];
         for (let from = 0; from < lines.length; from += chunkSize) {
-            const to = Math.min(lines.length, from + chunkSize);
-            chunks.push({ from, to, text: lines.slice(from, to).join('\n') });
+            chunks.push(lines.slice(from, from + chunkSize).join('\n'));
         }
         return chunks;
     }

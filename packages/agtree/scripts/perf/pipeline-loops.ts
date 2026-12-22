@@ -10,26 +10,6 @@ type AgtreeModule = typeof Agtree;
 type TokenizerConstructor = typeof Tokenizer;
 
 /**
- * One list chunk prepared before timing.
- */
-export interface PreparedListChunk {
-    /**
-     * First line index, inclusive.
-     */
-    from: number;
-
-    /**
-     * Last line index, exclusive.
-     */
-    to: number;
-
-    /**
-     * Joined list source for the line range.
-     */
-    text: string;
-}
-
-/**
  * One compiled pipeline loop.
  */
 export interface PipelineLoop {
@@ -49,7 +29,7 @@ export class PipelineLoopFactory {
      * @param module Built public AGTree module.
      * @param tokenizer Built internal main tokenizer.
      * @param lines Accepted input strings.
-     * @param chunks Prepared list chunks.
+     * @param chunks List text of every fixed line range, prepared before timing.
      * @param chunkSize Fixed lines per chunk.
      *
      * @returns Compiled loops keyed by layer.
@@ -58,7 +38,7 @@ export class PipelineLoopFactory {
         module: AgtreeModule,
         tokenizer: TokenizerConstructor,
         lines: string[],
-        chunks: PreparedListChunk[],
+        chunks: string[],
         chunkSize: number,
     ): Map<PipelineLayer, PipelineLoop> {
         const loops = new Map<PipelineLayer, PipelineLoop>();
@@ -175,7 +155,7 @@ export class PipelineLoopFactory {
      * @param module Built public AGTree module.
      * @param tokenizer Built internal tokenizer.
      * @param lines Accepted input strings.
-     * @param chunks Prepared list chunks.
+     * @param chunks List text of every fixed line range, prepared before timing.
      * @param chunkSize Fixed lines per chunk.
      * @param setup Loop-local parser setup.
      * @param body Per-line workload body.
@@ -186,7 +166,7 @@ export class PipelineLoopFactory {
         module: AgtreeModule,
         tokenizer: TokenizerConstructor,
         lines: string[],
-        chunks: PreparedListChunk[],
+        chunks: string[],
         chunkSize: number,
         setup: string,
         body: string,
@@ -229,7 +209,7 @@ export class PipelineLoopFactory {
      * @param module Built public AGTree module.
      * @param tokenizer Built internal tokenizer.
      * @param lines Accepted input strings.
-     * @param chunks Prepared list chunks.
+     * @param chunks List text of every fixed line range, prepared before timing.
      * @param chunkSize Fixed lines per chunk.
      * @param setup Loop-local parser setup.
      * @param body Whole-chunk workload body.
@@ -240,7 +220,7 @@ export class PipelineLoopFactory {
         module: AgtreeModule,
         tokenizer: TokenizerConstructor,
         lines: string[],
-        chunks: PreparedListChunk[],
+        chunks: string[],
         chunkSize: number,
         setup: string,
         body: string,
@@ -261,7 +241,7 @@ export class PipelineLoopFactory {
                     const firstChunk = from / chunkSize;
                     const endChunk = Math.ceil(to / chunkSize);
                     for (let chunkIndex = firstChunk; chunkIndex < endChunk; chunkIndex += 1) {
-                        const text = chunks[chunkIndex].text;
+                        const text = chunks[chunkIndex];
                         ${body}
                     }
                     return sink;

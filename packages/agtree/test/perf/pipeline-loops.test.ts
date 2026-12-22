@@ -63,10 +63,7 @@ describe('prepared pipeline list loops', () => {
                 },
             },
         };
-        const chunks = [
-            { from: 0, to: 2, text: '! a\n! b' },
-            { from: 2, to: 4, text: '||c\n||d' },
-        ];
+        const chunks = ['! a\n! b', '||c\n||d'];
         const loops = PipelineLoopFactory.create(module as never, FakeTokenizer as never, [], chunks, 2);
 
         expect(loops.get(PipelineLayer.Scanner)!.run(0, 4)).toBe(4);

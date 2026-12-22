@@ -50,6 +50,4 @@ export enum PerformanceCellStatus {
     Partial = 'partial',
     Invalid = 'invalid',
     Unavailable = 'unavailable',
-    Unsupported = 'unsupported',
-    NotComparable = 'not-comparable',
 }
