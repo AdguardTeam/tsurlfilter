@@ -60,6 +60,38 @@ describe('strict command line options', () => {
         expect(() => parse([`--limit=${value}`])).toThrow(/positive integer up to 100/);
     });
 
+    describe('repeatable single-value options', () => {
+        const parseInputs = (argv: string[]): { inputs: string[]; args: string[] } => {
+            const command = new Command()
+                .argument('<revision>')
+                .addOption(CliOptions.repeatable('--input <file>', 'Input file'))
+                .option('--force', 'Flag');
+            CliOptions.parse(command, argv);
+            return { inputs: command.opts<{ input: string[] }>().input, args: command.args };
+        };
+
+        it.each([
+            [['HEAD'], []],
+            [['HEAD', '--input', 'a', '--input=b', '--force'], ['a', 'b']],
+            [['--input', 'a', 'HEAD'], ['a']],
+            [['--input', 'a', 'HEAD', '--input', 'b'], ['a', 'b']],
+        ])('takes one value per occurrence in %j', (argv, inputs) => {
+            expect(parseInputs(argv)).toEqual({ inputs, args: ['HEAD'] });
+        });
+
+        it.each([
+            ['a second value', ['HEAD', '--input', 'a', 'b'], /too many arguments/],
+            ['a missing value', ['HEAD', '--input', 'a', '--input'], /argument missing/],
+            ['an empty value', ['HEAD', '--input', 'a', '--input', ''], /requires a value/],
+            ['an empty inline value', ['HEAD', '--input', 'a', '--input='], /requires a value/],
+            ['another option as the value', ['HEAD', '--input', 'a', '--input', '--force'], /requires a value/],
+            ['another repeated option', ['HEAD', '--force', '--force'], /cannot be repeated/],
+        ])('rejects %s', (_name, argv, message) => {
+            expect(() => parseInputs(argv)).toThrow(CliUsageError);
+            expect(() => parseInputs(argv)).toThrow(message);
+        });
+    });
+
     it('applies the same rules to subcommands', () => {
         const run = (argv: string[]): void => {
             const command = new Command();

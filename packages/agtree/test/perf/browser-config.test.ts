@@ -6,6 +6,14 @@ import {
     vi,
 } from 'vitest';
 
+import packageJson from '../../package.json';
+import {
+    BROWSER_PROJECT,
+    CONSUMER_ENTRY_SPECIFIERS,
+    NODE_PROJECT,
+    OPTIMIZED_BENCHMARK_PACKAGES,
+} from '../../vitest.bench.config';
+
 import { BenchmarkPackage } from './benchmark-package';
 
 const temporaryPackages: string[] = [];
@@ -52,5 +60,26 @@ describe('benchmark configuration', () => {
         vi.resetModules();
         vi.stubGlobal('crossOriginIsolated', true);
         await expect(import('./browser-setup')).resolves.toBeDefined();
+    });
+
+    it('runs consumer scenarios only in browsers and loads only published entries', () => {
+        expect(NODE_PROJECT.test.benchmark.exclude).toContain('test/consumer.bench.ts');
+        expect(BROWSER_PROJECT.test.benchmark.exclude).not.toContain('test/consumer.bench.ts');
+
+        const published = Object.keys(packageJson.exports);
+        expect(Object.keys(CONSUMER_ENTRY_SPECIFIERS)).toContain('.');
+        for (const [entry, specifier] of Object.entries(CONSUMER_ENTRY_SPECIFIERS)) {
+            expect(published).toContain(entry);
+            expect(specifier).toBe(`@adguard/agtree${entry.slice(1)}`);
+        }
+        expect(new Set(BROWSER_PROJECT.optimizeDeps.include)).toEqual(
+            new Set([...OPTIMIZED_BENCHMARK_PACKAGES, ...Object.values(CONSUMER_ENTRY_SPECIFIERS)]),
+        );
+
+        const [plugin] = BROWSER_PROJECT.plugins;
+        const id = plugin.resolveId('virtual:agtree-consumer-entries');
+        expect(plugin.resolveId('./other')).toBeUndefined();
+        expect(plugin.load(id!)).toContain('".": () => import("@adguard/agtree")');
+        expect(plugin.load('./other')).toBeUndefined();
     });
 });

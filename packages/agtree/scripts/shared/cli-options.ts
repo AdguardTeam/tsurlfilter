@@ -1,4 +1,9 @@
-import { type Command, CommanderError, InvalidArgumentError } from 'commander';
+import {
+    type Command,
+    CommanderError,
+    InvalidArgumentError,
+    Option,
+} from 'commander';
 
 import { CliUsageError } from './cli-usage-error';
 
@@ -10,11 +15,16 @@ import { CliUsageError } from './cli-usage-error';
  */
 export class CliOptions {
     /**
+     * Options created by `repeatable()`.
+     */
+    private static readonly repeatableOptions = new WeakSet<Option>();
+
+    /**
      * Parses arguments with a Commander definition.
      *
      * In addition to the Commander checks, it rejects repeated options, empty option values, option values that
-     * look like another option, and extra arguments. A variadic option can be repeated. The built-in help is
-     * disabled, because the output must stay machine-readable.
+     * look like another option, and extra arguments. Only a variadic option or an option from `repeatable()` can
+     * be repeated. The built-in help is disabled, because the output must stay machine-readable.
      *
      * @param command Command definition. Read `opts()` and `processedArgs` from it after parsing. Parse each
      * definition only once.
@@ -52,6 +62,24 @@ export class CliOptions {
     }
 
     /**
+     * Creates an option that takes one value per occurrence and can be repeated.
+     *
+     * Unlike a variadic option, it never takes the arguments that follow its value.
+     *
+     * @param flags Option flags, such as `--input <file>`.
+     * @param description Option description.
+     *
+     * @returns Option for `addOption()`. Its value is an array in command-line order, empty by default.
+     */
+    public static repeatable(flags: string, description: string): Option {
+        const option = new Option(flags, description)
+            .default([])
+            .argParser((value: string, previous: string[]) => [...previous, value]);
+        CliOptions.repeatableOptions.add(option);
+        return option;
+    }
+
+    /**
      * Applies the strict settings to a command and its subcommands.
      *
      * @param command Command definition.
@@ -65,10 +93,11 @@ export class CliOptions {
             .allowExcessArguments(false);
         const used = new Set<string>();
         for (const option of command.options) {
+            const canRepeat = option.variadic || CliOptions.repeatableOptions.has(option);
             // Commander emits this event for each occurrence of an option.
             command.on(`option:${option.name()}`, (value: string | null) => {
                 const name = option.attributeName();
-                if (used.has(name) && !option.variadic) {
+                if (used.has(name) && !canRepeat) {
                     command.error(`error: option '${option.flags}' cannot be repeated`);
                 }
                 used.add(name);

@@ -6,6 +6,7 @@
         "types": [
             "./typings/vitest-custom.d.ts",
             "./typings/raw.d.ts",
+            "./typings/consumer-entries.d.ts",
             "node",
         ],
         "resolveJsonModule": true,

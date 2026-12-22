@@ -216,6 +216,13 @@ Ordinary benchmark output comes from Vitest's built-in reporters: the console
 and JSON under `.vitest/bench/`. These files are temporary measurements, not
 baselines.
 
+Condensed baselines belong in
+`packages/agtree/test/benchmarks/baselines/<label>.json`. Only
+`pnpm perf:baseline <rev>` writes them, on a quiet machine, when the issue,
+release, or measurement method requires a new baseline. Each baseline contains
+the method, environment, corpus references, and one row per cell. It contains
+no list content and no per-process arrays. Do not edit a baseline by hand.
+
 Large full reports are attached to the performance issue. They are not
 committed. The AGTree A/B command writes untracked JSON and Markdown reports
 under `packages/agtree/.perf/results/`.
@@ -231,7 +238,8 @@ pnpm perf:ab --base 5.0.1 --head dist/index.js \
 ```
 
 `--base` and `--head` are required. Each accepts `v4` (`agtree-v4`), `5.0.1`
-(`agtree-v5`), or a path to a built `dist` directory or JavaScript entry point.
+(`agtree-v5`), a path to a built `dist` directory or JavaScript entry point, or
+a Git revision that `pnpm perf:baseline <rev>` has already built.
 Build the current package before you use its `dist` path. `--processes` and
 `--rounds` set the sample counts. Use `--merge-base` only when the base artifact
 is the merge base.

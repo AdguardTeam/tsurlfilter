@@ -1,0 +1,275 @@
+{
+  "schema": "agtree-performance-baseline/1",
+  "label": "rewrite-start",
+  "revision": "ce731c902",
+  "commit": "ce731c902422debfed0bcab55558c10693caea87",
+  "meta": {
+    "agtreeRev": "ce731c902422debfed0bcab55558c10693caea87",
+    "distSha256": "a94941e80925c7be5ed9d51fd1a6ff2b6c58ffb5875ee40ce13a8863571f2fc3",
+    "artifactHashes": {
+      "ab:reference": "ae321947069eec1ef0c7074397df248fdc644215bf356bf1f8a6df3247454b8a",
+      "dist": "a94941e80925c7be5ed9d51fd1a6ff2b6c58ffb5875ee40ce13a8863571f2fc3",
+      "moduleGraph": "69e88f000cf3049d765b326c0f03642a5d48bfa553177281b1efbe66a8eda12c"
+    },
+    "refs": {
+      "base": "4.2.1",
+      "current": "ce731c902422debfed0bcab55558c10693caea87",
+      "head": "ce731c902422debfed0bcab55558c10693caea87"
+    },
+    "corpus": [
+      {
+        "name": "ag-base",
+        "sha256": "a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595",
+        "lines": 164324
+      },
+      {
+        "name": "fixture/ag-base",
+        "sha256": "f490a8e26a6558f7c80f793369b09a1b1ea498642c16380810a8b2de6e1347d1",
+        "lines": 164324
+      },
+      {
+        "name": "fixture/ubo-filters",
+        "sha256": "8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d",
+        "lines": 10880
+      },
+      {
+        "name": "selection/advanced-values",
+        "sha256": "e308c24f5a93673a609d85d8d6c0f359ef90136749135268dfdf2ccc4491cacf",
+        "lines": 420
+      },
+      {
+        "name": "selection/ag-base",
+        "sha256": "d36fb9297646e158e0a9f22b9c56b30bf4f810cbc58f645b39db017eae905453",
+        "lines": 20000
+      },
+      {
+        "name": "selection/changed-1",
+        "sha256": "864336e18f85f49026e9c4b9c590d7e9fb7a77cf0b4bcd476ac1534a306b2a26",
+        "lines": 1
+      },
+      {
+        "name": "selection/changed-10",
+        "sha256": "7ecc0e8215ec325aed68a5d2dd0741fd64ff3a0f486aa046614f0d234da44ee8",
+        "lines": 10
+      },
+      {
+        "name": "selection/changed-100",
+        "sha256": "a717aba711768d774d77d59038bcccb78b87cdb3bc00eb586b9790b4bdadf650",
+        "lines": 100
+      },
+      {
+        "name": "selection/changed-1000",
+        "sha256": "29724ff5c733d3754c416fba2cea3d00cce0fd11e1c02df0f48ac8bd67d4c793",
+        "lines": 1000
+      },
+      {
+        "name": "selection/cosmetic",
+        "sha256": "63427770997425049763aa2041f2f0f011afe9b1b3d8e9df41fcfcd3c0a969ce",
+        "lines": 20000
+      },
+      {
+        "name": "selection/domain-values",
+        "sha256": "94350d2df5475398ccee7a09a6bfc422900b1db811d98a58d43c68d88379401f",
+        "lines": 7063
+      },
+      {
+        "name": "selection/html-and-css",
+        "sha256": "9c5bd2d5e689526a76d2c837a96bb36c8b510da396795844016e7a878a923263",
+        "lines": 2600
+      },
+      {
+        "name": "selection/ubo-filters",
+        "sha256": "8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d",
+        "lines": 10880
+      }
+    ],
+    "runtime": {
+      "type": "node",
+      "version": "v22.23.5",
+      "v8": "12.4.254.21-node.57",
+      "browser": null,
+      "playwrightRevision": null
+    },
+    "os": {
+      "platform": "darwin",
+      "release": "25.6.0",
+      "arch": "arm64"
+    },
+    "cpu": {
+      "model": "Apple M3 Max",
+      "cores": 14
+    },
+    "memGb": 36,
+    "load": {
+      "before": [
+        13.1171875,
+        11.11279296875,
+        9.9638671875
+      ],
+      "after": [
+        15.7978515625,
+        10.63671875,
+        9.5908203125
+      ]
+    },
+    "method": {
+      "procs": 9,
+      "rounds": 25,
+      "sampleMs": 0.4,
+      "warmupMs": 300,
+      "statistic": "chunk-minimum"
+    },
+    "methods": {
+      "ab": {
+        "procs": 9,
+        "rounds": 25,
+        "sampleMs": 0.4,
+        "warmupMs": 300,
+        "statistic": "chunk-minimum"
+      },
+      "alloc": {
+        "procs": 1,
+        "rounds": 5,
+        "sampleMs": null,
+        "warmupMs": 0,
+        "statistic": "gc-free-heap-delta"
+      },
+      "cold": {
+        "procs": 9,
+        "rounds": 1,
+        "sampleMs": null,
+        "warmupMs": 0,
+        "statistic": "cold-fresh-process"
+      },
+      "consumer": {
+        "procs": 9,
+        "rounds": 25,
+        "sampleMs": 0.4,
+        "warmupMs": 300,
+        "statistic": "chunk-minimum"
+      },
+      "pipeline": {
+        "procs": 9,
+        "rounds": 25,
+        "sampleMs": 0.4,
+        "warmupMs": 300,
+        "statistic": "chunk-minimum"
+      }
+    },
+    "sources": [
+      {
+        "command": "ab",
+        "revision": "ce731c902422debfed0bcab55558c10693caea87",
+        "recordedAt": "2026-12-22T17:33:00.831Z"
+      },
+      {
+        "command": "alloc",
+        "revision": "ce731c902422debfed0bcab55558c10693caea87",
+        "recordedAt": "2026-12-22T17:33:09.531Z"
+      },
+      {
+        "command": "cold",
+        "revision": "ce731c902422debfed0bcab55558c10693caea87",
+        "recordedAt": "2026-12-22T17:33:30.382Z"
+      },
+      {
+        "command": "consumer",
+        "revision": "ce731c902422debfed0bcab55558c10693caea87",
+        "recordedAt": "2026-12-22T17:40:15.995Z"
+      },
+      {
+        "command": "pipeline",
+        "revision": "ce731c902422debfed0bcab55558c10693caea87",
+        "recordedAt": "2026-12-22T17:35:35.647Z"
+      }
+    ],
+    "recordedAt": "2026-12-22T17:40:16.980Z",
+    "warnings": [
+      "Dist hashes may vary because Rollup embeds the build date",
+      "Load average met or exceeded the logical core count"
+    ]
+  },
+  "cells": [
+    {"category":"downstream","family":"__baseline_unavailable__","list":"__baseline_unavailable__","workload":"downstream","impl":"__baseline_unavailable__","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":null,"linesUsed":null,"status":"unavailable","note":"No downstream result was supplied for downstream cells"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"check-modifier","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./vocabulary checkModifierAt, ./vocabulary ModifierCheck.Ok, ./vocabulary ProductCode.AdgExtChrome; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"exception","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"modifier-ids","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"pattern-span","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"scan-kind","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"scan-kind/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":430.3322762698412,"median":433.10600450396817,"max":459.2134653663003,"samples":9},"bytesPerLine":{"min":104.766,"median":104.7768,"max":105.1876,"samples":45},"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"ok","note":"per rule; callback FilterListScanner.scan and rule kind; target reads: 17466; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"retained","family":"A-structural-access","list":"ag-base","workload":"scan-kind/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":2.9438,"median":2.977,"max":3.0382,"samples":45},"linesTotal":20000,"linesUsed":20000,"status":"ok","note":"per rule; callback FilterListScanner.scan and rule kind; target reads: 17466; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"structural-access","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./vocabulary checkModifierAt, ./vocabulary ModifierCheck.Ok, ./vocabulary ProductCode.AdgExtChrome; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"structural-access/data-readers","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":437.40197831349207,"median":439.8257932509157,"max":462.942247039072,"samples":9},"bytesPerLine":{"min":160.1324,"median":160.8008,"max":162.1028,"samples":45},"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"ok","note":"per rule; callback scan and NetworkRuleDataReader strings; no spans, ids, or modifier checks; target reads: 10350; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"retained","family":"A-structural-access","list":"ag-base","workload":"structural-access/data-readers","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":2.907,"median":2.9798,"max":3.0278,"samples":45},"linesTotal":20000,"linesUsed":20000,"status":"ok","note":"per rule; callback scan and NetworkRuleDataReader strings; no spans, ids, or modifier checks; target reads: 10350; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"value-spans","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"allocation","family":"all","list":"ag-base","workload":"alloc-ast","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":{"min":239.2648,"median":240.416,"max":255.2392,"samples":5},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"allocation only; no wall-clock measurement or comparison ratio"},
+    {"category":"retained","family":"all","list":"ag-base","workload":"alloc-ast","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":178.9976,"median":179.1144,"max":179.1824,"samples":5},"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"allocation only; no wall-clock measurement or comparison ratio"},
+    {"category":"allocation","family":"all","list":"ag-base","workload":"alloc-cursor","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":{"min":114.9056,"median":114.9056,"max":115.6568,"samples":5},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"allocation only; no wall-clock measurement or comparison ratio"},
+    {"category":"layer","family":"all","list":"ag-base","workload":"ast-from-hot-record","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":28.536333036308804,"median":31.335515319227824,"max":35.876819180851754,"samples":9},"bytesPerLine":{"min":176.3256,"median":180.952,"max":190.80079999999998,"samples":27},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"layer","family":"all","list":"ag-base","workload":"compile-proxy","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":211.22643734126984,"median":213.10461683792818,"max":214.38038998800297,"samples":9},"bytesPerLine":{"min":182.9952,"median":183.876,"max":185.1464,"samples":27},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"layer","family":"all","list":"ag-base","workload":"conversion","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":283.2517257683983,"median":292.7764257142858,"max":298.08237086309526,"samples":9},"bytesPerLine":{"min":401.5608,"median":527.108,"max":529.7336,"samples":27},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"layer","family":"all","list":"ag-base","workload":"list-parse","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":224.6875765587302,"median":226.11576353814635,"max":229.7180529253969,"samples":9},"bytesPerLine":{"min":319.24,"median":321.104,"max":322.5696,"samples":27},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"layer","family":"all","list":"ag-base","workload":"parse-locations","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":226.44505108788223,"median":228.17835926349204,"max":231.30800308938333,"samples":9},"bytesPerLine":{"min":308.8464,"median":310.6728,"max":312.5008,"samples":27},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"runtime","family":"all","list":"ag-base","workload":"parse","impl":"base","baselineImpl":null,"ratio":null,"nsPerLine":{"min":558.022816305997,"median":559.7868499630815,"max":562.2987818201206,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":164324,"linesUsed":164324,"status":"ok","note":"reference chunk-minimum"},
+    {"category":"layer","family":"all","list":"ag-base","workload":"parse","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":223.94979761904762,"median":225.3260007539682,"max":231.32073968709344,"samples":9},"bytesPerLine":{"min":261.1048,"median":262.1112,"max":264.9552,"samples":27},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"runtime","family":"all","list":"ag-base","workload":"parse","impl":"head","baselineImpl":"base","ratio":{"min":0.767574035380289,"median":0.7711918876590199,"max":0.800451747173461,"samples":9},"nsPerLine":{"min":429.6778513789829,"median":432.72456535632,"max":446.6703382747906,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":164324,"linesUsed":164324,"status":"ok","note":"faster; range 0.0329"},
+    {"category":"retained","family":"all","list":"ag-base","workload":"retained-cursor","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"unavailable","note":"Cursor results borrow reused parser buffers and have no retainable per-rule result; no measurement recorded"},
+    {"category":"layer","family":"all","list":"ag-base","workload":"scanner","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":194.22373038879746,"median":195.99640312931746,"max":198.60305864373663,"samples":9},"bytesPerLine":{"min":68.54,"median":68.5408,"max":68.5424,"samples":27},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"layer","family":"all","list":"ag-base","workload":"structural-from-stored-record","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"unavailable","note":"A public API for restoring a stored structural record is unavailable; no measurement recorded"},
+    {"category":"layer","family":"all","list":"ag-base","workload":"structural","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":202.3494435714286,"median":204.44201656467038,"max":207.97581891074924,"samples":9},"bytesPerLine":{"min":114.8832,"median":114.8832,"max":114.8896,"samples":27},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"layer","family":"all","list":"ag-base","workload":"tokenize","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":97.67364332462701,"median":97.94796223322885,"max":99.50676285503395,"samples":9},"bytesPerLine":{"min":0.0616,"median":0.0616,"max":0.072,"samples":27},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"consumer","family":"B-modifier-values","list":"advanced-values","workload":"advanced-values","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":420,"linesUsed":420,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./vocabulary checkModifierAt, ./vocabulary ModifierCheck.Ok, ./vocabulary ProductCode.AdgExtChrome, ./vocabulary getValueGrammar, ./vocabulary ValueGramma"},
+    {"category":"consumer","family":"C-domain-lists","list":"domain-values","workload":"domain-lists","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":7063,"linesUsed":7063,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./vocabulary checkModifierAt, ./vocabulary ModifierCheck.Ok, ./vocabulary ProductCode.AdgExtChrome, ./vocabulary getValueGrammar, ./vocabulary ValueGramma"},
+    {"category":"consumer","family":"C-domain-lists","list":"domain-values","workload":"domain-lists/parse-domain-list","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":1928.609868327906,"median":1939.0988956534052,"max":2035.791094435792,"samples":9},"bytesPerLine":{"min":1114.4986549624805,"median":1159.654537731842,"max":1255.3317287271698,"samples":45},"retainedBytesPerLine":null,"linesTotal":7063,"linesUsed":7063,"status":"ok","note":"per value; callback scan, NetworkRuleDataReader strings, and parseDomainList nodes; target reads: 7063; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"retained","family":"C-domain-lists","list":"domain-values","workload":"domain-lists/parse-domain-list","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":6.801076030015574,"median":6.908679031572986,"max":7.010618717258955,"samples":45},"linesTotal":7063,"linesUsed":7063,"status":"ok","note":"per value; callback scan, NetworkRuleDataReader strings, and parseDomainList nodes; target reads: 7063; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"cold","family":"cold","list":"ag-base","workload":"first-10k","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":1416.9375,"median":1489.025,"max":1566.3084,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"absolute fresh-process ns/line; unpaired"},
+    {"category":"cold","family":"cold","list":"ag-base","workload":"first-1k","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":4508.292,"median":4713.5,"max":5654.167,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":1000,"linesUsed":1000,"status":"ok","note":"absolute fresh-process ns/line; unpaired"},
+    {"category":"cold","family":"cold","list":"ag-base","workload":"import","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":165489125,"median":166143250,"max":176392542,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":1,"linesUsed":1,"status":"ok","note":"absolute ns/import; fresh process per sample; unpaired"},
+    {"category":"allocation","family":"comment","list":"ag-base","workload":"alloc-ast","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":{"min":548.3128,"median":548.7064,"max":549.0528,"samples":5},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"allocation only; no wall-clock measurement or comparison ratio"},
+    {"category":"retained","family":"comment","list":"ag-base","workload":"alloc-ast","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":185.3208,"median":185.3504,"max":185.3656,"samples":5},"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"allocation only; no wall-clock measurement or comparison ratio"},
+    {"category":"allocation","family":"comment","list":"ag-base","workload":"alloc-cursor","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":{"min":405.9408,"median":405.9408,"max":406.6024,"samples":5},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"allocation only; no wall-clock measurement or comparison ratio"},
+    {"category":"runtime","family":"comment","list":"ag-base","workload":"parse","impl":"base","baselineImpl":null,"ratio":null,"nsPerLine":{"min":1151.6516512606863,"median":1161.0271883001346,"max":1173.4174815682757,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":15362,"linesUsed":15362,"status":"ok","note":"reference chunk-minimum"},
+    {"category":"runtime","family":"comment","list":"ag-base","workload":"parse","impl":"head","baselineImpl":"base","ratio":{"min":0.2973492943434873,"median":0.30189581848092834,"max":0.32036885133389065,"samples":9},"nsPerLine":{"min":346.44339929696656,"median":348.9581109230569,"max":371.46722431975,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":15362,"linesUsed":15362,"status":"ok","note":"faster; range 0.0230"},
+    {"category":"retained","family":"comment","list":"ag-base","workload":"retained-cursor","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"unavailable","note":"Cursor results borrow reused parser buffers and have no retainable per-rule result; no measurement recorded"},
+    {"category":"consumer","family":"D-record-compile","list":"ag-base","workload":"record-compile","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./vocabulary checkModifierAt, ./vocabulary ModifierCheck.Ok, ./vocabulary ProductCode.AdgExtChrome, ./vocabulary getValueGrammar, ./vocabulary ValueGramma"},
+    {"category":"consumer","family":"D-record-compile","list":"ag-base","workload":"record-compile/data-readers","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":538.4930025793652,"median":540.7495732539684,"max":569.091963452381,"samples":9},"bytesPerLine":{"min":447.0452,"median":466.2988,"max":491.72,"samples":45},"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"ok","note":"per rule; records with a string pool from data readers; no modifier checks or selector facts; target reads: 17466; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"retained","family":"D-record-compile","list":"ag-base","workload":"record-compile/data-readers","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":112.584,"median":112.63759999999998,"max":114.8548,"samples":45},"linesTotal":20000,"linesUsed":20000,"status":"ok","note":"per rule; records with a string pool from data readers; no modifier checks or selector facts; target reads: 17466; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"consumer","family":"E-cosmetic-classification","list":"cosmetic","workload":"cosmetic-record-compile","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./vocabulary checkModifierAt, ./vocabulary ModifierCheck.Ok, ./vocabulary ProductCode.AdgExtChrome, ./vocabulary getValueGrammar, ./vocabulary ValueGramma"},
+    {"category":"consumer","family":"E-cosmetic-classification","list":"cosmetic","workload":"cosmetic-scan-control","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./cursor SelectorReader.read; no measurement recorded"},
+    {"category":"consumer","family":"E-cosmetic-classification","list":"cosmetic","workload":"selector-facts","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./cursor SelectorReader.read; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"ag-base","workload":"conversion-read","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"ag-base","workload":"conversion-text","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish, ./converter listConversionToText"},
+    {"category":"consumer","family":"F-conversion","list":"ag-base","workload":"convert","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"ag-base","workload":"convert/raw-converter","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":899.1840442099566,"median":917.971760660173,"max":923.6570614285715,"samples":9},"bytesPerLine":{"min":1326.9568,"median":1374.144,"max":1394.1968,"samples":45},"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"ok","note":"per line; RawFilterListConverter.convertToAdg, text to text; target reads: 79; converted: 14; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"retained","family":"F-conversion","list":"ag-base","workload":"convert/raw-converter","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":97.4964,"median":97.5516,"max":97.8604,"samples":45},"linesTotal":20000,"linesUsed":20000,"status":"ok","note":"per line; RawFilterListConverter.convertToAdg, text to text; target reads: 79; converted: 14; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"consumer","family":"F-conversion","list":"html-and-css","workload":"conversion-read","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":2600,"linesUsed":2600,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"html-and-css","workload":"conversion-text","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":2600,"linesUsed":2600,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish, ./converter listConversionToText"},
+    {"category":"consumer","family":"F-conversion","list":"html-and-css","workload":"convert","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":2600,"linesUsed":2600,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"html-and-css","workload":"convert/raw-converter","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":3473.0067948717947,"median":3502.6073076923076,"max":3593.146153846154,"samples":9},"bytesPerLine":{"min":5580.453846153846,"median":5706.106153846154,"max":5919.2261538461535,"samples":45},"retainedBytesPerLine":null,"linesTotal":2600,"linesUsed":2600,"status":"ok","note":"per line; RawFilterListConverter.convertToAdg, text to text; target reads: 11; converted: 256; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"retained","family":"F-conversion","list":"html-and-css","workload":"convert/raw-converter","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":308.2830769230769,"median":308.72,"max":317.2830769230769,"samples":45},"linesTotal":2600,"linesUsed":2600,"status":"ok","note":"per line; RawFilterListConverter.convertToAdg, text to text; target reads: 11; converted: 256; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"consumer","family":"F-conversion","list":"ubo-filters","workload":"conversion-read","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10880,"linesUsed":10880,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"ubo-filters","workload":"conversion-text","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10880,"linesUsed":10880,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish, ./converter listConversionToText"},
+    {"category":"consumer","family":"F-conversion","list":"ubo-filters","workload":"convert","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10880,"linesUsed":10880,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"ubo-filters","workload":"convert/raw-converter","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":1369.6913296568628,"median":1395.2785386029411,"max":1429.758762254902,"samples":9},"bytesPerLine":{"min":3056.259926470588,"median":3099.5261029411763,"max":3181.433455882353,"samples":45},"retainedBytesPerLine":null,"linesTotal":10880,"linesUsed":10880,"status":"ok","note":"per line; RawFilterListConverter.convertToAdg, text to text; target reads: 43; converted: 3828; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"retained","family":"F-conversion","list":"ubo-filters","workload":"convert/raw-converter","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":133.82426470588234,"median":134.30808823529412,"max":135.73455882352943,"samples":45},"linesTotal":10880,"linesUsed":10880,"status":"ok","note":"per line; RawFilterListConverter.convertToAdg, text to text; target reads: 43; converted: 3828; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"consumer","family":"G-incremental","list":"changed-1","workload":"rescan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":1,"linesUsed":1,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"G-incremental","list":"changed-1","workload":"rescan/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":171.54459691252143,"median":174.1767522855899,"max":195.08776206728425,"samples":9},"bytesPerLine":{"min":376.572,"median":376.632,"max":377.476,"samples":45},"retainedBytesPerLine":null,"linesTotal":1,"linesUsed":1,"status":"ok","note":"per line; a scanner that has read the complete list reads each changed line separately; callback FilterListScanner.scan; target reads: 1; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"retained","family":"G-incremental","list":"changed-1","workload":"rescan/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":71132,"median":71828,"max":72548,"samples":45},"linesTotal":1,"linesUsed":1,"status":"ok","note":"per line; a scanner that has read the complete list reads each changed line separately; callback FilterListScanner.scan; target reads: 1; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"consumer","family":"G-incremental","list":"changed-10","workload":"rescan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10,"linesUsed":10,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"G-incremental","list":"changed-10","workload":"rescan/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":445.92555555555555,"median":450.93595505617975,"max":460.0574712643678,"samples":9},"bytesPerLine":{"min":414.168,"median":414.92,"max":415.032,"samples":45},"retainedBytesPerLine":null,"linesTotal":10,"linesUsed":10,"status":"ok","note":"per line; a scanner that has read the complete list reads each changed line separately; callback FilterListScanner.scan; target reads: 10; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"retained","family":"G-incremental","list":"changed-10","workload":"rescan/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":7073.2,"median":7198,"max":7336.4,"samples":45},"linesTotal":10,"linesUsed":10,"status":"ok","note":"per line; a scanner that has read the complete list reads each changed line separately; callback FilterListScanner.scan; target reads: 10; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"consumer","family":"G-incremental","list":"changed-100","workload":"rescan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":100,"linesUsed":100,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"G-incremental","list":"changed-100","workload":"rescan/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":628.0357142857142,"median":644.9414285714286,"max":676.32,"samples":9},"bytesPerLine":{"min":396.324,"median":397.076,"max":398.78,"samples":45},"retainedBytesPerLine":null,"linesTotal":100,"linesUsed":100,"status":"ok","note":"per line; a scanner that has read the complete list reads each changed line separately; callback FilterListScanner.scan; target reads: 100; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"retained","family":"G-incremental","list":"changed-100","workload":"rescan/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":711.32,"median":719.8,"max":737.16,"samples":45},"linesTotal":100,"linesUsed":100,"status":"ok","note":"per line; a scanner that has read the complete list reads each changed line separately; callback FilterListScanner.scan; target reads: 100; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"consumer","family":"G-incremental","list":"changed-1000","workload":"rescan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":1000,"linesUsed":1000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"G-incremental","list":"changed-1000","workload":"rescan/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":{"min":514.625,"median":524.417,"max":567.792,"samples":9},"bytesPerLine":{"min":393.724,"median":394.584,"max":396.18,"samples":45},"retainedBytesPerLine":null,"linesTotal":1000,"linesUsed":1000,"status":"ok","note":"per line; a scanner that has read the complete list reads each changed line separately; callback FilterListScanner.scan; target reads: 1000; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"retained","family":"G-incremental","list":"changed-1000","workload":"rescan/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":67.412,"median":71.828,"max":73.428,"samples":45},"linesTotal":1000,"linesUsed":1000,"status":"ok","note":"per line; a scanner that has read the complete list reads each changed line separately; callback FilterListScanner.scan; target reads: 1000; absolute distribution over 9 fresh processes; release rows require 9 processes"},
+    {"category":"allocation","family":"net.plain","list":"ag-base","workload":"alloc-ast","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":{"min":216.0904,"median":216.0904,"max":216.544,"samples":5},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"allocation only; no wall-clock measurement or comparison ratio"},
+    {"category":"retained","family":"net.plain","list":"ag-base","workload":"alloc-ast","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":{"min":159.9912,"median":160.036,"max":160.06,"samples":5},"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"allocation only; no wall-clock measurement or comparison ratio"},
+    {"category":"allocation","family":"net.plain","list":"ag-base","workload":"alloc-cursor","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":{"min":112.068,"median":112.068,"max":112.7696,"samples":5},"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"ok","note":"allocation only; no wall-clock measurement or comparison ratio"},
+    {"category":"runtime","family":"net.plain","list":"ag-base","workload":"parse","impl":"base","baselineImpl":null,"ratio":null,"nsPerLine":{"min":241.65150852645388,"median":243.0302329939409,"max":245.73676525704292,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":64036,"linesUsed":64036,"status":"ok","note":"reference chunk-minimum"},
+    {"category":"runtime","family":"net.plain","list":"ag-base","workload":"parse","impl":"head","baselineImpl":"base","ratio":{"min":0.749212458880628,"median":0.7661128852872706,"max":0.7932092209242689,"samples":9},"nsPerLine":{"min":182.38507245924168,"median":185.89673777250297,"max":191.7921950153039,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":64036,"linesUsed":64036,"status":"ok","note":"faster; range 0.0440"},
+    {"category":"retained","family":"net.plain","list":"ag-base","workload":"retained-cursor","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10000,"linesUsed":10000,"status":"unavailable","note":"Cursor results borrow reused parser buffers and have no retainable per-rule result; no measurement recorded"},
+    {"category":"allocation","family":"probe","list":"synthetic","workload":"known-allocation","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":{"min":4096,"median":4096,"max":4096,"samples":1},"retainedBytesPerLine":null,"linesTotal":1,"linesUsed":1,"status":"ok","note":"double-size minus single-size array control; expected 4096 B; measured 4096 B"}
+  ]
+}
