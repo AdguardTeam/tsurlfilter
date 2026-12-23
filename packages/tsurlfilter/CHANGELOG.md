@@ -68,9 +68,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed case-sensitive matching for `$match-case` rules with wildcard patterns.
 - `$popup` rules now follow rule priority instead of the filter list order,
   so `@@||example.com^$popup,important` overrides `||example.com^$popup`.
-- `MatchingResult.getStealthRule()` now returns the highest-priority matching
-  `$stealth` rule, so the filtering log names it regardless of the filter list
-  order.
+- `$stealth` rules now follow rule priority when several match, so
+  `@@||example.org^$important,stealth=referrer` overrides
+  `@@||example.org^$stealth=referrer` in the filtering log.
 - Cosmetic exceptions (`$elemhide`, `$generichide`, `$specifichide`,
   `$jsinject`) no longer allow requests blocked by network rules or cancel
   `$redirect` and `$popup` rules, e.g. `||ads.example.com^` now applies next
