@@ -380,7 +380,7 @@ describe('list differential', () => {
         });
     });
 
-    it('compares CoreLibs with the modifier data of its own product', async () => {
+    it('reports the CoreLibs product instead of the product of the list', async () => {
         const runner = vi.spyOn(CoreLibsRunner, 'run').mockImplementation(async ({ rules }) => ({
             status: OperationStatus.Passed,
             message: '',
