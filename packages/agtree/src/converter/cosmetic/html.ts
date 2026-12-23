@@ -53,6 +53,7 @@ import { SPECIAL_PSEUDO_CLASS_NAMES } from '../../utils/special-pseudo-classes';
 import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
+import { UBO_ONLY_PSEUDO_CLASSES } from '../data/css';
 
 /**
  * Supported special pseudo-classes from uBlock.
@@ -1386,8 +1387,10 @@ export class HtmlRuleConverter extends RuleConverterBase {
                         if (shouldMergeUboTextSelectors && name === ABP_CONTAINS_PSEUDO_CLASS) {
                             name = AdgPseudoClasses.Contains;
                         }
-                        if (isExtendedCssPseudoClass(name, 0, name.length)
-                            && !SUPPORTED_HTML_FILTERING_EXTENDED_CSS_PSEUDO_CLASSES.has(name)) {
+                        if (UBO_ONLY_PSEUDO_CLASSES.has(name) || (
+                            isExtendedCssPseudoClass(name, 0, name.length)
+                            && !SUPPORTED_HTML_FILTERING_EXTENDED_CSS_PSEUDO_CLASSES.has(name)
+                        )) {
                             throw new RuleConversionError(sprintf(
                                 ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_NOT_SUPPORTED,
                                 name,

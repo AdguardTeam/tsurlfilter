@@ -2,6 +2,7 @@
  * @file Parser of converted rules.
  */
 
+import { type ParseOptions } from '../ast-builder/options';
 import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
 import { RuleConversionError } from '../errors/rule-conversion-error';
 import { RuleGenerator } from '../generator';
@@ -62,6 +63,10 @@ export class ConvertedRuleParser {
      * @throws If the text of a converted rule is not a valid rule.
      */
     public static generate(original: AnyRule, converted: AnyRule[]): string[] {
+        if (converted.every(ConvertedRuleParser.isValidScriptletRule)) {
+            return converted.map(RuleGenerator.generate);
+        }
+
         return ConvertedRuleParser.run(original, converted, (text, rule, options) => {
             const { kind } = sharedRuleParser.parseStructural(text, options);
             ConvertedRuleParser.checkCategory(rule, CATEGORY_BY_KIND[kind]);
@@ -84,15 +89,9 @@ export class ConvertedRuleParser {
     private static run<T>(
         original: AnyRule,
         converted: AnyRule[],
-        read: (text: string, rule: AnyRule, options: typeof CONVERTER_PARSE_OPTIONS) => T,
+        read: (text: string, rule: AnyRule, options: ParseOptions) => T,
     ): T[] {
-        const isBodyRaw = ConvertedRuleParser.hasRawBody(original);
-        const options = {
-            ...CONVERTER_PARSE_OPTIONS,
-            parseHtmlFilteringRuleBodies: !isBodyRaw,
-            parseCssSelectorList: !isBodyRaw,
-            parseCssDeclarationList: !isBodyRaw,
-        };
+        const options = ConvertedRuleParser.getParseOptions(original);
 
         try {
             return converted.map((rule) => read(RuleGenerator.generate(rule), rule, options));
@@ -122,24 +121,49 @@ export class ConvertedRuleParser {
     }
 
     /**
-     * Checks whether the CSS or HTML filtering body of a rule is raw.
+     * Gets the options for the text of the converted rules. A part of the body
+     * that is raw in the original rule stays raw.
      *
-     * @param rule Rule.
+     * @param original Original rule.
      *
-     * @returns Whether the rule has a raw body.
+     * @returns Parse options.
      */
-    private static hasRawBody(rule: AnyRule): boolean {
-        if (rule.category !== RuleCategory.Cosmetic) {
-            return false;
+    private static getParseOptions(original: AnyRule): ParseOptions {
+        if (original.category === RuleCategory.Cosmetic) {
+            if (original.type === CosmeticRuleType.HtmlFilteringRule) {
+                return {
+                    ...CONVERTER_PARSE_OPTIONS,
+                    parseHtmlFilteringRuleBodies: original.body.type !== NodeType.Raw,
+                };
+            }
+            if (original.type === CosmeticRuleType.CssInjectionRule) {
+                return {
+                    ...CONVERTER_PARSE_OPTIONS,
+                    parseCssSelectorList: original.body.selectorList.type !== NodeType.Raw,
+                    parseCssDeclarationList: original.body.declarationList?.type !== NodeType.Raw,
+                };
+            }
         }
 
-        switch (rule.type) {
-            case CosmeticRuleType.HtmlFilteringRule:
-                return rule.body.type === NodeType.Raw;
-            case CosmeticRuleType.CssInjectionRule:
-                return rule.body.selectorList.type === NodeType.Raw;
-            default:
-                return false;
-        }
+        return CONVERTER_PARSE_OPTIONS;
+    }
+
+    /**
+     * Checks whether a converted rule is a scriptlet rule with a valid text.
+     *
+     * The converter writes the call of such a rule with quoted arguments, so
+     * only a call without a name can be invalid. Reading the text again would
+     * take most of the time of the conversion of a list.
+     *
+     * @param rule Converted rule.
+     *
+     * @returns Whether the text of the rule needs no other check.
+     */
+    private static isValidScriptletRule(rule: AnyRule): boolean {
+        return rule.category === RuleCategory.Cosmetic
+            && rule.type === CosmeticRuleType.ScriptletInjectionRule
+            && rule.modifiers === undefined
+            && rule.body.children.length > 0
+            && rule.body.children.every(({ children }) => !!children[0]?.value);
     }
 }

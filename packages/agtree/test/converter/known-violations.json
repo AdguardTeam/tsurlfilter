@@ -5,12 +5,6 @@
             "family": "adguard-dialect-and-validator",
             "count": 8,
             "issue": "v6-architecture"
-        },
-        "round-trip-ast": {
-            "invariant": "converted-node-equals-reparsed-output",
-            "family": "ubo-fixture-and-boundaries",
-            "count": 1,
-            "issue": "v6-architecture"
         }
     },
     "list": {

@@ -1843,7 +1843,7 @@
                     "error": "Redirect resource 'hd-main.js' has no AdGuard equivalent"
                 }
             },
-            "changelog": "CHANGELOG.md#Conversion to AdGuard syntax reports an error instead of returning a rule with"
+            "changelog": "CHANGELOG.md#Conversion to AdGuard syntax reports an error instead of returning a rule that"
         },
         {
             "id": "V5-D037",
@@ -2002,7 +2002,7 @@
             "regressionTest": "test/converter/released-differences.test.ts#converts $from to $domain",
             "count": {
                 "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 4,
-                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 4,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 3,
                 "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 4
             },
             "owner": "agtree",
@@ -2014,7 +2014,85 @@
                 "old": "*$script,redirect-rule=noopjs,from=dutchycorp.*,to=~sentry-cdn.com",
                 "new": "*$script,redirect-rule=noopjs,domain=dutchycorp.*,to=~sentry-cdn.com"
             },
-            "changelog": "CHANGELOG.md#`$from` converts to `$domain`, and modifier aliases that only uBlock Origin or"
+            "changelog": "CHANGELOG.md#`$from` converts to `$domain`."
+        },
+        {
+            "id": "V5-D047",
+            "match": {
+                "field": "released.conversion.adg",
+                "family": "cosmetic/elemhide",
+                "signature": "status unchanged->error forms 1->0 error=Pseudo-class '…' has no AdGuard equivalent",
+                "inputPattern": ":others\\(\\)",
+                "aspect": "conversion"
+            },
+            "class": "reference-defect",
+            "explanation": "AdGuard does not have the operator, so the conversion fails. The previous version keeps the uBlock Origin operator.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#extended-css-selectors"
+            ],
+            "justification": "AdGuard does not support `:others()`.",
+            "regressionTest": "test/converter/released-differences.test.ts#rejects an operator without an AdGuard equivalent",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 2,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 2,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 2
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "ufacw.com###wpsafe-generate, #wpsafe-link:others()",
+                "old": {
+                    "status": "unchanged",
+                    "forms": [
+                        "ufacw.com###wpsafe-generate, #wpsafe-link:others()"
+                    ]
+                },
+                "new": {
+                    "status": "error",
+                    "error": "Pseudo-class ':others()' has no AdGuard equivalent"
+                }
+            },
+            "changelog": "CHANGELOG.md#Conversion to AdGuard syntax reports an error instead of returning a rule that"
+        },
+        {
+            "id": "V5-D048",
+            "match": {
+                "field": "released.conversion.adg",
+                "family": "network/network",
+                "signature": "status converted->error forms 1->0 error=The rule has more than one '…' modifier",
+                "inputPattern": "(?:domain|from)=.*,(?:domain|from)=",
+                "aspect": "conversion"
+            },
+            "class": "reference-defect",
+            "explanation": "The converted rule has two `$domain` modifiers, so the conversion fails. The previous version returns the rule.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#domain-modifier"
+            ],
+            "justification": "AdGuard uses only the last domain list, and uBlock Origin rejects the rule.",
+            "regressionTest": "test/converter/released-differences.test.ts#rejects a converted rule with two domain lists",
+            "count": {
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 31
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "*$popup,domain=clik.pw,3p,domain=example.com",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "*$popup,domain=clik.pw,third-party,domain=example.com"
+                    ]
+                },
+                "new": {
+                    "status": "error",
+                    "error": "The rule has more than one 'domain' modifier"
+                }
+            },
+            "changelog": "CHANGELOG.md#Conversion to AdGuard syntax reports an error instead of returning a rule that"
         }
     ]
 }

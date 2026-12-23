@@ -21,7 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A line such as `## .ad` is loaded as an element hiding rule, not as a comment.
 - uBlock Origin and Adblock Plus scriptlet rules without an AdGuard equivalent,
   e.g. `example.com##+js(rpnt, …)`, are not loaded and are listed in the
-  conversion errors of the filter list.
+  conversion errors of the filter list. So are rules with an unknown redirect
+  resource, `:others()` or `:watch-attr()`.
 
 ### Deprecated
 

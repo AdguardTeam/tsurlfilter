@@ -82,6 +82,11 @@ const REDIRECT_RULE_MODIFIER = 'redirect-rule';
 const UBO_NOOP_TEXT_RESOURCE = 'noop.txt';
 
 /**
+ * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#domain-modifier}
+ */
+const DOMAIN_MODIFIER = 'domain';
+
+/**
  * Redirect-related modifiers.
  */
 const REDIRECT_MODIFIERS = new Set([
@@ -89,11 +94,6 @@ const REDIRECT_MODIFIERS = new Set([
     REDIRECT_MODIFIER,
     REDIRECT_RULE_MODIFIER,
 ]);
-
-/**
- * Platforms whose redirect resources are converted to AdGuard resources.
- */
-const REDIRECT_SOURCE_PLATFORMS = [Platform.UboAny, Platform.AbpAny];
 
 /**
  * Conversion map for ADG network rule modifiers.
@@ -108,7 +108,7 @@ const ADG_CONVERSION_MAP = new Map<string, ModifierConversion[]>([
     ['first-party', [{ name: () => 'third-party', exception: (actual) => !actual }]],
     ['frame', [{ name: () => 'subdocument' }]],
     // Only the apps know this alias, but every AdGuard product knows `$domain`
-    ['from', [{ name: () => 'domain' }]],
+    ['from', [{ name: () => DOMAIN_MODIFIER }]],
     ['ghide', [{ name: () => 'generichide' }]],
     ['inline-font', [{ name: () => CSP_MODIFIER, value: () => `font-src ${COMMON_CSP_PARAMS}` }]],
     ['inline-script', [{ name: () => CSP_MODIFIER, value: () => `script-src ${COMMON_CSP_PARAMS}` }]],
@@ -286,16 +286,7 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                     )?.name
                     : undefined;
 
-                if (
-                    redirectResource
-                    && !convertedRedirectResource
-                    && (
-                        modifierNode.name.value === ABP_REWRITE_MODIFIER
-                        || REDIRECT_SOURCE_PLATFORMS.some(
-                            (platform) => redirectsCompatibilityTable.translate(redirectResource, platform),
-                        )
-                    )
-                ) {
+                if (redirectResource && !convertedRedirectResource) {
                     throw new RuleConversionError(
                         `Redirect resource '${redirectResource}' has no AdGuard equivalent`,
                     );
@@ -311,9 +302,7 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                         index,
                         createModifierNode(
                             modifierName,
-                            // If the redirect resource name is unknown, fall back to the original one
-                            // Later, the validator will throw an error if the resource name is invalid
-                            convertedRedirectResource || redirectResource,
+                            convertedRedirectResource,
                             modifierNode.exception,
                         ),
                     );
@@ -387,6 +376,12 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
             modifierListClone.children = NetworkRuleModifierListConverter.dedupeModifiers(
                 modifierListClone.children,
             );
+
+            // AdGuard uses only the last `$domain`, so the rule would lose the
+            // other domains.
+            if (modifierListClone.children.filter(({ name }) => name.value === DOMAIN_MODIFIER).length > 1) {
+                throw new RuleConversionError(`The rule has more than one '${DOMAIN_MODIFIER}' modifier`);
+            }
 
             return createConversionResult(modifierListClone, true);
         }

@@ -32,6 +32,13 @@ const TO_ADG_ROWS: ConversionRow[] = [
     },
     // an escaped slash inside a regex argument does not eat the next
     // argument (F-024)
+    {
+        actual: String.raw`example.com#$#abort-current-inline-script atob /^https?:\\/\\/[^\\\\/]+\\/a\\.php.*$/ '#'`,
+        expected: [
+            // eslint-disable-next-line max-len
+            String.raw`example.com#%#//scriptlet('abp-abort-current-inline-script', 'atob', '/^https?:\\/\\/[^\\\\/]+\\/a\\.php.*$/', '#')`,
+        ],
+    },
     // single scriptlet
     {
         actual: '#$#abort-current-inline-script',

@@ -85,6 +85,15 @@ export const EXT_CSS_PSEUDO_CLASSES_STRICT: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Procedural operators of uBlock Origin that no AdGuard product knows.
+ */
+export const UBO_ONLY_PSEUDO_CLASSES: ReadonlySet<string> = new Set([
+    'others',
+    'watch-attr',
+    'watch-attrs',
+]);
+
+/**
  * Known extended CSS property that is used to remove elements.
  *
  * @see {@link https://github.com/AdguardTeam/ExtendedCss#remove-pseudos}

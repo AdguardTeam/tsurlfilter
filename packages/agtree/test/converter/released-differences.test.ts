@@ -133,6 +133,18 @@ describe('conversion differences from previous AGTree versions', () => {
         );
     });
 
+    it('rejects an operator without an AdGuard equivalent', () => {
+        expect(() => convert('example.com##.ad:others()').adg()).toThrow(
+            "Pseudo-class ':others()' has no AdGuard equivalent",
+        );
+    });
+
+    it('rejects a converted rule with two domain lists', () => {
+        expect(() => convert('||example.com^$xhr,domain=example.com,domain=example.org').adg()).toThrow(
+            "The rule has more than one 'domain' modifier",
+        );
+    });
+
     it.each([
         'example.com#$#unknown-snippet a',
         'example.com##+js(trusted-replace-xhr-response, a, b)',

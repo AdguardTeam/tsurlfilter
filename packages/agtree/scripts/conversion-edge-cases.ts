@@ -283,6 +283,13 @@ export const CONVERSION_CASES: readonly EdgeCase[] = [
         networkFacts(),
         { output: ['||example.com^$domain=example.org|~a.example.org'], isConverted: true, pin: true },
     ),
+    convert(
+        'doc-conversion-039',
+        'example.com##::selection:style(color: red)',
+        ['UACT-01'],
+        cosmeticFacts('CssInjectionRule', 'UblockOrigin'),
+        { output: ['example.com#$#::selection { color: red }'], isConverted: true, pin: true },
+    ),
     // The compatibility data does not know these aliases yet
     ...([
         ['doc-conversion-031', 'beacon', 'ping'],

@@ -4988,6 +4988,45 @@ const cases: Case[] = [
         },
     },
     {
+        id: 'doc-conversion-039',
+        input: 'example.com##::selection:style(color: red)',
+        spec: ['UACT-01'],
+        facts: {
+            kind: 'Cosmetic',
+            type: 'CssInjectionRule',
+            syntax: 'UblockOrigin',
+            domains: ['example.com'],
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['example.com#$#::selection { color: red }'],
+            isConverted: true,
+        },
+        dialects: {
+            adguard: {
+                error: {
+                    code: 'DialectNotAccepted',
+                    at: ':style',
+                },
+                known: KnownIssue.V6Architecture,
+            },
+            abp: {
+                error: {
+                    code: 'DialectNotAccepted',
+                    at: ':style',
+                },
+                known: KnownIssue.V6Architecture,
+            },
+            'adguard+abp': {
+                error: {
+                    code: 'DialectNotAccepted',
+                    at: ':style',
+                },
+                known: KnownIssue.V6Architecture,
+            },
+        },
+    },
+    {
         id: 'doc-conversion-031',
         input: '||example.com^$beacon',
         spec: ['ALIAS-01'],

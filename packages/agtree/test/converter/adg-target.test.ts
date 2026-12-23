@@ -56,6 +56,12 @@ const CONVERTED: [input: string, output: string][] = [
     ['example.com##^script:has-text( x )', 'example.com$$script:contains(/ x /i)'],
     ['[$path=/x]a.com$$script[tag-content="x"]', '[$path=/x]a.com$$script:contains(x)'],
 
+    // The selector is raw, the declarations are not
+    ['example.com##::selection:style(color: red)', 'example.com#$#::selection { color: red }'],
+
+    // Two equal domain lists
+    ['||example.com^$domain=a.com,from=a.com', '||example.com^$domain=a.com'],
+
     // Extended CSS attributes
     ['example.com##div[-ext-abp-has=".ad"]', 'example.com#?#div:has(.ad)'],
     ['example.com##div[-ext-abp-contains="ad"]', 'example.com#?#div:contains(ad)'],
@@ -72,21 +78,35 @@ const FAILED: string[] = [
     'example.com##.ad:matches-media((min-width: 800px)):has-text(a)',
     'example.com##.ad:matches-media((min-width: 800px)):has-text(a):style(color: red)',
     'example.com##.ad:matches-media((min-width: 800px)):remove()',
+    'example.com##.ad:watch-attr(class)',
+    'example.com##.ad:others()',
+    'example.com##.ad:has(.a:others())',
+    'example.com##^script:others()',
+    'example.com##.ad:style()',
+    'example.com##.ad:style(;)',
+    'example.com##:style(color: red)',
+    'example.com##:matches-path(/a)',
 
     // Scriptlets
     'example.com##+js(unknownname)',
+    'example.com##+js()',
     'example.com#$#unknown-snippet a',
     'example.com#$#log a; unknown-snippet b',
 
     // Resources
     '||example.com^$script,redirect=outbrain-widget.js',
     '||example.com^$rewrite=abp-resource:unknown',
+    '||example.com^$redirect=unknown',
+    '||example.com^$redirect-rule=unknown:10',
+    '@@||example.com^$redirect=unknown',
 
     // Network modifiers
     '||example.com^$~inline-script',
     '||example.com^$~inline-font',
     '||example.com^$~empty',
     '||example.com^$csp,inline-script',
+    '||example.com^$domain=a.com,from=b.com',
+    '||example.com^$domain=a.com,domain=b.com,css',
 
     // HTML filtering and header removal
     'example.org$$script[min-length="9000"][max-length="1000"]',

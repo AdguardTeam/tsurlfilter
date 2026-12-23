@@ -191,14 +191,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
     },
 
     // Should convert redirect resources
-    // Leave unknown redirect names unchanged
-    {
-        actual: '||example.com/resource$redirect=this-redirect-name-does-not-exist',
-        expected: [
-            '||example.com/resource$redirect=this-redirect-name-does-not-exist',
-        ],
-        shouldConvert: false,
-    },
 
     // Should return the original redirect name if its already an ADG redirect name
     // (i.e. leave ADG redirect names unchanged)
@@ -585,6 +577,14 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
     {
         actual: '||example.com/resource$~rewrite=abp-resource:blank-js',
         error: "Modifier 'rewrite' cannot be negated",
+    },
+    {
+        actual: '||example.com/resource$redirect=this-redirect-name-does-not-exist',
+        error: "Redirect resource 'this-redirect-name-does-not-exist' has no AdGuard equivalent",
+    },
+    {
+        actual: '||example.com^$domain=a.com,from=b.com',
+        error: "The rule has more than one 'domain' modifier",
     },
 ];
 
