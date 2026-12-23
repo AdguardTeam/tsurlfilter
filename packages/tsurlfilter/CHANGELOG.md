@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `||EXAMPLE.COM^$removeparam=x`, now match.
 - Domain-anchored patterns with a non-default port, such as
   `||example.com:8080^`, now match requests to that host and port.
+- Domain-anchored patterns with a bracketed IPv6 host, such as `||[::1]^`,
+  now match requests to that host.
 - Rules with an upper-case `$domain` value, such as
   `path$domain=EXAMPLE.COM`, now match.
 - Removed stale UMD, IIFE, and CommonJS entry points from `package.json`.
