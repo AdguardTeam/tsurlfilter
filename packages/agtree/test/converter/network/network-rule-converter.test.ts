@@ -631,7 +631,6 @@ const TO_UBO_ROWS: ConversionRow[] = [
     {
         // eslint-disable-next-line max-len
         actual: '||example.com/images/*.png$image,important,redirect=1x1-transparent.gif,domain=example.com|example.org',
-        // eslint-disable-next-line max-len
         expected: ['||example.com/images/*.png$image,important,redirect=1x1.gif,domain=example.com|example.org'],
     },
     {
@@ -640,9 +639,7 @@ const TO_UBO_ROWS: ConversionRow[] = [
     },
     {
         // add source type modifiers while conversion if there is no one of them
-        // eslint-disable-next-line max-len
         actual: '||example.com/images/*.png$redirect=1x1-transparent.gif,domain=example.com|example.org,important',
-        // eslint-disable-next-line max-len
         expected: ['||example.com/images/*.png$redirect=1x1.gif,domain=example.com|example.org,important,image'],
     },
     {
@@ -651,11 +648,9 @@ const TO_UBO_ROWS: ConversionRow[] = [
     },
     {
         actual: '||ad.example.com^$redirect=nooptext,important',
-        // eslint-disable-next-line max-len
         expected: ['||ad.example.com^$redirect=noop.txt,important,image,media,subdocument,stylesheet,script,xhr,other'],
     },
     {
-        // eslint-disable-next-line max-len
         actual: '||imasdk.googleapis.com/js/sdkloader/ima3.js$script,important,redirect=google-ima3,domain=example.org',
         // eslint-disable-next-line max-len
         expected: ['||imasdk.googleapis.com/js/sdkloader/ima3.js$script,important,redirect=google-ima.js,domain=example.org'],
@@ -691,7 +686,6 @@ const TO_UBO_ROWS: ConversionRow[] = [
     {
         // eslint-disable-next-line max-len
         actual: '||example.com/images/*.png$image,important,redirect-rule=1x1-transparent.gif,domain=example.com|example.org',
-        // eslint-disable-next-line max-len
         expected: ['||example.com/images/*.png$image,important,redirect-rule=1x1.gif,domain=example.com|example.org'],
     },
     {
@@ -700,9 +694,7 @@ const TO_UBO_ROWS: ConversionRow[] = [
     },
     {
         // add source type modifiers while conversion if there is no one of them
-        // eslint-disable-next-line max-len
         actual: '||example.com/images/*.png$redirect-rule=1x1-transparent.gif,domain=example.com|example.org,important',
-        // eslint-disable-next-line max-len
         expected: ['||example.com/images/*.png$redirect-rule=1x1.gif,domain=example.com|example.org,important,image'],
     },
     {

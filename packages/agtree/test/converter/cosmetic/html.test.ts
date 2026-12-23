@@ -103,7 +103,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
     {
         actual: '$$script[tag-content="omi-service"][min-length="20000"][max-length="150000"]',
         expected: [
-            // eslint-disable-next-line max-len
             '$$script:contains(omi-service):contains(/^(?=.{20000})(?!(?:.{65535}){2}.{18931}).*/s)',
         ],
     },
@@ -113,7 +112,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
     {
         actual: '$$script[wildcard="*track*"][min-length="20000"][max-length="150000"]',
         expected: [
-            // eslint-disable-next-line max-len
             '$$script:contains(/^(?=.{20000})(?!(?:.{65535}){2}.{18931})(?=.*track.*$).*/s)',
         ],
     },
@@ -125,7 +123,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
     {
         actual: 'example.com$$script[tag-content="$(\'#alert\').on(\'click\'"][max-length="250"]',
         expected: [
-            // eslint-disable-next-line max-len
             'example.com$$script:contains(/^(?=.{0,250}$)(?=.*\\$\\(\'#alert\'\\)\\.on\\(\'click\').*/s)',
         ],
     },
@@ -506,10 +503,8 @@ const TO_ADG_ROWS: ConversionRow[] = [
     // converted, the quoted literal is chain-unsafe, so it is merged
     // with `[max-length]` into a single regex `:contains()`
     {
-        // eslint-disable-next-line max-len
         actual: 'example.net$$li[class="hasimage"][tag-content="""NativeAdHeadlineItemViewModel"""][max-length="2000"]',
         expected: [
-            // eslint-disable-next-line max-len
             'example.net$$li[class="hasimage"]:contains(/^(?=.{0,2000}$)(?=.*"NativeAdHeadlineItemViewModel").*/s)',
         ],
     },
@@ -525,9 +520,7 @@ const TO_ADG_ROWS: ConversionRow[] = [
     // `:contains()` with unbalanced braces in the argument — parsed
     // leniently (CoreLibs parity) and kept as-is, no quoting is inserted
     {
-        // eslint-disable-next-line max-len
         actual: '~example.org$$script:contains(||!navigator.platform){setTimeout(function () {w.location.href=url)',
-        // eslint-disable-next-line max-len
         expected: ['~example.org$$script:contains(||!navigator.platform){setTimeout(function () {w.location.href=url)'],
         shouldConvert: false,
     },
@@ -820,7 +813,6 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
     // invalid special attribute selector - length value negative
     {
         actual: '$$[min-length="-1"]',
-        // eslint-disable-next-line max-len
         error: "Value of special attribute selector 'min-length' must be a positive integer, got '-1'",
     },
 
@@ -897,24 +889,20 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
     // invalid special pseudo-class selector - length value not number
     {
         actual: '##^:min-text-length(abc)',
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'min-text-length' must be an integer, got 'abc'",
     },
 
     // uBlock accepts decimal digits only
     {
         actual: '##^:min-text-length(-1)',
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'min-text-length' must be an integer, got '-1'",
     },
     {
         actual: '##^:min-text-length(1e2)',
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'min-text-length' must be an integer, got '1e2'",
     },
     {
         actual: '##^div:has-text("foo"bar)',
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'has-text' is not valid in uBlock Origin: '\"foo\"bar'",
     },
 
@@ -1435,7 +1423,6 @@ const TO_UBO_ROWS: ConversionRow[] = [
         ],
     },
     {
-        // eslint-disable-next-line max-len
         actual: 'example.com,~example.net$@$script[tag-content="d.createElement(\'script\')"][max-length="262144"]',
         expected: [
             'example.com,~example.net#@#^script:has-text(/d\\.createElement\\(\\x27script\\x27\\)/)',
@@ -1470,7 +1457,6 @@ const TO_UBO_ROWS: ConversionRow[] = [
         ],
     },
     {
-        // eslint-disable-next-line max-len
         actual: String.raw`~example.com,google.com$$div[id="ad_text"][max-length="500000"][min-length="50"]`,
         expected: [
             String.raw`~example.com,google.com##^div[id="ad_text"]:min-text-length(50)`,
@@ -1506,7 +1492,6 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
     // invalid special attribute selector - length value negative
     {
         actual: '$$[min-length="-1"]',
-        // eslint-disable-next-line max-len
         error: "Value of special attribute selector 'min-length' must be a positive integer, got '-1'",
     },
 
@@ -1522,17 +1507,14 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
     // with a double quote, and the closing quote is not last.
     {
         actual: '$$div:contains("foo" bar)',
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'contains' is not valid in uBlock Origin: '\"foo\" bar'",
     },
     {
         actual: '$$div:contains("foo" )',
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'contains' is not valid in uBlock Origin: '\"foo\" '",
     },
     {
         actual: '$$div:contains("foo"bar)',
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'contains' is not valid in uBlock Origin: '\"foo\"bar'",
     },
 
@@ -1541,18 +1523,15 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
     // converted rule would search for different text
     {
         actual: '$$div:contains("example")',
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'contains' is not valid in uBlock Origin: '\"example\"'",
     },
     {
         actual: "$$div:contains('example')",
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'contains' is not valid in uBlock Origin: ''example''",
     },
     {
         // AG-61824 acceptance criterion 5
         actual: '$$div:contains(\'"foo" bar\')',
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'contains' is not valid in uBlock Origin: ''\"foo\" bar''",
     },
 
@@ -1560,7 +1539,6 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
     // parse an unterminated quoted argument
     {
         actual: '$$div:contains("foo)',
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'contains' is not valid in uBlock Origin: '\"foo'",
     },
 
@@ -1568,7 +1546,6 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
     // plain argument starts an unterminated CSS string
     {
         actual: "$$div:contains(it's)",
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'contains' is not valid in uBlock Origin: 'it's'",
     },
 
@@ -1584,7 +1561,6 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
     // comment fails the CSS-tree parse
     {
         actual: '$$div:contains(a/*)',
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'contains' is not valid in uBlock Origin: 'a/*'",
     },
 
@@ -1593,7 +1569,6 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
     // is read
     {
         actual: '$$div:contains(a)b)',
-        // eslint-disable-next-line max-len
         error: "Argument of special pseudo-class selector 'contains' is not valid in uBlock Origin: 'a)b'",
     },
 
@@ -1662,27 +1637,31 @@ const BODY_MODES = [
 ] as const;
 
 describe('HtmlRuleConverter', () => {
-    describe('through RuleConverter', () => {
+    describe('convertToAdg', () => {
         describe.each(BODY_MODES)('%s body', (_mode, options) => {
-            test.each(TO_ADG_ROWS)("convertToAdg should convert '$actual' to '$expected'", (row) => {
+            test.each(TO_ADG_ROWS)("should convert '$actual' to '$expected'", (row) => {
                 expect(row).toBeConvertedProperly(RuleConverter, 'convertToAdg', options);
             });
 
-            test.each(TO_ADG_ERRORS)("convertToAdg should throw '$error' on '$actual'", (row) => {
+            test.each(TO_ADG_ERRORS)("should throw '$error' on '$actual'", (row) => {
                 expectConversionError(row, RuleConverter.convertToAdg, options);
-            });
-
-            test.each(TO_UBO_ROWS)("convertToUbo should convert '$actual' to '$expected'", (row) => {
-                expect(row).toBeConvertedProperly(RuleConverter, 'convertToUbo', options);
-            });
-
-            test.each(TO_UBO_ERRORS)("convertToUbo should throw '$error' on '$actual'", (row) => {
-                expectConversionError(row, RuleConverter.convertToUbo, options);
             });
         });
 
-        test.each(TO_ADG_RAW_BODY_ROWS)("convertToAdg should keep '$actual' as-is", (row) => {
+        test.each(TO_ADG_RAW_BODY_ROWS)("should keep '$actual' as-is", (row) => {
             expect(row).toBeConvertedProperly(RuleConverter, 'convertToAdg');
+        });
+    });
+
+    describe('convertToUbo', () => {
+        describe.each(BODY_MODES)('%s body', (_mode, options) => {
+            test.each(TO_UBO_ROWS)("should convert '$actual' to '$expected'", (row) => {
+                expect(row).toBeConvertedProperly(RuleConverter, 'convertToUbo', options);
+            });
+
+            test.each(TO_UBO_ERRORS)("should throw '$error' on '$actual'", (row) => {
+                expectConversionError(row, RuleConverter.convertToUbo, options);
+            });
         });
     });
 
