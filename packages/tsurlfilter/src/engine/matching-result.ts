@@ -594,7 +594,6 @@ export class MatchingResult {
             MatchingResult.excludeOutrankedByDocumentAllowlist(
                 this.urlTransformRules,
                 this.urlblockAllowlistRule,
-                this.documentRule,
             ),
             (rule) => ((x): boolean => x.getAdvancedModifierValue() === rule.getAdvancedModifierValue()),
         );
@@ -903,32 +902,20 @@ export class MatchingResult {
      * with `$important` that outranks the allowlist still applies.
      *
      * @param rules Rules to filter.
-     * @param allowlistCandidate Allowlist candidate of the matching result. Pass
-     * the highest-priority document-wide allowlist here, not necessarily the
-     * basic rule: a higher-priority allowlist without `$urlblock` can occupy
-     * the basic rule slot and hide the document-wide allowlist.
-     * @param documentRule Document rule of the matching result. It may also be
-     * a document-wide allowlist, for example when it is passed as a frame
-     * rule.
+     * @param allowlistCandidate Highest-priority document-wide allowlist rule
+     * of the matching result, not necessarily the basic rule.
      *
-     * @returns Rules that are not outranked by a document-wide allowlist rule.
+     * @returns Rules that are not outranked by the document-wide allowlist rule.
      */
     private static excludeOutrankedByDocumentAllowlist(
         rules: NetworkRule[],
         allowlistCandidate: NetworkRule | null,
-        documentRule: NetworkRule | null,
     ): NetworkRule[] {
-        const allowlistRules = [allowlistCandidate, documentRule].filter(
-            MatchingResult.isUrlblockAllowlistRule,
-        );
-
-        if (allowlistRules.length === 0) {
+        if (!MatchingResult.isUrlblockAllowlistRule(allowlistCandidate)) {
             return rules;
         }
 
-        return rules.filter((rule) => !allowlistRules.some(
-            (allowlistRule) => allowlistRule.isHigherPriority(rule),
-        ));
+        return rules.filter((rule) => !allowlistCandidate.isHigherPriority(rule));
     }
 
     /**
@@ -945,7 +932,6 @@ export class MatchingResult {
             MatchingResult.excludeOutrankedByDocumentAllowlist(
                 this.removeParamRules,
                 this.urlblockAllowlistRule,
-                this.documentRule,
             ),
             // eslint-disable-next-line arrow-body-style
             (rule) => ((x): boolean => {
@@ -968,7 +954,6 @@ export class MatchingResult {
             MatchingResult.excludeOutrankedByDocumentAllowlist(
                 this.removeHeaderRules,
                 this.urlblockAllowlistRule,
-                this.documentRule,
             ),
             (rule) => ((x): boolean => x.getAdvancedModifierValue() === rule.getAdvancedModifierValue()),
         );
