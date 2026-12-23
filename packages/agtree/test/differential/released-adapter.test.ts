@@ -2,6 +2,7 @@ import * as AGTreeV4 from 'agtree-v4';
 import * as AGTreeV5 from 'agtree-v5';
 import { describe, expect, it } from 'vitest';
 
+import { ValidatorProduct } from '../../scripts/differential/adapter';
 import {
     AgTreeReleasedAdapter,
     ReleasedConversionStatus,
@@ -113,6 +114,18 @@ describe('released AGTree adapter', () => {
         expect(records[2][CanonicalField.ScrArgs]).toEqual(['foo', 'a,b']);
         expect(records[2][CanonicalField.ScrArgsRaw]).toEqual(['foo', '`a,b`']);
         expect(records[2][CanonicalField.ScrQuotes]).toEqual(['', '`']);
+    });
+
+    it.each(adapters)('applies the released modifier validator of the selected product for %#', (adapter) => {
+        const lines = ['||example.com^$app=com.example', '||example.com^$popunder', 'example.com##.advert'];
+        const records = adapter.toCanonical(lines);
+        const verdicts = (product: ValidatorProduct) => (
+            adapter.validate(lines, records, product).map((record) => record.accepted)
+        );
+
+        expect(records.map((record) => record.accepted)).toEqual([true, true, true]);
+        expect(verdicts(ValidatorProduct.AdguardForWindows)).toEqual([true, false, true]);
+        expect(verdicts(ValidatorProduct.UboForFirefox)).toEqual([false, true, true]);
     });
 
     it.each([

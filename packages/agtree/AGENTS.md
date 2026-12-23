@@ -92,6 +92,7 @@ packages/agtree/
   structure checks, and markdownlint
 - `pnpm lint:code` — run ESLint only
 - `pnpm lint:types` — run TypeScript type checking only
+- `pnpm lint:types:mjs` — type-check the plain `.mjs` modules through their JSDoc
 - `pnpm lint:structure` — check imports between source directories and find
   unused source files
 - `pnpm lint:md` — run markdownlint only

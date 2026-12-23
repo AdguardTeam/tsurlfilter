@@ -16,6 +16,16 @@ export enum AdapterAspect {
 }
 
 /**
+ * Product whose modifier data decides a validator verdict.
+ *
+ * Values are the platform names shared by the workspace `Platform` class and the released `SpecificPlatform` enum.
+ */
+export enum ValidatorProduct {
+    AdguardForWindows = 'AdgOsWindows',
+    UboForFirefox = 'UboExtFirefox',
+}
+
+/**
  * Static description of adapter output.
  */
 export interface AdapterCapabilities {

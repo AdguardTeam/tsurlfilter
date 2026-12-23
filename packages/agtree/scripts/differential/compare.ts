@@ -28,6 +28,28 @@ export type ComparisonResult = Record<CanonicalField, ComparisonState>;
  */
 export class CanonicalComparator {
     /**
+     * Validates that a comparison contains one known state for every canonical field.
+     *
+     * @param comparison Comparison result to validate.
+     *
+     * @throws Error when the comparison is truncated or contains an unknown state.
+     */
+    public static validateComparison(comparison: ComparisonResult): void {
+        if (!comparison || typeof comparison !== 'object' || Array.isArray(comparison)) {
+            throw new Error('Invalid comparison: expected every canonical field');
+        }
+        const states = new Set<string>(Object.values(ComparisonState));
+        for (const field of CANONICAL_FIELDS) {
+            if (!Object.hasOwn(comparison, field)) {
+                throw new Error(`Invalid comparison: missing canonical field ${field}`);
+            }
+            if (!states.has(comparison[field])) {
+                throw new Error(`Unknown comparison state for canonical field ${field}: ${comparison[field]}`);
+            }
+        }
+    }
+
+    /**
      * Compares two canonical records without normalizing their values.
      *
      * @param left Reference record.
