@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as z from 'zod';
 
+import { ExampleRole } from '../../scripts/doc-example-types';
 import { allCases } from '../cases';
 import fixtureJson from '../fixtures/doc-examples.json';
+import { DocExamplesReader } from '../helpers/doc-examples';
 import { parseAst } from '../helpers/parse';
 import { KnownIssue } from '../known-issues';
 
@@ -103,13 +105,7 @@ const matrix = z.object({
     }).strict()),
 }).strict().parse(matrixJson);
 
-const fixture = z.object({
-    examples: z.array(z.object({
-        id: z.string(),
-        role: z.string(),
-        known: z.record(z.string(), z.nativeEnum(KnownIssue)).optional(),
-    }).passthrough()),
-}).parse(fixtureJson);
+const fixture = DocExamplesReader.read(fixtureJson);
 
 const caseById = new Map(allCases.map((testCase) => [testCase.id, testCase]));
 const fixtureById = new Map(fixture.examples.map((example) => [example.id, example]));
@@ -225,7 +221,7 @@ describe('syntax traceability matrix', () => {
             if (row.disposition === 'supported-and-tested' && row.examples.mustReject.length > 0) {
                 expect(
                     row.tests.some((id) => caseById.get(id)?.error)
-                    || row.examples.fixtureIds.some((id) => fixtureById.get(id)?.role === 'invalid-syntax'),
+                    || row.examples.fixtureIds.some((id) => fixtureById.get(id)?.role === ExampleRole.InvalidSyntax),
                     row.id,
                 ).toBe(true);
             }
