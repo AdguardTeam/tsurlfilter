@@ -454,7 +454,7 @@
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads 44 file(s) of forbidden layer \"structural\", e.g. src/parser/classifier.ts",
+            "detail": "runtime closure loads 45 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
             "issue": "AG-63804"
         },
         {
@@ -466,7 +466,7 @@
         {
             "rule": "L7",
             "file": "src/generator/index.ts",
-            "detail": "runtime closure loads 8 file(s) of forbidden layer \"structural\", e.g. src/parser/classifier.ts",
+            "detail": "runtime closure loads 9 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
             "issue": "AG-63804"
         },
         {
@@ -478,7 +478,7 @@
         {
             "rule": "L7",
             "file": "src/utils/index.ts",
-            "detail": "runtime closure loads 8 file(s) of forbidden layer \"structural\", e.g. src/parser/classifier.ts",
+            "detail": "runtime closure loads 9 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
             "issue": "AG-63804"
         }
     ]

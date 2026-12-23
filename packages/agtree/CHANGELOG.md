@@ -220,6 +220,13 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- An agent comment accepts one semver-like version as the last word of an agent,
+  e.g. `[uBlock Origin 1.0.15.0]`. Other text stays in the agent name, so
+  `[Adblock Plus 1.2 beta]` is generated without changes.
+- A rule that starts with `[` and has text after the first `]`, e.g.
+  `[ad]/banner[0-9]`, is not an agent comment.
+- An AdGuard modifier list without a cosmetic rule, e.g. `[$path=/page]` or
+  `[$path=/page]/banner`, is a syntax error.
 - A CSS injection rule whose Extended CSS argument contains a quote or a
   bracket, e.g. `##div:has-text(it's) { content: 'x' }`, is parsed as a CSS
   injection rule.

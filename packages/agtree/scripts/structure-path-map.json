@@ -27,9 +27,9 @@
         },
         {
             "current": "src/ast-builder/comment/index.ts",
-            "target": "src/ast-builder/comment/index.ts",
-            "action": "keep",
-            "issue": "AG-63806"
+            "target": null,
+            "action": "remove",
+            "issue": "AG-63804"
         },
         {
             "current": "src/ast-builder/comment/metadata.ts",
@@ -87,9 +87,9 @@
         },
         {
             "current": "src/ast-builder/cosmetic/declaration-list/index.ts",
-            "target": "src/ast-builder/cosmetic/declaration-list/index.ts",
-            "action": "keep",
-            "issue": "AG-63806"
+            "target": null,
+            "action": "remove",
+            "issue": "AG-63804"
         },
         {
             "current": "src/ast-builder/cosmetic/element-hiding.ts",
@@ -153,9 +153,9 @@
         },
         {
             "current": "src/ast-builder/cosmetic/selector-list/index.ts",
-            "target": "src/ast-builder/cosmetic/selector-list/index.ts",
-            "action": "keep",
-            "issue": "AG-63806"
+            "target": null,
+            "action": "remove",
+            "issue": "AG-63804"
         },
         {
             "current": "src/ast-builder/cosmetic/selector-list/pseudo-class-selector.ts",
@@ -1079,6 +1079,12 @@
             "current": "src/nodes/index.ts",
             "target": "src/ast/nodes/index.ts",
             "action": "split",
+            "issue": "AG-63806"
+        },
+        {
+            "current": "src/parser/agent-comment-classifier.ts",
+            "target": "src/structural/comment/agent.ts",
+            "action": "merge",
             "issue": "AG-63806"
         },
         {

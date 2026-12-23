@@ -7,7 +7,12 @@ const collectGarbage = runInNewContext('gc') as () => void;
 
 const WARM_UP_SAMPLES = 10;
 const REQUIRED_IDENTICAL_SAMPLES = 10;
-const MAX_MEASURED_SAMPLES = 20;
+
+/**
+ * Upper limit of measured samples. A quiet machine needs ten. A busy one can disturb many of them, so the limit leaves
+ * room for more samples; the gate still needs ten identical ones.
+ */
+const MAX_MEASURED_SAMPLES = 60;
 
 /**
  * One heap-delta sample and its GC status.

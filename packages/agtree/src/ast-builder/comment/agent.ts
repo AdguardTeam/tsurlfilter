@@ -58,34 +58,29 @@ export class AgentCommentAstBuilder {
         }
 
         const nameStart = offset;
-        let nameEnd = offset;
+        let nameEnd = end;
         let versionStart = -1;
-        let versionEnd = -1;
 
-        while (offset < end) {
-            let wordEnd = offset;
+        // Only the last word can be the version. Any other text belongs to the
+        // name, so nothing is lost when the comment is generated.
+        let wordStart = end;
+        while (
+            wordStart > nameStart
+            && source.charCodeAt(wordStart - 1) !== CHAR_SPACE
+            && source.charCodeAt(wordStart - 1) !== CHAR_TAB
+        ) {
+            wordStart -= 1;
+        }
+
+        if (AGENT_VERSION_PATTERN.test(source.slice(wordStart, end))) {
+            versionStart = wordStart;
+            nameEnd = wordStart;
             while (
-                wordEnd < end
-                && source.charCodeAt(wordEnd) !== CHAR_SPACE
-                && source.charCodeAt(wordEnd) !== CHAR_TAB
+                nameEnd > nameStart
+                && (source.charCodeAt(nameEnd - 1) === CHAR_SPACE
+                    || source.charCodeAt(nameEnd - 1) === CHAR_TAB)
             ) {
-                wordEnd += 1;
-            }
-
-            if (AGENT_VERSION_PATTERN.test(source.slice(offset, wordEnd))) {
-                versionStart = offset;
-                versionEnd = wordEnd;
-            } else {
-                nameEnd = wordEnd;
-            }
-
-            offset = wordEnd;
-            while (
-                offset < end
-                && (source.charCodeAt(offset) === CHAR_SPACE
-                    || source.charCodeAt(offset) === CHAR_TAB)
-            ) {
-                offset += 1;
+                nameEnd -= 1;
             }
         }
 
@@ -100,7 +95,7 @@ export class AgentCommentAstBuilder {
         const result: Agent = { type: NodeType.Agent, adblock: name, syntax };
 
         if (versionStart !== -1) {
-            result.version = ValueAstBuilder.parse(source, versionStart, versionEnd, isLoc);
+            result.version = ValueAstBuilder.parse(source, versionStart, end, isLoc);
         }
 
         if (isLoc) {

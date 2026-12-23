@@ -464,7 +464,7 @@
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies-locations/NetworkRule",
-    "count": 18381,
+    "count": 18386,
     "issue": "AG-63802"
   },
   {
@@ -506,7 +506,7 @@
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies/NetworkRule",
-    "count": 18381,
+    "count": 18386,
     "issue": "AG-63802"
   },
   {
@@ -548,7 +548,7 @@
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:default/NetworkRule",
-    "count": 18381,
+    "count": 18386,
     "issue": "AG-63802"
   },
   {
@@ -590,7 +590,7 @@
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:locations/NetworkRule",
-    "count": 18381,
+    "count": 18386,
     "issue": "AG-63802"
   },
   {
@@ -776,7 +776,7 @@
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies-locations/NetworkRule",
-    "count": 1053,
+    "count": 1069,
     "issue": "AG-63802"
   },
   {
@@ -836,7 +836,7 @@
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies/NetworkRule",
-    "count": 1092,
+    "count": 1110,
     "issue": "AG-63802"
   },
   {
@@ -890,7 +890,7 @@
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:default/NetworkRule",
-    "count": 1065,
+    "count": 1082,
     "issue": "AG-63802"
   },
   {
@@ -944,7 +944,7 @@
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:locations/NetworkRule",
-    "count": 1080,
+    "count": 1097,
     "issue": "AG-63802"
   },
   {
@@ -1430,7 +1430,7 @@
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies-locations/NetworkRule",
-    "count": 21657,
+    "count": 21661,
     "issue": "AG-63802"
   },
   {
@@ -1472,7 +1472,7 @@
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies/NetworkRule",
-    "count": 21657,
+    "count": 21661,
     "issue": "AG-63802"
   },
   {
@@ -1514,7 +1514,7 @@
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:default/NetworkRule",
-    "count": 21657,
+    "count": 21661,
     "issue": "AG-63802"
   },
   {
@@ -1556,7 +1556,7 @@
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:locations/NetworkRule",
-    "count": 21657,
+    "count": 21661,
     "issue": "AG-63802"
   },
   {
@@ -1766,19 +1766,19 @@
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/Modifier",
-    "count": 87,
+    "count": 88,
     "issue": "AG-63802"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/ModifierList",
-    "count": 87,
+    "count": 88,
     "issue": "AG-63802"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/NetworkRule",
-    "count": 1133,
+    "count": 1150,
     "issue": "AG-63802"
   },
   {
@@ -1820,19 +1820,19 @@
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/Modifier",
-    "count": 79,
+    "count": 80,
     "issue": "AG-63802"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/ModifierList",
-    "count": 79,
+    "count": 80,
     "issue": "AG-63802"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/NetworkRule",
-    "count": 1167,
+    "count": 1186,
     "issue": "AG-63802"
   },
   {
@@ -1874,19 +1874,19 @@
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/Modifier",
-    "count": 83,
+    "count": 85,
     "issue": "AG-63802"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/ModifierList",
-    "count": 83,
+    "count": 85,
     "issue": "AG-63802"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/NetworkRule",
-    "count": 1145,
+    "count": 1164,
     "issue": "AG-63802"
   },
   {
@@ -1928,19 +1928,19 @@
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/Modifier",
-    "count": 86,
+    "count": 85,
     "issue": "AG-63802"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/ModifierList",
-    "count": 86,
+    "count": 85,
     "issue": "AG-63802"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/NetworkRule",
-    "count": 1160,
+    "count": 1176,
     "issue": "AG-63802"
   },
   {
@@ -3104,7 +3104,7 @@
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/AgentCommentRule",
-    "count": 258,
+    "count": 248,
     "issue": "AG-63802"
   },
   {
@@ -3152,7 +3152,7 @@
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/NetworkRule",
-    "count": 1130,
+    "count": 1140,
     "issue": "AG-63802"
   },
   {
@@ -3176,7 +3176,7 @@
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/AgentCommentRule",
-    "count": 261,
+    "count": 242,
     "issue": "AG-63802"
   },
   {
@@ -3224,7 +3224,7 @@
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/NetworkRule",
-    "count": 1163,
+    "count": 1183,
     "issue": "AG-63802"
   },
   {
@@ -3248,7 +3248,7 @@
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/AgentCommentRule",
-    "count": 240,
+    "count": 225,
     "issue": "AG-63802"
   },
   {
@@ -3296,7 +3296,7 @@
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/NetworkRule",
-    "count": 1162,
+    "count": 1177,
     "issue": "AG-63802"
   },
   {
@@ -3320,7 +3320,7 @@
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/AgentCommentRule",
-    "count": 271,
+    "count": 258,
     "issue": "AG-63802"
   },
   {
@@ -3368,7 +3368,7 @@
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/NetworkRule",
-    "count": 1178,
+    "count": 1191,
     "issue": "AG-63802"
   },
   {
@@ -3601,12 +3601,6 @@
   },
   {
     "invariant": "RT-FIX",
-    "family": "fuzz:random:locations/AgentCommentRule",
-    "count": 1,
-    "issue": "AG-63802"
-  },
-  {
-    "invariant": "RT-FIX",
     "family": "grammar:cross-family/CommentRule",
     "count": 46,
     "issue": "AG-63802"
@@ -3667,12 +3661,6 @@
   },
   {
     "invariant": "RT-TEXT",
-    "family": "corpus:mutation:bodies-locations/AgentCommentRule",
-    "count": 1,
-    "issue": "AG-63802"
-  },
-  {
-    "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies-locations/CssInjectionRule",
     "count": 3764,
     "issue": "AG-63802"
@@ -3711,12 +3699,6 @@
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies-locations/ScriptletInjectionRule",
     "count": 20,
-    "issue": "AG-63802"
-  },
-  {
-    "invariant": "RT-TEXT",
-    "family": "corpus:mutation:bodies/AgentCommentRule",
-    "count": 1,
     "issue": "AG-63802"
   },
   {
@@ -3763,12 +3745,6 @@
   },
   {
     "invariant": "RT-TEXT",
-    "family": "corpus:mutation:default/AgentCommentRule",
-    "count": 1,
-    "issue": "AG-63802"
-  },
-  {
-    "invariant": "RT-TEXT",
     "family": "corpus:mutation:default/CssInjectionRule",
     "count": 190,
     "issue": "AG-63802"
@@ -3807,12 +3783,6 @@
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:default/ScriptletInjectionRule",
     "count": 20,
-    "issue": "AG-63802"
-  },
-  {
-    "invariant": "RT-TEXT",
-    "family": "corpus:mutation:locations/AgentCommentRule",
-    "count": 1,
     "issue": "AG-63802"
   },
   {
@@ -3932,7 +3902,7 @@
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies-locations/AgentCommentRule",
-    "count": 4,
+    "count": 2,
     "issue": "AG-63802"
   },
   {
@@ -3985,12 +3955,6 @@
   },
   {
     "invariant": "RT-TEXT",
-    "family": "fuzz:random:bodies/AgentCommentRule",
-    "count": 4,
-    "issue": "AG-63802"
-  },
-  {
-    "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies/CssInjectionRule",
     "count": 211,
     "issue": "AG-63802"
@@ -4029,12 +3993,6 @@
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies/ScriptletInjectionRule",
     "count": 12,
-    "issue": "AG-63802"
-  },
-  {
-    "invariant": "RT-TEXT",
-    "family": "fuzz:random:default/AgentCommentRule",
-    "count": 3,
     "issue": "AG-63802"
   },
   {
@@ -4088,7 +4046,7 @@
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:locations/AgentCommentRule",
-    "count": 7,
+    "count": 1,
     "issue": "AG-63802"
   },
   {

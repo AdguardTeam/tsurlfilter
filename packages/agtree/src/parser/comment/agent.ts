@@ -54,10 +54,23 @@ export const AGENT_FIELD_END = 1;
 export const MAX_AGENT_COUNT = 480;
 
 /**
- * Matches a version within an agent token, including tokens with punctuation
- * or suffixes such as `2.0,` and `2.0-beta`.
+ * Matches a complete agent version.
+ *
+ * This is the pattern that https://semver.org suggests, except that the patch
+ * number is optional (`Adblock Plus 2.0`) and a fourth number is allowed
+ * (`uBlock Origin 1.0.15.0`).
  */
-export const AGENT_VERSION_PATTERN = /\b\d+\.\d+(\.\d+)?\b/;
+export const AGENT_VERSION_PATTERN = new RegExp([
+    /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){0,2}/,
+    /(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?/,
+    /(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/,
+].map((part) => part.source).join(''));
+
+/**
+ * Matches a word that contains a version, such as `2.0,`. Used only to reject
+ * a header with two versions.
+ */
+const AGENT_VERSION_LIKE_PATTERN = /\b\d+\.\d+(\.\d+)?\b/;
 
 /**
  * Tokens considered whitespace between an agent name and its versions.
@@ -76,7 +89,7 @@ export class AgentCommentParser implements StructuralParser {
     /**
      * Fills `ctx.data` with agent structural indices.
      *
-     * Assumes the caller has verified the rule starts with `[` and ends with `]`.
+     * Assumes the caller has verified the rule with `AgentCommentClassifier`.
      *
      * @param ctx Parser context (tokenizer output must be loaded).
      * @param startTi Inclusive start token index. Defaults to 0.
@@ -98,6 +111,16 @@ export class AgentCommentParser implements StructuralParser {
 
         // skip OpenSquare
         ti += 1;
+
+        // `[$path=/a]` is an AdGuard modifier list without a cosmetic rule
+        const firstTi = skipWs(ctx, ti);
+        if (firstTi < endTi && ctx.types[firstTi] === TokenType.DollarSign) {
+            throw new AdblockSyntaxError(
+                'AdGuard modifier list must be followed by a cosmetic rule',
+                ruleStart,
+                ruleEnd,
+            );
+        }
 
         // Find the closing bracket token index
         let closeTi = endTi - 1;
@@ -170,7 +193,7 @@ export class AgentCommentParser implements StructuralParser {
             );
             if (ADBLOCK_PLUS_HEADER_PATTERN.test(agent)) {
                 const versionCount = agent.split(AGENT_TOKEN_SEPARATOR_PATTERN)
-                    .filter((token) => AGENT_VERSION_PATTERN.test(token))
+                    .filter((token) => AGENT_VERSION_LIKE_PATTERN.test(token))
                     .length;
 
                 if (versionCount > 1) {

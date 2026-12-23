@@ -21,7 +21,6 @@ import {
 import { runCommand, withTemporaryVersion } from '../../../scripts/run-smoke';
 
 const packageDirectory = fileURLToPath(new URL('../../../', import.meta.url));
-const tsxBinary = fileURLToPath(new URL('../../../node_modules/.bin/tsx', import.meta.url));
 const smokeScriptUrl = new URL('../../../scripts/run-smoke.ts', import.meta.url).href;
 
 /**
@@ -261,8 +260,9 @@ describe('smoke runner', () => {
         let runner: ChildProcess | undefined;
         let injectorPid: number | undefined;
         try {
-            runner = spawn(tsxBinary, [runnerScript, agtree], {
-                cwd: root,
+            // Starts Node.js directly, because the tsx binary can exit before the cleanup ends
+            runner = spawn(process.execPath, ['--import', 'tsx', runnerScript, agtree], {
+                cwd: packageDirectory,
                 stdio: 'ignore',
             });
             const exitPromise = waitForExit(runner, 60_000);

@@ -1,10 +1,12 @@
 import type { ParserCapacity } from '../../src/ast-builder/capacity';
 import { CommentAstBuilder } from '../../src/ast-builder/comment/comment';
+import { CssAtRuleAstBuilder } from '../../src/ast-builder/cosmetic/atrule';
 import { CssInjectionAstBuilder } from '../../src/ast-builder/cosmetic/css-injection';
 import { DeclarationListAstBuilder } from '../../src/ast-builder/cosmetic/declaration-list/declaration-list';
 import { ElementHidingAstBuilder } from '../../src/ast-builder/cosmetic/element-hiding';
 import { HtmlFilteringAstBuilder } from '../../src/ast-builder/cosmetic/html-filtering';
 import { JsInjectionAstBuilder } from '../../src/ast-builder/cosmetic/js-injection';
+import { CssRuleAstBuilder } from '../../src/ast-builder/cosmetic/rule';
 import { ScriptletInjectionAstBuilder } from '../../src/ast-builder/cosmetic/scriptlet-injection';
 import { SelectorListAstBuilder } from '../../src/ast-builder/cosmetic/selector-list/selector-list';
 import { UboCssInjectionAstBuilder } from '../../src/ast-builder/cosmetic/ubo-css-injection';
@@ -36,13 +38,19 @@ import type {
     AnyExpressionNode,
     AnyRule,
     AppList,
+    CssAtRule,
+    CssAtRuleParseOptions,
     CssDeclarationList,
+    CssInjectionRuleBody,
+    CssRule,
+    CssRuleParseOptions,
     DomainList,
     DomainListSeparator,
     FilterList,
     MethodList,
     Modifier,
     ModifierList,
+    Node,
     ParameterList,
     ScriptletInjectionRuleBody,
     SelectorList,
@@ -69,9 +77,11 @@ import {
     CR_SEP_KIND_SHIFT,
     CR_SEP_KIND_UBO_HTML_FILTERING,
 } from '../../src/parser/cosmetic/constants';
+import { CssAtRuleParser } from '../../src/parser/css/atrule';
 import { DEFAULT_MAX_DECLARATIONS } from '../../src/parser/css/declaration-list/constants';
 import { DeclarationListParser } from '../../src/parser/css/declaration-list/declaration-list';
-import { DEFAULT_MAX_COMPLEX } from '../../src/parser/css/selector-list/constants';
+import { CssRuleParser } from '../../src/parser/css/rule';
+import { DEFAULT_MAX_CHILDREN, DEFAULT_MAX_COMPLEX } from '../../src/parser/css/selector-list/constants';
 import { SelectorListParser } from '../../src/parser/css/selector-list/selector-list';
 import { LogicalExpressionParser } from '../../src/parser/misc/logical-expression';
 import { ModifierListParser } from '../../src/parser/misc/modifier-list';
@@ -785,6 +795,90 @@ export function parseDeclarationComponent(input: string, locations = false): Css
 }
 
 /**
+ * Parses a complete source as a selector list. Unlike `parseSelectorComponent`,
+ * it leaves surrounding whitespace to the parser.
+ *
+ * @param input Selector list source.
+ * @param locations Whether to include locations.
+ * @param adgEscapes Whether `""` escapes a quote in a double-quoted attribute value.
+ *
+ * @returns Parsed selector list.
+ */
+export function parseSelectorFragment(input: string, locations = false, adgEscapes = false): SelectorList {
+    const ctx = createCssComponentContext(input);
+    SelectorListParser.parse(ctx, 0, ctx.tokenCount, 0, DEFAULT_MAX_COMPLEX, DEFAULT_MAX_CHILDREN, adgEscapes);
+    return SelectorListAstBuilder.parse(
+        input,
+        ctx.data,
+        0,
+        DEFAULT_MAX_COMPLEX,
+        0,
+        input.length,
+        { isLocIncluded: locations },
+    );
+}
+
+/**
+ * Parses a complete source as a declaration list. Unlike
+ * `parseDeclarationComponent`, it leaves surrounding whitespace to the parser
+ * and reports ranges relative to the input.
+ *
+ * @param input Declaration list source.
+ * @param locations Whether to include locations.
+ *
+ * @returns Parsed declaration list.
+ */
+export function parseDeclarationFragment(input: string, locations = false): CssDeclarationList {
+    const ctx = createCssComponentContext(input);
+    DeclarationListParser.parse(ctx, 0, ctx.tokenCount, 0);
+    return DeclarationListAstBuilder.parse(
+        input,
+        ctx.data,
+        0,
+        DEFAULT_MAX_DECLARATIONS,
+        0,
+        input.length,
+        { isLocIncluded: locations },
+    );
+}
+
+/**
+ * Parses a complete source as one CSS rule.
+ *
+ * @param input CSS rule source.
+ * @param options CSS rule parse options.
+ * @param baseOffset Offset of the rule in its original source.
+ *
+ * @returns Parsed CSS rule.
+ */
+export function parseCssRuleFragment(input: string, options: CssRuleParseOptions = {}, baseOffset = 0): CssRule {
+    const ctx = createCssComponentContext(input);
+    ctx.data = new Int32Array(CssRuleParser.MIN_DATA_SLOTS);
+    CssRuleParser.parse(ctx, 0, ctx.tokenCount, 0);
+    return CssRuleAstBuilder.parse(ctx, input, ctx.data, 0, baseOffset, baseOffset + input.length, options);
+}
+
+/**
+ * Parses a complete source as one CSS at-rule.
+ *
+ * @param input CSS at-rule source.
+ * @param options CSS at-rule parse options.
+ * @param baseOffset Offset of the at-rule in its original source.
+ *
+ * @returns Parsed CSS at-rule.
+ */
+export function parseCssAtRuleFragment(
+    input: string,
+    options: CssAtRuleParseOptions = {},
+    baseOffset = 0,
+): CssAtRule {
+    const ctx = createCssComponentContext(input);
+    ctx.data = new Int32Array(CssAtRuleParser.MIN_DATA_SLOTS);
+    CssAtRuleParser.parse(ctx, 0, ctx.tokenCount, 0);
+    return CssAtRuleAstBuilder.parse(ctx, input, ctx.data, 0, baseOffset, baseOffset + input.length, options);
+}
+
+/**
  * Parses a preprocessor logical expression component.
  *
  * @param input Component text.
@@ -856,6 +950,52 @@ export function parseScriptletComponent(
     const rule = parseAst(`example.com${separator}${input}`, { locations });
     if (rule.type !== CosmeticRuleType.ScriptletInjectionRule) {
         throw new Error('Scriptlet component parser selected another rule family');
+    }
+    return rule.body;
+}
+
+/**
+ * Source range of a node: its type, its source text, and its offsets.
+ */
+export type NodeRange = [type: string, text: string, start: number, end: number];
+
+/**
+ * Lists the source range of a node and of every located node below it.
+ *
+ * @param input Source of the node.
+ * @param node Node parsed with locations.
+ *
+ * @returns Source ranges, parents before their children.
+ */
+export function listSourceRanges(input: string, node: Node): NodeRange[] {
+    const { type, start, end } = node;
+    const own: NodeRange[] = start !== undefined && end !== undefined
+        ? [[type, input.slice(start, end), start, end]]
+        : [];
+    const children = Object.values(node)
+        .flat()
+        .filter((value): value is Node => typeof value === 'object' && value !== null && 'type' in value);
+    return own.concat(children.flatMap((child) => listSourceRanges(input, child)));
+}
+
+/**
+ * Parses a CSS injection body through its rule parser.
+ *
+ * @param input CSS injection body text.
+ * @param options Planned parse options.
+ * @param separator Rule separator. `#$?#` requires a declaration block, while
+ *   `#$#` falls back to an ABP snippet without one.
+ *
+ * @returns Parsed CSS injection body.
+ */
+export function parseCssInjectionComponent(
+    input: string,
+    options: CaseParseOptions = {},
+    separator: '#$?#' | '#$#' = '#$?#',
+): CssInjectionRuleBody {
+    const rule = parseAst(`example.com${separator}${input}`, options);
+    if (rule.type !== CosmeticRuleType.CssInjectionRule) {
+        throw new Error('CSS injection component parser selected another rule family');
     }
     return rule.body;
 }

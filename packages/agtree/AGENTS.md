@@ -67,8 +67,8 @@ packages/agtree/
 - `pnpm build` — full build: clean, build metadata, build compatibility tables
   wiki, bundle via Rollup, emit types
 - `pnpm test` — run all Vitest projects offline (no cache, no build needed)
-- `pnpm test:unit` — run unit-level test directories and `buffer-growth.test.ts`
-- `pnpm test:integration` — run compliance, converter, validator, golden and resource tests
+- `pnpm test:unit` — run unit-level test directories
+- `pnpm test:integration` — run all test directories except unit and end-to-end tests
 - `pnpm test:e2e` — run end-to-end parser tests
 - `pnpm test:regression` — run tests with `[regression]` in the title from
   `test/compliance` and `test/fuzz/regressions`

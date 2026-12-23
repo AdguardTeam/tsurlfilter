@@ -84,7 +84,7 @@
         "test:api": "pnpm build && pnpm test:api:check",
         "test:api:check": "tsx scripts/ci/check-export-surface.ts && tsd --files test/api/index.test-d.ts",
         "test:api:update": "pnpm build && tsx scripts/ci/check-export-surface.ts --update",
-        "test:unit": "vitest run --no-cache test/unit test/ast-builder test/ast-utils test/css test/tokenizer test/utils test/errors test/helpers test/api test/buffer-growth.test.ts",
+        "test:unit": "vitest run --no-cache test/unit test/ast-utils test/css test/tokenizer test/utils test/helpers test/api",
         "test:integration": "vitest run --no-cache test/compliance test/converter test/validator test/compatibility-tables test/generator test/walker test/golden test/parser test/filter-list test/memory test/resources test/differential test/equivalence test/state test/invariants test/corpus test/fuzz test/grammar test/complexity test/perf",
         "test:e2e": "vitest run --no-cache --project default test/e2e",
         "test:corpus": "tsx scripts/run-corpus.ts",

@@ -69,8 +69,8 @@ offline. The default project contains no timing assertions.
 | Command | Purpose |
 | --- | --- |
 | `pnpm test` | Run all Vitest projects. It needs no build. |
-| `pnpm test:unit` | Run unit-level test directories and `buffer-growth.test.ts`. |
-| `pnpm test:integration` | Run compliance, converter, validator, golden and resource tests. |
+| `pnpm test:unit` | Run unit-level test directories. |
+| `pnpm test:integration` | Run all test directories except unit and end-to-end tests. |
 | `pnpm test:e2e` | Run end-to-end parser tests. |
 | `pnpm test:regression` | Run tests with `[regression]` in the title. |
 | `pnpm test:coverage` | Run the default project with Istanbul coverage. |

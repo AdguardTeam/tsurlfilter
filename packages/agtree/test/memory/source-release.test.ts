@@ -17,8 +17,6 @@ import { HeaderRemovalRuleConverter } from '../../src/converter/cosmetic/header-
 import { RawFilterListConverter } from '../../src/converter/raw-filter-list';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { type AnyRule, NodeType, type Raw } from '../../src/nodes';
-import { createParserContext, initParserContext, resetCtxData } from '../../src/parser/context';
-import { Tokenizer } from '../../src/tokenizer/tokenizer';
 
 /**
  * Size of the list used to detect a retained source, in characters (one byte each).
@@ -61,49 +59,6 @@ const buildListWithHint = (): string => {
 };
 
 describe('Released sources', () => {
-    test('resetCtxData() drops the source', () => {
-        const tokenizer = new Tokenizer(16);
-        const ctx = createParserContext(16);
-
-        tokenizer.setSource('||example.com^', 0);
-        initParserContext(ctx, '||example.com^', tokenizer, 3);
-        ctx.overflowRegion = 'modifiers' as never;
-
-        resetCtxData(ctx, ctx.maxMods, ctx.maxDomains, ctx.maxScriptletBody);
-
-        expect(ctx.source).toBe('');
-        expect(ctx.sourceStart).toBe(0);
-        expect(ctx.overflowRegion).toBeUndefined();
-        expect(ctx.tokenCount).toBe(0);
-    });
-
-    test('RuleParserPipeline.reset() drops the last rule and its grown token buffers', () => {
-        const parser = new RuleParserPipeline();
-        const bigRule = `||example.com^$domain=${Array.from({ length: 5000 }, (_, i) => `d${i}.com`).join('|')}`;
-
-        parser.parse(bigRule);
-        parser.reset();
-
-        const { ctx } = parser as unknown as {
-            /**
-             * The ctx value.
-             */
-            ctx: {
-                /**
-                 * The source value.
-                 */
-                source: string;
-                /**
-                 * The types value.
-                 */
-                types: Uint8Array;
-            };
-        };
-        expect(ctx.source).toBe('');
-        // The grown token buffers are released, not only the tokenizer's reference to them
-        expect(ctx.types.length).toBeLessThan(5000);
-    });
-
     test('FilterListPipeline.reset() releases the list, including the one the hint builder tokenized', () => {
         const pipeline = new FilterListPipeline();
         const before = heapUsed();

@@ -10,14 +10,15 @@
  *   1. Leading `!`                         → Comment
  *   2. Cosmetic separator in token stream  → Cosmetic
  *   3. Leading `#` (no cosmetic sep)       → Comment (host-style)
- *   4. `[…]` with no cosmetic sep          → Comment (agent)
+ *   4. `[…]` or `[$…` with no cosmetic sep → Comment (agent)
  *   5. Otherwise                           → Network.
  */
 
 import { TokenType } from '../tokenizer/token-types';
 
+import { AgentCommentClassifier } from './agent-comment-classifier';
 import type { ParserContext } from './context';
-import { skipWs, skipWsBack } from './context';
+import { skipWs } from './context';
 import { cosmeticSepStartIndex, cosmeticSepTokenCount, findCosmeticSeparator } from './cosmetic-separator';
 
 // Regular (non-const) enum so `RuleKind.Network` is usable as a runtime value
@@ -108,14 +109,10 @@ export class RuleClassifier {
             return RuleClassifier.pack(RuleKind.Comment, 0, 0);
         }
 
-        // 4. Agent comment: `[…]` — starts with `[`, last significant token is `]`
+        // 4. Agent comment: `[…]` or `[$…`
         //    Rules like `[$adg-modifier]##selector` are caught by the cosmetic check above.
-        if (ti < endTi && types[ti] === TokenType.OpenSquare) {
-            const last = skipWsBack(ctx, endTi - 1, ti + 1);
-
-            if (types[last] === TokenType.CloseSquare) {
-                return RuleClassifier.pack(RuleKind.Comment, 0, 0);
-            }
+        if (AgentCommentClassifier.matches(ctx, ti, endTi)) {
+            return RuleClassifier.pack(RuleKind.Comment, 0, 0);
         }
 
         // 5. Network (default)

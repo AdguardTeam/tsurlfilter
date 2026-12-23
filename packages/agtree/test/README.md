@@ -42,6 +42,8 @@ remain in place until their family slices.
 ## Case format
 
 Use `defineCases` and `satisfies Case`. `defineCaseCatalog` checks all groups.
+Import a new case file in `cases/index.ts` and add it to the catalog there.
+Otherwise its cases do not run.
 
 ```ts
 const cases = [{
@@ -244,16 +246,12 @@ pnpm vitest run --no-cache --project complexity
 pnpm vitest run --no-cache --project allocation
 ```
 
-`pnpm test:unit` runs `test/unit`, `test/ast-builder`, `test/ast-utils`,
-`test/css`, `test/tokenizer`, `test/utils`, `test/errors`, `test/helpers`,
-`test/api`, and `test/buffer-growth.test.ts`.
+`pnpm test:unit` runs the unit-level directories, such as `test/unit`,
+`test/ast-utils`, `test/utils` and `test/api`. `package.json` has the full list.
 
-`pnpm test:integration` runs `test/compliance`, `test/converter`,
-`test/validator`, `test/compatibility-tables`, `test/generator`,
-`test/walker`, `test/golden`, `test/parser`, `test/filter-list`,
-`test/memory`, `test/resources`, `test/differential`, `test/equivalence`,
-`test/state`, `test/invariants`, `test/corpus`, `test/fuzz`, `test/grammar`,
-`test/complexity`, and `test/perf`.
+`pnpm test:integration` runs the contract-level directories, such as
+`test/compliance`, `test/converter`, `test/corpus` and `test/fuzz`.
+`package.json` has the full list.
 
 The unit, integration and e2e commands together cover every test directory, so
 they add up to `pnpm test`.
