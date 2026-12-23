@@ -11,6 +11,7 @@ import {
 import { ZodError } from 'zod';
 
 import { CompareCli } from '../../scripts/perf/compare-cli';
+import { EXTERNAL_PERFORMANCE_RESULT_SCHEMA } from '../../scripts/perf/external-report';
 import {
     PERFORMANCE_COMPARISON_SCHEMA,
     PERFORMANCE_RESULT_SCHEMA,
@@ -527,6 +528,10 @@ describe('performance report comparison', () => {
 
         expect(() => PerformanceReport.compare(supported, unsupported)).toThrow(/schema/i);
         expect(() => PerformanceReport.compare(unsupported, unsupported)).toThrow(/schema/i);
+        expect(() => PerformanceReport.compare(supported, {
+            schema: EXTERNAL_PERFORMANCE_RESULT_SCHEMA,
+            cells: [{ nsPerLine: null }],
+        })).toThrow('Performance comparison refused: schema must be');
     });
 
     it('refuses different methods and corpus hashes', () => {

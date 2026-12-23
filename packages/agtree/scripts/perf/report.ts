@@ -406,8 +406,8 @@ export class PerformanceReport {
         headInput: unknown,
         options: ComparisonOptions = {},
     ): PerformanceComparison {
-        const reference = performanceResultSchema.parse(referenceInput);
-        const head = performanceResultSchema.parse(headInput);
+        const reference = PerformanceReport.parseComparable(referenceInput);
+        const head = PerformanceReport.parseComparable(headInput);
         PerformanceReport.assertCompatible(reference, head);
         const supportingKeys = new Set<string>();
         for (const cell of head.cells) {
@@ -944,15 +944,27 @@ export class PerformanceReport {
     }
 
     /**
-     * Refuses unsupported or incomparable reports.
+     * Parses a report and refuses another report format before its cells are checked.
+     *
+     * @param input Unknown report value.
+     *
+     * @returns Validated report.
+     */
+    private static parseComparable(input: unknown): PerformanceResult {
+        const { schema } = z.object({ schema: z.string() }).passthrough().parse(input);
+        if (schema !== PERFORMANCE_RESULT_SCHEMA) {
+            throw new Error(`Performance comparison refused: schema must be ${PERFORMANCE_RESULT_SCHEMA}`);
+        }
+        return performanceResultSchema.parse(input);
+    }
+
+    /**
+     * Refuses incomparable reports.
      *
      * @param reference Reference report.
      * @param head Head report.
      */
     private static assertCompatible(reference: PerformanceResult, head: PerformanceResult): void {
-        if (reference.schema !== PERFORMANCE_RESULT_SCHEMA || head.schema !== PERFORMANCE_RESULT_SCHEMA) {
-            throw new Error(`Performance comparison refused: schema must be ${PERFORMANCE_RESULT_SCHEMA}`);
-        }
         if (!isDeepStrictEqual(reference.meta.method, head.meta.method)) {
             throw new Error('Performance comparison refused: method differs');
         }

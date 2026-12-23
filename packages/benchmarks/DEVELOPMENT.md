@@ -38,6 +38,7 @@ pnpm install
 | `agtree` | `test/parse-fixture.bench.ts` | Full filter-list parse vs `agtree-v4` over `test/fixtures/ag-base.txt` |
 | `agtree` | `test/converter-fixture.bench.ts` | Whole-list and per-rule conversion vs `agtree-v4` over `test/fixtures/ubo-filters.txt` (Node + browsers) |
 | `agtree` | `test/families.bench.ts` | Opt-in parse, location, generation, and structural matrix over frozen family datasets (Node only) |
+| `agtree` | `test/consumer.bench.ts` | Consumer scenarios of the built package (browsers only; use `pnpm perf:consumer` in Node) |
 | `css-tokenizer` | `test/tokenizer.bench.ts` | Tokenizer vs `css-tree`, `@csstools/*`, `parse-css`, `csslex` |
 | `tsurlfilter` | `test/engine/*.bench.ts` | Engine startup (network/cosmetic/engine) vs `tsurlfilter-v3`, engine init vs `tsurlfilter-v6`; request matching over the committed request corpus |
 
@@ -173,11 +174,12 @@ versions using npm-alias dev dependencies:
 - `agtree-v5` — published 5.0.1 `@adguard/agtree` release (parse and conversion benches)
 - `tsurlfilter-v3` — older `@adguard/tsurlfilter` release (legacy engine benches)
 - `tsurlfilter-v6` — last published 6.x `@adguard/tsurlfilter` release (engine-init bench)
+- `tsurlfilter-v7` — published 7.0.1 `@adguard/tsurlfilter` release (`pnpm perf:downstream` in `agtree`)
 
 Keep these aliases up to date when new major versions are released. The
-published baselines (`agtree-v4`, `agtree-v5`, `tsurlfilter-v6`) are pinned
-exactly (`4.2.1`, `5.0.1`, `6.0.3`) so comparisons stay stable across
-dependency updates.
+published baselines (`agtree-v4`, `agtree-v5`, `tsurlfilter-v6`,
+`tsurlfilter-v7`) are pinned exactly (`4.2.1`, `5.0.1`, `6.0.3`, `7.0.1`) so
+comparisons stay stable across dependency updates.
 
 ## Common Tasks
 
@@ -216,6 +218,13 @@ Ordinary benchmark output comes from Vitest's built-in reporters: the console
 and JSON under `.vitest/bench/`. These files are temporary measurements, not
 baselines.
 
+Condensed baselines belong in
+`packages/agtree/test/benchmarks/baselines/<label>.json`. Only
+`pnpm perf:baseline <rev>` writes them, on a quiet machine, when the issue,
+release, or measurement method requires a new baseline. Each baseline contains
+the method, environment, corpus references, and one row per cell. It contains
+no list content and no per-process arrays. Do not edit a baseline by hand.
+
 Large full reports are attached to the performance issue. They are not
 committed. The AGTree A/B command writes untracked JSON and Markdown reports
 under `packages/agtree/.perf/results/`.
@@ -231,7 +240,8 @@ pnpm perf:ab --base 5.0.1 --head dist/index.js \
 ```
 
 `--base` and `--head` are required. Each accepts `v4` (`agtree-v4`), `5.0.1`
-(`agtree-v5`), or a path to a built `dist` directory or JavaScript entry point.
+(`agtree-v5`), a path to a built `dist` directory or JavaScript entry point, or
+a Git revision that `pnpm perf:baseline <rev>` has already built.
 Build the current package before you use its `dist` path. `--processes` and
 `--rounds` set the sample counts. Use `--merge-base` only when the base artifact
 is the merge base.

@@ -103,7 +103,7 @@ describe('performance built revision artifact resolution', () => {
 
         expect(() => PerformanceArtifacts.resolve('HEAD', packageRoot, {
             resolveRevision: () => COMMIT,
-        })).toThrow(/No verified revision build for HEAD.*path of its dist directory/);
+        })).toThrow(/No verified revision build for HEAD.*perf:baseline HEAD --label/);
     });
 
     it('refuses a built revision when its artifact bytes changed', () => {

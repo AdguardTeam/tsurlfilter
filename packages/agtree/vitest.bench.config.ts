@@ -18,6 +18,7 @@ import { playwright } from '@vitest/browser-playwright';
 import { defineConfig, defineProject } from 'vitest/config';
 
 import { BenchmarkBrowser } from './scripts/perf/browser';
+import { ConsumerEntries } from './scripts/perf/consumer-entries';
 
 /**
  * Built packages optimized for every benchmark runtime.
@@ -50,6 +51,56 @@ export function assertBuiltEntry(entryPath: string = BUILT_ENTRY): void {
 }
 
 /**
+ * Published entries that the consumer scenarios read, as import specifiers.
+ *
+ * Every entry goes through one optimizer run, so entries share module identity.
+ */
+export const CONSUMER_ENTRY_SPECIFIERS = Object.fromEntries(
+    Object.keys(ConsumerEntries.resolve(BUILT_ENTRY)).map((entry) => [entry, `@adguard/agtree${entry.slice(1)}`]),
+);
+
+/**
+ * Vite plugin with the hooks of one virtual module.
+ */
+interface VirtualModulePlugin {
+    /**
+     * Plugin name in Vite messages.
+     */
+    name: string;
+
+    /**
+     * Claims the import of the virtual module.
+     */
+    resolveId: (source: string) => string | undefined;
+
+    /**
+     * Returns the source of the virtual module.
+     */
+    load: (source: string) => string | undefined;
+}
+
+/**
+ * Creates the module that loads the published consumer entries in a browser.
+ *
+ * Vite refuses an import of an unpublished entry, so the module names only the
+ * entries of the current export map. A missing entry makes its rows unavailable.
+ *
+ * @returns Vite plugin with one virtual module.
+ */
+const consumerEntriesPlugin = (): VirtualModulePlugin => {
+    const id = 'virtual:agtree-consumer-entries';
+    return {
+        name: 'agtree-consumer-entries',
+        resolveId: (source: string) => (source === id ? `\0${id}` : undefined),
+        load: (source: string) => (source === `\0${id}`
+            ? `export const loaders = {${Object.entries(CONSUMER_ENTRY_SPECIFIERS).map(
+                ([entry, specifier]) => `${JSON.stringify(entry)}: () => import(${JSON.stringify(specifier)})`,
+            ).join(', ')}};`
+            : undefined),
+    };
+};
+
+/**
  * SSR dependency-optimizer options for the Node benchmark project.
  *
  * Vite's SSR dep optimizer honors `force` at runtime
@@ -73,7 +124,8 @@ export const NODE_PROJECT = {
         include: [],
         benchmark: {
             include: ['test/**/*.bench.ts'],
-            exclude: ['test/families.bench.ts'],
+            // `pnpm perf:consumer` measures the consumer rows in Node.
+            exclude: ['test/families.bench.ts', 'test/consumer.bench.ts'],
         },
         deps: {
             optimizer: {
@@ -87,6 +139,7 @@ export const NODE_PROJECT = {
  * Browser project for benchmarks over the same built artifacts.
  */
 export const BROWSER_PROJECT = {
+    plugins: [consumerEntriesPlugin()],
     test: {
         name: 'browser',
         include: [],
@@ -129,7 +182,7 @@ export const BROWSER_PROJECT = {
     // each project's Vite `optimizeDeps.include`. `force` prevents a rebuilt
     // `dist` from being measured stale through Vite's optimizer cache.
     optimizeDeps: {
-        include: OPTIMIZED_BENCHMARK_PACKAGES,
+        include: [...new Set([...OPTIMIZED_BENCHMARK_PACKAGES, ...Object.values(CONSUMER_ENTRY_SPECIFIERS)])],
         force: true,
     },
 };

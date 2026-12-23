@@ -9,6 +9,7 @@ import path from 'node:path';
 import { z } from 'zod';
 
 import { type BaselineArtifactFile, BaselineHashes } from './baseline-hashes';
+import { ConfinedFiles } from './confined-files';
 
 /**
  * Schema identifier for an isolated revision build.
@@ -76,7 +77,7 @@ export class RevisionBuilds {
      * @returns Sorted relative paths and content hashes.
      */
     public static collect(distPath: string): BaselineArtifactFile[] {
-        RevisionBuilds.assertDirectory(distPath);
+        ConfinedFiles.assertDirectory(distPath);
         const files: BaselineArtifactFile[] = [];
         const visit = (directory: string): void => {
             const entries = readdirSync(directory, { withFileTypes: true })
@@ -109,9 +110,9 @@ export class RevisionBuilds {
      * @returns Verified build metadata.
      */
     public static verify(buildPath: string): RevisionBuildManifest {
-        RevisionBuilds.assertDirectory(buildPath);
+        ConfinedFiles.assertDirectory(buildPath);
         const manifestPath = path.join(buildPath, 'build.json');
-        RevisionBuilds.assertFile(manifestPath);
+        ConfinedFiles.assertFile(manifestPath);
         const manifest = revisionBuildManifestSchema.parse(JSON.parse(readFileSync(manifestPath, 'utf8')));
         const actualFiles = RevisionBuilds.collect(path.join(buildPath, 'dist'));
         if (JSON.stringify(actualFiles) !== JSON.stringify(manifest.files)) {
@@ -125,29 +126,5 @@ export class RevisionBuilds {
             throw new Error('Built revision is stale because its entry point predates the recorded source');
         }
         return manifest;
-    }
-
-    /**
-     * Requires an existing directory that is not a symlink.
-     *
-     * @param directoryPath Directory to inspect.
-     */
-    public static assertDirectory(directoryPath: string): void {
-        const metadata = lstatSync(directoryPath);
-        if (!metadata.isDirectory() || metadata.isSymbolicLink()) {
-            throw new Error(`Expected a real directory without symlinks: ${directoryPath}`);
-        }
-    }
-
-    /**
-     * Requires an existing regular file that is not a symlink.
-     *
-     * @param filePath File to inspect.
-     */
-    public static assertFile(filePath: string): void {
-        const metadata = lstatSync(filePath);
-        if (!metadata.isFile() || metadata.isSymbolicLink()) {
-            throw new Error(`Expected a regular file without symlinks: ${filePath}`);
-        }
     }
 }

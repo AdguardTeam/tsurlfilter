@@ -160,6 +160,14 @@ Browser installation runs only through the explicit install command.
 setup asserts cross-origin isolation in every browser before benchmarks.
 Results go to the git-ignored `.vitest/bench/agtree-browser.json` file.
 
+The run includes the rows of [Consumer Scenarios](#consumer-scenarios), with
+the inputs of the `small` profile. To run only these rows, use
+`pnpm bench:browser test/consumer.bench.ts`. A row whose APIs are not published
+is skipped, and its `meta.env` in the JSON file has the `unavailable` status and
+the missing APIs. Memory is `not available`, because no heap counter is exact
+in every browser. `pnpm bench` does not run these rows. Use `pnpm perf:consumer`
+for Node.
+
 ### Node Runtime Measurements
 
 Build `dist/` before running these commands. They use built artifacts and run
@@ -201,8 +209,10 @@ Smaller samples remain `partial` and `inconclusive`. Stored structural-record
 restoration remains an explicit unavailable cell.
 
 These three commands measure `dist/`. Use `--head <path>` to measure another
-built `dist` directory. A missing artifact gives the status `unavailable` and
-exit code `2`. Any other failure gives `failed` and exit code `1`.
+built `dist` directory, or `--head <rev>` to measure a revision build of
+`perf:baseline`. A baseline accepts only reports of such a build. A missing
+artifact gives the status `unavailable` and exit code `2`. Any other failure
+gives `failed` and exit code `1`.
 
 `perf:compare` emits unavailable cells without costs or ratios. Allocation-only
 reports are `not-comparable`: their zero timing placeholders and byte values
@@ -319,6 +329,56 @@ include text. Included fragments pass through the pinned compiler's conversion,
 trust-level and `exclude.txt` exclusions, and validation before platform
 cleanup; lock a filter's `exclude.txt` as another roleless file.
 
+### Consumer Scenarios
+
+`perf:consumer` measures AGTree the way an engine or a converter uses it. It
+reads only published package entries of the built artifact. Build `dist/`
+before the run.
+
+```bash
+pnpm perf:consumer
+pnpm perf:consumer --profile full
+pnpm perf:consumer --head 5.0.1 --scenarios A,F
+```
+
+The default `small` profile uses up to 2,000 lines per input and five
+processes, and takes about a minute. The `full` profile uses up to 20,000 lines
+and nine processes. `--max-lines`, `--processes`, `--rounds`, and `--passes`
+override a profile. `--head` takes the same artifact names as `perf:ab`. A
+revision build uses the export map of the workspace `package.json`.
+
+| Scenario | Measures | Unit |
+|---|---|---|
+| A | Scan with rule kind, exception, pattern span, modifier ids, `checkModifierAt`, and value spans | rule |
+| B | A and `ValueReader` on `$replace` and `$removeparam` values | value |
+| C | A and `ValueListReader` on `$domain`, `$denyallow`, `$from`, and `$to` values | value |
+| D | Compilation of each rule into a numeric record | rule |
+| E | `SelectorReader.read()` on cosmetic rules, with its share of D | rule |
+| F | Structural conversion, text generation, and reading of a `ListConversion` | line |
+| G | A reused scanner over 1, 10, 100, and 1,000 changed lines of a 100,000-line list | line |
+
+Every input line has exactly one unit, so the per-line report columns are also
+costs per rule or per value. Comments and empty lines count as rules in A and
+D, because a consumer scans them too. Scenario F uses AdGuard Base (almost no line
+converts), the uBO list, and a list of HTML-filtering and CSS-injection rules.
+
+Rows without a suffix use the v6 contract API. A row with a suffix, such as
+`scan-kind/callback-scan`, uses the API of current development builds. It is a
+different workload, so do not compare it with the row without the suffix as if
+only the speed changed.
+
+Retained memory is what stays alive after one pass: the reused instances and
+the results that a consumer keeps. In rows that keep no result it is the
+instance size divided by the number of lines, so it is large in Scenario G.
+Zero means that the value is below the heap noise. Allocated and retained bytes
+include array buffers.
+
+An `unavailable` row names the public APIs that the artifact does not have. The
+command checks this on every run, so the row starts to measure when the APIs
+are published. Cursor members can be checked only after the pull scanner
+exists, so they appear in the list later. An `invalid` row has all its APIs, but
+the measurement failed, and the command returns exit code 1.
+
 ### Generating Synthetic Inputs
 
 The seeded generators create inputs that real filter lists rarely contain, such
@@ -388,16 +448,226 @@ results. A smoke run is not a valid basis for a claim.
 - `pnpm bench:browser` runs Chromium, Firefox, and WebKit benchmarks and writes
   `.vitest/bench/agtree-browser.json`.
 - `pnpm bench:families` runs the opt-in frozen family matrix.
-- `pnpm perf:ab`, `pnpm perf:alloc`, `pnpm perf:cold`, and
-  `pnpm perf:pipeline` run the command-based measurements and write
-  `.perf/results/`.
+- `pnpm perf:ab`, `pnpm perf:alloc`, `pnpm perf:cold`, `pnpm perf:pipeline`,
+  `pnpm perf:consumer`, and `pnpm perf:downstream` run the command-based
+  measurements and write `.perf/results/`.
 - `pnpm perf:compare` compares two saved reports and prints JSON or Markdown to
   standard output.
+- `pnpm perf:baseline <rev>` writes a condensed baseline.
 
 Timed cells use 0.4 ms chunk minima, at least eight warm-up passes, 300 ms of
 warm-up, and 25 rotating rounds by default. Reports include artifact hashes,
 corpus hashes, runtime, command, machine, and load metadata. Do not commit
 `.vitest/` or `.perf/` output.
+
+Build an exact revision and write a condensed baseline with an explicit label:
+
+```bash
+pnpm perf:baseline HEAD --label rewrite-start
+```
+
+The output path is `test/benchmarks/baselines/rewrite-start.json`. Labels allow
+letters, digits, dots, underscores, and hyphens. Existing files are refused
+unless `--force` is present.
+
+Without `--label`, the command uses
+`git describe --always --tags --match 'agtree-v*'`. Unrelated package tags are
+excluded. Caller changes do not add a dirty suffix because the measured
+artifact comes from an isolated commit.
+
+Builds use `.perf/worktrees/` and `.perf/builds/`. The worktree and its
+`node_modules` are removed after the build. Missing worktree directories are
+pruned from Git before a retry. The isolated build injects `0.0.0-perf.0` for
+Rollup and restores every package manifest. Generated wiki files are compared
+byte for byte and restored if they change.
+
+A verified build is reused by default. Its commit, source freshness,
+JavaScript hashes, and exported parser API are checked before reuse. Use
+`--no-reuse-build` to refuse an existing build instead. `perf:ab --base <rev>`
+resolves the same verified build but does not build or download a revision.
+
+### Prime and Measure Revisions
+
+Prime both A/B artifacts before measuring them. The priming commands also write
+baselines with unavailable measurement cells:
+
+```bash
+pnpm perf:baseline <base-rev> --label base-prime
+pnpm perf:baseline <head-rev> --label measured-revision
+pnpm perf:ab --base <base-rev> --head <head-rev> [options]
+```
+
+Convert the report and replace the head priming baseline with measured rows:
+
+```bash
+pnpm perf:baseline:input .perf/results/<report>.json --command ab
+pnpm perf:baseline <head-rev> --label measured-revision \
+    --input .perf/inputs/ab-<commit>.json --force
+```
+
+The `--force` option is required when measured rows replace an existing
+priming baseline. Repeat `--input` to combine different command reports.
+
+Released versions need no priming. Use `v4` or `5.0.1` as the revision:
+
+```bash
+pnpm perf:ab --base v4 --head 5.0.1 [options]
+pnpm perf:baseline:input .perf/results/<report>.json --command ab
+pnpm perf:baseline 5.0.1 --label v5.0.1 --input .perf/inputs/ab-<commit>.json
+```
+
+The baseline hashes the JavaScript files of the installed release, and its `commit` is the commit
+of the release tag. The tag must exist in the local clone. Only `ab` and
+`consumer` reports can measure a release. The other commands need the parser
+API of version 6, so their cells stay `unavailable`.
+
+### Convert Runtime Reports
+
+The producer supports existing `ab`, `alloc`, `cold`, `pipeline`, and
+`consumer` reports. It verifies the measured build and checks ranges against
+their samples. It does not execute a measurement, invent missing values, or
+create a verdict. Missing command inputs remain explicit `unavailable` cells.
+`perf:downstream` reports are not supported yet. They have another cell format,
+and the producer rejects them.
+
+An `unavailable` row is kept with `null` metrics and its note, so a baseline
+shows which consumer APIs did not exist. A report with a row that failed and
+has no measured cost is rejected. Repeat that measurement.
+
+Report notes and warnings are flattened, neutralized for list-like and
+filter-like markers, and truncated to 240 characters. Each input keeps at most
+16 warnings with an omission summary. CoreLibs content, unsafe identities, and
+unsafe references are still rejected. Review every baseline before committing
+it.
+
+### Baseline Metadata and Output
+
+The top-level `revision` is the requested Git expression. The top-level
+`commit` and `meta.agtreeRev` identify the exact built commit for baseline and
+runtime-report readers. Each `meta.sources` entry records the report command,
+its selected revision expression, and its recording time.
+
+`meta.method` contains the A/B method. Its fields are null when no A/B input is
+selected. `meta.methods` contains the method for every selected command.
+
+Measured inputs supply the output runtime, operating system, processor, and
+memory metadata. The output load range spans the chronological inputs. The
+writing machine is always load-checked, but its metadata is used only when no
+input is selected.
+
+Input warnings are sorted, deduplicated, and capped at 16. Build-date and high
+load warnings are retained, and an omission summary records dropped entries.
+Rollup embeds the build date in `dist`, so identical source revisions can
+produce different hashes. Baselines record the hashes of the measured build.
+
+Writes use a staging file and an atomic rename. Readers see complete old or new
+JSON, never partial JSON. The commands do not call `fsync`, so atomic
+visibility does not guarantee durability after power loss.
+
+### Recover an Interrupted Command
+
+Stop active builds, report producers, and baseline writers. Then run:
+
+```bash
+pnpm perf:baseline --cleanup
+```
+
+Cleanup removes the generated worktrees, locks, and staging files of every
+revision from the build, input, and writer directories. It preserves verified builds, normalized
+inputs, and completed baselines. Lock errors name the stale path and this
+remedy.
+
+### External benchmark commands
+
+Build `dist/` before either command. These commands are explicit developer
+tools. They do not run during `pnpm test` or CI.
+
+Reports use the schema `agtree-external-performance/1` and the shared
+metadata. `pnpm perf:compare` refuses them, because their cells differ. Timed cells use
+0.4 ms chunk minima, at least eight warm-up passes, 300 ms warm-up, and 25
+rounds by default. Absolute values include process ranges. Unavailable cells
+use `null` metrics and an explicit status. They never use a blank or a
+substitute zero.
+
+#### Downstream engine benchmark
+
+```bash
+pnpm perf:downstream
+```
+
+This command compares the released TSUrlFilter 7.0.1 and AGTree 5.0.1 stack
+against workspace TSUrlFilter with current AGTree `dist/`. Build workspace
+TSUrlFilter before the run. Node `module.registerHooks` redirects
+`@adguard/agtree`, `./parser`, `./generator`, and `./utils` independently in
+each engine graph. Redirect evidence requires actual engine importers. Facade
+imports are not evidence. A parser redirect is not required when the engine
+does not import the parser entry. Each measuring process hashes every built
+JavaScript file of the engine and of AGTree after it loads them, so a rebuild
+during the run is detected. Uncommitted changes in workspace TSUrlFilter add a
+warning. No engine source is changed.
+
+The report includes `FilterList`, engine creation from text and converted
+lists, forced materialization, request replay, parser counts, and memory.
+Request replay sends 100 different requests to one engine of the complete list
+and reports the time per request. The engine's result cache is cleared before
+every pass, and so is its cache of materialized rules before every
+materialization pass. All other stages report the time per line.
+Preparation stays outside timed regions. Chunk sizing uses run-only warm-up
+durations. Parser counters are disabled outside the count phase.
+Each memory sample uses a fresh process with `--expose-gc`. Cumulative
+allocated bytes are measured when the active runtime exposes a counter.
+Otherwise, their cells are `unavailable` with the runtime version. A missing
+implementation or memory sample adds a warning and returns `unavailable`.
+
+Use `--head <dist>`, `--processes <n>`, `--rounds <n>`, or `--max-lines <n>`.
+Use `--release` to select nine processes. Use `--allow-unavailable <reason>`
+only to accept unavailable implementation cells for an explicit investigation.
+The line limit is for smoke runs only. Claims require at least five processes
+and 25 rounds. Release claims require nine processes and 25 rounds. Do not use
+limited or loaded-machine runs for baselines or release claims.
+
+#### Comparative parser benchmark
+
+Acquire the pinned uBO cache before the first run:
+
+```bash
+pnpm corpus:acquire --lock test/differential/ubo-differential.lock.json
+pnpm corpus:verify --lock test/differential/ubo-differential.lock.json
+pnpm bench:comparative
+```
+
+Acquisition includes the license and every locked module. Verification checks
+all locked byte counts and SHA-256 hashes. Later runs use the verified offline
+cache. Do not commit downloaded files.
+
+AGTree runs from `dist/`. The pinned GPL-3.0 uBO parser runs only in the
+existing sandbox with `interactive: false`. Input acceptance, file I/O, JSON,
+and sandbox startup stay outside timing. JavaScript and native processes
+alternate five times by default.
+
+Levels are parser-only (`L0`), extraction (`L1`), validation (`L1v`), and end
+to end (`L2`). Ratios use the same family, workload, level, and process index.
+The command never mixes levels. Unsupported, partial, not-comparable,
+unavailable, skipped, and infrastructure states remain explicit. Reference
+states come from actual worker cells. A required uBO preparation or timing
+failure adds a warning and returns a non-OK status.
+
+CoreLibs is optional. Set `AGTREE_CORELIBS_ADAPTER` only to an approved
+external adapter. The adapter must keep setup and I/O outside its native
+timed loop. Each sample must last at least 200 ms. Without the variable,
+network cells report `skipped: CoreLibs reference unavailable`. Configuring
+CoreLibs without `net.plain` adds a skip warning. Do not track or share
+CoreLibs binaries, revisions, output, or reports without review.
+
+Use `--families all,comment,net.plain`, `--processes <n>`, `--rounds <n>`, and
+`--max-lines <n>` when needed. Use `--release` to select nine processes. The
+command reuses frozen fixtures. It does not generate datasets.
+
+Both commands write `report.json` and `report.md` into one new per-run
+directory below the ignored `.perf/results/` directory. A unique staging
+directory prevents collisions with stale partial output. The directory rename
+publishes the pair together. Prepared comparative inputs and downstream import
+facades stay below `.perf/inputs/`. Do not commit these outputs.
 
 ### Differential commands
 
@@ -666,13 +936,17 @@ conversion, or another hot path:
 1. Build `dist/` before the measurement.
 2. Run a same-artifact A/A check and confirm that every workload is within the
    accepted range.
-3. Run `pnpm perf:ab --base <base-dist> --head <head-dist>` for paired evidence.
-   Use the paths of two built `dist` directories.
+3. Run `pnpm perf:ab --base <base-rev> --head <head-rev>` for paired evidence.
+   Build both revisions with `pnpm perf:baseline` first, or use the paths of two
+   built `dist` directories.
 4. Run `pnpm perf:compare` when you need to compare saved reports.
 5. Run `pnpm perf:alloc`, `pnpm perf:cold`, or `pnpm perf:pipeline` when the
    change affects memory, startup, or pipeline layers.
 6. Attach the report summary to the pull request. State the command, options,
    process count, round count, and machine load.
+7. Update a baseline only with `pnpm perf:baseline` on a quiet machine when the
+   issue, release, or measurement method requires it. Do not edit a baseline by
+   hand.
 
 ## Troubleshooting
 

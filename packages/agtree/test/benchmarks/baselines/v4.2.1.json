@@ -1,0 +1,206 @@
+{
+  "schema": "agtree-performance-baseline/1",
+  "label": "v4.2.1",
+  "revision": "4.2.1",
+  "commit": "a46f91bd41e3d4819fb329b82e2b0b94ffce2160",
+  "meta": {
+    "agtreeRev": "a46f91bd41e3d4819fb329b82e2b0b94ffce2160",
+    "distSha256": "ae321947069eec1ef0c7074397df248fdc644215bf356bf1f8a6df3247454b8a",
+    "artifactHashes": {
+      "ab:reference": "ae321947069eec1ef0c7074397df248fdc644215bf356bf1f8a6df3247454b8a",
+      "dist": "ae321947069eec1ef0c7074397df248fdc644215bf356bf1f8a6df3247454b8a",
+      "moduleGraph": "ad87f729426de61e33f670630f6afb276baa343b2a0df612ef494111dc9d3ca2"
+    },
+    "refs": {
+      "base": "4.2.1",
+      "current": "a46f91bd41e3d4819fb329b82e2b0b94ffce2160",
+      "head": "4.2.1"
+    },
+    "corpus": [
+      {
+        "name": "ag-base",
+        "sha256": "a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595",
+        "lines": 164324
+      },
+      {
+        "name": "fixture/ag-base",
+        "sha256": "f490a8e26a6558f7c80f793369b09a1b1ea498642c16380810a8b2de6e1347d1",
+        "lines": 164324
+      },
+      {
+        "name": "fixture/ubo-filters",
+        "sha256": "8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d",
+        "lines": 10880
+      },
+      {
+        "name": "selection/advanced-values",
+        "sha256": "e308c24f5a93673a609d85d8d6c0f359ef90136749135268dfdf2ccc4491cacf",
+        "lines": 420
+      },
+      {
+        "name": "selection/ag-base",
+        "sha256": "d36fb9297646e158e0a9f22b9c56b30bf4f810cbc58f645b39db017eae905453",
+        "lines": 20000
+      },
+      {
+        "name": "selection/changed-1",
+        "sha256": "864336e18f85f49026e9c4b9c590d7e9fb7a77cf0b4bcd476ac1534a306b2a26",
+        "lines": 1
+      },
+      {
+        "name": "selection/changed-10",
+        "sha256": "7ecc0e8215ec325aed68a5d2dd0741fd64ff3a0f486aa046614f0d234da44ee8",
+        "lines": 10
+      },
+      {
+        "name": "selection/changed-100",
+        "sha256": "a717aba711768d774d77d59038bcccb78b87cdb3bc00eb586b9790b4bdadf650",
+        "lines": 100
+      },
+      {
+        "name": "selection/changed-1000",
+        "sha256": "29724ff5c733d3754c416fba2cea3d00cce0fd11e1c02df0f48ac8bd67d4c793",
+        "lines": 1000
+      },
+      {
+        "name": "selection/cosmetic",
+        "sha256": "63427770997425049763aa2041f2f0f011afe9b1b3d8e9df41fcfcd3c0a969ce",
+        "lines": 20000
+      },
+      {
+        "name": "selection/domain-values",
+        "sha256": "94350d2df5475398ccee7a09a6bfc422900b1db811d98a58d43c68d88379401f",
+        "lines": 7063
+      },
+      {
+        "name": "selection/html-and-css",
+        "sha256": "9c5bd2d5e689526a76d2c837a96bb36c8b510da396795844016e7a878a923263",
+        "lines": 2600
+      },
+      {
+        "name": "selection/ubo-filters",
+        "sha256": "8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d",
+        "lines": 10880
+      }
+    ],
+    "runtime": {
+      "type": "node",
+      "version": "v22.23.5",
+      "v8": "12.4.254.21-node.57",
+      "browser": null,
+      "playwrightRevision": null
+    },
+    "os": {
+      "platform": "darwin",
+      "release": "25.6.0",
+      "arch": "arm64"
+    },
+    "cpu": {
+      "model": "Apple M3 Max",
+      "cores": 14
+    },
+    "memGb": 36,
+    "load": {
+      "before": [
+        6.80029296875,
+        9.30810546875,
+        10.759765625
+      ],
+      "after": [
+        5.62744140625,
+        7.81591796875,
+        9.92919921875
+      ]
+    },
+    "method": {
+      "procs": 9,
+      "rounds": 25,
+      "sampleMs": 0.4,
+      "warmupMs": 300,
+      "statistic": "chunk-minimum"
+    },
+    "methods": {
+      "ab": {
+        "procs": 9,
+        "rounds": 25,
+        "sampleMs": 0.4,
+        "warmupMs": 300,
+        "statistic": "chunk-minimum"
+      },
+      "consumer": {
+        "procs": 9,
+        "rounds": 25,
+        "sampleMs": 0.4,
+        "warmupMs": 300,
+        "statistic": "chunk-minimum"
+      }
+    },
+    "sources": [
+      {
+        "command": "ab",
+        "revision": "4.2.1",
+        "recordedAt": "2026-12-22T18:50:57.453Z"
+      },
+      {
+        "command": "consumer",
+        "revision": "4.2.1",
+        "recordedAt": "2026-12-22T18:51:04.591Z"
+      }
+    ],
+    "recordedAt": "2026-12-22T18:51:05.455Z",
+    "warnings": [
+      "Dist hashes may vary because Rollup embeds the build date",
+      "Measured the installed npm release; the commit is the one of its release tag"
+    ]
+  },
+  "cells": [
+    {"category":"allocation","family":"__baseline_unavailable__","list":"__baseline_unavailable__","workload":"allocation","impl":"__baseline_unavailable__","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":null,"linesUsed":null,"status":"unavailable","note":"No alloc result was supplied for allocation cells"},
+    {"category":"cold","family":"__baseline_unavailable__","list":"__baseline_unavailable__","workload":"cold","impl":"__baseline_unavailable__","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":null,"linesUsed":null,"status":"unavailable","note":"No cold result was supplied for cold cells"},
+    {"category":"downstream","family":"__baseline_unavailable__","list":"__baseline_unavailable__","workload":"downstream","impl":"__baseline_unavailable__","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":null,"linesUsed":null,"status":"unavailable","note":"No downstream result was supplied for downstream cells"},
+    {"category":"layer","family":"__baseline_unavailable__","list":"__baseline_unavailable__","workload":"layer","impl":"__baseline_unavailable__","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":null,"linesUsed":null,"status":"unavailable","note":"No pipeline result was supplied for layer cells"},
+    {"category":"retained","family":"__baseline_unavailable__","list":"__baseline_unavailable__","workload":"retained","impl":"__baseline_unavailable__","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":null,"linesUsed":null,"status":"unavailable","note":"No alloc result was supplied for retained cells"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"check-modifier","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./vocabulary checkModifierAt, ./vocabulary ModifierCheck.Ok, ./vocabulary ProductCode.AdgExtChrome; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"exception","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"modifier-ids","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"pattern-span","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"scan-kind","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"scan-kind/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: . FilterListScanner.scan, . RuleKind.Network, . RuleKind.Cosmetic; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"structural-access","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./vocabulary checkModifierAt, ./vocabulary ModifierCheck.Ok, ./vocabulary ProductCode.AdgExtChrome; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"structural-access/data-readers","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: . FilterListScanner.scan, . RuleKind.Network, . RuleKind.Cosmetic, . NetworkRuleDataReader.getPattern, . NetworkRuleDataReader.getModifierName, . NetworkRuleDataReader.getModifierValue; no measurement recorded"},
+    {"category":"consumer","family":"A-structural-access","list":"ag-base","workload":"value-spans","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"runtime","family":"all","list":"ag-base","workload":"parse","impl":"base","baselineImpl":null,"ratio":null,"nsPerLine":{"min":568.7577413118801,"median":572.455845058137,"max":601.9124889446055,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":164324,"linesUsed":164324,"status":"ok","note":"reference chunk-minimum"},
+    {"category":"runtime","family":"all","list":"ag-base","workload":"parse","impl":"head","baselineImpl":"base","ratio":{"min":0.9459488145264628,"median":1.001311336072413,"max":1.0067206168090457,"samples":9},"nsPerLine":{"min":568.9941614331038,"median":571.8051617628295,"max":586.9134971154547,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":164324,"linesUsed":164324,"status":"invalid","note":"invalid; range 0.0608"},
+    {"category":"consumer","family":"B-modifier-values","list":"advanced-values","workload":"advanced-values","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":420,"linesUsed":420,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./vocabulary checkModifierAt, ./vocabulary ModifierCheck.Ok, ./vocabulary ProductCode.AdgExtChrome, ./vocabulary getValueGrammar, ./vocabulary ValueGramma"},
+    {"category":"consumer","family":"C-domain-lists","list":"domain-values","workload":"domain-lists","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":7063,"linesUsed":7063,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./vocabulary checkModifierAt, ./vocabulary ModifierCheck.Ok, ./vocabulary ProductCode.AdgExtChrome, ./vocabulary getValueGrammar, ./vocabulary ValueGramma"},
+    {"category":"consumer","family":"C-domain-lists","list":"domain-values","workload":"domain-lists/parse-domain-list","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":7063,"linesUsed":7063,"status":"unavailable","note":"missing public API: . FilterListScanner.scan, . RuleKind.Network, . RuleKind.Cosmetic, . NetworkRuleDataReader.getPattern, . NetworkRuleDataReader.getModifierName, . NetworkRuleDataReader.getModifierValue, . parseDomainList; no measurement"},
+    {"category":"runtime","family":"comment","list":"ag-base","workload":"parse","impl":"base","baselineImpl":null,"ratio":null,"nsPerLine":{"min":1164.955235863386,"median":1189.1636709087359,"max":1203.601332291802,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":15362,"linesUsed":15362,"status":"ok","note":"reference chunk-minimum"},
+    {"category":"runtime","family":"comment","list":"ag-base","workload":"parse","impl":"head","baselineImpl":"base","ratio":{"min":0.9883281530085855,"median":1.0033721934460482,"max":1.0114597755824446,"samples":9},"nsPerLine":{"min":1168.883690274704,"median":1193.4128585687627,"max":1209.7866271752807,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":15362,"linesUsed":15362,"status":"ok","note":"no-difference; range 0.0231"},
+    {"category":"consumer","family":"D-record-compile","list":"ag-base","workload":"record-compile","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./vocabulary checkModifierAt, ./vocabulary ModifierCheck.Ok, ./vocabulary ProductCode.AdgExtChrome, ./vocabulary getValueGrammar, ./vocabulary ValueGramma"},
+    {"category":"consumer","family":"D-record-compile","list":"ag-base","workload":"record-compile/data-readers","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: . FilterListScanner.scan, . RuleKind.Network, . RuleKind.Cosmetic, . NetworkRuleDataReader.getPattern, . NetworkRuleDataReader.getModifierName, . NetworkRuleDataReader.getModifierValue, . CosmeticRuleDataReader.getBody,"},
+    {"category":"consumer","family":"E-cosmetic-classification","list":"cosmetic","workload":"cosmetic-record-compile","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./vocabulary checkModifierAt, ./vocabulary ModifierCheck.Ok, ./vocabulary ProductCode.AdgExtChrome, ./vocabulary getValueGrammar, ./vocabulary ValueGramma"},
+    {"category":"consumer","family":"E-cosmetic-classification","list":"cosmetic","workload":"cosmetic-scan-control","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./cursor SelectorReader.read; no measurement recorded"},
+    {"category":"consumer","family":"E-cosmetic-classification","list":"cosmetic","workload":"selector-facts","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./cursor SelectorReader.read; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"ag-base","workload":"conversion-read","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"ag-base","workload":"conversion-text","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish, ./converter listConversionToText"},
+    {"category":"consumer","family":"F-conversion","list":"ag-base","workload":"convert","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"ag-base","workload":"convert/raw-converter","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":20000,"linesUsed":20000,"status":"unavailable","note":"missing public API: . FilterListConversionResult; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"html-and-css","workload":"conversion-read","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":2600,"linesUsed":2600,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"html-and-css","workload":"conversion-text","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":2600,"linesUsed":2600,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish, ./converter listConversionToText"},
+    {"category":"consumer","family":"F-conversion","list":"html-and-css","workload":"convert","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":2600,"linesUsed":2600,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"html-and-css","workload":"convert/raw-converter","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":2600,"linesUsed":2600,"status":"unavailable","note":"missing public API: . FilterListConversionResult; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"ubo-filters","workload":"conversion-read","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10880,"linesUsed":10880,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"ubo-filters","workload":"conversion-text","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10880,"linesUsed":10880,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish, ./converter listConversionToText"},
+    {"category":"consumer","family":"F-conversion","list":"ubo-filters","workload":"convert","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10880,"linesUsed":10880,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next, ./converter StructuralConverter.convert, ./converter ListConversionBuilder.add, ./converter ListConversionBuilder.finish; no measurement recorded"},
+    {"category":"consumer","family":"F-conversion","list":"ubo-filters","workload":"convert/raw-converter","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10880,"linesUsed":10880,"status":"unavailable","note":"missing public API: . FilterListConversionResult; no measurement recorded"},
+    {"category":"consumer","family":"G-incremental","list":"changed-1","workload":"rescan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":1,"linesUsed":1,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"G-incremental","list":"changed-1","workload":"rescan/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":1,"linesUsed":1,"status":"unavailable","note":"missing public API: . FilterListScanner.scan, . RuleKind.Network, . RuleKind.Cosmetic; no measurement recorded"},
+    {"category":"consumer","family":"G-incremental","list":"changed-10","workload":"rescan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10,"linesUsed":10,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"G-incremental","list":"changed-10","workload":"rescan/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":10,"linesUsed":10,"status":"unavailable","note":"missing public API: . FilterListScanner.scan, . RuleKind.Network, . RuleKind.Cosmetic; no measurement recorded"},
+    {"category":"consumer","family":"G-incremental","list":"changed-100","workload":"rescan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":100,"linesUsed":100,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"G-incremental","list":"changed-100","workload":"rescan/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":100,"linesUsed":100,"status":"unavailable","note":"missing public API: . FilterListScanner.scan, . RuleKind.Network, . RuleKind.Cosmetic; no measurement recorded"},
+    {"category":"consumer","family":"G-incremental","list":"changed-1000","workload":"rescan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":1000,"linesUsed":1000,"status":"unavailable","note":"missing public API: ./cursor FilterListScanner.open, ./cursor FilterListScanner.next; no measurement recorded"},
+    {"category":"consumer","family":"G-incremental","list":"changed-1000","workload":"rescan/callback-scan","impl":"current","baselineImpl":null,"ratio":null,"nsPerLine":null,"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":1000,"linesUsed":1000,"status":"unavailable","note":"missing public API: . FilterListScanner.scan, . RuleKind.Network, . RuleKind.Cosmetic; no measurement recorded"},
+    {"category":"runtime","family":"net.plain","list":"ag-base","workload":"parse","impl":"base","baselineImpl":null,"ratio":null,"nsPerLine":{"min":247.00334967830597,"median":248.5890046223999,"max":270.93060674204094,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":64036,"linesUsed":64036,"status":"ok","note":"reference chunk-minimum"},
+    {"category":"runtime","family":"net.plain","list":"ag-base","workload":"parse","impl":"head","baselineImpl":"base","ratio":{"min":0.9152806318862785,"median":1.005806388070727,"max":1.0293026664567562,"samples":9},"nsPerLine":{"min":247.70898400899495,"median":250.03240885335333,"max":254.71772908988694,"samples":9},"bytesPerLine":null,"retainedBytesPerLine":null,"linesTotal":64036,"linesUsed":64036,"status":"invalid","note":"invalid; range 0.1140"}
+  ]
+}

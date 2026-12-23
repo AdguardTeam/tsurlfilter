@@ -6,7 +6,8 @@ import {
     vi,
 } from 'vitest';
 
-import { BENCHMARK_CONFIG, BROWSER_PROJECT } from '../../vitest.bench.config';
+import packageJson from '../../package.json';
+import { BENCHMARK_CONFIG, BROWSER_PROJECT, CONSUMER_ENTRY_SPECIFIERS } from '../../vitest.bench.config';
 
 import { BenchmarkPackage } from './benchmark-package';
 
@@ -63,5 +64,17 @@ describe('benchmark configuration', () => {
         vi.resetModules();
         vi.stubGlobal('crossOriginIsolated', true);
         await expect(import('./browser-setup')).resolves.toBeDefined();
+    });
+
+    it('loads only published entries in the consumer scenarios', () => {
+        const published = Object.keys(packageJson.exports);
+        expect(Object.keys(CONSUMER_ENTRY_SPECIFIERS)).toContain('.');
+        expect(published).toEqual(expect.arrayContaining(Object.keys(CONSUMER_ENTRY_SPECIFIERS)));
+
+        const [plugin] = BROWSER_PROJECT.plugins;
+        const id = plugin.resolveId('virtual:agtree-consumer-entries');
+        expect(plugin.resolveId('./other')).toBeUndefined();
+        expect(plugin.load(id!)).toContain('".": () => import("@adguard/agtree")');
+        expect(plugin.load('./other')).toBeUndefined();
     });
 });
