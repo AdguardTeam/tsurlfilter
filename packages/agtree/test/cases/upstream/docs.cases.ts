@@ -4021,7 +4021,7 @@ const cases: Case[] = [
     },
     {
         id: 'doc-validation-094',
-        input: '||example.com^$_=value',
+        input: '||example.com^$_x',
         spec: ['MODG-10'],
         facts: {
             kind: 'Network',
@@ -4033,11 +4033,35 @@ const cases: Case[] = [
                 kind: ValidationKind.Rule,
                 platform: ValidationPlatform.AdgAny,
                 verdict: ValidationVerdict.Error,
+                message: 'Invalid noop modifier',
             },
             {
                 kind: ValidationKind.Rule,
                 platform: ValidationPlatform.UboAny,
                 verdict: ValidationVerdict.Error,
+                message: 'Invalid noop modifier',
+            },
+        ],
+    },
+    {
+        id: 'doc-validation-095',
+        input: '||example.com^$___,image',
+        spec: ['MODG-10'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgAny,
+                verdict: ValidationVerdict.Ok,
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.UboAny,
+                verdict: ValidationVerdict.Ok,
             },
         ],
     },

@@ -1,5 +1,6 @@
 import * as z from 'zod';
 
+import { RoundTripMode } from '../../scripts/doc-example-types';
 import { CosmeticRuleType, NetworkRuleType, RuleCategory } from '../../src/nodes';
 import { AdblockSyntax } from '../../src/utils/adblockers';
 
@@ -87,6 +88,43 @@ const VALIDATED_RULE_TYPES: ReadonlySet<string> = new Set([
     CosmeticRuleType.ScriptletInjectionRule,
 ]);
 
+/**
+ * Round-trip mode as written in a case file.
+ */
+type RoundTripValue = `${RoundTripMode}`;
+
+/**
+ * Checks the generated text that a round-trip mode requires.
+ *
+ * @param input Rule text.
+ * @param mode Round-trip mode.
+ * @param output Expected generated text.
+ *
+ * @returns Error message, or `undefined` if the mode and the text fit together.
+ */
+const roundTripIssue = (
+    input: string,
+    mode: RoundTripMode,
+    output: string | undefined,
+): string | undefined => {
+    if (mode === RoundTripMode.Exact || mode === RoundTripMode.None) {
+        return output === undefined
+            ? undefined
+            : 'roundTripOutput is allowed only for whitespace and normalized round trips';
+    }
+    if (output === undefined) {
+        return 'Whitespace and normalized round trips require an exact roundTripOutput';
+    }
+    const onlyWhitespace = input.replace(/\s+/g, '') === output.replace(/\s+/g, '');
+    if (mode === RoundTripMode.Whitespace && !onlyWhitespace) {
+        return 'A whitespace round trip cannot change other characters, use normalized';
+    }
+    if (mode === RoundTripMode.Normalized && onlyWhitespace) {
+        return 'A normalized round trip changes more than whitespace, use whitespace';
+    }
+    return undefined;
+};
+
 const factSchema = z.object({
     kind: z.nativeEnum(RuleCategory),
     type: z.string().min(1),
@@ -169,7 +207,7 @@ const dialectExpectationSchema = z.object({
     facts: factSchema.optional(),
     error: errorSchema.optional(),
     loc: locationSchema.optional(),
-    roundTrip: z.enum(['exact', 'whitespace', 'none']).optional(),
+    roundTrip: z.nativeEnum(RoundTripMode).optional(),
     roundTripOutput: z.string().optional(),
     known: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
     factsKnown: z.string().regex(JIRA_KEY_PATTERN, 'Known must be a Jira key').optional(),
@@ -190,7 +228,7 @@ const caseSchema = z.object({
     facts: factSchema.optional(),
     error: errorSchema.optional(),
     loc: locationSchema.optional(),
-    roundTrip: z.enum(['exact', 'whitespace', 'none']).default('exact'),
+    roundTrip: z.nativeEnum(RoundTripMode).default(RoundTripMode.Exact),
     roundTripOutput: z.string().optional(),
     dialects: z.object({
         adguard: dialectExpectationSchema.optional(),
@@ -221,16 +259,11 @@ const caseSchema = z.object({
             message: 'An empty spec is allowed only for a regression case',
         });
     }
-    if (value.roundTrip === 'whitespace' && value.roundTripOutput === undefined) {
+    const roundTripMessage = roundTripIssue(value.input, value.roundTrip, value.roundTripOutput);
+    if (roundTripMessage) {
         context.addIssue({
             code: z.ZodIssueCode.custom,
-            message: 'Whitespace round trips require an exact roundTripOutput',
-            path: ['roundTripOutput'],
-        });
-    } else if (value.roundTrip !== 'whitespace' && value.roundTripOutput !== undefined) {
-        context.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'roundTripOutput is allowed only for whitespace round trips',
+            message: roundTripMessage,
             path: ['roundTripOutput'],
         });
     }
@@ -246,17 +279,15 @@ const caseSchema = z.object({
     }
     for (const [dialect, expectation] of Object.entries(value.dialects ?? {})) {
         const roundTrip = expectation?.roundTrip ?? value.roundTrip;
-        const roundTripOutput = expectation?.roundTripOutput ?? value.roundTripOutput;
-        if (roundTrip === 'whitespace' && roundTripOutput === undefined) {
+        const message = roundTripIssue(
+            value.input,
+            roundTrip,
+            expectation?.roundTripOutput ?? value.roundTripOutput,
+        );
+        if (message) {
             context.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: 'Whitespace round trips require an exact roundTripOutput',
-                path: ['dialects', dialect, 'roundTripOutput'],
-            });
-        } else if (roundTrip !== 'whitespace' && roundTripOutput !== undefined) {
-            context.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: 'roundTripOutput is allowed only for whitespace round trips',
+                message,
                 path: ['dialects', dialect, 'roundTripOutput'],
             });
         }
@@ -349,10 +380,10 @@ interface CaseBase {
     /**
      * Expected generator round-trip mode.
      */
-    roundTrip?: 'exact' | 'whitespace' | 'none';
+    roundTrip?: RoundTripValue;
 
     /**
-     * Exact generated text required for whitespace round trips.
+     * Exact generated text required for whitespace and normalized round trips.
      */
     roundTripOutput?: string;
 
@@ -413,7 +444,7 @@ export type DialectExpectation = {
     /**
      * Round-trip mode.
      */
-    roundTrip?: 'exact' | 'whitespace' | 'none';
+    roundTrip?: RoundTripValue;
     /**
      * Expected generated text.
      */
@@ -482,7 +513,7 @@ export type DefinedCase = Case & {
     /**
      * Round-trip mode.
      */
-    roundTrip: 'exact' | 'whitespace' | 'none';
+    roundTrip: RoundTripValue;
 };
 
 /**

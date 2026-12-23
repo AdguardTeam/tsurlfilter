@@ -80,9 +80,19 @@ const RESOLVED_SUPPORT_NAMES = new Map([
     ['SCRIPTLET-ubo-googletagservices_gpt', new Set(['ubo-googletagservices_gpt.js'])],
 ]);
 /**
+ * Reason shared by the cosmetic modifier rows without a semantic check.
+ */
+const COSMETIC_MODIFIER_GAP = 'No check reports an unknown cosmetic modifier name or an invalid value, '
+    + 'because AGTree has no validator for cosmetic modifiers.';
+
+/**
  * Rows whose documented behavior has no test, with the reason.
  */
 const MISSING_COVERAGE: Readonly<Record<string, string>> = {
+    'CMOD-adg-app': COSMETIC_MODIFIER_GAP,
+    'CMOD-adg-domain': COSMETIC_MODIFIER_GAP,
+    'CMOD-adg-path': COSMETIC_MODIFIER_GAP,
+    'CMOD-adg-url': COSMETIC_MODIFIER_GAP,
     'PSEUDO-adg-if-not':
         'No check reports the removed name, because AGTree has no validator for element hiding rules.',
 };
@@ -1029,10 +1039,7 @@ function curatedCase(row: Construct): CaseDraft | null {
         result.roundTripKnown = 'AG-63802';
     }
     if (DOCUMENTED_ROUND_TRIP[input]) {
-        if (DOCUMENTED_ROUND_TRIP[input].mode !== RoundTripMode.Whitespace) {
-            throw new Error(`${row.id}: a case cannot express a normalized round trip`);
-        }
-        result.roundTrip = 'whitespace';
+        result.roundTrip = DOCUMENTED_ROUND_TRIP[input].mode;
         result.roundTripOutput = DOCUMENTED_ROUND_TRIP[input].output;
     }
     if (row.id === 'COS-06') {
@@ -1047,7 +1054,7 @@ function curatedCase(row: Construct): CaseDraft | null {
         result.dialects = dialectRejections(ABP_DISABLED, ABP_CURATED.get(row.id)!);
     }
     if (override.roundTripOutput !== undefined) {
-        result.roundTrip = 'whitespace';
+        result.roundTrip = RoundTripMode.Normalized;
         result.roundTripOutput = override.roundTripOutput;
     }
     return result;

@@ -45,7 +45,7 @@ export interface ResolvedExpectation {
     roundTrip: DefinedCase['roundTrip'];
 
     /**
-     * Exact generated text required for whitespace round trips.
+     * Exact generated text required for whitespace and normalized round trips.
      */
     roundTripOutput?: DefinedCase['roundTripOutput'];
 
