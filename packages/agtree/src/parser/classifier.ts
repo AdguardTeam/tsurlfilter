@@ -109,7 +109,7 @@ export class RuleClassifier {
             return RuleClassifier.pack(RuleKind.Comment, 0, 0);
         }
 
-        // 4. Agent comment: `[…]`
+        // 4. Agent comment: `[…]` or `[$…`
         //    Rules like `[$adg-modifier]##selector` are caught by the cosmetic check above.
         if (AgentCommentClassifier.matches(ctx, ti, endTi)) {
             return RuleClassifier.pack(RuleKind.Comment, 0, 0);
