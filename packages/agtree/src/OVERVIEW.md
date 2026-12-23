@@ -695,7 +695,8 @@ export class FooPipelineParser {
 ### Step 7: Add tests
 
 - `test/cases/foo/*.cases.ts` — behavior cases with rule text and expected facts.
-  The compliance tests run them through every parser layer.
+  Import the file in `test/cases/index.ts` and add it to the catalog there. Then
+  the compliance tests run the cases through every parser layer.
 - `test/unit/foo/*.test.ts` — details of the public AST which a case cannot
   express, e.g. node locations.
 - `test/unit/structural/*.test.ts` — record layout and buffer capacity only.

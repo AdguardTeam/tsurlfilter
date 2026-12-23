@@ -89,7 +89,7 @@ export class AgentCommentParser implements StructuralParser {
     /**
      * Fills `ctx.data` with agent structural indices.
      *
-     * Assumes the caller has verified the rule starts with `[` and ends with `]`.
+     * Assumes the caller has verified the rule with `AgentCommentClassifier`.
      *
      * @param ctx Parser context (tokenizer output must be loaded).
      * @param startTi Inclusive start token index. Defaults to 0.
@@ -112,7 +112,7 @@ export class AgentCommentParser implements StructuralParser {
         // skip OpenSquare
         ti += 1;
 
-        // `[$path=/a]` is an AdGuard modifier list without a rule
+        // `[$path=/a]` is an AdGuard modifier list without a cosmetic rule
         const firstTi = skipWs(ctx, ti);
         if (firstTi < endTi && ctx.types[firstTi] === TokenType.DollarSign) {
             throw new AdblockSyntaxError(

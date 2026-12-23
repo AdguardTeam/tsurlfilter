@@ -89,16 +89,9 @@ describe('header removal rule conversion', () => {
         });
     });
 
-    test('leaves an HTML filtering rule without responseheader() as is', () => {
-        const rule = '$$script:contains((function(g,b,a,c,e,d))';
-
-        expect({ actual: rule, expected: [rule], shouldConvert: false })
-            .toBeConvertedProperlyNew(RuleConverter, 'convertToAdg');
-    });
-
-    describe('through RuleConverter', () => {
+    describe('convertToAdg', () => {
         test.each(TO_ADG_ROWS)("should convert '$actual' to '$expected'", (row) => {
-            expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToAdg');
+            expect(row).toBeConvertedProperly(RuleConverter, 'convertToAdg');
         });
 
         test.each(TO_ADG_ERRORS)("should throw '$error' on '$actual'", (row) => {

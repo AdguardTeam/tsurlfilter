@@ -1665,7 +1665,7 @@ describe('HtmlRuleConverter', () => {
     describe('through RuleConverter', () => {
         describe.each(BODY_MODES)('%s body', (_mode, options) => {
             test.each(TO_ADG_ROWS)("convertToAdg should convert '$actual' to '$expected'", (row) => {
-                expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToAdg', options);
+                expect(row).toBeConvertedProperly(RuleConverter, 'convertToAdg', options);
             });
 
             test.each(TO_ADG_ERRORS)("convertToAdg should throw '$error' on '$actual'", (row) => {
@@ -1673,7 +1673,7 @@ describe('HtmlRuleConverter', () => {
             });
 
             test.each(TO_UBO_ROWS)("convertToUbo should convert '$actual' to '$expected'", (row) => {
-                expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToUbo', options);
+                expect(row).toBeConvertedProperly(RuleConverter, 'convertToUbo', options);
             });
 
             test.each(TO_UBO_ERRORS)("convertToUbo should throw '$error' on '$actual'", (row) => {
@@ -1682,7 +1682,7 @@ describe('HtmlRuleConverter', () => {
         });
 
         test.each(TO_ADG_RAW_BODY_ROWS)("convertToAdg should keep '$actual' as-is", (row) => {
-            expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToAdg');
+            expect(row).toBeConvertedProperly(RuleConverter, 'convertToAdg');
         });
     });
 
@@ -1729,7 +1729,7 @@ describe('HtmlRuleConverter', () => {
         const rule = parser.parse(
             '$$div[tag-content="/ads/"]',
             { parseHtmlFilteringRuleBodies: true },
-        ) as HtmlFilteringRule;
+        );
 
         const conversionResult = RuleConverter.convertToAdg(rule);
 
@@ -1759,7 +1759,7 @@ describe('HtmlRuleConverter', () => {
          */
         const convertToAdgText = (rule: string): string => {
             const conversionResult = RuleConverter.convertToAdg(
-                parser.parse(rule, { parseHtmlFilteringRuleBodies: true }) as HtmlFilteringRule,
+                parser.parse(rule, { parseHtmlFilteringRuleBodies: true }),
             );
 
             expect(conversionResult.isConverted).toBe(true);
@@ -1876,7 +1876,7 @@ describe('HtmlRuleConverter', () => {
          */
         const convertToUboText = (rule: string): string => {
             const conversionResult = RuleConverter.convertToUbo(
-                parser.parse(rule, { parseHtmlFilteringRuleBodies: true }) as HtmlFilteringRule,
+                parser.parse(rule, { parseHtmlFilteringRuleBodies: true }),
             );
 
             expect(conversionResult.isConverted).toBe(true);
@@ -1955,7 +1955,7 @@ describe('HtmlRuleConverter', () => {
             const rule = parser.parse(
                 ruleText,
                 { parseHtmlFilteringRuleBodies: true },
-            ) as HtmlFilteringRule;
+            );
 
             const conversionResult = RuleConverter.convertToUbo(rule);
 

@@ -131,16 +131,27 @@ describe('case schema', () => {
         });
     });
 
-    it('requires an exact expected output for whitespace round trips', () => {
-        expect(() => defineCases('network/basic', [{
-            ...validCase,
-            roundTrip: 'whitespace',
-        }])).toThrow(/roundTripOutput/);
-        expect(defineCases('network/basic', [{
-            ...validCase,
-            roundTrip: 'whitespace',
-            roundTripOutput: validCase.input,
-        }])).toHaveLength(1);
+    describe.each([
+        { mode: 'whitespace', output: `${validCase.input} `, unfit: `${validCase.input}$script` },
+        { mode: 'normalized', output: `${validCase.input}$script`, unfit: `${validCase.input} ` },
+    ] as const)('$mode round trip', ({ mode, output, unfit }) => {
+        it.each([
+            ['base', (roundTripOutput?: string) => ({ roundTrip: mode, roundTripOutput })],
+            ['dialect', (roundTripOutput?: string) => ({
+                dialects: { adguard: { facts: validCase.facts, roundTrip: mode, roundTripOutput } },
+            })],
+        ])('requires a fitting output for the %s expectation', (_level, fields) => {
+            const define = (roundTripOutput?: string) => () => defineCases('network/basic', [{
+                ...validCase,
+                ...fields(roundTripOutput),
+            }]);
+
+            expect(define(output)()).toHaveLength(1);
+            expect(define()).toThrow(/require an exact roundTripOutput/);
+            expect(define(unfit)).toThrow(
+                mode === 'whitespace' ? /cannot change other characters/ : /changes more than whitespace/,
+            );
+        });
     });
 
     it.each(['exact', 'none'] as const)('rejects base roundTripOutput for %s round trips', (roundTrip) => {

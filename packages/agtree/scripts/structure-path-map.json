@@ -1082,6 +1082,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/parser/agent-comment-classifier.ts",
+            "target": "src/structural/comment/agent.ts",
+            "action": "merge",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/parser/classifier.ts",
             "target": "src/structural/classifier.ts",
             "action": "rename",

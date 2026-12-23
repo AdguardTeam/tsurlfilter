@@ -50,7 +50,7 @@ describe('element hiding rule conversion', () => {
                 shouldConvert: true,
             },
         ])("should convert '$actual'", (testData) => {
-            expect(testData).toBeConvertedProperlyNew(
+            expect(testData).toBeConvertedProperly(
                 RuleConverter,
                 'convertToUbo',
             );

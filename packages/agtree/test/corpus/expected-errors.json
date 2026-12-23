@@ -29751,6 +29751,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:2391:truncate-tail",
+    "sha256": "7d317b6ccad5994913c34c8583f504551d1873e64e1b91247e666180549445a0",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:2392:insert-,",
     "sha256": "743a196af0a199d3237be729b55a4fdf605b6fb5b67177dfeea3067496db6a0d",
     "options": [

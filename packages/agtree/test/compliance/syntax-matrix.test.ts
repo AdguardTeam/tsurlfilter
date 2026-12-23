@@ -128,11 +128,6 @@ const EXPECTED_GENERATED_ROWS = [
  * Tested rows with a semantic part that no validator or compatibility table covers.
  */
 const ROWS_WITHOUT_SEMANTIC_CHECK = new Set([
-    // AGTree has no table of cosmetic modifier names, so the rows claim no name check.
-    'CMOD-adg-app',
-    'CMOD-adg-domain',
-    'CMOD-adg-path',
-    'CMOD-adg-url',
     // The parser rejects the pseudo-element, and a linked case checks that.
     'HTML-04',
     // The parser accepts any condition name, and the linked cases check that.

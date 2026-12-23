@@ -615,8 +615,19 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
     ),
     network(
         'doc-validation-094',
-        '||example.com^$_=value',
+        '||example.com^$_x',
         ['MODG-10'],
-        rules([ValidationPlatform.AdgAny, ValidationPlatform.UboAny], ValidationVerdict.Error),
+        rules(
+            [ValidationPlatform.AdgAny, ValidationPlatform.UboAny],
+            ValidationVerdict.Error,
+            undefined,
+            'Invalid noop modifier',
+        ),
+    ),
+    network(
+        'doc-validation-095',
+        '||example.com^$___,image',
+        ['MODG-10'],
+        rules([ValidationPlatform.AdgAny, ValidationPlatform.UboAny], ValidationVerdict.Ok),
     ),
 ];

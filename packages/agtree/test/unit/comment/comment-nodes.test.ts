@@ -129,7 +129,12 @@ describe('agent names and versions', () => {
         '[$path=/page] ',
         '[$path=/[a-z]/]',
         '[$domain=/example[0-9]\\.(com|org)/]',
-    ])('rejects the AdGuard modifier list %j without a rule', (input) => {
+        '[$path=/a]/banner',
+        '[$path=/a]/banner[0-9]',
+        '[$path=/a]example.com',
+        '[$domain=example.com]||example.org^',
+        '[$path=/a',
+    ])('rejects the AdGuard modifier list %j without a cosmetic rule', (input) => {
         expect(() => parseAst(input)).toThrow('must be followed by a cosmetic rule');
     });
 

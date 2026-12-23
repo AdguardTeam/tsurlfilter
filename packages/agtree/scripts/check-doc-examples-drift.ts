@@ -56,7 +56,7 @@ const documents = await loadSourceDocuments(sources, {
 });
 const fixturePath = resolve(option('--fixture') ?? join(PACKAGE, 'test/fixtures/doc-examples.json'));
 const fixture = DocExamplesReader.read(JSON.parse(await readFile(fixturePath, 'utf8')));
-let unreviewedCount = 0;
+const unreviewedIds: string[] = [];
 for (const document of documents) {
     assertInspectedDesyncs(document.source, document.desyncs);
     const current = buildDocExamplesFixture([document]).examples;
@@ -65,7 +65,7 @@ for (const document of documents) {
     const unreviewed = new Set(
         current.filter((example) => example.review === ReviewState.Unreviewed).map((example) => example.id),
     );
-    unreviewedCount += diff.added.filter((example) => unreviewed.has(example.id)).length;
+    unreviewedIds.push(...diff.added.map((example) => example.id).filter((id) => unreviewed.has(id)));
     const counts = [
         `unchanged=${diff.unchanged}`,
         `added=${diff.added.length}`,
@@ -92,7 +92,7 @@ for (const document of documents) {
         console.warn(`INSPECTED DESYNC ${document.source.id} lines=${lines}`);
     }
 }
-if (process.argv.includes('--fail-on-added') && unreviewedCount > 0) {
-    console.error(`Unreviewed additions: ${unreviewedCount}`);
+if (process.argv.includes('--fail-on-added') && unreviewedIds.length > 0) {
+    console.error(`Unreviewed additions: ${unreviewedIds.length} (${unreviewedIds.join(', ')})`);
     process.exitCode = 1;
 }

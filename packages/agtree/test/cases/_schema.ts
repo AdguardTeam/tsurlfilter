@@ -1,5 +1,6 @@
 import * as z from 'zod';
 
+import { RoundTripMode } from '../../scripts/doc-example-types';
 import { CosmeticRuleType, NetworkRuleType, RuleCategory } from '../../src/nodes';
 import { AdblockSyntax } from '../../src/utils/adblockers';
 import { type JiraKey, KnownIssue } from '../known-issues';
@@ -92,7 +93,10 @@ const knownIssueSchema = z.nativeEnum(KnownIssue, {
     errorMap: () => ({ message: 'Known must be a name from test/known-issues.ts' }),
 });
 
-const ROUND_TRIP_MODES = ['exact', 'whitespace', 'normalized', 'none'] as const;
+/**
+ * Round-trip mode as written in a case file.
+ */
+type RoundTripValue = `${RoundTripMode}`;
 
 /**
  * Checks the generated text that a round-trip mode requires.
@@ -105,10 +109,10 @@ const ROUND_TRIP_MODES = ['exact', 'whitespace', 'normalized', 'none'] as const;
  */
 const roundTripIssue = (
     input: string,
-    mode: typeof ROUND_TRIP_MODES[number],
+    mode: RoundTripMode,
     output: string | undefined,
 ): string | undefined => {
-    if (mode === 'exact' || mode === 'none') {
+    if (mode === RoundTripMode.Exact || mode === RoundTripMode.None) {
         return output === undefined
             ? undefined
             : 'roundTripOutput is allowed only for whitespace and normalized round trips';
@@ -117,10 +121,10 @@ const roundTripIssue = (
         return 'Whitespace and normalized round trips require an exact roundTripOutput';
     }
     const onlyWhitespace = input.replace(/\s+/g, '') === output.replace(/\s+/g, '');
-    if (mode === 'whitespace' && !onlyWhitespace) {
+    if (mode === RoundTripMode.Whitespace && !onlyWhitespace) {
         return 'A whitespace round trip cannot change other characters, use normalized';
     }
-    if (mode === 'normalized' && onlyWhitespace) {
+    if (mode === RoundTripMode.Normalized && onlyWhitespace) {
         return 'A normalized round trip changes more than whitespace, use whitespace';
     }
     return undefined;
@@ -208,7 +212,7 @@ const dialectExpectationSchema = z.object({
     facts: factSchema.optional(),
     error: errorSchema.optional(),
     loc: locationSchema.optional(),
-    roundTrip: z.enum(ROUND_TRIP_MODES).optional(),
+    roundTrip: z.nativeEnum(RoundTripMode).optional(),
     roundTripOutput: z.string().optional(),
     known: knownIssueSchema.optional(),
     factsKnown: knownIssueSchema.optional(),
@@ -229,7 +233,7 @@ const caseSchema = z.object({
     facts: factSchema.optional(),
     error: errorSchema.optional(),
     loc: locationSchema.optional(),
-    roundTrip: z.enum(ROUND_TRIP_MODES).default('exact'),
+    roundTrip: z.nativeEnum(RoundTripMode).default(RoundTripMode.Exact),
     roundTripOutput: z.string().optional(),
     dialects: z.object({
         adguard: dialectExpectationSchema.optional(),
@@ -384,7 +388,7 @@ interface CaseBase {
     /**
      * Expected generator round-trip mode.
      */
-    roundTrip?: typeof ROUND_TRIP_MODES[number];
+    roundTrip?: RoundTripValue;
 
     /**
      * Exact generated text required for whitespace and normalized round trips.
@@ -448,7 +452,7 @@ export type DialectExpectation = {
     /**
      * Round-trip mode.
      */
-    roundTrip?: typeof ROUND_TRIP_MODES[number];
+    roundTrip?: RoundTripValue;
     /**
      * Expected generated text.
      */
@@ -517,7 +521,7 @@ export type DefinedCase = Case & {
     /**
      * Round-trip mode.
      */
-    roundTrip: typeof ROUND_TRIP_MODES[number];
+    roundTrip: RoundTripValue;
 };
 
 /**

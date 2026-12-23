@@ -669,11 +669,11 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
 describe('ScriptletRuleConverter', () => {
     describe('through RuleConverter', () => {
         test.each(TO_ADG_ROWS)("convertToAdg should convert '$actual' to '$expected'", (row) => {
-            expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToAdg');
+            expect(row).toBeConvertedProperly(RuleConverter, 'convertToAdg');
         });
 
         test.each(TO_UBO_ROWS)("convertToUbo should convert '$actual' to '$expected'", (row) => {
-            expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToUbo');
+            expect(row).toBeConvertedProperly(RuleConverter, 'convertToUbo');
         });
 
         test.each(TO_UBO_ERRORS)("convertToUbo should throw '$error' on '$actual'", (row) => {
@@ -686,7 +686,7 @@ describe('ScriptletRuleConverter', () => {
         // eslint-disable-next-line max-len
         const actual = 'example.com##+js(json-prune-fetch-response, a, b, propsToMatch, /foo, unknownKey, /baz)';
 
-        RuleConverter.convertToAdg(parser.parse(actual) as ScriptletInjectionRule);
+        RuleConverter.convertToAdg(parser.parse(actual));
 
         expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('unknownKey'));
         warnSpy.mockRestore();

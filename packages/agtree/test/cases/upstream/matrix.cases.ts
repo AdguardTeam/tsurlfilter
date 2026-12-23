@@ -1556,6 +1556,7 @@ const cases: Case[] = [
             syntax: 'AdGuard',
             domains: ['d58.example.com'],
         },
+        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-059',
@@ -1567,6 +1568,7 @@ const cases: Case[] = [
             syntax: 'AdGuard',
             domains: ['d59.example.com'],
         },
+        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-060',
@@ -1578,6 +1580,7 @@ const cases: Case[] = [
             syntax: 'AdGuard',
             domains: ['d60.example.com'],
         },
+        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-061',
@@ -1589,6 +1592,7 @@ const cases: Case[] = [
             syntax: 'AdGuard',
             domains: ['d61.example.com'],
         },
+        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-062',

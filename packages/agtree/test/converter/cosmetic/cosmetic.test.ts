@@ -798,18 +798,20 @@ const TO_UBO_ROWS: ConversionRow[] = [
     },
 ];
 
-describe('CosmeticRuleConverter', () => {
-    describe('through RuleConverter', () => {
-        test.each(TO_ADG_ROWS)("convertToAdg should convert '$actual' to '$expected'", (row) => {
-            expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToAdg');
+describe('cosmetic rule conversion', () => {
+    describe('convertToAdg', () => {
+        test.each(TO_ADG_ROWS)("should convert '$actual' to '$expected'", (row) => {
+            expect(row).toBeConvertedProperly(RuleConverter, 'convertToAdg');
         });
 
-        test.each(TO_ADG_ERRORS)("convertToAdg should throw '$error' on '$actual'", (row) => {
+        test.each(TO_ADG_ERRORS)("should throw '$error' on '$actual'", (row) => {
             expectConversionError(row, RuleConverter.convertToAdg);
         });
+    });
 
-        test.each(TO_UBO_ROWS)("convertToUbo should convert '$actual' to '$expected'", (row) => {
-            expect(row).toBeConvertedProperlyNew(RuleConverter, 'convertToUbo');
+    describe('convertToUbo', () => {
+        test.each(TO_UBO_ROWS)("should convert '$actual' to '$expected'", (row) => {
+            expect(row).toBeConvertedProperly(RuleConverter, 'convertToUbo');
         });
     });
 });
