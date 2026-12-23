@@ -44,9 +44,8 @@ describe('domain list parsing', () => {
         ['example.com', ',', [['example.com', 0]]],
         ['example.com,test.org,foo.net', ',', [['example.com', 0], ['test.org', 12], ['foo.net', 21]]],
         ['example.com|test.org', '|', [['example.com', 0], ['test.org', 12]]],
-        [' example.com , test.org ', ',', [['example.com', 1], ['test.org', 15]]],
         ['пример.рф,test.com', ',', [['пример.рф', 0], ['test.com', 10]]],
-    ])('splits and trims the domains of "%s" at "%s"', (input, separator, expected) => {
+    ])('splits the domains of "%s" at "%s"', (input, separator, expected) => {
         expectDomains(input, separator, expected);
     });
 

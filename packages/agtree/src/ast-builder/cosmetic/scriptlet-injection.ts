@@ -33,6 +33,7 @@ import {
     CR_DOMAIN_COUNT,
     CR_FLAG_EXCEPTION,
     CR_FLAG_HAS_ADG_MODS,
+    CR_FLAG_HAS_UBO_MODS,
     CR_FLAGS_OFFSET,
     CR_MODIFIER_COUNT_OFFSET,
     CR_MODIFIER_RECORDS_OFFSET,
@@ -43,7 +44,7 @@ import {
 } from '../../parser/cosmetic/constants';
 import { NO_VALUE } from '../../parser/network/constants';
 import { QuoteType, QuoteUtils } from '../../utils';
-import { ESCAPE_CHARACTER } from '../../utils/constants';
+import { ESCAPE_CHARACTER, SEMICOLON } from '../../utils/constants';
 import {
     SYNTAX_ABP,
     SYNTAX_ADG,
@@ -53,6 +54,8 @@ import {
 import { DomainListAstBuilder } from '../misc/domain-list';
 import { ModifierListAstBuilder } from '../misc/modifier-list';
 import type { ParseOptions } from '../options';
+
+import { ElementHidingAstBuilder } from './element-hiding';
 
 /**
  * Determines the quote type of a raw scriptlet parameter.
@@ -149,6 +152,18 @@ export class ScriptletInjectionAstBuilder {
             );
         }
 
+        if ((flags & CR_FLAG_HAS_UBO_MODS) !== 0) {
+            modifiers = ElementHidingAstBuilder.buildUboModifiers(
+                source,
+                data,
+                data[dataOffset + CR_MODIFIER_COUNT_OFFSET],
+                data[dataOffset + CR_BODY_START],
+                data[dataOffset + CR_BODY_END],
+                isLocIncluded,
+                dataOffset,
+            ).modifierList;
+        }
+
         // Read separator position and build separator Value
         const sepSourceStart = data[dataOffset + CR_SEP_SOURCE_START];
         const sepLen = (flags >>> CR_SEP_LEN_SHIFT) & CR_SEP_LEN_MASK;
@@ -240,6 +255,7 @@ export class ScriptletInjectionAstBuilder {
         const result: ScriptletInjectionRuleBody = {
             type: NodeType.ScriptletInjectionRuleBody,
             children: [],
+            trailingSemicolon: false,
         };
 
         if (isLocIncluded) {
@@ -330,6 +346,7 @@ export class ScriptletInjectionAstBuilder {
         const result: ScriptletInjectionRuleBody = {
             type: NodeType.ScriptletInjectionRuleBody,
             children: [],
+            trailingSemicolon: false,
         };
 
         if (isLocIncluded) {
@@ -390,6 +407,9 @@ export class ScriptletInjectionAstBuilder {
 
             result.children.push(parameterList);
         }
+
+        // Only white space and the separator can follow the last parameter
+        result.trailingSemicolon = callCount > 0 && source.slice(data[di - 1], bodyEnd).includes(SEMICOLON);
 
         return result;
     }

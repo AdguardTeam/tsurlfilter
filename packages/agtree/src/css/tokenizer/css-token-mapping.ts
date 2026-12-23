@@ -417,6 +417,20 @@ export function cssStringLength(
 }
 
 /**
+ * Skips a CSS string or a CSS comment.
+ *
+ * @param types Token type buffer.
+ * @param offset Start index.
+ * @param tokenCount Total valid tokens.
+ *
+ * @returns Index after the string or the comment, or `offset` if neither
+ * starts there.
+ */
+export function skipCssText(types: Uint8Array, offset: number, tokenCount: number): number {
+    return offset + (cssStringLength(types, offset, tokenCount) || cssCommentLength(types, offset, tokenCount));
+}
+
+/**
  * Whether a {@link cssStringLength} span is an unterminated string.
  *
  * `cssStringLength` ends a span at the closing quote, at a bad-string

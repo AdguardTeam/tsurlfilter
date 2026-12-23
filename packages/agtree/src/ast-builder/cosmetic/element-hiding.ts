@@ -231,7 +231,7 @@ export class ElementHidingAstBuilder {
      *
      * @throws {Error} If :style() or :remove() modifier is encountered.
      */
-    private static buildUboModifiers(
+    public static buildUboModifiers(
         source: string,
         data: Int32Array,
         uboModCount: number,

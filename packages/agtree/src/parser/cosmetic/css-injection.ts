@@ -11,10 +11,9 @@
  * {@link findRawArgumentEnd}.
  */
 
-import { cssStringLength, isCssStringUnterminated } from '../../css/tokenizer/css-token-mapping';
+import { cssStringLength, isCssStringUnterminated, skipCssText } from '../../css/tokenizer/css-token-mapping';
 import { isCssIdentRun } from '../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
-import { EmptyDeclarationListError } from '../../errors/empty-declaration-list-error';
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
 import {
@@ -49,6 +48,7 @@ import {
 } from './constants';
 
 const MEDIA_KEYWORD = 'media';
+const EMPTY_DECLARATION_LIST_ERROR = 'CSS injection declaration list is empty';
 
 /**
  * Scan forward for an OpenBrace token at a target brace depth, skipping
@@ -240,8 +240,9 @@ function assertNoTrailingContent(ctx: ParserContext, closeBraceTi: number, endTi
  * for the actual keyword check — consistent with how other parsers
  * handle ident matching.
  *
- * CSS strings are skipped as a whole, so a quoted value such as
- * `content: 'remove: true'` does not set the removal flag.
+ * CSS strings and comments are skipped, so `content: 'remove: true'` does not
+ * set the removal flag. A longer value, e.g. `true-ish`, is an ordinary
+ * declaration.
  *
  * Guards against partial-ident false positives (e.g. `no-remove: true`)
  * by checking that the `Letter` token for "remove" is not preceded by
@@ -265,12 +266,11 @@ function detectRemoveTrue(
     const TRUE = 'true';
 
     for (let ti = dlStartTi; ti < dlEndTi; ti += 1) {
-        // Skip CSS strings as a whole: a quoted value such as
-        // `content: 'remove: true'` must not be detected as the `remove`
-        // property.
-        const strLen = cssStringLength(types, ti, dlEndTi);
-        if (strLen > 0) {
-            ti += strLen - 1;
+        // Text in a string or in a comment is not a property, e.g.
+        // `content: 'remove: true'`.
+        const textEndTi = skipCssText(types, ti, dlEndTi);
+        if (textEndTi > ti) {
+            ti = textEndTi - 1;
             continue;
         }
 
@@ -332,6 +332,11 @@ function detectRemoveTrue(
             );
         }
 
+        if (next + 1 < dlEndTi && isCssIdentRun(types[next + 1])) {
+            // eslint-disable-next-line no-continue
+            continue;
+        }
+
         const valStart = ends[next - 1];
         const valEnd = ends[next];
 
@@ -384,6 +389,101 @@ function matchAtMedia(ctx: ParserContext, ti: number, endTi: number): number {
     }
 
     return 2; // consumed AtSign + Letter
+}
+
+/**
+ * Rejects an at-rule where a selector must stand. Only `@media` is supported.
+ *
+ * @param ctx Parser context.
+ * @param ti Token index where the selector starts.
+ * @param endTi Exclusive end of the range.
+ *
+ * @throws {AdblockSyntaxError} If the text at `ti` is an at-rule.
+ */
+function rejectAtRule(ctx: ParserContext, ti: number, endTi: number): void {
+    if (ti >= endTi || ctx.types[ti] !== TokenType.AtSign) {
+        return;
+    }
+
+    let nameEndTi = ti + 1;
+    while (nameEndTi < endTi && isCssIdentRun(ctx.types[nameEndTi])) {
+        nameEndTi += 1;
+    }
+
+    const start = tokenStart(ctx, ti);
+    const end = ctx.ends[nameEndTi - 1];
+    throw new AdblockSyntaxError(
+        `Unsupported at-rule '${ctx.source.slice(start, end)}', only '@media' is supported`,
+        start,
+        end,
+    );
+}
+
+/**
+ * Finds the end of a regexp literal of an ABP snippet argument.
+ *
+ * @param types Token types.
+ * @param slashTi Token index of the opening `/`.
+ * @param endTi Exclusive end of the range.
+ *
+ * @returns Token index of the closing `/`, or `-1`.
+ */
+function findSnippetRegexEnd(types: Uint8Array, slashTi: number, endTi: number): number {
+    for (let ti = slashTi + 1; ti < endTi; ti += 1) {
+        if (types[ti] === TokenType.Slash) {
+            return ti;
+        }
+    }
+
+    return -1;
+}
+
+/**
+ * Checks whether the body of a `#$#` rule is a CSS injection, and not an ABP
+ * snippet call.
+ *
+ * A CSS injection ends with the block of its rule. A body that starts with an
+ * at-rule or that opens a block without closing it is neither of them, so it is
+ * also handled as CSS, and the CSS parser reports the error.
+ *
+ * @param ctx Parser context.
+ * @param startTi First token of the body.
+ * @param endTi Exclusive end of the body.
+ *
+ * @returns Whether the CSS injection parser owns the body.
+ */
+export function isCssInjectionBody(ctx: ParserContext, startTi: number, endTi: number): boolean {
+    const { types } = ctx;
+
+    if (startTi < endTi && types[startTi] === TokenType.AtSign) {
+        return true;
+    }
+
+    const lastTi = lastNonWs(ctx, startTi, endTi);
+    if (lastTi > startTi && types[lastTi] === TokenType.CloseBrace) {
+        return findOpenBrace(ctx, startTi, endTi, 0) !== -1;
+    }
+
+    // Look for a block without a closing brace. Strings and regexp literals of
+    // snippet arguments can contain any brace.
+    let depth = 0;
+    let hasUnclosedLiteral = false;
+    for (let ti = startTi; ti < endTi; ti += 1) {
+        const type = types[ti];
+        if (type === TokenType.OpenBrace) {
+            depth += 1;
+        } else if (type === TokenType.CloseBrace) {
+            depth = Math.max(0, depth - 1);
+        } else if (type === TokenType.Quote || type === TokenType.Apostrophe) {
+            ti += cssStringLength(types, ti, endTi) - 1;
+        } else if (type === TokenType.Slash && !hasUnclosedLiteral) {
+            const literalEndTi = findSnippetRegexEnd(types, ti, endTi);
+            hasUnclosedLiteral = literalEndTi === -1;
+            ti = hasUnclosedLiteral ? ti : literalEndTi;
+        }
+    }
+
+    return depth > 0;
 }
 
 /**
@@ -505,6 +605,8 @@ export class AdgCssInjectionParser implements StructuralParser {
 
         // --- Parse CSS rule: selector { declarations } ---
 
+        rejectAtRule(ctx, ruleStartTi, endTi);
+
         // Find the rule's open brace
         const innerOpenBraceTi = findOpenBrace(ctx, ruleStartTi, endTi, 0);
         if (innerOpenBraceTi < 0) {
@@ -570,7 +672,8 @@ export class AdgCssInjectionParser implements StructuralParser {
         const dlEndTi = lastNonWs(ctx, dlCandidateStartTi, innerCloseBraceTi);
 
         if (dlEndTi < 0) {
-            throw new EmptyDeclarationListError(
+            throw new AdblockSyntaxError(
+                EMPTY_DECLARATION_LIST_ERROR,
                 ends[innerOpenBraceTi],
                 ends[innerCloseBraceTi],
             );

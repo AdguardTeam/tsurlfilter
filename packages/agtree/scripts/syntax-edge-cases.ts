@@ -425,12 +425,16 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         input: '## .ad',
         spec: ['COS-13'],
         facts: cosmeticFacts('ElementHidingRule', COMMON, { domains: [] }),
+        roundTrip: 'whitespace',
+        roundTripOutput: '##.ad',
     },
     {
         id: 'doc-cosmetic-012',
         input: '#@# .ad',
         spec: ['COS-01', 'COS-13'],
         facts: cosmeticFacts('ElementHidingRule', COMMON, { domains: [], exception: true }),
+        roundTrip: 'whitespace',
+        roundTripOutput: '#@#.ad',
     },
     {
         id: 'doc-cosmetic-013',
@@ -517,8 +521,8 @@ export const EDGE_CASES: readonly EdgeCase[] = [
     {
         id: 'doc-cosmetic-026',
         input: '||example.com/path##anchor',
-        spec: ['NET-12'],
-        facts: networkFacts('||example.com/path##anchor'),
+        spec: ['NET-11'],
+        facts: cosmeticFacts('ElementHidingRule', COMMON, { domains: ['||example.com/path'] }),
     },
     {
         id: 'doc-cosmetic-027',

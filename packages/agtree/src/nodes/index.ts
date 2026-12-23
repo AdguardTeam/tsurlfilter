@@ -1324,7 +1324,8 @@ export interface CssInjectionRuleBody extends Node {
     declarationList?: CssDeclarationList | Raw;
 
     /**
-     * Remove flag.
+     * Whether the rule removes the matched elements. An AdGuard rule also keeps
+     * the text of its block, e.g. `remove: true;`, in `declarationList`.
      */
     remove?: boolean;
 }
@@ -1377,6 +1378,12 @@ export interface CssDeclarationList extends Node {
      * Ordered list of declarations.
      */
     children: CssDeclaration[];
+
+    /**
+     * Whether a semicolon follows the last declaration, e.g. in
+     * `{ color: red; }`.
+     */
+    trailingSemicolon: boolean;
 }
 
 /**
@@ -1490,46 +1497,6 @@ export interface CssAtRule extends Node {
 }
 
 /**
- * Parse options for the CSS at-rule parser.
- */
-export interface CssAtRuleParseOptions {
-    /**
-     * Whether to include location info (start/end) in AST nodes.
-     *
-     * Defaults to `true`.
-     */
-    isLocIncluded?: boolean;
-
-    /**
-     * Whether to parse the prelude into a CssAtRulePrelude node.
-     * When `false`, the prelude is returned as a `Raw` node.
-     *
-     * Defaults to `true`.
-     */
-    parsePrelude?: boolean;
-
-    /**
-     * Whether to parse the block body into a CssBlock.
-     * When `false`, the block is returned as a `Raw` node.
-     *
-     * Defaults to `true`.
-     */
-    parseBlock?: boolean;
-
-    /**
-     * Whether to parse qualified rules inside the block (selectors and declarations).
-     * Only meaningful when `parseBlock` is `true`.
-     *
-     * When `false` and the block has content, the block body is returned as a `Raw` node.
-     * When `false` and the block is empty (`{ }`), a `CssBlock` with an empty
-     * `CssDeclarationList` is returned (there is no content to preserve as raw text).
-     *
-     * Defaults to `true`.
-     */
-    parseBlockRules?: boolean;
-}
-
-/**
  * Parse options for the CSS rule parser.
  */
 export interface CssRuleParseOptions {
@@ -1587,6 +1554,12 @@ export interface ScriptletInjectionRuleBody extends Node {
      * List of scriptlets (list of parameter lists).
      */
     children: ParameterList[];
+
+    /**
+     * Whether a semicolon follows the last call of an Adblock Plus snippet
+     * chain, e.g. in `#$#log a; log b;`. It is `false` in other syntaxes.
+     */
+    trailingSemicolon: boolean;
 }
 
 /**

@@ -12,7 +12,7 @@
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { REGION_DOMAINS } from '../../errors/capacity-overflow-error';
 import { TokenType } from '../../tokenizer/token-types';
-import { REGEXP_FLAGS, UNCLOSED_REGEXP_LITERAL_ERROR } from '../../utils/constants';
+import { LIST_PARSE_ERROR_PREFIX, REGEXP_FLAGS } from '../../utils/constants';
 import type { ParserContext } from '../context';
 import {
     CTX_STATUS_HARD_CAP,
@@ -48,18 +48,28 @@ export class DomainListParser implements StructuralParser {
     /**
      * Preparse a domain list from the token stream.
      *
+     * White space can stand only before the first item, unless
+     * `allowWhitespace` is set.
+     *
      * @param ctx Parser context.
      * @param startTi Start token index (inclusive).
      * @param endTi End token index (exclusive).
      * @param separatorType TokenType.Comma or TokenType.Pipe.
+     * @param allowRegex Whether an item can be a regexp literal. Domain lists
+     * allow it, app, method and stealth-option lists do not.
+     * @param allowWhitespace Whether white space can stand inside and around the
+     * items. Application names can contain a space.
      *
-     * @throws {Error} If domain list has empty items or invalid structure.
+     * @throws {AdblockSyntaxError} If the list has an empty item, a misplaced
+     * exception marker, white space, or an unclosed regexp literal.
      */
     public static parse(
         ctx: ParserContext,
         startTi: number,
         endTi: number,
         separatorType: TokenType.Comma | TokenType.Pipe,
+        allowRegex = true,
+        allowWhitespace = false,
     ): void {
         const { types } = ctx;
         let domainCount = 0;
@@ -69,6 +79,15 @@ export class DomainListParser implements StructuralParser {
         if (itemStartTi >= endTi) {
             ctx.data[CR_DOMAIN_COUNT] = 0;
             return;
+        }
+
+        if (types[itemStartTi] === separatorType) {
+            throw DomainListParser.error(
+                ctx,
+                LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING,
+                itemStartTi,
+                itemStartTi,
+            );
         }
 
         let recordsOffset = domainRecordsOffset(ctx);
@@ -84,6 +103,8 @@ export class DomainListParser implements StructuralParser {
             // literal means that the literal is unclosed if no closing
             // delimiter is found before the end of the value.
             let hasUnescapedSeparator = false;
+            let whitespaceTi = -1;
+            let doubleSeparatorTi = -1;
 
             // Check if this item is a regex domain. A negated regex domain
             // starts with `~`, so skip the exception marker and whitespace
@@ -93,7 +114,7 @@ export class DomainListParser implements StructuralParser {
                 regexStartTi = skipWs(ctx, regexStartTi + 1, endTi);
             }
 
-            if (types[regexStartTi] === TokenType.Slash) {
+            if (allowRegex && regexStartTi < endTi && types[regexStartTi] === TokenType.Slash) {
                 inRegex = true;
                 itemEndTi = regexStartTi + 1;
             }
@@ -109,6 +130,11 @@ export class DomainListParser implements StructuralParser {
                 }
 
                 if (inRegex) {
+                    // An empty item is an error even if the literal is unclosed.
+                    if (t === separatorType && types[itemEndTi + 1] === separatorType && itemEndTi + 1 < endTi) {
+                        doubleSeparatorTi = itemEndTi;
+                    }
+
                     // Track depth for brackets, parens, braces
                     if (t === TokenType.OpenSquare) {
                         bracketDepth += 1;
@@ -152,43 +178,59 @@ export class DomainListParser implements StructuralParser {
                     break;
                 }
 
+                if (t === TokenType.Whitespace && whitespaceTi === -1) {
+                    whitespaceTi = itemEndTi;
+                }
+
                 itemEndTi += 1;
             }
 
-            // A regexp literal without a closing delimiter is valid only as
-            // the last item, e.g. `example.org|/a\/`. If a real separator
-            // follows the item, the parser would silently drop the rest of
-            // the list, so the list is syntactically invalid.
-            if (inRegex && hasUnescapedSeparator) {
-                throw new AdblockSyntaxError(
-                    UNCLOSED_REGEXP_LITERAL_ERROR,
-                    tokenStart(ctx, regexStartTi),
-                    ctx.ends[endTi - 1],
-                );
+            if (inRegex) {
+                if (doubleSeparatorTi !== -1) {
+                    throw DomainListParser.error(
+                        ctx,
+                        LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                        doubleSeparatorTi,
+                        doubleSeparatorTi + 1,
+                    );
+                }
+
+                // A regexp literal without a closing delimiter is valid only as
+                // the last item, e.g. `example.org|/a\/`. If a real separator
+                // follows the item, the parser would silently drop the rest of
+                // the list, so the list is syntactically invalid.
+                if (hasUnescapedSeparator) {
+                    throw DomainListParser.error(
+                        ctx,
+                        LIST_PARSE_ERROR_PREFIX.UNCLOSED_REGEXP_LITERAL,
+                        regexStartTi,
+                        endTi - 1,
+                    );
+                }
             }
 
-            // Trim trailing whitespace from item
             const lastNonWsTi = skipWsBack(ctx, itemEndTi - 1, itemStartTi);
-
-            if (lastNonWsTi < itemStartTi) {
-                throw new AdblockSyntaxError(
-                    'Domain list contains empty item',
-                    tokenStart(ctx, itemStartTi),
-                    ctx.ends[itemStartTi],
-                );
-            }
 
             // Check for exception flag (~)
             let isException = false;
             let valueStartTi = itemStartTi;
             if (types[itemStartTi] === TokenType.Tilde) {
                 isException = true;
-                valueStartTi = skipWs(ctx, itemStartTi + 1, endTi);
-                if (valueStartTi > lastNonWsTi) {
-                    throw new AdblockSyntaxError(
-                        'Domain list contains empty item after ~',
-                        tokenStart(ctx, itemStartTi),
-                        ctx.ends[itemStartTi],
+                valueStartTi = itemStartTi + 1;
+                DomainListParser.checkExceptionMarker(ctx, itemStartTi, endTi, separatorType);
+            }
+
+            if (!allowWhitespace) {
+                // White space inside a closed regexp literal belongs to it.
+                const misplacedTi = whitespaceTi === -1 && lastNonWsTi + 1 < itemEndTi && !inRegex
+                    ? lastNonWsTi + 1
+                    : whitespaceTi;
+                if (misplacedTi !== -1) {
+                    throw DomainListParser.error(
+                        ctx,
+                        LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE,
+                        misplacedTi,
+                        misplacedTi,
                     );
                 }
             }
@@ -196,14 +238,6 @@ export class DomainListParser implements StructuralParser {
             // Compute source positions
             const valueStart = tokenStart(ctx, valueStartTi);
             const valueEnd = ctx.ends[lastNonWsTi];
-
-            if (valueEnd <= valueStart) {
-                throw new AdblockSyntaxError(
-                    'Domain list contains empty item',
-                    tokenStart(ctx, itemStartTi),
-                    ctx.ends[lastNonWsTi],
-                );
-            }
 
             // Check capacity
             if (domainCount >= ctx.maxDomains) {
@@ -233,24 +267,102 @@ export class DomainListParser implements StructuralParser {
 
             domainCount += 1;
 
-            // Move to next item (skip separator if present)
-            if (itemEndTi < endTi && types[itemEndTi] === separatorType) {
-                itemStartTi = skipWs(ctx, itemEndTi + 1, endTi);
-                // Check for trailing separator
-                if (itemStartTi >= endTi) {
-                    throw new AdblockSyntaxError(
-                        'Domain list has trailing separator',
-                        ctx.ends[itemEndTi],
-                        ctx.ends[itemEndTi],
-                    );
-                }
-            } else {
-                itemStartTi = itemEndTi;
+            // Move to the next item.
+            if (itemEndTi >= endTi) {
+                break;
+            }
+
+            itemStartTi = skipWs(ctx, itemEndTi + 1, endTi);
+
+            if (itemStartTi >= endTi) {
+                throw DomainListParser.error(
+                    ctx,
+                    LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END,
+                    itemEndTi,
+                    itemEndTi,
+                );
+            }
+            if (types[itemStartTi] === separatorType) {
+                throw DomainListParser.error(
+                    ctx,
+                    LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM,
+                    itemEndTi,
+                    itemStartTi,
+                );
+            }
+            if (!allowWhitespace && itemStartTi > itemEndTi + 1) {
+                throw DomainListParser.error(
+                    ctx,
+                    LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE,
+                    itemEndTi + 1,
+                    itemEndTi + 1,
+                );
             }
         }
 
-        // Check for leading separator (caught by empty first item)
         ctx.data[CR_DOMAIN_COUNT] = domainCount;
+    }
+
+    /**
+     * Checks the token after an exception marker.
+     *
+     * @param ctx Parser context.
+     * @param markerTi Token index of the `~`.
+     * @param endTi End token index (exclusive).
+     * @param separatorType Separator of the list.
+     *
+     * @throws {AdblockSyntaxError} If the marker has no item directly after it.
+     */
+    private static checkExceptionMarker(
+        ctx: ParserContext,
+        markerTi: number,
+        endTi: number,
+        separatorType: TokenType,
+    ): void {
+        const nextTi = markerTi + 1;
+
+        if (nextTi >= endTi) {
+            throw DomainListParser.error(ctx, LIST_PARSE_ERROR_PREFIX.NO_ITEM_AFTER_NEGATION, markerTi, markerTi);
+        }
+
+        switch (ctx.types[nextTi]) {
+            case TokenType.Tilde:
+                throw DomainListParser.error(ctx, LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION, markerTi, nextTi);
+            case separatorType:
+                throw DomainListParser.error(
+                    ctx,
+                    LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION,
+                    markerTi,
+                    nextTi,
+                );
+            case TokenType.Whitespace:
+                throw DomainListParser.error(
+                    ctx,
+                    LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION,
+                    markerTi,
+                    nextTi,
+                );
+            default:
+        }
+    }
+
+    /**
+     * Creates a syntax error for a token range.
+     *
+     * @param ctx Parser context.
+     * @param message Error message.
+     * @param firstTi First token of the range.
+     * @param lastTi Last token of the range (inclusive).
+     *
+     * @returns Syntax error.
+     */
+    private static error(
+        ctx: ParserContext,
+        message: string,
+        firstTi: number,
+        lastTi: number,
+    ): AdblockSyntaxError {
+        return new AdblockSyntaxError(message, tokenStart(ctx, firstTi), ctx.ends[lastTi]);
     }
 
     /**

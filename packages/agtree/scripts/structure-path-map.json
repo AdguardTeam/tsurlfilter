@@ -50,24 +50,6 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/ast-builder/cosmetic/atrule/atrule-parser.ts",
-            "target": null,
-            "action": "remove",
-            "issue": "public-api"
-        },
-        {
-            "current": "src/ast-builder/cosmetic/atrule/atrule.ts",
-            "target": null,
-            "action": "remove",
-            "issue": "public-api"
-        },
-        {
-            "current": "src/ast-builder/cosmetic/atrule/index.ts",
-            "target": null,
-            "action": "remove",
-            "issue": "public-api"
-        },
-        {
             "current": "src/ast-builder/cosmetic/css-injection.ts",
             "target": "src/ast-builder/cosmetic/css-injection.ts",
             "action": "keep",
@@ -735,12 +717,6 @@
         },
         {
             "current": "src/errors/capacity-overflow-error.ts",
-            "target": "src/errors/codes.ts",
-            "action": "merge",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/errors/empty-declaration-list-error.ts",
             "target": "src/errors/codes.ts",
             "action": "merge",
             "issue": "v6-architecture"
@@ -1482,6 +1458,12 @@
             "target": null,
             "action": "remove",
             "issue": "public-api"
+        },
+        {
+            "current": "src/utils/css-injection-markers.ts",
+            "target": "src/utils/css-injection-markers.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
         },
         {
             "current": "src/utils/constants.ts",

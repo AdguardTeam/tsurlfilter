@@ -1,6 +1,7 @@
 import type * as PreviousReleaseModule from 'agtree-v4';
 import { describe, expect, it } from 'vitest';
 
+import { type AnyRule, CosmeticRuleType } from '../../src/nodes';
 import { CorpusOption } from '../corpus/options';
 import { parseAst } from '../helpers/parse';
 
@@ -30,14 +31,30 @@ function previousApi(generationError: string | null): typeof PreviousReleaseModu
     } as unknown as typeof PreviousReleaseModule;
 }
 
+/**
+ * Builds a snippet rule that the generator rejects. The parser does not accept
+ * an empty call, so the parameters are removed from a parsed rule.
+ *
+ * @returns Rule text and its changed AST.
+ */
+function emptyAbpCall(): { input: string; ast: AnyRule } {
+    const input = '#$#log';
+    const ast = parseAst(input);
+    if (ast.type !== CosmeticRuleType.ScriptletInjectionRule) {
+        throw new Error(`Expected a scriptlet rule, received ${ast.type}`);
+    }
+    ast.body.children[0].children = [];
+    return { input, ast };
+}
+
 describe('previous-release long-mode smoke', () => {
     it('reports the exact empty ABP call instead of throwing during current generation', () => {
-        const input = '#$#;';
+        const { input, ast } = emptyAbpCall();
         const differences = previousRelease(
             input,
             CorpusOption.Default,
             true,
-            parseAst(input),
+            ast,
             0,
             previousApi(null),
         );
@@ -47,13 +64,13 @@ describe('previous-release long-mode smoke', () => {
     });
 
     it('reports the exact empty ABP call with the real previous release', async () => {
-        const input = '#$#;';
+        const { input, ast } = emptyAbpCall();
         const api = await import('agtree-v4');
         const differences = previousRelease(
             input,
             CorpusOption.Default,
             true,
-            parseAst(input),
+            ast,
             0,
             api,
         );

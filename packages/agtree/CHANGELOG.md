@@ -84,6 +84,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `sensors-analytics.js`, `noop-vast2.xml`, `noop-vast3.xml`,
   `noop-vast4.xml`, and `noeval-silent.js`, together with their aliases and
   resource types.
+- `getCssInjectionMarkers()` is exported from `@adguard/agtree/utils`. It reads
+  the `remove` and `debug` markers of a CSS injection rule.
+- `CssDeclarationList` and `ScriptletInjectionRuleBody` have a
+  `trailingSemicolon` flag, so the last `;` is kept when a rule is generated.
 
 ### Changed
 
@@ -92,6 +96,18 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A line break at the end of a filter list no longer adds an `EmptyRule`, and an
   empty filter list has no rules. The new `FilterList.trailingLineBreak` flag
   keeps the last line break when the list is generated.
+- A line such as `## .ad` or `#@# .ad` is an element hiding rule, not a comment.
+- White space in a domain list, e.g. `example.com, example.org##.ad`, and more
+  than one `~` before a domain are an `AdblockSyntaxError`.
+- An `#$#` rule with an unclosed or empty block, e.g. `#$#body { }`, or with an
+  at-rule other than `@media` is an `AdblockSyntaxError`.
+- An empty scriptlet call is allowed only in an exception rule, so
+  `#%#//scriptlet()`, `##+js` and an empty call in an Adblock Plus snippet chain
+  are an `AdblockSyntaxError`.
+- `:remove()` with an argument, e.g. `##.ad:remove(1)`, is an
+  `AdblockSyntaxError`.
+- A CSS injection rule with `remove: true` keeps its block in
+  `declarationList`, so other declarations, e.g. `debug: true`, are not lost.
 - The redirect compatibility table now matches the AdGuard Scriptlets,
   uBlock Origin, and Adblock Plus redirect manifests: aliases, product
   mappings, `docs`, `version_added`, and `resource_types` are corrected.
@@ -239,6 +255,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- `:matches-path()` after a uBlock Origin scriptlet, e.g.
+  `##+js(aopr, a):matches-path(/page)`, is a modifier of the rule and not a part
+  of the last argument.
+- `#@#^responseheader()` is parsed as an exception rule, and a scriptlet argument
+  can end with a backslash, e.g. `##+js(x, b\)`.
+- A `;` in a CSS string or comment no longer splits a declaration.
+- `remove: true-ish` is an ordinary declaration and does not make a removal rule.
+- `cloneRule()` and the other clone functions copy every property of a node.
 - Commas in a regular expression no longer split a modifier, e.g. in
   `$removeparam=/x,y,z/`, `$domain=/a,b/|example.com`,
   `$requestheader=x-name:/a{1,2}/` or `$urlskip=/^(a|b),c/ +https`.

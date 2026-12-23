@@ -10,7 +10,6 @@ import { DomainListAstBuilder } from '../ast-builder/misc/domain-list';
 import { ListAstBuilder } from '../ast-builder/misc/list';
 import { ModifierAstBuilder } from '../ast-builder/misc/modifier';
 import { RuleParserPipeline } from '../ast-builder/rule-parser';
-import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
 import { CapacityOverflowError, REGION_DOMAINS } from '../errors/capacity-overflow-error';
 import { MAX_DOMAIN_CAPACITY } from '../limits';
 import {
@@ -42,13 +41,10 @@ import { ModifierParser } from '../parser/misc/modifier';
 import { MODIFIER_FIELD_VALUE_END, NR_MODIFIER_RECORDS_OFFSET } from '../parser/network/constants';
 import { TokenType } from '../tokenizer/token-types';
 import { Tokenizer } from '../tokenizer/tokenizer';
-import { PIPE_MODIFIER_SEPARATOR, UNCLOSED_REGEXP_LITERAL_ERROR } from '../utils/constants';
+import { PIPE_MODIFIER_SEPARATOR } from '../utils/constants';
 import { isValidNoopModifier } from '../utils/noop-modifier';
 
 const TOKEN_CAPACITY = 1024;
-
-const NEGATION_MARKER = '~';
-const ESCAPE_CHARACTER = '\\';
 
 /**
  * Reused tokenizer + parser context for list parsing (domain/app/method/
@@ -99,171 +95,6 @@ const createFallbackModifier = (value: string, isLocIncluded = false): Modifier 
 };
 
 /**
- * Prefixes for error messages which are used for parsing of value lists.
- * Migrated from the legacy {@link ListItemsParser}.
- */
-export const LIST_PARSE_ERROR_PREFIX = {
-    EMPTY_ITEM: 'Empty value specified in the list',
-    NO_MULTIPLE_NEGATION: 'Exception marker cannot be followed by another exception marker',
-    NO_SEPARATOR_AFTER_NEGATION: 'Exception marker cannot be followed by a separator',
-    NO_SEPARATOR_AT_THE_BEGINNING: 'Value list cannot start with a separator',
-    NO_SEPARATOR_AT_THE_END: 'Value list cannot end with a separator',
-    NO_WHITESPACE_AFTER_NEGATION: 'Exception marker cannot be followed by whitespace',
-    UNCLOSED_REGEXP_LITERAL: UNCLOSED_REGEXP_LITERAL_ERROR,
-};
-
-/**
- * Returns the index just past the regex literal starting at `index`, or `-1`
- * when the text there is not a complete literal.
- *
- * A literal is an optional exception marker followed by `/`, then the pattern
- * up to the closing unescaped `/` (a backslash and the character after it
- * are skipped as a pair, so `\/` does not close the literal and `\\/`
- * does), and the flag letters that follow it, mirroring the token-level
- * recognizer in `isRegexLiteral`.
- *
- * @param value Raw list string.
- * @param index Index where the item starts.
- *
- * @returns Index just past the literal, or `-1` if there is no complete one.
- */
-const skipRegexLiteral = (value: string, index: number): number => {
-    let i = index;
-    if (value[i] === NEGATION_MARKER) {
-        i += 1;
-    }
-
-    if (value[i] !== '/') {
-        return -1;
-    }
-    i += 1;
-
-    let closed = false;
-    while (i < value.length) {
-        const ch = value[i];
-        if (ch === ESCAPE_CHARACTER) {
-            i += 2;
-            continue;
-        }
-        if (ch === '/') {
-            closed = true;
-            i += 1;
-            break;
-        }
-        i += 1;
-    }
-
-    if (!closed) {
-        return -1;
-    }
-
-    // Flags (`/x/i`) belong to the literal and cannot separate items.
-    while (i < value.length && /[a-z]/.test(value[i] as string)) {
-        i += 1;
-    }
-
-    return i;
-};
-
-/**
- * Validates list syntax before structural parsing to match legacy
- * {@link ListItemsParser} error behavior for edge cases.
- *
- * Every rejection is an {@link AdblockSyntaxError} with the offending range,
- * so tolerant consumers (AGLint) can locate it; the messages are unchanged
- * from the legacy parser.
- *
- * @param value Raw list string.
- * @param separator Separator character.
- * @param allowRegex Whether list items may be regex literals (`/…/`, `~/…/`).
- * Domain lists may; app, method and stealth-option lists may not.
- */
-const validateListSyntax = (value: string, separator: string, allowRegex = false): void => {
-    // Check for leading separator
-    if (value.length > 0 && value[0] === separator) {
-        throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_BEGINNING, 0, 1);
-    }
-
-    // Check for trailing separator (after trimming trailing whitespace)
-    let end = value.length - 1;
-    while (end >= 0 && (value[end] === ' ' || value[end] === '\t')) {
-        end -= 1;
-    }
-    if (end >= 0 && value[end] === separator) {
-        throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AT_THE_END, end, end + 1);
-    }
-
-    let escaped = false;
-    let atItemStart = true;
-
-    for (let i = 0; i < value.length; i += 1) {
-        const ch = value[i];
-
-        // A complete regex literal is opaque to the list validator: its own
-        // separators, `~` and whitespace belong to the pattern, not to the
-        // list structure. An incomplete literal falls through to the checks
-        // below, so malformed input keeps the legacy errors.
-        if (allowRegex && atItemStart) {
-            const literalEnd = skipRegexLiteral(value, i);
-            if (literalEnd > 0) {
-                atItemStart = false;
-                i = literalEnd - 1;
-                continue;
-            }
-        }
-
-        if (escaped) {
-            escaped = false;
-            atItemStart = false;
-            continue;
-        }
-
-        if (ch === ESCAPE_CHARACTER) {
-            escaped = true;
-            atItemStart = false;
-            continue;
-        }
-
-        // Check for double separator
-        if (ch === separator && i + 1 < value.length) {
-            // Skip whitespace between separators
-            let next = i + 1;
-            while (next < value.length && (value[next] === ' ' || value[next] === '\t')) {
-                next += 1;
-            }
-            if (next < value.length && value[next] === separator) {
-                // Was `||` or `| |`
-                throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM, i, next + 1);
-            }
-            // Check for whitespace followed by nothing or separator (empty item)
-            if (next > i + 1 && (next >= value.length || value[next] === separator)) {
-                throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.EMPTY_ITEM, i, next);
-            }
-        }
-
-        // Check for negation followed by negation
-        if (ch === NEGATION_MARKER && i + 1 < value.length) {
-            const next = value[i + 1];
-            if (next === NEGATION_MARKER) {
-                throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.NO_MULTIPLE_NEGATION, i, i + 2);
-            }
-            if (next === separator) {
-                throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.NO_SEPARATOR_AFTER_NEGATION, i, i + 2);
-            }
-            if (next === ' ' || next === '\t') {
-                throw new AdblockSyntaxError(LIST_PARSE_ERROR_PREFIX.NO_WHITESPACE_AFTER_NEGATION, i, i + 2);
-            }
-        }
-
-        if (ch === separator) {
-            atItemStart = true;
-        } else if (ch !== ' ' && ch !== '\t') {
-            atItemStart = false;
-        }
-    }
-};
-
-/**
  * Tokenizes `value` and runs the structural list parser, returning the parsed
  * record buffer. Shared by parseDomainList / parseAppList / parseMethodList /
  * parseStealthOptionList.
@@ -293,14 +124,15 @@ const preparseListRecords = (
      */
     recordsOffset: number;
 } => {
-    validateListSyntax(value, separator, allowRegex);
     listTokenizer.tokenizeRange(value);
 
     const ctx = listCtx;
     initParserContext(ctx, value, listTokenizer);
 
+    // White space in a pipe-separated list belongs to the items, and the
+    // validator checks them.
     const separatorType = separator === ',' ? TokenType.Comma : TokenType.Pipe;
-    DomainListParser.parse(ctx, 0, ctx.tokenCount, separatorType);
+    DomainListParser.parse(ctx, 0, ctx.tokenCount, separatorType, allowRegex, separator !== ',');
 
     if (ctx.status === CTX_STATUS_HARD_CAP) {
         throw new CapacityOverflowError(REGION_DOMAINS, MAX_DOMAIN_CAPACITY + 1, MAX_DOMAIN_CAPACITY);

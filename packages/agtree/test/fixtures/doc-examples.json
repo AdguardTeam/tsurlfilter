@@ -988,8 +988,8 @@
       "expect": {
         "parse": "ok",
         "type": "CssInjectionRule",
-        "roundTrip": "normalized",
-        "roundTripOutput": "##aside.info { remove: true; }"
+        "roundTrip": "whitespace",
+        "roundTripOutput": "##aside.info { remove: true }"
       },
       "reason": "Concrete Filters with styles or a remove action example.",
       "review": "reviewed"
@@ -1377,10 +1377,7 @@
         "validator": "ok"
       },
       "reason": "Concrete Combining snippets on a single website example.",
-      "review": "reviewed",
-      "known": {
-        "roundTrip": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "ABPS:11b7717a47",
@@ -1625,11 +1622,8 @@
         "type": "ScriptletInjectionRule",
         "roundTrip": "exact"
       },
-      "reason": "The race uses arbitrary snippet names. Only the trailing-semicolon generation defect is tracked.",
-      "review": "reviewed",
-      "known": {
-        "roundTrip": "library-defect"
-      }
+      "reason": "The race uses arbitrary snippet names.",
+      "review": "reviewed"
     },
     {
       "id": "ABPS:d02fb88b41",
@@ -1642,11 +1636,8 @@
         "type": "ScriptletInjectionRule",
         "roundTrip": "exact"
       },
-      "reason": "The race uses arbitrary snippet names. Only the trailing-semicolon generation defect is tracked.",
-      "review": "reviewed",
-      "known": {
-        "roundTrip": "library-defect"
-      }
+      "reason": "The race uses arbitrary snippet names.",
+      "review": "reviewed"
     },
     {
       "id": "KB:00bcc4bbc8",

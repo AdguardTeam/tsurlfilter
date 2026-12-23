@@ -90,3 +90,4 @@ export {
     cloneUboSelector,
     cloneValue,
 } from './clone-nodes';
+export { type CssInjectionMarkers, getCssInjectionMarkers } from './css-injection-markers';

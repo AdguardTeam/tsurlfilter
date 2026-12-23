@@ -69,7 +69,7 @@ describe('special syntax edges', () => {
         expect(ast.body.remove).toBe(true);
     });
 
-    it.fails('[library-defect] retains raw declarations next to remove — remove `known` if this passes', () => {
+    it('retains raw declarations next to remove', () => {
         const ast = parseAst('example.com#$#body { remove: true; debug: true; }');
         if (ast.type !== CosmeticRuleType.CssInjectionRule) {
             throw new Error(`Expected a CSS-injection rule, received ${ast.type}`);
@@ -81,7 +81,7 @@ describe('special syntax edges', () => {
         });
     });
 
-    it.fails('[library-defect] retains debug next to remove during generation — remove `known` if this passes', () => {
+    it('retains debug next to remove during generation', () => {
         const input = 'example.com#$#body { remove: true; debug: true; }';
         expect(generateRule(parseAst(input))).toBe(input);
     });

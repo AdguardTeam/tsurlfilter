@@ -54,28 +54,14 @@ const cases = [{
     id: 'cos-scriptlet-call-005',
     input: 'example.com#%#//scriptlet()',
     spec: ['SCRG-02'],
-    facts: {
-        kind: 'Cosmetic',
-        type: 'ScriptletInjectionRule',
-        syntax: 'AdGuard',
-        exception: false,
-        domains: ['example.com'],
-        args: [],
-    },
+    error: { code: 'AdblockSyntaxError', at: '()' },
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'cos-scriptlet-call-006',
     input: 'example.com#%#//scriptlet( )',
     spec: ['SCRG-02'],
-    facts: {
-        kind: 'Cosmetic',
-        type: 'ScriptletInjectionRule',
-        syntax: 'AdGuard',
-        exception: false,
-        domains: ['example.com'],
-        args: [],
-    },
-    roundTrip: 'whitespace',
-    roundTripOutput: 'example.com#%#//scriptlet()',
+    error: { code: 'AdblockSyntaxError', at: '( )' },
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'cos-scriptlet-call-007',
     input: 'example.com#%#//scriptlet("foo", "bar")',
@@ -528,13 +514,8 @@ const cases = [{
     id: 'cos-js-call-015',
     input: 'example.com##+js (foo)',
     spec: ['SCRG-10'],
-    facts: {
-        kind: 'Cosmetic',
-        type: 'ElementHidingRule',
-        syntax: 'Common',
-        exception: false,
-        domains: ['example.com'],
-    },
+    error: { code: 'AdblockSyntaxError', at: '+js' },
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'cos-js-call-016',
     input: "a.com##+js(acs, Math, '\\x)",
@@ -798,29 +779,9 @@ const cases = [{
 }, {
     id: 'cos-snippet-007',
     input: 'example.com#$#log {}',
-    spec: ['SCRG-14'],
-    facts: {
-        kind: 'Cosmetic',
-        type: 'ScriptletInjectionRule',
-        syntax: 'AdblockPlus',
-        exception: false,
-        domains: ['example.com'],
-        args: ['log', '{}'],
-    },
-    dialects: {
-        adguard: {
-            error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: KnownIssue.V6Architecture,
-        },
-        ubo: {
-            error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: KnownIssue.V6Architecture,
-        },
-        'adguard+ubo': {
-            error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: KnownIssue.V6Architecture,
-        },
-    },
+    spec: ['SCRG-17'],
+    error: { code: 'AdblockSyntaxError', at: '{}' },
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'cos-snippet-008',
     input: 'example.com#$#x /a{1,2}/; y z',

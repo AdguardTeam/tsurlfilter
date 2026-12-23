@@ -321,7 +321,7 @@ describe('shared invariant checker', () => {
 
     it('dispatches every public parser result and component clone correctly', () => {
         const rule = parseAst('||example.com^');
-        expect(InvariantChecker.checkClone(rule)[0]?.detail).not.toContain('Unknown rule category');
+        expect(InvariantChecker.checkClone(rule)).toEqual([]);
         const listRoots = [
             parseDomainComponent('example.com|~example.org'),
             parseAppComponent('Example.exe|~Bad.exe'),
@@ -334,7 +334,7 @@ describe('shared invariant checker', () => {
         }
 
         const modifier = parseModifierComponent('domain=example.com');
-        expect(InvariantChecker.checkClone(modifier)[0]?.detail).not.toContain('Unknown rule category');
+        expect(InvariantChecker.checkClone(modifier)).toEqual([]);
 
         const parameter = parseParameterComponent("'set-constant'", ParameterComponentDialect.Ubo).children[0];
         expect(parameter).not.toBeNull();

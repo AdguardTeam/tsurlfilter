@@ -19,7 +19,7 @@ describe('element hiding rule', () => {
         ['##.popup', '##', '.popup'],
         ['example.com#?#div:has(> .ad)', '#?#', 'div:has(> .ad)'],
         ['example.com#@?#div:has(> .ad)', '#@?#', 'div:has(> .ad)'],
-        ['example.com ## .ads', '##', '.ads'],
+        ['example.com## .ads', '##', '.ads'],
         ['example.com##div[id="foo,bar"]', '##', 'div[id="foo,bar"]'],
         ['example.com##.class1,.class2', '##', '.class1,.class2'],
         ['example.com##.ads   ', '##', '.ads'],
@@ -99,13 +99,13 @@ describe('element hiding rule', () => {
             ],
         ],
         [
-            'example.com ## .ads',
+            'example.com## .ads',
             [
                 ['DomainList', 'example.com', 0, 11],
                 ['Domain', 'example.com', 0, 11],
-                ['Value', '##', 12, 14],
-                ['ElementHidingRuleBody', '.ads', 15, 19],
-                ['Raw', '.ads', 15, 19],
+                ['Value', '##', 11, 13],
+                ['ElementHidingRuleBody', '.ads', 14, 18],
+                ['Raw', '.ads', 14, 18],
             ],
         ],
         [

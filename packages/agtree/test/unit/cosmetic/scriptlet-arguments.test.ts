@@ -35,8 +35,10 @@ describe('scriptlet arguments', () => {
     it.each<[string, ExpectedArgument[][]]>([
         ["example.com#%#//scriptlet('scriptlet0', 'arg0')", [[single('scriptlet0'), single('arg0')]]],
         ["example.com#@%#//scriptlet('foo')", [[single('foo')]]],
-        ['example.com#%#//scriptlet()', []],
-        ['example.com#%#//scriptlet( )', []],
+        ['example.com#@%#//scriptlet()', []],
+        ['example.com#@%#//scriptlet( )', []],
+        ['#@%#//scriptlet()', []],
+        ['example.com#@#+js()', []],
         ["example.com#%#//scriptlet('foo')", [[single('foo')]]],
         ['example.com#%#//scriptlet("foo", "bar")', [[double('foo'), double('bar')]]],
         ["example.com#%#//scriptlet('a\\'b')", [[single("a'b")]]],
@@ -65,7 +67,11 @@ describe('scriptlet arguments', () => {
         ['example.com#$#snippet0 arg0 arg1 arg2', [['snippet0', 'arg0', 'arg1', 'arg2']]],
         ['example.com#$#snippet0', [['snippet0']]],
         ['#$#snippet0 arg0', [['snippet0', 'arg0']]],
-        ['example.com#$#log {}', [['log', '{}']]],
+        ['example.com#$#log /{}/', [['log', '/{}/']]],
+        ['example.com#$#log /[{]/ a', [['log', '/[{]/', 'a']]],
+        ["example.com#$#log 'a{' b", [['log', single('a{'), 'b']]],
+        ['example.com#$#ul:has(li)', [['ul:has(li)']]],
+        ['example.com#$#abort-on-property-read a; log b;', [['abort-on-property-read', 'a'], ['log', 'b']]],
         ['example.com#$#x /a{1,2}/; y z', [['x', '/a{1,2}/'], ['y', 'z']]],
         ['example.com#$#x /[a-z]{5,11}$/', [['x', '/[a-z]{5,11}$/']]],
         [
@@ -110,6 +116,7 @@ describe('scriptlet arguments', () => {
                     ? { type: NodeType.Parameter, value: argument, quoteType: QuoteType.None }
                     : argument && { type: NodeType.Parameter, ...argument })),
             })),
+            trailingSemicolon: input.endsWith(';'),
         });
     });
 
@@ -128,6 +135,30 @@ describe('scriptlet arguments', () => {
         ["[$app=com.test]example.com#%#//scriptlet('bar')", 'app', 'com.test'],
     ])('keeps the modifier list of %s', (input, name, value) => {
         expect(parseRule(input).modifiers?.children).toMatchObject([{ name: { value: name }, value: { value } }]);
+    });
+
+    it.each([
+        ['##+js(x, b\\)', ['x', 'b\\']],
+        ['##+js(b\\)', ['b\\']],
+        ['##+js(x, b\\):matches-path(/page)', ['x', 'b\\']],
+        ['##+js(x, a):matches-path(b):matches-path(/page)', ['x', 'a):matches-path(b']],
+        ['##+js(x, a:matches-path(b))', ['x', 'a:matches-path(b)']],
+    ])('ends the call of %s at the last parenthesis', (input, expected) => {
+        const [call] = parseRule(input).body.children;
+
+        expect(call.children.map((parameter) => parameter?.value)).toEqual(expected);
+    });
+
+    it.each([
+        ['example.org##+js(aopr, a):matches-path(/page)', '/page'],
+        ['example.org##+js(aopr, a):matches-path( /a b )', '/a b'],
+        ['example.org##+js():matches-path(/x(y)/)', '/x(y)/'],
+        ['example.org##+js(aopr, a):matches-path()', undefined],
+    ])('reads the path modifier of %s', (input, value) => {
+        expect(parseRule(input).modifiers?.children.map((modifier) => [
+            modifier.name.value,
+            modifier.value?.value,
+        ])).toEqual([['matches-path', value]]);
     });
 
     it('locates the parts of a scriptlet rule', () => {
@@ -153,6 +184,14 @@ describe('scriptlet arguments', () => {
         ["example.com#%#//scriptlet('a', 'b\\')", /unclosed parameter/i],
         ['example.com##+js(, arg0)', /no scriptlet name/i],
         ['example.com##+js(foo', /no closing parenthes/i],
+        ['example.com##+js', /no opening parenthes/i],
+        ['##+js (foo)', /whitespace is not allowed after the scriptlet call mask/i],
+        ['example.com#%#//scriptlet()', /no scriptlet name/i],
+        ['example.com#%#//scriptlet( )', /no scriptlet name/i],
+        ['example.com#$#;', /empty abp snippet call/i],
+        ['example.com#$#log a;; log b', /empty abp snippet call/i],
+        ['example.com#$#; log a', /empty abp snippet call/i],
+        ['[$path=/a]##+js(foo):matches-path(/b)', /cannot mix/i],
     ])('rejects %s', (input, message) => {
         expect(() => parseAst(input)).toThrow(message);
     });
@@ -165,7 +204,7 @@ describe('scriptlet arguments', () => {
         expect(() => parseAst(input, {}, configuration)).toThrow(message);
     });
 
-    it.each(['example.com##+js (foo)', 'example.com##+jsnotascriptlet'])('reads %s as element hiding', (input) => {
+    it.each(['example.com##+jsnotascriptlet', 'example.com##+js-name'])('reads %s as element hiding', (input) => {
         expect(parseAst(input)).toMatchObject({
             type: CosmeticRuleType.ElementHidingRule,
             body: { selectorList: { value: input.slice('example.com##'.length) } },

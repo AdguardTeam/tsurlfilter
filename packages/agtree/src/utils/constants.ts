@@ -148,7 +148,16 @@ export const IF = 'if';
 export const INCLUDE = 'include';
 
 /**
- * Error message for a regexp literal without a closing delimiter that is
- * followed by another list item.
+ * Messages of list syntax errors.
  */
-export const UNCLOSED_REGEXP_LITERAL_ERROR = 'Unclosed regexp literal, no closing delimiter found';
+export const LIST_PARSE_ERROR_PREFIX = {
+    EMPTY_ITEM: 'Empty value specified in the list',
+    NO_ITEM_AFTER_NEGATION: 'Exception marker must be followed by a value',
+    NO_MULTIPLE_NEGATION: 'Exception marker cannot be followed by another exception marker',
+    NO_SEPARATOR_AFTER_NEGATION: 'Exception marker cannot be followed by a separator',
+    NO_SEPARATOR_AT_THE_BEGINNING: 'Value list cannot start with a separator',
+    NO_SEPARATOR_AT_THE_END: 'Value list cannot end with a separator',
+    NO_WHITESPACE: 'White space is not allowed in the domain list',
+    NO_WHITESPACE_AFTER_NEGATION: 'Exception marker cannot be followed by whitespace',
+    UNCLOSED_REGEXP_LITERAL: 'Unclosed regexp literal, no closing delimiter found',
+};

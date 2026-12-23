@@ -50,14 +50,15 @@ export class AdgCssInjectionGenerator extends BaseGenerator {
 
         result.push(SelectorListOrRawGenerator.generate(node.selectorList), SPACE, OPEN_CURLY_BRACKET, SPACE);
 
-        if (node.remove) {
-            result.push(AdgCssInjectionGenerator.REMOVE_DECLARATION);
-        } else if (node.declarationList) {
+        if (node.declarationList) {
             if (node.declarationList.type === NodeType.Raw) {
                 result.push(node.declarationList.value);
             } else {
                 result.push(DeclarationListGenerator.generate(node.declarationList));
             }
+        } else if (node.remove) {
+            // A rule converted from the uBO `:remove()` has no block.
+            result.push(AdgCssInjectionGenerator.REMOVE_DECLARATION);
         }
 
         result.push(SPACE, CLOSE_CURLY_BRACKET);

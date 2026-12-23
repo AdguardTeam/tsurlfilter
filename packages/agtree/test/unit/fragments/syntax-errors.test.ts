@@ -29,7 +29,11 @@ const UNCLOSED_HINT = 'Missing closing parenthesis for hint "HINT"';
 const EMPTY_AGENT_NAME = 'Agent name cannot be empty';
 const EMPTY_AGENT_LIST = 'Empty agent list';
 const MISPLACED_STYLE = ':style() and :remove() can only be used at the end of the selector';
-const EMPTY_DOMAIN = 'Domain list contains empty item';
+const EMPTY_ITEM = 'Empty value specified in the list';
+const NO_DOMAIN_WHITESPACE = 'White space is not allowed in the domain list';
+const NO_ITEM_AFTER_MARKER = 'Exception marker must be followed by a value';
+const DOUBLE_MARKER = 'Exception marker cannot be followed by another exception marker';
+const WHITESPACE_AFTER_MARKER = 'Exception marker cannot be followed by whitespace';
 
 describe('rule syntax errors', () => {
     describe('network rules', () => {
@@ -98,9 +102,17 @@ describe('rule syntax errors', () => {
                 12,
                 33,
             ],
-            ['example.com,,example.org##.ad', EMPTY_DOMAIN, 12, 13],
-            ['example.com,~##.ad', `${EMPTY_DOMAIN} after ~`, 12, 13],
-            ['example.com,~ ##.ad', `${EMPTY_DOMAIN} after ~`, 12, 13],
+            ['example.com,,example.org##.ad', EMPTY_ITEM, 11, 13],
+            ['example.com,~##.ad', NO_ITEM_AFTER_MARKER, 12, 13],
+            ['example.com,~ ##.ad', WHITESPACE_AFTER_MARKER, 12, 14],
+            ['example.com,~~example.org##.ad', DOUBLE_MARKER, 12, 14],
+            ['~ example.com##.ad', WHITESPACE_AFTER_MARKER, 0, 2],
+            ['example.org ##.ad', NO_DOMAIN_WHITESPACE, 11, 12],
+            ['example.com, example.org##.ad', NO_DOMAIN_WHITESPACE, 12, 13],
+            ['example.com example.org##.ad', NO_DOMAIN_WHITESPACE, 11, 12],
+            ['/a b/ ,example.org##.ad', NO_DOMAIN_WHITESPACE, 5, 6],
+            [',example.com##.ad', 'Value list cannot start with a separator', 0, 1],
+            ['example.com,##.ad', 'Value list cannot end with a separator', 11, 12],
         ])('rejects %s: %s', (input, message, start, end) => {
             expectSyntaxError(() => parseAst(input), message, start, end);
         });
@@ -111,8 +123,14 @@ describe('domain list syntax errors', () => {
     test.each<ErrorRow>([
         [',a', 'Value list cannot start with a separator', 0, 1],
         ['a,', 'Value list cannot end with a separator', 1, 2],
-        ['a,,b', 'Empty value specified in the list', 1, 3],
-        ['~', `${EMPTY_DOMAIN} after ~`, 0, 1],
+        ['a,,b', EMPTY_ITEM, 1, 3],
+        ['~', NO_ITEM_AFTER_MARKER, 0, 1],
+        ['~,a', 'Exception marker cannot be followed by a separator', 0, 2],
+        ['a,~~b', DOUBLE_MARKER, 2, 4],
+        ['~ a', WHITESPACE_AFTER_MARKER, 0, 2],
+        ['a, b', NO_DOMAIN_WHITESPACE, 2, 3],
+        ['a ,b', NO_DOMAIN_WHITESPACE, 1, 2],
+        ['a, ,b', EMPTY_ITEM, 1, 4],
     ])('rejects the list %s: %s', (input, message, start, end) => {
         expectSyntaxError(() => parseDomainComponent(input, 0, ','), message, start, end);
     });

@@ -285,12 +285,6 @@ describe('syntax traceability matrix', () => {
         }
     });
 
-    it('keeps the ABP trailing-semicolon generation defect independent of name validation', () => {
-        const row = matrix.rows.find((candidate) => candidate.id === 'SCRG-13');
-        expect(row?.disposition).toBe('supported-defective');
-        expect(row?.tests.some((id) => caseById.get(id)?.roundTripKnown === KnownIssue.LibraryDefect)).toBe(true);
-    });
-
     it('replaces catch-all heading ignores with reviewed reasons', () => {
         for (const ignored of Object.values(matrix.ignoredHeadings).flat()) {
             expect(CATCH_ALL_IGNORE_REASONS.has(ignored.reason), `${ignored.anchor}: ${ignored.reason}`).toBe(false);

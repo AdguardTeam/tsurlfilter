@@ -14,7 +14,7 @@ import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { TokenType } from '../../tokenizer/token-types';
 import { isExtendedCssPseudoClass, isXpathPseudoClass } from '../../utils/extended-css-pseudo-classes';
 import type { ParserContext } from '../context';
-import { regionEquals, tokenStart } from '../context';
+import { regionEquals, skipWs, tokenStart } from '../context';
 import { findRawArgumentEnd, UNCLOSED_RAW_ARGUMENT } from '../css/extended-css-argument';
 import { findXPathCloseParenOffset } from '../css/xpath-argument';
 import { MODIFIER_FLAG_NEGATED, NO_VALUE } from '../network/constants';
@@ -937,6 +937,17 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
                             tokenStart(ctx, ti),
                             identEnd,
                         );
+                    }
+
+                    if (modBit === UBO_MOD_BIT_REMOVE) {
+                        const argumentTi = skipWs(ctx, identEndTi + 1, endTi);
+                        if (argumentTi < endTi && types[argumentTi] !== TokenType.CloseParen) {
+                            throw new AdblockSyntaxError(
+                                ':remove() does not accept an argument',
+                                tokenStart(ctx, ti),
+                                ends[argumentTi],
+                            );
+                        }
                     }
 
                     if (depth > 0) {

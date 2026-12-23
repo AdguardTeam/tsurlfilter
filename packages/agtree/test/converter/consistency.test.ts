@@ -119,7 +119,7 @@ describe('converter uBO target', () => {
 
         expect(result.isConverted).toBe(true);
         expect(result.result.map(currentConverterAdapter.generateRule)).toEqual([
-            'example.org##body:style(display: none)',
+            'example.org##body:style(display: none;)',
         ]);
         expect(result.result.every((rule) => hasProduct(rule.syntax, SYNTAX_UBO))).toBe(true);
     });

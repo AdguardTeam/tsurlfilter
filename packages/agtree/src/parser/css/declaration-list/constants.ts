@@ -5,8 +5,9 @@
  *
  * ## Data Layout (Int32Array region starting at `dataOffset`)
  *
- * Header (1 slot):
+ * Header (2 slots):
  *   [dataOffset + 0]  DL_COUNT  — number of declarations.
+ *   [dataOffset + 1]  DL_TRAILING_SEMICOLON — 1 if `;` follows the last declaration, 0 otherwise.
  *
  * Declaration records (stride = 6, starting at dataOffset + DL_HEADER_SIZE):
  *   [base + 0]  DECL_FIELD_PROPERTY_START  — source start offset of property name
@@ -24,12 +25,17 @@
 /**
  * Number of Int32Array slots in the declaration-list header.
  */
-export const DL_HEADER_SIZE = 1;
+export const DL_HEADER_SIZE = 2;
 
 /**
  * Header slot: number of declarations in the list.
  */
 export const DL_COUNT_OFFSET = 0;
+
+/**
+ * Header slot: 1 if a semicolon follows the last declaration, 0 otherwise.
+ */
+export const DL_TRAILING_SEMICOLON_OFFSET = 1;
 
 // ---------------------------------------------------------------------------
 // Declaration records
@@ -87,7 +93,7 @@ export const DEFAULT_MAX_DECLARATIONS = 16;
 
 /**
  * Minimum Int32Array slots required for the default capacity configuration:
- * 1 header + 16 * 6 declaration records = 97.
+ * 2 header slots + 16 * 6 declaration records = 98.
  */
 export const DL_MIN_DATA_SLOTS = DL_HEADER_SIZE
     + DEFAULT_MAX_DECLARATIONS * DECL_STRIDE;

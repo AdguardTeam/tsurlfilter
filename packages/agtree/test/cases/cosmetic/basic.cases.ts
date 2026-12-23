@@ -97,7 +97,7 @@ const cases = [{
         args: ['set-constant', 'a\\\\b'],
     },
     loc: { 'args[1]': ["'a\\\\b'", 1] } as Case['loc'],
-    known: KnownIssue.LibraryDefect,
+    known: KnownIssue.V6Architecture,
     origin: 'fuzz:seed=1,case=14',
 }] satisfies Case[];
 

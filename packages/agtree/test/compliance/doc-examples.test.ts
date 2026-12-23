@@ -18,7 +18,6 @@ import { DialectConfiguration } from '../cases/_schema';
 import fixtureJson from '../fixtures/doc-examples.json';
 import { DocExamplesReader } from '../helpers/doc-examples';
 import { generateRule, parseAst } from '../helpers/parse';
-import { KnownIssue } from '../known-issues';
 
 const PLATFORM = {
     [DocDialect.AdGuard]: Platform.AdgAny,
@@ -171,7 +170,7 @@ describe('documentation examples', () => {
         for (const example of examples) {
             expect(example.expect.validator).toBeUndefined();
             expect(example.expect.roundTrip).toBe(RoundTripMode.Exact);
-            expect(example.known).toEqual({ [ExampleCheck.RoundTrip]: KnownIssue.LibraryDefect });
+            expect(example.known).toBeUndefined();
         }
     });
 

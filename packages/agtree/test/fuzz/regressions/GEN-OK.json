@@ -5,7 +5,7 @@
     "invariant": "GEN-OK",
     "signature": "GEN-OK | ScriptletInjectionRule | throws Error: Empty ABP snippet call",
     "issue": "library-defect",
-    "status": "known",
+    "status": "fixed",
     "origin": "semantic:required-rediscovery/empty-abp-call"
   }
 ]

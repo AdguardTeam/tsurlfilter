@@ -1,3 +1,4 @@
+import { UboPseudoName } from '../../common/ubo-selector-common';
 import { type AnyCosmeticRule, CosmeticRuleType } from '../../nodes';
 import {
     CLOSE_SQUARE_BRACKET,
@@ -36,7 +37,9 @@ export class CosmeticRulePatternGenerator extends BaseGenerator {
         }
 
         return node.syntax === SYNTAX_ADG
-            || node.type === CosmeticRuleType.ScriptletInjectionRule
+            || (node.type === CosmeticRuleType.ScriptletInjectionRule
+                // The uBO `:matches-path()` after a scriptlet call.
+                && !node.modifiers.children.some(({ name }) => name.value === UboPseudoName.MatchesPath))
             || node.type === CosmeticRuleType.HtmlFilteringRule;
     }
 

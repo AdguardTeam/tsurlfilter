@@ -199,12 +199,12 @@ export const DOCUMENTATION_ROLE_REVIEW: Readonly<Record<string, RoleReview>> = {
     'ABPS:example.com#$#race start 2; first 1; second 2; third 3; fourth 4; race stop;': {
         role: ExampleRole.Rule,
         validator: false,
-        reason: 'The race uses arbitrary snippet names. Only the trailing-semicolon generation defect is tracked.',
+        reason: 'The race uses arbitrary snippet names.',
     },
     'ABPS:example.com#$#race start; snippet 1 2 3; other 4 5 6; another 7 8 9; race stop;': {
         role: ExampleRole.Rule,
         validator: false,
-        reason: 'The race uses arbitrary snippet names. Only the trailing-semicolon generation defect is tracked.',
+        reason: 'The race uses arbitrary snippet names.',
     },
     'ABPS:emoji.example.com#$#log \\u1F601': {
         role: ExampleRole.DocError,
@@ -249,6 +249,10 @@ string,
         mode: RoundTripMode.Normalized,
         output: '0.0.0.0 ads.example.com',
     },
+    '## .ad': {
+        mode: RoundTripMode.Whitespace,
+        output: '##.ad',
+    },
     'example.org#@#body{remove:true;}': {
         mode: RoundTripMode.Whitespace,
         output: 'example.org#@#body { remove: true; }',
@@ -266,8 +270,8 @@ string,
         output: 'identi.li##+js(nano-sib, , , 0.02)',
     },
     '##aside.info {remove: true}': {
-        mode: RoundTripMode.Normalized,
-        output: '##aside.info { remove: true; }',
+        mode: RoundTripMode.Whitespace,
+        output: '##aside.info { remove: true }',
     },
 };
 

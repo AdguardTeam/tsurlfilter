@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { EmptyDeclarationListError } from '../../../src/errors/empty-declaration-list-error';
 import {
     CosmeticRuleType,
     type CssInjectionRule,
@@ -10,7 +9,12 @@ import {
     ValueKind,
 } from '../../../src/nodes';
 import { DialectConfiguration } from '../../cases/_schema';
-import { type CaseParseOptions, parseAst, parseCssInjectionComponent } from '../../helpers/parse';
+import {
+    type CaseParseOptions,
+    generateRule,
+    parseAst,
+    parseCssInjectionComponent,
+} from '../../helpers/parse';
 
 /**
  * Text of the parts of a CSS injection body.
@@ -27,7 +31,7 @@ interface BodyText {
     selector: string;
 
     /**
-     * Declaration list, absent from removal rules.
+     * Declaration list.
      */
     declarations?: string;
 
@@ -36,6 +40,11 @@ interface BodyText {
      */
     remove?: true;
 }
+
+/**
+ * Expected parts of the most common removal block.
+ */
+const REMOVAL = { declarations: 'remove: true;', remove: true } as const;
 
 const MEDIA = '(min-height: 1024px) and (max-height: 1920px)';
 
@@ -142,10 +151,10 @@ describe('CSS injection rule parts', () => {
             '#@$?#',
             { media: MEDIA, selector: 'body:-abp-has(.ad)', declarations: 'padding: 0;' },
         ],
-        ['example.com#$#.ads { remove: true; }', '#$#', { selector: '.ads', remove: true }],
-        ['#$?#.ads:-abp-has(.inner) { remove: true; }', '#$?#', { selector: '.ads:-abp-has(.inner)', remove: true }],
-        ['#$#.textad { remove: true; }', '#$#', { selector: '.textad', remove: true }],
-        ['#$?#div:contains(cookies) { remove: true; }', '#$?#', { selector: 'div:contains(cookies)', remove: true }],
+        ['example.com#$#.ads { remove: true; }', '#$#', { selector: '.ads', ...REMOVAL }],
+        ['#$?#.ads:-abp-has(.inner) { remove: true; }', '#$?#', { selector: '.ads:-abp-has(.inner)', ...REMOVAL }],
+        ['#$#.textad { remove: true; }', '#$#', { selector: '.textad', ...REMOVAL }],
+        ['#$?#div:contains(cookies) { remove: true; }', '#$?#', { selector: 'div:contains(cookies)', ...REMOVAL }],
     ])('splits %s', (input, separator, expected) => {
         const rule = parseRule(input);
 
@@ -254,13 +263,14 @@ describe('CSS injection body', () => {
         expectBody(parseCssInjectionComponent(input), expected);
     });
 
-    it.each<[string, string]>([
-        ['.textad { remove: true; }', '.textad'],
-        ['.ad { remove:   true ; }', '.ad'],
-        ['.ad { remove: true; display: none; }', '.ad'],
-        [".banner { remove: true; content: '}' }", '.banner'],
-    ])('detects the removal declaration in %s', (input, selector) => {
-        expectBody(parseCssInjectionComponent(input), { selector, remove: true });
+    it.each<[string, string, string]>([
+        ['.textad { remove: true; }', '.textad', 'remove: true;'],
+        ['.ad {remove:true;}', '.ad', 'remove:true;'],
+        ['.ad { remove:   true ; }', '.ad', 'remove:   true ;'],
+        ['.ad { remove: true; display: none; }', '.ad', 'remove: true; display: none;'],
+        [".banner { remove: true; content: '}' }", '.banner', "remove: true; content: '}'"],
+    ])('detects the removal declaration in %s', (input, selector, declarations) => {
+        expectBody(parseCssInjectionComponent(input), { selector, declarations, remove: true });
     });
 
     it.each<[string, BodyText]>([
@@ -268,6 +278,8 @@ describe('CSS injection body', () => {
         [".x { content: 'remove: true' }", { selector: '.x', declarations: "content: 'remove: true'" }],
         ['.x { content: "remove: true" }', { selector: '.x', declarations: 'content: "remove: true"' }],
         ['.ad { no-remove: true; }', { selector: '.ad', declarations: 'no-remove: true;' }],
+        ['.ad { remove: true-ish }', { selector: '.ad', declarations: 'remove: true-ish' }],
+        ['.ad { /* remove: true */ color: red }', { selector: '.ad', declarations: '/* remove: true */ color: red' }],
     ])('does not treat %s as a removal', (input, expected) => {
         expectBody(parseCssInjectionComponent(input), expected);
     });
@@ -283,14 +295,10 @@ describe('CSS injection body', () => {
         ['.textad { remove: false; }', "Invalid 'remove' property value 'false'"],
         ['.textad { remove: yes; }', "Invalid 'remove' property value 'yes'"],
         ['{ padding: 0; }', 'CSS injection selector list is empty'],
+        ['body { }', 'CSS injection declaration list is empty'],
         ['@media { body { padding: 0; } }', 'Media query list is empty'],
     ])('rejects %j', (input, message) => {
         expect(() => parseCssInjectionComponent(input)).toThrow(message);
-    });
-
-    it('rejects an empty declaration list with a typed error', () => {
-        expect(() => parseCssInjectionComponent('body { }')).toThrow(EmptyDeclarationListError);
-        expect(() => parseCssInjectionComponent('body { }')).toThrow('CSS injection declaration list is empty');
     });
 
     it.each([
@@ -360,8 +368,26 @@ describe('CSS injection with parsed declarations', () => {
         });
     });
 
-    it('omits the declaration list of a removal rule', () => {
-        expectBody(parseRule('#$#body { remove: true; }', options).body, { selector: 'body', remove: true });
+    it.each([
+        ['{ color: red; }', [['color', 'red']], true],
+        ['{ color: red }', [['color', 'red']], false],
+        ['{ remove: true; debug: true; }', [['remove', 'true'], ['debug', 'true']], true],
+        ['{ remove: true-ish }', [['remove', 'true-ish']], false],
+        ['{ content: "a; color: red" }', [['content', '"a; color: red"']], false],
+        ['{ color: red /* ; */ }', [['color', 'red /* ; */']], false],
+        ["{ content: ')'; color: red }", [['content', "')'"], ['color', 'red']], false],
+    ])('splits the declarations of %s', (block, declarations, trailingSemicolon) => {
+        const input = `#$#.ad ${block}`;
+        const rule = parseRule(input, options);
+        const { declarationList } = rule.body;
+
+        if (declarationList?.type !== NodeType.CssDeclarationList) {
+            throw new Error('The declarations are not parsed');
+        }
+        expect(declarationList.children.map(({ property, value }) => [property.value, value.value]))
+            .toEqual(declarations);
+        expect(declarationList.trailingSemicolon).toBe(trailingSemicolon);
+        expect(generateRule(rule)).toBe(input);
     });
 
     it('keeps malformed declarations raw', () => {

@@ -1,6 +1,5 @@
 import type { ParserCapacity } from '../../src/ast-builder/capacity';
 import { CommentAstBuilder } from '../../src/ast-builder/comment/comment';
-import { CssAtRuleAstBuilder } from '../../src/ast-builder/cosmetic/atrule';
 import { CssInjectionAstBuilder } from '../../src/ast-builder/cosmetic/css-injection';
 import { DeclarationListAstBuilder } from '../../src/ast-builder/cosmetic/declaration-list/declaration-list';
 import { ElementHidingAstBuilder } from '../../src/ast-builder/cosmetic/element-hiding';
@@ -38,8 +37,6 @@ import type {
     AnyExpressionNode,
     AnyRule,
     AppList,
-    CssAtRule,
-    CssAtRuleParseOptions,
     CssDeclarationList,
     CssInjectionRuleBody,
     CssRule,
@@ -77,7 +74,6 @@ import {
     CR_SEP_KIND_SHIFT,
     CR_SEP_KIND_UBO_HTML_FILTERING,
 } from '../../src/parser/cosmetic/constants';
-import { CssAtRuleParser } from '../../src/parser/css/atrule';
 import { DEFAULT_MAX_DECLARATIONS } from '../../src/parser/css/declaration-list/constants';
 import { DeclarationListParser } from '../../src/parser/css/declaration-list/declaration-list';
 import { CssRuleParser } from '../../src/parser/css/rule';
@@ -856,26 +852,6 @@ export function parseCssRuleFragment(input: string, options: CssRuleParseOptions
     ctx.data = new Int32Array(CssRuleParser.MIN_DATA_SLOTS);
     CssRuleParser.parse(ctx, 0, ctx.tokenCount, 0);
     return CssRuleAstBuilder.parse(ctx, input, ctx.data, 0, baseOffset, baseOffset + input.length, options);
-}
-
-/**
- * Parses a complete source as one CSS at-rule.
- *
- * @param input CSS at-rule source.
- * @param options CSS at-rule parse options.
- * @param baseOffset Offset of the at-rule in its original source.
- *
- * @returns Parsed CSS at-rule.
- */
-export function parseCssAtRuleFragment(
-    input: string,
-    options: CssAtRuleParseOptions = {},
-    baseOffset = 0,
-): CssAtRule {
-    const ctx = createCssComponentContext(input);
-    ctx.data = new Int32Array(CssAtRuleParser.MIN_DATA_SLOTS);
-    CssAtRuleParser.parse(ctx, 0, ctx.tokenCount, 0);
-    return CssAtRuleAstBuilder.parse(ctx, input, ctx.data, 0, baseOffset, baseOffset + input.length, options);
 }
 
 /**

@@ -104,31 +104,26 @@ const EXTRA_DEFECTS = new Set([
     'SNIPPET-abp-hide-if-graph-matches',
     'SCRIPTLET-ubo-remove-cache-storage-item',
 ]);
-const CURATED_ERROR_DEFECTS = new Set([
-    'COS-07',
-    'COS-14',
-    'SCRG-10',
-    'JS-02',
-    'SCRG-17',
-    'NET-11',
-]);
 
 /**
  * Rejected rows whose error has no code yet.
  */
-const CURATED_UNCODED_ERRORS = new Set(['NET-14']);
+const CURATED_UNCODED_ERRORS = new Set([
+    'COS-07',
+    'COS-14',
+    'JS-02',
+    'NET-11',
+    'NET-14',
+    'SCRG-10',
+    'SCRG-17',
+]);
 const CURATED_FACT_DEFECTS = new Set([
-    'COS-13',
     'CMT-03',
     'PRE-04',
     'PRE-07',
     'SCRG-14',
 ]);
 const CURATED_ROUNDTRIP_DEFECTS = new Set([
-    'COS-05',
-    'COS-19',
-    'UACT-04',
-    'SCRG-13',
     'HINT-02',
     'PRE-04',
     'SCRG-14',
@@ -142,41 +137,35 @@ const EDGE_CASE_MARKERS: Readonly<Record<string, Pick<
 Case,
 'known' | 'factsKnown' | 'roundTripKnown'
 >>> = {
-    'doc-cosmetic-002': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-003': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-004': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-005': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-006': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-010': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-cosmetic-012': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-cosmetic-013': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-014': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-016': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-017': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-002': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-003': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-004': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-005': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-006': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-013': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-014': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-016': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-017': { known: KnownIssue.V6Architecture },
     'doc-cosmetic-018': { known: KnownIssue.V6Architecture },
     'doc-cosmetic-019': { known: KnownIssue.V6Architecture },
     'doc-cosmetic-020': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-022': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-023': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-024': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-026': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-cosmetic-027': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-022': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-023': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-024': { known: KnownIssue.V6Architecture },
     'doc-cosmetic-028': { known: KnownIssue.V6Architecture },
-    'doc-cosmetic-029': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-030': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-cosmetic-039': { roundTripKnown: KnownIssue.LibraryDefect },
-    'doc-cosmetic-043': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-044': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-045': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-052': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-053': { roundTripKnown: KnownIssue.LibraryDefect },
-    'doc-cosmetic-054': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-cosmetic-055': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-cosmetic-056': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-cosmetic-057': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-cosmetic-058': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-cosmetic-059': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-cosmetic-060': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-030': { factsKnown: KnownIssue.V6Architecture },
+    'doc-cosmetic-039': { roundTripKnown: KnownIssue.V6Architecture },
+    'doc-cosmetic-043': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-044': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-045': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-052': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-054': { factsKnown: KnownIssue.V6Architecture },
+    'doc-cosmetic-055': { factsKnown: KnownIssue.V6Architecture },
+    'doc-cosmetic-056': { factsKnown: KnownIssue.V6Architecture },
+    'doc-cosmetic-057': { factsKnown: KnownIssue.V6Architecture },
+    'doc-cosmetic-058': { factsKnown: KnownIssue.V6Architecture },
+    'doc-cosmetic-059': { factsKnown: KnownIssue.V6Architecture },
+    'doc-cosmetic-060': { factsKnown: KnownIssue.V6Architecture },
     'doc-comment-002': { factsKnown: KnownIssue.LibraryDefect },
     'doc-comment-003': { factsKnown: KnownIssue.LibraryDefect },
     'doc-comment-006': { factsKnown: KnownIssue.LibraryDefect },
@@ -1033,9 +1022,7 @@ function curatedCase(row: Construct): CaseDraft | null {
         validation: (CURATED_VALIDATION[row.id] ?? []).map((expectation) => ({ ...expectation })),
         options: override.options,
     };
-    if (CURATED_ERROR_DEFECTS.has(row.id)) {
-        result.known = KnownIssue.LibraryDefect;
-    } else if (CURATED_UNCODED_ERRORS.has(row.id)) {
+    if (CURATED_UNCODED_ERRORS.has(row.id)) {
         result.known = KnownIssue.V6Architecture;
     }
     if (CURATED_FACT_DEFECTS.has(row.id)) {
@@ -1043,6 +1030,9 @@ function curatedCase(row: Construct): CaseDraft | null {
     }
     if (CURATED_ROUNDTRIP_DEFECTS.has(row.id)) {
         result.roundTripKnown = KnownIssue.LibraryDefect;
+    } else if (row.id === 'UACT-04') {
+        // The AST has no field for the position of `:matches-media()`.
+        result.roundTripKnown = KnownIssue.V6Architecture;
     }
     if (DOCUMENTED_ROUND_TRIP[input]) {
         result.roundTrip = DOCUMENTED_ROUND_TRIP[input].mode;

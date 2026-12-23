@@ -8,7 +8,7 @@
  * allocations.
  *
  * Architecture:
- *   - One header slot: declaration count.
+ *   - Two header slots: declaration count and trailing semicolon flag.
  *   - One record (6 slots) per declaration: property start/end, value
  *     start/end, important flag, and full declaration end (including !important).
  *   - Fixed stride for O(1) indexed access.
@@ -16,6 +16,7 @@
  * @see {@link https://www.w3.org/TR/css-syntax-3/#consume-list-of-declarations}
  */
 
+import { cssStringLength, skipCssText } from '../../../css/tokenizer/css-token-mapping';
 import { consumeCssIdentRun, isCssIdentStart, isCssWhitespace } from '../../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../../errors/adblock-syntax-error';
 import { TokenType } from '../../../tokenizer/token-types';
@@ -35,6 +36,7 @@ import {
     DL_COUNT_OFFSET,
     DL_HEADER_SIZE,
     DL_MIN_DATA_SLOTS,
+    DL_TRAILING_SEMICOLON_OFFSET,
 } from './constants';
 
 /**
@@ -55,7 +57,7 @@ export class DeclarationListParser implements StructuralParser {
      *
      * Reads tokens from `ctx.types`/`ctx.ends` in the range
      * `[startTi, endTi)` and writes:
-     *   - A 1-slot header at `dataOffset` (declaration count).
+     *   - A header at `dataOffset` (declaration count, trailing semicolon flag).
      *   - Up to `maxDeclarations` declaration records at
      *     `dataOffset + DL_HEADER_SIZE`.
      *
@@ -83,6 +85,7 @@ export class DeclarationListParser implements StructuralParser {
 
         let ti = startTi;
         let declCount = 0;
+        let trailingSemicolon = 0;
 
         // Main loop: consume declarations separated by semicolons (CSS §5.4.5)
         while (ti < endTi) {
@@ -90,6 +93,9 @@ export class DeclarationListParser implements StructuralParser {
 
             // Skip whitespace and semicolons between declarations
             if (type === TokenType.Semicolon || isCssWhitespace(type)) {
+                if (type === TokenType.Semicolon && declCount > 0) {
+                    trailingSemicolon = 1;
+                }
                 ti += 1;
                 continue;
             }
@@ -149,6 +155,16 @@ export class DeclarationListParser implements StructuralParser {
             let depth = 0;
 
             while (ti < endTi) {
+                // A `;` or a bracket in a string or in a comment is text. In
+                // brackets, `/*` can be a part of an unquoted URL.
+                const textEndTi = depth === 0
+                    ? skipCssText(types, ti, endTi)
+                    : ti + cssStringLength(types, ti, endTi);
+                if (textEndTi > ti) {
+                    ti = textEndTi;
+                    continue;
+                }
+
                 const vt = types[ti];
                 if (vt === TokenType.Semicolon && depth === 0) {
                     break;
@@ -260,10 +276,24 @@ export class DeclarationListParser implements StructuralParser {
             data[base + DECL_FIELD_DECL_END] = declEndOffset;
 
             declCount += 1;
+            trailingSemicolon = 0;
         }
 
         // Write header
         data[dataOffset + DL_COUNT_OFFSET] = declCount;
+        data[dataOffset + DL_TRAILING_SEMICOLON_OFFSET] = trailingSemicolon;
+    }
+
+    /**
+     * Whether a semicolon follows the last declaration.
+     *
+     * @param data Output buffer.
+     * @param dataOffset Base offset for declaration-list data.
+     *
+     * @returns Whether the list ends with a semicolon.
+     */
+    public static trailingSemicolon(data: Int32Array, dataOffset: number): boolean {
+        return data[dataOffset + DL_TRAILING_SEMICOLON_OFFSET] === 1;
     }
 
     /**

@@ -63,7 +63,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-media' },
@@ -114,7 +114,7 @@ const cases = [{
         exception: true,
         domains: ['example.com', '~example.net'],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -394,7 +394,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-media' },
@@ -445,7 +445,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -696,7 +696,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-media' },
@@ -797,7 +797,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -823,7 +823,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -849,7 +849,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -875,7 +875,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -901,7 +901,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -927,7 +927,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -953,7 +953,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -979,7 +979,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1005,7 +1005,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1031,7 +1031,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1057,7 +1057,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1083,7 +1083,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1109,7 +1109,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1135,7 +1135,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1161,7 +1161,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1187,7 +1187,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1213,7 +1213,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1239,7 +1239,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1265,7 +1265,7 @@ const cases = [{
         exception: false,
         domains: ['example.com'],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1316,7 +1316,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-media' },
@@ -1417,7 +1417,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1443,7 +1443,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1519,7 +1519,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-media' },
@@ -1545,7 +1545,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':style' },
@@ -1621,7 +1621,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1647,7 +1647,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-media' },
@@ -1698,7 +1698,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1724,7 +1724,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -1961,7 +1961,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -2037,7 +2037,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-media' },
@@ -2063,7 +2063,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-media' },
@@ -2089,7 +2089,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-media' },
@@ -2115,7 +2115,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-media' },
@@ -2159,29 +2159,8 @@ const cases = [{
     id: 'cos-ubo-remove-002',
     input: '##body:remove(something)',
     spec: ['UACT-02'],
-    facts: {
-        kind: 'Cosmetic',
-        type: 'CssInjectionRule',
-        syntax: 'UblockOrigin',
-        exception: false,
-        domains: [],
-    },
-    roundTrip: 'normalized',
-    roundTripOutput: '##body:remove()',
-    dialects: {
-        adguard: {
-            error: { code: 'DialectNotAccepted', at: ':remove' },
-            known: KnownIssue.V6Architecture,
-        },
-        abp: {
-            error: { code: 'DialectNotAccepted', at: ':remove' },
-            known: KnownIssue.V6Architecture,
-        },
-        'adguard+abp': {
-            error: { code: 'DialectNotAccepted', at: ':remove' },
-            known: KnownIssue.V6Architecture,
-        },
-    },
+    error: { code: 'AdblockSyntaxError', at: ':remove(something' },
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'cos-ubo-remove-003',
     input: '##.ad:matches-media((max-width: 600px)):remove()',
@@ -2193,7 +2172,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-media' },
@@ -2269,7 +2248,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },

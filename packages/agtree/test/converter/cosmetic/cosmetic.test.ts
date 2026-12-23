@@ -441,7 +441,7 @@ const TO_ADG_ROWS: ConversionRow[] = [
     // case without spaces in css pseudo property
     {
         actual: '##.banner {remove:true;}',
-        expected: ['#$?#.banner { remove: true; }'],
+        expected: ['#$?#.banner { remove:true; }'],
     },
     {
         actual: '##div[foo="yay{"]',

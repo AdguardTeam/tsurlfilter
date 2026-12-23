@@ -233,11 +233,7 @@ export class CssInjectionAstBuilder {
             body.mediaQueryList = mediaQueryList;
         }
 
-        // Declaration list or remove flag — mutually exclusive.
-        // When remove: true, skip declaration parsing entirely.
-        if (hasRemove) {
-            body.remove = true;
-        } else if (parseCssDeclarationList && ctx) {
+        if (parseCssDeclarationList && ctx) {
             const parserCtx = ctx;
             body.declarationList = tryCssSubParse(parserCtx, () => {
                 // Sub-parse via the CSS pipeline using the existing token arrays.
@@ -268,6 +264,12 @@ export class CssInjectionAstBuilder {
                 isLocIncluded,
                 ValueKind.CssDeclaration,
             );
+        }
+
+        // A removal rule keeps its declarations too, because they can contain
+        // more than `remove: true`.
+        if (hasRemove) {
+            body.remove = true;
         }
 
         if (isLocIncluded) {

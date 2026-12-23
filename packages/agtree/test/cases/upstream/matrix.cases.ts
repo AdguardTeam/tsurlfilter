@@ -14477,7 +14477,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: '|',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
         refs: [KnownIssue.LibraryDefect],
     },
     {
@@ -14761,8 +14761,6 @@ const cases: Case[] = [
             type: 'CssInjectionRule',
             syntax: 'AdGuard',
         },
-        roundTripKnown: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-549',
@@ -14808,8 +14806,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: '~~',
         },
-        known: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-matrix-551',
@@ -14894,8 +14891,8 @@ const cases: Case[] = [
             syntax: 'Common',
             domains: [],
         },
-        factsKnown: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
+        roundTrip: 'whitespace',
+        roundTripOutput: '##.ad',
     },
     {
         id: 'doc-matrix-557',
@@ -14905,7 +14902,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: '[',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
         options: {
             bodies: {
                 selectors: true,
@@ -14942,8 +14939,6 @@ const cases: Case[] = [
             type: 'CssInjectionRule',
             syntax: 'AdGuard',
         },
-        roundTripKnown: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-561',
@@ -15036,7 +15031,7 @@ const cases: Case[] = [
             type: 'ElementHidingRule',
             syntax: 'UblockOrigin',
         },
-        roundTripKnown: KnownIssue.LibraryDefect,
+        roundTripKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -15230,8 +15225,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: 'e',
         },
-        known: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-matrix-575',
@@ -15437,8 +15431,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: 'e',
         },
-        known: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-matrix-585',
@@ -15518,7 +15511,6 @@ const cases: Case[] = [
             type: 'ScriptletInjectionRule',
             syntax: 'AdblockPlus',
         },
-        roundTripKnown: KnownIssue.LibraryDefect,
         dialects: {
             adguard: {
                 error: {
@@ -15542,7 +15534,6 @@ const cases: Case[] = [
                 known: KnownIssue.V6Architecture,
             },
         },
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-588',
@@ -15625,8 +15616,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: 'body',
         },
-        known: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-matrix-591',

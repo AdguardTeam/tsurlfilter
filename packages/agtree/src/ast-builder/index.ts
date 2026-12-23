@@ -35,7 +35,3 @@ export {
 export { RuleParserPipeline } from './rule-parser';
 export { LogicalExpressionAstBuilder } from './misc/logical-expression';
 export { ParameterListAstBuilder } from './misc/parameter-list';
-export {
-    CssAtRuleAstBuilder,
-    CssAtRulePipeline,
-} from './cosmetic/atrule';
