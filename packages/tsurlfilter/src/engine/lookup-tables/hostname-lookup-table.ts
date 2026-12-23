@@ -158,17 +158,18 @@ export class HostnameLookupTable implements ILookupTable {
             return false;
         }
 
-        if (hostname.indexOf(SimpleRegex.MASK_ANY_CHARACTER) !== -1) {
+        // Copy the key out of the sliced pattern text: a successful regexp
+        // test keeps its input in V8's last-match statics and would retain the
+        // whole filter list through the slice.
+        const host = ` ${hostname}`.slice(1);
+
+        // Request subdomains are plain lowercase hosts: a port or any pattern
+        // syntax in the key cannot be produced by a request subdomain.
+        if (!SimpleRegex.isPlainHost(host)) {
             return false;
         }
 
-        // Request subdomains have no port, so a rule with one cannot be keyed
-        // by hostname.
-        if (SimpleRegex.isHostWithPort(hostname)) {
-            return false;
-        }
-
-        if (hostname.indexOf('.') < 0 || hostname.endsWith('.')) {
+        if (host.indexOf('.') < 0 || host.endsWith('.')) {
             return false;
         }
 

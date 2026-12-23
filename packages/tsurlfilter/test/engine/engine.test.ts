@@ -1761,6 +1761,24 @@ describe('Port in domain-anchored patterns', () => {
             ),
         ).toBe(rule);
     });
+
+    it('finds a path-like rule after a separator through the engine', () => {
+        const rule = '||example.com^Path:8080^$match-case';
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: rule }],
+        });
+
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com/Path:8080/', null, RequestType.Document),
+            ).getBasicResult(),
+        ).not.toBeNull();
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com/path:8080/', null, RequestType.Document),
+            ).getBasicResult(),
+        ).toBeNull();
+    });
 });
 
 describe('Unsafe rules can be ignored', () => {
