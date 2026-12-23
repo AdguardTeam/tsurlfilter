@@ -13,7 +13,16 @@ import { parseSelectorList } from '../../helpers/parse-helpers';
 
 describe('SelectorListAstBuilder (parser-new)', () => {
     describe('parseSelectorList - valid cases', () => {
-        test.each<{ actual: string; expected: NodeExpectFn<SelectorList> }>([
+        test.each<{
+            /**
+             * The actual value.
+             */
+            actual: string;
+            /**
+             * The expected value.
+             */
+            expected: NodeExpectFn<SelectorList>;
+        }>([
             // universal type selector only
             {
                 actual: '*',
@@ -1898,7 +1907,16 @@ describe('SelectorListAstBuilder (parser-new)', () => {
     });
 
     describe('parseSelectorList - invalid cases', () => {
-        test.each<{ actual: string; expected: NodeExpectFn<AdblockSyntaxError> }>([
+        test.each<{
+            /**
+             * The actual value.
+             */
+            actual: string;
+            /**
+             * The expected value.
+             */
+            expected: NodeExpectFn<AdblockSyntaxError>;
+        }>([
             // empty input
             {
                 actual: '',

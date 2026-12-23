@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import '../../setup/custom-matchers';
 import { parseAst } from '../../helpers/parse';
 
-describe('Stage A matchers', () => {
+describe('compliance matchers', () => {
     it('matches facts as a subset', () => {
         expect(parseAst('||example.com^$script')).toHaveFacts({
             kind: 'Network',
@@ -24,6 +24,19 @@ describe('Stage A matchers', () => {
         };
 
         expect(throwError).toThrowSyntaxError(input, { code: 'UnexpectedText', at: '$' });
+    });
+
+    it('matches an error substring at the requested occurrence', () => {
+        const input = '$script,,image';
+        const throwError = (): never => {
+            throw Object.assign(new SyntaxError('synthetic'), {
+                code: 'EmptyModifier',
+                start: 8,
+                end: 9,
+            });
+        };
+
+        expect(throwError).toThrowSyntaxError(input, { code: 'EmptyModifier', at: ',', occurrence: 2 });
     });
 
     it('prints expected and actual ranges for an error mismatch', () => {

@@ -1,2 +1,15 @@
 # Keep AdGuard output fixtures byte-exact across checkouts.
 test/differential/fixtures/*.txt text eol=crlf whitespace=-blank-at-eol
+
+# Collapse generated specification data in reviews.
+test/cases/upstream/docs.cases.ts linguist-generated=true
+test/cases/upstream/matrix.cases.ts linguist-generated=true
+test/compliance/sources.json linguist-generated=true
+test/compliance/syntax-matrix.json linguist-generated=true
+test/fixtures/doc-examples.json linguist-generated=true
+
+# Collapse generated safety-check data in reviews.
+test/api/export-surface.json linguist-generated=true
+test/corpus/expected-errors.json linguist-generated=true
+test/corpus/sample-manifest.json linguist-generated=true
+test/invariants/known-violations.json linguist-generated=true

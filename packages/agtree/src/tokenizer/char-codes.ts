@@ -153,11 +153,6 @@ export const CHAR_SEMICOLON = ';'.charCodeAt(0);
 export const CHAR_COLON = ':'.charCodeAt(0);
 
 /**
- * Hyphen-minus character (`-`).
- */
-export const CHAR_HYPHEN = '-'.charCodeAt(0);
-
-/**
  * Less-than sign character (`<`).
  */
 export const CHAR_LESS_THAN = '<'.charCodeAt(0);

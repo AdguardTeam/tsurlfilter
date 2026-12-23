@@ -64,7 +64,7 @@ export const WILDCARD_ANY = ProductCode.Any;
 /**
  * Separator for platform string representation.
  */
-export const PLATFORM_SEPARATOR = '_';
+const PLATFORM_SEPARATOR = '_';
 
 /**
  * Mapping from product codes to AdblockProduct enum.
@@ -109,7 +109,7 @@ let validPlatformSpecificsCache: ReadonlySet<PlatformSpecific> | null = null;
  *
  * @returns Set of valid platform specific strings.
  */
-export function getValidPlatformSpecifics(): ReadonlySet<PlatformSpecific> {
+function getValidPlatformSpecifics(): ReadonlySet<PlatformSpecific> {
     if (validPlatformSpecificsCache === null) {
         validPlatformSpecificsCache = new Set(Object.values(PlatformSpecific));
     }
@@ -127,7 +127,7 @@ let validPlatformTypesCache: ReadonlySet<SpecificPlatformType> | null = null;
  *
  * @returns Set of valid platform type strings.
  */
-export function getValidPlatformTypes(): ReadonlySet<SpecificPlatformType> {
+function getValidPlatformTypes(): ReadonlySet<SpecificPlatformType> {
     if (validPlatformTypesCache === null) {
         validPlatformTypesCache = new Set(
             (Object.values(PlatformType) as PlatformType[])

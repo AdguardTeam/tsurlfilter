@@ -3,7 +3,7 @@ import { type Case, defineCases } from '../_schema';
 const cases = [{
     id: 'cmt-basic-001',
     input: '! comment',
-    spec: ['CMT-1'],
+    spec: ['CMT-01'],
     facts: {
         kind: 'Comment',
         type: 'CommentRule',
@@ -14,7 +14,7 @@ const cases = [{
 }, {
     id: 'cmt-metadata-001',
     input: '! Title: Example list',
-    spec: ['CMT-2'],
+    spec: ['CMT-03'],
     facts: {
         kind: 'Comment',
         type: 'MetadataCommentRule',
@@ -26,7 +26,7 @@ const cases = [{
 }, {
     id: 'cmt-whitespace-001',
     input: '! Title:  Example   list',
-    spec: ['CMT-WS'],
+    spec: ['CMT-03'],
     facts: {
         kind: 'Comment',
         type: 'MetadataCommentRule',

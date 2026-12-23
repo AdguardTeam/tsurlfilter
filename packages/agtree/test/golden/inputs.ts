@@ -1,4 +1,4 @@
-import type { GoldenParseInstruction } from '../helpers/parse';
+import type { GoldenParseInstruction } from '../helpers/golden';
 
 /**
  * Inputs whose complete ASTs are stored in `ast.json`.

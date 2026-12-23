@@ -57,12 +57,11 @@ export type {
     FilterListParseOptions,
 } from './filter-list';
 // Re-export the intended AST node vocabulary from `./nodes` as an explicit
-// allow-list. Internal helpers (`defaultLocation`, `AnyNode`, `NetworkRuleBase`,
-// `ListItem`, `AnyListItem`, `InvalidRuleError`, `ConfigNode`, `UboSelector`,
-// `PipeSeparator`, `CommaSeparator`, and the `Css*ParseOptions` option types)
-// are intentionally kept out of the public surface. Named re-exports (instead of
-// `export *`) keep the surface intentional and surface any future name clash at
-// compile time.
+// allow-list. Internal helpers (`AnyNode`, `NetworkRuleBase`, `ListItem`,
+// `InvalidRuleError`, `ConfigNode`, `UboSelector`, `PipeSeparator`,
+// `CommaSeparator`, and the `Css*ParseOptions` option types) are intentionally
+// kept out of the public surface. Named re-exports (instead of `export *`) keep
+// the surface intentional and surface any future name clash at compile time.
 export {
     // Discriminant enums (value + type)
     OperatorValue,

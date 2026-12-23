@@ -12,7 +12,7 @@ import { type ValidationContext, type Validator } from './types';
  *
  * @see {@link https://adguard.app/kb/general/ad-filtering/create-own-filters/#method-modifier}
  */
-export const ALLOWED_METHODS = new Set([
+const ALLOWED_METHODS = new Set([
     'connect',
     'delete',
     'get',

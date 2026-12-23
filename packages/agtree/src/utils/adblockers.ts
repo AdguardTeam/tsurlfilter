@@ -89,11 +89,6 @@ export const AdblockSyntax = {
 export type AdblockSyntax = typeof AdblockSyntax[keyof typeof AdblockSyntax];
 
 /**
- * @deprecated Use AdblockProduct instead.
- */
-export type StrictAdblockSyntax = AdblockProduct;
-
-/**
  * Map of adblock products to their human-readable names.
  */
 const PRODUCT_HUMAN_READABLE_NAME_MAP: ReadonlyMap<AdblockProduct, string> = new Map([

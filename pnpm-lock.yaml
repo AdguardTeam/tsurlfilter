@@ -165,6 +165,9 @@ catalogs:
     eslint-webpack-plugin:
       specifier: ^3.2.0
       version: 3.2.0
+    fast-check:
+      specifier: 4.11.0
+      version: 4.11.0
     fs-extra:
       specifier: ^11.2.0
       version: 11.3.0
@@ -261,6 +264,9 @@ catalogs:
     typescript:
       specifier: ^5.7.3
       version: 5.8.3
+    typescript-legacy:
+      specifier: npm:typescript@5.0.4
+      version: 5.0.4
     valibot:
       specifier: ^1.2.0
       version: 1.6.0
@@ -609,6 +615,9 @@ importers:
       eslint-plugin-n:
         specifier: 'catalog:'
         version: 17.21.3(eslint@8.57.1)(typescript@5.8.3)
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.11.0
       fs-extra:
         specifier: 'catalog:'
         version: 11.3.0
@@ -666,6 +675,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.8.3
+      typescript-legacy:
+        specifier: 'catalog:'
+        version: typescript@5.0.4
       valibot:
         specifier: 'catalog:'
         version: 1.6.0(typescript@5.8.3)
@@ -5802,6 +5814,10 @@ packages:
     resolution: {integrity: sha512-YEboHE5VfopUclOck7LncgIqskAqnv4q0EWbYCaxKKjAvO93c+TJIaBuGy8CBFdbg9nKdpN3AuPRwVBJ4k7NrQ==}
     engines: {node: '>=18'}
 
+  fast-check@4.11.0:
+    resolution: {integrity: sha512-V4Uc238rhQOdQlc+Gz7JG6SGBtrWnWL8d/6RyiBeCMcNKMhF6DZ0KkAVHJSyNV5r4lA0PmIpZ6iRpTVoz4qjoA==}
+    engines: {node: '>=12.17.0'}
+
   fast-deep-equal@2.0.1:
     resolution: {integrity: sha512-bCK/2Z4zLidyB4ReuIsvALH6w31YfAQDmXMqMx6FyfHqvBxtjC0eRumeSu4Bs3XtXwpyIywtSTrVT99BxY1f9w==}
 
@@ -8348,6 +8364,9 @@ packages:
     resolution: {integrity: sha512-l1jNAspIBSFqbT+y+5FosojNpVpF94nlI+wDUpqP9enwOTfHx9f0gh5nB96vl+6yTpsJsypeNrwfzPrKuHB41A==}
     engines: {node: '>=8'}
 
+  pure-rand@8.4.2:
+    resolution: {integrity: sha512-vvuOGgcuPJAirlHvuQw1TrOiw7ptaIXXmIbNuiNOY6lNGJJH49PQ1Kj4nd783nPdQhQdicgOjVI2yI/9BD6/Ng==}
+
   qs@6.5.3:
     resolution: {integrity: sha512-qxXIEh4pCGfHICj1mAJQ2/2XVZkjCDTcEgfoSQxc/fYivUZxTkk7L3bDBJSoNrEzXI17oUO5Dp07ktqE5KzczA==}
     engines: {node: '>=0.6'}
@@ -9476,6 +9495,11 @@ packages:
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0
       typescript: '>=4.8.4 <5.9.0'
+
+  typescript@5.0.4:
+    resolution: {integrity: sha512-cW9T5W9xY37cc+jfEnaUvX91foxtHkza3Nw3wkoF4sSlKn0MONdkdEndig/qPBWXNkmplh3NzayQzCiHM4/hqw==}
+    engines: {node: '>=12.20'}
+    hasBin: true
 
   typescript@5.8.3:
     resolution: {integrity: sha512-p1diW6TqL9L07nNxvRMM7hMMw4c5XOo/1ibL4aAIGmSAt9slTE1Xgw5KWuof2uTOvCg9BY7ZRi+GaF+7sfgPeQ==}
@@ -14487,6 +14511,10 @@ snapshots:
 
   fake-indexeddb@6.0.0: {}
 
+  fast-check@4.11.0:
+    dependencies:
+      pure-rand: 8.4.2
+
   fast-deep-equal@2.0.1: {}
 
   fast-deep-equal@3.1.3: {}
@@ -17485,6 +17513,8 @@ snapshots:
     dependencies:
       escape-goat: 2.1.1
 
+  pure-rand@8.4.2: {}
+
   qs@6.5.3: {}
 
   qs@6.9.6: {}
@@ -18786,6 +18816,8 @@ snapshots:
       typescript: 5.8.3
     transitivePeerDependencies:
       - supports-color
+
+  typescript@5.0.4: {}
 
   typescript@5.8.3: {}
 

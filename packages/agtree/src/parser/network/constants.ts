@@ -152,7 +152,7 @@ export const NO_VALUE = -1;
  * Default maximum number of modifiers per network rule.
  * Must match the default in {@link createParserContext}.
  */
-export const NR_DEFAULT_MAX_MODIFIERS = 64;
+const NR_DEFAULT_MAX_MODIFIERS = 64;
 
 /**
  * Minimum `ctx.data` slots required by {@link NetworkRuleParser} with the

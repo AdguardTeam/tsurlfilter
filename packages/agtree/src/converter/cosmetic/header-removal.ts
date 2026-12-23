@@ -24,7 +24,7 @@ import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
 
 const ADG_REMOVEHEADER_MODIFIER = 'removeheader';
 
-export const ERROR_MESSAGES = {
+const ERROR_MESSAGES = {
     EMPTY_PARAMETER: `Empty parameter for '${UBO_RESPONSEHEADER_FN}' function`,
     EXPECTED_END_OF_RULE: "Expected end of rule, but got '%s'",
     MULTIPLE_DOMAINS_NOT_SUPPORTED: 'Multiple domains are not supported yet',

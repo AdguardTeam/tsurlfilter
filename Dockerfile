@@ -209,7 +209,9 @@ COPY --from=test-eslint-plugin-logger-context /out/ /
 
 # ============================================================================
 # Stage: test-agtree
-# Runs test:prod (lint + smoke + test:ci) for @adguard/agtree
+# Runs test:prod (lint + smoke + test:ci) for @adguard/agtree.
+# The limit is higher than for other packages, because the corpus, fuzz and
+# allocation tests take over 10 minutes on a busy runner.
 # ============================================================================
 FROM built-agtree AS test-agtree
 
@@ -220,7 +222,7 @@ RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
     mkdir -p /out/tests-reports && \
     echo "${TEST_RUN_ID}" > /out/.test-run-id && \
     set +e; \
-    bash ./scripts/ci/timeout-wrapper.sh 600s sh -c \
+    bash ./scripts/ci/timeout-wrapper.sh 1200s sh -c \
       'cd packages/agtree && pnpm test:prod'; \
     EXIT_CODE=$?; \
     bash ./scripts/ci/copy-test-reports.sh packages/agtree; \

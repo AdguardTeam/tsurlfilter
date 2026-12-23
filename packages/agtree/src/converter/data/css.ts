@@ -85,60 +85,8 @@ export const EXT_CSS_PSEUDO_CLASSES_STRICT: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * _ALL_ known Extended CSS pseudo-classes. Please, keep this list sorted.
- * It includes strict pseudo-classes and additional pseudo-classes that may be
- * supported by some browsers natively.
- */
-export const EXT_CSS_PSEUDO_CLASSES: ReadonlySet<string> = new Set([
-    ...EXT_CSS_PSEUDO_CLASSES_STRICT,
-    ...NATIVE_CSS_PSEUDO_CLASSES,
-]);
-
-/**
- * Known legacy Extended CSS attributes. These attributes are deprecated and
- * should be replaced with the corresponding pseudo-classes. In a long term,
- * these attributes will be COMPLETELY removed from the Extended CSS syntax.
- *
- * Please, keep this list sorted.
- */
-export const EXT_CSS_LEGACY_ATTRIBUTES: ReadonlySet<string> = new Set([
-    // AdGuard
-    '-ext-contains',
-    '-ext-has',
-    '-ext-if-not',
-    '-ext-is',
-    '-ext-matches-attr',
-    '-ext-matches-css',
-    '-ext-matches-property',
-    '-ext-nth-ancestor',
-    '-ext-remove',
-    '-ext-upward',
-    '-ext-xpath',
-
-    // uBlock Origin
-    '-ext-has-text',
-    '-ext-matches-css-after',
-    '-ext-matches-css-before',
-    '-ext-matches-path',
-    '-ext-min-text-length',
-    '-ext-watch-attr',
-
-    // Adblock Plus
-    '-ext-abp-contains',
-    '-ext-abp-has',
-    '-ext-abp-properties',
-]);
-
-/**
  * Known extended CSS property that is used to remove elements.
  *
  * @see {@link https://github.com/AdguardTeam/ExtendedCss#remove-pseudos}
  */
 export const REMOVE_PROPERTY = 'remove';
-
-/**
- * Known extended CSS value for {@link REMOVE_PROPERTY} property to remove elements.
- *
- * @see {@link https://github.com/AdguardTeam/ExtendedCss#remove-pseudos}
- */
-export const REMOVE_VALUE = 'true';

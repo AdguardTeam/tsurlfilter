@@ -14,14 +14,32 @@ import {
 import { parseSelectorList } from '../../helpers/parse-helpers';
 
 interface PseudoClassExpectation {
+    /**
+     * Item name.
+     */
     name: string;
+    /**
+     * The argument value.
+     */
     argument?: string;
 }
 
 interface ArgumentBoundaryCase {
+    /**
+     * The actual value.
+     */
     actual: string;
+    /**
+     * The expected value.
+     */
     expected: PseudoClassExpectation[];
+    /**
+     * The html error value.
+     */
     htmlError?: string;
+    /**
+     * Round-trip mode.
+     */
     roundTrip?: boolean;
 }
 

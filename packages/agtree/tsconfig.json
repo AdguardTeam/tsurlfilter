@@ -20,6 +20,7 @@
         "./node_modules",
         "./dist",
         "./test/smoke",
+        "./test/api/index.test-d.ts",
         // Benchmarks are type-checked by `tsconfig.bench.json`, which maps the
         // released aliases to their concrete type entries and must not share
         // this config's resolution: the runtime CLI runs via `tsx` and needs
