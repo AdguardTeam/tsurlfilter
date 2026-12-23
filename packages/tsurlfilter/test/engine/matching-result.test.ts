@@ -661,7 +661,7 @@ describe('MatchingResult constructor handling cookie rules', () => {
         expect(cookieRules[1]).toMatchNetworkRule(createNetworkRule(cookieRuleTextTwo, 0));
     });
 
-    it('works if cookie allowlist rule is ok', () => {
+    it('works if a single cookie allowlist rule is present', () => {
         const rules = [
             createNetworkRule(cookieRuleTextOne, 0),
             createNetworkRule(cookieRuleTextTwo, 0),
@@ -676,7 +676,7 @@ describe('MatchingResult constructor handling cookie rules', () => {
         expect(cookieRules[1]).toMatchNetworkRule(createNetworkRule(cookieRuleTextTwo, 0));
     });
 
-    it('works if cookie allowlist rule is ok', () => {
+    it('works if multiple cookie allowlist rules are present', () => {
         const rules = [
             createNetworkRule(cookieRuleTextOne, 0),
             createNetworkRule(cookieRuleTextTwo, 0),
@@ -737,56 +737,75 @@ describe('MatchingResult constructor handling cookie rules', () => {
     });
 
     it('returns empty list if a higher-priority allowlist hides the document allowlist', () => {
+        const shadowingRule = '@@||example.org^$important';
         const ruleTexts = [
             '||example.org^$cookie=track',
             '@@||example.org^$document',
-            '@@||example.org^$important',
+            shadowingRule,
         ];
 
         const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
         const result = new MatchingResult(rules, null);
 
-        expect(result.getBasicResult()).toMatchNetworkRule(createNetworkRule(ruleTexts[2], 0));
+        expect(result.getBasicResult()).toMatchNetworkRule(createNetworkRule(shadowingRule, 0));
         expect(result.getCookieRules()).toEqual([]);
     });
 
     it('returns empty list if an important $content allowlist hides the document allowlist', () => {
+        const shadowingRule = '@@||example.org^$content,important';
         const ruleTexts = [
             '||example.org^$cookie=track',
             '@@||example.org^$document',
-            '@@||example.org^$content,important',
+            shadowingRule,
         ];
 
         const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
         const result = new MatchingResult(rules, null);
 
+        expect(result.getBasicResult()).toMatchNetworkRule(createNetworkRule(shadowingRule, 0));
         expect(result.getCookieRules()).toEqual([]);
     });
 
     it('returns empty list if an important blocking rule hides the urlblock allowlist', () => {
+        const shadowingRule = '||example.org^$important';
         const ruleTexts = [
             '||example.org^$cookie=track',
             '@@||example.org^$urlblock',
-            '||example.org^$important',
+            shadowingRule,
         ];
 
         const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
         const result = new MatchingResult(rules, null);
 
+        expect(result.getBasicResult()).toMatchNetworkRule(createNetworkRule(shadowingRule, 0));
         expect(result.getCookieRules()).toEqual([]);
     });
 
     it('returns empty list if an important blocking rule hides the frame document allowlist', () => {
+        const shadowingRule = '||example.org^$important';
         const ruleTexts = [
             '||example.org^$cookie=track',
-            '||example.org^$important',
+            shadowingRule,
         ];
 
         const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
         const sourceRule = createNetworkRule('@@||example.org^$document', 0);
         const result = new MatchingResult(rules, sourceRule);
 
+        expect(result.getBasicResult()).toMatchNetworkRule(createNetworkRule(shadowingRule, 0));
         expect(result.getCookieRules()).toEqual([]);
+    });
+
+    it('keeps cookie rules if a plain $content allowlist matches', () => {
+        const cookieRuleText = '||example.org^$cookie=track';
+        const rules = [
+            createNetworkRule(cookieRuleText, 0),
+            createNetworkRule('@@||example.org^$content', 0),
+        ];
+        const result = new MatchingResult(rules, null);
+
+        expect(result.getCookieRules()).toHaveLength(1);
+        expect(result.getCookieRules()[0]).toMatchNetworkRule(createNetworkRule(cookieRuleText, 0));
     });
 
     it('returns empty list if an important cookie rule outranks a document allowlist', () => {
