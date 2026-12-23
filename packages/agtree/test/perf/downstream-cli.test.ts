@@ -88,8 +88,25 @@ describe('perf:downstream arguments', () => {
             redirects: { '@adguard/agtree': pathToFileURL(entry).href },
             importers: {},
         });
+        const memory = (graphSha256: string): DownstreamMemoryWorkerOutput => ({
+            mode: DownstreamWorkerMode.Memory,
+            impl: ImplementationRole.Head,
+            result: {
+                impl: ImplementationRole.Head,
+                family: 'all',
+                list: BenchmarkList.AdGuardBase,
+                linesTotal: 1,
+                linesUsed: 1,
+                peakBytes: 1,
+                retainedBytes: 1,
+                heldAfterDropBytes: 0,
+                allocatedBytes: null,
+            },
+            graph: evidence(graphSha256),
+        });
         const check = (memorySha256: string) => () => DownstreamCli.graphReferences(
-            [evidence('head'), evidence(memorySha256)],
+            [{ timings: [], observations: [], graphs: [evidence('head')] }],
+            [memory(memorySha256)],
             graph('head'),
             graph('base'),
         );

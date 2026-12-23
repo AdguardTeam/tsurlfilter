@@ -68,9 +68,9 @@ export interface DownstreamTimingWorkerOutput {
 }
 
 /**
- * Memory worker output.
+ * Fields of every memory worker output.
  */
-export interface DownstreamMemoryWorkerOutput {
+interface DownstreamMemoryWorkerIdentity {
     /**
      * Memory mode discriminator.
      */
@@ -80,22 +80,52 @@ export interface DownstreamMemoryWorkerOutput {
      * Measured implementation role.
      */
     impl: ImplementationRole;
+}
+
+/**
+ * Memory worker output with a numeric sample.
+ */
+interface DownstreamMemorySampleOutput extends DownstreamMemoryWorkerIdentity {
+    /**
+     * Numeric memory sample.
+     */
+    result: DownstreamMemoryProcessResult;
 
     /**
-     * Numeric memory sample when the API is compatible.
+     * Measured graph fingerprint and redirect evidence.
      */
-    result?: DownstreamMemoryProcessResult;
+    graph: DownstreamGraphEvidence;
 
     /**
-     * Measured graph fingerprint and redirect evidence of a numeric sample.
+     * Absent, because the sample is available.
      */
-    graph?: DownstreamGraphEvidence;
+    unavailableNote?: undefined;
+}
+
+/**
+ * Memory worker output without a sample.
+ */
+interface DownstreamMemoryUnavailableOutput extends DownstreamMemoryWorkerIdentity {
+    /**
+     * Absent, because nothing was measured.
+     */
+    result?: undefined;
+
+    /**
+     * Absent, because nothing was measured.
+     */
+    graph?: undefined;
 
     /**
      * Explicit API or garbage-collection unavailability reason.
      */
-    unavailableNote?: string;
+    unavailableNote: string;
 }
+
+/**
+ * Memory worker output.
+ */
+export type DownstreamMemoryWorkerOutput = DownstreamMemorySampleOutput | DownstreamMemoryUnavailableOutput;
 
 /**
  * Runs one independent downstream worker.
