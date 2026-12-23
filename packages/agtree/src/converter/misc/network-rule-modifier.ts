@@ -107,6 +107,8 @@ const ADG_CONVERSION_MAP = new Map<string, ModifierConversion[]>([
     ['empty', [{ name: () => 'redirect', value: () => 'nooptext' }]],
     ['first-party', [{ name: () => 'third-party', exception: (actual) => !actual }]],
     ['frame', [{ name: () => 'subdocument' }]],
+    // Only the apps know this alias, but every AdGuard product knows `$domain`
+    ['from', [{ name: () => 'domain' }]],
     ['ghide', [{ name: () => 'generichide' }]],
     ['inline-font', [{ name: () => CSP_MODIFIER, value: () => `font-src ${COMMON_CSP_PARAMS}` }]],
     ['inline-script', [{ name: () => CSP_MODIFIER, value: () => `script-src ${COMMON_CSP_PARAMS}` }]],
@@ -115,6 +117,23 @@ const ADG_CONVERSION_MAP = new Map<string, ModifierConversion[]>([
     ['shide', [{ name: () => 'specifichide' }]],
     ['xhr', [{ name: () => 'xmlhttprequest' }]],
 ]);
+
+/**
+ * Finds the AdGuard name of a modifier which no AdGuard product knows by the
+ * written name, e.g. `$beacon`.
+ *
+ * @param name Written modifier name.
+ *
+ * @returns AdGuard name or `null` if the name needs no conversion or has no
+ * AdGuard equivalent.
+ */
+const findAdgName = (name: string): string | null => {
+    if (modifiersCompatibilityTable.supports(name, Platform.AdgAny)) {
+        return null;
+    }
+
+    return modifiersCompatibilityTable.translate(name, Platform.AdgAny)?.name ?? null;
+};
 
 /**
  * Returns raw modifier names which are converted to the given ADG modifier
@@ -299,6 +318,18 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                         ),
                     );
                 }
+
+                return;
+            }
+
+            // Other aliases come from the compatibility data
+            const adgName = findAdgName(modifierNode.name.value);
+
+            if (adgName !== null) {
+                conversionMap.add(
+                    index,
+                    createModifierNode(adgName, modifierNode.value?.value, modifierNode.exception),
+                );
             }
         });
 
@@ -523,7 +554,7 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
             );
 
             if (resourceTypeModifiersToAdd.size) {
-                const modifierNameSet = new Set(modifierList.children.map((m) => m.name.value));
+                const modifierNameSet = new Set(modifierListClone.children.map((m) => m.name.value));
 
                 resourceTypeModifiersToAdd.forEach((resourceType) => {
                     if (!modifierNameSet.has(resourceType)) {

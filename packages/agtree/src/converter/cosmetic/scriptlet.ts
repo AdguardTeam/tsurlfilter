@@ -11,7 +11,7 @@ import {
     transformAllScriptletArguments,
     transformNthScriptletArgument,
 } from '../../ast-utils/scriptlets';
-import { Platform, redirectsCompatibilityTable, scriptletsCompatibilityTable } from '../../compatibility-tables';
+import { Platform, scriptletsCompatibilityTable } from '../../compatibility-tables';
 import { type ScriptletDataSchema } from '../../compatibility-tables/schemas';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import {
@@ -88,21 +88,31 @@ const REMOVE_ATTR_CLASS_APPLYING = new Set<string>([
  */
 export class ScriptletRuleConverter extends RuleConverterBase {
     /**
-     * Checks whether AdGuard has an equivalent of a scriptlet.
+     * Gets the AdGuard name of a scriptlet of another product.
      *
-     * Redirect resources can also be injected as scriptlets, e.g. with
-     * `##+js(google-ima)`.
+     * A trusted scriptlet is not an equivalent, because the conversion must not
+     * give more rights to a rule, and the parameters are different. This is
+     * also how AdGuard rules are converted to uBlock Origin.
      *
      * @param name Scriptlet name in the original rule.
      * @param prefixedName Name with the `ubo-` or `abp-` prefix.
      *
-     * @returns Whether AdGuard has an equivalent.
+     * @returns The prefixed name if AdGuard knows it, the main AdGuard name of
+     * the scriptlet otherwise, or `null` if AdGuard has no equivalent.
      */
-    private static isKnownInAdg(name: string, prefixedName: string): boolean {
-        return scriptletsCompatibilityTable.translate(prefixedName, Platform.AdgAny) !== null
-            || scriptletsCompatibilityTable.translate(name, Platform.AdgAny) !== null
-            || redirectsCompatibilityTable.translate(name, Platform.AdgAny) !== null
-            || redirectsCompatibilityTable.translate(`${name}${UBO_SCRIPTLET_JS_SUFFIX}`, Platform.AdgAny) !== null;
+    private static getAdgName(name: string, prefixedName: string): string | null {
+        // AdGuard declares some of the prefixed names only with the suffix
+        const isPrefixedNameKnown = [prefixedName, `${prefixedName}${UBO_SCRIPTLET_JS_SUFFIX}`].some(
+            (knownName) => scriptletsCompatibilityTable.supports(knownName, Platform.AdgAny),
+        );
+
+        if (isPrefixedNameKnown) {
+            return prefixedName;
+        }
+
+        const adgName = scriptletsCompatibilityTable.translate(name, Platform.AdgAny)?.name;
+
+        return adgName && !adgName.startsWith(TRUSTED_SCRIPTLET_PREFIX) ? adgName : null;
     }
 
     /**
@@ -161,9 +171,12 @@ export class ScriptletRuleConverter extends RuleConverterBase {
                     prefix = EMPTY;
             }
 
-            const adgScriptletName = scriptletName.startsWith(prefix) ? scriptletName : `${prefix}${scriptletName}`;
+            const adgScriptletName = ScriptletRuleConverter.getAdgName(
+                scriptletName,
+                scriptletName.startsWith(prefix) ? scriptletName : `${prefix}${scriptletName}`,
+            );
 
-            if (!ScriptletRuleConverter.isKnownInAdg(scriptletName, adgScriptletName)) {
+            if (adgScriptletName === null) {
                 throw new RuleConversionError(`Scriptlet '${scriptletName}' has no AdGuard equivalent`);
             }
 
@@ -405,7 +418,7 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             } else {
                 // Otherwise, try to find the corresponding uBO scriptlet name, or use the original one if not found
                 const uboScriptlet = scriptletsCompatibilityTable.translate(scriptletName, Platform.UboAny);
-                if (!uboScriptlet) {
+                if (!uboScriptlet || uboScriptlet.removed) {
                     throw new RuleConversionError(`Scriptlet "${scriptletName}" is not supported in uBlock Origin.`);
                 }
                 uboScriptletName = uboScriptlet.name;

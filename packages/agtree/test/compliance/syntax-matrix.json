@@ -33797,8 +33797,8 @@
       "missingCoverage": null,
       "intentionalLimitation": "not modelled as an action",
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -33839,8 +33839,7 @@
       },
       "tests": [
         "doc-matrix-563"
-      ],
-      "releaseNote": "`:remove-attr()` / `:remove-class()` actions does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "UACT-04",
@@ -36912,7 +36911,8 @@
         "doc-validation-039",
         "doc-validation-055",
         "doc-validation-087",
-        "doc-conversion-011"
+        "doc-conversion-011",
+        "doc-conversion-030"
       ],
       "releaseNote": "product limitations (Safari converter, Mini for Android, MV3) does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },
@@ -37283,7 +37283,14 @@
         "doc-validation-034",
         "doc-conversion-011",
         "doc-conversion-028",
-        "doc-conversion-038"
+        "doc-conversion-038",
+        "doc-conversion-031",
+        "doc-conversion-032",
+        "doc-conversion-033",
+        "doc-conversion-034",
+        "doc-conversion-035",
+        "doc-conversion-036",
+        "doc-conversion-037"
       ],
       "releaseNote": "KB-documented AdGuard modifier aliases `$doc`, `$css`, `$frame`, `$strict1p`, `$strict3p`, `$3p`, `$xhr`, `$ehide`, `$ghide`, `$shide` does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },

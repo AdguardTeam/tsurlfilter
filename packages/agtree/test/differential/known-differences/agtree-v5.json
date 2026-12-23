@@ -863,72 +863,6 @@
             "changelog": "CHANGELOG.md#The redirect compatibility table now matches the AdGuard Scriptlets,"
         },
         {
-            "id": "V5-D019",
-            "match": [
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->converted forms 1->1 -+,a",
-                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:[,\\s].*)?$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->converted forms 1->1 -+,a -+- --+ -a+a",
-                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:[,\\s].*)?$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->converted forms 1->1 -+- --+ -a+a,a",
-                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:[,\\s].*)?$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->converted forms 1->1 -a+a -a.+",
-                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:[,\\s].*)?$",
-                    "aspect": "conversion"
-                }
-            ],
-            "class": "agtree-defect",
-            "explanation": "The uBlock Origin form repeats the xhr modifier that the source rule already has as xmlhttprequest. VAST and VMAP resources also have their current uBlock Origin names.",
-            "references": [
-                "library-defect",
-                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect"
-            ],
-            "justification": "AG-63802 owns converter defects. The repeated modifier does not change what the rule matches.",
-            "regressionTest": "test/converter/released-differences.test.ts#[library-defect] does not repeat a resource type that the source rule already has",
-            "count": {
-                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 23,
-                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 23,
-                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 23
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "6.0.0"
-            },
-            "example": {
-                "input": "://www3.doubleclick.net^|$xmlhttprequest,redirect=noopjson",
-                "old": {
-                    "status": "converted",
-                    "forms": [
-                        "://www3.doubleclick.net^|$xhr,redirect=noop.json"
-                    ]
-                },
-                "new": {
-                    "status": "converted",
-                    "forms": [
-                        "://www3.doubleclick.net^|$xhr,redirect=noop.json,xhr"
-                    ]
-                }
-            },
-            "changelog": "CHANGELOG.md#The redirect compatibility table now matches the AdGuard Scriptlets,"
-        },
-        {
             "id": "V5-D020",
             "match": {
                 "field": "accepted",
@@ -1362,47 +1296,6 @@
             "changelog": "CHANGELOG.md#A scriptlet argument ending with an escape before the closing parenthesis,"
         },
         {
-            "id": "V5-D026",
-            "match": {
-                "field": "released.conversion.ubo",
-                "family": "cosmetic/scriptlet",
-                "signature": "status error->converted forms 0->1 error=Scriptlet '…' is not supported in uBlock Origin.",
-                "inputPattern": "#%#//scriptlet\\((['\"])googletagservices-gpt\\1",
-                "aspect": "conversion"
-            },
-            "class": "agtree-defect",
-            "explanation": "The conversion succeeds with googletagservices_gpt, although the compatibility data marks this uBlock Origin scriptlet as removed. The previous version rejects the conversion.",
-            "references": [
-                "library-defect",
-                "https://github.com/gorhill/uBlock/wiki/Resources-Library"
-            ],
-            "justification": "AG-63802 stops the conversion to removed entries.",
-            "regressionTest": "test/converter/released-differences.test.ts#[library-defect] does not convert a scriptlet to a removed uBlock Origin scriptlet",
-            "count": {
-                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 5,
-                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 2,
-                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 5
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "6.0.0"
-            },
-            "example": {
-                "input": "historicaerials.com#%#//scriptlet('googletagservices-gpt')",
-                "old": {
-                    "status": "error",
-                    "error": "Scriptlet \"googletagservices-gpt\" is not supported in uBlock Origin."
-                },
-                "new": {
-                    "status": "converted",
-                    "forms": [
-                        "historicaerials.com##+js(googletagservices_gpt)"
-                    ]
-                }
-            },
-            "changelog": "CHANGELOG.md#Scriptlet compatibility data now covers the current AdGuard Scriptlets,"
-        },
-        {
             "id": "V5-D027",
             "match": {
                 "field": "released.facts",
@@ -1644,6 +1537,85 @@
             "changelog": "CHANGELOG.md#Malformed comments and directives are rejected with a range: an unclosed"
         },
         {
+            "id": "V5-D030",
+            "match": [
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->error forms 1->0 error=Scriptlet '…' has no AdGuard equivalent",
+                    "inputPattern": "#@?\\$#.|##?\\+js\\((?:trusted-|rpnt|[a-z-]+)",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->error forms 2->0 error=Scriptlet '…' has no AdGuard equivalent",
+                    "inputPattern": "#@?\\$#.|##?\\+js\\((?:trusted-|rpnt|[a-z-]+)",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->error forms 3->0 error=Scriptlet '…' has no AdGuard equivalent",
+                    "inputPattern": "#@?\\$#.|##?\\+js\\((?:trusted-|rpnt|[a-z-]+)",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->error forms 4->0 error=Scriptlet '…' has no AdGuard equivalent",
+                    "inputPattern": "#@?\\$#.|##?\\+js\\((?:trusted-|rpnt|[a-z-]+)",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->error forms 5->0 error=Scriptlet '…' has no AdGuard equivalent",
+                    "inputPattern": "#@?\\$#.|##?\\+js\\((?:trusted-|rpnt|[a-z-]+)",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->error forms 6->0 error=Scriptlet '…' has no AdGuard equivalent",
+                    "inputPattern": "#@?\\$#.|##?\\+js\\((?:trusted-|rpnt|[a-z-]+)",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "AdGuard has no equivalent of the snippet or scriptlet, or only a trusted one, so the conversion fails. The previous version adds a product prefix to the unknown name.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Resources-Library",
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#scriptlets"
+            ],
+            "justification": "AdGuard ignores a scriptlet with an unknown name.",
+            "regressionTest": "test/converter/released-differences.test.ts#rejects the %s call without an AdGuard equivalent",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 23,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 18,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 474,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 23
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "ashemaletube.*##+js(rpnt, script, /url:.*?'\\,/, url: ''\\,)",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "ashemaletube.*#%#//scriptlet('ubo-rpnt', 'script', '/url:.*?\\',/', 'url: \\'\\',')"
+                    ]
+                },
+                "new": {
+                    "status": "error",
+                    "error": "Scriptlet 'rpnt' has no AdGuard equivalent"
+                }
+            },
+            "changelog": "CHANGELOG.md#uBlock Origin and Adblock Plus scriptlets without an AdGuard equivalent, e.g."
+        },
+        {
             "id": "V5-D031",
             "match": [
                 {
@@ -1691,6 +1663,238 @@
                 }
             },
             "changelog": "CHANGELOG.md#A network rule pattern is a regular expression only if it starts and ends with"
+        },
+        {
+            "id": "V5-D032",
+            "match": {
+                "field": "released.conversion.adg",
+                "family": "cosmetic/css",
+                "signature": "status converted->error forms 1->0 error=Extended CSS selectors and element removal do not support media queries",
+                "inputPattern": ":matches-media\\(",
+                "aspect": "conversion"
+            },
+            "class": "reference-defect",
+            "explanation": "AdGuard cannot apply a media query to an Extended CSS selector or to element removal, so the conversion fails. The previous version writes an AdGuard rule that does not work.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#cosmetic-css-rules"
+            ],
+            "justification": "The converter must not write a rule that AdGuard rejects.",
+            "regressionTest": "test/converter/released-differences.test.ts#rejects a media query with an Extended CSS selector",
+            "count": {
+                "conversion@9a7e8ff7cd5aebafc1d04e855c38ec6377285a12f489c9ebb5aa7c77e05dd46b": 44
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "alrincon.com##center:has-text(deal):matches-media(min-width: 1024px):style(color: red)",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "alrincon.com#$?#@media min-width: 1024px { center:contains(deal) { color: red } }"
+                    ]
+                },
+                "new": {
+                    "status": "error",
+                    "error": "Extended CSS selectors and element removal do not support media queries"
+                }
+            },
+            "changelog": "CHANGELOG.md#`:matches-media()` converts to an AdGuard CSS injection rule with a media"
+        },
+        {
+            "id": "V5-D034",
+            "match": {
+                "field": "released.conversion.adg",
+                "family": "cosmetic/scriptlet",
+                "signature": "status converted->converted forms 1->1 -''+\"\" -'+\" -+\"",
+                "inputPattern": "\\+js\\(aeld, , '\\\\'\\)",
+                "aspect": "conversion"
+            },
+            "class": "reference-defect",
+            "explanation": "The raw argument contains single quotes, so the converted call uses double quotes. The previous version drops the quotes of the argument.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#scriptlet-injection"
+            ],
+            "justification": "AdGuard receives the same argument as uBlock Origin.",
+            "regressionTest": "test/converter/released-differences.test.ts#uses double quotes around an argument with an escaped closing quote",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 1,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 1,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 1
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "lnk2.cc##+js(aeld, , '\\')",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "lnk2.cc#%#//scriptlet('ubo-aeld', '', '\\')"
+                    ]
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "lnk2.cc#%#//scriptlet(\"ubo-aeld\", \"\", \"'\\'\")"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#A scriptlet argument ending with an escape before the closing parenthesis,"
+        },
+        {
+            "id": "V5-D035",
+            "match": [
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -+- --+ -a+a",
+                    "inputPattern": "^(?:@@)?[^#]*[$,]redirect(?:-rule)?=noop(?:frame|\\.html|vast-|vmap-)",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -,a+",
+                    "inputPattern": "^(?:@@)?[^#]*[$,]redirect(?:-rule)?=noop(?:frame|\\.html|vast-|vmap-)",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -,a+ -a.+",
+                    "inputPattern": "^(?:@@)?[^#]*[$,]redirect(?:-rule)?=noop(?:frame|\\.html|vast-|vmap-)",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "VAST and VMAP resources have their current uBlock Origin names, and the rule does not repeat a resource type. The previous version keeps the AdGuard name or repeats the type.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Resources-Library"
+            ],
+            "justification": "uBlock Origin does not know the previous names.",
+            "regressionTest": "test/converter/released-differences.test.ts#writes the uBlock Origin names of VAST and VMAP resources: %s",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 5,
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 16,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 4,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 16,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 5,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 16
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "||siriusfiles.com/adframe.js$frame,redirect=noop.html",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "||siriusfiles.com/adframe.js$subdocument,redirect=noop.html,subdocument"
+                    ]
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "||siriusfiles.com/adframe.js$subdocument,redirect=noop.html"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#Conversion of `$redirect` rules to uBlock Origin does not repeat a resource"
+        },
+        {
+            "id": "V5-D036",
+            "match": {
+                "field": "released.conversion.adg",
+                "family": "network/network",
+                "signature": "status unchanged->error forms 1->0 error=Redirect resource '…' has no AdGuard equivalent",
+                "inputPattern": "redirect=hd-main\\.js",
+                "aspect": "conversion"
+            },
+            "class": "reference-defect",
+            "explanation": "AdGuard does not have the redirect resource, so the conversion fails. The previous version keeps the uBlock Origin name.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#redirect-modifier"
+            ],
+            "justification": "AdGuard ignores a redirect to an unknown resource.",
+            "regressionTest": "test/converter/released-differences.test.ts#rejects a redirect resource without an AdGuard equivalent",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 1,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 1,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 1
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "||svonm.com/hd-main.js$script,redirect=hd-main.js,domain=kicker.de|myspass.de|spielaffe.de|tele5.de",
+                "old": {
+                    "status": "unchanged",
+                    "forms": [
+                        "||svonm.com/hd-main.js$script,redirect=hd-main.js,domain=kicker.de|myspass.de|spielaffe.de|tele5.de"
+                    ]
+                },
+                "new": {
+                    "status": "error",
+                    "error": "Redirect resource 'hd-main.js' has no AdGuard equivalent"
+                }
+            },
+            "changelog": "CHANGELOG.md#Conversion to AdGuard syntax reports an error instead of returning a rule with"
+        },
+        {
+            "id": "V5-D037",
+            "match": [
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "cosmetic/elemhide",
+                    "signature": "status converted->converted forms 1->1 -\\+",
+                    "inputPattern": "^\\[\\$path=/",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "cosmetic/elemhide",
+                    "signature": "status converted->converted forms 1->1 -\\\\\\+",
+                    "inputPattern": "^\\[\\$path=/",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "The regular expression keeps its single backslashes. The previous version doubles them, so the rule never matches.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#path-modifier"
+            ],
+            "justification": "The converted expression matches the same paths.",
+            "regressionTest": "test/converter/released-differences.test.ts#keeps the backslashes of a path regular expression",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 3,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 2,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 3
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "[$path=/^\\/$/]cinejosh.com##.container-fluid + br + .container-fluid",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "cinejosh.com##:matches-path(/^\\\\/$/) .container-fluid + br + .container-fluid"
+                    ]
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "cinejosh.com##:matches-path(/^\\/$/) .container-fluid + br + .container-fluid"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled"
         },
         {
             "id": "V5-D039",
@@ -1769,6 +1973,48 @@
                 "new": "rejected"
             },
             "changelog": "CHANGELOG.md#`$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,"
+        },
+        {
+            "id": "V5-D046",
+            "match": [
+                {
+                    "field": "released.conversion.adg",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -+a -a+a",
+                    "inputPattern": "[$,]from=",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "network/network",
+                    "signature": "status unchanged->converted forms 1->1 -+a -a+a",
+                    "inputPattern": "[$,]from=",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "`$from` converts to `$domain`. The previous version keeps `$from`, which some AdGuard products do not support.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#from",
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#domain-modifier"
+            ],
+            "justification": "Every AdGuard product supports `$domain`.",
+            "regressionTest": "test/converter/released-differences.test.ts#converts $from to $domain",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 4,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 4,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 4
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "*$script,redirect-rule=noopjs,from=dutchycorp.*,to=~sentry-cdn.com",
+                "old": "*$script,redirect-rule=noopjs,from=dutchycorp.*,to=~sentry-cdn.com",
+                "new": "*$script,redirect-rule=noopjs,domain=dutchycorp.*,to=~sentry-cdn.com"
+            },
+            "changelog": "CHANGELOG.md#`$from` converts to `$domain`, and modifier aliases that only uBlock Origin or"
         }
     ]
 }

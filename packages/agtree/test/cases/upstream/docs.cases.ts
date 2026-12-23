@@ -4179,7 +4179,7 @@ const cases: Case[] = [
             output: ['example.com#$#@media (min-width: 800px) { .ad { display: none !important; } }'],
             isConverted: true,
         },
-        roundTripKnown: KnownIssue.LibraryDefect,
+        roundTripKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -4218,7 +4218,7 @@ const cases: Case[] = [
             target: ConversionTarget.AdGuard,
             error: true,
         },
-        roundTripKnown: KnownIssue.LibraryDefect,
+        roundTripKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -4436,8 +4436,7 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
-            output: ["example.com#%#//scriptlet('set-constant', 'a', '')"],
+            output: ["example.com#%#//scriptlet('ubo-set-constant', 'a', '')"],
             isConverted: true,
         },
         dialects: {
@@ -4971,6 +4970,131 @@ const cases: Case[] = [
                 },
                 known: KnownIssue.V6Architecture,
             },
+        },
+    },
+    {
+        id: 'doc-conversion-030',
+        input: '||example.com^$from=example.org|~a.example.org',
+        spec: ['RES-07'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['||example.com^$domain=example.org|~a.example.org'],
+            isConverted: true,
+        },
+    },
+    {
+        id: 'doc-conversion-031',
+        input: '||example.com^$beacon',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            known: KnownIssue.LibraryDefect,
+            output: ['||example.com^$ping'],
+            isConverted: true,
+        },
+    },
+    {
+        id: 'doc-conversion-032',
+        input: '||example.com^$responseheader=x:y',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            known: KnownIssue.LibraryDefect,
+            output: ['||example.com^$header=x:y'],
+            isConverted: true,
+        },
+    },
+    {
+        id: 'doc-conversion-033',
+        input: '||example.com^$background',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            known: KnownIssue.LibraryDefect,
+            output: ['||example.com^$image'],
+            isConverted: true,
+        },
+    },
+    {
+        id: 'doc-conversion-034',
+        input: '||example.com^$xbl',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            known: KnownIssue.LibraryDefect,
+            output: ['||example.com^$other'],
+            isConverted: true,
+        },
+    },
+    {
+        id: 'doc-conversion-035',
+        input: '||example.com^$dtd',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            known: KnownIssue.LibraryDefect,
+            output: ['||example.com^$other'],
+            isConverted: true,
+        },
+    },
+    {
+        id: 'doc-conversion-036',
+        input: '||example.com^$strict1p',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['||example.com^$strict1p'],
+            isConverted: false,
+        },
+    },
+    {
+        id: 'doc-conversion-037',
+        input: '||example.com^$strict3p',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['||example.com^$strict3p'],
+            isConverted: false,
         },
     },
 ];

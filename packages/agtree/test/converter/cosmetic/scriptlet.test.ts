@@ -101,9 +101,9 @@ const TO_ADG_ROWS: ConversionRow[] = [
         ],
     },
     {
-        actual: String.raw`ashemaletube.*##+js(rpnt, script, /vastURL:.*?'\,/, vastURL: ''\,)`,
+        actual: String.raw`ashemaletube.*##+js(acs, script, /vastURL:.*?'\,/, vastURL: ''\,)`,
         expected: [
-            String.raw`ashemaletube.*#%#//scriptlet('ubo-rpnt', 'script', '/vastURL:.*?\',/', 'vastURL: \'\',')`,
+            String.raw`ashemaletube.*#%#//scriptlet('ubo-acs', 'script', '/vastURL:.*?\',/', 'vastURL: \'\',')`,
         ],
     },
     // empty scriptlet

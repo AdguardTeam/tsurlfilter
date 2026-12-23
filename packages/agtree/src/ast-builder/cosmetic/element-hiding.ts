@@ -108,7 +108,11 @@ export class ElementHidingAstBuilder {
             domainRecordsOffset,
             ',',
             isLocIncluded,
-        );
+        ) ?? {
+            type: ListNodeType.DomainList,
+            separator: ',',
+            children: [],
+        };
 
         // Read separator position and build separator Value
         const sepSourceStart = data[dataOffset + CR_SEP_SOURCE_START];
@@ -191,21 +195,28 @@ export class ElementHidingAstBuilder {
             body.end = bodyEnd;
         }
 
-        // Build rule node
-        const rule: ElementHidingRule = {
-            category: RuleCategory.Cosmetic,
-            type: CosmeticRuleType.ElementHidingRule,
-            syntax,
-            exception,
-            ...(modifiers && { modifiers }),
-            domains: domains || {
-                type: ListNodeType.DomainList,
-                separator: ',',
-                children: [],
-            },
-            separator,
-            body,
-        };
+        // The key exists only when there are modifiers. A spread would do the same,
+        // but it is several times slower than a literal.
+        const rule: ElementHidingRule = modifiers
+            ? {
+                category: RuleCategory.Cosmetic,
+                type: CosmeticRuleType.ElementHidingRule,
+                syntax,
+                exception,
+                modifiers,
+                domains,
+                separator,
+                body,
+            }
+            : {
+                category: RuleCategory.Cosmetic,
+                type: CosmeticRuleType.ElementHidingRule,
+                syntax,
+                exception,
+                domains,
+                separator,
+                body,
+            };
 
         if (isLocIncluded) {
             rule.start = 0;

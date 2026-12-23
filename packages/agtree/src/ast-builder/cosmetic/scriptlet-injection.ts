@@ -230,17 +230,28 @@ export class ScriptletInjectionAstBuilder {
                 throw new Error(`Unknown scriptlet syntax hint: ${syntaxHint}`);
         }
 
-        // Build rule node
-        const rule: ScriptletInjectionRule = {
-            category: RuleCategory.Cosmetic,
-            type: CosmeticRuleType.ScriptletInjectionRule,
-            syntax,
-            exception,
-            ...(modifiers && { modifiers }),
-            domains,
-            separator,
-            body,
-        };
+        // The key exists only when there are modifiers. A spread would do the same,
+        // but it is several times slower than a literal.
+        const rule: ScriptletInjectionRule = modifiers
+            ? {
+                category: RuleCategory.Cosmetic,
+                type: CosmeticRuleType.ScriptletInjectionRule,
+                syntax,
+                exception,
+                modifiers,
+                domains,
+                separator,
+                body,
+            }
+            : {
+                category: RuleCategory.Cosmetic,
+                type: CosmeticRuleType.ScriptletInjectionRule,
+                syntax,
+                exception,
+                domains,
+                separator,
+                body,
+            };
 
         if (isLocIncluded) {
             rule.start = 0;

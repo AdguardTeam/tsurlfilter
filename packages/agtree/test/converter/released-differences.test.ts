@@ -65,13 +65,14 @@ describe('conversion differences from previous AGTree versions', () => {
         expect(convert(`example.com#%#//scriptlet('${adg}')`).ubo()).toEqual([`example.com##+js(${ubo})`]);
     });
 
+    // waits for an update of the compatibility data
     it.fails('[library-defect] uses the uBlock Origin resource name of the amazon-apstag scriptlet', () => {
         expect(convert("example.com#%#//scriptlet('amazon-apstag')").ubo()).toEqual([
             'example.com##+js(amazon_apstag)',
         ]);
     });
 
-    it.fails('[library-defect] does not convert a scriptlet to a removed uBlock Origin scriptlet', () => {
+    it('does not convert a scriptlet to a removed uBlock Origin scriptlet', () => {
         expect(() => convert("example.com#%#//scriptlet('googletagservices-gpt')").ubo()).toThrow(
             /not supported in uBlock Origin/,
         );
@@ -115,7 +116,66 @@ describe('conversion differences from previous AGTree versions', () => {
         ]);
     });
 
-    it.fails('[library-defect] does not repeat a resource type that the source rule already has', () => {
+    it.each([
+        ['noopvast-2.0', 'noop-vast2.xml'],
+        ['noopvast-3.0', 'noop-vast3.xml'],
+        ['noopvast-4.0', 'noop-vast4.xml'],
+        ['noopvmap-1.0', 'noop-vmap1.xml'],
+    ])('writes the uBlock Origin names of VAST and VMAP resources: %s', (adg, ubo) => {
+        expect(convert(`||example.com^$xmlhttprequest,redirect=${adg}`).ubo()).toEqual([
+            `||example.com^$xhr,redirect=${ubo}`,
+        ]);
+    });
+
+    it('rejects a redirect resource without an AdGuard equivalent', () => {
+        expect(() => convert('||example.com^$script,redirect=hd-main.js').adg()).toThrow(
+            "Redirect resource 'hd-main.js' has no AdGuard equivalent",
+        );
+    });
+
+    it.each([
+        'example.com#$#unknown-snippet a',
+        'example.com##+js(trusted-replace-xhr-response, a, b)',
+        'example.com##+js(rpnt, script, a, b)',
+    ])('rejects the %s call without an AdGuard equivalent', (rule) => {
+        expect(() => convert(rule).adg()).toThrow('has no AdGuard equivalent');
+    });
+
+    // waits for an update of the compatibility data
+    it.fails('[library-defect] converts the nobab scriptlet to a name that AdGuard knows', () => {
+        expect(convert('example.com##+js(nobab)').adg()).toEqual(["example.com#%#//scriptlet('prevent-bab')"]);
+    });
+
+    // waits for an update of the compatibility data
+    it.fails('[library-defect] converts the google-ima3-dai scriptlet', () => {
+        expect(convert("example.com#%#//scriptlet('google-ima3-dai')").ubo()).toEqual([
+            'example.com##+js(google-ima-dai)',
+        ]);
+    });
+
+    it('uses double quotes around an argument with an escaped closing quote', () => {
+        expect(convert(String.raw`example.com##+js(aeld, , '\')`).adg()).toEqual([
+            String.raw`example.com#%#//scriptlet("ubo-aeld", "", "'\'")`,
+        ]);
+    });
+
+    it('rejects a media query with an Extended CSS selector', () => {
+        expect(() => convert('example.com##.ad:has-text(x):matches-media((min-width: 1px))').adg()).toThrow(
+            'do not support media queries',
+        );
+    });
+
+    it('keeps the backslashes of a path regular expression', () => {
+        expect(convert(String.raw`[$path=/^\/$/]example.com##.ad`).ubo()).toEqual([
+            String.raw`example.com##:matches-path(/^\/$/) .ad`,
+        ]);
+    });
+
+    it('converts $from to $domain', () => {
+        expect(convert('||example.com^$from=example.org').adg()).toEqual(['||example.com^$domain=example.org']);
+    });
+
+    it('does not repeat a resource type that the source rule already has', () => {
         expect(convert('||example.com^$xmlhttprequest,redirect=noopjson').ubo()).toEqual([
             '||example.com^$xhr,redirect=noop.json',
         ]);

@@ -16,17 +16,17 @@ describe('FilterList', () => {
 
     it('should convert known scriptlet rules and retain original rules', () => {
         const original = [
-            'example.com##+js(foo)',
-            'example.com#$#bar;baz',
+            'example.com##+js(aopr)',
+            'example.com#$#abort-on-property-read;json-prune',
         ].join('\n');
 
         const list = new FilterList(original);
 
         const content = list.getContent();
         expect(content).toBe([
-            "example.com#%#//scriptlet('ubo-foo')",
-            "example.com#%#//scriptlet('abp-bar')",
-            "example.com#%#//scriptlet('abp-baz')",
+            "example.com#%#//scriptlet('ubo-aopr')",
+            "example.com#%#//scriptlet('abp-abort-on-property-read')",
+            "example.com#%#//scriptlet('abp-json-prune')",
         ].join('\n'));
 
         const restored = list.getOriginalContent();
@@ -35,8 +35,8 @@ describe('FilterList', () => {
 
     it('should convert known scriptlet rules and retain original rules 1', () => {
         const original = [
-            'example.com##+js(foo)',
-            'example.com#$#bar;baz',
+            'example.com##+js(aopr)',
+            'example.com#$#abort-on-property-read;json-prune',
             '',
         ].join('\n');
 
@@ -44,9 +44,9 @@ describe('FilterList', () => {
 
         const content = list.getContent();
         expect(content).toBe([
-            "example.com#%#//scriptlet('ubo-foo')",
-            "example.com#%#//scriptlet('abp-bar')",
-            "example.com#%#//scriptlet('abp-baz')",
+            "example.com#%#//scriptlet('ubo-aopr')",
+            "example.com#%#//scriptlet('abp-abort-on-property-read')",
+            "example.com#%#//scriptlet('abp-json-prune')",
             '',
         ].join('\n'));
 
@@ -56,8 +56,8 @@ describe('FilterList', () => {
 
     it('should convert known scriptlet rules and retain original rules', () => {
         const original = [
-            'example.com##+js(foo)',
-            'example.com#$#bar;baz',
+            'example.com##+js(aopr)',
+            'example.com#$#abort-on-property-read;json-prune',
             '',
         ].join('\r\n');
 
@@ -65,9 +65,9 @@ describe('FilterList', () => {
 
         const content = list.getContent();
         expect(content).toBe([
-            "example.com#%#//scriptlet('ubo-foo')",
-            "example.com#%#//scriptlet('abp-bar')",
-            "example.com#%#//scriptlet('abp-baz')",
+            "example.com#%#//scriptlet('ubo-aopr')",
+            "example.com#%#//scriptlet('abp-abort-on-property-read')",
+            "example.com#%#//scriptlet('abp-json-prune')",
             '',
         ].join('\r\n'));
 
@@ -78,19 +78,19 @@ describe('FilterList', () => {
     // mixed newlines
     it('should convert known scriptlet rules and retain original rules', () => {
         const original = [
-            'example.com##+js(foo)\r\n',
-            'example.com#$#bar;baz\n',
-            'example.com##+js(bar)\r\n',
+            'example.com##+js(aopr)\r\n',
+            'example.com#$#abort-on-property-read;json-prune\n',
+            'example.com##+js(acs)\r\n',
         ].join('');
 
         const list = new FilterList(original);
 
         const content = list.getContent();
         expect(content).toBe([
-            "example.com#%#//scriptlet('ubo-foo')\r\n",
-            "example.com#%#//scriptlet('abp-bar')\n",
-            "example.com#%#//scriptlet('abp-baz')\n",
-            "example.com#%#//scriptlet('ubo-bar')\r\n",
+            "example.com#%#//scriptlet('ubo-aopr')\r\n",
+            "example.com#%#//scriptlet('abp-abort-on-property-read')\n",
+            "example.com#%#//scriptlet('abp-json-prune')\n",
+            "example.com#%#//scriptlet('ubo-acs')\r\n",
             '',
         ].join(''));
 
@@ -101,18 +101,18 @@ describe('FilterList', () => {
     // should handle duplicated rules
     it('should convert known scriptlet rules and retain original rules', () => {
         const original = [
-            'example.com#$#bar;baz',
-            'example.com#$#bar;baz',
+            'example.com#$#abort-on-property-read;json-prune',
+            'example.com#$#abort-on-property-read;json-prune',
         ].join('\n');
 
         const list = new FilterList(original);
 
         const content = list.getContent();
         expect(content).toBe([
-            "example.com#%#//scriptlet('abp-bar')",
-            "example.com#%#//scriptlet('abp-baz')",
-            "example.com#%#//scriptlet('abp-bar')",
-            "example.com#%#//scriptlet('abp-baz')",
+            "example.com#%#//scriptlet('abp-abort-on-property-read')",
+            "example.com#%#//scriptlet('abp-json-prune')",
+            "example.com#%#//scriptlet('abp-abort-on-property-read')",
+            "example.com#%#//scriptlet('abp-json-prune')",
         ].join('\n'));
 
         const restored = list.getOriginalContent();
@@ -122,25 +122,33 @@ describe('FilterList', () => {
     // should handle duplicated rules with mixed line endings
     it('should convert known scriptlet rules and retain original rules', () => {
         const original = [
-            'example.com#$#bar;baz\n',
-            'example.com#$#bar;baz\r\n',
-            'example.com#$#bar;baz',
+            'example.com#$#abort-on-property-read;json-prune\n',
+            'example.com#$#abort-on-property-read;json-prune\r\n',
+            'example.com#$#abort-on-property-read;json-prune',
         ].join('');
 
         const list = new FilterList(original);
 
         const content = list.getContent();
         expect(content).toBe([
-            "example.com#%#//scriptlet('abp-bar')\n",
-            "example.com#%#//scriptlet('abp-baz')\n",
-            "example.com#%#//scriptlet('abp-bar')\r\n",
-            "example.com#%#//scriptlet('abp-baz')\r\n",
-            "example.com#%#//scriptlet('abp-bar')\n",
-            "example.com#%#//scriptlet('abp-baz')",
+            "example.com#%#//scriptlet('abp-abort-on-property-read')\n",
+            "example.com#%#//scriptlet('abp-json-prune')\n",
+            "example.com#%#//scriptlet('abp-abort-on-property-read')\r\n",
+            "example.com#%#//scriptlet('abp-json-prune')\r\n",
+            "example.com#%#//scriptlet('abp-abort-on-property-read')\n",
+            "example.com#%#//scriptlet('abp-json-prune')",
         ].join(''));
 
         const restored = list.getOriginalContent();
         expect(restored).toEqual(original);
+    });
+
+    it('keeps a scriptlet rule without an AdGuard equivalent and records the error', () => {
+        const original = 'example.com##+js(unknown-name)\n||example.com^';
+        const list = new FilterList(original, 42);
+
+        expect(list.getContent()).toBe(original);
+        expect(list.getConversionErrors()).toEqual([expect.objectContaining({ filterId: 42, offset: 0 })]);
     });
 
     it('should ignore invalid rules and retain original text for them', () => {
@@ -169,21 +177,21 @@ describe('FilterList', () => {
         const original = [
             '||example.com^\n',
             '||example.org^\n',
-            '##+js(bar)',
+            '##+js(acs)',
         ].join('');
         const list = new FilterList(original);
 
         expect(list.getOriginalRuleText(0)).toBe('||example.com^');
         expect(list.getOriginalRuleText(
-            list.getContent().indexOf("#%#//scriptlet('ubo-bar')"),
-        )).toBe('##+js(bar)');
+            list.getContent().indexOf("#%#//scriptlet('ubo-acs')"),
+        )).toBe('##+js(acs)');
     });
 
     it('should not return original rule if the line index is not a line start', () => {
-        const original = '##+js(bar)';
+        const original = '##+js(acs)';
         const list = new FilterList(original);
 
-        expect(list.getOriginalRuleText(0)).toEqual('##+js(bar)'); // not line start, fallback
+        expect(list.getOriginalRuleText(0)).toEqual('##+js(acs)'); // not line start, fallback
     });
 
     it('should return null for out-of-bound index', () => {
@@ -255,15 +263,15 @@ describe('FilterList', () => {
     });
 
     it('delegates conversion to agtree', () => {
-        const list = new FilterList('example.com##+js(foo)', 42);
-        expect(list.getContent()).toBe("example.com#%#//scriptlet('ubo-foo')");
-        expect(list.getConvertedRuleOriginal(0)).toBe('example.com##+js(foo)');
+        const list = new FilterList('example.com##+js(aopr)', 42);
+        expect(list.getContent()).toBe("example.com#%#//scriptlet('ubo-aopr')");
+        expect(list.getConvertedRuleOriginal(0)).toBe('example.com##+js(aopr)');
     });
 
     it('does not re-convert when constructed from stored conversion data', () => {
-        const stored = { originals: ['example.com##+js(foo)'], conversions: { 0: 0 } };
-        const list = new FilterList("example.com#%#//scriptlet('ubo-foo')", 7, stored);
+        const stored = { originals: ['example.com##+js(aopr)'], conversions: { 0: 0 } };
+        const list = new FilterList("example.com#%#//scriptlet('ubo-aopr')", 7, stored);
         expect(list.getConversionData()).toBe(stored);
-        expect(list.getOriginalContent()).toBe('example.com##+js(foo)');
+        expect(list.getOriginalContent()).toBe('example.com##+js(aopr)');
     });
 });

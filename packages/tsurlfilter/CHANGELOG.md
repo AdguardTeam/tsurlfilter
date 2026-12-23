@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   blocks this host and not every host that contains the text.
 - An empty `#%#//scriptlet()` is loaded only as an exception rule.
 - A line such as `## .ad` is loaded as an element hiding rule, not as a comment.
+- uBlock Origin and Adblock Plus scriptlet rules without an AdGuard equivalent,
+  e.g. `example.com##+js(rpnt, …)`, are not loaded and are listed in the
+  conversion errors of the filter list.
 
 ### Deprecated
 
@@ -28,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `DnsEngine` and `HostRule` match hostnames in any letter case, e.g.
   `0.0.0.0 EXAMPLE.com` blocks `example.com`.
+- uBlock Origin rules with `$from` are loaded as rules with `$domain`.
 
 ### Security
 

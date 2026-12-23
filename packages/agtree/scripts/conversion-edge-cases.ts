@@ -67,8 +67,9 @@ function cosmeticFacts(type: string, syntax: Facts['syntax'], domains = ['exampl
  * Additional expectations for the edge cases of this and other files.
  */
 export const CONVERSION_CASE_OVERRIDES: Readonly<Record<string, CaseOverride>> = {
-    'doc-conversion-001': { roundTripKnown: KnownIssue.LibraryDefect },
-    'doc-conversion-003': { roundTripKnown: KnownIssue.LibraryDefect },
+    // The AST has no field for the position of `:matches-media()`.
+    'doc-conversion-001': { roundTripKnown: KnownIssue.V6Architecture },
+    'doc-conversion-003': { roundTripKnown: KnownIssue.V6Architecture },
     'doc-cosmetic-010': {
         conversion: {
             target: ConversionTarget.AdGuard,
@@ -99,7 +100,7 @@ export const CONVERSION_CASES: readonly EdgeCase[] = [
         ['UACT-03'],
         // Both AdGuard and uBO document this pseudo-class.
         cosmeticFacts('ElementHidingRule', 'Common'),
-        { error: true },
+        { output: ['example.com#?#.ad:remove-attr(onclick)'], isConverted: true, pin: true },
     ),
     convert(
         'doc-conversion-003',
@@ -154,7 +155,7 @@ export const CONVERSION_CASES: readonly EdgeCase[] = [
         "example.com##+js(set-constant, a, '')",
         ['SCRG-08', 'ALIAS-03'],
         cosmeticFacts('ScriptletInjectionRule', 'UblockOrigin'),
-        { output: ["example.com#%#//scriptlet('set-constant', 'a', '')"], isConverted: true },
+        { output: ["example.com#%#//scriptlet('ubo-set-constant', 'a', '')"], isConverted: true, pin: true },
     ),
     convert(
         'doc-conversion-014',
@@ -275,4 +276,36 @@ export const CONVERSION_CASES: readonly EdgeCase[] = [
         cosmeticFacts('HtmlFilteringRule', 'UblockOrigin'),
         { output: ['example.com$$script:contains(/x/i)'], isConverted: true, pin: true },
     ),
+    convert(
+        'doc-conversion-030',
+        '||example.com^$from=example.org|~a.example.org',
+        ['RES-07'],
+        networkFacts(),
+        { output: ['||example.com^$domain=example.org|~a.example.org'], isConverted: true, pin: true },
+    ),
+    // The compatibility data does not know these aliases yet
+    ...([
+        ['doc-conversion-031', 'beacon', 'ping'],
+        ['doc-conversion-032', 'responseheader=x:y', 'header=x:y'],
+        ['doc-conversion-033', 'background', 'image'],
+        ['doc-conversion-034', 'xbl', 'other'],
+        ['doc-conversion-035', 'dtd', 'other'],
+    ].map(([id, source, target]) => convert(
+        id,
+        `||example.com^$${source}`,
+        ['ALIAS-01'],
+        networkFacts(),
+        { output: [`||example.com^$${target}`], isConverted: true },
+    ))),
+    // The apps know these aliases
+    ...([
+        ['doc-conversion-036', 'strict1p'],
+        ['doc-conversion-037', 'strict3p'],
+    ].map(([id, source]) => convert(
+        id,
+        `||example.com^$${source}`,
+        ['ALIAS-01'],
+        networkFacts(),
+        { output: [`||example.com^$${source}`], isConverted: false, pin: true },
+    ))),
 ];

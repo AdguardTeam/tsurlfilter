@@ -60,6 +60,10 @@ const CONVERTED: [input: string, output: string][] = [
     ['example.com##div[-ext-abp-has=".ad"]', 'example.com#?#div:has(.ad)'],
     ['example.com##div[-ext-abp-contains="ad"]', 'example.com#?#div:contains(ad)'],
     ['example.com##div[-ext-abp-has=".a[-ext-abp-contains=b]"]', 'example.com#?#div:has(.a:contains(b))'],
+    [
+        String.raw`example.com##+js(aeld, , '\')`,
+        String.raw`example.com#%#//scriptlet("ubo-aeld", "", "'\'")`,
+    ],
 ];
 
 const FAILED: string[] = [
@@ -94,7 +98,6 @@ const FAILED: string[] = [
 
     // No output that AdGuard cannot parse
     "example.com#?#div:xpath(//div[contains(text(),')]):style(content:'x')",
-    String.raw`example.com##+js(aeld, , '\')`,
 ];
 
 describe('exact conversion to AdGuard', () => {

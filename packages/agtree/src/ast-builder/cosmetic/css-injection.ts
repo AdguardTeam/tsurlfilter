@@ -282,17 +282,28 @@ export class CssInjectionAstBuilder {
         // separators (`#$#`, `#$?#`, …) are AdGuard-specific.
         const syntax: SyntaxFlags = separator.value.includes('$') ? SYNTAX_ADG : SYNTAX_ABP;
 
-        // Build rule node
-        const rule: CssInjectionRule = {
-            category: RuleCategory.Cosmetic,
-            type: CosmeticRuleType.CssInjectionRule,
-            syntax,
-            exception,
-            ...(modifiers && { modifiers }),
-            domains,
-            separator,
-            body,
-        };
+        // The key exists only when there are modifiers. A spread would do the same,
+        // but it is several times slower than a literal.
+        const rule: CssInjectionRule = modifiers
+            ? {
+                category: RuleCategory.Cosmetic,
+                type: CosmeticRuleType.CssInjectionRule,
+                syntax,
+                exception,
+                modifiers,
+                domains,
+                separator,
+                body,
+            }
+            : {
+                category: RuleCategory.Cosmetic,
+                type: CosmeticRuleType.CssInjectionRule,
+                syntax,
+                exception,
+                domains,
+                separator,
+                body,
+            };
 
         if (isLocIncluded) {
             rule.start = 0;

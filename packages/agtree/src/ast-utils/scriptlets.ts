@@ -3,7 +3,7 @@
  */
 
 import { NodeType, type ParameterList } from '../nodes';
-import { EMPTY, ESCAPE_CHARACTER } from '../utils/constants';
+import { EMPTY, ESCAPE_CHARACTER, SINGLE_QUOTE } from '../utils/constants';
 import { QUOTE_SET, QuoteType } from '../utils/quotes';
 import { isNull, isUndefined } from '../utils/type-guards';
 
@@ -99,7 +99,7 @@ export function setScriptletName(scriptletNode: ParameterList, name: string): vo
 
 /**
  * Tests whether a raw parameter has a matching quote escaped by an odd number
- * of backslashes. Such a parameter keeps its raw source during conversion.
+ * of backslashes.
  *
  * @param value Raw parameter value.
  *
@@ -128,12 +128,34 @@ function hasEscapedClosingQuote(value: string): boolean {
 }
 
 /**
- * Set quote type of the scriptlet parameters.
+ * Tests whether a parameter is a raw text that starts with the given quote and
+ * has an escaped closing quote, e.g. `'\\'`. The same quote cannot enclose it.
+ *
+ * @param child Parameter, or `null` for an empty one.
+ * @param quote Quote character.
+ *
+ * @returns Whether the parameter needs another quote.
+ */
+function needsOtherQuote(child: ParameterList['children'][number], quote: string): boolean {
+    return !isNull(child)
+        && child.quoteType === QuoteType.None
+        && child.value[0] === quote
+        && hasEscapedClosingQuote(child.value);
+}
+
+/**
+ * Set quote type of the scriptlet parameters. All parameters get double quotes
+ * instead of single quotes when a parameter cannot be in single quotes.
  *
  * @param scriptletNode Scriptlet node to set quote type of.
- * @param quoteType Preferred quote type.
+ * @param preferredQuoteType Preferred quote type.
  */
-export function setScriptletQuoteType(scriptletNode: ParameterList, quoteType: QuoteType): void {
+export function setScriptletQuoteType(scriptletNode: ParameterList, preferredQuoteType: QuoteType): void {
+    const quoteType = preferredQuoteType === QuoteType.Single
+        && scriptletNode.children.some((child) => needsOtherQuote(child, SINGLE_QUOTE))
+        ? QuoteType.Double
+        : preferredQuoteType;
+
     for (let i = 0; i < scriptletNode.children.length; i += 1) {
         const child = scriptletNode.children[i];
 
@@ -147,12 +169,6 @@ export function setScriptletQuoteType(scriptletNode: ParameterList, quoteType: Q
                 quoteType,
             };
 
-            continue;
-        }
-
-        // A raw parameter with an escaped closing quote keeps its source text.
-        // Adding another pair of quotes would escape it again.
-        if (child.quoteType === QuoteType.None && hasEscapedClosingQuote(child.value)) {
             continue;
         }
 

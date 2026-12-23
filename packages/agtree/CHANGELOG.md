@@ -284,6 +284,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   greater than `[max-length]`.
 - HTML filtering rules keep their `[$…]` modifiers when they are converted to
   AdGuard syntax, and `:-abp-contains()` converts like `:has-text()`.
+- `$from` converts to `$domain`, and modifier aliases that only uBlock Origin or
+  Adblock Plus know convert to the AdGuard name.
 - `[-ext-abp-has="…"]` converts to `:has()`, and
   `@@||example.com^$csp,inline-script` converts to `@@||example.com^$csp`.
 - Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled
@@ -609,6 +611,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   uBlock Origin modifiers no longer overwrite the domains of a rule when
   `itemCapacity` is 1, and a configured capacity no longer lowers the documented
   limits of long lists.
+- uBlock Origin and Adblock Plus scriptlets without an AdGuard equivalent, e.g.
+  `##+js(foo)`, are reported as not convertible. This includes scriptlets that
+  only have a trusted counterpart, e.g. `##+js(rpnt)`.
+- Conversion of `$redirect` rules to uBlock Origin does not repeat a resource
+  type, e.g. `$xhr`.
 
 ### Security
 
