@@ -135,8 +135,7 @@ export class Pattern {
                     return false;
                 }
                 if (this.pathRegex) {
-                    return !this.regexInvalid
-                        && this.pathRegex.test(path);
+                    return this.pathRegex.test(path);
                 }
             }
             return true;
@@ -255,7 +254,10 @@ export class Pattern {
         if (hostWithPortPath) {
             this.hostname = hostWithPortPath.hostname;
             this.port = hostWithPortPath.port;
-            this.compilePathRegex(hostWithPortPath.path);
+            this.pathRegex = new RegExp(
+                SimpleRegex.patternToRegexp(`${SimpleRegex.MASK_PIPE}${hostWithPortPath.path}`),
+                this.matchcase ? '' : 'i',
+            );
             return;
         }
 
@@ -292,22 +294,6 @@ export class Pattern {
             port: hostWithPort.slice(hostWithPort.lastIndexOf(':') + 1),
             path: pattern.slice(pathIndex),
         };
-    }
-
-    /**
-     * Compiles the path part of a domain-anchored host-with-port pattern.
-     *
-     * @param path Path part of the pattern.
-     */
-    private compilePathRegex(path: string): void {
-        try {
-            this.pathRegex = new RegExp(
-                SimpleRegex.patternToRegexp(`${SimpleRegex.MASK_PIPE}${path}`),
-                this.matchcase ? '' : 'i',
-            );
-        } catch (e) {
-            this.regexInvalid = true;
-        }
     }
 
     /**
