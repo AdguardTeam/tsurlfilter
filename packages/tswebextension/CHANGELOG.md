@@ -315,10 +315,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   also matches, so cookies are no longer blocked or modified on an allowlisted
   site (via [@adguard/tsurlfilter]).
 
-- A document-wide allowlist, e.g. `@@||example.org^$document`, now also
-  disables the blocking rules it outranks on the page and in its frames when a
-  higher-priority rule such as `@@||example.org^$content,important` also
-  matches. As a result, the browser no longer blocks those requests (via
+- In MV2, a document-wide allowlist, e.g. `@@||example.org^$document`, now
+  also disables the blocking rules it outranks on the page and in its frames
+  when a higher-priority rule such as `@@||example.org^$content,important`
+  also matches. As a result, the browser no longer blocks those requests (via
   [@adguard/tsurlfilter]).
 
 - The context of a completed document or subframe request is now removed even
