@@ -6,13 +6,7 @@ import {
     RuleParserPipeline,
 } from '../../../src';
 import { Platform } from '../../../src/compatibility-tables';
-import {
-    AdapterAspect,
-    type AdapterCapabilities,
-    type AdapterOptions,
-    type CanonicalAdapter,
-    ValidatorProduct,
-} from '../adapter';
+import { type AdapterOptions, type CanonicalAdapter, ValidatorProduct } from '../adapter';
 import { CanonicalClass, type CanonicalRecord } from '../canon';
 
 import { agtreeAstAdapter } from './agtree-ast';
@@ -29,19 +23,6 @@ export const VALIDATOR_PRODUCT_PLATFORMS: Readonly<Record<ValidatorProduct, Plat
  * Current AST adapter with modifier validation for the reference product.
  */
 export class AgTreeAstValidatorAdapter implements CanonicalAdapter {
-    /**
-     * Static adapter capabilities.
-     */
-    public static readonly capabilities: AdapterCapabilities = {
-        ...agtreeAstAdapter.capabilities,
-        aspects: [AdapterAspect.Canonical, AdapterAspect.Verdict],
-    };
-
-    /**
-     * Adapter capabilities.
-     */
-    public readonly capabilities = AgTreeAstValidatorAdapter.capabilities;
-
     /**
      * Reused parser pipeline.
      */

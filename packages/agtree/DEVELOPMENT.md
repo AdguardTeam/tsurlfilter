@@ -792,8 +792,10 @@ rule that AGTree classifies as uBO or ABP syntax only is out of scope: it does
 not reach the adapter and needs no registry entry. The JSON summary and the
 report list the number of these lines for each syntax in `excludedLines`. A run
 without any rule in scope fails. Network rules stay in
-scope whichever modifiers they have. Cosmetic rules with uBO-only
-pseudo-classes, such as `:matches-path()`, are left out.
+scope whichever modifiers they have. An element hiding rule with
+`:matches-path()`, `:matches-media()`, `:style()`, or `:remove()` counts as uBO
+syntax and is left out. A rule with another uBO-only pseudo-class, such as
+`:others()`, stays in scope.
 
 Minimization is enabled by default. Use `--no-minimize` to disable it.
 Minimization re-queries the adapter for each candidate and preserves the
