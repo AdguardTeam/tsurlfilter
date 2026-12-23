@@ -7,7 +7,7 @@
  * Classification order (first match wins):
  *   1. `!#directive`     → Preprocessor
  *   2. `!+`              → Hint
- *   3. `[…]`             → Agent
+ *   3. `[…]` or `[$…`    → Agent
  *   4. `! Header: value` → Metadata
  *   5. Otherwise         → Simple.
  */
