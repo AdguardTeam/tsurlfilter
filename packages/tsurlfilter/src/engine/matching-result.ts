@@ -388,8 +388,8 @@ export class MatchingResult {
         // log keeps showing it.
         //
         // A document-level allowlist (`$document`, `$urlblock`, `$genericblock`,
-        // `$content`) stays the basic result: `isFilteringDisabled()` and
-        // `getCookieRules()` of the frame's sub-requests depend on it.
+        // `$content`) stays the basic result: `isFilteringDisabled()` of the
+        // frame's sub-requests depends on it.
         if (this.cosmeticExceptionRule
             && (!basic
                 || (basic.isAllowlist()
@@ -933,7 +933,7 @@ export class MatchingResult {
         return MatchingResult.filterAdvancedModifierRules(
             MatchingResult.excludeOutrankedByDocumentAllowlist(
                 this.removeParamRules,
-                this.basicRule,
+                this.urlblockAllowlistRule,
                 this.documentRule,
             ),
             // eslint-disable-next-line arrow-body-style
@@ -956,7 +956,7 @@ export class MatchingResult {
         return MatchingResult.filterAdvancedModifierRules(
             MatchingResult.excludeOutrankedByDocumentAllowlist(
                 this.removeHeaderRules,
-                this.basicRule,
+                this.urlblockAllowlistRule,
                 this.documentRule,
             ),
             (rule) => ((x): boolean => x.getAdvancedModifierValue() === rule.getAdvancedModifierValue()),

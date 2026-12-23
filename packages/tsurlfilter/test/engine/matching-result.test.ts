@@ -1436,6 +1436,21 @@ describe('MatchingResult constructor handling removeparam rules', () => {
         expect(result.documentRule).toMatchNetworkRule(createNetworkRule(frameAllowlistRule, 0));
         expect(result.getRemoveParamRules()).toEqual([]);
     });
+
+    it('returns no rules if a higher-priority allowlist shadows the document allowlist', () => {
+        const shadowingRule = '@@||example.org^$important';
+        const ruleTexts = [
+            '||example.org^$removeparam=p1',
+            '@@||example.org^$document',
+            shadowingRule,
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.basicRule).toMatchNetworkRule(createNetworkRule(shadowingRule, 0));
+        expect(result.getRemoveParamRules()).toEqual([]);
+    });
 });
 
 describe('MatchingResult constructor handling removeheader rules', () => {
@@ -1572,6 +1587,21 @@ describe('MatchingResult constructor handling removeheader rules', () => {
 
         const found = result.getRemoveHeaderRules();
         expect(found.length).toBe(1);
+    });
+
+    it('returns no rules if a higher-priority allowlist shadows the document allowlist', () => {
+        const shadowingRule = '@@||example.org^$important';
+        const ruleTexts = [
+            '||example.org^$removeheader=h2',
+            '@@||example.org^$document',
+            shadowingRule,
+        ];
+
+        const rules = ruleTexts.map((rule) => createNetworkRule(rule, 0));
+        const result = new MatchingResult(rules, null);
+
+        expect(result.basicRule).toMatchNetworkRule(createNetworkRule(shadowingRule, 0));
+        expect(result.getRemoveHeaderRules()).toEqual([]);
     });
 });
 
