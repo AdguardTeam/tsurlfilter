@@ -61,6 +61,11 @@ export interface ResolvedExpectation {
     factsKnown?: KnownIssue;
 
     /**
+     * Issue behind a known failure in the list layer only.
+     */
+    listKnown?: KnownIssue;
+
+    /**
      * Issue behind a known failure in the round-trip layer.
      */
     roundTripKnown?: KnownIssue;
@@ -179,6 +184,7 @@ export function expectationFor(
         roundTripOutput: override?.roundTripOutput ?? testCase.roundTripOutput,
         known: override?.known ?? testCase.known,
         factsKnown: override?.factsKnown ?? testCase.factsKnown,
+        listKnown: testCase.listKnown,
         roundTripKnown: override?.roundTripKnown ?? testCase.roundTripKnown,
     };
 }
@@ -193,8 +199,8 @@ export function expectationFor(
  */
 export function caseTitle(testCase: DefinedCase, configuration: DialectConfiguration): string {
     const expectation = expectationFor(testCase, configuration);
-    const regression = expectation.known || expectation.factsKnown || expectation.roundTripKnown
-        || testCase.refs?.length || testCase.origin;
+    const regression = expectation.known || expectation.factsKnown || expectation.listKnown
+        || expectation.roundTripKnown || testCase.refs?.length || testCase.origin;
     return `[${testCase.id}] ${configuration} ${JSON.stringify(testCase.input)}${regression ? ' [regression]' : ''}`;
 }
 
@@ -212,6 +218,9 @@ function knownFailureFor(expected: ResolvedExpectation, layer: ComplianceLayer):
     }
     if (layer === ComplianceLayer.RoundTrip) {
         return expected.roundTripKnown;
+    }
+    if (layer === ComplianceLayer.List && expected.listKnown) {
+        return expected.listKnown;
     }
     if (layer !== ComplianceLayer.Locations) {
         return expected.factsKnown;

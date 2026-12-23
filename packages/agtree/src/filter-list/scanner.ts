@@ -40,9 +40,9 @@ import { DEFAULT_DOMAIN_CAPACITY, DEFAULT_MODIFIER_CAPACITY } from '../parser/co
 import type { RuleParserOptions } from '../parser/options';
 import type { RuleKind } from '../parser/rule';
 import { StructuralRuleParser } from '../parser/rule';
-import { TokenType } from '../tokenizer/token-types';
 import { Tokenizer } from '../tokenizer/tokenizer';
-import { findNextTokenizerLineBreak } from '../utils/line-break';
+import { LineBreakFinder, lineBreakLength } from '../utils/line-break';
+import { findRuleEnd, findRuleStart } from '../utils/rule-range';
 
 /**
  * Error message used when the data buffer (modifiers / domains / scriptlet
@@ -102,34 +102,13 @@ export type ScanErrorCallback = (
 ) => void;
 
 /**
- * Scan forward from `offset` in `source` to find the next line-break.
- *
- * Delegates the line-break policy to the shared
- * {@link findNextTokenizerLineBreak} helper, so the fallback splits exactly
- * where the tokenizer's line-break tokens do (including `\f`) and cannot
- * drift from the normal token-based scan.
- *
- * @param source Source string.
- * @param offset Position to start searching from.
- *
- * @returns Tuple `[ruleEnd, nextStart]`:
- *   - `ruleEnd` — source offset of the newline character (`source.length` if none).
- *   - `nextStart` — source offset immediately after the newline (`source.length` if none).
- */
-function findNextNewline(
-    source: string,
-    offset: number,
-): [ruleEnd: number, nextStart: number] {
-    const [lineBreakIndex, lineBreakLength] = findNextTokenizerLineBreak(source, offset);
-    return [lineBreakIndex, lineBreakIndex + lineBreakLength];
-}
-
-/**
  * FilterListScanner — scans a filter list source structurally without
  * building AST nodes.
  *
- * Owns a `Tokenizer` and `ParserContext`, processes the source in chunks,
- * and invokes a callback for each rule with `ctx.data` populated.
+ * Owns a `Tokenizer` and `ParserContext`, processes the source line by line,
+ * and invokes a callback for each rule with `ctx.data` populated. Only the
+ * tokens of the current rule are in the buffers, so a rule is read exactly as
+ * if it was parsed alone.
  *
  * @example
  * ```typescript
@@ -194,35 +173,18 @@ export class FilterListScanner {
     }
 
     /**
-     * Check if a token range contains only whitespace tokens (or is empty).
-     *
-     * @param startTi Start token index (inclusive).
-     * @param endTi End token index (exclusive).
-     *
-     * @returns `true` if the range is empty or all tokens are whitespace.
-     */
-    private isEmptyRange(startTi: number, endTi: number): boolean {
-        const { types } = this.tokenizer;
-        for (let i = startTi; i < endTi; i += 1) {
-            if (types[i] !== TokenType.Whitespace) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
      * Scan all rules in a filter list source string.
      *
      * For each rule:
-     * 1. Tokenizes a chunk (reuses buffer)
+     * 1. Tokenizes the line without its padding (reuses buffer)
      * 2. Runs the structural parser (populates `ctx.data`)
      * 3. Invokes `onRule(info, ctx)` — caller reads `ctx.data` NOW.
      * 4. `ctx.data` is overwritten on the next rule.
      *
      * Empty lines invoke `onEmptyLine` instead of `onRule`.
      * Structural parse errors invoke `onRuleError` when provided; otherwise
-     * they propagate as exceptions.
+     * they propagate as exceptions. The reported ranges cover the whole line
+     * without its line break.
      *
      * @param source Full filter list source string.
      * @param onRule Callback for each non-empty rule.
@@ -237,167 +199,73 @@ export class FilterListScanner {
         onRuleError?: ScanErrorCallback,
         options?: RuleParserOptions,
     ): void {
-        const t = this.tokenizer;
-        const { ctx } = this;
+        const { length } = source;
 
-        t.source = source;
+        // An empty source has no lines to report.
+        if (length === 0) {
+            return;
+        }
 
-        // Source offset of the start of the first rule in each chunk.
-        let pendingRuleSourceStart = 0;
+        const lineBreaks = new LineBreakFinder(source);
+        let lineStart = 0;
 
         for (;;) {
-            // Tokenize a chunk starting from pendingRuleSourceStart.
-            t.offset = pendingRuleSourceStart;
-            t.tokenize();
+            const lineEnd = lineBreaks.find(lineStart);
+            this.scanLine(source, lineStart, lineEnd, onRule, onEmptyLine, onRuleError, options);
 
-            // Bind tokenizer output to ctx.
-            initParserContext(ctx, source, t, pendingRuleSourceStart);
-
-            // Index of the first token of the current (pending) rule within
-            // this chunk's token array.
-            let ruleStartTi = 0;
-
-            // Token index of the last LineBreak seen in this chunk (-1 = none).
-            let lastLineBreakTi = -1;
-
-            // Compute the source offset of a token's start.
-            // Token 0 starts at pendingRuleSourceStart; others start at ends[i-1].
-            // eslint-disable-next-line @typescript-eslint/no-loop-func
-            const tokenSourceStart = (ti: number): number => (
-                ti === 0 ? pendingRuleSourceStart : t.ends[ti - 1]
-            );
-
-            // Process all complete rules in this chunk.
-            for (let i = 0; i < t.tokenCount; i += 1) {
-                if (t.types[i] !== TokenType.LineBreak) {
-                    continue;
-                }
-
-                // Found a LineBreak at token index i.
-                // Rule tokens are [ruleStartTi, i).
-
-                const nlStart = tokenSourceStart(i);
-
-                const ruleSourceStart = tokenSourceStart(ruleStartTi);
-                // Rule text ends just before the newline.
-                const ruleSourceEnd = nlStart;
-
-                if (ruleStartTi >= i || this.isEmptyRange(ruleStartTi, i)) {
-                    onEmptyLine(ruleSourceStart, ruleSourceEnd);
-                } else {
-                    try {
-                        ctx.status = CTX_STATUS_OK;
-                        const kind = StructuralRuleParser.parse(ctx, ruleStartTi, i, 0, options);
-                        const overflowErr = FilterListScanner.checkCtxStatus(ctx);
-                        if (overflowErr !== null) {
-                            if (onRuleError) {
-                                onRuleError(overflowErr, ruleSourceStart, ruleSourceEnd);
-                            } else {
-                                throw overflowErr;
-                            }
-                        } else {
-                            onRule(kind, ruleSourceStart, ruleSourceEnd, ctx);
-                        }
-                    } catch (e: unknown) {
-                        if (onRuleError) {
-                            onRuleError(e, ruleSourceStart, ruleSourceEnd);
-                        } else {
-                            throw e;
-                        }
-                    }
-                }
-
-                ruleStartTi = i + 1;
-                lastLineBreakTi = i;
-            }
-
-            // After processing all LineBreaks in the chunk, check if we've
-            // consumed the entire source.
-            if (t.offset >= source.length) {
-                // Handle the last rule (no trailing newline).
-                if (ruleStartTi < t.tokenCount) {
-                    const ruleSourceStart = tokenSourceStart(ruleStartTi);
-                    const ruleSourceEnd = t.ends[t.tokenCount - 1];
-
-                    if (this.isEmptyRange(ruleStartTi, t.tokenCount)) {
-                        onEmptyLine(ruleSourceStart, ruleSourceEnd);
-                    } else {
-                        try {
-                            ctx.status = CTX_STATUS_OK;
-                            const kind = StructuralRuleParser.parse(ctx, ruleStartTi, t.tokenCount, 0, options);
-                            const overflowErr = FilterListScanner.checkCtxStatus(ctx);
-                            if (overflowErr !== null) {
-                                if (onRuleError) {
-                                    onRuleError(overflowErr, ruleSourceStart, ruleSourceEnd);
-                                } else {
-                                    throw overflowErr;
-                                }
-                            } else {
-                                onRule(kind, ruleSourceStart, ruleSourceEnd, ctx);
-                            }
-                        } catch (e: unknown) {
-                            if (onRuleError) {
-                                onRuleError(e, ruleSourceStart, ruleSourceEnd);
-                            } else {
-                                throw e;
-                            }
-                        }
-                    }
-                } else if (lastLineBreakTi >= 0 && lastLineBreakTi === t.tokenCount - 1) {
-                    // Source ends with a newline — emit trailing empty line.
-                    const emptyStart = t.ends[lastLineBreakTi];
-                    onEmptyLine(emptyStart, emptyStart);
-                }
+            if (lineEnd >= length) {
                 break;
             }
 
-            // Buffer exhausted mid-source. Advance to the next chunk.
-            if (lastLineBreakTi >= 0) {
-                // At least one complete rule was found. The next chunk starts
-                // right after the last LineBreak token.
-                pendingRuleSourceStart = t.ends[lastLineBreakTi];
-            } else if (this.grow) {
-                // No LineBreak found in this entire chunk — we have a single
-                // rule that is larger than the token buffer. Buffer may grow.
-                const newCap = Math.min(t.types.length * 2, MAX_TOKEN_CAPACITY);
-                if (newCap > t.types.length) {
-                    // Grow and retry from the same position.
-                    t.growCapacity(newCap);
-                    // pendingRuleSourceStart stays the same; loop continues.
-                } else {
-                    // Hard cap reached — skip forward to the next newline and
-                    // report the entire span as one error. Never emit a partial
-                    // rule callback, which would violate the one-callback-per-
-                    // physical-line contract.
-                    const [ruleEnd, nextStart] = findNextNewline(source, t.offset);
-                    const e = new CapacityOverflowError(
-                        REGION_TOKENS,
-                        MAX_TOKEN_CAPACITY + 1,
-                        MAX_TOKEN_CAPACITY,
-                        pendingRuleSourceStart,
-                    );
-                    if (onRuleError) {
-                        onRuleError(e, pendingRuleSourceStart, ruleEnd);
-                    } else {
-                        throw e;
-                    }
-                    pendingRuleSourceStart = nextStart;
-                }
-            } else {
-                // No LineBreak found and growth disabled — skip forward to the
-                // next newline and report the entire span as one error. Never
-                // emit a partial rule callback.
-                const [ruleEnd, nextStart] = findNextNewline(source, t.offset);
-                const e = new Error(
-                    `Rule at offset ${pendingRuleSourceStart} exceeds the token capacity of ${t.types.length} tokens`,
-                );
-                if (onRuleError) {
-                    onRuleError(e, pendingRuleSourceStart, ruleEnd);
-                } else {
-                    throw e;
-                }
-                pendingRuleSourceStart = nextStart;
+            lineStart = lineEnd + lineBreakLength(source, lineEnd);
+        }
+    }
+
+    /**
+     * Parses one line and invokes one of the callbacks.
+     *
+     * @param source Full filter list source string.
+     * @param lineStart Inclusive start offset of the line.
+     * @param lineEnd Offset of the line break, or the source length.
+     * @param onRule Callback for a non-empty rule.
+     * @param onEmptyLine Callback for an empty line.
+     * @param onRuleError Optional callback for errors.
+     * @param options Structural parser options.
+     */
+    private scanLine(
+        source: string,
+        lineStart: number,
+        lineEnd: number,
+        onRule: ScanCallback,
+        onEmptyLine: EmptyLineCallback,
+        onRuleError?: ScanErrorCallback,
+        options?: RuleParserOptions,
+    ): void {
+        const start = findRuleStart(source, lineStart, lineEnd);
+        if (start >= lineEnd) {
+            onEmptyLine(lineStart, lineEnd);
+            return;
+        }
+        const end = findRuleEnd(source, start, lineEnd);
+
+        const { tokenizer, ctx } = this;
+
+        try {
+            const tokenCount = tokenizer.tokenizeRange(source, start, end, this.grow);
+            initParserContext(ctx, source, tokenizer, start);
+
+            const kind = StructuralRuleParser.parse(ctx, 0, tokenCount, 0, options);
+            const overflowError = FilterListScanner.checkCtxStatus(ctx);
+            if (overflowError !== null) {
+                throw overflowError;
             }
+
+            onRule(kind, lineStart, lineEnd, ctx);
+        } catch (error: unknown) {
+            if (!onRuleError) {
+                throw error;
+            }
+            onRuleError(error, lineStart, lineEnd);
         }
     }
 

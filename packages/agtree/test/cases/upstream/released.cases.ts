@@ -71,7 +71,6 @@ const cases = [{
     loc: { 'modifiers[0]': ['redirect=noopjs', 1] },
     roundTrip: 'whitespace',
     roundTripOutput: '||example.com^$redirect=noopjs',
-    known: KnownIssue.LibraryDefect,
 }, {
     id: 'net-replace-comma-001',
     input: '||example.com^$script,replace=/a{1,3}b//',

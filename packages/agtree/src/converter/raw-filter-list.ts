@@ -24,6 +24,7 @@ import {
 import { LF } from '../utils/constants';
 import { getErrorMessage } from '../utils/error';
 import { findNextLineBreak } from '../utils/line-break';
+import { isBlankLine } from '../utils/rule-range';
 
 import { BaseConverter } from './base-interfaces/base-converter';
 import { isConversionCandidate } from './candidate-filter';
@@ -47,27 +48,6 @@ export interface FilterListConvertOptions {
      * `errors` instead of throwing. Defaults to `true`.
      */
     tolerant?: boolean;
-}
-
-/**
- * Whether the `[start, end)` slice is empty or whitespace-only (no allocation).
- *
- * @param source Source text.
- * @param start Slice start (inclusive).
- * @param end Slice end (exclusive).
- *
- * @returns True when the slice contains only whitespace (space, tab, form feed,
- * vertical tab) or is empty.
- */
-function isBlank(source: string, start: number, end: number): boolean {
-    for (let i = start; i < end; i += 1) {
-        const c = source.charCodeAt(i);
-        // Space (0x20), tab (0x09), form feed (0x0c), vertical tab (0x0b).
-        if (c !== 0x20 && c !== 0x09 && c !== 0x0c && c !== 0x0b) {
-            return false;
-        }
-    }
-    return true;
 }
 
 /**
@@ -115,7 +95,7 @@ export class RawFilterListConverter extends BaseConverter {
             const nextOffset = lineBreakIndex + lineBreakLen;
 
             // Blank lines are copied verbatim and never parsed.
-            if (isBlank(rawFilterList, offset, lineBreakIndex)) {
+            if (isBlankLine(rawFilterList, offset, lineBreakIndex)) {
                 append(line + lineBreak);
                 offset = nextOffset;
                 continue;

@@ -4,12 +4,7 @@ import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { type AnyRule, NodeType } from '../../src/nodes';
-import { KnownIssues } from '../known-issues';
 import { readFixtureLines } from '../state/fixtures';
-
-import knownViolations from './known-violations.json';
-
-const known = KnownIssues.checkRecords(knownViolations);
 
 const FULL_OPTIONS: ParseOptions = {
     isLocIncluded: true,
@@ -203,10 +198,7 @@ describe('line-ending equivalence', () => {
         }
 
         expect(runs).toBe(17);
-        expect(
-            failures.length,
-            `${known.lineEndingVariants.issue}: ${known.lineEndingVariants.invariant}`,
-        ).toBe(known.lineEndingVariants.count);
+        expect(failures).toEqual([]);
     }, 300_000);
 
     it('trims a trailing carriage return from every non-empty uBO fixture line', () => {
@@ -218,9 +210,6 @@ describe('line-ending equivalence', () => {
             }
         }
 
-        expect(
-            failures.length,
-            `${known.trailingCarriageReturns.issue}: ${known.trailingCarriageReturns.invariant}`,
-        ).toBe(known.trailingCarriageReturns.count);
+        expect(failures).toEqual([]);
     }, 300_000);
 });

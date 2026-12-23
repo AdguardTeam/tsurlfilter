@@ -158,7 +158,7 @@ export class ParameterListParser implements BufferedParser {
             let hasFailed = false;
 
             // Trim leading whitespace
-            const pFirstTi = skipWs(ctx, segTi);
+            const pFirstTi = skipWs(ctx, segTi, endTi);
 
             // Check if parameter starts with a quote
             if (pFirstTi < endTi) {
@@ -202,7 +202,7 @@ export class ParameterListParser implements BufferedParser {
 
                     if (closeQuoteTi >= 0) {
                         // Found closing quote — check if followed by separator or end
-                        const afterQuoteTi = skipWs(ctx, closeQuoteTi + 1);
+                        const afterQuoteTi = skipWs(ctx, closeQuoteTi + 1, endTi);
                         if (afterQuoteTi >= endTi || types[afterQuoteTi] === separator) {
                             // Valid quoted param — scan to find separator
                             sepTi = afterQuoteTi < endTi ? afterQuoteTi : endTi;

@@ -127,10 +127,11 @@ export function matchMetadataHeader(source: string, start: number): string | nul
  * @param source Source string holding the comment.
  * @param start Offset of the first character after the `!`/`#` marker and
  *   its whitespace.
+ * @param end Exclusive end offset of the comment.
  *
  * @returns `true` if the comment is a metadata comment.
  */
-export function isMetadataComment(source: string, start: number): boolean {
+export function isMetadataComment(source: string, start: number, end = source.length): boolean {
     const header = matchMetadataHeader(source, start);
 
     if (header === null) {
@@ -138,11 +139,11 @@ export function isMetadataComment(source: string, start: number): boolean {
     }
 
     let i = start + header.length;
-    while (i < source.length && (source[i] === ' ' || source[i] === '\t')) {
+    while (i < end && (source[i] === ' ' || source[i] === '\t')) {
         i += 1;
     }
 
-    return source[i] === ':';
+    return i < end && source[i] === ':';
 }
 
 /**
@@ -164,7 +165,7 @@ export class MetadataCommentParser implements StructuralParser {
         const { data, source } = ctx;
 
         // Skip leading whitespace, then consume marker
-        let ti = skipWs(ctx, startTi);
+        let ti = skipWs(ctx, startTi, endTi);
 
         const markerTi = ti;
         const markerStart = tokenStart(ctx, ti);
@@ -173,7 +174,7 @@ export class MetadataCommentParser implements StructuralParser {
         ti += 1;
 
         // Skip whitespace after marker
-        ti = skipWs(ctx, ti);
+        ti = skipWs(ctx, ti, endTi);
 
         const headerStart = tokenStart(ctx, ti);
 
@@ -225,7 +226,7 @@ export class MetadataCommentParser implements StructuralParser {
         const headerEnd = ti > 0 ? ctx.ends[ti - 1] : headerStart;
 
         // Expect a Colon separator
-        ti = skipWs(ctx, ti);
+        ti = skipWs(ctx, ti, endTi);
 
         if (ti < endTi && ctx.types[ti] === TokenType.Colon) {
             // skip `:`
@@ -233,7 +234,7 @@ export class MetadataCommentParser implements StructuralParser {
         }
 
         // Skip whitespace before value
-        ti = skipWs(ctx, ti);
+        ti = skipWs(ctx, ti, endTi);
 
         const valueTi = ti;
         const valueStart = tokenStart(ctx, ti);

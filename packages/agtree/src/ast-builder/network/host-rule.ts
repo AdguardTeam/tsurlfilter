@@ -9,6 +9,7 @@ import { getDomain, getHostname } from 'tldts';
 
 import type { HostRule, Value } from '../../nodes';
 import { NetworkRuleType, NodeType, RuleCategory } from '../../nodes';
+import { findRuleEnd, findRuleStart } from '../../utils/rule-range';
 import { StringUtils } from '../../utils/string';
 import { SYNTAX_ALL } from '../../utils/syntax-flags';
 import type { ParseOptions } from '../options';
@@ -47,21 +48,25 @@ export class HostRuleAstBuilder {
      *
      * @param source Raw rule string.
      * @param options Parse options (only `isLocIncluded` is used here).
+     * @param start Inclusive start offset of the rule in `source`.
+     * @param end Exclusive end offset of the rule in `source`.
      *
      * @returns A `HostRule` node, or `null` if `source` is not a valid host
      * rule (so the caller can fall back to network parsing).
      */
-    public static parse(source: string, options: ParseOptions = {}): HostRule | null {
+    public static parse(
+        source: string,
+        options: ParseOptions = {},
+        start = 0,
+        end = source.length,
+    ): HostRule | null {
         const isLoc = options.isLocIncluded ?? false;
-        const len = source.length;
+        const len = findRuleEnd(source, start, end);
 
         const parts: RawPart[] = [];
         let comment: RawPart | null = null;
 
-        let i = 0;
-        while (i < len && StringUtils.isWhitespace(source[i])) {
-            i += 1;
-        }
+        let i = findRuleStart(source, start, len);
         let partStart = i;
 
         while (i < len) {
@@ -82,7 +87,7 @@ export class HostRuleAstBuilder {
                 }
                 // Match 4.x: the location starts at #, while the value excludes
                 // the marker and following whitespace; the generator re-adds them.
-                comment = { value: source.slice(i), start: commentStart, end: len };
+                comment = { value: source.slice(i, len), start: commentStart, end: len };
                 i = len;
                 partStart = len;
             } else {
@@ -152,8 +157,8 @@ export class HostRuleAstBuilder {
         }
 
         if (isLoc) {
-            result.start = 0;
-            result.end = len;
+            result.start = start;
+            result.end = end;
         }
 
         return result;

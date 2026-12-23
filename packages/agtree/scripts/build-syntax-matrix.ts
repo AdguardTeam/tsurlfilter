@@ -120,7 +120,6 @@ const CURATED_FACT_DEFECTS = new Set([
     'CMT-03',
     'PRE-04',
     'PRE-07',
-    'LIST-01',
     'MODG-04',
     'SCRG-14',
 ]);
@@ -139,7 +138,12 @@ const SEED_CASES = new Map(
         .flat()
         .map((testCase) => [testCase.input, testCase]),
 );
-const EDGE_CASE_MARKERS: Readonly<Record<string, Pick<Case, 'known' | 'factsKnown' | 'roundTripKnown'>>> = {
+const EDGE_CASE_MARKERS: Readonly<Record<string, Pick<
+Case,
+'known' | 'factsKnown' | 'listKnown' | 'roundTripKnown'
+>>> = {
+    // The list parser ends a line at a form feed.
+    'doc-list-004': { listKnown: KnownIssue.LibraryDefect },
     'doc-cosmetic-002': { known: KnownIssue.LibraryDefect },
     'doc-cosmetic-003': { known: KnownIssue.LibraryDefect },
     'doc-cosmetic-004': { known: KnownIssue.LibraryDefect },
@@ -184,10 +188,6 @@ const EDGE_CASE_MARKERS: Readonly<Record<string, Pick<Case, 'known' | 'factsKnow
     'doc-comment-011': { factsKnown: KnownIssue.LibraryDefect },
     'doc-comment-014': { known: KnownIssue.V6Architecture },
     'doc-comment-015': { known: KnownIssue.LibraryDefect },
-    'doc-list-001': { factsKnown: KnownIssue.LibraryDefect, roundTripKnown: KnownIssue.LibraryDefect },
-    'doc-list-002': { factsKnown: KnownIssue.LibraryDefect, roundTripKnown: KnownIssue.LibraryDefect },
-    'doc-list-004': { factsKnown: KnownIssue.LibraryDefect, roundTripKnown: KnownIssue.LibraryDefect },
-    'doc-list-005': { factsKnown: KnownIssue.LibraryDefect, roundTripKnown: KnownIssue.LibraryDefect },
 };
 const CURATED_CASE_OVERRIDES: Readonly<Record<string, CuratedCaseOverride>> = {
     'NET-07': { input: 'ads.example.com', type: 'HostRule', options: { hostRules: true } },
@@ -217,7 +217,11 @@ const CURATED_CASE_OVERRIDES: Readonly<Record<string, CuratedCaseOverride>> = {
         exception: true,
     },
     'RES-01': { input: '*$script,denyallow=example.com,to=example.org' },
-    'LIST-01': { input: '\uFEFF[Adblock Plus 2.0]', type: 'AgentCommentRule' },
+    'LIST-01': {
+        input: '\uFEFF[Adblock Plus 2.0]',
+        type: 'AgentCommentRule',
+        roundTripOutput: '[Adblock Plus 2.0]',
+    },
     'MODG-08': {
         input: '||example.com^$',
         error: true,
@@ -1056,7 +1060,8 @@ function curatedCase(row: Construct): CaseDraft | null {
         result.dialects = dialectRejections(ABP_DISABLED, ABP_CURATED.get(row.id)!);
     }
     if (override.roundTripOutput !== undefined) {
-        result.roundTrip = RoundTripMode.Normalized;
+        const onlyWhitespace = input.replace(/\s+/g, '') === override.roundTripOutput.replace(/\s+/g, '');
+        result.roundTrip = onlyWhitespace ? RoundTripMode.Whitespace : RoundTripMode.Normalized;
         result.roundTripOutput = override.roundTripOutput;
     }
     return result;
@@ -1088,6 +1093,7 @@ function hasBehaviorDefect(testCase: Partial<Case> | CaseDraft | undefined): boo
     }
     return Boolean(
         [testCase.known, testCase.factsKnown, testCase.roundTripKnown].includes(KnownIssue.LibraryDefect)
+            || ('listKnown' in testCase && testCase.listKnown === KnownIssue.LibraryDefect)
             || testCase.validation?.some((expectation) => expectation.known === KnownIssue.LibraryDefect)
             || testCase.conversion?.known === KnownIssue.LibraryDefect
             || Object.values(testCase.dialects ?? {}).some((dialect) => (
@@ -1676,7 +1682,7 @@ async function writeCases(
             (_match, verdict) => `"verdict": ValidationVerdict.${verdict[0].toUpperCase()}${verdict.slice(1)}`,
         )
         .replace(/"target": "adg"/g, '"target": ConversionTarget.AdGuard')
-        .replace(/"(?:known|factsKnown|roundTripKnown)": "[^"]+"|"refs": \[[^\]]*\]/g, withKnownIssueMembers);
+        .replace(/"(?:known|factsKnown|listKnown|roundTripKnown)": "[^"]+"|"refs": \[[^\]]*\]/g, withKnownIssueMembers);
     const formatted = await format(
         `${banner}${serialized};\n\nexport default defineCases('${group}', cases);\n`,
         {

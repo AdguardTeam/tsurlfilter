@@ -94,13 +94,13 @@ export class PreprocessorCommentParser implements StructuralParser {
         const { data } = ctx;
 
         // Skip leading whitespace, then `!` (ExclamationMark), then `#` (HashMark)
-        let ti = skipWs(ctx, startTi);
+        let ti = skipWs(ctx, startTi, endTi);
 
         // skip ! and #
         ti += 2;
 
         // Skip optional whitespace after `!#` (tolerant parsing)
-        ti = skipWs(ctx, ti);
+        ti = skipWs(ctx, ti, endTi);
 
         // Directive name starts here
         const nameStart = tokenStart(ctx, ti);
@@ -117,7 +117,7 @@ export class PreprocessorCommentParser implements StructuralParser {
         const nameEnd = ti > 0 ? ctx.ends[ti - 1] : nameStart;
 
         // Skip optional whitespace after directive name
-        ti = skipWs(ctx, ti);
+        ti = skipWs(ctx, ti, endTi);
 
         // Check for parameters (rest of the line after the name, trimmed)
         let paramsStart = -1;

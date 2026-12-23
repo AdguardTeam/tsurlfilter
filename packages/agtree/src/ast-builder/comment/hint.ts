@@ -70,16 +70,10 @@ function parseParameterList(
     const innerEnd = paramsEnd - 1;
 
     try {
-        plTokenizer.setSource(source, innerStart);
+        const tokenCount = plTokenizer.tokenizeRange(source, innerStart, innerEnd);
         initParserContext(plCtx, source, plTokenizer, innerStart);
 
-        const { tokenCount } = plTokenizer;
-        let closeParenTi = 0;
-        while (closeParenTi < tokenCount && plTokenizer.ends[closeParenTi] < paramsEnd) {
-            closeParenTi += 1;
-        }
-
-        ParameterListStage2Parser.parse(plCtx, 0, closeParenTi, innerStart, innerEnd, plBuf);
+        ParameterListStage2Parser.parse(plCtx, 0, tokenCount, innerStart, innerEnd, plBuf);
 
         return ParameterListAstBuilder.parse(source, plBuf, isLocIncluded);
     } finally {

@@ -192,7 +192,7 @@ export class LogicalExpressionParser implements BufferedParser {
 
         const cursor: ParseCursor = { ti: startTi, count: 0 };
 
-        cursor.ti = skipWs(ctx, cursor.ti);
+        cursor.ti = skipWs(ctx, cursor.ti, endTi);
         if (cursor.ti >= endTi) {
             // Empty expression — root stays -1
             return;
@@ -204,7 +204,7 @@ export class LogicalExpressionParser implements BufferedParser {
         buf[LE_COUNT] = cursor.count;
 
         // Ensure nothing meaningful was left unconsumed
-        cursor.ti = skipWs(ctx, cursor.ti);
+        cursor.ti = skipWs(ctx, cursor.ti, endTi);
         if (cursor.ti < endTi) {
             const errStart = tokenStart(ctx, cursor.ti);
             const errEnd = ctx.ends[cursor.ti];
@@ -391,7 +391,7 @@ export class LogicalExpressionParser implements BufferedParser {
         let node = LogicalExpressionParser.parsePrimary(ctx, endTi, buf, cursor, depth);
 
         // Skip whitespace before the first binary-operator check
-        cursor.ti = skipWs(ctx, cursor.ti);
+        cursor.ti = skipWs(ctx, cursor.ti, endTi);
 
         while (cursor.ti < endTi) {
             const { types } = ctx;
@@ -432,7 +432,7 @@ export class LogicalExpressionParser implements BufferedParser {
             node = LogicalExpressionParser.alloc(buf, cursor, opKind, leftStart, rightEnd, node, right);
 
             // Skip whitespace before re-evaluating the loop condition
-            cursor.ti = skipWs(ctx, cursor.ti);
+            cursor.ti = skipWs(ctx, cursor.ti, endTi);
         }
 
         return node;
@@ -458,7 +458,7 @@ export class LogicalExpressionParser implements BufferedParser {
         cursor: ParseCursor,
         depth: number,
     ): number {
-        cursor.ti = skipWs(ctx, cursor.ti);
+        cursor.ti = skipWs(ctx, cursor.ti, endTi);
 
         if (cursor.ti >= endTi) {
             const errOff = endTi > 0 ? ctx.ends[endTi - 1] : ctx.source.length;
@@ -483,7 +483,7 @@ export class LogicalExpressionParser implements BufferedParser {
             cursor.ti += 1;
             const inner = LogicalExpressionParser.parseExpr(ctx, endTi, buf, cursor, 0, depth + 1);
 
-            cursor.ti = skipWs(ctx, cursor.ti);
+            cursor.ti = skipWs(ctx, cursor.ti, endTi);
             if (cursor.ti >= endTi || types[cursor.ti] !== TokenType.CloseParen) {
                 const errOff = cursor.ti < endTi ? tokenStart(ctx, cursor.ti) : ends[endTi - 1];
                 throw new AdblockSyntaxError('Missing closing parenthesis in logical expression', errOff, errOff + 1);

@@ -107,13 +107,13 @@ export class AgentCommentParser implements StructuralParser {
         );
 
         // Skip leading whitespace, then `[`
-        let ti = skipWs(ctx, startTi);
+        let ti = skipWs(ctx, startTi, endTi);
 
         // skip OpenSquare
         ti += 1;
 
         // `[$path=/a]` is an AdGuard modifier list without a cosmetic rule
-        const firstTi = skipWs(ctx, ti);
+        const firstTi = skipWs(ctx, ti, endTi);
         if (firstTi < endTi && ctx.types[firstTi] === TokenType.DollarSign) {
             throw new AdblockSyntaxError(
                 'AdGuard modifier list must be followed by a cosmetic rule',
@@ -133,7 +133,7 @@ export class AgentCommentParser implements StructuralParser {
 
         while (ti < closeTi) {
             // Skip whitespace before the agent name
-            ti = skipWs(ctx, ti);
+            ti = skipWs(ctx, ti, endTi);
 
             if (ti >= closeTi) {
                 break;

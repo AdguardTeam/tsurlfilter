@@ -93,12 +93,6 @@
         },
         {
             "rule": "L2",
-            "file": "src/filter-list/pipeline.ts",
-            "detail": "parser -> walker (src/walker/index.ts)",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L2",
             "file": "src/utils/index.ts",
             "detail": "utils -> structural (src/utils/regex-value-regions.ts)",
             "issue": "public-api"

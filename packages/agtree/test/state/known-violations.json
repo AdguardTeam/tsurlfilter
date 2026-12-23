@@ -16,17 +16,5 @@
         "family": "growth-disabled",
         "count": 6,
         "issue": "v6-architecture"
-    },
-    "pairPermutations": {
-        "invariant": "pair-contamination",
-        "family": "seven-orders-seed-5",
-        "count": 3,
-        "issue": "v6-architecture"
-    },
-    "bufferPoisoning": {
-        "invariant": "buffer-poisoning",
-        "family": "unused-data-and-token-slots",
-        "count": 2,
-        "issue": "v6-architecture"
     }
 }

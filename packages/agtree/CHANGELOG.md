@@ -195,6 +195,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   pattern, e.g. `||example.com^$script\,image`.
 - Scriptlet entries keep nested metadata in camelCase, so parameters,
   variadic arguments and uBO tokens expose the documented fields.
+- A single rule that contains a line feed or a carriage return is an
+  `AdblockSyntaxError`. Parse text with several lines with
+  `FilterListPipeline`.
+- White space around a rule never changes how the rule is parsed. This includes
+  a trailing `\r`, a byte order mark and a no-break space. The generated rule
+  has no such padding.
 
 ### Deprecated
 
@@ -220,6 +226,13 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- A filter list that starts with a byte order mark keeps its agent comment, and
+  a line with only white space of any kind is an `EmptyRule`.
+- White space after the last modifier of a network rule is not part of the
+  modifier value.
+- A rule is parsed the same way whether it is parsed alone, in a filter list, or
+  with a reused parser.
+- Long hint parameter lists are no longer cut.
 - An agent comment accepts one semver-like version as the last word of an agent,
   e.g. `[uBlock Origin 1.0.15.0]`. Other text stays in the agent name, so
   `[Adblock Plus 1.2 beta]` is generated without changes.

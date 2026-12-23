@@ -15802,7 +15802,8 @@ const cases: Case[] = [
             type: 'AgentCommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        roundTrip: 'whitespace',
+        roundTripOutput: '[Adblock Plus 2.0]',
         refs: [KnownIssue.LibraryDefect],
     },
     {

@@ -412,12 +412,12 @@ export function tokenStart(ctx: ParserContext, ti: number): number {
  *
  * @param ctx Parser context.
  * @param ti Current token index.
- * @param end Exclusive upper bound (defaults to `ctx.tokenCount`).
+ * @param end Exclusive upper bound. Tokens at or after it are never read.
  *
  * @returns Token index after optional whitespace.
  */
-export function skipWs(ctx: ParserContext, ti: number, end?: number): number {
-    return ti < (end ?? ctx.tokenCount) && ctx.types[ti] === TokenType.Whitespace ? ti + 1 : ti;
+export function skipWs(ctx: ParserContext, ti: number, end: number): number {
+    return ti < end && ctx.types[ti] === TokenType.Whitespace ? ti + 1 : ti;
 }
 
 /**

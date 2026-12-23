@@ -92,7 +92,7 @@ export class HintCommentParser implements StructuralParser {
         );
 
         // Skip leading whitespace, then `!` and `+`
-        let ti = skipWs(ctx, startTi);
+        let ti = skipWs(ctx, startTi, endTi);
 
         // skip ! and +
         ti += 2;
@@ -101,7 +101,7 @@ export class HintCommentParser implements StructuralParser {
 
         while (ti < endTi) {
             // Skip whitespace between hints
-            ti = skipWs(ctx, ti);
+            ti = skipWs(ctx, ti, endTi);
 
             if (ti >= endTi) {
                 break;

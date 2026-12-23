@@ -702,9 +702,7 @@ export class UboCssInjectionAstBuilder {
         const { tokenizer, ctx } = ensureSubParserContext();
 
         return tryCssSubParse(ctx, () => {
-            tokenizer.source = cleanedSelector;
-            tokenizer.offset = 0;
-            tokenizer.tokenize();
+            tokenizer.tokenizeRange(cleanedSelector);
             initParserContext(ctx, cleanedSelector, tokenizer);
 
             SelectorListParser.parse(ctx, 0, ctx.tokenCount, 0, DEFAULT_MAX_COMPLEX);
@@ -767,9 +765,7 @@ export class UboCssInjectionAstBuilder {
         const { tokenizer, ctx } = ensureSubParserContext();
 
         return tryCssSubParse(ctx, () => {
-            tokenizer.source = declText;
-            tokenizer.offset = 0;
-            tokenizer.tokenize();
+            tokenizer.tokenizeRange(declText);
             initParserContext(ctx, declText, tokenizer);
 
             DeclarationListParser.parse(ctx, 0, ctx.tokenCount, 0, DEFAULT_MAX_DECLARATIONS);

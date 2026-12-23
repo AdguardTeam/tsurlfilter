@@ -1568,6 +1568,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/utils/rule-range.ts",
+            "target": "src/shared/rule-range.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/utils/special-pseudo-classes.ts",
             "target": "src/vocabulary/css-pseudo-classes.ts",
             "action": "merge",

@@ -107,11 +107,11 @@ describe('special syntax edges', () => {
         expect(fromAst(list.children[1]).pattern).toBe('b');
     });
 
-    it.fails('[library-defect] trims a trailing carriage return in the rule API — remove `known` if fixed', () => {
+    it('trims a trailing carriage return in the rule API', () => {
         expect(fromAst(parseAst('||example.com^\r')).pattern).toBe('||example.com^');
     });
 
-    it.fails('[library-defect] removes a trailing carriage return during generation — remove `known` if fixed', () => {
+    it('removes a trailing carriage return during generation', () => {
         expect(generateRule(parseAst('||example.com^\r'))).toBe('||example.com^');
     });
 

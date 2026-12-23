@@ -1878,8 +1878,6 @@ const cases: Case[] = [
         },
         roundTrip: 'whitespace',
         roundTripOutput: '||example.com^',
-        factsKnown: KnownIssue.LibraryDefect,
-        roundTripKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-list-002',
@@ -1893,8 +1891,6 @@ const cases: Case[] = [
         },
         roundTrip: 'whitespace',
         roundTripOutput: '||example.com^',
-        factsKnown: KnownIssue.LibraryDefect,
-        roundTripKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-list-004',
@@ -1908,8 +1904,7 @@ const cases: Case[] = [
         },
         roundTrip: 'whitespace',
         roundTripOutput: '||example.com^',
-        factsKnown: KnownIssue.LibraryDefect,
-        roundTripKnown: KnownIssue.LibraryDefect,
+        listKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-list-005',
@@ -1923,8 +1918,6 @@ const cases: Case[] = [
         },
         roundTrip: 'whitespace',
         roundTripOutput: '||example.com^',
-        factsKnown: KnownIssue.LibraryDefect,
-        roundTripKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-validation-001',

@@ -118,7 +118,6 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'reader kept across scanner rules',
         contract: MisuseContract.MustThrow,
-        known: KnownIssue.V6Architecture,
         run: () => {
             let reader: NetworkRuleDataReader | undefined;
             let output: unknown;
@@ -211,7 +210,6 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'parse() with a line break in one rule',
         contract: MisuseContract.MustThrow,
-        known: KnownIssue.V6Architecture,
         run: () => new RuleParserPipeline().parse('||a.example^\n||b.example^'),
     },
     {
@@ -245,7 +243,6 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'same list parser from its error callback',
         contract: MisuseContract.MustReturn,
-        known: KnownIssue.V6Architecture,
         verify: (value) => value === 'InvalidRule,NetworkRule',
         run: () => {
             const parser = new FilterListPipeline();
@@ -303,7 +300,7 @@ function attempt(run: () => unknown): Attempt {
 const outcomes = MISUSE_CASES.map((testCase) => attempt(testCase.run));
 
 describe('lifetime and misuse contract', () => {
-    it('contains all 22 cases and records eight current throws', () => {
+    it('contains all 22 cases and records ten current throws', () => {
         expect(MISUSE_CASES).toHaveLength(22);
         expect(
             outcomes.filter((outcome) => outcome.threw).length,

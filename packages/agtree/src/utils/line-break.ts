@@ -2,11 +2,16 @@
  * @file Line-break scanning shared by the converter and the filter-list
  * scanner, so the line-break policy has a single owner. Two policies live
  * here: the converter's ({@link findNextLineBreak}, LF/CRLF/CR only) and the
- * tokenizer-aligned one ({@link findNextTokenizerLineBreak}, which also
- * treats form feed as a line break).
+ * tokenizer-aligned one ({@link LineBreakFinder}, which also treats form feed
+ * as a line break).
  */
 
-import { FF } from './constants';
+import {
+    CR,
+    CRLF,
+    FF,
+    LF,
+} from './constants';
 
 /**
  * Finds the next line break at or after `offset`.
@@ -36,23 +41,76 @@ export function findNextLineBreak(source: string, offset: number): [index: numbe
 }
 
 /**
- * Finds the next line break at or after `offset` as the tokenizer sees it.
- *
- * Same as {@link findNextLineBreak}, but form feed (`\f`) also counts as a
- * line break, because the tokenizer emits a line-break token for it. Used by
- * the filter-list scanner's capacity-overflow fallback, which must split
- * exactly where the normal token-based scan does.
+ * Returns the length of the line break that starts at `index`.
  *
  * @param source Source text.
- * @param offset Start offset.
+ * @param index Index of a line break character.
  *
- * @returns Tuple of the line-break index and its length (0 length at EOF).
+ * @returns `2` for CRLF, otherwise `1`.
  */
-export function findNextTokenizerLineBreak(source: string, offset: number): [index: number, length: number] {
-    const [lineBreakIndex, lineBreakLength] = findNextLineBreak(source, offset);
-    const formFeedIndex = source.indexOf(FF, offset);
-    if (formFeedIndex !== -1 && formFeedIndex < lineBreakIndex) {
-        return [formFeedIndex, 1];
+export function lineBreakLength(source: string, index: number): number {
+    return source.startsWith(CRLF, index) ? CRLF.length : 1;
+}
+
+/**
+ * Finds line breaks as the tokenizer sees them: LF, CRLF, lone CR and form feed.
+ *
+ * It remembers the next position of every line break character, so a character
+ * that the source does not contain is searched only once.
+ */
+export class LineBreakFinder {
+    /**
+     * Next index of LF at or after the last searched offset.
+     */
+    private lf = -1;
+
+    /**
+     * Next index of CR at or after the last searched offset.
+     */
+    private cr = -1;
+
+    /**
+     * Next index of FF at or after the last searched offset.
+     */
+    private ff = -1;
+
+    /**
+     * Creates a finder for one source text.
+     *
+     * @param source Source text.
+     */
+    constructor(private readonly source: string) {}
+
+    /**
+     * Finds the next line break.
+     *
+     * @param offset Offset to search from. It must not be lower than in the previous call.
+     *
+     * @returns Index of the line break, or the source length if there is none.
+     */
+    public find(offset: number): number {
+        if (this.lf < offset) {
+            this.lf = this.indexOf(LF, offset);
+        }
+        if (this.cr < offset) {
+            this.cr = this.indexOf(CR, offset);
+        }
+        if (this.ff < offset) {
+            this.ff = this.indexOf(FF, offset);
+        }
+        return Math.min(this.lf, this.cr, this.ff);
     }
-    return [lineBreakIndex, lineBreakLength];
+
+    /**
+     * Finds the next index of a character.
+     *
+     * @param character Character to find.
+     * @param offset Offset to search from.
+     *
+     * @returns Index of the character, or the source length if there is none.
+     */
+    private indexOf(character: string, offset: number): number {
+        const index = this.source.indexOf(character, offset);
+        return index === -1 ? this.source.length : index;
+    }
 }

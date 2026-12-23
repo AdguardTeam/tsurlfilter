@@ -245,6 +245,7 @@ const caseSchema = z.object({
     }).strict().optional(),
     known: knownIssueSchema.optional(),
     factsKnown: knownIssueSchema.optional(),
+    listKnown: knownIssueSchema.optional(),
     roundTripKnown: knownIssueSchema.optional(),
     options: optionsSchema.optional(),
     refs: z.array(z.union([
@@ -409,6 +410,11 @@ interface CaseBase {
      * Issue behind a known failure in AST, cursor, list, and dialect layers.
      */
     factsKnown?: KnownIssue;
+
+    /**
+     * Issue behind a known failure in the list layer only.
+     */
+    listKnown?: KnownIssue;
 
     /**
      * Issue behind a known failure in the round-trip layer.

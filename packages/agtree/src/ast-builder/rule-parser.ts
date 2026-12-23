@@ -6,6 +6,7 @@
  */
 
 import { ProductCode } from '../compatibility-tables/platform';
+import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
 import {
     CapacityOverflowError,
     REGION_DOMAINS,
@@ -59,6 +60,8 @@ import {
 import { isHostRuleCandidate } from '../parser/host-candidate';
 import { RuleKind, StructuralRuleParser } from '../parser/rule';
 import { Tokenizer } from '../tokenizer/tokenizer';
+import { lineBreakLength } from '../utils/line-break';
+import { findRuleEnd, findRuleStart, isBlankLine } from '../utils/rule-range';
 import { SYNTAX_ALL, SYNTAX_UNKNOWN } from '../utils/syntax-flags';
 
 import type { ParserCapacity } from './capacity';
@@ -78,11 +81,6 @@ import type { ParseOptions } from './options';
  * Handles both network and comment rules with varying complexity.
  */
 const DEFAULT_TOKEN_CAPACITY = 1024;
-
-/**
- * Error message emitted when the token buffer reaches the hard cap with growth disabled.
- */
-const ERR_TOKEN_BUFFER_OVERFLOW = 'Parser token buffer overflow: rule too large for current capacity';
 
 /**
  * Error message emitted when the data buffer overflows after a successful tokenizer pass.
@@ -264,12 +262,12 @@ export class RuleParserPipeline {
      * @throws For unsupported cosmetic rule types.
      */
     public parse(source: string, options?: ParseOptions): AnyRule {
-        if (source.trim().length === 0) {
+        const start = findRuleStart(source, 0, source.length);
+        if (start === source.length) {
             return RuleParserPipeline.createEmptyRule(source, options);
         }
 
-        this.tokenize(source);
-        initParserContext(this.ctx, source, this.tokenizer);
+        this.loadRule(source, start);
         const kind = StructuralRuleParser.parse(this.ctx, 0, this.ctx.tokenCount, 0, options);
         this.surfaceStructuralOverflow();
 
@@ -290,7 +288,8 @@ export class RuleParserPipeline {
      *   rule input.
      */
     public parseStructural(source: string, options?: ParseOptions): StructuralParseResult {
-        if (source.trim().length === 0) {
+        const start = findRuleStart(source, 0, source.length);
+        if (start === source.length) {
             // Empty lines surface as Comment so callers skip them
             // (RuleFactory maps Comment → null). Reset the shared context so the
             // previous rule's source and structural data are not exposed through
@@ -303,8 +302,7 @@ export class RuleParserPipeline {
             return { kind: RuleKind.Comment, isHostCandidate: false, ctx: this.ctx };
         }
 
-        this.tokenize(source);
-        initParserContext(this.ctx, source, this.tokenizer);
+        this.loadRule(source, start);
         const kind = StructuralRuleParser.parse(this.ctx, 0, this.ctx.tokenCount, 0, options);
         this.surfaceStructuralOverflow();
 
@@ -335,7 +333,7 @@ export class RuleParserPipeline {
         options?: ParseOptions,
         knownHostCandidate?: boolean,
     ): AnyRule {
-        if (source.trim().length === 0) {
+        if (isBlankLine(source)) {
             return RuleParserPipeline.createEmptyRule(source, options);
         }
 
@@ -366,33 +364,30 @@ export class RuleParserPipeline {
     }
 
     /**
-     * Tokenizes `source`, growing the token buffer as needed.
+     * Tokenizes the rule in `source` and loads the tokens into the context.
      *
-     * @param source Rule source string.
+     * @param source Rule source string. It must not be blank.
+     * @param start Offset of the first character of the rule.
      *
+     * @throws AdblockSyntaxError if the rule contains a line break.
      * @throws CapacityOverflowError on token hard-cap overflow.
      * @throws Error when growing is disabled and the token buffer overflows.
      */
-    private tokenize(source: string): void {
-        this.tokenizer.source = source;
-        this.tokenizer.offset = 0;
-        this.tokenizer.tokenize();
+    private loadRule(source: string, start: number): void {
+        const end = findRuleEnd(source, start, source.length);
 
-        // If the tokenizer didn't reach the end of the source, the buffer
-        // was exhausted. Grow and retokenize from scratch (offset = 0) until
-        // the full source is consumed or we hit the hard cap.
-        while (this.tokenizer.offset < source.length) {
-            if (!this.grow) {
-                throw new Error(ERR_TOKEN_BUFFER_OVERFLOW);
-            }
-            const requested = Math.min(this.tokenizer.types.length * 2, MAX_TOKEN_CAPACITY);
-            if (requested <= this.tokenizer.types.length) {
-                throw new CapacityOverflowError(REGION_TOKENS, requested, MAX_TOKEN_CAPACITY);
-            }
-            this.tokenizer.growCapacity(requested);
-            this.tokenizer.offset = 0;
-            this.tokenizer.tokenize();
+        this.tokenizer.tokenizeRange(source, start, end, this.grow);
+
+        const { lineBreakOffset } = this.tokenizer;
+        if (lineBreakOffset !== -1) {
+            throw new AdblockSyntaxError(
+                'A rule cannot contain a line break',
+                lineBreakOffset,
+                lineBreakOffset + lineBreakLength(source, lineBreakOffset),
+            );
         }
+
+        initParserContext(this.ctx, source, this.tokenizer, start);
     }
 
     /**

@@ -1352,7 +1352,7 @@ export const CONSTRUCTS: readonly Construct[] = [
         src: [],
         d: 'adg ubo abp',
         resp: 'syntax',
-        gap: 'BOM, trailing `\\r` in single-rule API',
+        gap: 'a form feed splits a line',
         disp: 'supported-defective',
     },
     {

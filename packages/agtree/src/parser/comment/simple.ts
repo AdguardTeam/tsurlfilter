@@ -55,7 +55,7 @@ export class SimpleCommentParser implements StructuralParser {
     public static parse(ctx: ParserContext, startTi = 0, endTi = ctx.tokenCount, dataOffset = 0): void {
         const { data } = ctx;
 
-        let ti = skipWs(ctx, startTi);
+        let ti = skipWs(ctx, startTi, endTi);
 
         // Marker: single `!` or `#` character
         const markerTi = ti;
@@ -64,7 +64,7 @@ export class SimpleCommentParser implements StructuralParser {
         ti += 1;
 
         // Skip optional whitespace after marker
-        ti = skipWs(ctx, ti);
+        ti = skipWs(ctx, ti, endTi);
 
         const textStart = ti < endTi
             ? tokenStart(ctx, ti)
