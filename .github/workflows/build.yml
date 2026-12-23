@@ -157,11 +157,11 @@ jobs:
     name: Check DNR converter docs
     needs: changes
     # The docs regenerate from dnr-converter examples, and compute-affected-packages
-    # already marks dnr-converter affected (via the workspace-dependency closure)
-    # whenever any of its dependencies — tsurlfilter, agtree, logger,
-    # eslint-plugin-logger-context — changed. So gating on the computed matrix's
-    # dnr-converter target (plus any non-benign root-level change) is exact and
-    # needs no
+    # already marks dnr-converter affected whenever any of its transitive
+    # workspace dependencies changed. It leaves out changes limited to their
+    # tests, Markdown, ESLint config or Vitest config, which cannot reach the
+    # generated output. So gating on the computed matrix's dnr-converter target
+    # (plus any non-benign root-level change) is enough and needs no
     # hand-maintained YAML copy of the dependency graph. This skips the ~2.5 min
     # Docker docs build for changes that cannot affect the generated output
     # (e.g. a tswebextension-only PR).
