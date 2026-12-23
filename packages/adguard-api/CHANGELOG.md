@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.1] - 2026-12-23
 
+### Changed
+
+- Updated [@adguard/tswebextension] to `v8.0.3`.
+
 [5.0.1]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/adguard-api-v5.0.1
 
 ## [5.0.0] - 2026-12-10
