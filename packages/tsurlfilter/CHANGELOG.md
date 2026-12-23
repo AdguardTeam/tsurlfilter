@@ -173,6 +173,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   even when a higher-priority rule such as `@@||example.org^$important` or
   `@@||example.org^$content,important` also matches.
 
+- A document-wide allowlist rule, e.g. `@@||example.org^$document` or
+  `@@||example.org^$urlblock`, now also disables the blocking rules it
+  outranks on the page and in its frames when a higher-priority rule such as
+  `@@||example.org^$content,important` also matches.
+
 - Fixed `$replace` and `$urltransform` rules with an escaped comma: `\,` is now
   a literal comma in the regexp and in the replacement, e.g.
   `||example.org^$replace=/Example Domain/Example\, Domain/` inserts
