@@ -2187,15 +2187,16 @@ describe('Cosmetic exceptions and network blocking', () => {
         expect(result.getCookieRules()).toHaveLength(0);
     });
 
-    it('keeps the document-wide frame allowlist hidden by a higher-priority $content exception', () => {
-        const documentAllowlistRule = '@@||example.org^$document';
+    it('keeps the $content exception as the frame rule next to a hidden $document allowlist', () => {
+        const contentExceptionRule = '@@||example.org^$content,important';
         const engine = Engine.createSync({
             filters: [{
                 id: 1,
                 content: [
+                    '||ads.net^',
                     '||ads.net^$cookie=track',
-                    documentAllowlistRule,
-                    '@@||example.org^$content,important',
+                    '@@||example.org^$document',
+                    contentExceptionRule,
                 ].join('\n'),
             }],
         });
@@ -2203,13 +2204,67 @@ describe('Cosmetic exceptions and network blocking', () => {
         const frameUrl = 'https://example.org/';
         const frameRule = engine.matchFrame(frameUrl);
         expect(engine.retrieveRuleText(frameRule!.getFilterListId(), frameRule!.getIndex()))
-            .toBe(documentAllowlistRule);
+            .toBe(contentExceptionRule);
 
         const request = new Request('https://ads.net/track', frameUrl, RequestType.Script);
         const result = engine.matchRequest(request, frameRule);
 
         expect(result.getCookieRules()).toEqual([]);
-        expect(getBasicResultText(engine, request, frameRule)).toBe(documentAllowlistRule);
+        expect(getBasicResultText(engine, request, frameRule)).toBe(contentExceptionRule);
+    });
+
+    it.each([
+        ['$urlblock first', ['@@||example.org^$urlblock', '@@||example.org^$generichide,genericblock']],
+        ['$generichide,genericblock first', ['@@||example.org^$generichide,genericblock', '@@||example.org^$urlblock']],
+    ])('keeps the generic cosmetic exception of the frame next to %s', (_name, allowlists) => {
+        const cosmeticExceptionRule = '@@||example.org^$generichide,genericblock';
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: [
+                    '||ads.net^$cookie=track',
+                    ...allowlists,
+                ].join('\n'),
+            }],
+        });
+
+        const frameUrl = 'https://example.org/';
+        const frameRule = engine.matchFrame(frameUrl);
+        expect(engine.retrieveRuleText(frameRule!.getFilterListId(), frameRule!.getIndex()))
+            .toBe(cosmeticExceptionRule);
+
+        const request = new Request('https://ads.net/frame', frameUrl, RequestType.SubDocument);
+        const result = engine.matchRequest(request, frameRule);
+
+        expect(result.getCosmeticOption())
+            .toBe(CosmeticOption.CosmeticOptionAll ^ CosmeticOption.CosmeticOptionGenericCSS);
+        expect(result.getCookieRules()).toEqual([]);
+    });
+
+    it('keeps the $content exception of the frame next to a $urlblock allowlist', () => {
+        const contentExceptionRule = '@@||example.org^$content,important';
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: [
+                    '||ads.net^$replace=/a/b/',
+                    '@@||example.org^$urlblock',
+                    contentExceptionRule,
+                ].join('\n'),
+            }],
+        });
+
+        const frameUrl = 'https://example.org/';
+        const frameRule = engine.matchFrame(frameUrl);
+        expect(engine.retrieveRuleText(frameRule!.getFilterListId(), frameRule!.getIndex()))
+            .toBe(contentExceptionRule);
+
+        const request = new Request('https://ads.net/frame', frameUrl, RequestType.SubDocument);
+        const result = engine.matchRequest(request, frameRule);
+
+        expect(result.getCosmeticOption())
+            .toBe(CosmeticOption.CosmeticOptionAll ^ CosmeticOption.CosmeticOptionHtml);
+        expect(getBasicResultText(engine, request, frameRule)).toBe(contentExceptionRule);
     });
 
     it.each([

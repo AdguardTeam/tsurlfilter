@@ -9,7 +9,7 @@ import { ScannerType } from '../filterlist/scanner/scanner-type';
 import { Request } from '../request';
 import { RequestType } from '../request-type';
 import { type CosmeticRule } from '../rules/cosmetic-rule';
-import { type NetworkRule, NetworkRuleOption, type WrittenRuleTextResolver } from '../rules/network-rule';
+import { NetworkRule, NetworkRuleOption, type WrittenRuleTextResolver } from '../rules/network-rule';
 import { NETWORK_RULE_OPTIONS } from '../rules/network-rule-options';
 import {
     type IndexedStorageCosmeticRuleParts,
@@ -24,6 +24,19 @@ import { type CosmeticResult } from './cosmetic-engine/cosmetic-result';
 import { type CosmeticOption } from './cosmetic-option';
 import { MatchingResult } from './matching-result';
 import { NetworkEngine } from './network-engine';
+
+/**
+ * Document-wide allowlist rule hidden by the frame rule that drives cosmetic
+ * options and `$content` behavior.
+ */
+const FRAME_DOCUMENT_ALLOWLIST_RULE = Symbol('frameDocumentAllowlistRule');
+
+/**
+ * Frame rule with an optional hidden document-wide allowlist rule.
+ */
+type FrameRuleWithDocumentAllowlist = NetworkRule & {
+    [FRAME_DOCUMENT_ALLOWLIST_RULE]?: NetworkRule | null;
+};
 
 /**
  * Filter list for engine factory.
@@ -364,6 +377,10 @@ export class Engine {
      * @returns Matching result.
      */
     public matchRequest(request: Request, frameRule: NetworkRule | null = null): MatchingResult {
+        const frameDocumentAllowlistRule = frameRule
+            ? (frameRule as FrameRuleWithDocumentAllowlist)[FRAME_DOCUMENT_ALLOWLIST_RULE] ?? null
+            : null;
+
         let cacheKey = `${request.url}#${request.sourceHostname}#${request.requestType}`;
 
         if (request.method) {
@@ -378,13 +395,22 @@ export class Engine {
             cacheKey += `#${frameRule.getIndex()}`;
         }
 
+        if (frameDocumentAllowlistRule) {
+            cacheKey += `#${frameDocumentAllowlistRule.getFilterListId()}:${frameDocumentAllowlistRule.getIndex()}`;
+        }
+
         const res = this.resultCache.get(cacheKey);
         if (res) {
             return res;
         }
 
         const networkRules = this.networkEngine.matchAll(request);
-        const result = new MatchingResult(networkRules, frameRule, this.resolveWrittenText);
+        const result = new MatchingResult(
+            networkRules,
+            frameRule,
+            this.resolveWrittenText,
+            frameDocumentAllowlistRule,
+        );
         this.resultCache.set(cacheKey, result);
         return result;
     }
@@ -392,9 +418,11 @@ export class Engine {
     /**
      * Matches current frame and returns document-level allowlist rule if found.
      *
-     * A document-wide allowlist rule (`$urlblock`, including `$document`) wins
-     * over other document-level allowlist rules, even if they have a higher
-     * priority, so sub-requests receive the document-wide allowlist.
+     * The returned rule drives the frame's cosmetic options and `$content`
+     * behavior. When a higher-priority or cosmetic document-level allowlist
+     * hides a document-wide allowlist (`$urlblock`, including `$document`),
+     * the returned rule keeps the hidden allowlist for `matchRequest()`, so
+     * network filtering stays disabled for the frame's sub-requests.
      *
      * @param frameUrl The URL of the frame to match.
      *
@@ -414,7 +442,12 @@ export class Engine {
                 return;
             }
 
-            if (!result || r.isHigherPriority(result)) {
+            const isEqualWithCosmeticOption = result
+                && !r.isHigherPriority(result)
+                && !result.isHigherPriority(r)
+                && !result.hasCosmeticOption()
+                && r.hasCosmeticOption();
+            if (!result || r.isHigherPriority(result) || isEqualWithCosmeticOption) {
                 result = r;
             }
 
@@ -424,7 +457,20 @@ export class Engine {
             }
         });
 
-        return urlblockResult ?? result;
+        if (!result) {
+            return urlblockResult;
+        }
+
+        if (urlblockResult && urlblockResult !== result) {
+            const frameRule = Object.assign(
+                Object.create(NetworkRule.prototype) as NetworkRule,
+                result,
+            ) as FrameRuleWithDocumentAllowlist;
+            frameRule[FRAME_DOCUMENT_ALLOWLIST_RULE] = urlblockResult;
+            return frameRule;
+        }
+
+        return result;
     }
 
     /**

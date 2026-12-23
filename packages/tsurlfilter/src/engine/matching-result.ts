@@ -141,11 +141,16 @@ export class MatchingResult {
      * of the request, i.e. document-level exclusions.
      * @param resolveText Resolves the text of a rule as written in the filter list,
      * since indexed rules do not keep it.
+     * @param sourceDocumentAllowlistRule Optional document-wide allowlist rule
+     * that a higher-priority or cosmetic frame rule hides. It disables network
+     * filtering and `$cookie`, `$removeparam`, `$removeheader` and
+     * `$urltransform` rules for the frame's sub-requests.
      */
     constructor(
         rules: NetworkRule[],
         sourceRule: NetworkRule | null,
         resolveText: WrittenRuleTextResolver = resolveOwnWrittenText,
+        sourceDocumentAllowlistRule: NetworkRule | null = null,
     ) {
         this.basicRule = null;
         this.documentRule = null;
@@ -174,17 +179,23 @@ export class MatchingResult {
             this.urlblockAllowlistRule = sourceRule;
         }
 
+        if (MatchingResult.isUrlblockAllowlistRule(sourceDocumentAllowlistRule)) {
+            this.urlblockAllowlistRule = MatchingResult.pickWithHigherPriority(
+                this.urlblockAllowlistRule,
+                sourceDocumentAllowlistRule,
+            );
+        }
+
         // Second - check if blocking rules (generic or all of them) are allowed
         // generic blocking rules are allowed by default
         let genericAllowed = true;
         // basic blocking rules are allowed by default
         let basicAllowed = true;
-        if (this.documentRule) {
-            if (this.documentRule.isOptionEnabled(NetworkRuleOption.Urlblock)) {
-                basicAllowed = false;
-            } else if (this.documentRule.isOptionEnabled(NetworkRuleOption.Genericblock)) {
-                genericAllowed = false;
-            }
+        if (this.documentRule?.isOptionEnabled(NetworkRuleOption.Urlblock)
+            || this.urlblockAllowlistRule) {
+            basicAllowed = false;
+        } else if (this.documentRule?.isOptionEnabled(NetworkRuleOption.Genericblock)) {
+            genericAllowed = false;
         }
 
         // Iterate through the list of rules and fill the MatchingResult
