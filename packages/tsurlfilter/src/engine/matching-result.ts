@@ -29,7 +29,7 @@ export class MatchingResult {
     public readonly basicRule: NetworkRule | null;
 
     /**
-     * Rule matching the request's referrer and having on of the following modifiers:
+     * Rule matching the request's referrer and having one of the following modifiers:
      * - $document — this one basically disables everything;
      * - $urlblock — disables network-level rules (not cosmetic);
      * - $genericblock — disables generic network-level rules.
@@ -291,7 +291,7 @@ export class MatchingResult {
      * order of rules in the filter lists. Slots that keep an array select
      * their rules in the getters.
      *
-     * @param current Rule currently kept in the slot.
+     * @param current Rule currently picked.
      * @param candidate Rule matched for the same request.
      *
      * @returns The rule with the higher priority.
@@ -420,7 +420,7 @@ export class MatchingResult {
     }
 
     /**
-     * Returns a single stealth rule, that is corresponding to the given option.
+     * Returns a single stealth rule corresponding to the given option.
      * If no option is given, returns a rule that disables stealth completely if any.
      * If several rules match, returns the highest-priority one, keeping the first
      * matched rule on equal priority.
