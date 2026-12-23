@@ -256,6 +256,12 @@ matrix computes affected packages through a **transitive** walk of `workspace:`
 dependencies, so a change in `@adguard/agtree` automatically triggers the
 `test-tsurlfilter` job without extra workflow conditions.
 
+A change limited to the tests, Markdown, ESLint config or Vitest config of a
+package triggers only the job of that package. A change limited to the root
+`CHANGELOG.md` of a package triggers none. Do not use these files in another
+package: a pull request that changes only them does not run the job of that
+other package, so a failure would show up only after the merge.
+
 ## Common Tasks
 
 ### Adding or Updating a Shared Dependency

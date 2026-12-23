@@ -13,23 +13,26 @@
  *   targets.
  *
  * A package is affected when its own directory or any of its transitive
- * `@adguard/*` workspace dependencies changed. A change limited to a
- * package-root CHANGELOG.md does not count: release PRs touch only that file,
- * and the version is injected at publish time.
+ * `@adguard/*` workspace dependencies changed. A change limited to the tests,
+ * Markdown, ESLint config or Vitest config of a package affects only that
+ * package, not its dependents. A change limited to a package-root CHANGELOG.md
+ * does not count: release PRs touch only that file, and the version is
+ * injected at publish time.
  *
- * Benign root changes (root *.md, LICENSE, docs/**, .github/*.md and
+ * Benign changes (root *.md, LICENSE, the root .gitignore, docs/**,
+ * .github/*.md, .github/docs/**, Markdown in packages/benchmarks/ and
  * .github/workflows/** except build.yml and devex-bridge.yml, which shape the
- * test jobs and always force the full matrix) do not force the full matrix;
- * every other root change still does — see `affected-classifier.mjs` for the
- * exact rules.
+ * test jobs and always force the full matrix) do not start any test job; every
+ * other change outside the packages forces the full matrix — see
+ * `affected-classifier.mjs` for the exact rules.
  *
  * NOTE on a Lerna-based alternative (review thread #47): `lerna list --since
- * --include-dependents` yields the same changed-plus-dependents closure, but
- * it needs an installed workspace (lerna builds its project graph from
- * node_modules), and the self-hosted team-extensions runners have no pnpm on
- * PATH in this first, install-less job. The matcher is therefore kept
- * dependency-free (pure git + fs) so the job stays fast and never depends on a
- * registry fetch or a package-manager preinstall.
+ * --include-dependents` yields the plain changed-plus-dependents closure
+ * without the rules above. It also needs an installed workspace (lerna builds
+ * its project graph from node_modules), and the self-hosted team-extensions
+ * runners have no pnpm on PATH in this first, install-less job. The matcher is
+ * therefore kept dependency-free (pure git + fs) so the job stays fast and
+ * never depends on a registry fetch or a package-manager preinstall.
  *
  * Environment:
  *   BASE_REF      - PR base branch (github.base_ref); only used for PRs.
