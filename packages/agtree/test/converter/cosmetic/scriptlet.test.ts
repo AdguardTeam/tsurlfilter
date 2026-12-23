@@ -116,7 +116,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
     {
         actual: String.raw`ashemaletube.*##+js(rpnt, script, /vastURL:.*?'\,/, vastURL: ''\,)`,
         expected: [
-            // eslint-disable-next-line max-len
             String.raw`ashemaletube.*#%#//scriptlet('ubo-rpnt', 'script', '/vastURL:.*?\',/', 'vastURL: \'\',')`,
         ],
     },
@@ -211,25 +210,20 @@ const TO_ADG_ROWS: ConversionRow[] = [
     // uBO's json-prune-fetch-response: propsToMatch is a key/value vararg, not positional.
     // https://github.com/AdguardTeam/FiltersCompiler/issues/250
     {
-        // eslint-disable-next-line max-len
         actual: 'philo.com##+js(json-prune-fetch-response, periods.[-].eventStreams.0.id, , propsToMatch, /manifestv2)',
         expected: [
-            // eslint-disable-next-line max-len
             "philo.com#%#//scriptlet('json-prune-fetch-response', 'periods.[-].eventStreams.0.id', '', '/manifestv2')",
         ],
     },
     // json-prune-xhr-response: same key/value vararg remap.
     {
-        // eslint-disable-next-line max-len
         actual: 'philo.com##+js(json-prune-xhr-response, periods.[-].eventStreams.0.id, , propsToMatch, /manifestv2)',
         expected: [
-            // eslint-disable-next-line max-len
             "philo.com#%#//scriptlet('json-prune-xhr-response', 'periods.[-].eventStreams.0.id', '', '/manifestv2')",
         ],
     },
     // both propsToMatch and stackToMatch as key/value pairs.
     {
-        // eslint-disable-next-line max-len
         actual: 'example.com##+js(json-prune-fetch-response, a, b, propsToMatch, url:/foo, stackToMatch, /bar/)',
         expected: [
             "example.com#%#//scriptlet('json-prune-fetch-response', 'a', 'b', 'url:/foo', '/bar/')",
@@ -267,7 +261,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
     },
     // repeated recognized keys: last value wins (last-value-wins semantics).
     {
-        // eslint-disable-next-line max-len
         actual: 'example.com##+js(json-prune-fetch-response, a, b, propsToMatch, /first, propsToMatch, /second)',
         expected: [
             "example.com#%#//scriptlet('json-prune-fetch-response', 'a', 'b', '/second')",
@@ -343,7 +336,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
     },
     {
         actual: 'example.org#@#+js(setTimeout-defuser.js, [native code], 8000)',
-        // eslint-disable-next-line max-len
         expected: ['example.org#@%#//scriptlet(\'ubo-setTimeout-defuser.js\', \'[native code]\', \'8000\')'],
     },
 
@@ -355,7 +347,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
     {
         actual: String.raw`example.org##+js(ra.js, href, a#promo\, div > .promo\, a[href*="target"])`,
         expected: [
-            // eslint-disable-next-line max-len
             String.raw`example.org#%#//scriptlet('ubo-ra.js', 'href', 'a#promo, div > .promo, a[href*="target"]')`,
         ],
     },
@@ -394,7 +385,6 @@ const TO_UBO_ROWS: ConversionRow[] = [
         ],
     },
     {
-        // eslint-disable-next-line max-len
         actual: 'example.org#%#//scriptlet(\'remove-class\', \'promo\', \'a.class, div#id, div > #ad > .test\')',
         expected: [
             'example.org##+js(remove-class, promo, a.class\\, div#id\\, div > #ad > .test)',
@@ -456,7 +446,6 @@ const TO_UBO_ROWS: ConversionRow[] = [
         expected: ['example.com##+js(spoof-css, .advert, display, block)'],
     },
     {
-        // eslint-disable-next-line max-len
         actual: "example.com#%#//scriptlet('spoof-css', '.adsbygoogle, #ads, .adTest', 'visibility', 'visible')",
         expected: ['example.com##+js(spoof-css, .adsbygoogle\\, #ads\\, .adTest, visibility, visible)'],
     },
@@ -511,14 +500,12 @@ const TO_UBO_ROWS: ConversionRow[] = [
         ],
     },
     {
-        // eslint-disable-next-line max-len
         actual: "[$domain=example.com|example.org]#%#//scriptlet('set-constant', 'form')",
         expected: [
             'example.com,example.org##+js(set-constant, form)',
         ],
     },
     {
-        // eslint-disable-next-line max-len
         actual: String.raw`[$domain=/^example\.org$/|somesite.org|somesite2.*]#%#//scriptlet('set-constant', 'form')`,
         expected: [
             String.raw`/^example\.org$/,somesite.org,somesite2.*##+js(set-constant, form)`,
@@ -535,7 +522,6 @@ const TO_UBO_ROWS: ConversionRow[] = [
     // key/value pairs, otherwise uBO drops them as unknown keys.
     // https://github.com/AdguardTeam/FiltersCompiler/issues/250
     {
-        // eslint-disable-next-line max-len
         actual: "example.com#%#//scriptlet('json-prune-fetch-response', 'a', 'b', '/foo', '/bar/')",
         expected: [
             'example.com##+js(json-prune-fetch-response, a, b, propsToMatch, /foo, stackToMatch, /bar/)',
@@ -543,7 +529,6 @@ const TO_UBO_ROWS: ConversionRow[] = [
     },
     // only propsToMatch (no stack).
     {
-        // eslint-disable-next-line max-len
         actual: "example.com#%#//scriptlet('json-prune-fetch-response', 'a', 'b', '/foo')",
         expected: [
             'example.com##+js(json-prune-fetch-response, a, b, propsToMatch, /foo)',
@@ -551,7 +536,6 @@ const TO_UBO_ROWS: ConversionRow[] = [
     },
     // only stack (empty propsToMatch placeholder): re-emit only stackToMatch.
     {
-        // eslint-disable-next-line max-len
         actual: "example.com#%#//scriptlet('json-prune-fetch-response', 'a', 'b', '', '/bar/')",
         expected: [
             'example.com##+js(json-prune-fetch-response, a, b, stackToMatch, /bar/)',
@@ -573,7 +557,6 @@ const TO_UBO_ROWS: ConversionRow[] = [
     },
     // xhr variant also remaps.
     {
-        // eslint-disable-next-line max-len
         actual: "example.com#%#//scriptlet('json-prune-xhr-response', 'a', 'b', '/foo')",
         expected: [
             'example.com##+js(json-prune-xhr-response, a, b, propsToMatch, /foo)',
@@ -612,7 +595,6 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
         error: 'Scriptlet "trusted-replace-argument" is not supported in uBlock Origin.',
     },
     {
-        // eslint-disable-next-line max-len
         actual: String.raw`example.org#%#//scriptlet('trusted-replace-node-text', 'div', 'some', 'text', 'other text')`,
         error: 'Scriptlet "trusted-replace-node-text" is not supported in uBlock Origin.',
     },
@@ -648,7 +630,6 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
     },
     // non-valid domain syntax
     {
-        // eslint-disable-next-line max-len
         actual: "[$domain=example.com| |example.org]#%#//scriptlet('set-constant', 'form')",
         error: 'Empty value specified in the list',
         errorClass: AdblockSyntaxError,
@@ -667,23 +648,24 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
 ];
 
 describe('ScriptletRuleConverter', () => {
-    describe('through RuleConverter', () => {
-        test.each(TO_ADG_ROWS)("convertToAdg should convert '$actual' to '$expected'", (row) => {
+    describe('convertToAdg', () => {
+        test.each(TO_ADG_ROWS)("should convert '$actual' to '$expected'", (row) => {
             expect(row).toBeConvertedProperly(RuleConverter, 'convertToAdg');
         });
+    });
 
-        test.each(TO_UBO_ROWS)("convertToUbo should convert '$actual' to '$expected'", (row) => {
+    describe('convertToUbo', () => {
+        test.each(TO_UBO_ROWS)("should convert '$actual' to '$expected'", (row) => {
             expect(row).toBeConvertedProperly(RuleConverter, 'convertToUbo');
         });
 
-        test.each(TO_UBO_ERRORS)("convertToUbo should throw '$error' on '$actual'", (row) => {
+        test.each(TO_UBO_ERRORS)("should throw '$error' on '$actual'", (row) => {
             expectConversionError(row, RuleConverter.convertToUbo);
         });
     });
 
     test('warns when unknown extra args are dropped', () => {
         const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        // eslint-disable-next-line max-len
         const actual = 'example.com##+js(json-prune-fetch-response, a, b, propsToMatch, /foo, unknownKey, /baz)';
 
         RuleConverter.convertToAdg(parser.parse(actual));
