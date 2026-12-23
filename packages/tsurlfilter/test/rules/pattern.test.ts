@@ -205,6 +205,22 @@ describe('Pattern Tests', () => {
         )).toBeFalsy();
     });
 
+    it('matches a bracketed IPv6 host pattern without a port', () => {
+        const loopback = new Pattern('||[::1]^');
+
+        expect(loopback.matchPattern(
+            new Request('http://[::1]:8080/a', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        const unspecified = new Pattern('||[::]^');
+
+        expect(unspecified.matchPattern(
+            new Request('http://[::]:8000/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+    });
+
     it('does not match non hostname cases', () => {
         const pattern = new Pattern('||*/te/^');
 

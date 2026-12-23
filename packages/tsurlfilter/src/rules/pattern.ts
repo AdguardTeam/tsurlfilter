@@ -8,6 +8,19 @@ import { SimpleRegex } from './simple-regex';
 const PLAIN_HOSTNAME_REGEXP = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/i;
 
 /**
+ * Removes the brackets of a bracketed IPv6 literal.
+ *
+ * @param hostname Hostname possibly written as a bracketed IPv6 literal.
+ *
+ * @returns Hostname without the surrounding brackets.
+ */
+const stripHostBrackets = (hostname: string): string => (
+    hostname.startsWith('[') && hostname.endsWith(']')
+        ? hostname.slice(1, -1)
+        : hostname
+);
+
+/**
  * Rule pattern class.
  *
  * This class parses rule pattern text to simple fields.
@@ -97,11 +110,12 @@ export class Pattern {
             // If we have a `||example.org^` rule, it's easier to match
             // against the request's hostname only without matching
             // a regular expression.
-            return request.hostname === this.hostname
+            const hostname = stripHostBrackets(request.hostname);
+            return hostname === this.hostname
                 || (// First light check without new string memory allocation
-                    request.hostname.endsWith(this.hostname)
+                    hostname.endsWith(this.hostname)
                     // Strict check
-                    && request.hostname.endsWith(`.${this.hostname}`));
+                    && hostname.endsWith(`.${this.hostname}`));
         }
 
         // If the regular expression is invalid, just return false right away.
@@ -205,8 +219,10 @@ export class Pattern {
                 return;
             }
             if (SimpleRegex.isPlainHost(hostname)) {
-                // DNS names are case-insensitive, so normalize the hostname before matching.
-                this.hostname = hostname;
+                // DNS names are case-insensitive, so normalize the hostname
+                // before matching. A bracketed IPv6 literal loses its brackets
+                // to match the hostname parsed from the request URL.
+                this.hostname = stripHostBrackets(hostname);
                 return;
             }
         }
