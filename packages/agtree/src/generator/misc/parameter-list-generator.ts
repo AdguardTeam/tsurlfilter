@@ -1,5 +1,6 @@
 import type { ParameterList } from '../../nodes';
 import { COMMA, EMPTY, SPACE } from '../../utils/constants';
+import { QuoteType, QuoteUtils } from '../../utils/quotes';
 import { BaseGenerator } from '../base-generator';
 
 import { ParameterGenerator } from './parameter-generator';
@@ -14,10 +15,17 @@ export class ParameterListGenerator extends BaseGenerator {
      * @param params Parameter list AST.
      * @param separator Separator character (default: comma).
      * @param allowSpace Allow space between parameters (default: true).
+     * @param escapeSeparator Escape the separators inside unquoted parameters
+     * (default: false). Needed where the parser removes these escapes.
      *
      * @returns String representation of the parameter list.
      */
-    public static generate(params: ParameterList, separator = COMMA, allowSpace = true): string {
+    public static generate(
+        params: ParameterList,
+        separator = COMMA,
+        allowSpace = true,
+        escapeSeparator = false,
+    ): string {
         const collection: string[] = [];
 
         let i = 0;
@@ -26,7 +34,13 @@ export class ParameterListGenerator extends BaseGenerator {
             if (param === null) {
                 collection.push(EMPTY);
             } else {
-                collection.push(ParameterGenerator.generate(param));
+                const text = ParameterGenerator.generate(param);
+
+                collection.push(
+                    escapeSeparator && param.quoteType === QuoteType.None
+                        ? QuoteUtils.escapeUnescapedOccurrences(text, separator)
+                        : text,
+                );
             }
         }
 

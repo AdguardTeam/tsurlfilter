@@ -78,11 +78,6 @@ const AGENT_VERSION_LIKE_PATTERN = /\b\d+\.\d+(\.\d+)?\b/;
 const AGENT_TOKEN_SEPARATOR_PATTERN = /[ \t]+/;
 
 /**
- * Complete Adblock Plus agent name followed by a version separator.
- */
-const ADBLOCK_PLUS_HEADER_PATTERN = /^Adblock Plus[ \t]/;
-
-/**
  * Parser for adblock agent comment rules (`[Agent1; Agent2]`).
  */
 export class AgentCommentParser implements StructuralParser {
@@ -166,6 +161,16 @@ export class AgentCommentParser implements StructuralParser {
                 );
             }
 
+            // An agent has at most one version, e.g. not `Adblock Plus 1.0 2.0`
+            const versionCount = ctx.source.slice(agentStart, agentEnd)
+                .split(AGENT_TOKEN_SEPARATOR_PATTERN)
+                .filter((word) => AGENT_VERSION_LIKE_PATTERN.test(word))
+                .length;
+
+            if (versionCount > 1) {
+                throw new AdblockSyntaxError('Duplicated versions are not allowed', ruleStart, ruleEnd);
+            }
+
             const base = dataOffset + CM_AGENT_RECORDS_OFFSET + count * AGENT_RECORD_STRIDE;
 
             data[base + AGENT_FIELD_START] = agentStart;
@@ -181,25 +186,6 @@ export class AgentCommentParser implements StructuralParser {
         // A list without any agent, e.g. `[]` or `[ ]`.
         if (count === 0) {
             throw new AdblockSyntaxError('Empty agent list', ruleStart, ruleEnd);
-        }
-
-        // `[Adblock Plus <version> <version>]` is a filter-list header with two
-        // versions: 4.x rejects it, while v5 kept only the last version and
-        // silently dropped the first one (F-028).
-        if (count === 1) {
-            const agent = ctx.source.slice(
-                data[dataOffset + CM_AGENT_RECORDS_OFFSET + AGENT_FIELD_START],
-                data[dataOffset + CM_AGENT_RECORDS_OFFSET + AGENT_FIELD_END],
-            );
-            if (ADBLOCK_PLUS_HEADER_PATTERN.test(agent)) {
-                const versionCount = agent.split(AGENT_TOKEN_SEPARATOR_PATTERN)
-                    .filter((token) => AGENT_VERSION_LIKE_PATTERN.test(token))
-                    .length;
-
-                if (versionCount > 1) {
-                    throw new AdblockSyntaxError('Duplicated versions are not allowed', ruleStart, ruleEnd);
-                }
-            }
         }
 
         data[dataOffset + CM_KIND] = CommentKind.Agent;

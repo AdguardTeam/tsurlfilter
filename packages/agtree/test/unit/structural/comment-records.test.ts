@@ -65,9 +65,9 @@ describe('comment records', () => {
 
     it.each([
         ['!+NOT_OPTIMIZED', [[2, 15, -1, -1]]],
-        ['!+ HINT_NAME1()', [[3, 13, 13, 15]]],
-        ['!+ HINT_NAME1() HINT_NAME2()', [[3, 13, 13, 15], [16, 26, 26, 28]]],
-        ['!+ HINT_NAME1(param0, param1) HINT_NAME2(param0)', [[3, 13, 13, 29], [30, 40, 40, 48]]],
+        ['!+ HINT_NAMEA()', [[3, 13, 13, 15]]],
+        ['!+ HINT_NAMEA() HINT_NAMEB()', [[3, 13, 13, 15], [16, 26, 26, 28]]],
+        ['!+ HINT_NAMEA(param0, param1) HINT_NAMEB(param0)', [[3, 13, 13, 29], [30, 40, 40, 48]]],
     ])('stores the name and parameter offsets of %s', (source, hints) => {
         const { data } = parse(source);
 
@@ -109,7 +109,7 @@ describe('comment records', () => {
     });
 
     it('fits a full hint list into the advertised minimum buffer', () => {
-        const source = `!+ ${Array.from({ length: 240 }, (_, index) => `H${index}`).join(' ')}`;
+        const source = `!+ ${Array.from({ length: 240 }, () => 'NOT_OPTIMIZED').join(' ')}`;
 
         expect(HintCommentParser.count(parse(source, CommentParser.MIN_DATA_SLOTS).data)).toBe(240);
     });

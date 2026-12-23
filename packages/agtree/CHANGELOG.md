@@ -232,6 +232,13 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A single rule that contains a line feed or a carriage return is an
   `AdblockSyntaxError`. Parse text with several lines with
   `FilterListPipeline`.
+- Only `!#if`, `!#else`, `!#endif`, `!#include` and `!#safari_cb_affinity` are
+  preprocessor directives. Any other `!#…` line, e.g. `!#------` or
+  `!# if (adguard)`, is a `CommentRule`.
+- An empty hint comment, a hint name with other characters than uppercase
+  letters and `_`, and text after the parameters of a hint or of
+  `!#safari_cb_affinity` are syntax errors.
+- An agent with two versions, e.g. `[AdGuard 1.0 2.0]`, is a syntax error.
 - White space around a rule never changes how the rule is parsed. This includes
   a trailing `\r`, a byte order mark and a no-break space. The generated rule
   has no such padding.
@@ -251,7 +258,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `FilterListPipeline`, or the deprecated `RuleParser` compatibility shim.
 - **BREAKING:** AGLint configuration comments, e.g. `! aglint-disable`, are no
   longer parsed into `ConfigCommentRule`. They are plain `CommentRule` nodes
-  that keep the original text.
+  that keep the original text. `ConfigCommentRule`, `ConfigCommentGenerator`,
+  `cloneConfigCommentRule` and `AGLINT_COMMAND_PREFIX` are removed.
 - **BREAKING:** the legacy `converter`, `generator`, `nodes` and `ast-utils`
   implementations are replaced by the pipeline stack.
 - **BREAKING:** the `platform-helpers` utilities, replaced by `Platform`
@@ -260,6 +268,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- `! Diff-Path:`, `! Diff-Expires:` and `! Redirect:` are parsed as
+  `MetadataCommentRule`.
+- `!+ PLATFORM()` and escaped commas in the parameters of a hint, e.g.
+  `!+ PLATFORM(a\,b)`, are generated without changes.
+- The range of a syntax error never ends after the end of the rule.
 - `:matches-path()` after a uBlock Origin scriptlet, e.g.
   `##+js(aopr, a):matches-path(/page)`, is a modifier of the rule and not a part
   of the last argument. Another modifier after it is an `AdblockSyntaxError`.

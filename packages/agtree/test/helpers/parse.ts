@@ -904,6 +904,25 @@ export function parseParameterComponent(
 }
 
 /**
+ * Returns the rule that {@link parseScriptletComponent} parses. The ranges of
+ * its errors and nodes refer to this text.
+ *
+ * @param input Scriptlet body text.
+ * @param dialect Scriptlet dialect.
+ *
+ * @returns Rule text.
+ */
+export function scriptletComponentSource(input: string, dialect: ParameterComponentDialect): string {
+    let separator = '##';
+    if (dialect === ParameterComponentDialect.Adg) {
+        separator = '#%#';
+    } else if (dialect === ParameterComponentDialect.Abp) {
+        separator = '#$#';
+    }
+    return `example.com${separator}${input}`;
+}
+
+/**
  * Parses a complete scriptlet-call body through its dialect rule parser.
  *
  * @param input Scriptlet body text.
@@ -917,13 +936,7 @@ export function parseScriptletComponent(
     dialect: ParameterComponentDialect,
     locations = false,
 ): ScriptletInjectionRuleBody {
-    let separator = '##';
-    if (dialect === ParameterComponentDialect.Adg) {
-        separator = '#%#';
-    } else if (dialect === ParameterComponentDialect.Abp) {
-        separator = '#$#';
-    }
-    const rule = parseAst(`example.com${separator}${input}`, { locations });
+    const rule = parseAst(scriptletComponentSource(input, dialect), { locations });
     if (rule.type !== CosmeticRuleType.ScriptletInjectionRule) {
         throw new Error('Scriptlet component parser selected another rule family');
     }

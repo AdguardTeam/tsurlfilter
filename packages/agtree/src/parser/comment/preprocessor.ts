@@ -18,6 +18,7 @@
  */
 
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
+import { CHAR_OPEN_PAREN, CHAR_SPACE, CHAR_TAB } from '../../tokenizer/char-codes';
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
 import {
@@ -27,12 +28,7 @@ import {
     tokenStart,
 } from '../context';
 import { LogicalExpressionParser } from '../misc/logical-expression';
-import {
-    ParameterListParser,
-    PL_COUNT,
-    PL_LIST_END,
-    PL_LIST_START,
-} from '../misc/parameter-list';
+import { ParameterListParser } from '../misc/parameter-list';
 import type { StructuralParser } from '../types';
 
 import { CM_KIND, CommentKind } from './types';
@@ -73,13 +69,47 @@ const INCLUDE_DIRECTIVE = 'include';
 const SAFARI_CB_AFFINITY_DIRECTIVE = 'safari_cb_affinity';
 
 /**
+ * Matches the name of a known directive. A `!#…` line with any other name is a
+ * plain comment.
+ */
+const DIRECTIVE_NAME_PATTERN = new RegExp(
+    `(?:${IF_DIRECTIVE}|else|endif|${INCLUDE_DIRECTIVE}|${SAFARI_CB_AFFINITY_DIRECTIVE})`,
+    'y',
+);
+
+/**
+ * Finds the end of a known directive name. The name must be followed by the
+ * end of the line, white space or `(`.
+ *
+ * @param source Source string.
+ * @param start Offset right after `!#`.
+ * @param end Exclusive end offset of the rule.
+ *
+ * @returns End offset of the name, or `-1` if the line is not a directive.
+ */
+export function matchDirectiveEnd(source: string, start: number, end: number): number {
+    DIRECTIVE_NAME_PATTERN.lastIndex = start;
+    if (!DIRECTIVE_NAME_PATTERN.test(source)) {
+        return -1;
+    }
+
+    const nameEnd = DIRECTIVE_NAME_PATTERN.lastIndex;
+    if (nameEnd === end) {
+        return nameEnd;
+    }
+
+    const next = nameEnd < end ? source.charCodeAt(nameEnd) : -1;
+    return next === CHAR_SPACE || next === CHAR_TAB || next === CHAR_OPEN_PAREN ? nameEnd : -1;
+}
+
+/**
  * Parser for preprocessor comment rules (`!#directive[ params]`).
  */
 export class PreprocessorCommentParser implements StructuralParser {
     /**
      * Fills `ctx.data` with preprocessor structural indices.
      *
-     * Assumes the caller has verified the rule starts with `!#`.
+     * Assumes the caller has verified the rule with {@link matchDirectiveEnd}.
      *
      * When the directive is `if`, also writes the flat logical-expression node
      * tree into `ctx.data` starting at {@link CM_PREP_LE_DATA_OFFSET} via
@@ -98,9 +128,6 @@ export class PreprocessorCommentParser implements StructuralParser {
 
         // skip ! and #
         ti += 2;
-
-        // Skip optional whitespace after `!#` (tolerant parsing)
-        ti = skipWs(ctx, ti, endTi);
 
         // Directive name starts here
         const nameStart = tokenStart(ctx, ti);
@@ -148,29 +175,36 @@ export class PreprocessorCommentParser implements StructuralParser {
             } else if (regionEquals(ctx.source, nameStart, nameEnd, SAFARI_CB_AFFINITY_DIRECTIVE)) {
                 const plBuf = ctx.data.subarray(dataOffset + CM_PREP_PL_DATA_OFFSET);
 
-                // An unparenthesized parameter has no list records. Clear the
-                // header so the AST builder cannot observe the previous rule's
-                // parameters from this reusable buffer.
-                plBuf[PL_COUNT] = 0;
-                plBuf[PL_LIST_START] = 0;
-                plBuf[PL_LIST_END] = 0;
-
-                if (ctx.types[ti] === TokenType.OpenParen) {
-                    const listStart = ctx.ends[ti]; // source position right after `(`
-                    let closeTi = ti + 1;
-                    while (closeTi < paramEndTi && ctx.types[closeTi] !== TokenType.CloseParen) {
-                        closeTi += 1;
-                    }
-                    const listEnd = closeTi < paramEndTi ? tokenStart(ctx, closeTi) : listStart;
-                    ParameterListParser.parse(
-                        ctx,
-                        ti + 1,
-                        closeTi,
-                        listStart,
-                        listEnd,
-                        plBuf,
+                if (ctx.types[ti] !== TokenType.OpenParen) {
+                    throw new AdblockSyntaxError(
+                        `Parameters of the "${SAFARI_CB_AFFINITY_DIRECTIVE}" directive must be in parentheses`,
+                        paramsStart,
+                        paramsEnd,
                     );
                 }
+
+                let closeTi = ti + 1;
+                while (closeTi < paramEndTi && ctx.types[closeTi] !== TokenType.CloseParen) {
+                    closeTi += 1;
+                }
+
+                if (closeTi >= paramEndTi) {
+                    throw new AdblockSyntaxError(
+                        `Missing closing parenthesis for the "${SAFARI_CB_AFFINITY_DIRECTIVE}" directive`,
+                        paramsStart,
+                        paramsEnd,
+                    );
+                }
+
+                if (closeTi + 1 < paramEndTi) {
+                    throw new AdblockSyntaxError(
+                        `Unexpected text after the parameters of the "${SAFARI_CB_AFFINITY_DIRECTIVE}" directive`,
+                        tokenStart(ctx, skipWs(ctx, closeTi + 1, paramEndTi)),
+                        paramsEnd,
+                    );
+                }
+
+                ParameterListParser.parse(ctx, ti + 1, closeTi, ctx.ends[ti], tokenStart(ctx, closeTi), plBuf);
             }
         }
 

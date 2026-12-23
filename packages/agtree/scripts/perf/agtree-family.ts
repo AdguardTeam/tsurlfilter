@@ -115,7 +115,6 @@ export class AgTreeFamilyClassifier {
             const families: Partial<Record<CommentRuleType, BenchmarkFamily>> = {
                 [CommentRuleType.CommentRule]: BenchmarkFamily.Comment,
                 [CommentRuleType.MetadataCommentRule]: BenchmarkFamily.Metadata,
-                [CommentRuleType.ConfigCommentRule]: BenchmarkFamily.ConfigComment,
                 [CommentRuleType.HintCommentRule]: BenchmarkFamily.Hint,
                 [CommentRuleType.PreProcessorCommentRule]: BenchmarkFamily.Preprocessor,
                 [CommentRuleType.AgentCommentRule]: BenchmarkFamily.Agent,

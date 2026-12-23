@@ -5,7 +5,7 @@
  * which fills `ctx.data` with structural indices.
  *
  * Classification order (first match wins):
- *   1. `!#directive`     → Preprocessor
+ *   1. `!#directive`     → Preprocessor (only the known directives)
  *   2. `!+`              → Hint
  *   3. `[…]` or `[$…`    → Agent
  *   4. `! Header: value` → Metadata
@@ -21,7 +21,7 @@ import type { StructuralParser } from '../types';
 import { AgentCommentParser } from './agent';
 import { HintCommentParser } from './hint';
 import { isMetadataComment, MetadataCommentParser } from './metadata';
-import { PreprocessorCommentParser } from './preprocessor';
+import { matchDirectiveEnd, PreprocessorCommentParser } from './preprocessor';
 import { SimpleCommentParser } from './simple';
 import { CM_COMMENT_MIN_DATA_SLOTS, type CommentKind } from './types';
 
@@ -76,16 +76,8 @@ export class CommentParser implements StructuralParser {
 
                 // Preprocessor: `!#`
                 if (t1 === TokenType.HashMark) {
-                    // Comments starting with `!##` (e.g. `!###...` decorative
-                    // separators or `!##div[data-google-av-itpl]`) must stay
-                    // plain comments instead of preprocessor directives with
-                    // unknown names (matches AGTree v4 behavior). The second
-                    // `#` is its own HashMark token, so the check stays
-                    // token-based like the rest of the classifier.
-                    const isDoubleHashComment = ti2 + 1 < endTi
-                        && types[ti2 + 1] === TokenType.HashMark;
-
-                    if (!isDoubleHashComment) {
+                    // Any other `!#…` line is a plain comment, e.g. `!#------`.
+                    if (matchDirectiveEnd(ctx.source, ctx.ends[ti2], ctx.ends[endTi - 1]) !== -1) {
                         PreprocessorCommentParser.parse(ctx, startTi, endTi, dataOffset);
                         return;
                     }
@@ -98,7 +90,7 @@ export class CommentParser implements StructuralParser {
                 }
             }
 
-            // Determine whether it is Config, Metadata, or Simple by inspecting
+            // Determine whether it is Metadata or Simple by inspecting
             // the text that follows `!` (after optional whitespace).
             const textTi = skipWs(ctx, ti + 1, endTi);
 

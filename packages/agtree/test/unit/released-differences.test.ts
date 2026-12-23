@@ -36,12 +36,6 @@ describe('parsing differences from released versions', () => {
         expect(rule.modifiers?.children).toHaveLength(1);
     });
 
-    test('a uBlock Origin :matches-path() before the selector is a modifier', () => {
-        const rule = parser.parse('example.com##:matches-path(/page) .ad') as ElementHidingRule;
-
-        expect(rule.modifiers?.children.map((modifier) => modifier.name.value)).toEqual(['matches-path']);
-    });
-
     test.each([
         ['example.com#$#log a', false],
         ['example.com#$#log a;', true],
@@ -51,10 +45,20 @@ describe('parsing differences from released versions', () => {
         expect(rule.body.trailingSemicolon).toBe(expected);
     });
 
+    test('text directly after a directive name makes a comment', () => {
+        expect(parser.parse('!#endif$third-party').type).toBe('CommentRule');
+    });
+
     test('text after a media query block is an error', () => {
         expect(() => parser.parse('#$#@media (min-width: 1px) { .ad { color: red; } }$important')).toThrow(
             'Unexpected content after the declaration block',
         );
+    });
+
+    test('a uBlock Origin :matches-path() before the selector is a modifier', () => {
+        const rule = parser.parse('example.com##:matches-path(/page) .ad') as ElementHidingRule;
+
+        expect(rule.modifiers?.children.map((modifier) => modifier.name.value)).toEqual(['matches-path']);
     });
 
     test('a pattern without a closing slash has kind Pattern', () => {

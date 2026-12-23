@@ -151,7 +151,7 @@ export class SelectorListParser implements StructuralParser {
             throw new AdblockSyntaxError(
                 'Empty selector',
                 sourceStart,
-                sourceStart + 1,
+                endTi > startTi ? ends[endTi - 1] : sourceStart,
             );
         }
 
@@ -281,7 +281,7 @@ export class SelectorListParser implements StructuralParser {
                     throw new AdblockSyntaxError(
                         'Empty selector after comma in selector list',
                         ends[ti - 1],
-                        ends[ti - 1] + 1,
+                        ends[ti - 1],
                     );
                 }
 
@@ -454,15 +454,15 @@ export class SelectorListParser implements StructuralParser {
             throw new AdblockSyntaxError(
                 'Empty selector',
                 sourceStart,
-                sourceStart + 1,
+                endTi > startTi ? ends[endTi - 1] : sourceStart,
             );
         }
 
         if (lastChildKind === ChildKind.SelectorCombinator) {
             throw new AdblockSyntaxError(
                 'Trailing combinator at the end of selector',
+                complexSourceEnd - 1,
                 complexSourceEnd,
-                complexSourceEnd + 1,
             );
         }
 

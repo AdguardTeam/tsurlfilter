@@ -19,13 +19,24 @@ import type { HintCommentRule } from '../../src/nodes';
 import { NodeType } from '../../src/nodes';
 
 /**
+ * Returns a unique hint name.
+ *
+ * @param index Index of the hint.
+ *
+ * @returns Name without digits, which are not allowed.
+ */
+const hintName = (index: number): string => (
+    `H_${String(index).replace(/\d/g, (digit) => String.fromCharCode(65 + Number(digit)))}`
+);
+
+/**
  * Builds a hint comment with `count` hints.
  *
  * @param count Number of hints.
  *
  * @returns Hint comment source.
  */
-const buildHints = (count: number): string => `!+ ${Array.from({ length: count }, (_, i) => `H${i}`).join(' ')}`;
+const buildHints = (count: number): string => `!+ ${Array.from({ length: count }, (_, i) => hintName(i)).join(' ')}`;
 
 /**
  * A rule that grows the parser context well beyond the default buffer: 600
@@ -51,7 +62,7 @@ describe('hint capacity (F-006)', () => {
     test('three hints are returned in order', () => {
         const ast = new RuleParserPipeline().parse(buildHints(3)) as HintCommentRule;
 
-        expect(ast.children.map((hint) => hint.name.value)).toEqual(['H0', 'H1', 'H2']);
+        expect(ast.children.map((hint) => hint.name.value)).toEqual(['H_A', 'H_B', 'H_C']);
     });
 
     test.each([3, 240, 241, 300, 3_000])('n = %i: all hints or a capacity error, never a corrupted name', (count) => {
@@ -78,7 +89,7 @@ describe('hint capacity (F-006)', () => {
 
             expect(ast.children).toHaveLength(count);
             for (const [i, hint] of ast.children.entries()) {
-                expect(hint.name.value).toBe(`H${i}`);
+                expect(hint.name.value).toBe(hintName(i));
                 expect(hint.name.value.length).toBeLessThanOrEqual(source.length);
             }
 
@@ -127,7 +138,7 @@ describe('hint capacity (F-006)', () => {
 
         expect(ast.children).toHaveLength(240);
         for (const [i, { name }] of ast.children.entries()) {
-            expect(name.value).toBe(`H${i}`);
+            expect(name.value).toBe(hintName(i));
             expect(source.slice(name.start, name.end)).toBe(name.value);
         }
     });

@@ -878,7 +878,7 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         id: 'doc-comment-015',
         input: '!#safari_cb_affinity general',
         spec: ['PRE-06'],
-        error: { code: 'AdblockSyntaxError', at: ' ' },
+        error: { code: 'AdblockSyntaxError', at: 'general' },
     },
     {
         id: 'doc-comment-017',

@@ -58,7 +58,7 @@ export type {
 } from './filter-list';
 // Re-export the intended AST node vocabulary from `./nodes` as an explicit
 // allow-list. Internal helpers (`AnyNode`, `NetworkRuleBase`, `ListItem`,
-// `InvalidRuleError`, `ConfigNode`, `UboSelector`, `PipeSeparator`,
+// `InvalidRuleError`, `UboSelector`, `PipeSeparator`,
 // `CommaSeparator`, and the `Css*ParseOptions` option types) are intentionally
 // kept out of the public surface. Named re-exports (instead of `export *`) keep
 // the surface intentional and surface any future name clash at compile time.
@@ -105,7 +105,6 @@ export type {
     CommentBase,
     CommentRule,
     MetadataCommentRule,
-    ConfigCommentRule,
     PreProcessorCommentRule,
     Agent,
     AgentCommentRule,
@@ -183,7 +182,6 @@ export * from './converter';
 // Utils
 export {
     ADG_SCRIPTLET_MASK,
-    AGLINT_COMMAND_PREFIX,
     COMMA_DOMAIN_LIST_SEPARATOR,
     NEGATION_MARKER,
     HINT_MARKER,

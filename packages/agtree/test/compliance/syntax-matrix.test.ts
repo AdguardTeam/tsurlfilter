@@ -126,6 +126,8 @@ const EXPECTED_GENERATED_ROWS = [
 const ROWS_WITHOUT_SEMANTIC_CHECK = new Set([
     // The parser rejects the pseudo-element, and a linked case checks that.
     'HTML-04',
+    // The parser accepts any platform name, and the linked cases check that.
+    'HINT-02',
     // The parser accepts any condition name, and the linked cases check that.
     'PRE-05',
 ]);

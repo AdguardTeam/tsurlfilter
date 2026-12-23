@@ -104,7 +104,6 @@ export type AnyRule =
 export type AnyCommentRule =
     | AgentCommentRule
     | CommentRule
-    | ConfigCommentRule
     | HintCommentRule
     | MetadataCommentRule
     | PreProcessorCommentRule;
@@ -227,7 +226,6 @@ export type ListItemNodeType = typeof ListItemNodeType[keyof typeof ListItemNode
 export const CommentRuleType = {
     AgentCommentRule: 'AgentCommentRule',
     CommentRule: 'CommentRule',
-    ConfigCommentRule: 'ConfigCommentRule',
     HintCommentRule: 'HintCommentRule',
     MetadataCommentRule: 'MetadataCommentRule',
     PreProcessorCommentRule: 'PreProcessorCommentRule',
@@ -356,7 +354,6 @@ export const NodeType = {
     InvalidRule: 'InvalidRule',
     RawRule: 'RawRule',
     EmptyRule: 'EmptyRule',
-    ConfigNode: 'ConfigNode',
     Agent: 'Agent',
     Hint: 'Hint',
     Modifier: 'Modifier',
@@ -808,85 +805,6 @@ export interface MetadataCommentRule extends CommentBase {
      * Metadata header value (always should present).
      */
     value: Value;
-}
-
-/**
- * Represents an AGLint configuration node.
- *
- * Used within config comments.
- *
- * @example
- * ```adblock
- * ! aglint "rule-1": ["warn", { "option1": "value1" }], "rule-2": "off"
- * !        ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑
- * ```
- */
-interface ConfigNode extends Node {
-    /**
-     * Type discriminator.
-     */
-    type: typeof NodeType.ConfigNode;
-    /**
-     * Parsed linter configuration payload, e.g. the parsed config object of `#aglint-disable`.
-     */
-    value: object;
-}
-
-/**
- * Represents an inline linter configuration comment.
- *
- * @example
- * For example, if the comment is
- * ```adblock
- * ! aglint-disable some-rule another-rule
- * ```
- * then the command is `aglint-disable` and its params is `["some-rule", "another-rule"]`.
- */
-export interface ConfigCommentRule extends CommentBase {
-    /**
-     * Rule category, always `Comment` for comment rules.
-     */
-    category: typeof RuleCategory.Comment;
-    /**
-     * Type discriminator.
-     */
-    type: typeof CommentRuleType.ConfigCommentRule;
-
-    /**
-     * The marker for the comment. It can be `!` or `#`. It is always the first non-whitespace character in the comment.
-     */
-    marker: Value;
-
-    /**
-     * The command for the comment. It is always begins with the `aglint` prefix.
-     *
-     * @example
-     * ```adblock
-     * ! aglint-disable-next-line
-     * ```
-     */
-    command: Value;
-
-    /**
-     * Params for the command. Can be a rule configuration object or a list of rule names.
-     *
-     * @example
-     * For the following comment:
-     * ```adblock
-     * ! aglint-disable some-rule another-rule
-     * ```
-     * the params would be `["some-rule", "another-rule"]`.
-     */
-    params?: ConfigNode | ParameterList;
-
-    /**
-     * Config comment text. The idea is generally the same as in ESLint.
-     *
-     * @example
-     * You can use the following syntax to specify a comment for a config comment:
-     * `! aglint-enable -- this is the comment`
-     */
-    comment?: Value;
 }
 
 /**
@@ -2228,7 +2146,6 @@ export type AnyNode =
     | ExpressionParenthesisNode
     | FilterList
     | InvalidRuleError
-    | ConfigNode
     | Agent
     | Hint
     | ModifierList

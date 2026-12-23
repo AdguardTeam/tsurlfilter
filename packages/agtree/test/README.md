@@ -220,8 +220,8 @@ pnpm vitest run test/compliance -t <id>
 `golden/facts.json` stores AST and cursor facts. `golden/ast.test.ts` and
 `golden/facts.test.ts` compare literal values. They do not use snapshots.
 
-Every node type with a producer has golden coverage. `ConfigNode`,
-`ConfigCommentRule`, and `UboSelector` have no producer in this tree. They are
+Every node type with a producer has golden coverage. `CssAtRule`,
+`CssAtRulePrelude`, and `UboSelector` have no producer in this tree. They are
 the only excluded type discriminators. `Unknown` is not a produced node type.
 
 Do not write snapshots outside `golden/`. Do not edit these fixtures to hide a

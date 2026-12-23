@@ -3076,11 +3076,13 @@
       "source": "KB",
       "anchor": "conditions-directive",
       "text": "!# if",
-      "role": "invalid-syntax",
+      "role": "rule",
       "expect": {
-        "parse": "error"
+        "parse": "ok",
+        "type": "CommentRule",
+        "roundTrip": "exact"
       },
-      "reason": "The bare directive has no condition.",
+      "reason": "A line with a space after the marker is a plain comment.",
       "review": "reviewed"
     },
     {
@@ -6921,13 +6923,12 @@
       "source": "KB",
       "anchor": "hints",
       "text": "!+ HINT_NAME1(PARAMS) HINT_NAME2(PARAMS)",
-      "role": "rule",
+      "role": "template",
       "expect": {
         "parse": "ok",
-        "type": "HintCommentRule",
-        "roundTrip": "exact"
+        "type": "HintCommentRule"
       },
-      "reason": "Concrete Hints example.",
+      "reason": "The hint names are placeholders.",
       "review": "reviewed"
     },
     {

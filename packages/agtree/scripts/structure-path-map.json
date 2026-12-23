@@ -788,12 +788,6 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/generator/comment/config-comment-generator.ts",
-            "target": "src/generator/comment.ts",
-            "action": "merge",
-            "issue": "v6-architecture"
-        },
-        {
             "current": "src/generator/comment/hint-comment-generator.ts",
             "target": "src/generator/comment.ts",
             "action": "merge",

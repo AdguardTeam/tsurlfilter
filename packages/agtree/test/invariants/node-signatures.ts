@@ -26,13 +26,6 @@ export const NODE_SIGNATURES: Readonly<Record<string, readonly (readonly string[
         ['type', 'category', 'syntax', 'marker', 'text', 'markerSpacing'],
     ],
     ComplexSelector: [['type', 'children']],
-    ConfigCommentRule: [
-        ['type', 'category', 'syntax', 'marker', 'command'],
-        ['type', 'category', 'syntax', 'marker', 'command', 'params'],
-        ['type', 'category', 'syntax', 'marker', 'command', 'params', 'comment'],
-        ['type', 'category', 'syntax', 'marker', 'command', 'comment'],
-    ],
-    ConfigNode: [['type', 'value']],
     CssAtRule: [['type', 'name', 'prelude', 'block']],
     CssAtRulePrelude: [['type', 'value']],
     CssBlock: [['type', 'declarationList']],

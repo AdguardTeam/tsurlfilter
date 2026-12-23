@@ -8,7 +8,6 @@ import {
     type AnyRule,
     type AppList,
     type CommentRule,
-    type ConfigCommentRule,
     type CssAtRule,
     type CssAtRulePrelude,
     type CssBlock,
@@ -353,21 +352,6 @@ export function cloneCommentRule(node: CommentRule): CommentRule {
  * @returns Cloned MetadataCommentRule.
  */
 export function cloneMetadataCommentRule(node: MetadataCommentRule): MetadataCommentRule {
-    return cloneStructure(node);
-}
-
-/**
- * Clones a `ConfigCommentRule` node.
- *
- * The `params.value` of a `ConfigNode` is a plain JSON-compatible object;
- * it is deep-cloned via {@link clonePlainObject}, which explicitly handles
- * JSON primitives, arrays, and plain objects without serialisation overhead.
- *
- * @param node ConfigCommentRule to clone.
- *
- * @returns Cloned ConfigCommentRule.
- */
-export function cloneConfigCommentRule(node: ConfigCommentRule): ConfigCommentRule {
     return cloneStructure(node);
 }
 

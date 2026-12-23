@@ -171,6 +171,36 @@ const cases = [{
     loc: {
         marker: ['!', 1],
     },
+}, {
+    id: 'cmt-header-diff-001',
+    input: '! Diff-Path: ../patches/1.patch',
+    spec: ['CMT-03'],
+    facts: {
+        kind: 'Comment',
+        type: 'MetadataCommentRule',
+        syntax: 'Common',
+        marker: '!',
+    },
+}, {
+    id: 'cmt-header-diff-002',
+    input: '! Diff-Expires: 1 hours',
+    spec: ['CMT-03'],
+    facts: {
+        kind: 'Comment',
+        type: 'MetadataCommentRule',
+        syntax: 'Common',
+        marker: '!',
+    },
+}, {
+    id: 'cmt-header-redirect-001',
+    input: '! Redirect: https://example.com/list.txt',
+    spec: ['CMT-03'],
+    facts: {
+        kind: 'Comment',
+        type: 'MetadataCommentRule',
+        syntax: 'Common',
+        marker: '!',
+    },
 }] satisfies Case[];
 
 export default defineCases('comment/metadata', cases);

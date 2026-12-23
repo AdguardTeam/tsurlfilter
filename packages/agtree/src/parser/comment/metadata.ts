@@ -55,65 +55,38 @@ export const CM_META_VALUE_END_OFFSET = 5;
 export const CM_META_MARKER_IS_HASH = 6;
 
 /**
- * Known metadata header names (lowercase for comparison).
- *
- * Source: `src/parser/comment/metadata-comment-parser.ts`.
+ * Matches a known metadata header name in any letter case.
  */
-const KNOWN_HEADERS: readonly string[] = [
+const HEADER_PATTERN = new RegExp(`(?:${[
     'checksum',
     'description',
+    'diff-expires',
+    'diff-path',
     'expires',
     'homepage',
     'last modified',
     'lastmodified',
     'licence',
     'license',
+    'redirect',
     'time updated',
     'timeupdated',
-    'version',
     'title',
-];
+    'version',
+].join('|')})`, 'iy');
 
 /**
- * Case-insensitive comparison of `source[start..start+len)` with `target`.
- *
- * @param source Source string.
- * @param start Start offset in source.
- * @param target Target string (lowercase).
- *
- * @returns `true` if the region matches `target` case-insensitively.
- */
-function regionEqualsCI(source: string, start: number, target: string): boolean {
-    if (start + target.length > source.length) {
-        return false;
-    }
-
-    for (let i = 0; i < target.length; i += 1) {
-        if (source[start + i].toLowerCase() !== target[i]) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-/**
- * Tries to match a known metadata header starting at `source[start]`.
- * Returns the matched header string, or `null` if none match.
+ * Finds the end of a known metadata header name.
  *
  * @param source Source string.
  * @param start Offset where the header candidate begins.
  *
- * @returns Matched header string or `null`.
+ * @returns End offset of the header, or `-1` if there is no known header.
  */
-export function matchMetadataHeader(source: string, start: number): string | null {
-    for (const header of KNOWN_HEADERS) {
-        if (regionEqualsCI(source, start, header)) {
-            return header;
-        }
-    }
+export function matchMetadataHeaderEnd(source: string, start: number): number {
+    HEADER_PATTERN.lastIndex = start;
 
-    return null;
+    return HEADER_PATTERN.test(source) ? HEADER_PATTERN.lastIndex : -1;
 }
 
 /**
@@ -132,13 +105,13 @@ export function matchMetadataHeader(source: string, start: number): string | nul
  * @returns `true` if the comment is a metadata comment.
  */
 export function isMetadataComment(source: string, start: number, end = source.length): boolean {
-    const header = matchMetadataHeader(source, start);
+    const headerEnd = matchMetadataHeaderEnd(source, start);
 
-    if (header === null) {
+    if (headerEnd === -1) {
         return false;
     }
 
-    let i = start + header.length;
+    let i = headerEnd;
     while (i < end && (source[i] === ' ' || source[i] === '\t')) {
         i += 1;
     }
@@ -154,7 +127,7 @@ export class MetadataCommentParser implements StructuralParser {
      * Fills `ctx.data` with metadata structural indices.
      *
      * Assumes the caller has already confirmed the rule is a metadata comment
-     * (i.e. `matchMetadataHeader` returned a non-null result).
+     * with {@link isMetadataComment}.
      *
      * @param ctx Parser context (tokenizer output must be loaded).
      * @param startTi Inclusive start token index. Defaults to 0.
@@ -178,52 +151,11 @@ export class MetadataCommentParser implements StructuralParser {
 
         const headerStart = tokenStart(ctx, ti);
 
-        // Advance past header tokens until we hit a Colon or Whitespace
-        while (
-            ti < endTi
-            && ctx.types[ti] !== TokenType.Colon
-            && ctx.types[ti] !== TokenType.Whitespace
-        ) {
+        const headerEnd = matchMetadataHeaderEnd(source, headerStart);
+
+        while (ti < endTi && ctx.ends[ti] <= headerEnd) {
             ti += 1;
         }
-
-        // Account for multi-word headers like "Last Modified"
-        if (ti < endTi && ctx.types[ti] === TokenType.Whitespace) {
-            // Peek ahead: if the combined text so far + space + next word matches a
-            // known header, consume the space and next word too.
-            const spaceIdx = ti;
-            // skip whitespace
-            ti += 1;
-
-            if (ti < endTi && ctx.types[ti] !== TokenType.Colon) {
-                const candidateEnd = ctx.ends[ti]; // end of the next word token
-                const candidateLen = candidateEnd - headerStart;
-                let isMultiWord = false;
-
-                for (const header of KNOWN_HEADERS) {
-                    if (
-                        candidateLen === header.length
-                        && regionEqualsCI(source, headerStart, header)
-                    ) {
-                        isMultiWord = true;
-                        break;
-                    }
-                }
-
-                if (isMultiWord) {
-                    // consume the second word token
-                    ti += 1;
-                } else {
-                    // backtrack: header ends before the space
-                    ti = spaceIdx;
-                }
-            } else {
-                // backtrack
-                ti = spaceIdx;
-            }
-        }
-
-        const headerEnd = ti > 0 ? ctx.ends[ti - 1] : headerStart;
 
         // Expect a Colon separator
         ti = skipWs(ctx, ti, endTi);

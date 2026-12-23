@@ -31,9 +31,8 @@ const SAFARI_CB_AFFINITY_DIRECTIVE = 'safari_cb_affinity';
 /**
  * Explicit compatibility table for preprocessor directives.
  *
- * Maps directive names to their syntax bitflags. Directives not in this table
- * default to `SYNTAX_ADG | SYNTAX_UBO` since the `!#` prefix itself is only
- * recognized by AdGuard and uBlock Origin.
+ * Maps directive names to their syntax bitflags. It has every directive that the
+ * parser recognizes.
  *
  * @see https://adguard.com/kb/general/ad-filtering/create-own-filters/#pre-processor-directives
  * @see https://github.com/nickspaargaren/no-google/wiki/AdGuard-Specific-Syntax#pre-processor-directives
@@ -106,18 +105,11 @@ export class PreprocessorCommentAstBuilder {
                     options.isLocIncluded ?? false,
                 );
             } else if (regionEquals(source, nameStart, nameEnd, SAFARI_CB_AFFINITY_DIRECTIVE)) {
-                const plBuf = data.subarray(dataOffset + CM_PREP_PL_DATA_OFFSET);
-
-                if (plBuf[0] >= 0 || plBuf[1] !== -1) {
-                    result.params = ParameterListAstBuilder.parse(
-                        source,
-                        plBuf,
-                        options.isLocIncluded ?? false,
-                    );
-                } else {
-                    // eslint-disable-next-line max-len
-                    result.params = ValueAstBuilder.parse(source, paramsStart, paramsEnd, options.isLocIncluded ?? false);
-                }
+                result.params = ParameterListAstBuilder.parse(
+                    source,
+                    data.subarray(dataOffset + CM_PREP_PL_DATA_OFFSET),
+                    options.isLocIncluded ?? false,
+                );
             } else {
                 // eslint-disable-next-line max-len
                 result.params = ValueAstBuilder.parse(source, paramsStart, paramsEnd, options.isLocIncluded ?? false);

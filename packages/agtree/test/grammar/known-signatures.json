@@ -28,6 +28,7 @@
   "RT-AST | NetworkRule | $.pattern.value: \"…\" -> \"…\" [trailing-insertion]",
   "RT-AST | NetworkRule | $.pattern.value: \"…\" -> \"…\" [whitespace]",
   "RT-AST | NetworkRule | $.pattern.value: \"…\" -> \"…\" [whole-insertion]",
+  "RT-AST | PreProcessorCommentRule | $: keys type,category,syntax,name -> type,category,syntax,marker,text,markerSpacing",
   "RT-AST | ScriptletInjectionRule | $.body.children: keys N -> ",
   "RT-AST | ScriptletInjectionRule | $.body.children[N].children: keys  -> N",
   "RT-AST | ScriptletInjectionRule | $.body.children[N].children[N].value: \"…\" -> \"…\" [whole-substitution]",

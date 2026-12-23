@@ -117,16 +117,6 @@ const CURATED_UNCODED_ERRORS = new Set([
     'SCRG-10',
     'SCRG-17',
 ]);
-const CURATED_FACT_DEFECTS = new Set([
-    'CMT-03',
-    'PRE-04',
-    'PRE-07',
-    'SCRG-14',
-]);
-const CURATED_ROUNDTRIP_DEFECTS = new Set([
-    'HINT-02',
-    'PRE-04',
-]);
 const SEED_CASES = new Map(
     [commentBasic, cosmeticBasic, modifierErrors, networkBasic, whitespace]
         .flat()
@@ -165,14 +155,8 @@ Case,
     'doc-cosmetic-058': { factsKnown: KnownIssue.V6Architecture },
     'doc-cosmetic-059': { factsKnown: KnownIssue.V6Architecture },
     'doc-cosmetic-060': { factsKnown: KnownIssue.V6Architecture },
-    'doc-comment-002': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-comment-003': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-comment-006': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-comment-009': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-comment-010': { factsKnown: KnownIssue.LibraryDefect },
-    'doc-comment-011': { factsKnown: KnownIssue.LibraryDefect },
     'doc-comment-014': { known: KnownIssue.V6Architecture },
-    'doc-comment-015': { known: KnownIssue.LibraryDefect },
+    'doc-comment-015': { known: KnownIssue.V6Architecture },
 };
 const CURATED_CASE_OVERRIDES: Readonly<Record<string, CuratedCaseOverride>> = {
     'NET-07': { input: 'ads.example.com', type: 'HostRule', options: { hostRules: true } },
@@ -1024,11 +1008,9 @@ function curatedCase(row: Construct): CaseDraft | null {
     if (CURATED_UNCODED_ERRORS.has(row.id)) {
         result.known = KnownIssue.V6Architecture;
     }
-    if (CURATED_FACT_DEFECTS.has(row.id)) {
-        result.factsKnown = KnownIssue.LibraryDefect;
-    }
-    if (CURATED_ROUNDTRIP_DEFECTS.has(row.id)) {
-        result.roundTripKnown = KnownIssue.LibraryDefect;
+    if (row.id === 'SCRG-14') {
+        // The value of an argument with inner quotes keeps the quotes.
+        result.factsKnown = KnownIssue.V6Architecture;
     } else if (row.id === 'UACT-04') {
         // The AST has no field for the position of `:matches-media()`.
         result.roundTripKnown = KnownIssue.V6Architecture;

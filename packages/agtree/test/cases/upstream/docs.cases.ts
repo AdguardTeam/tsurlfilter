@@ -1734,7 +1734,6 @@ const cases: Case[] = [
             type: 'MetadataCommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-comment-003',
@@ -1745,7 +1744,6 @@ const cases: Case[] = [
             type: 'MetadataCommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-comment-005',
@@ -1766,7 +1764,6 @@ const cases: Case[] = [
             type: 'CommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-comment-009',
@@ -1777,7 +1774,6 @@ const cases: Case[] = [
             type: 'CommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-comment-010',
@@ -1788,7 +1784,6 @@ const cases: Case[] = [
             type: 'CommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-comment-011',
@@ -1799,7 +1794,6 @@ const cases: Case[] = [
             type: 'CommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-comment-012',
@@ -1841,9 +1835,9 @@ const cases: Case[] = [
         spec: ['PRE-06'],
         error: {
             code: 'AdblockSyntaxError',
-            at: ' ',
+            at: 'general',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-comment-017',

@@ -52,12 +52,8 @@ const cases = [{
     id: 'cmt-directive-006',
     input: '!#safari_cb_affinity is AdGuard-only',
     spec: ['PRE-06'],
-    facts: {
-        kind: 'Comment',
-        type: 'PreProcessorCommentRule',
-        syntax: 'AdGuard',
-    },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    error: { code: 'UnexpectedText', at: 'is' },
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'cmt-condition-001',
     input: '!#if adguard',

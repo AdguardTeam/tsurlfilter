@@ -140,7 +140,6 @@ export const HINT_MARKER = '!+';
 export const NETWORK_RULE_EXCEPTION_MARKER = '@@';
 export const NETWORK_RULE_SEPARATOR = '$';
 
-export const AGLINT_COMMAND_PREFIX = 'aglint';
 export const PREPROCESSOR_MARKER = '!#';
 
 export const SAFARI_CB_AFFINITY = 'safari_cb_affinity';

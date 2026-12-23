@@ -91,7 +91,11 @@ export const DOCUMENTATION_ROLE_REVIEW: Readonly<Record<string, RoleReview>> = {
     '$@$': { role: ExampleRole.NonRule, reason: 'The text names a separator.' },
     '!#include': { role: ExampleRole.NonRule, reason: 'The text names a directive.' },
     '!#if': { role: ExampleRole.NonRule, reason: 'The text names a directive.' },
-    '!# if': { role: ExampleRole.InvalidSyntax, reason: 'The bare directive has no condition.' },
+    '!# if': { role: ExampleRole.Rule, reason: 'A line with a space after the marker is a plain comment.' },
+    '!+ HINT_NAME1(PARAMS) HINT_NAME2(PARAMS)': {
+        role: ExampleRole.Template,
+        reason: 'The hint names are placeholders.',
+    },
     '!#if adguard ||': { role: ExampleRole.InvalidSyntax, reason: 'The condition has no right operand.' },
     '!#if adguard||': { role: ExampleRole.InvalidSyntax, reason: 'The condition has no right operand.' },
     '!#if unknown_platform&&': { role: ExampleRole.InvalidSyntax, reason: 'The condition has no right operand.' },

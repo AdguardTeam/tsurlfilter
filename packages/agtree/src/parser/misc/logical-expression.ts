@@ -485,8 +485,12 @@ export class LogicalExpressionParser implements BufferedParser {
 
             cursor.ti = skipWs(ctx, cursor.ti, endTi);
             if (cursor.ti >= endTi || types[cursor.ti] !== TokenType.CloseParen) {
-                const errOff = cursor.ti < endTi ? tokenStart(ctx, cursor.ti) : ends[endTi - 1];
-                throw new AdblockSyntaxError('Missing closing parenthesis in logical expression', errOff, errOff + 1);
+                const hasToken = cursor.ti < endTi;
+                throw new AdblockSyntaxError(
+                    'Missing closing parenthesis in logical expression',
+                    hasToken ? tokenStart(ctx, cursor.ti) : ends[endTi - 1],
+                    hasToken ? ends[cursor.ti] : ends[endTi - 1],
+                );
             }
             // skip `)`
             cursor.ti += 1;

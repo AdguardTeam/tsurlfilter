@@ -4,7 +4,7 @@
 
 export { AgentCommentParser } from './agent';
 export { HintCommentParser } from './hint';
-export { matchMetadataHeader, MetadataCommentParser } from './metadata';
+export { matchMetadataHeaderEnd, MetadataCommentParser } from './metadata';
 export { PreprocessorCommentParser } from './preprocessor';
 export { SimpleCommentParser } from './simple';
 export { CommentParser } from './classifier';

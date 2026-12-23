@@ -568,15 +568,15 @@ describe('selector list parsing', () => {
 
     describe('syntax errors', () => {
         test.each<[string, string, string, number, number]>([
-            ['an empty source', '', 'Empty selector', 0, 1],
-            ['a whitespace-only source', '   ', 'Empty selector', 0, 1],
+            ['an empty source', '', 'Empty selector', 0, 0],
+            ['a whitespace-only source', '   ', 'Empty selector', 0, 3],
             ['a leading child combinator', '>div', 'Combinator at the start of a selector', 0, 1],
             ['a leading next-sibling combinator', '+div', 'Combinator at the start of a selector', 0, 1],
             ['a leading subsequent-sibling combinator', '~div', 'Combinator at the start of a selector', 0, 1],
-            ['a trailing combinator', 'div >', 'Trailing combinator at the end of selector', 5, 6],
+            ['a trailing combinator', 'div >', 'Trailing combinator at the end of selector', 4, 5],
             ['consecutive combinators', 'div > + span', 'Consecutive combinators in selector', 6, 7],
             ['an empty selector before a comma', ',div', 'Empty selector in selector list', 0, 1],
-            ['an empty selector after a comma', 'div,', 'Empty selector after comma in selector list', 4, 5],
+            ['an empty selector after a comma', 'div,', 'Empty selector after comma in selector list', 4, 4],
             ['an empty selector between commas', 'div,,span', 'Empty selector in selector list', 4, 5],
             ['an unterminated attribute selector', '[attr="value"', 'Missing ] in attribute selector', 0, 1],
             ['an unterminated argument', ':not(div', 'Missing ) in pseudo-class functional argument', 4, 5],
@@ -673,7 +673,7 @@ describe('selector list parsing', () => {
             ['an unclosed empty argument', ':pseudo(', 'Missing ) in pseudo-class functional argument', 7, 8],
             ['an unclosed argument', ':pseudo(arg', 'Missing ) in pseudo-class functional argument', 7, 8],
             ['a quoted class name', '."class"', 'Invalid class selector: expected identifier after .', 1, 2],
-            ['a trailing combinator without whitespace', 'div+', 'Trailing combinator at the end of selector', 4, 5],
+            ['a trailing combinator without whitespace', 'div+', 'Trailing combinator at the end of selector', 3, 4],
             ['an unknown symbol', 'div $ span', "Unexpected token in selector: '$'", 4, 5],
             ['whitespace between commas', 'div, ,span', 'Empty selector in selector list', 5, 6],
             ['a media query', '@media screen and (max-width: 600px)', "Unexpected token in selector: '@'", 0, 1],

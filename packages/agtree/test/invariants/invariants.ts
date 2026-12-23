@@ -16,7 +16,6 @@ import {
 import {
     cloneAgentCommentRule,
     cloneAppList,
-    cloneConfigCommentRule,
     cloneCssAtRule,
     cloneCssBlock,
     cloneCssInjectionRuleBody,
@@ -852,20 +851,6 @@ export class InvariantChecker {
                     syntax: SYNTAX_UNKNOWN,
                     children: [root],
                 }).children[0];
-            case NodeType.ConfigNode: {
-                const clone = cloneConfigCommentRule({
-                    type: CommentRuleType.ConfigCommentRule,
-                    category: RuleCategory.Comment,
-                    syntax: SYNTAX_UNKNOWN,
-                    marker: { type: NodeType.Value, value: '!' },
-                    command: { type: NodeType.Value, value: 'include' },
-                    params: root,
-                });
-                if (clone.params === undefined || clone.params.type !== NodeType.ConfigNode) {
-                    throw new Error('Config cloner dropped the config node');
-                }
-                return clone.params;
-            }
             case NodeType.InvalidRuleError:
                 return cloneInvalidRule({
                     type: NodeType.InvalidRule,
@@ -887,7 +872,6 @@ export class InvariantChecker {
             case NodeType.InvalidRule:
             case CommentRuleType.CommentRule:
             case CommentRuleType.MetadataCommentRule:
-            case CommentRuleType.ConfigCommentRule:
             case CommentRuleType.PreProcessorCommentRule:
             case CommentRuleType.AgentCommentRule:
             case CommentRuleType.HintCommentRule:

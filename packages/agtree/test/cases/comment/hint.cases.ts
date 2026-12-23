@@ -14,7 +14,7 @@ const cases = [{
     roundTripOutput: '!+ NOT_OPTIMIZED',
 }, {
     id: 'cmt-hint-002',
-    input: '!+ HINT_NAME1 HINT_NAME2',
+    input: '!+ HINT_NAMEA HINT_NAMEB',
     spec: ['HINT-01'],
     facts: {
         kind: 'Comment',
@@ -23,27 +23,25 @@ const cases = [{
     },
 }, {
     id: 'cmt-hint-003',
-    input: '!+ HINT_NAME1()',
+    input: '!+ HINT_NAMEA()',
     spec: ['HINT-02'],
     facts: {
         kind: 'Comment',
         type: 'HintCommentRule',
         syntax: 'AdGuard',
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
 }, {
     id: 'cmt-hint-004',
-    input: '!+ HINT_NAME1() HINT_NAME2()',
+    input: '!+ HINT_NAMEA() HINT_NAMEB()',
     spec: ['HINT-02'],
     facts: {
         kind: 'Comment',
         type: 'HintCommentRule',
         syntax: 'AdGuard',
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
 }, {
     id: 'cmt-hint-005',
-    input: '!+ HINT_NAME1(param0, param1)',
+    input: '!+ HINT_NAMEA(param0, param1)',
     spec: ['HINT-02'],
     facts: {
         kind: 'Comment',
@@ -52,7 +50,7 @@ const cases = [{
     },
 }, {
     id: 'cmt-hint-006',
-    input: '!+ HINT_NAME1(param0, param1) HINT_NAME2(param0)',
+    input: '!+ HINT_NAMEA(param0, param1) HINT_NAMEB(param0)',
     spec: ['HINT-02'],
     facts: {
         kind: 'Comment',
@@ -83,13 +81,29 @@ const cases = [{
     id: 'cmt-hint-009',
     input: '!+',
     spec: ['HINT-01'],
+    error: { code: 'AdblockSyntaxError', at: '!+' },
+    known: KnownIssue.V6Architecture,
+}, {
+    id: 'cmt-hint-010',
+    input: '!+ (a)',
+    spec: ['HINT-02'],
+    error: { code: 'AdblockSyntaxError', at: '(' },
+    known: KnownIssue.V6Architecture,
+}, {
+    id: 'cmt-hint-011',
+    input: '!+ HINT_NAME1()',
+    spec: ['HINT-02'],
+    error: { code: 'AdblockSyntaxError', at: '1' },
+    known: KnownIssue.V6Architecture,
+}, {
+    id: 'cmt-hint-012',
+    input: '!+ PLATFORM(a\\,b)',
+    spec: ['HINT-02'],
     facts: {
         kind: 'Comment',
         type: 'HintCommentRule',
         syntax: 'AdGuard',
     },
-    roundTrip: 'whitespace',
-    roundTripOutput: '!+ ',
 }] satisfies Case[];
 
 export default defineCases('comment/hint', cases);

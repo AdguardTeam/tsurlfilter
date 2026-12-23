@@ -21,7 +21,6 @@ import type {
     AttributeSelectorWithValue,
     CommentRule,
     ComplexSelector,
-    ConfigCommentRule,
     CssAtRule,
     CssBlock,
     CssDeclaration,
@@ -61,7 +60,6 @@ import {
     visitAgent,
     visitAgentCommentRule,
     visitCommentRule,
-    visitConfigCommentRule,
     visitHint,
     visitHintCommentRule,
     visitMetadataCommentRule,
@@ -134,7 +132,6 @@ export function visitNodeChildren(node: AnyWalkNode, visitChild: VisitChildFn, r
         case NodeType.InvalidRuleError:
         case NodeType.RawRule:
         case NodeType.EmptyRule:
-        case NodeType.ConfigNode:
         case NodeType.CssAtRulePrelude:
         case NodeType.TypeSelector:
         case NodeType.ClassSelector:
@@ -170,9 +167,6 @@ export function visitNodeChildren(node: AnyWalkNode, visitChild: VisitChildFn, r
             break;
         case CommentRuleType.MetadataCommentRule:
             visitMetadataCommentRule(node as MetadataCommentRule, visitChild, reverse);
-            break;
-        case CommentRuleType.ConfigCommentRule:
-            visitConfigCommentRule(node as ConfigCommentRule, visitChild, reverse);
             break;
         case CommentRuleType.PreProcessorCommentRule:
             visitPreProcessorCommentRule(node as PreProcessorCommentRule, visitChild, reverse);
