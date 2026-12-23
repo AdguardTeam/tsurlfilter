@@ -32,24 +32,25 @@ const dirByName = createPackageIndex(repoRoot);
 const allTargets = targets.map(({ target }) => target);
 
 /**
+ * Targets of `@adguard/tswebextension` and of every package that depends on it.
+ */
+const tswebextensionWithDependents = ['tswebextension', 'adguard-api', 'adguard-api-mv3', 'examples'];
+
+/**
+ * Targets of `@adguard/tsurlfilter` and of every package that depends on it.
+ */
+const tsurlfilterWithDependents = ['tsurlfilter', 'dnr-converter', 'dnr-rulesets', ...tswebextensionWithDependents];
+
+/**
  * Targets of `@adguard/agtree` and of every package that depends on it.
  */
-const agtreeWithDependents = [
-    'agtree',
-    'tsurlfilter',
-    'dnr-converter',
-    'dnr-rulesets',
-    'tswebextension',
-    'adguard-api',
-    'adguard-api-mv3',
-    'examples',
-];
+const agtreeWithDependents = ['agtree', ...tsurlfilterWithDependents];
 
 /**
  * Classifies a synthetic change list against the real workspace.
  *
  * @param {string[] | null} changed Changed paths, or null for "no change list".
- * @returns {{ include: Array<{ target: string }>, rootAffected: boolean, affectedTargets: string[] }}
+ * @returns {{ include: Array<{ target: string }>, rootAffected: boolean, affectedTargets: string[], withoutDependents: string[] }}
  * Classifier output.
  */
 const classify = (changed) => classifyChangedFiles({ changed, dirByName, rootDir: repoRoot });
@@ -94,12 +95,7 @@ test('composite action change forces the full matrix', () => {
 test('tswebextension change selects the package and its dependents', () => {
     const { include, rootAffected, affectedTargets } = classify(['packages/tswebextension/src/x.ts']);
 
-    assert.deepEqual(affectedTargets, [
-        'tswebextension',
-        'adguard-api',
-        'adguard-api-mv3',
-        'examples',
-    ]);
+    assert.deepEqual(affectedTargets, tswebextensionWithDependents);
     assert.deepEqual(include, affectedTargets.map((target) => ({ target })));
     assert.equal(rootAffected, false);
 });
@@ -113,12 +109,7 @@ test('a file renamed out of a package attributes the package, not the benign des
         'packages/tswebextension/src/moved.ts',
     ]);
 
-    assert.deepEqual(affectedTargets, [
-        'tswebextension',
-        'adguard-api',
-        'adguard-api-mv3',
-        'examples',
-    ]);
+    assert.deepEqual(affectedTargets, tswebextensionWithDependents);
     assert.equal(rootAffected, false);
 });
 
@@ -132,12 +123,7 @@ test('unknown root path forces the full matrix', () => {
 test('benign root change mixed with a package change keeps only the package matrix', () => {
     const mixed = classify(['CHANGELOG.md', 'packages/tswebextension/src/x.ts']);
 
-    assert.deepEqual(mixed.affectedTargets, [
-        'tswebextension',
-        'adguard-api',
-        'adguard-api-mv3',
-        'examples',
-    ]);
+    assert.deepEqual(mixed.affectedTargets, tswebextensionWithDependents);
     assert.equal(mixed.rootAffected, false);
 });
 
@@ -333,13 +319,7 @@ test('tests of one package do not add dependents to a source change in another',
         'packages/tswebextension/src/x.ts',
     ]);
 
-    assert.deepEqual(affectedTargets, [
-        'css-tokenizer',
-        'tswebextension',
-        'adguard-api',
-        'adguard-api-mv3',
-        'examples',
-    ]);
+    assert.deepEqual(affectedTargets, ['css-tokenizer', ...tswebextensionWithDependents]);
     assert.equal(rootAffected, false);
 });
 
@@ -349,6 +329,42 @@ test('a test directory inside the package sources keeps the dependents', () => {
 
     assert.deepEqual(affectedTargets, agtreeWithDependents);
     assert.equal(rootAffected, false);
+});
+
+test('a test-only change reports the package as selected without its dependents', () => {
+    const { withoutDependents } = classify([
+        'packages/agtree/test/parser/x.test.ts',
+        'packages/tswebextension/src/x.ts',
+    ]);
+
+    assert.deepEqual(withoutDependents, ['agtree']);
+});
+
+test('a package is not reported when its dependency selects all the dependents', () => {
+    const { affectedTargets, withoutDependents } = classify([
+        'packages/agtree/test/parser/x.test.ts',
+        'packages/css-tokenizer/src/x.ts',
+    ]);
+
+    assert.deepEqual(affectedTargets, ['css-tokenizer', ...agtreeWithDependents]);
+    assert.deepEqual(withoutDependents, []);
+});
+
+test('a package is not reported when one of its dependents selects all the others', () => {
+    const { affectedTargets, withoutDependents } = classify([
+        'packages/agtree/test/parser/x.test.ts',
+        'packages/tsurlfilter/src/x.ts',
+    ]);
+
+    assert.deepEqual(affectedTargets, agtreeWithDependents);
+    assert.deepEqual(withoutDependents, []);
+});
+
+test('the full matrix reports no package as selected without its dependents', () => {
+    const { rootAffected, withoutDependents } = classify(['Dockerfile', 'packages/agtree/test/parser/x.test.ts']);
+
+    assert.equal(rootAffected, true);
+    assert.deepEqual(withoutDependents, []);
 });
 
 test('a package.json change keeps the dependents', () => {
@@ -363,15 +379,7 @@ test('the package.json of a test fixture keeps the dependents', () => {
     // dependents checks its manifest against the lockfile.
     const { affectedTargets, rootAffected } = classify(['packages/tsurlfilter/test/builders/rollup-ts/package.json']);
 
-    assert.deepEqual(affectedTargets, [
-        'tsurlfilter',
-        'dnr-converter',
-        'dnr-rulesets',
-        'tswebextension',
-        'adguard-api',
-        'adguard-api-mv3',
-        'examples',
-    ]);
+    assert.deepEqual(affectedTargets, tsurlfilterWithDependents);
     assert.equal(rootAffected, false);
 });
 
@@ -415,6 +423,7 @@ test('benign paths are limited to the documented set', () => {
         '.github/docs/prepare-release-monorepo.md',
         '.github/workflows/mirror.yml',
         'packages/benchmarks/DEVELOPMENT.md',
+        'packages/examples/DEVELOPMENT.md',
     ];
     const failClosed = [
         'Dockerfile',
@@ -431,6 +440,7 @@ test('benign paths are limited to the documented set', () => {
         'packages/foo/README.md',
         'packages/foo/.gitignore',
         'packages/benchmarks/run.ts',
+        'packages/examples/new-app/README.md',
     ];
 
     for (const file of benign) {

@@ -108,7 +108,8 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
   matrix on purpose, while `build.yml` and `devex-bridge.yml` themselves always
   force the full matrix because they shape the jobs; a change limited to the
   tests, Markdown, ESLint config or Vitest config of a package selects that
-  package without its dependents — the rules live in
+  package without its dependents, so a package MUST NOT use these files of
+  another package — the rules live in
   `scripts/ci/affected-classifier.mjs`; a PR limited to package-root
   `CHANGELOG.md` files also produces an empty matrix — release PRs carry no
   code, the version is injected at publish time), stamps workspace dev

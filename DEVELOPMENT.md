@@ -259,8 +259,10 @@ dependencies, so a change in `@adguard/agtree` automatically triggers the
 A change limited to the tests, Markdown, ESLint config or Vitest config of a
 package triggers only the job of that package. A change limited to the root
 `CHANGELOG.md` of a package triggers none. Do not use these files in another
-package: a pull request that changes only them does not run the job of that
-other package, so a failure would show up only after the merge.
+package: when only they change, neither the pull request nor the push to
+`master` runs the job of that other package. A failure would show up only in a
+later run that includes this job, such as the nightly run on `master` or an
+unrelated pull request.
 
 ## Common Tasks
 

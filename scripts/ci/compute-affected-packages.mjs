@@ -13,18 +13,15 @@
  *   targets.
  *
  * A package is affected when its own directory or any of its transitive
- * `@adguard/*` workspace dependencies changed. A change limited to the tests,
- * Markdown, ESLint config or Vitest config of a package affects only that
- * package, not its dependents. A change limited to a package-root CHANGELOG.md
- * does not count: release PRs touch only that file, and the version is
- * injected at publish time.
+ * `@adguard/*` workspace dependencies changed, except that:
+ * - package-only files (`isPackageOnlyPath`) affect only their own package, not
+ *   its dependents;
+ * - a package-root CHANGELOG.md does not count: release PRs touch only that
+ *   file, and the version is injected at publish time.
  *
- * Benign changes (root *.md, LICENSE, the root .gitignore, docs/**,
- * .github/*.md, .github/docs/**, Markdown in packages/benchmarks/ and
- * .github/workflows/** except build.yml and devex-bridge.yml, which shape the
- * test jobs and always force the full matrix) do not start any test job; every
- * other change outside the packages forces the full matrix — see
- * `affected-classifier.mjs` for the exact rules.
+ * Outside the packages, benign paths (`isBenignPath`) do not start any test
+ * job, and every other path forces the full matrix. Both functions are in
+ * `affected-classifier.mjs` and hold the exact lists.
  *
  * NOTE on a Lerna-based alternative (review thread #47): `lerna list --since
  * --include-dependents` yields the plain changed-plus-dependents closure
@@ -135,7 +132,9 @@ for (const watched of examplesWatched) {
     }
 }
 
-const { include, rootAffected, changelogOnly, affectedTargets } = classifyChangedFiles({
+const {
+    include, rootAffected, changelogOnly, affectedTargets, withoutDependents,
+} = classifyChangedFiles({
     changed,
     dirByName,
     rootDir: process.cwd(),
@@ -147,6 +146,9 @@ if (changelogOnly) {
     console.log('Every changed file is a package CHANGELOG.md — no targets affected.');
 }
 console.log(`Affected targets: ${affectedTargets.join(', ') || '(none)'}`);
+if (withoutDependents.length > 0) {
+    console.log(`Selected without dependents (only tests, Markdown, ESLint or Vitest config changed): ${withoutDependents.join(', ')}`);
+}
 console.log(`Root affected: ${rootAffected}`);
 fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify({ include })}\n`);
 fs.appendFileSync(process.env.GITHUB_OUTPUT, `root-affected=${rootAffected ? 'true' : 'false'}\n`);

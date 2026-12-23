@@ -147,17 +147,19 @@ export const createPackageIndex = (rootDir) => {
  * build or test, so it must not start any test job.
  *
  * Benign: root-level `*.md`, `LICENSE`, the root `.gitignore`, `docs/**`,
- * `.github/*.md` (direct children only), `.github/docs/**` and Markdown in
- * `packages/benchmarks/`. A root `docs/` directory does not exist today — the
- * repo keeps documentation in `.github/docs/`, `AGENTS.md` and `DEPLOYMENT.md`
- * — the rule is carried over from the AG-63603 ticket so a future
- * documentation tree does not silently start forcing the full matrix; if such
- * a directory ever gains build inputs, this rule must be revisited.
+ * `.github/*.md` (direct children only), `.github/docs/**`, Markdown in
+ * `packages/benchmarks/` and Markdown directly in `packages/examples/`. A root
+ * `docs/` directory does not exist today — the repo keeps documentation in
+ * `.github/docs/`, `AGENTS.md` and `DEPLOYMENT.md` — the rule is carried over
+ * from the AG-63603 ticket so a future documentation tree does not silently
+ * start forcing the full matrix; if such a directory ever gains build inputs,
+ * this rule must be revisited.
  *
- * `packages/benchmarks/` holds only the benchmark guide and is not a workspace
- * package. The rule names it explicitly: any other unknown directory in
- * `packages/` can be a new package, so even its Markdown forces the full
- * matrix.
+ * `packages/benchmarks/` holds only the benchmark guide, and the files directly
+ * in `packages/examples/` describe the example apps as a group: neither belongs
+ * to a workspace package. The rule names both explicitly: any other unknown
+ * directory in `packages/` or `packages/examples/` can be a new package, so
+ * even its Markdown forces the full matrix.
  *
  * `.github/workflows/**` is benign EXCEPT the two workflows that shape the
  * test jobs themselves: `build.yml` defines every package job and the Docker
@@ -192,6 +194,8 @@ export const isBenignPath = (file) => {
     // there must be caught by the PR run, not only by the nightly.
     if (file === '.github/workflows/build.yml' || file === '.github/workflows/devex-bridge.yml') return false;
     if (file.startsWith('.github/workflows/')) return true;
+    // Direct children only: a subdirectory of packages/examples is an app.
+    if (/^packages\/examples\/[^/]+\.md$/.test(file)) return true;
     return file.startsWith('packages/benchmarks/') && file.endsWith('.md');
 };
 
@@ -217,11 +221,12 @@ const isPackageOnlyPath = (packagePath) => {
     // Top-level test directories only: a nested one belongs to the sources.
     if (/^(test|tests|e2e)\//.test(packagePath)) return true;
     if (packagePath.endsWith('.md')) return true;
-    // Subdirectories such as scripts/ can have an .eslintrc.* of their own.
-    if (/(^|\/)\.eslint(rc\.[^/]+|ignore)$/.test(packagePath)) return true;
+    // Subdirectories such as scripts/ can have an .eslintrc.* of their own. A
+    // flat eslint.config.* is expected only in the package root.
+    if (/(^|\/)\.eslint(rc\.[^/]+|ignore)$|^eslint\.config\.[^/]+$/.test(packagePath)) return true;
     // Besides vitest.config.*, this covers vitest.setup.* and extra configs
     // such as vitest.bench.config.*.
-    return /^(eslint\.config|vitest)\.[^/]+$/.test(packagePath);
+    return /^vitest\.[^/]+$/.test(packagePath);
 };
 
 /**
@@ -247,8 +252,8 @@ const workspaceDeps = (dirByName, name, rootDir) => {
  *
  * No memoization: the result depends on the caller's `seen` set (cycle
  * pruning), so caching by name could reuse a `false` computed on a DFS path
- * where the only path to a changed package was pruned. The graph is small
- * (<~30 nodes), so recomputing is cheap and correct.
+ * where the only path to a package in `exposedNames` was pruned. The graph is
+ * small (<~30 nodes), so recomputing is cheap and correct.
  *
  * @param {Record<string, string>} dirByName Map of npm package name to directory.
  * @param {Set<string>} exposedNames npm names of the packages whose change
@@ -259,11 +264,12 @@ const workspaceDeps = (dirByName, name, rootDir) => {
  * @returns {boolean} True when the package or a transitive dependency is in
  * `exposedNames`.
  */
-const isAffected = (dirByName, exposedNames, name, rootDir, seen = new Set()) => {
+const reachesExposed = (dirByName, exposedNames, name, rootDir, seen = new Set()) => {
     if (seen.has(name)) return false;
     seen.add(name);
     return exposedNames.has(name)
-        || workspaceDeps(dirByName, name, rootDir).some((dep) => isAffected(dirByName, exposedNames, dep, rootDir, seen));
+        || workspaceDeps(dirByName, name, rootDir)
+            .some((dep) => reachesExposed(dirByName, exposedNames, dep, rootDir, seen));
 };
 
 /**
@@ -294,10 +300,10 @@ const packageOfFile = (dirByName, file) => Object.keys(dirByName)
  * @param {string} params.rootDir Repository root the directory paths are
  * relative to; workspace dependency manifests are read against it, not the
  * process working directory.
- * @returns {{ include: Array<{ target: string }>, rootAffected: boolean, changelogOnly: boolean, affectedTargets: string[] }}
+ * @returns {{ include: Array<{ target: string }>, rootAffected: boolean, changelogOnly: boolean, affectedTargets: string[], withoutDependents: string[] }}
  * Matrix include list, the root-affected flag, whether every changed file was
- * a package CHANGELOG.md (the release-PR fast path) and the affected target
- * names.
+ * a package CHANGELOG.md (the release-PR fast path), the affected target names
+ * and the changed targets with at least one dependent left out.
  */
 export const classifyChangedFiles = ({ changed, dirByName, rootDir }) => {
     // A release PR changes only packages/<pkg>/CHANGELOG.md. The package
@@ -310,28 +316,40 @@ export const classifyChangedFiles = ({ changed, dirByName, rootDir }) => {
     const codeChanged = changed === null ? null : changed.filter((f) => !packageChangelogs.has(f));
     const changelogOnly = changed !== null && changed.length > 0 && codeChanged.length === 0;
 
-    const files = (codeChanged || []).filter((f) => !isBenignPath(f));
-
-    const rootAffected = codeChanged === null || files.some((f) => !packageOfFile(dirByName, f));
-
+    let rootAffected = codeChanged === null;
     // Every changed package runs its own job. Only the packages in
     // `exposedNames` also bring in the jobs of their dependents.
     const changedNames = new Set();
     const exposedNames = new Set();
-    for (const file of files) {
+    for (const file of codeChanged || []) {
+        if (isBenignPath(file)) continue;
         const name = packageOfFile(dirByName, file);
-        if (!name) continue;
+        if (!name) {
+            rootAffected = true;
+            continue;
+        }
         changedNames.add(name);
         if (!isPackageOnlyPath(path.posix.relative(dirByName[name], file))) exposedNames.add(name);
     }
 
-    const include = targets
-        .filter(({ target, npm }) => rootAffected
-            || (target === 'examples'
-                ? exampleApps.some((n) => changedNames.has(n))
-                    || examplesWatched.some((n) => dirByName[n] && isAffected(dirByName, exposedNames, n, rootDir))
-                : changedNames.has(npm) || isAffected(dirByName, exposedNames, npm, rootDir)))
-        .map(({ target }) => ({ target }));
+    // `examples` is the only target without an npm name of its own.
+    const isReached = (npm, exposed) => (npm ? [npm] : examplesWatched)
+        .some((name) => reachesExposed(dirByName, exposed, name, rootDir));
 
-    return { include, rootAffected, changelogOnly, affectedTargets: include.map(({ target }) => target) };
+    const include = targets
+        .filter(({ npm }) => rootAffected
+            || (npm ? [npm] : exampleApps).some((name) => changedNames.has(name))
+            || isReached(npm, exposedNames))
+        .map(({ target }) => ({ target }));
+    const affectedTargets = include.map(({ target }) => target);
+
+    // A changed package is reported only when the job of a dependent is left out.
+    const leftOut = targets.filter(({ target }) => !affectedTargets.includes(target));
+    const withoutDependents = targets
+        .filter(({ npm }) => changedNames.has(npm) && leftOut.some((other) => isReached(other.npm, new Set([npm]))))
+        .map(({ target }) => target);
+
+    return {
+        include, rootAffected, changelogOnly, affectedTargets, withoutDependents,
+    };
 };
