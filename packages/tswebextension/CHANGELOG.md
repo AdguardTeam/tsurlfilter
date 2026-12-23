@@ -309,6 +309,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [@adguard/tsurlfilter]). A `$urltransform` rule with `$important` still
   applies.
 
+- A document-wide allowlist, e.g. `@@||example.org^$document`, now also
+  disables the `$cookie` rules on the page, even when a `$cookie` rule uses
+  `$important`, so cookies are no longer blocked or modified on an allowlisted
+  site (via [@adguard/tsurlfilter]).
+
 - The context of a completed document or subframe request is now removed even
   when the frame has no cosmetic result. In MV3, the context of a request that
   failed for a reason other than blocking, e.g. `net::ERR_ABORTED`, is now
