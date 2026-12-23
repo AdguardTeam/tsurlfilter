@@ -579,7 +579,7 @@ export class CorpusAcquisition {
         const expected = `${JSON.stringify(CorpusAcquisition.makeManifest(lock), null, 4)}\n`;
         if (body !== expected) {
             throw new AcquisitionError(
-                'Acquisition manifest does not match the pinned lock',
+                'Acquisition manifest does not match the pinned lock; run corpus:acquire again to rewrite it',
                 OperationStatus.Failed,
             );
         }

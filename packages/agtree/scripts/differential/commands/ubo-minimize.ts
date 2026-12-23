@@ -116,7 +116,7 @@ export class UboMinimizer {
     public static readonly defaultMaxTests = 4000;
 
     /**
-     * Reason of an input that cannot become shorter. It is the only reason that is not a failure.
+     * Reason of an input that cannot become shorter.
      */
     public static readonly notShorterReason = 'The minimized input is not shorter than the original input';
 

@@ -12,7 +12,7 @@ import type { AnalyzedDifference, DifferenceObservation } from '../cluster';
 import { CandidateAdapters } from '../commands/candidate-adapters';
 import { CoreLibsComparison } from '../commands/corelibs-comparison';
 import { CoreLibsScope } from '../commands/corelibs-scope';
-import { CandidateAdapterName, OfflineReferenceName } from '../commands/options';
+import { type CandidateAdapterName, OfflineReferenceName } from '../commands/options';
 import { ReleasedComparison } from '../commands/released-comparison';
 import { UboCanonicalComparison } from '../commands/ubo-comparison';
 import { UboMinimizer } from '../commands/ubo-minimize';
@@ -21,6 +21,14 @@ import { LISTS_REVISION } from '../known-differences';
 import { type ListJobContext, ListReference } from './types';
 
 const UBO_LOCK = 'test/differential/ubo-differential.lock.json';
+
+/**
+ * Released AGTree versions by list reference. Other references are not in it.
+ */
+const RELEASED_REFERENCES: Readonly<Partial<Record<ListReference, OfflineReferenceName>>> = {
+    [ListReference.V5]: OfflineReferenceName.V5,
+    [ListReference.V4]: OfflineReferenceName.V4,
+};
 
 /**
  * Observations of some lines. The provenance line is the one-based position in the lines.
@@ -291,11 +299,11 @@ export class ListComparisons {
      * @throws DifferentialCliError when the reference is not available.
      */
     public static async open(context: ListJobContext): Promise<ListComparison> {
+        const released = RELEASED_REFERENCES[context.reference];
+        if (released !== undefined) {
+            return new ReleasedListComparison(released, context.adapters);
+        }
         switch (context.reference) {
-            case ListReference.V5:
-                return new ReleasedListComparison(OfflineReferenceName.V5, context.adapters);
-            case ListReference.V4:
-                return new ReleasedListComparison(OfflineReferenceName.V4, context.adapters);
             case ListReference.Ubo:
                 return new UboListComparison(await ListComparisons.openUbo(context), context.adapters);
             case ListReference.CoreLibs:
@@ -313,10 +321,8 @@ export class ListComparisons {
      * @returns Package version by reference name, or an empty record for a reference that is not a released version.
      */
     public static releasedVersion(reference: ListReference): Record<string, string> {
-        const released = Object.values(OfflineReferenceName).find((name) => name === String(reference));
-        return released === undefined
-            ? {}
-            : { [reference]: new ReleasedComparison(released, [CandidateAdapterName.Ast]).packageVersion };
+        const released = RELEASED_REFERENCES[reference];
+        return released === undefined ? {} : { [reference]: ReleasedComparison.packageVersionOf(released) };
     }
 
     /**

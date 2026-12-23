@@ -7,13 +7,9 @@ import { fileURLToPath } from 'node:url';
 
 import { OperationStatus } from '../../shared/status';
 import { DifferentialCliError } from '../cli-status';
+import { ReferenceRedaction } from '../redaction';
 
-import {
-    type ListJob,
-    type ListJobOutput,
-    type ListJobResult,
-    ListReference,
-} from './types';
+import type { ListJob, ListJobOutput, ListJobResult } from './types';
 
 const WORKER_ENTRY = fileURLToPath(new URL('./worker.ts', import.meta.url));
 const PACKAGE_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -159,7 +155,7 @@ export class ListWorkerPool {
                         resolve(JSON.parse(readFileSync(outputPath, 'utf8')) as ListJobOutput);
                         return;
                     }
-                    const detail = job.reference === ListReference.CoreLibs ? '' : `: ${diagnostic.trim()}`;
+                    const detail = ReferenceRedaction.isSensitive(job.reference) ? '' : `: ${diagnostic.trim()}`;
                     fail(`a child process ended with ${killed ?? `code ${code}`}${detail}`);
                 });
             });

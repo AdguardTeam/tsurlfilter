@@ -46,6 +46,7 @@ import { ListWorker } from '../../scripts/differential/lists/worker';
 import { ListWorkerPool } from '../../scripts/differential/lists/worker-pool';
 import { ReferenceRedaction } from '../../scripts/differential/redaction';
 import { CorpusAcquisition } from '../../scripts/shared/acquisition';
+import { CoreLibsRunner, type CoreLibsRunResult } from '../../scripts/shared/corelibs-runner';
 import { type FilterListsLock, LockFile, LockSchema } from '../../scripts/shared/lock';
 import { FilterListRepository } from '../../scripts/shared/providers';
 import { OperationStatus } from '../../scripts/shared/status';
@@ -379,7 +380,34 @@ describe('list differential', () => {
         });
     });
 
-    it('redacts the reference values of CoreLibs and records its own product', async () => {
+    it('compares CoreLibs with the modifier data of its own product', async () => {
+        const runner = vi.spyOn(CoreLibsRunner, 'run').mockImplementation(async ({ rules }) => ({
+            status: OperationStatus.Passed,
+            message: '',
+            records: new AgTreeAstAdapter().toCanonical(rules) as CoreLibsRunResult['records'],
+            timings: [],
+        }));
+        try {
+            const comparison = await ListComparisons.open({
+                reference: ListReference.CoreLibs,
+                adapters: [CandidateAdapterName.Ast],
+                packageRoot: PACKAGE_ROOT,
+                cacheRoot: PACKAGE_ROOT,
+            });
+            // The product of the list, as for uAssets, must not replace it.
+            const { observations, product } = await comparison.compare(
+                ['||example.com^'],
+                ValidatorProduct.UboForFirefox,
+            );
+
+            expect(observations).toHaveLength(1);
+            expect(product).toBe(ValidatorProduct.AdguardForWindows);
+        } finally {
+            runner.mockRestore();
+        }
+    });
+
+    it('redacts the reference values of CoreLibs', async () => {
         const { code, summary } = await run(['--references', 'corelibs', '--lists', 'uAssets'], {
             environment: { AGTREE_CORELIBS_ADAPTER: process.execPath },
         });

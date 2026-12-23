@@ -47,7 +47,6 @@ const MANIFEST_SCHEMA = 'agtree-differential-manifest/1';
 const GENERATION_PREFIX = 'generation-';
 const TEMPORARY_PREFIX = '.tmp-';
 const LEGACY_TEMPORARY_PREFIX = '.differential-tmp-';
-const REDACTED = ReferenceRedaction.marker;
 const FAILPOINT_VARIABLE = 'AGTREE_DIFFERENTIAL_FAILPOINT';
 const ARTIFACTS = [
     { content: 'reportJson', file: 'report.json' },
@@ -636,7 +635,7 @@ export class DifferentialReport {
         }
         const safeClusterKeys = new Map<string, string>();
         for (const difference of analysis.differences) {
-            if (difference.reference === ReferenceKind.CoreLibs) {
+            if (ReferenceRedaction.isSensitive(difference.reference)) {
                 safeClusterKeys.set(difference.key, ReferenceRedaction.identity(difference.reference, difference).key);
             }
         }
@@ -1092,7 +1091,7 @@ export class DifferentialReport {
         registryEntry?: string,
     ): DifferentialDiscrepancy {
         const entry = registry.entries.find((candidate) => candidate.id === registryEntry);
-        const sensitive = difference.reference === ReferenceKind.CoreLibs;
+        const sensitive = ReferenceRedaction.isSensitive(difference.reference);
         const identity = ReferenceRedaction.identity(difference.reference, difference);
         return {
             input: difference.input,
@@ -1103,9 +1102,9 @@ export class DifferentialReport {
             fixture: difference.fixture,
             dialect: difference.dialect,
             aspect: difference.aspect,
-            leftOutput: sensitive ? REDACTED : difference.leftOutput ?? 'unavailable',
+            leftOutput: sensitive ? ReferenceRedaction.marker : difference.leftOutput ?? 'unavailable',
             rightOutput: difference.rightOutput ?? 'unavailable',
-            leftRecord: sensitive ? REDACTED : difference.leftRecord,
+            leftRecord: sensitive ? ReferenceRedaction.marker : difference.leftRecord,
             rightRecord: difference.rightRecord,
             comparison: difference.comparison,
             differingFields: difference.differingFields,
@@ -1168,7 +1167,7 @@ export class DifferentialReport {
             key: safeKey ?? cluster.key,
             field: cluster.field,
             family: cluster.family,
-            signature: safeKey === undefined ? cluster.signature : REDACTED,
+            signature: safeKey === undefined ? cluster.signature : ReferenceRedaction.marker,
             count: cluster.count,
             active: cluster.active,
             class: classes.length === 1 ? classes[0] : DifferentialDisposition.Mixed,

@@ -73,6 +73,17 @@ export class ReleasedComparison {
     }
 
     /**
+     * Gets the package version of a released reference.
+     *
+     * @param reference Released reference.
+     *
+     * @returns Package version.
+     */
+    public static packageVersionOf(reference: OfflineReferenceName): string {
+        return new AgTreeReleasedAdapter(RELEASED_VERSIONS[reference]).packageVersion;
+    }
+
+    /**
      * Compares every line of a document.
      *
      * @param document Compared lines.
