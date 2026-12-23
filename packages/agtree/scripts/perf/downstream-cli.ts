@@ -16,7 +16,6 @@ import { PerformanceCommandFailure } from './command-failure';
 import { BenchmarkFamily, BenchmarkList, PerformanceDatasets } from './datasets';
 import {
     DownstreamBenchmark,
-    type DownstreamGraphEvidence,
     type DownstreamMemoryProcessResult,
     DownstreamMemoryWorkload,
     type DownstreamProcessResult,
@@ -241,10 +240,8 @@ export class DownstreamCli {
                 processModel: ProcessModel.Sequential,
             };
             const graphRefs = DownstreamCli.graphReferences(
-                [
-                    ...timingResults.flatMap((result) => result.graphs ?? []),
-                    ...memoryOutputs.flatMap((output) => output.graph ?? []),
-                ],
+                timingResults,
+                memoryOutputs,
                 headGraph,
                 baseGraph,
             );
@@ -296,17 +293,23 @@ export class DownstreamCli {
     /**
      * Validates measured graph identities and returns public hash metadata.
      *
-     * @param graphs Evidence of every timing and memory process.
+     * @param timings Results of every timing process.
+     * @param memory Outputs of every memory process.
      * @param headGraph Expected workspace graph.
      * @param baseGraph Expected released graph.
      *
      * @returns Actual graph hashes or explicit unavailable values.
      */
     public static graphReferences(
-        graphs: readonly DownstreamGraphEvidence[],
+        timings: readonly DownstreamProcessResult[],
+        memory: readonly DownstreamMemoryWorkerOutput[],
         headGraph: DownstreamArtifactGraph,
         baseGraph: DownstreamArtifactGraph,
     ): Record<string, string> {
+        const graphs = [
+            ...timings.flatMap((result) => result.graphs ?? []),
+            ...memory.flatMap((output) => output.graph ?? []),
+        ];
         const references: Record<string, string> = {};
         for (const [role, expected] of [
             [ImplementationRole.Head, headGraph],
