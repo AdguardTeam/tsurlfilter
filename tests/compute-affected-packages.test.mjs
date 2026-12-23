@@ -21,7 +21,7 @@ import {
     classifyChangedFiles,
     createPackageIndex,
     examplesWatched,
-    isBenignRootPath,
+    isBenignPath,
     masterRef,
     resolveChangedFilesPlan,
     targets,
@@ -32,10 +32,25 @@ const dirByName = createPackageIndex(repoRoot);
 const allTargets = targets.map(({ target }) => target);
 
 /**
+ * Targets of `@adguard/tswebextension` and of every package that depends on it.
+ */
+const tswebextensionWithDependents = ['tswebextension', 'adguard-api', 'adguard-api-mv3', 'examples'];
+
+/**
+ * Targets of `@adguard/tsurlfilter` and of every package that depends on it.
+ */
+const tsurlfilterWithDependents = ['tsurlfilter', 'dnr-converter', 'dnr-rulesets', ...tswebextensionWithDependents];
+
+/**
+ * Targets of `@adguard/agtree` and of every package that depends on it.
+ */
+const agtreeWithDependents = ['agtree', ...tsurlfilterWithDependents];
+
+/**
  * Classifies a synthetic change list against the real workspace.
  *
  * @param {string[] | null} changed Changed paths, or null for "no change list".
- * @returns {{ include: Array<{ target: string }>, rootAffected: boolean, affectedTargets: string[] }}
+ * @returns {{ include: Array<{ target: string }>, rootAffected: boolean, affectedTargets: string[], withoutDependents: string[] }}
  * Classifier output.
  */
 const classify = (changed) => classifyChangedFiles({ changed, dirByName, rootDir: repoRoot });
@@ -80,12 +95,7 @@ test('composite action change forces the full matrix', () => {
 test('tswebextension change selects the package and its dependents', () => {
     const { include, rootAffected, affectedTargets } = classify(['packages/tswebextension/src/x.ts']);
 
-    assert.deepEqual(affectedTargets, [
-        'tswebextension',
-        'adguard-api',
-        'adguard-api-mv3',
-        'examples',
-    ]);
+    assert.deepEqual(affectedTargets, tswebextensionWithDependents);
     assert.deepEqual(include, affectedTargets.map((target) => ({ target })));
     assert.equal(rootAffected, false);
 });
@@ -95,16 +105,11 @@ test('a file renamed out of a package attributes the package, not the benign des
     // packages/... path keeps the source package covered even though the
     // destination is a benign root path.
     const { affectedTargets, rootAffected } = classify([
-        'docs/moved.md',
-        'packages/tswebextension/src/moved.md',
+        'docs/moved.ts',
+        'packages/tswebextension/src/moved.ts',
     ]);
 
-    assert.deepEqual(affectedTargets, [
-        'tswebextension',
-        'adguard-api',
-        'adguard-api-mv3',
-        'examples',
-    ]);
+    assert.deepEqual(affectedTargets, tswebextensionWithDependents);
     assert.equal(rootAffected, false);
 });
 
@@ -118,12 +123,7 @@ test('unknown root path forces the full matrix', () => {
 test('benign root change mixed with a package change keeps only the package matrix', () => {
     const mixed = classify(['CHANGELOG.md', 'packages/tswebextension/src/x.ts']);
 
-    assert.deepEqual(mixed.affectedTargets, [
-        'tswebextension',
-        'adguard-api',
-        'adguard-api-mv3',
-        'examples',
-    ]);
+    assert.deepEqual(mixed.affectedTargets, tswebextensionWithDependents);
     assert.equal(mixed.rootAffected, false);
 });
 
@@ -147,22 +147,34 @@ test('a changelog change mixed with code keeps the matrix', () => {
         'packages/agtree/src/x.ts',
     ]);
 
-    assert.deepEqual(affectedTargets, [
-        'agtree',
-        'tsurlfilter',
-        'dnr-converter',
-        'dnr-rulesets',
-        'tswebextension',
-        'adguard-api',
-        'adguard-api-mv3',
-        'examples',
-    ]);
+    assert.deepEqual(affectedTargets, agtreeWithDependents);
     assert.equal(rootAffected, false);
     assert.equal(changelogOnly, false);
 });
 
-test('.github/docs change stays fail-closed and forces the full matrix', () => {
-    const { affectedTargets, rootAffected } = classify(['.github/docs/x.md']);
+test('.github/docs change does not force the matrix', () => {
+    const { include, rootAffected } = classify(['.github/docs/prepare-release-monorepo.md']);
+
+    assert.deepEqual(include, []);
+    assert.equal(rootAffected, false);
+});
+
+test('root .gitignore change does not force the matrix', () => {
+    const { include, rootAffected } = classify(['.gitignore']);
+
+    assert.deepEqual(include, []);
+    assert.equal(rootAffected, false);
+});
+
+test('Markdown in packages/benchmarks does not force the matrix', () => {
+    const { include, rootAffected } = classify(['packages/benchmarks/DEVELOPMENT.md']);
+
+    assert.deepEqual(include, []);
+    assert.equal(rootAffected, false);
+});
+
+test('any other file in packages/benchmarks forces the full matrix', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/benchmarks/run.ts']);
 
     assert.deepEqual(affectedTargets, allTargets);
     assert.equal(rootAffected, true);
@@ -175,6 +187,224 @@ test('unattributed packages/ path forces the full matrix', () => {
     assert.equal(rootAffected, true);
 });
 
+test('Markdown in an unknown packages/ directory forces the full matrix', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/foo/README.md']);
+
+    assert.deepEqual(affectedTargets, allTargets);
+    assert.equal(rootAffected, true);
+});
+
+test('a test-only change selects only the package itself', () => {
+    const { include, rootAffected } = classify(['packages/agtree/test/parser/x.test.ts']);
+
+    assert.deepEqual(include, [{ target: 'agtree' }]);
+    assert.equal(rootAffected, false);
+});
+
+test('a change in the tests directory of logger selects only logger', () => {
+    // logger is the only package that keeps its tests in tests/.
+    const { affectedTargets, rootAffected } = classify(['packages/logger/tests/logger.test.ts']);
+
+    assert.deepEqual(affectedTargets, ['logger']);
+    assert.equal(rootAffected, false);
+});
+
+test('a change in the e2e directory selects only the package itself', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/adguard-api-mv3/e2e/index.spec.ts']);
+
+    assert.deepEqual(affectedTargets, ['adguard-api-mv3']);
+    assert.equal(rootAffected, false);
+});
+
+test('tswebextension tests do not select the example apps', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/tswebextension/test/lib/x.test.ts']);
+
+    assert.deepEqual(affectedTargets, ['tswebextension']);
+    assert.equal(rootAffected, false);
+});
+
+test('a package README.md change selects only the package itself', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/agtree/README.md']);
+
+    assert.deepEqual(affectedTargets, ['agtree']);
+    assert.equal(rootAffected, false);
+});
+
+test('Markdown next to the package sources selects only the package itself', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/agtree/src/parser/README.md']);
+
+    assert.deepEqual(affectedTargets, ['agtree']);
+    assert.equal(rootAffected, false);
+});
+
+test('a README.md of an example app selects only the examples target', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/examples/tswebextension-mv3/README.md']);
+
+    assert.deepEqual(affectedTargets, ['examples']);
+    assert.equal(rootAffected, false);
+});
+
+test('an .eslintrc change selects only the package itself', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/agtree/.eslintrc.cjs']);
+
+    assert.deepEqual(affectedTargets, ['agtree']);
+    assert.equal(rootAffected, false);
+});
+
+test('a nested .eslintrc change selects only the package itself', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/agtree/scripts/.eslintrc.cjs']);
+
+    assert.deepEqual(affectedTargets, ['agtree']);
+    assert.equal(rootAffected, false);
+});
+
+test('an .eslintignore change selects only the package itself', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/agtree/.eslintignore']);
+
+    assert.deepEqual(affectedTargets, ['agtree']);
+    assert.equal(rootAffected, false);
+});
+
+test('a flat ESLint config change selects only the package itself', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/dnr-rulesets/eslint.config.mjs']);
+
+    assert.deepEqual(affectedTargets, ['dnr-rulesets']);
+    assert.equal(rootAffected, false);
+});
+
+test('a Vitest config change selects only the package itself', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/agtree/vitest.config.ts']);
+
+    assert.deepEqual(affectedTargets, ['agtree']);
+    assert.equal(rootAffected, false);
+});
+
+test('a Vitest setup file change selects only the package itself', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/tswebextension/vitest.setup.ts']);
+
+    assert.deepEqual(affectedTargets, ['tswebextension']);
+    assert.equal(rootAffected, false);
+});
+
+test('an extra Vitest config change selects only the package itself', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/agtree/vitest.bench.config.ts']);
+
+    assert.deepEqual(affectedTargets, ['agtree']);
+    assert.equal(rootAffected, false);
+});
+
+test('a benign change mixed with a test change selects only the package itself', () => {
+    const { affectedTargets, rootAffected } = classify([
+        '.gitignore',
+        'packages/agtree/test/parser/x.test.ts',
+    ]);
+
+    assert.deepEqual(affectedTargets, ['agtree']);
+    assert.equal(rootAffected, false);
+});
+
+test('a test change mixed with a source change keeps the dependents', () => {
+    const { affectedTargets, rootAffected } = classify([
+        'packages/agtree/src/x.ts',
+        'packages/agtree/test/parser/x.test.ts',
+    ]);
+
+    assert.deepEqual(affectedTargets, agtreeWithDependents);
+    assert.equal(rootAffected, false);
+});
+
+test('tests of one package do not add dependents to a source change in another', () => {
+    const { affectedTargets, rootAffected } = classify([
+        'packages/css-tokenizer/test/css-tokenizer/x.test.ts',
+        'packages/tswebextension/src/x.ts',
+    ]);
+
+    assert.deepEqual(affectedTargets, ['css-tokenizer', ...tswebextensionWithDependents]);
+    assert.equal(rootAffected, false);
+});
+
+test('a test directory inside the package sources keeps the dependents', () => {
+    // Only the top-level test directories count as tests.
+    const { affectedTargets, rootAffected } = classify(['packages/agtree/src/test/x.ts']);
+
+    assert.deepEqual(affectedTargets, agtreeWithDependents);
+    assert.equal(rootAffected, false);
+});
+
+test('a test-only change reports the package as selected without its dependents', () => {
+    const { withoutDependents } = classify([
+        'packages/agtree/test/parser/x.test.ts',
+        'packages/tswebextension/src/x.ts',
+    ]);
+
+    assert.deepEqual(withoutDependents, ['agtree']);
+});
+
+test('a package is not reported when its dependency selects all the dependents', () => {
+    const { affectedTargets, withoutDependents } = classify([
+        'packages/agtree/test/parser/x.test.ts',
+        'packages/css-tokenizer/src/x.ts',
+    ]);
+
+    assert.deepEqual(affectedTargets, ['css-tokenizer', ...agtreeWithDependents]);
+    assert.deepEqual(withoutDependents, []);
+});
+
+test('a package is not reported when one of its dependents selects all the others', () => {
+    const { affectedTargets, withoutDependents } = classify([
+        'packages/agtree/test/parser/x.test.ts',
+        'packages/tsurlfilter/src/x.ts',
+    ]);
+
+    assert.deepEqual(affectedTargets, agtreeWithDependents);
+    assert.deepEqual(withoutDependents, []);
+});
+
+test('the full matrix reports no package as selected without its dependents', () => {
+    const { rootAffected, withoutDependents } = classify(['Dockerfile', 'packages/agtree/test/parser/x.test.ts']);
+
+    assert.equal(rootAffected, true);
+    assert.deepEqual(withoutDependents, []);
+});
+
+test('a package.json change keeps the dependents', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/agtree/package.json']);
+
+    assert.deepEqual(affectedTargets, agtreeWithDependents);
+    assert.equal(rootAffected, false);
+});
+
+test('the package.json of a test fixture keeps the dependents', () => {
+    // The fixture is a workspace project, so `pnpm install` in the jobs of the
+    // dependents checks its manifest against the lockfile.
+    const { affectedTargets, rootAffected } = classify(['packages/tsurlfilter/test/builders/rollup-ts/package.json']);
+
+    assert.deepEqual(affectedTargets, tsurlfilterWithDependents);
+    assert.equal(rootAffected, false);
+});
+
+test('a tsconfig change keeps the dependents', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/agtree/tsconfig.json']);
+
+    assert.deepEqual(affectedTargets, agtreeWithDependents);
+    assert.equal(rootAffected, false);
+});
+
+test('a build config change keeps the dependents', () => {
+    const { affectedTargets, rootAffected } = classify(['packages/agtree/rollup.config.ts']);
+
+    assert.deepEqual(affectedTargets, agtreeWithDependents);
+    assert.equal(rootAffected, false);
+});
+
+test('a package script change keeps the dependents', () => {
+    // The agtree build runs scripts/transform-dts.ts.
+    const { affectedTargets, rootAffected } = classify(['packages/agtree/scripts/transform-dts.ts']);
+
+    assert.deepEqual(affectedTargets, agtreeWithDependents);
+    assert.equal(rootAffected, false);
+});
+
 test('null change list (full run) forces the full matrix', () => {
     const { include, rootAffected } = classify(null);
 
@@ -182,14 +412,18 @@ test('null change list (full run) forces the full matrix', () => {
     assert.equal(rootAffected, true);
 });
 
-test('benign root paths are limited to the documented set', () => {
+test('benign paths are limited to the documented set', () => {
     const benign = [
         'CHANGELOG.md',
         'README.md',
         'LICENSE',
+        '.gitignore',
         'docs/guide.md',
         '.github/pull_request_template.md',
+        '.github/docs/prepare-release-monorepo.md',
         '.github/workflows/mirror.yml',
+        'packages/benchmarks/DEVELOPMENT.md',
+        'packages/examples/DEVELOPMENT.md',
     ];
     const failClosed = [
         'Dockerfile',
@@ -197,19 +431,23 @@ test('benign root paths are limited to the documented set', () => {
         '.dockerignore',
         'scripts/ci/compute-affected-packages.mjs',
         '.github/actions/docker-build/action.yml',
-        '.github/docs/x.md',
+        '.github/docs',
         'docs',
         '.github/workflows',
         '.github/workflows/build.yml',
         '.github/workflows/devex-bridge.yml',
         'packages/foo/x.ts',
+        'packages/foo/README.md',
+        'packages/foo/.gitignore',
+        'packages/benchmarks/run.ts',
+        'packages/examples/new-app/README.md',
     ];
 
     for (const file of benign) {
-        assert.equal(isBenignRootPath(file), true, `${file} must be benign`);
+        assert.equal(isBenignPath(file), true, `${file} must be benign`);
     }
     for (const file of failClosed) {
-        assert.equal(isBenignRootPath(file), false, `${file} must force the full matrix`);
+        assert.equal(isBenignPath(file), false, `${file} must force the full matrix`);
     }
 });
 
