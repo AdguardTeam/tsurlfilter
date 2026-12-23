@@ -327,6 +327,7 @@ describe('SimpleRegex.isHostWithPort', () => {
         { host: 'example.com', expected: false },
         { host: 'example.com.', expected: false },
         { host: 'example.com.:8080', expected: true },
+        { host: 'bücher.de:8080', expected: true },
         { host: 'example.com:abc', expected: false },
         { host: 'example.com^Path:8080', expected: false },
     ])('returns $expected for "$host"', ({ host, expected }) => {
@@ -337,6 +338,7 @@ describe('SimpleRegex.isHostWithPort', () => {
 describe('SimpleRegex.isPlainHost', () => {
     it.each([
         { host: 'example.com', expected: true },
+        { host: 'пример.рф', expected: true },
         { host: '[2001:db8::1]', expected: true },
         { host: '::1', expected: true },
         { host: '2001:db8::1', expected: true },

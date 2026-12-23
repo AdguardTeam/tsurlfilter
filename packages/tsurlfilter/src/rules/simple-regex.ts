@@ -139,10 +139,10 @@ export class SimpleRegex {
     private static readonly reHostPortSuffix: RegExp = /^(\[[^\]]*\]|[^:]+):\d+$/;
 
     /**
-     * Regexp matching a bracketed IPv6 literal, a hostname, or an IPv4
-     * address, without pattern syntax or wildcards.
+     * Regexp matching a bracketed IPv6 literal, a Unicode hostname, or an
+     * IPv4 address, without pattern syntax or wildcards.
      */
-    private static readonly rePlainHost: RegExp = /^(?:\[[0-9a-f:.]+\]|[a-z0-9._-]+)$/i;
+    private static readonly rePlainHost: RegExp = /^(?:\[[0-9a-f:.]+\]|[\p{L}\p{M}\p{N}._-]+)$/iu;
 
     /**
      * Regexp matching a bare IPv6 address.

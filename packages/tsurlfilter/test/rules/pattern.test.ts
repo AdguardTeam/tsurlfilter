@@ -119,6 +119,34 @@ describe('Pattern Tests', () => {
         )).toBeTruthy();
     });
 
+    it('matches a Unicode hostname pattern and its subdomains', () => {
+        const pattern = new Pattern('||пример.рф^');
+
+        expect(pattern.matchPattern(
+            new Request('https://пример.рф/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://под.пример.рф/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com/', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+    });
+
+    it('keeps Unicode hostname matching case-insensitive with $match-case', () => {
+        const pattern = new Pattern('||ПРИМЕР.рф^', true);
+
+        expect(pattern.matchPattern(
+            new Request('https://пример.рф/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+    });
+
     it('matches a port in a domain-anchored pattern', () => {
         const pattern = new Pattern('||example.com:8080^');
 
