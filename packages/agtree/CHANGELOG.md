@@ -143,7 +143,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `RegExpUtils.parseCoreLibsRegexArgument()` and
   `RegExpUtils.isCoreLibsRegexArgument()` are now exported. The first splits
   the `:contains()` arguments that CoreLibs reads as normal regular
-  expressions; the second also covers the underflow class, e.g. `/ads`.
+  expressions; the second also covers CoreLibs regular-expression arguments
+  without a usable pattern, e.g. `/ads`.
 - `SPECIAL_PSEUDO_CLASS_NAMES` is now exported, so consumers can use the
   same list of special pseudo-class names as the parser and the converter.
 - Added the `fingerprinting` value for the `$stealth` modifier.

@@ -998,6 +998,11 @@ export class WebRequestApi {
             documentId,
         } = details;
 
+        // The frame context is created before the new document is committed, so
+        // an earlier injection could land in the previous document, e.g. in the
+        // initial about:blank.
+        CosmeticApi.resetInjectionState(tabId, frameId);
+
         if (WebRequestApi.isFirefoxSubframe(frameId)) {
             // Firefox fires onCommitted for subframes before their requested
             // document is committed, and a redirect replaces the frame context

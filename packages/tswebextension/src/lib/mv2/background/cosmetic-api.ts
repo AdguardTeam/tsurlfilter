@@ -786,6 +786,28 @@ export class CosmeticApi extends CosmeticApiCommon {
     }
 
     /**
+     * Resets the CSS and JS injection state of the frame, so the next injection
+     * request reaches a newly committed document.
+     *
+     * A CSS injection that is still in progress is forgotten too: with a
+     * synthetic document id it cannot be told apart from an injection into the
+     * new document, and the new request would be skipped as a duplicate.
+     *
+     * @param tabId Tab id.
+     * @param frameId Frame id.
+     */
+    public static resetInjectionState(tabId: number, frameId: number): void {
+        const frameContext = tabsApi.getFrameContext(tabId, frameId);
+        if (!frameContext) {
+            return;
+        }
+
+        frameContext.isCssInjected = false;
+        frameContext.isJsInjected = false;
+        CosmeticApi.cssInjectionInFlight.delete(frameContext);
+    }
+
+    /**
      * Tells whether injection for the current frame document was already
      * requested.
      *

@@ -39,7 +39,7 @@ on:
         type: string
         default: npm
       dry_run:
-        description: 'Run npm publish with --dry-run (no registry contact). For CI testing.'
+        description: 'Run npm publish with --dry-run: nothing is published, but npm still contacts the registry and fails if a non-deprecated stable version is already published; a published prerelease or deprecated version still passes. For CI testing.'
         type: boolean
         default: false
       publish_target:

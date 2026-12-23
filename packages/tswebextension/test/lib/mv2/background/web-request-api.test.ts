@@ -516,6 +516,115 @@ describe('web request api', () => {
         });
     });
 
+    describe('cosmetic injection on document change', () => {
+        const tabId = 1;
+        const url = 'https://example.org/';
+
+        /**
+         * Emits the DOM content loaded event for the main frame.
+         *
+         * @param documentUrl URL of the loaded document.
+         * @param documentId Document id, if the browser provides it.
+         */
+        const emitDomContentLoaded = (documentUrl: string, documentId?: string): void => {
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onDomContentLoaded({
+                tabId,
+                frameId: MAIN_FRAME_ID,
+                url: documentUrl,
+                timeStamp: Date.now(),
+                ...(documentId && { documentId }),
+            });
+        };
+
+        /**
+         * Emits the committed event of the new document for the main frame.
+         *
+         * @param documentId Document id, if the browser provides it.
+         */
+        const emitCommitted = (documentId?: string): void => {
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onCommitted({
+                tabId,
+                frameId: MAIN_FRAME_ID,
+                url,
+                transitionType: 'link',
+                transitionQualifiers: [],
+                timeStamp: Date.now(),
+                ...(documentId && { documentId }),
+            });
+        };
+
+        beforeEach(() => {
+            const frame = new FrameMV2({
+                tabId,
+                frameId: MAIN_FRAME_ID,
+                parentFrameId: -1,
+                url,
+                timeStamp: Date.now(),
+            });
+            frame.preparedCosmeticResult = {
+                cssText: 'p { display: none !important; }',
+                scriptText: 'console.log("test");',
+                extCssRules: null,
+                areHitsStatsCollected: false,
+            };
+
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(frame);
+            vi.mocked(tabsApi.updateFrameContext).mockImplementation((_tabId, _frameId, partialFrameContext) => {
+                Object.assign(frame, partialFrameContext);
+            });
+            vi.spyOn(CosmeticApi, 'injectCss').mockResolvedValue(undefined);
+            vi.spyOn(CosmeticApi, 'injectScript').mockResolvedValue(undefined);
+        });
+
+        afterEach(() => {
+            vi.mocked(CosmeticApi.injectCss).mockRestore();
+            vi.mocked(CosmeticApi.injectScript).mockRestore();
+            vi.mocked(tabsApi.getFrameContext).mockReset();
+            vi.mocked(tabsApi.updateFrameContext).mockReset();
+        });
+
+        it('injects CSS and JS into the new document after a late event of the previous one', () => {
+            // The frame context already belongs to the new navigation,
+            // but the tab still shows the previous document.
+            emitDomContentLoaded('about:blank');
+            vi.mocked(CosmeticApi.injectCss).mockClear();
+            vi.mocked(CosmeticApi.injectScript).mockClear();
+
+            emitCommitted();
+
+            expect(CosmeticApi.injectCss).toHaveBeenCalledOnce();
+            expect(CosmeticApi.injectScript).toHaveBeenCalledOnce();
+        });
+
+        it('injects JS into the new document after an injection on response start', () => {
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onResponseStarted({
+                context: {
+                    tabId,
+                    frameId: MAIN_FRAME_ID,
+                    requestType: RequestType.Document,
+                    requestUrl: url,
+                } as RequestContext,
+            });
+            vi.mocked(CosmeticApi.injectScript).mockClear();
+
+            emitCommitted();
+
+            expect(CosmeticApi.injectScript).toHaveBeenCalledOnce();
+        });
+
+        it('does not repeat the injection when the committed document is loaded', () => {
+            // Without a real document id the injection is requested again.
+            emitCommitted('document-id');
+            emitDomContentLoaded(url, 'document-id');
+
+            expect(CosmeticApi.injectCss).toHaveBeenCalledOnce();
+            expect(CosmeticApi.injectScript).toHaveBeenCalledOnce();
+        });
+    });
+
     describe('canvas protection', () => {
         beforeEach(() => {
             vi.mocked(canvasInjection.inject).mockClear();

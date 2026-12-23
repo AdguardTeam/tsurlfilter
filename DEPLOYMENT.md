@@ -67,8 +67,12 @@ derived from the package changelog and injected temporarily by
 There is no version-increment workflow. Start the next release by dispatching
 `prepare-release.yml` with the next version.
 
-For a dry-run of the publish pipeline without touching the registry, dispatch
-`publish-release.yml` with `dry_run: true`.
+For a dry-run of the publish pipeline, dispatch `publish-release.yml` with
+`dry_run: true`. It does not publish, tag, or release, but `--dry-run` still
+contacts the registry and fails if a non-deprecated stable version is already
+published; a published prerelease or deprecated version still passes. An npm
+dry-run also still needs approval in the `npm` environment (Artifact Keeper
+publish is ungated).
 
 ### Re-running a release manually
 
@@ -98,10 +102,14 @@ and does not resolve the release PR's failure state.
   merge commit SHA of the release PR) in the `ref` input.
 
 - **Partial publish** (the version is already on the registry, but a later leg
-  failed — e.g. tag or mirror): do **not** re-dispatch — the publish would be
-  rejected (409) and the later legs are gated on a successful publish. Re-run
-  the failed jobs of the original run instead, so the tag and both GitHub
-  Releases (private and public) complete for the already-published version:
+  failed — e.g. tag or mirror): do **not** re-dispatch — the publish would
+  fail again. For a non-deprecated stable version, npm rejects it client-side
+  with `You cannot publish over the previously published versions: <version>.`;
+  a re-publish of a prerelease passes this check and is then rejected by the
+  registry with `E403`. The later legs are gated on a successful publish.
+  Re-run the failed jobs of the original run instead, so the tag and both
+  GitHub Releases (private and public) complete for the already-published
+  version:
 
   ```bash
   gh run rerun <run-id> --failed
@@ -113,16 +121,17 @@ and does not resolve the release PR's failure state.
   jobs* (`gh run rerun <run-id>`), which re-runs skipped jobs too, but a
   re-run replays the original workflow revision and commit SHA — the pre-fix
   `if` conditions would skip the same jobs again — and re-running the publish
-  leg would hit the 409 anyway. Re-dispatch with the pinned `ref` above only
-  if the version is not yet on the registry, otherwise complete the
-  tag, private-release, and mirror legs manually.
+  leg would fail with the duplicate-version error anyway. Re-dispatch with the
+  pinned `ref` above only if the version is not yet on the registry, otherwise
+  complete the tag, private-release, and mirror legs manually.
 
 - **Existing tag on the same commit**: do not retry with a fresh dispatch
   pinned to the merge commit SHA — when the version is already on the
-  registry, the dispatch fails at the publish leg with 409 and the tag job is
-  skipped. Re-run the failed jobs of the original run instead (including after
-  a partial publish), so the tag job keeps the existing `<package>-v<version>`
-  tag without a push and the remaining release legs complete.
+  registry, the dispatch fails at the publish leg with the duplicate-version
+  error and the tag job is skipped. Re-run the failed jobs of the original run
+  instead (including after a partial publish), so the tag job keeps the
+  existing `<package>-v<version>` tag without a push and the remaining release
+  legs complete.
 - **Existing tag on another commit**: if the tag already points at a different
   commit, the tag job fails without moving it. Do not rewrite or delete the
   tag — release a new patch (new version) instead. The publish workflow
