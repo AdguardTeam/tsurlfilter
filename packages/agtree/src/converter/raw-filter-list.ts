@@ -16,7 +16,6 @@ import type { ParseOptions } from '../ast-builder/options';
 import { RuleParserPipeline, type StructuralParseResult } from '../ast-builder/rule-parser';
 import { ProductCode } from '../compatibility-tables';
 import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
-import { RuleGenerator } from '../generator';
 import {
     isSelectorListCapacityError,
     SELECTOR_LIST_MAX_COMPLEX_MESSAGE,
@@ -30,9 +29,10 @@ import { isBlankLine } from '../utils/rule-range';
 
 import { BaseConverter } from './base-interfaces/base-converter';
 import { isConversionCandidate } from './candidate-filter';
+import { ConvertedRuleParser } from './converted-rule-parser';
 import { type FilterListConversionError, FilterListConversionResult } from './filter-list-conversion-result';
 import { CONVERTER_PARSE_OPTIONS, CONVERTER_PARSE_OPTIONS_RAW_HTML_BODIES } from './parse-options';
-import { RuleConverter } from './rule';
+import { convertCategoryToAdg } from './rule';
 import { createEmptyConversionSourceMap } from './source-map';
 
 /**
@@ -151,7 +151,7 @@ export class RawFilterListConverter extends BaseConverter {
                 // Candidate: build the AST from the SAME ctx (no re-tokenize),
                 // then convert + generate.
                 const ast = listParser.parseFromCurrentCtx(line, kind, parseOptions);
-                const conversion = RuleConverter.convertToAdg(ast);
+                const conversion = convertCategoryToAdg(ast);
 
                 if (!conversion.isConverted) {
                     // A selector list over the parser's capacity is a
@@ -170,17 +170,19 @@ export class RawFilterListConverter extends BaseConverter {
                     continue;
                 }
 
+                // An error here must not leave a partial record in the source map
+                const convertedLines = ConvertedRuleParser.generate(ast, conversion.result);
+
                 const originalIndex = sourceMap.originals.length;
                 sourceMap.originals.push(line);
 
-                const { result } = conversion;
-                for (let i = 0; i < result.length; i += 1) {
+                for (let i = 0; i < convertedLines.length; i += 1) {
                     const conversionIndex = convertedLength;
-                    const convertedLine = RuleGenerator.generate(result[i]);
+                    const convertedLine = convertedLines[i];
 
                     if (lineBreak.length > 0) {
                         append(convertedLine + lineBreak);
-                    } else if (i < result.length - 1) {
+                    } else if (i < convertedLines.length - 1) {
                         // No final line break, but the last rule expanded to
                         // multiple lines: separate them with LF.
                         append(`${convertedLine}${LF}`);

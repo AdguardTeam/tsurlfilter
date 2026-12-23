@@ -5,13 +5,13 @@
  */
 
 import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
-import { RuleGenerator } from '../generator';
 import { type AnyRule } from '../nodes';
 
 import { BaseConverter } from './base-interfaces/base-converter';
 import { type ConversionResult, createConversionResult } from './base-interfaces/conversion-result';
+import { ConvertedRuleParser } from './converted-rule-parser';
 import { CONVERTER_PARSE_OPTIONS, CONVERTER_PARSE_OPTIONS_RAW_HTML_BODIES } from './parse-options';
-import { RuleConverter } from './rule';
+import { convertCategoryToAdg } from './rule';
 import { sharedRuleParser } from './shared-rule-parser';
 
 /**
@@ -58,14 +58,14 @@ export class RawRuleConverter extends BaseConverter {
             }
         }
 
-        const conversionResult = RuleConverter.convertToAdg(ruleNode);
+        const conversionResult = convertCategoryToAdg(ruleNode);
 
         // If the rule was not converted, return the original rule text
         if (!conversionResult.isConverted) {
             return createConversionResult([rawRule], false);
         }
 
-        // Otherwise, serialize the converted rule nodes
-        return createConversionResult(conversionResult.result.map(RuleGenerator.generate), true);
+        // Otherwise, serialize and check the converted rule nodes
+        return createConversionResult(ConvertedRuleParser.generate(ruleNode, conversionResult.result), true);
     }
 }

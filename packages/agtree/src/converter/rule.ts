@@ -25,7 +25,7 @@ import { NetworkRuleConverter } from './network';
  *
  * @throws If the rule is invalid or cannot be converted.
  */
-const convertCategoryToAdg = (rule: AnyRule): NodeConversionResult<AnyRule> => {
+export const convertCategoryToAdg = (rule: AnyRule): NodeConversionResult<AnyRule> => {
     // Delegate conversion to the corresponding sub-converter
     // based on the rule category
     switch (rule.category) {

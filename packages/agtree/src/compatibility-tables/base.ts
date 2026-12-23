@@ -226,6 +226,12 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
     }
 
     /**
+     * Results of the wildcard queries of each row, by platform. The rows never
+     * change, and there are only a few wildcards.
+     */
+    private static readonly wildcardMatches = new WeakMap<object, Map<string, readonly unknown[]>>();
+
+    /**
      * Collects the unique compatibility data of a row that match the platform
      * query. Does not look at names.
      *
@@ -238,15 +244,28 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      *
      * @returns Unique matching data in the order they are found.
      */
-    private static collect<D>(row: HybridCompatibilityTableRow<D>, platform: Platform): D[] {
+    private static collect<D>(row: HybridCompatibilityTableRow<D>, platform: Platform): readonly D[] {
+        const platformName = platform.toString();
+
         if (!platform.isWildcard) {
-            const data = row.flatMap.get(platform.toString());
+            const data = row.flatMap.get(platformName);
             return data ? [data] : [];
+        }
+
+        let rowMatches = CompatibilityTableBase.wildcardMatches.get(row);
+        if (!rowMatches) {
+            rowMatches = new Map();
+            CompatibilityTableBase.wildcardMatches.set(row, rowMatches);
+        }
+
+        const known = rowMatches.get(platformName);
+        if (known) {
+            return known as readonly D[];
         }
 
         const matches: D[] = [];
 
-        if (platform.toString() === WILDCARD_ANY) {
+        if (platformName === WILDCARD_ANY) {
             for (const code of getValidProductCodes()) {
                 matches.push(...row.trie.query([code]));
             }
@@ -256,7 +275,10 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
 
         // Deduplicate by object identity: one entry is stored once per
         // concrete platform it expands to.
-        return Array.from(new Set(matches));
+        const uniqueMatches = Array.from(new Set(matches));
+        rowMatches.set(platformName, uniqueMatches);
+
+        return uniqueMatches;
     }
 
     /**

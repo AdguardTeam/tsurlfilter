@@ -11,9 +11,19 @@ import {
     NodeType,
     RuleCategory,
 } from '../nodes';
+import { RuleKind } from '../parser';
 
 import { CONVERTER_PARSE_OPTIONS } from './parse-options';
 import { sharedRuleParser } from './shared-rule-parser';
+
+/**
+ * Rule category of each structural rule kind.
+ */
+const CATEGORY_BY_KIND = {
+    [RuleKind.Network]: RuleCategory.Network,
+    [RuleKind.Comment]: RuleCategory.Comment,
+    [RuleKind.Cosmetic]: RuleCategory.Cosmetic,
+} as const;
 
 /**
  * Parses the text of converted rules, so the returned nodes are the same as the
@@ -32,6 +42,50 @@ export class ConvertedRuleParser {
      * @throws If the text of a converted rule is not a valid rule.
      */
     public static parse(original: AnyRule, converted: AnyRule[]): AnyRule[] {
+        return ConvertedRuleParser.run(original, converted, (text, rule, options) => {
+            const parsed = sharedRuleParser.parse(text, options);
+            ConvertedRuleParser.checkCategory(rule, parsed.category);
+
+            return parsed;
+        });
+    }
+
+    /**
+     * Generates the text of the converted rules and checks that it is valid.
+     * It gives the same errors as {@link parse}, but does not build nodes.
+     *
+     * @param original Original rule.
+     * @param converted Converted rules.
+     *
+     * @returns Texts of the converted rules.
+     *
+     * @throws If the text of a converted rule is not a valid rule.
+     */
+    public static generate(original: AnyRule, converted: AnyRule[]): string[] {
+        return ConvertedRuleParser.run(original, converted, (text, rule, options) => {
+            const { kind } = sharedRuleParser.parseStructural(text, options);
+            ConvertedRuleParser.checkCategory(rule, CATEGORY_BY_KIND[kind]);
+
+            return text;
+        });
+    }
+
+    /**
+     * Reads the text of every converted rule with the shared parser.
+     *
+     * @param original Original rule.
+     * @param converted Converted rules.
+     * @param read Function that reads the text of one converted rule.
+     *
+     * @returns Results of the function.
+     *
+     * @throws If the text of a converted rule is not a valid rule.
+     */
+    private static run<T>(
+        original: AnyRule,
+        converted: AnyRule[],
+        read: (text: string, rule: AnyRule, options: typeof CONVERTER_PARSE_OPTIONS) => T,
+    ): T[] {
         const isBodyRaw = ConvertedRuleParser.hasRawBody(original);
         const options = {
             ...CONVERTER_PARSE_OPTIONS,
@@ -41,7 +95,12 @@ export class ConvertedRuleParser {
         };
 
         try {
-            return converted.map((rule) => ConvertedRuleParser.parseText(rule, options));
+            return converted.map((rule) => read(RuleGenerator.generate(rule), rule, options));
+        } catch (error) {
+            if (error instanceof AdblockSyntaxError) {
+                throw new RuleConversionError(`The converted rule is not valid: ${error.message}`);
+            }
+            throw error;
         } finally {
             // Release the rule text and the grown token buffers
             sharedRuleParser.reset();
@@ -49,33 +108,17 @@ export class ConvertedRuleParser {
     }
 
     /**
-     * Parses the text of one converted rule.
+     * Checks that the parser reads the converted rule as the same kind of rule.
      *
      * @param rule Converted rule.
-     * @param options Parse options.
+     * @param category Category given by the parser.
      *
-     * @returns Parsed rule.
-     *
-     * @throws If the text is not a valid rule of the same category.
+     * @throws If the categories are different.
      */
-    private static parseText(rule: AnyRule, options: typeof CONVERTER_PARSE_OPTIONS): AnyRule {
-        const text = RuleGenerator.generate(rule);
-
-        let parsed: AnyRule;
-        try {
-            parsed = sharedRuleParser.parse(text, options);
-        } catch (error) {
-            if (error instanceof AdblockSyntaxError) {
-                throw new RuleConversionError(`The converted rule is not valid: ${error.message}`);
-            }
-            throw error;
-        }
-
-        if (parsed.category !== rule.category) {
+    private static checkCategory(rule: AnyRule, category: AnyRule['category']): void {
+        if (category !== rule.category) {
             throw new RuleConversionError('The converted rule is not valid: it has another meaning');
         }
-
-        return parsed;
     }
 
     /**
