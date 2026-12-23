@@ -16,8 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - Removed Online Malicious URL Blocklist (ID 208) from the MV3 rulesets
-  (`chromium-mv3`, `edge-mv3`, `opera-mv3`), because the filter is no longer
-  present in the filters metadata on `filters.adtidy.org`.
+  (`chromium-mv3`, `edge-mv3`, `opera-mv3`), because the filter grew and no
+  longer fits the MV3 package size limit (AG-62056). Remove `208` from your
+  `filters` configuration when you update rulesets: an unknown ruleset ID
+  makes the browser reject the whole `updateEnabledRulesets()` call, and
+  `AdguardApi.start()` and `AdguardApi.configure()` in `@adguard/api-mv3`
+  throw `Failed to enable rulesets`.
 
 ### Fixed
 
