@@ -1819,6 +1819,39 @@ describe('Port in domain-anchored patterns', () => {
             ).getBasicResult(),
         ).toBeNull();
     });
+
+    it('matches credentials userinfo without matching a host in userinfo', () => {
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: '||example.com:8080^' }],
+        });
+
+        expect(
+            engine.matchRequest(
+                new Request('https://user:pw@example.com:8080/a', null, RequestType.Document),
+            ).getBasicResult(),
+        ).not.toBeNull();
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com:8080@evil.com/a', null, RequestType.Document),
+            ).getBasicResult(),
+        ).toBeNull();
+    });
+
+    it('does not let a port allowlist match a host in userinfo', () => {
+        const rules = ['||evil.com^', '@@||example.com:8080^'];
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: rules.join('\n') }],
+        });
+
+        const result = engine.matchRequest(
+            new Request('https://example.com:8080@evil.com/a', null, RequestType.Document),
+        );
+        const basicRule = result.getBasicResult();
+
+        expect(basicRule).not.toBeNull();
+        expect(basicRule!.isAllowlist()).toBe(false);
+        expect(engine.retrieveRuleText(basicRule!.getFilterListId(), basicRule!.getIndex())).toBe('||evil.com^');
+    });
 });
 
 describe('Unsafe rules can be ignored', () => {

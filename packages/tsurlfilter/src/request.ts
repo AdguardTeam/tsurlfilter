@@ -59,6 +59,11 @@ export class Request {
     public readonly urlLowercase: string;
 
     /**
+     * Request's port as written in the URL, or an empty string when absent.
+     */
+    public readonly port: string;
+
+    /**
      * Request's hostname.
      */
     public readonly hostname: string;
@@ -140,6 +145,7 @@ export class Request {
 
         this.urlLowercase = Request.compactUrl(url)!.toLowerCase();
         this.sourceUrl = Request.compactUrl(sourceUrl);
+        this.port = Request.extractPort(url);
 
         const tldResult = Request.parse(url);
 
@@ -168,6 +174,19 @@ export class Request {
         } else {
             this.thirdParty = null;
         }
+    }
+
+    /**
+     * Extracts the port from the URL authority without treating userinfo or a
+     * bracketed IPv6 literal as the host delimiter.
+     *
+     * @param url The URL to be parsed.
+     *
+     * @returns Port digits, or an empty string when the URL has no port.
+     */
+    private static extractPort(url: string): string {
+        const match = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/\\?#]*@)?(?:\[[^\]]*\]|[^:/\\?#]*):(\d+)(?:[/\\?#]|$)/i.exec(url);
+        return match ? match[1] : '';
     }
 
     /**

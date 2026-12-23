@@ -249,6 +249,66 @@ describe('Pattern Tests', () => {
         )).toBeTruthy();
     });
 
+    it('matches a host with a port without treating userinfo as the host', () => {
+        const pattern = new Pattern('||example.com:8080^');
+
+        expect(pattern.matchPattern(
+            new Request('https://user:pw@example.com:8080/a', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:8080@evil.com/a', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+    });
+
+    it('matches a path after a host with a port case-insensitively for the host', () => {
+        const pattern = new Pattern('||EXAMPLE.COM:8080/path', true);
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:8080/path', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://user:pw@example.com:8080/path', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://EXAMPLE.COM:8080/path', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:8080/Path', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:8080@evil.com/path', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:9090/path', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+
+        const trailingSlash = new Pattern('||example.com:8080/path/');
+
+        expect(trailingSlash.matchPattern(
+            new Request('https://example.com:8080/path/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(trailingSlash.matchPattern(
+            new Request('https://example.com:8080/path', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+    });
+
     it('does not match non hostname cases', () => {
         const pattern = new Pattern('||*/te/^');
 

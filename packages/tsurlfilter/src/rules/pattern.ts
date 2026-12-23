@@ -47,6 +47,16 @@ export class Pattern {
     private hostname: string | undefined;
 
     /**
+     * Parsed hostname port.
+     */
+    private port: string | undefined;
+
+    /**
+     * Parsed regex for the path after a domain-anchored host with a port.
+     */
+    private pathRegex: RegExp | undefined;
+
+    /**
      * Parsed regular expression.
      */
     private regex: RegExp | undefined;
@@ -111,11 +121,22 @@ export class Pattern {
             // against the request's hostname only without matching
             // a regular expression.
             const hostname = stripHostBrackets(request.hostname);
-            return hostname === this.hostname
+            const hostnameMatches = hostname === this.hostname
                 || (// First light check without new string memory allocation
                     hostname.endsWith(this.hostname)
                     // Strict check
                     && hostname.endsWith(`.${this.hostname}`));
+            if (!hostnameMatches) {
+                return false;
+            }
+            if (this.port !== undefined && request.port !== this.port) {
+                return false;
+            }
+            if (this.pathRegex) {
+                return !this.regexInvalid
+                    && this.pathRegex.test(Pattern.getUrlPath(request.url));
+            }
+            return true;
         }
 
         // If the regular expression is invalid, just return false right away.
@@ -213,9 +234,9 @@ export class Pattern {
                 .slice(SimpleRegex.MASK_START_URL.length, this.pattern.length - SimpleRegex.MASK_SEPARATOR.length)
                 .toLowerCase();
             if (SimpleRegex.isHostWithPort(hostname)) {
-                // `Request.hostname` has no port, so this host-only pattern must
-                // match the URL; the host stays case-insensitive under `$match-case`.
-                this.compileRegex(true);
+                // `Request.hostname` has no port, so match the parsed host and port.
+                this.hostname = stripHostBrackets(SimpleRegex.stripHostPort(hostname));
+                this.port = hostname.slice(hostname.lastIndexOf(':') + 1);
                 return;
             }
             if (SimpleRegex.isPlainHost(hostname)) {
@@ -227,20 +248,85 @@ export class Pattern {
             }
         }
 
+        const hostWithPortPath = Pattern.parseHostWithPortPath(this.pattern);
+        if (hostWithPortPath) {
+            this.hostname = hostWithPortPath.hostname;
+            this.port = hostWithPortPath.port;
+            this.compilePathRegex(hostWithPortPath.path);
+            return;
+        }
+
         this.compileRegex();
     }
 
     /**
-     * Compiles this pattern regex.
+     * Parses a domain-anchored pattern with a plain host and explicit port
+     * followed by a path, such as `||example.com:8080/path`.
      *
-     * @param forceIgnoreCase Whether to compile a case-insensitive regex even
-     * with `$match-case`.
+     * @param pattern Pattern text.
+     *
+     * @returns Hostname, port and path, or null for another pattern.
      */
-    private compileRegex(forceIgnoreCase = false): void {
+    private static parseHostWithPortPath(pattern: string): { hostname: string; port: string; path: string } | null {
+        if (!pattern.startsWith(SimpleRegex.MASK_START_URL)) {
+            return null;
+        }
+
+        const pathIndex = pattern.indexOf(SimpleRegex.MASK_BACKSLASH);
+        if (pathIndex < 0) {
+            return null;
+        }
+
+        const hostWithPort = pattern
+            .slice(SimpleRegex.MASK_START_URL.length, pathIndex)
+            .toLowerCase();
+        if (!SimpleRegex.isHostWithPort(hostWithPort)) {
+            return null;
+        }
+
+        return {
+            hostname: stripHostBrackets(SimpleRegex.stripHostPort(hostWithPort)),
+            port: hostWithPort.slice(hostWithPort.lastIndexOf(':') + 1),
+            path: pattern.slice(pathIndex),
+        };
+    }
+
+    /**
+     * Compiles the path part of a domain-anchored host-with-port pattern.
+     *
+     * @param path Path part of the pattern.
+     */
+    private compilePathRegex(path: string): void {
+        try {
+            this.pathRegex = new RegExp(
+                SimpleRegex.patternToRegexp(`${SimpleRegex.MASK_PIPE}${path}`),
+                this.matchcase ? '' : 'i',
+            );
+        } catch (e) {
+            this.regexInvalid = true;
+        }
+    }
+
+    /**
+     * Extracts the part of the URL after its authority.
+     *
+     * @param url Request URL.
+     *
+     * @returns URL without scheme and authority.
+     */
+    private static getUrlPath(url: string): string {
+        const authority = /^[a-z][a-z0-9+.-]*:\/\/[^/\\?#]*/i.exec(url);
+        return authority ? url.slice(authority[0].length) : url;
+    }
+
+    /**
+     * Compiles this pattern regex.
+     */
+    private compileRegex(): void {
         const regexText = SimpleRegex.patternToRegexp(this.pattern);
         try {
             let flags = 'i';
-            if (this.matchcase && !forceIgnoreCase) {
+            if (this.matchcase) {
                 flags = '';
             }
             this.regex = new RegExp(regexText, flags);
