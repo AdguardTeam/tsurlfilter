@@ -134,6 +134,9 @@ describe('documentation extraction command', () => {
         await Promise.all([
             cp(join(PACKAGE, 'test/fixtures/doc-examples.json'), defaultFixture),
             cp(join(PACKAGE, 'test/compliance/sources.json'), defaultSources),
+            // The copied scripts import the issue names.
+            cp(join(PACKAGE, 'test/known-issues.ts'), join(directory, 'test/known-issues.ts')),
+            cp(join(PACKAGE, 'test/known-issue-keys.json'), join(directory, 'test/known-issue-keys.json')),
         ]);
         const [fixtureBefore, sourcesBefore] = await Promise.all([
             readFile(defaultFixture),

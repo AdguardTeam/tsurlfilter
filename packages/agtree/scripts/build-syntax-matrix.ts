@@ -19,6 +19,8 @@ import cosmeticBasic from '../test/cases/cosmetic/basic.cases';
 import modifierErrors from '../test/cases/errors/modifier.cases';
 import networkBasic from '../test/cases/network/basic.cases';
 import whitespace from '../test/cases/whitespace.cases';
+import { DocExamplesReader } from '../test/helpers/doc-examples';
+import { KnownIssue } from '../test/known-issues';
 
 import { CONVERSION_CASE_OVERRIDES, CONVERSION_CASES } from './conversion-edge-cases';
 import { DOCUMENTED_ROUND_TRIP } from './doc-example-review';
@@ -138,54 +140,54 @@ const SEED_CASES = new Map(
         .map((testCase) => [testCase.input, testCase]),
 );
 const EDGE_CASE_MARKERS: Readonly<Record<string, Pick<Case, 'known' | 'factsKnown' | 'roundTripKnown'>>> = {
-    'doc-cosmetic-002': { known: 'AG-63802' },
-    'doc-cosmetic-003': { known: 'AG-63802' },
-    'doc-cosmetic-004': { known: 'AG-63802' },
-    'doc-cosmetic-005': { known: 'AG-63802' },
-    'doc-cosmetic-006': { known: 'AG-63802' },
-    'doc-cosmetic-010': { factsKnown: 'AG-63802' },
-    'doc-cosmetic-012': { factsKnown: 'AG-63802' },
-    'doc-cosmetic-013': { known: 'AG-63802' },
-    'doc-cosmetic-014': { known: 'AG-63802' },
-    'doc-cosmetic-016': { known: 'AG-63802' },
-    'doc-cosmetic-017': { known: 'AG-63802' },
-    'doc-cosmetic-018': { known: 'AG-63806' },
-    'doc-cosmetic-019': { known: 'AG-63806' },
-    'doc-cosmetic-020': { known: 'AG-63802' },
-    'doc-cosmetic-022': { known: 'AG-63802' },
-    'doc-cosmetic-023': { known: 'AG-63802' },
-    'doc-cosmetic-024': { known: 'AG-63802' },
-    'doc-cosmetic-025': { factsKnown: 'AG-63802' },
-    'doc-cosmetic-026': { factsKnown: 'AG-63802' },
-    'doc-cosmetic-027': { known: 'AG-63802' },
-    'doc-cosmetic-028': { known: 'AG-63806' },
-    'doc-cosmetic-029': { known: 'AG-63802' },
-    'doc-cosmetic-030': { factsKnown: 'AG-63802' },
-    'doc-cosmetic-039': { roundTripKnown: 'AG-63802' },
-    'doc-cosmetic-043': { known: 'AG-63802' },
-    'doc-cosmetic-044': { known: 'AG-63802' },
-    'doc-cosmetic-045': { known: 'AG-63802' },
-    'doc-cosmetic-052': { known: 'AG-63802' },
-    'doc-cosmetic-053': { roundTripKnown: 'AG-63802' },
-    'doc-cosmetic-054': { factsKnown: 'AG-63802' },
-    'doc-cosmetic-055': { factsKnown: 'AG-63802' },
-    'doc-cosmetic-056': { factsKnown: 'AG-63802' },
-    'doc-cosmetic-057': { factsKnown: 'AG-63802' },
-    'doc-cosmetic-058': { factsKnown: 'AG-63802' },
-    'doc-cosmetic-059': { factsKnown: 'AG-63802' },
-    'doc-cosmetic-060': { factsKnown: 'AG-63802' },
-    'doc-comment-002': { factsKnown: 'AG-63802' },
-    'doc-comment-003': { factsKnown: 'AG-63802' },
-    'doc-comment-006': { factsKnown: 'AG-63802' },
-    'doc-comment-009': { factsKnown: 'AG-63802' },
-    'doc-comment-010': { factsKnown: 'AG-63802' },
-    'doc-comment-011': { factsKnown: 'AG-63802' },
-    'doc-comment-014': { known: 'AG-63806' },
-    'doc-comment-015': { known: 'AG-63802' },
-    'doc-list-001': { factsKnown: 'AG-63802', roundTripKnown: 'AG-63802' },
-    'doc-list-002': { factsKnown: 'AG-63802', roundTripKnown: 'AG-63802' },
-    'doc-list-004': { factsKnown: 'AG-63802', roundTripKnown: 'AG-63802' },
-    'doc-list-005': { factsKnown: 'AG-63802', roundTripKnown: 'AG-63802' },
+    'doc-cosmetic-002': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-003': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-004': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-005': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-006': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-010': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-012': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-013': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-014': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-016': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-017': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-018': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-019': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-020': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-022': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-023': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-024': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-025': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-026': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-027': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-028': { known: KnownIssue.V6Architecture },
+    'doc-cosmetic-029': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-030': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-039': { roundTripKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-043': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-044': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-045': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-052': { known: KnownIssue.LibraryDefect },
+    'doc-cosmetic-053': { roundTripKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-054': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-055': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-056': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-057': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-058': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-059': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-cosmetic-060': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-comment-002': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-comment-003': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-comment-006': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-comment-009': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-comment-010': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-comment-011': { factsKnown: KnownIssue.LibraryDefect },
+    'doc-comment-014': { known: KnownIssue.V6Architecture },
+    'doc-comment-015': { known: KnownIssue.LibraryDefect },
+    'doc-list-001': { factsKnown: KnownIssue.LibraryDefect, roundTripKnown: KnownIssue.LibraryDefect },
+    'doc-list-002': { factsKnown: KnownIssue.LibraryDefect, roundTripKnown: KnownIssue.LibraryDefect },
+    'doc-list-004': { factsKnown: KnownIssue.LibraryDefect, roundTripKnown: KnownIssue.LibraryDefect },
+    'doc-list-005': { factsKnown: KnownIssue.LibraryDefect, roundTripKnown: KnownIssue.LibraryDefect },
 };
 const CURATED_CASE_OVERRIDES: Readonly<Record<string, CuratedCaseOverride>> = {
     'NET-07': { input: 'ads.example.com', type: 'HostRule', options: { hostRules: true } },
@@ -284,7 +286,7 @@ const CURATED_VALIDATION: Readonly<Record<string, readonly ValidationExpectation
             kind: ValidationKind.Rule,
             platform: ValidationPlatform.AdgAny,
             verdict: ValidationVerdict.Error,
-            known: 'AG-63802',
+            known: KnownIssue.LibraryDefect,
         },
     ],
     'DIA-02': [
@@ -292,7 +294,7 @@ const CURATED_VALIDATION: Readonly<Record<string, readonly ValidationExpectation
             kind: ValidationKind.Rule,
             platform: ValidationPlatform.AbpAny,
             verdict: ValidationVerdict.Ok,
-            known: 'AG-63802',
+            known: KnownIssue.LibraryDefect,
         },
     ],
 };
@@ -854,7 +856,7 @@ function dialectRejections(
             dialect,
             {
                 error: { code: 'DialectNotAccepted', at },
-                known: 'AG-63806',
+                known: KnownIssue.V6Architecture,
             },
         ]),
     );
@@ -926,7 +928,7 @@ function generatedCase(row: GeneratedRow, index: number): CaseDraft {
             base.dialects = dialectRejections(UBO_DISABLED, `:${row.name}`);
         }
         if (['matches-media', 'matches-path'].includes(row.name)) {
-            base.roundTripKnown = 'AG-63802';
+            base.roundTripKnown = KnownIssue.LibraryDefect;
         }
     } else if (row.kind === GeneratedKind.Scriptlet) {
         base.facts = {
@@ -962,7 +964,7 @@ function generatedCase(row: GeneratedRow, index: number): CaseDraft {
             name: row.name,
             platform: PLATFORM[row.dialect],
             verdict: ValidationVerdict.Ok,
-            ...(hasSupportDefect(row, row.name) ? { known: 'AG-63802' } : {}),
+            ...(hasSupportDefect(row, row.name) ? { known: KnownIssue.LibraryDefect } : {}),
         });
         for (const alias of row.aliases ?? []) {
             base.validation.push({
@@ -970,7 +972,7 @@ function generatedCase(row: GeneratedRow, index: number): CaseDraft {
                 name: alias,
                 platform: PLATFORM[row.dialect],
                 verdict: ValidationVerdict.Ok,
-                ...(hasSupportDefect(row, alias) ? { known: 'AG-63802' } : {}),
+                ...(hasSupportDefect(row, alias) ? { known: KnownIssue.LibraryDefect } : {}),
             });
         }
         for (const mismatch of PRODUCT_MISMATCHES[row.id] ?? []) {
@@ -981,7 +983,7 @@ function generatedCase(row: GeneratedRow, index: number): CaseDraft {
                 verdict: mismatch.verdict,
                 ...(mismatch.verdict === ValidationVerdict.Error && RESOLVED_PRODUCT_ERRORS.has(row.id)
                     ? {}
-                    : { known: 'AG-63802' }),
+                    : { known: KnownIssue.LibraryDefect }),
             });
         }
     }
@@ -991,7 +993,7 @@ function generatedCase(row: GeneratedRow, index: number): CaseDraft {
                 kind: ValidationKind.Rule,
                 platform: PLATFORM[row.dialect],
                 verdict: ValidationVerdict.Error,
-                ...(EXTRA_DEFECTS.has(row.id) ? { known: 'AG-63802' } : {}),
+                ...(EXTRA_DEFECTS.has(row.id) ? { known: KnownIssue.LibraryDefect } : {}),
             },
         ];
     }
@@ -1030,13 +1032,13 @@ function curatedCase(row: Construct): CaseDraft | null {
         options: override.options,
     };
     if (CURATED_ERROR_DEFECTS.has(row.id)) {
-        result.known = 'AG-63802';
+        result.known = KnownIssue.LibraryDefect;
     }
     if (CURATED_FACT_DEFECTS.has(row.id)) {
-        result.factsKnown = 'AG-63802';
+        result.factsKnown = KnownIssue.LibraryDefect;
     }
     if (CURATED_ROUNDTRIP_DEFECTS.has(row.id)) {
-        result.roundTripKnown = 'AG-63802';
+        result.roundTripKnown = KnownIssue.LibraryDefect;
     }
     if (DOCUMENTED_ROUND_TRIP[input]) {
         result.roundTrip = DOCUMENTED_ROUND_TRIP[input].mode;
@@ -1044,9 +1046,9 @@ function curatedCase(row: Construct): CaseDraft | null {
     }
     if (row.id === 'COS-06') {
         result.dialects = {
-            adguard: { facts: result.facts!, factsKnown: 'AG-63802' },
-            ubo: { error: { code: 'DialectNotAccepted', at: '{' }, known: 'AG-63806' },
-            'adguard+ubo': { facts: result.facts!, factsKnown: 'AG-63802' },
+            adguard: { facts: result.facts!, factsKnown: KnownIssue.LibraryDefect },
+            ubo: { error: { code: 'DialectNotAccepted', at: '{' }, known: KnownIssue.V6Architecture },
+            'adguard+ubo': { facts: result.facts!, factsKnown: KnownIssue.LibraryDefect },
         };
     } else if (UBO_CURATED.has(row.id)) {
         result.dialects = dialectRejections(UBO_DISABLED, UBO_CURATED.get(row.id)!);
@@ -1074,22 +1076,22 @@ function scriptletDialects(row: GeneratedRow): Case['dialects'] {
 }
 
 /**
- * Tests whether a case contains a current AG-63802 expectation failure.
+ * Tests whether a case contains an expectation that fails because of a library defect.
  *
  * @param testCase Case to inspect.
  *
- * @returns Whether an AG-63802 marker is present.
+ * @returns Whether a library-defect marker is present.
  */
 function hasBehaviorDefect(testCase: Partial<Case> | CaseDraft | undefined): boolean {
     if (!testCase) {
         return false;
     }
     return Boolean(
-        [testCase.known, testCase.factsKnown, testCase.roundTripKnown].includes('AG-63802')
-            || testCase.validation?.some((expectation) => expectation.known === 'AG-63802')
-            || testCase.conversion?.known === 'AG-63802'
+        [testCase.known, testCase.factsKnown, testCase.roundTripKnown].includes(KnownIssue.LibraryDefect)
+            || testCase.validation?.some((expectation) => expectation.known === KnownIssue.LibraryDefect)
+            || testCase.conversion?.known === KnownIssue.LibraryDefect
             || Object.values(testCase.dialects ?? {}).some((dialect) => (
-                [dialect.known, dialect.factsKnown, dialect.roundTripKnown].includes('AG-63802')
+                [dialect.known, dialect.factsKnown, dialect.roundTripKnown].includes(KnownIssue.LibraryDefect)
             )),
     );
 }
@@ -1175,7 +1177,7 @@ function generatedDisposition(data: GeneratedRow): Disposition {
  * @returns Release note.
  */
 function defectNote(row: RowBase): string {
-    return `${row.construct} does not yet match the pinned documentation. AG-63802 tracks the correction.`;
+    return `${row.construct} does not yet match the pinned documentation. The correction is planned for AGTree v6.`;
 }
 
 /**
@@ -1403,7 +1405,7 @@ function build(
         rows.push({
             ...row,
             disposition,
-            gap: defective ? 'AG-63802' : row.gap,
+            gap: defective ? KnownIssue.LibraryDefect : row.gap,
             sources: sourceRefs,
             examples: {
                 input: curated?.ex ?? [],
@@ -1430,7 +1432,10 @@ function build(
                 missingCoverage,
                 intentionalLimitation: generatedLimitation(data),
                 dialectDifferences: null,
-                gap: disposition === Disposition.SupportedDefective || missingCoverage ? 'AG-63802' : null,
+                gap:
+                    disposition === Disposition.SupportedDefective || missingCoverage
+                        ? KnownIssue.LibraryDefect
+                        : null,
                 disposition,
                 notes: data.trusted ? 'Trust policy is a runtime concern.' : null,
             },
@@ -1460,7 +1465,7 @@ function build(
                 dialectDifferences: data.diff ?? null,
                 gap:
                     disposition === Disposition.SupportedDefective || (missingCoverage && data.gap)
-                        ? 'AG-63802'
+                        ? KnownIssue.LibraryDefect
                         : null,
                 disposition,
                 notes:
@@ -1526,7 +1531,7 @@ function build(
             }
             if (defective && row.disposition === Disposition.SupportedAndTested) {
                 row.disposition = Disposition.SupportedDefective;
-                row.gap = 'AG-63802';
+                row.gap = KnownIssue.LibraryDefect;
                 row.releaseNote = defectNote(row);
             }
             row.tests.push(testId);
@@ -1545,7 +1550,7 @@ function build(
         );
         if (defective && row.disposition === Disposition.SupportedAndTested) {
             row.disposition = Disposition.SupportedDefective;
-            row.gap = 'AG-63802';
+            row.gap = KnownIssue.LibraryDefect;
             row.releaseNote = defectNote(row);
         }
         row.tests = [...new Set(row.tests)];
@@ -1609,11 +1614,25 @@ const storedSources = JSON.parse(await readFile(join(PACKAGE, 'test/compliance/s
 if (JSON.stringify(registry) !== JSON.stringify(storedSources)) {
     throw new Error('The extracted sources.json differs from the loaded documents');
 }
-const fixture = JSON.parse(
+const fixture = DocExamplesReader.read(JSON.parse(
     await readFile(join(PACKAGE, 'test/fixtures/doc-examples.json'), 'utf8'),
-) as DocExamplesFixture;
+));
 const { matrix, cases, edgeCases } = build(documents, fixture);
 await writeFile(join(PACKAGE, 'test/compliance/syntax-matrix.json'), `${JSON.stringify(matrix, null, 2)}\n`);
+
+/**
+ * Turns issue names of serialized cases into `KnownIssue` members.
+ *
+ * @param text Serialized fragment with quoted issue names.
+ *
+ * @returns Fragment with enum members.
+ */
+function withKnownIssueMembers(text: string): string {
+    return Object.entries(KnownIssue).reduce(
+        (result, [member, value]) => result.replaceAll(`"${value}"`, `KnownIssue.${member}`),
+        text,
+    );
+}
 
 /**
  * Serializes behavior cases as formatted TypeScript.
@@ -1637,6 +1656,7 @@ async function writeCases(
         imports.splice(1, 0, 'ConversionTarget');
     }
     const banner = '/* eslint-disable max-len */\n'
+        + "import { KnownIssue } from '../../known-issues';\n"
         + `import { ${imports.join(', ')} } from '../_schema';\n\n`
         + '/**\n'
         + ` * ${description} Run scripts/build-syntax-matrix.ts to update.\n`
@@ -1655,7 +1675,8 @@ async function writeCases(
             /"verdict": "(ok|warning|error)"/g,
             (_match, verdict) => `"verdict": ValidationVerdict.${verdict[0].toUpperCase()}${verdict.slice(1)}`,
         )
-        .replace(/"target": "adg"/g, '"target": ConversionTarget.AdGuard');
+        .replace(/"target": "adg"/g, '"target": ConversionTarget.AdGuard')
+        .replace(/"(?:known|factsKnown|roundTripKnown)": "[^"]+"|"refs": \[[^\]]*\]/g, withKnownIssueMembers);
     const formatted = await format(
         `${banner}${serialized};\n\nexport default defineCases('${group}', cases);\n`,
         {

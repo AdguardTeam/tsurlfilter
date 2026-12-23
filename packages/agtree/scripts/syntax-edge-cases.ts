@@ -4,6 +4,7 @@
  */
 
 import type { Facts } from '../test/cases/_schema';
+import { KnownIssue } from '../test/known-issues';
 
 import type { EdgeCase } from './syntax-matrix-types';
 
@@ -100,15 +101,15 @@ export const EDGE_CASES: readonly EdgeCase[] = [
             'replace=/\\[/[/',
             'domain=example.org|example.net',
         ]),
-        factsKnown: 'AG-63802',
+        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-007',
         input: '$removeparam=/^(a|b),c,d$/',
         spec: ['NET-09', 'MODG-04'],
         facts: networkFacts('', ['removeparam=/^(a|b),c,d$/']),
-        factsKnown: 'AG-63802',
-        roundTripKnown: 'AG-63802',
+        factsKnown: KnownIssue.LibraryDefect,
+        roundTripKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-008',
@@ -133,7 +134,7 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         input: '||example.org^$removeparam=/^a$$/',
         spec: ['NET-12', 'MODG-04'],
         facts: networkFacts('||example.org^', ['removeparam=/^a$$/']),
-        factsKnown: 'AG-63802',
+        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-012',
@@ -188,36 +189,36 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         input: '$script, third-party',
         spec: ['NET-14'],
         error: { code: 'AdblockSyntaxError', at: ' ' },
-        known: 'AG-63802',
+        known: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-021',
         input: '$script ,third-party',
         spec: ['NET-14'],
         error: { code: 'AdblockSyntaxError', at: ' ' },
-        known: 'AG-63802',
+        known: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-022',
         input: '$ script',
         spec: ['NET-14'],
         error: { code: 'AdblockSyntaxError', at: ' ' },
-        known: 'AG-63802',
+        known: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-023',
         input: '$redirect= noopjs',
         spec: ['NET-14'],
         error: { code: 'AdblockSyntaxError', at: ' ' },
-        known: 'AG-63802',
+        known: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-024',
         input: '||example.com^ $script',
         spec: ['NET-14'],
         facts: networkFacts('||example.com^ ', ['script']),
-        factsKnown: 'AG-63802',
-        roundTripKnown: 'AG-63802',
+        factsKnown: KnownIssue.LibraryDefect,
+        roundTripKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-025',
@@ -236,21 +237,21 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         input: '$domain=a.com|b.com,,script',
         spec: ['MODG-08'],
         error: { code: 'AdblockSyntaxError', at: ',', occurrence: 2 },
-        known: 'AG-63802',
+        known: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-028',
         input: '$script,,image',
         spec: ['MODG-08'],
         error: { code: 'AdblockSyntaxError', at: ',', occurrence: 2 },
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-network-029',
         input: '$,script',
         spec: ['MODG-08'],
         error: { code: 'AdblockSyntaxError', at: ',' },
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-network-030',
@@ -263,14 +264,14 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         input: '@@||example.com^$',
         spec: ['MODG-08'],
         error: { code: 'AdblockSyntaxError', at: '$' },
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-network-032',
         input: '||example.com^$script,',
         spec: ['MODG-08'],
         error: { code: 'AdblockSyntaxError', at: ',' },
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-network-033',
@@ -303,7 +304,7 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         spec: ['NET-07', 'NET-08'],
         facts: { kind: NETWORK, type: 'HostRule', syntax: COMMON },
         options: { hostRules: true },
-        factsKnown: 'AG-63802',
+        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-038',
@@ -311,7 +312,7 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         spec: ['NET-08'],
         facts: { kind: NETWORK, type: 'HostRule', syntax: COMMON },
         options: { hostRules: true },
-        factsKnown: 'AG-63802',
+        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-039',
@@ -319,8 +320,8 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         spec: ['NET-07', 'NET-08'],
         facts: networkFacts('_200x250.png'),
         options: { hostRules: true },
-        factsKnown: 'AG-63802',
-        roundTripKnown: 'AG-63802',
+        factsKnown: KnownIssue.LibraryDefect,
+        roundTripKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-040',
@@ -335,7 +336,7 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         input: '@@',
         spec: ['NET-06'],
         error: { code: 'AdblockSyntaxError', at: '@@' },
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-001',
@@ -738,7 +739,7 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         input: 'example.org$$div::before',
         spec: ['HTML-04'],
         error: { code: 'AdblockSyntaxError', at: '::' },
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         options: { bodies: { html: true } },
     },
     {
@@ -876,14 +877,14 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         input: '!#include',
         spec: ['PRE-01'],
         error: { code: 'AdblockSyntaxError', at: 'include' },
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-comment-024',
         input: '!#if',
         spec: ['PRE-03'],
         error: { code: 'AdblockSyntaxError', at: 'if' },
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-comment-025',

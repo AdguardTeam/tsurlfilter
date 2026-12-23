@@ -5,9 +5,12 @@ import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { AdblockSyntaxError } from '../../src/errors/adblock-syntax-error';
 import { capacityOverrides } from '../../src/testing';
+import { KnownIssues } from '../known-issues';
 
 import { parseOutcome, uniqueFixtureLines } from './fixtures';
-import known from './known-violations.json';
+import knownViolations from './known-violations.json';
+
+const known = KnownIssues.checkRecords(knownViolations);
 
 const MINIMAL_CAPACITIES: ParserCapacity[] = [
     capacityOverrides.minimal,

@@ -1,3 +1,4 @@
+import { KnownIssue } from '../../known-issues';
 import { type Case, defineCases } from '../_schema';
 
 const cases = [{
@@ -22,12 +23,12 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '{' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             facts: {
@@ -37,8 +38,8 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
     },
 }, {
@@ -63,12 +64,12 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '{' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             facts: {
@@ -78,8 +79,8 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
     },
 }, {
@@ -104,12 +105,12 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '{' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             facts: {
@@ -119,8 +120,8 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
     },
 }, {
@@ -145,12 +146,12 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '{' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             facts: {
@@ -160,8 +161,8 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
     },
 }, {
@@ -186,12 +187,12 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '{' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             facts: {
@@ -201,8 +202,8 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
     },
 }, {
@@ -227,12 +228,12 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '{' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             facts: {
@@ -242,8 +243,8 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
     },
 }, {
@@ -290,12 +291,12 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '{' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             facts: {
@@ -305,8 +306,8 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
     },
 }, {
@@ -330,11 +331,11 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '{' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             facts: {
@@ -344,7 +345,7 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
         },
     },
 }, {
@@ -369,12 +370,12 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '{' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             facts: {
@@ -384,8 +385,8 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
-            roundTripKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
+            roundTripKnown: KnownIssue.LibraryDefect,
         },
     },
 }, {
@@ -408,11 +409,11 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '{' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             facts: {
@@ -422,7 +423,7 @@ const cases = [{
                 exception: false,
                 domains: [],
             },
-            factsKnown: 'AG-63802',
+            factsKnown: KnownIssue.LibraryDefect,
         },
     },
 }] satisfies Case[];

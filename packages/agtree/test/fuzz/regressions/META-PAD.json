@@ -4,7 +4,7 @@
     "options": "default",
     "invariant": "META-PAD",
     "signature": "META-PAD | NetworkRule | as-written: NetworkRule vs NetworkRule",
-    "issue": "AG-63802",
+    "issue": "library-defect",
     "status": "known",
     "origin": "semantic:required-rediscovery/trailing-modifier-space"
   },
@@ -13,7 +13,7 @@
     "options": "default",
     "invariant": "META-PAD",
     "signature": "META-PAD | NetworkRule | prefix-bom: NetworkRule vs NetworkRule",
-    "issue": "AG-63802",
+    "issue": "library-defect",
     "status": "known",
     "origin": "semantic:required-rediscovery/bom-padding"
   }

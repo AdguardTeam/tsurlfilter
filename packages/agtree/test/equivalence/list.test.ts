@@ -4,9 +4,12 @@ import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { type AnyRule, NodeType } from '../../src/nodes';
+import { KnownIssues } from '../known-issues';
 import { readFixtureLines } from '../state/fixtures';
 
-import known from './known-violations.json';
+import knownViolations from './known-violations.json';
+
+const known = KnownIssues.checkRecords(knownViolations);
 
 const FULL_OPTIONS: ParseOptions = {
     isLocIncluded: true,

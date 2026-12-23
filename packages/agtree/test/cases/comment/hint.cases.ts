@@ -1,3 +1,4 @@
+import { KnownIssue } from '../../known-issues';
 import { type Case, defineCases } from '../_schema';
 
 const cases = [{
@@ -29,7 +30,7 @@ const cases = [{
         type: 'HintCommentRule',
         syntax: 'AdGuard',
     },
-    roundTripKnown: 'AG-63802',
+    roundTripKnown: KnownIssue.LibraryDefect,
 }, {
     id: 'cmt-hint-004',
     input: '!+ HINT_NAME1() HINT_NAME2()',
@@ -39,7 +40,7 @@ const cases = [{
         type: 'HintCommentRule',
         syntax: 'AdGuard',
     },
-    roundTripKnown: 'AG-63802',
+    roundTripKnown: KnownIssue.LibraryDefect,
 }, {
     id: 'cmt-hint-005',
     input: '!+ HINT_NAME1(param0, param1)',

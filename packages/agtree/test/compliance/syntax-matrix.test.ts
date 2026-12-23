@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import * as z from 'zod';
 
+import { ExampleRole } from '../../scripts/doc-example-types';
 import { allCases } from '../cases';
 import fixtureJson from '../fixtures/doc-examples.json';
+import { DocExamplesReader } from '../helpers/doc-examples';
 import { parseAst } from '../helpers/parse';
+import { KnownIssue } from '../known-issues';
 
 import sourcesJson from './sources.json';
 import matrixJson from './syntax-matrix.json';
@@ -87,7 +90,7 @@ const matrix = z.object({
         missingCoverage: z.string().nullable(),
         intentionalLimitation: z.string().nullable(),
         dialectDifferences: z.string().nullable(),
-        gap: z.string().nullable(),
+        gap: z.nativeEnum(KnownIssue).nullable(),
         disposition: z.enum(DISPOSITIONS),
         notes: z.string().nullable(),
         releaseNote: z.string().optional(),
@@ -102,13 +105,7 @@ const matrix = z.object({
     }).strict()),
 }).strict().parse(matrixJson);
 
-const fixture = z.object({
-    examples: z.array(z.object({
-        id: z.string(),
-        role: z.string(),
-        known: z.record(z.string(), z.string()).optional(),
-    }).passthrough()),
-}).parse(fixtureJson);
+const fixture = DocExamplesReader.read(fixtureJson);
 
 const caseById = new Map(allCases.map((testCase) => [testCase.id, testCase]));
 const fixtureById = new Map(fixture.examples.map((example) => [example.id, example]));
@@ -196,7 +193,7 @@ describe('syntax traceability matrix', () => {
             } else if (row.disposition === 'supported-missing-test') {
                 expect(row.missingCoverage, row.id).toBeTruthy();
             } else if (row.disposition === 'supported-defective') {
-                expect(row.gap, row.id).toBe('AG-63802');
+                expect(row.gap, row.id).toBe(KnownIssue.LibraryDefect);
                 expect(row.releaseNote, row.id).toBeTruthy();
                 expect(row.tests.some((id) => {
                     const testCase = caseById.get(id);
@@ -224,7 +221,7 @@ describe('syntax traceability matrix', () => {
             if (row.disposition === 'supported-and-tested' && row.examples.mustReject.length > 0) {
                 expect(
                     row.tests.some((id) => caseById.get(id)?.error)
-                    || row.examples.fixtureIds.some((id) => fixtureById.get(id)?.role === 'invalid-syntax'),
+                    || row.examples.fixtureIds.some((id) => fixtureById.get(id)?.role === ExampleRole.InvalidSyntax),
                     row.id,
                 ).toBe(true);
             }
@@ -270,18 +267,18 @@ describe('syntax traceability matrix', () => {
             for (const id of row.tests) {
                 const testCase = caseById.get(id);
                 const dialects = Object.values(testCase?.dialects ?? {});
-                expect(testCase?.known, `${row.id}: ${id}`).not.toBe('AG-63802');
-                expect(testCase?.factsKnown, `${row.id}: ${id}`).not.toBe('AG-63802');
-                expect(testCase?.roundTripKnown, `${row.id}: ${id}`).not.toBe('AG-63802');
+                expect(testCase?.known, `${row.id}: ${id}`).not.toBe(KnownIssue.LibraryDefect);
+                expect(testCase?.factsKnown, `${row.id}: ${id}`).not.toBe(KnownIssue.LibraryDefect);
+                expect(testCase?.roundTripKnown, `${row.id}: ${id}`).not.toBe(KnownIssue.LibraryDefect);
                 expect(
-                    testCase?.validation?.some((expectation) => expectation.known === 'AG-63802'),
+                    testCase?.validation?.some((expectation) => expectation.known === KnownIssue.LibraryDefect),
                     `${row.id}: ${id}`,
                 ).not.toBe(true);
-                expect(testCase?.conversion?.known, `${row.id}: ${id}`).not.toBe('AG-63802');
+                expect(testCase?.conversion?.known, `${row.id}: ${id}`).not.toBe(KnownIssue.LibraryDefect);
                 expect(dialects.some((dialect) => (
-                    dialect.known === 'AG-63802'
-                    || dialect.factsKnown === 'AG-63802'
-                    || dialect.roundTripKnown === 'AG-63802'
+                    dialect.known === KnownIssue.LibraryDefect
+                    || dialect.factsKnown === KnownIssue.LibraryDefect
+                    || dialect.roundTripKnown === KnownIssue.LibraryDefect
                 )), `${row.id}: ${id}`).toBe(false);
                 expect(fixtureById.get(id)?.known, `${row.id}: ${id}`).toBeUndefined();
             }
@@ -291,7 +288,7 @@ describe('syntax traceability matrix', () => {
     it('keeps the ABP trailing-semicolon generation defect independent of name validation', () => {
         const row = matrix.rows.find((candidate) => candidate.id === 'SCRG-13');
         expect(row?.disposition).toBe('supported-defective');
-        expect(row?.tests.some((id) => caseById.get(id)?.roundTripKnown === 'AG-63802')).toBe(true);
+        expect(row?.tests.some((id) => caseById.get(id)?.roundTripKnown === KnownIssue.LibraryDefect)).toBe(true);
     });
 
     it('replaces catch-all heading ignores with reviewed reasons', () => {

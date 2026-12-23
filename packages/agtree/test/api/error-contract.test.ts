@@ -109,7 +109,7 @@ describe('error-code contract', () => {
     });
 
     for (const testCase of ERROR_CODE_INPUTS) {
-        it.fails(`[AG-63806] ${testCase.code} has a coded input — remove \`known\` if this passes`, () => {
+        it.fails(`[v6-architecture] ${testCase.code} has a coded input — remove \`known\` if this passes`, () => {
             if (!testCase.run) {
                 throw new Error(testCase.unavailableReason);
             }
@@ -123,7 +123,7 @@ describe('error-code contract', () => {
         });
     }
 
-    it.fails('[AG-63806] ParserLimitError exposes limit, max, and actual — remove `known` if this passes', () => {
+    it.fails('[v6-architecture] ParserLimitError exposes limit, max, and actual — remove `known` if fixed', () => {
         const error = new CapacityOverflowError('tokens', 1025, 1024) as unknown as Record<string, unknown>;
 
         expect(error).toMatchObject({

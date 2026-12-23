@@ -2,6 +2,8 @@
  * @file Types shared by the documentation extractor, the matrix builder, and their tests.
  */
 
+import type { KnownIssue } from '../test/known-issues';
+
 /**
  * Dialect of a documentation source.
  */
@@ -78,9 +80,9 @@ export enum AnchorStyle {
 }
 
 /**
- * Jira keys of the checks which currently fail, by check.
+ * Issues behind the checks which currently fail, by check.
  */
-export type KnownChecks = Partial<Record<ExampleCheck, string>>;
+export type KnownChecks = Partial<Record<ExampleCheck, KnownIssue>>;
 
 /**
  * Expected behavior of one example.

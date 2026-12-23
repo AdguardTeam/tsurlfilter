@@ -17,8 +17,11 @@ import { parseDomainList } from '../../src/ast-utils/parsing';
 import { AdblockSyntaxError } from '../../src/errors/adblock-syntax-error';
 import { FilterListScanner } from '../../src/filter-list/scanner';
 import { filterListScannerTestAccess, listParserTestAccess, ruleParserTestAccess } from '../../src/testing';
+import { KnownIssues } from '../known-issues';
 
-import known from './known-violations.json';
+import knownViolations from './known-violations.json';
+
+const known = KnownIssues.checkRecords(knownViolations);
 
 const SOURCE_SIZE = 16 * 1024 * 1024;
 

@@ -8,8 +8,11 @@ import { RuleGenerator } from '../../src/generator/rule-generator';
 import type { NetworkRule } from '../../src/nodes';
 import { CosmeticRuleDataReader, NetworkRuleDataReader, RuleKind } from '../../src/parser';
 import { modifierValidator } from '../../src/validator';
+import { KnownIssue, KnownIssues } from '../known-issues';
 
-import known from './known-violations.json';
+import knownViolations from './known-violations.json';
+
+const known = KnownIssues.checkRecords(knownViolations);
 
 /**
  * Contract assigned to a lifetime or misuse case.
@@ -56,9 +59,9 @@ interface MisuseCase {
     verify?: (value: unknown) => boolean;
 
     /**
-     * Fixing issue for a current contract failure.
+     * Issue behind a current contract failure.
      */
-    known?: string;
+    known?: KnownIssue;
 }
 
 /**
@@ -115,7 +118,7 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'reader kept across scanner rules',
         contract: MisuseContract.MustThrow,
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         run: () => {
             let reader: NetworkRuleDataReader | undefined;
             let output: unknown;
@@ -132,7 +135,7 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'reader used after scan() returns',
         contract: MisuseContract.MustThrow,
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         run: () => {
             let reader: NetworkRuleDataReader | undefined;
             new FilterListScanner().scan('||a.example^', (_kind, _start, _end, ctx) => {
@@ -144,7 +147,7 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'cosmetic reader after AST materialization',
         contract: MisuseContract.MustReturn,
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         verify: (value) => value === 2,
         run: () => {
             const parser = new RuleParserPipeline();
@@ -161,7 +164,7 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'network reader on a cosmetic rule',
         contract: MisuseContract.MustThrow,
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         run: () => new NetworkRuleDataReader(
             new RuleParserPipeline().parseStructural('a.com##.x').ctx,
         ).getPattern(),
@@ -169,7 +172,7 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'cosmetic reader on a network rule',
         contract: MisuseContract.MustThrow,
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         run: () => new CosmeticRuleDataReader(
             new RuleParserPipeline().parseStructural('||a.example^$script').ctx,
         ).getSeparator(),
@@ -177,7 +180,7 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'parseFromCurrentCtx with a different source',
         contract: MisuseContract.MustThrow,
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         run: () => {
             const parser = new RuleParserPipeline();
             const structural = parser.parseStructural('||a.example^$script');
@@ -187,7 +190,7 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'parseFromCurrentCtx with the wrong kind',
         contract: MisuseContract.MustThrow,
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         run: () => {
             const parser = new RuleParserPipeline();
             parser.parseStructural('||a.example^$script');
@@ -197,7 +200,7 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'parseFromCurrentCtx before parseStructural',
         contract: MisuseContract.MustThrow,
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         run: () => new RuleParserPipeline().parseFromCurrentCtx('||a.example^', RuleKind.Network),
     },
     {
@@ -208,7 +211,7 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'parse() with a line break in one rule',
         contract: MisuseContract.MustThrow,
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         run: () => new RuleParserPipeline().parse('||a.example^\n||b.example^'),
     },
     {
@@ -219,19 +222,19 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'NaN capacity',
         contract: MisuseContract.MustThrow,
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         run: () => new RuleParserPipeline({ itemCapacity: Number.NaN }).parse('||a.example^$a,b'),
     },
     {
         name: 'fractional capacity',
         contract: MisuseContract.MustThrow,
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         run: () => new RuleParserPipeline({ tokenCapacity: 2.5 }).parse('||a.example^'),
     },
     {
         name: 'capacity above the hard cap',
         contract: MisuseContract.MustThrow,
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         run: () => new RuleParserPipeline({ tokenCapacity: 2 ** 30 }),
     },
     {
@@ -242,7 +245,7 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'same list parser from its error callback',
         contract: MisuseContract.MustReturn,
-        known: 'AG-63806',
+        known: KnownIssue.V6Architecture,
         verify: (value) => value === 'InvalidRule,NetworkRule',
         run: () => {
             const parser = new FilterListPipeline();

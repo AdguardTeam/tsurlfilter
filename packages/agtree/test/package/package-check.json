@@ -3,31 +3,31 @@
     "knownRequireFailures": {
         ".": {
             "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         "./compat": {
             "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         "./parser": {
             "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         "./generator": {
             "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         "./converter": {
             "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         "./utils": {
             "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         "./walker": {
             "errorCode": "ERR_PACKAGE_PATH_NOT_EXPORTED",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         }
     },
     "behavior": {

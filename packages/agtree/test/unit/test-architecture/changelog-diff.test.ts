@@ -182,10 +182,10 @@ describe('changelog diff guard', () => {
     it('does not require a changelog for metadata-only changes', () => {
         const withMetadata = baseSource.replace(
             "spec: ['NET-1'],",
-            "spec: ['NET-1'], refs: ['AG-63802'], known: 'AG-63806',"
-                + " factsKnown: 'AG-63802', roundTripKnown: 'AG-63802',",
+            "spec: ['NET-1'], refs: [KnownIssue.LibraryDefect], known: KnownIssue.V6Architecture,"
+                + ' factsKnown: KnownIssue.LibraryDefect, roundTripKnown: KnownIssue.LibraryDefect,',
         );
-        const changedMetadata = withMetadata.replaceAll('AG-63802', 'AG-63810');
+        const changedMetadata = withMetadata.replaceAll('KnownIssue.LibraryDefect', 'KnownIssue.PublicApi');
 
         expect(compareCaseSources(withMetadata, changedMetadata)).toEqual([]);
     });

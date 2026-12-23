@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import * as z from 'zod';
 
 import {
     DocDialect,
     ExampleCheck,
     ExampleRole,
+    type FixtureExample,
     ParseVerdict,
     ReviewState,
     RoundTripMode,
@@ -16,7 +16,9 @@ import { type AnyRule, CosmeticRuleType, NetworkRuleType } from '../../src/nodes
 import { modifierValidator } from '../../src/validator';
 import { DialectConfiguration } from '../cases/_schema';
 import fixtureJson from '../fixtures/doc-examples.json';
+import { DocExamplesReader } from '../helpers/doc-examples';
 import { generateRule, parseAst } from '../helpers/parse';
+import { KnownIssue } from '../known-issues';
 
 const PLATFORM = {
     [DocDialect.AdGuard]: Platform.AdgAny,
@@ -30,40 +32,7 @@ const CONFIGURATION = {
     [DocDialect.Abp]: DialectConfiguration.Abp,
 } as const;
 
-const exampleSchema = z.object({
-    id: z.string().regex(/^[A-Z]+:[0-9a-f]{10}$/),
-    source: z.enum(['KB', 'UBO', 'PCF', 'RES', 'SCR', 'TSCR', 'RED', 'SCT', 'ABP', 'ABPS', 'ABPO']),
-    anchor: z.string().min(1),
-    text: z.string().min(1),
-    role: z.nativeEnum(ExampleRole),
-    expect: z.object({
-        parse: z.nativeEnum(ParseVerdict),
-        type: z.string().min(1).optional(),
-        roundTrip: z.nativeEnum(RoundTripMode).optional(),
-        roundTripOutput: z.string().optional(),
-        validator: z.nativeEnum(ValidatorVerdict).optional(),
-    }).strict(),
-    review: z.nativeEnum(ReviewState),
-    reason: z.string().min(1),
-    known: z.record(z.nativeEnum(ExampleCheck), z.literal('AG-63802')).optional(),
-    manual: z.literal(true).optional(),
-}).strict();
-
-const fixture = z.object({
-    format: z.literal('agtree-doc-examples/1'),
-    sources: z.record(z.string(), z.object({
-        url: z.string().url(),
-        revision: z.string().min(1),
-        dialect: z.nativeEnum(DocDialect),
-        licence: z.string().min(1),
-    }).strict()),
-    examples: z.array(exampleSchema),
-}).strict().parse(fixtureJson);
-
-/**
- * Example stored in the fixture.
- */
-type FixtureExample = z.infer<typeof exampleSchema>;
+const fixture = DocExamplesReader.read(fixtureJson);
 
 /**
  * Checks the source-product validator verdict for a parsed rule.
@@ -202,7 +171,7 @@ describe('documentation examples', () => {
         for (const example of examples) {
             expect(example.expect.validator).toBeUndefined();
             expect(example.expect.roundTrip).toBe(RoundTripMode.Exact);
-            expect(example.known).toEqual({ [ExampleCheck.RoundTrip]: 'AG-63802' });
+            expect(example.known).toEqual({ [ExampleCheck.RoundTrip]: KnownIssue.LibraryDefect });
         }
     });
 

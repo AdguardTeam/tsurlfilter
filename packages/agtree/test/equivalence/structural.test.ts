@@ -25,9 +25,12 @@ import {
     SYNTAX_ADG,
     SYNTAX_UBO,
 } from '../../src/utils/syntax-flags';
+import { KnownIssues } from '../known-issues';
 import { uniqueFixtureLines } from '../state/fixtures';
 
-import known from './known-violations.json';
+import knownViolations from './known-violations.json';
+
+const known = KnownIssues.checkRecords(knownViolations);
 
 const STRUCTURAL_OPTIONS: ParseOptions = {
     isLocIncluded: true,

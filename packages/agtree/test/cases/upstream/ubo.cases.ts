@@ -1,3 +1,4 @@
+import { KnownIssue } from '../../known-issues';
 import { type Case, defineCases } from '../_schema';
 
 /**
@@ -46,15 +47,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         abp: {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+abp': {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }] satisfies Case[];

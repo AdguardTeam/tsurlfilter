@@ -2,7 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type DocExamplesFixture, ReviewState } from './doc-example-types';
+import { DocExamplesReader } from '../test/helpers/doc-examples';
+
+import { ReviewState } from './doc-example-types';
 import { assertInspectedDesyncs, buildDocExamplesFixture, diffExamples } from './doc-examples-lib';
 import { loadSourceDocuments } from './doc-source-io';
 import { documentationSources } from './doc-sources';
@@ -53,7 +55,7 @@ const documents = await loadSourceDocuments(sources, {
     registryPath: option('--registry'),
 });
 const fixturePath = resolve(option('--fixture') ?? join(PACKAGE, 'test/fixtures/doc-examples.json'));
-const fixture = JSON.parse(await readFile(fixturePath, 'utf8')) as DocExamplesFixture;
+const fixture = DocExamplesReader.read(JSON.parse(await readFile(fixturePath, 'utf8')));
 const unreviewedIds: string[] = [];
 for (const document of documents) {
     assertInspectedDesyncs(document.source, document.desyncs);

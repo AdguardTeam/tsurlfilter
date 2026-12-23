@@ -4,7 +4,7 @@
     "options": "default",
     "invariant": "CAP",
     "signature": "CAP | CssInjectionRule | N/N/N: CssInjectionRule vs CssInjectionRule",
-    "issue": "AG-63802",
+    "issue": "library-defect",
     "status": "known",
     "origin": "semantic:required-rediscovery/small-buffer-domain-overwrite"
   }

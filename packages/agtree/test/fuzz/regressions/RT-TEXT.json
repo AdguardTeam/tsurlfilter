@@ -4,7 +4,7 @@
     "options": "default",
     "invariant": "RT-TEXT",
     "signature": "RT-TEXT | NetworkRule | \"…\" -> \"…\" [trailing-deletion@modifier-name]",
-    "issue": "AG-63802",
+    "issue": "library-defect",
     "status": "known",
     "origin": "semantic:required-rediscovery/modifier-text-loss"
   }

@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import * as yaml from 'js-yaml';
 
 import snapshot from '../../test/api/export-surface.json';
+import { KnownIssues } from '../../test/known-issues';
 import config from '../../test/package/package-check.json';
 import { runCommand, withTemporaryVersion } from '../run-smoke';
 
@@ -117,7 +118,9 @@ interface RequireOutcome {
 
 const packageDirectory = fileURLToPath(new URL('../../', import.meta.url));
 const repositoryRoot = resolve(packageDirectory, '../..');
-const knownRequireFailures = new Map(Object.entries(config.knownRequireFailures));
+const knownRequireFailures = new Map(Object.entries(
+    KnownIssues.checkRecords(config.knownRequireFailures),
+));
 const runtimeSnapshot: Record<string, unknown> = snapshot.runtime;
 const results: { name: string; status: CheckStatus; detail: string }[] = [];
 const sizes: Record<string, number> = {};
@@ -644,7 +647,9 @@ try {
                     throw new Error(outcome.message);
                 }
                 if (knownFailure) {
-                    throw new Error(`remove known require failure ${knownFailure.issue}`);
+                    throw new Error(
+                        `require() works now (${knownFailure.issue}): remove "${subpath}" from knownRequireFailures`,
+                    );
                 }
                 if (JSON.stringify(outcome.surface) !== JSON.stringify(runtimeSnapshot[subpath])) {
                     throw new Error('require export surface differs from the snapshot');

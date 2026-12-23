@@ -1,0 +1,9 @@
+{
+    "library-defect": "AG-63802",
+    "v6-architecture": "AG-63806",
+    "public-api": "AG-63804",
+    "converter-redesign": "AG-63805",
+    "cursor-allocations": "AG-63801",
+    "comparison-tools": "AG-63808",
+    "test-architecture": "AG-63810"
+}

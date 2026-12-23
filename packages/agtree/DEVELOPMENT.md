@@ -253,6 +253,14 @@ Build output goes to `dist/`:
 4. Run `pnpm lint` and `pnpm test`.
 5. Run `pnpm test:smoke` to verify exports.
 
+### Marking or Fixing a Known Wrong Result
+
+Tests mark a known wrong result as an expected failure with a name from the
+`KnownIssue` enum in `test/known-issues.ts`. The Jira key of each name is only
+in `test/known-issue-keys.json`. When you fix a defect, its marked test fails until
+you remove the marker. See "Known issues" in
+[test/README.md](test/README.md#known-issues) for the steps.
+
 ### Updating Compatibility Tables
 
 Compatibility tables in `src/compatibility-tables/` describe which adblocker

@@ -7,9 +7,12 @@ import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { FilterListScanner } from '../../src/filter-list/scanner';
 import { poison, ruleParserTestAccess } from '../../src/testing';
 import { TokenType } from '../../src/tokenizer/token-types';
+import { KnownIssues } from '../known-issues';
 
 import { fixtureSample, listTypeOutcome, parseOutcome } from './fixtures';
-import known from './known-violations.json';
+import knownViolations from './known-violations.json';
+
+const known = KnownIssues.checkRecords(knownViolations);
 
 const CONTAMINATING_RULE = '||x.com^$replace=/a/b/';
 const CONTAMINATED_RULE = '||a.com^$replace=';
@@ -34,7 +37,7 @@ function shuffled<T>(input: T[], seed: number): T[] {
 }
 
 describe('parser reuse', () => {
-    it.fails('[AG-63806] does not contaminate the next single-rule parse — remove `known` if this passes', () => {
+    it.fails('[v6-architecture] does not contaminate the next single-rule parse — remove `known` if fixed', () => {
         const parser = new RuleParserPipeline();
         parser.parse(CONTAMINATING_RULE);
 
@@ -43,7 +46,7 @@ describe('parser reuse', () => {
         );
     });
 
-    it.fails('[AG-63806] does not contaminate the next tolerant list parse — remove `known` if this passes', () => {
+    it.fails('[v6-architecture] does not contaminate the next tolerant list parse — remove `known` if fixed', () => {
         const parser = new FilterListPipeline();
         parser.parse(CONTAMINATING_RULE, { tolerant: true });
 
@@ -130,7 +133,7 @@ describe('re-entrant entry points', () => {
         '||fifth.example^',
     ].join('\n');
 
-    it.fails('[AG-63806] preserves complete ASTs after a nested list parse — remove `known` if this passes', () => {
+    it.fails('[v6-architecture] preserves complete ASTs after a nested list parse — remove `known` if fixed', () => {
         const parser = new FilterListPipeline();
         const innerSource = '||inner.example^\n||x^';
         let inner: ReturnType<FilterListPipeline['parse']> | undefined;
@@ -174,7 +177,7 @@ describe('re-entrant entry points', () => {
         expect(inner).toEqual(expectedInner);
     });
 
-    it.fails('[AG-63806] preserves outer and inner scans on re-entry — remove `known` if this passes', () => {
+    it.fails('[v6-architecture] preserves outer and inner scans on re-entry — remove `known` if this passes', () => {
         const scanner = new FilterListScanner();
         const outer: string[] = [];
         const inner: string[] = [];

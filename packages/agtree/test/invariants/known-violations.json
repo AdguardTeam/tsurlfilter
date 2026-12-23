@@ -3,4188 +3,4188 @@
     "invariant": "AST-LOC",
     "family": "corpus:fixture:bodies-locations/CssInjectionRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:fixture:bodies-locations/ElementHidingRule",
     "count": 335,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:fixture:bodies-locations/HtmlFilteringRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:fixture:locations/CssInjectionRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:fixture:locations/ElementHidingRule",
     "count": 335,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:fixture:locations/HtmlFilteringRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:mutation:bodies-locations/CssInjectionRule",
     "count": 34,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:mutation:bodies-locations/ElementHidingRule",
     "count": 3097,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:mutation:bodies-locations/HtmlFilteringRule",
     "count": 20,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:mutation:bodies-locations/JsInjectionRule",
     "count": 5,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:mutation:bodies-locations/PreProcessorCommentRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:mutation:bodies-locations/ScriptletInjectionRule",
     "count": 41,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:mutation:locations/CssInjectionRule",
     "count": 34,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:mutation:locations/ElementHidingRule",
     "count": 3097,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:mutation:locations/HtmlFilteringRule",
     "count": 27,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:mutation:locations/JsInjectionRule",
     "count": 5,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:mutation:locations/PreProcessorCommentRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:mutation:locations/ScriptletInjectionRule",
     "count": 41,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:padding:bodies-locations/CssInjectionRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:padding:bodies-locations/ElementHidingRule",
     "count": 149,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:padding:bodies-locations/HtmlFilteringRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:padding:locations/CssInjectionRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:padding:locations/ElementHidingRule",
     "count": 149,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "corpus:padding:locations/HtmlFilteringRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "fuzz:random:bodies-locations/CssInjectionRule",
     "count": 7,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "fuzz:random:bodies-locations/ElementHidingRule",
     "count": 62,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "fuzz:random:bodies-locations/HtmlFilteringRule",
     "count": 6,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "fuzz:random:bodies-locations/JsInjectionRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "fuzz:random:bodies-locations/Modifier",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "fuzz:random:bodies-locations/PreProcessorCommentRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "fuzz:random:bodies-locations/ScriptletInjectionRule",
     "count": 8,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "fuzz:random:locations/CssInjectionRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "fuzz:random:locations/ElementHidingRule",
     "count": 83,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "fuzz:random:locations/HtmlFilteringRule",
     "count": 5,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "fuzz:random:locations/Modifier",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-LOC",
     "family": "fuzz:random:locations/ScriptletInjectionRule",
     "count": 5,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:bodies-locations/CssInjectionRule",
     "count": 620,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:bodies-locations/ElementHidingRule",
     "count": 2812,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:bodies-locations/HtmlFilteringRule",
     "count": 306,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:bodies-locations/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:bodies-locations/NetworkRule",
     "count": 1348,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:bodies-locations/ScriptletInjectionRule",
     "count": 3005,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:bodies/CssInjectionRule",
     "count": 620,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:bodies/ElementHidingRule",
     "count": 2812,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:bodies/HtmlFilteringRule",
     "count": 306,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:bodies/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:bodies/NetworkRule",
     "count": 1348,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:bodies/ScriptletInjectionRule",
     "count": 3005,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:default/CssInjectionRule",
     "count": 620,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:default/ElementHidingRule",
     "count": 2812,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:default/HtmlFilteringRule",
     "count": 306,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:default/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:default/NetworkRule",
     "count": 1348,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:default/ScriptletInjectionRule",
     "count": 3005,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:host-rules/CssInjectionRule",
     "count": 620,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:host-rules/ElementHidingRule",
     "count": 2812,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:host-rules/HtmlFilteringRule",
     "count": 306,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:host-rules/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:host-rules/NetworkRule",
     "count": 1348,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:host-rules/ScriptletInjectionRule",
     "count": 3005,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:locations/CssInjectionRule",
     "count": 620,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:locations/ElementHidingRule",
     "count": 2812,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:locations/HtmlFilteringRule",
     "count": 306,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:locations/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:locations/NetworkRule",
     "count": 1348,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:locations/ScriptletInjectionRule",
     "count": 3005,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:raws/CssInjectionRule",
     "count": 620,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:raws/ElementHidingRule",
     "count": 2812,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:raws/HtmlFilteringRule",
     "count": 306,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:raws/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:raws/NetworkRule",
     "count": 1348,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:fixture:raws/ScriptletInjectionRule",
     "count": 3005,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies-locations/CssInjectionRule",
     "count": 4652,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies-locations/ElementHidingRule",
     "count": 12216,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies-locations/HintCommentRule",
     "count": 24,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies-locations/HtmlFilteringRule",
     "count": 2589,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies-locations/JsInjectionRule",
     "count": 3733,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies-locations/NetworkRule",
     "count": 18386,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies-locations/ScriptletInjectionRule",
     "count": 5642,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies/CssInjectionRule",
     "count": 4652,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies/ElementHidingRule",
     "count": 12216,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies/HintCommentRule",
     "count": 24,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies/HtmlFilteringRule",
     "count": 2589,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies/JsInjectionRule",
     "count": 3733,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies/NetworkRule",
     "count": 18386,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:bodies/ScriptletInjectionRule",
     "count": 5642,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:default/CssInjectionRule",
     "count": 4652,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:default/ElementHidingRule",
     "count": 12216,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:default/HintCommentRule",
     "count": 24,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:default/HtmlFilteringRule",
     "count": 3607,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:default/JsInjectionRule",
     "count": 3733,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:default/NetworkRule",
     "count": 18386,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:default/ScriptletInjectionRule",
     "count": 5642,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:locations/CssInjectionRule",
     "count": 4652,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:locations/ElementHidingRule",
     "count": 12216,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:locations/HintCommentRule",
     "count": 24,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:locations/HtmlFilteringRule",
     "count": 3607,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:locations/JsInjectionRule",
     "count": 3733,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:locations/NetworkRule",
     "count": 18386,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:mutation:locations/ScriptletInjectionRule",
     "count": 5642,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:bodies-locations/CssInjectionRule",
     "count": 345,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:bodies-locations/ElementHidingRule",
     "count": 1044,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:bodies-locations/HtmlFilteringRule",
     "count": 256,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:bodies-locations/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:bodies-locations/NetworkRule",
     "count": 1583,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:bodies-locations/ScriptletInjectionRule",
     "count": 550,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:bodies/CssInjectionRule",
     "count": 345,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:bodies/ElementHidingRule",
     "count": 1044,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:bodies/HtmlFilteringRule",
     "count": 256,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:bodies/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:bodies/NetworkRule",
     "count": 1583,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:bodies/ScriptletInjectionRule",
     "count": 550,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:default/CssInjectionRule",
     "count": 345,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:default/ElementHidingRule",
     "count": 1044,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:default/HtmlFilteringRule",
     "count": 308,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:default/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:default/NetworkRule",
     "count": 1583,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:default/ScriptletInjectionRule",
     "count": 550,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:locations/CssInjectionRule",
     "count": 345,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:locations/ElementHidingRule",
     "count": 1044,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:locations/HtmlFilteringRule",
     "count": 308,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:locations/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:locations/NetworkRule",
     "count": 1583,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "corpus:padding:locations/ScriptletInjectionRule",
     "count": 550,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies-locations/CssInjectionRule",
     "count": 301,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies-locations/ElementHidingRule",
     "count": 371,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies-locations/HintCommentRule",
     "count": 26,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies-locations/HtmlFilteringRule",
     "count": 212,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies-locations/JsInjectionRule",
     "count": 479,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies-locations/NetworkRule",
     "count": 1069,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies-locations/ParameterList",
     "count": 11,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies-locations/PreProcessorCommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies-locations/ScriptletInjectionRule",
     "count": 258,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies-locations/ScriptletInjectionRuleBody",
     "count": 11,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies/CssInjectionRule",
     "count": 250,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies/ElementHidingRule",
     "count": 389,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies/HintCommentRule",
     "count": 24,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies/HtmlFilteringRule",
     "count": 232,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies/JsInjectionRule",
     "count": 428,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies/NetworkRule",
     "count": 1110,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies/ParameterList",
     "count": 9,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies/ScriptletInjectionRule",
     "count": 280,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:bodies/ScriptletInjectionRuleBody",
     "count": 9,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:default/CssInjectionRule",
     "count": 287,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:default/ElementHidingRule",
     "count": 360,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:default/HintCommentRule",
     "count": 16,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:default/HtmlFilteringRule",
     "count": 404,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:default/JsInjectionRule",
     "count": 430,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:default/NetworkRule",
     "count": 1082,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:default/ParameterList",
     "count": 7,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:default/ScriptletInjectionRule",
     "count": 281,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:default/ScriptletInjectionRuleBody",
     "count": 7,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:locations/CssInjectionRule",
     "count": 272,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:locations/ElementHidingRule",
     "count": 392,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:locations/HintCommentRule",
     "count": 17,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:locations/HtmlFilteringRule",
     "count": 368,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:locations/JsInjectionRule",
     "count": 431,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:locations/NetworkRule",
     "count": 1097,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:locations/ParameterList",
     "count": 10,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:locations/ScriptletInjectionRule",
     "count": 263,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:random:locations/ScriptletInjectionRuleBody",
     "count": 10,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:zero-width:specialized-CssInjectionRule/CssInjectionRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:zero-width:specialized-ElementHidingRule/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:zero-width:specialized-HtmlFilteringRule/HtmlFilteringRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:zero-width:specialized-JsInjectionRule/JsInjectionRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:zero-width:specialized-NetworkRule/NetworkRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "fuzz:zero-width:specialized-ScriptletInjectionRule/ScriptletInjectionRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "grammar:cosmetic/CssInjectionRule",
     "count": 1307,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "grammar:cosmetic/ElementHidingRule",
     "count": 1089,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "grammar:cosmetic/HtmlFilteringRule",
     "count": 868,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "grammar:cosmetic/JsInjectionRule",
     "count": 434,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "grammar:cosmetic/ScriptletInjectionRule",
     "count": 1085,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "grammar:cross-family/CssInjectionRule",
     "count": 831,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "grammar:cross-family/ElementHidingRule",
     "count": 689,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "grammar:cross-family/HtmlFilteringRule",
     "count": 558,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "grammar:cross-family/JsInjectionRule",
     "count": 302,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "grammar:cross-family/NetworkRule",
     "count": 65,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "grammar:cross-family/ScriptletInjectionRule",
     "count": 701,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-PLAIN",
     "family": "grammar:large-body/ElementHidingRule",
     "count": 5000,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-SIG",
     "family": "fuzz:random:bodies-locations/Modifier",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-SIG",
     "family": "fuzz:random:locations/Modifier",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "AST-SIG",
     "family": "fuzz:zero-width:modifier/Modifier",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CAP",
     "family": "fuzz:random:bodies-locations/CssInjectionRule",
     "count": 10,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CAP",
     "family": "fuzz:random:bodies-locations/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CAP",
     "family": "fuzz:random:bodies/CssInjectionRule",
     "count": 9,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CAP",
     "family": "fuzz:random:bodies/ElementHidingRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CAP",
     "family": "fuzz:random:default/CssInjectionRule",
     "count": 11,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CAP",
     "family": "fuzz:random:default/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CAP",
     "family": "fuzz:random:locations/CssInjectionRule",
     "count": 7,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CAP",
     "family": "fuzz:random:locations/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies-locations/CommentRule",
     "count": 18,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies-locations/CssInjectionRule",
     "count": 622,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies-locations/ElementHidingRule",
     "count": 2812,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies-locations/HtmlFilteringRule",
     "count": 307,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies-locations/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies-locations/NetworkRule",
     "count": 3271,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies-locations/ScriptletInjectionRule",
     "count": 3006,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies/CommentRule",
     "count": 18,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies/CssInjectionRule",
     "count": 622,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies/ElementHidingRule",
     "count": 2812,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies/HtmlFilteringRule",
     "count": 307,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies/NetworkRule",
     "count": 3271,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:bodies/ScriptletInjectionRule",
     "count": 3006,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:default/CommentRule",
     "count": 18,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:default/CssInjectionRule",
     "count": 622,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:default/ElementHidingRule",
     "count": 2812,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:default/HtmlFilteringRule",
     "count": 307,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:default/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:default/NetworkRule",
     "count": 3271,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:default/ScriptletInjectionRule",
     "count": 3006,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:host-rules/CommentRule",
     "count": 18,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:host-rules/CssInjectionRule",
     "count": 622,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:host-rules/ElementHidingRule",
     "count": 2812,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:host-rules/HtmlFilteringRule",
     "count": 307,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:host-rules/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:host-rules/NetworkRule",
     "count": 3271,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:host-rules/ScriptletInjectionRule",
     "count": 3006,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:locations/CommentRule",
     "count": 18,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:locations/CssInjectionRule",
     "count": 622,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:locations/ElementHidingRule",
     "count": 2812,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:locations/HtmlFilteringRule",
     "count": 307,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:locations/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:locations/NetworkRule",
     "count": 3271,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:locations/ScriptletInjectionRule",
     "count": 3006,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:raws/CommentRule",
     "count": 18,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:raws/CssInjectionRule",
     "count": 622,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:raws/ElementHidingRule",
     "count": 2812,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:raws/FilterList",
     "count": 10300,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:raws/HtmlFilteringRule",
     "count": 307,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:raws/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:raws/NetworkRule",
     "count": 3271,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:fixture:raws/ScriptletInjectionRule",
     "count": 3006,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies-locations/CommentRule",
     "count": 587,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies-locations/CssInjectionRule",
     "count": 4670,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies-locations/ElementHidingRule",
     "count": 12216,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies-locations/HtmlFilteringRule",
     "count": 2600,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies-locations/JsInjectionRule",
     "count": 3733,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies-locations/NetworkRule",
     "count": 21661,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies-locations/ScriptletInjectionRule",
     "count": 5645,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies/CommentRule",
     "count": 587,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies/CssInjectionRule",
     "count": 4670,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies/ElementHidingRule",
     "count": 12216,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies/HtmlFilteringRule",
     "count": 2600,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies/JsInjectionRule",
     "count": 3733,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies/NetworkRule",
     "count": 21661,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies/ScriptletInjectionRule",
     "count": 5645,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:default/CommentRule",
     "count": 587,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:default/CssInjectionRule",
     "count": 4670,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:default/ElementHidingRule",
     "count": 12216,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:default/HtmlFilteringRule",
     "count": 3618,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:default/JsInjectionRule",
     "count": 3733,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:default/NetworkRule",
     "count": 21661,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:default/ScriptletInjectionRule",
     "count": 5645,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:locations/CommentRule",
     "count": 587,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:locations/CssInjectionRule",
     "count": 4670,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:locations/ElementHidingRule",
     "count": 12216,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:locations/HtmlFilteringRule",
     "count": 3618,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:locations/JsInjectionRule",
     "count": 3733,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:locations/NetworkRule",
     "count": 21661,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:locations/ScriptletInjectionRule",
     "count": 5645,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies-locations/CommentRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies-locations/CssInjectionRule",
     "count": 346,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies-locations/ElementHidingRule",
     "count": 1044,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies-locations/HtmlFilteringRule",
     "count": 256,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies-locations/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies-locations/NetworkRule",
     "count": 1852,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies-locations/ScriptletInjectionRule",
     "count": 550,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies/CommentRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies/CssInjectionRule",
     "count": 346,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies/ElementHidingRule",
     "count": 1044,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies/HtmlFilteringRule",
     "count": 256,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies/NetworkRule",
     "count": 1852,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:bodies/ScriptletInjectionRule",
     "count": 550,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:default/CommentRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:default/CssInjectionRule",
     "count": 346,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:default/ElementHidingRule",
     "count": 1044,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:default/HtmlFilteringRule",
     "count": 308,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:default/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:default/NetworkRule",
     "count": 1852,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:default/ScriptletInjectionRule",
     "count": 550,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:locations/CommentRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:locations/CssInjectionRule",
     "count": 346,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:locations/ElementHidingRule",
     "count": 1044,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:locations/HtmlFilteringRule",
     "count": 308,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:locations/JsInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:locations/NetworkRule",
     "count": 1852,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "corpus:padding:locations/ScriptletInjectionRule",
     "count": 550,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/CommentRule",
     "count": 170,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/CssInjectionRule",
     "count": 304,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/ElementHidingRule",
     "count": 371,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/HtmlFilteringRule",
     "count": 212,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/JsInjectionRule",
     "count": 479,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/Modifier",
     "count": 88,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/ModifierList",
     "count": 88,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/NetworkRule",
     "count": 1150,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/ScriptletInjectionRule",
     "count": 259,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/CommentRule",
     "count": 126,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/CssInjectionRule",
     "count": 250,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/ElementHidingRule",
     "count": 390,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/HtmlFilteringRule",
     "count": 232,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/JsInjectionRule",
     "count": 428,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/Modifier",
     "count": 80,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/ModifierList",
     "count": 80,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/NetworkRule",
     "count": 1186,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/ScriptletInjectionRule",
     "count": 280,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/CommentRule",
     "count": 181,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/CssInjectionRule",
     "count": 288,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/ElementHidingRule",
     "count": 360,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/HtmlFilteringRule",
     "count": 404,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/JsInjectionRule",
     "count": 430,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/Modifier",
     "count": 85,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/ModifierList",
     "count": 85,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/NetworkRule",
     "count": 1164,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/ScriptletInjectionRule",
     "count": 281,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/CommentRule",
     "count": 153,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/CssInjectionRule",
     "count": 272,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/ElementHidingRule",
     "count": 392,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/HtmlFilteringRule",
     "count": 369,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/JsInjectionRule",
     "count": 431,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/Modifier",
     "count": 85,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/ModifierList",
     "count": 85,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/NetworkRule",
     "count": 1176,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/ScriptletInjectionRule",
     "count": 265,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:zero-width:specialized-AgentCommentRule/CommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:zero-width:specialized-CommentRule/CommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:zero-width:specialized-CssInjectionRule/CssInjectionRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:zero-width:specialized-ElementHidingRule/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:zero-width:specialized-HintCommentRule/CommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:zero-width:specialized-HtmlFilteringRule/HtmlFilteringRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:zero-width:specialized-JsInjectionRule/JsInjectionRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:zero-width:specialized-MetadataCommentRule/CommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:zero-width:specialized-NetworkRule/NetworkRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:zero-width:specialized-PreProcessorCommentRule/CommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:zero-width:specialized-ScriptletInjectionRule/ScriptletInjectionRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:cosmetic/CssInjectionRule",
     "count": 1307,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:cosmetic/ElementHidingRule",
     "count": 1089,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:cosmetic/HtmlFilteringRule",
     "count": 868,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:cosmetic/JsInjectionRule",
     "count": 434,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:cosmetic/ScriptletInjectionRule",
     "count": 1085,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:cross-family/CommentRule",
     "count": 1082,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:cross-family/CssInjectionRule",
     "count": 831,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:cross-family/ElementHidingRule",
     "count": 689,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:cross-family/HtmlFilteringRule",
     "count": 558,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:cross-family/JsInjectionRule",
     "count": 302,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:cross-family/NetworkRule",
     "count": 123,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:cross-family/ScriptletInjectionRule",
     "count": 701,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:large-body/ElementHidingRule",
     "count": 5000,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:lenient/Modifier",
     "count": 4207,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:lenient/NetworkRule",
     "count": 4207,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:network/Modifier",
     "count": 5000,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:network/ModifierList",
     "count": 5000,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "grammar:network/NetworkRule",
     "count": 5000,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:bodies-locations/CssInjectionRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:bodies-locations/ElementHidingRule",
     "count": 8,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:bodies-locations/HtmlFilteringRule",
     "count": 21,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:bodies-locations/NetworkRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:bodies-locations/ScriptletInjectionRule",
     "count": 11,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:bodies/CssInjectionRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:bodies/ElementHidingRule",
     "count": 8,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:bodies/HtmlFilteringRule",
     "count": 28,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:bodies/ScriptletInjectionRule",
     "count": 15,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:default/CssInjectionRule",
     "count": 213,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:default/ElementHidingRule",
     "count": 5,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:default/ScriptletInjectionRule",
     "count": 13,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:locations/CssInjectionRule",
     "count": 205,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:locations/ElementHidingRule",
     "count": 8,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:locations/NetworkRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:locations/ScriptletInjectionRule",
     "count": 12,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "grammar:cosmetic/CssInjectionRule",
     "count": 872,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "COMPONENT",
     "family": "grammar:lenient/NetworkRule",
     "count": 1198,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-CLASS",
     "family": "fuzz:zero-width:logical/THROW",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-CLASS",
     "family": "grammar:cross-family/THROW",
     "count": 15,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-RANGE",
     "family": "corpus:mutation:bodies-locations/THROW",
     "count": 58,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-RANGE",
     "family": "corpus:mutation:bodies/THROW",
     "count": 58,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-RANGE",
     "family": "corpus:mutation:default/THROW",
     "count": 50,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-RANGE",
     "family": "corpus:mutation:locations/THROW",
     "count": 50,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-RANGE",
     "family": "fuzz:random:bodies-locations/THROW",
     "count": 17,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-RANGE",
     "family": "fuzz:random:bodies/THROW",
     "count": 16,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-RANGE",
     "family": "fuzz:random:default/THROW",
     "count": 26,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-RANGE",
     "family": "fuzz:random:locations/THROW",
     "count": 10,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-RANGE",
     "family": "fuzz:zero-width:scriptlet-abp/THROW",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-RANGE",
     "family": "fuzz:zero-width:scriptlet-adg/THROW",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-RANGE",
     "family": "fuzz:zero-width:scriptlet-ubo/THROW",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "ERR-RANGE",
     "family": "fuzz:zero-width:selector/THROW",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "GEN-OK",
     "family": "fuzz:random:bodies-locations/ScriptletInjectionRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "GEN-OK",
     "family": "fuzz:zero-width:specialized-ScriptletInjectionRule/ScriptletInjectionRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "GEN-OK",
     "family": "grammar:cross-family/ScriptletInjectionRule",
     "count": 282,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "GRAMMAR",
     "family": "grammar:cosmetic/THROW",
     "count": 217,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "GRAMMAR",
     "family": "grammar:lenient/NetworkRule",
     "count": 1198,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "GRAMMAR",
     "family": "grammar:lenient/THROW",
     "count": 793,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies-locations/CommentRule",
     "count": 113,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies-locations/ElementHidingRule",
     "count": 165,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies-locations/HintCommentRule",
     "count": 17,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies-locations/HtmlFilteringRule",
     "count": 51,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies-locations/JsInjectionRule",
     "count": 44,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies-locations/MetadataCommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies-locations/NetworkRule",
     "count": 251,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies-locations/PreProcessorCommentRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies-locations/ScriptletInjectionRule",
     "count": 76,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies-locations/THROW",
     "count": 111,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies/CommentRule",
     "count": 113,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies/ElementHidingRule",
     "count": 165,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies/HintCommentRule",
     "count": 17,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies/HtmlFilteringRule",
     "count": 51,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies/JsInjectionRule",
     "count": 44,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies/MetadataCommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies/NetworkRule",
     "count": 251,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies/PreProcessorCommentRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies/ScriptletInjectionRule",
     "count": 76,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:bodies/THROW",
     "count": 111,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:default/CommentRule",
     "count": 113,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:default/ElementHidingRule",
     "count": 165,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:default/HintCommentRule",
     "count": 17,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:default/HtmlFilteringRule",
     "count": 51,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:default/JsInjectionRule",
     "count": 44,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:default/MetadataCommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:default/NetworkRule",
     "count": 251,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:default/PreProcessorCommentRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:default/ScriptletInjectionRule",
     "count": 76,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:default/THROW",
     "count": 111,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:locations/CommentRule",
     "count": 113,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:locations/ElementHidingRule",
     "count": 165,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:locations/HintCommentRule",
     "count": 17,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:locations/HtmlFilteringRule",
     "count": 51,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:locations/JsInjectionRule",
     "count": 44,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:locations/MetadataCommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:locations/NetworkRule",
     "count": 251,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:locations/PreProcessorCommentRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:locations/ScriptletInjectionRule",
     "count": 76,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "corpus:padding:locations/THROW",
     "count": 111,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies-locations/CommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies-locations/CssInjectionRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies-locations/ElementHidingRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies-locations/HintCommentRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies-locations/HtmlFilteringRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies-locations/JsInjectionRule",
     "count": 5,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies-locations/MetadataCommentRule",
     "count": 5,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies-locations/NetworkRule",
     "count": 11,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies-locations/ScriptletInjectionRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies-locations/THROW",
     "count": 7,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies/AgentCommentRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies/CommentRule",
     "count": 6,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies/CssInjectionRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies/ElementHidingRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies/HintCommentRule",
     "count": 6,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies/HtmlFilteringRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies/JsInjectionRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies/MetadataCommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies/NetworkRule",
     "count": 12,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies/PreProcessorCommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies/ScriptletInjectionRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:bodies/THROW",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:default/AgentCommentRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:default/CommentRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:default/CssInjectionRule",
     "count": 6,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:default/ElementHidingRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:default/HintCommentRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:default/HtmlFilteringRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:default/JsInjectionRule",
     "count": 5,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:default/MetadataCommentRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:default/NetworkRule",
     "count": 12,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:default/ScriptletInjectionRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:default/THROW",
     "count": 6,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:locations/AgentCommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:locations/CommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:locations/CssInjectionRule",
     "count": 5,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:locations/ElementHidingRule",
     "count": 5,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:locations/HintCommentRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:locations/HtmlFilteringRule",
     "count": 6,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:locations/JsInjectionRule",
     "count": 6,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:locations/MetadataCommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:locations/NetworkRule",
     "count": 9,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:locations/PreProcessorCommentRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:locations/ScriptletInjectionRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "LIST",
     "family": "fuzz:random:locations/THROW",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies-locations/CommentRule",
     "count": 441,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies-locations/CssInjectionRule",
     "count": 343,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies-locations/ElementHidingRule",
     "count": 701,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies-locations/HintCommentRule",
     "count": 70,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies-locations/HtmlFilteringRule",
     "count": 154,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies-locations/JsInjectionRule",
     "count": 176,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies-locations/MetadataCommentRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies-locations/NetworkRule",
     "count": 969,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies-locations/PreProcessorCommentRule",
     "count": 57,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies-locations/ScriptletInjectionRule",
     "count": 385,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies/CommentRule",
     "count": 441,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies/CssInjectionRule",
     "count": 343,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies/ElementHidingRule",
     "count": 701,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies/HintCommentRule",
     "count": 70,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies/HtmlFilteringRule",
     "count": 154,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies/JsInjectionRule",
     "count": 176,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies/MetadataCommentRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies/NetworkRule",
     "count": 969,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies/PreProcessorCommentRule",
     "count": 57,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:bodies/ScriptletInjectionRule",
     "count": 385,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:default/CommentRule",
     "count": 441,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:default/CssInjectionRule",
     "count": 343,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:default/ElementHidingRule",
     "count": 701,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:default/HintCommentRule",
     "count": 70,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:default/HtmlFilteringRule",
     "count": 205,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:default/JsInjectionRule",
     "count": 176,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:default/MetadataCommentRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:default/NetworkRule",
     "count": 969,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:default/PreProcessorCommentRule",
     "count": 57,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:default/ScriptletInjectionRule",
     "count": 385,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:locations/CommentRule",
     "count": 441,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:locations/CssInjectionRule",
     "count": 343,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:locations/ElementHidingRule",
     "count": 701,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:locations/HintCommentRule",
     "count": 70,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:locations/HtmlFilteringRule",
     "count": 205,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:locations/JsInjectionRule",
     "count": 176,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:locations/MetadataCommentRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:locations/NetworkRule",
     "count": 969,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:locations/PreProcessorCommentRule",
     "count": 57,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "corpus:padding:locations/ScriptletInjectionRule",
     "count": 385,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/AgentCommentRule",
     "count": 248,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/CommentRule",
     "count": 531,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/CssInjectionRule",
     "count": 275,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/ElementHidingRule",
     "count": 335,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/HintCommentRule",
     "count": 302,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/HtmlFilteringRule",
     "count": 179,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/JsInjectionRule",
     "count": 433,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/MetadataCommentRule",
     "count": 250,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/NetworkRule",
     "count": 1140,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/PreProcessorCommentRule",
     "count": 178,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/ScriptletInjectionRule",
     "count": 256,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies-locations/THROW",
     "count": 47,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/AgentCommentRule",
     "count": 242,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/CommentRule",
     "count": 516,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/CssInjectionRule",
     "count": 233,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/ElementHidingRule",
     "count": 359,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/HintCommentRule",
     "count": 300,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/HtmlFilteringRule",
     "count": 193,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/JsInjectionRule",
     "count": 391,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/MetadataCommentRule",
     "count": 269,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/NetworkRule",
     "count": 1183,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/PreProcessorCommentRule",
     "count": 165,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/ScriptletInjectionRule",
     "count": 264,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/THROW",
     "count": 51,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/AgentCommentRule",
     "count": 225,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/CommentRule",
     "count": 556,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/CssInjectionRule",
     "count": 270,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/ElementHidingRule",
     "count": 341,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/HintCommentRule",
     "count": 290,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/HtmlFilteringRule",
     "count": 363,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/JsInjectionRule",
     "count": 389,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/MetadataCommentRule",
     "count": 263,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/NetworkRule",
     "count": 1177,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/PreProcessorCommentRule",
     "count": 219,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/ScriptletInjectionRule",
     "count": 263,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:default/THROW",
     "count": 32,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/AgentCommentRule",
     "count": 258,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/CommentRule",
     "count": 525,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/CssInjectionRule",
     "count": 254,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/ElementHidingRule",
     "count": 361,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/HintCommentRule",
     "count": 276,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/HtmlFilteringRule",
     "count": 336,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/JsInjectionRule",
     "count": 380,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/MetadataCommentRule",
     "count": 229,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/NetworkRule",
     "count": 1191,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/PreProcessorCommentRule",
     "count": 174,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/ScriptletInjectionRule",
     "count": 251,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:locations/THROW",
     "count": 49,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RAW-GENERATION",
     "family": "corpus:fixture:raws/FilterList",
     "count": 8,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RAW-MISSING",
     "family": "corpus:fixture:raws/FilterList",
     "count": 15881,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "corpus:mutation:bodies-locations/CommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "corpus:mutation:bodies-locations/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "corpus:mutation:bodies-locations/HintCommentRule",
     "count": 8,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "corpus:mutation:bodies/CommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "corpus:mutation:bodies/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "corpus:mutation:bodies/HintCommentRule",
     "count": 8,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "corpus:mutation:default/CommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "corpus:mutation:default/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "corpus:mutation:default/HintCommentRule",
     "count": 8,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "corpus:mutation:locations/CommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "corpus:mutation:locations/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "corpus:mutation:locations/HintCommentRule",
     "count": 8,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "fuzz:random:bodies-locations/CommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "fuzz:random:bodies-locations/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "fuzz:random:bodies-locations/HintCommentRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "fuzz:random:bodies/CommentRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "fuzz:random:bodies/CssInjectionRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "fuzz:random:bodies/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "fuzz:random:bodies/HintCommentRule",
     "count": 8,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "fuzz:random:default/CommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "fuzz:random:default/HintCommentRule",
     "count": 6,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "fuzz:random:locations/HintCommentRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "grammar:cosmetic/ElementHidingRule",
     "count": 217,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "grammar:cross-family/CommentRule",
     "count": 640,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "grammar:cross-family/CssInjectionRule",
     "count": 198,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "grammar:cross-family/ElementHidingRule",
     "count": 73,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "grammar:cross-family/HtmlFilteringRule",
     "count": 93,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "grammar:cross-family/JsInjectionRule",
     "count": 42,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "grammar:cross-family/NetworkRule",
     "count": 14,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-AST",
     "family": "grammar:cross-family/ScriptletInjectionRule",
     "count": 104,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-FIX",
     "family": "fuzz:random:bodies-locations/HintCommentRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-FIX",
     "family": "fuzz:random:bodies/HintCommentRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-FIX",
     "family": "fuzz:random:default/HintCommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-FIX",
     "family": "grammar:cross-family/CommentRule",
     "count": 46,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-FIX",
     "family": "grammar:cross-family/CssInjectionRule",
     "count": 88,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-FIX",
     "family": "grammar:cross-family/ElementHidingRule",
     "count": 250,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-FIX",
     "family": "grammar:cross-family/HtmlFilteringRule",
     "count": 243,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-FIX",
     "family": "grammar:cross-family/JsInjectionRule",
     "count": 110,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-FIX",
     "family": "grammar:cross-family/MetadataCommentRule",
     "count": 21,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-FIX",
     "family": "grammar:cross-family/NetworkRule",
     "count": 7,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-FIX",
     "family": "grammar:cross-family/ScriptletInjectionRule",
     "count": 58,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:fixture:bodies-locations/CssInjectionRule",
     "count": 532,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:fixture:bodies/CssInjectionRule",
     "count": 532,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies-locations/CssInjectionRule",
     "count": 3764,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies-locations/ElementHidingRule",
     "count": 7,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies-locations/HintCommentRule",
     "count": 22,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies-locations/HtmlFilteringRule",
     "count": 33,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies-locations/NetworkRule",
     "count": 54,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies-locations/PreProcessorCommentRule",
     "count": 10,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies-locations/ScriptletInjectionRule",
     "count": 20,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies/CssInjectionRule",
     "count": 3764,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies/ElementHidingRule",
     "count": 7,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies/HintCommentRule",
     "count": 22,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies/HtmlFilteringRule",
     "count": 33,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies/NetworkRule",
     "count": 54,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies/PreProcessorCommentRule",
     "count": 10,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies/ScriptletInjectionRule",
     "count": 20,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:default/CssInjectionRule",
     "count": 190,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:default/ElementHidingRule",
     "count": 7,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:default/HintCommentRule",
     "count": 22,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:default/HtmlFilteringRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:default/NetworkRule",
     "count": 54,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:default/PreProcessorCommentRule",
     "count": 10,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:default/ScriptletInjectionRule",
     "count": 20,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:locations/CssInjectionRule",
     "count": 190,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:locations/ElementHidingRule",
     "count": 7,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:locations/HintCommentRule",
     "count": 22,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:locations/HtmlFilteringRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:locations/NetworkRule",
     "count": 54,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:locations/PreProcessorCommentRule",
     "count": 10,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:locations/ScriptletInjectionRule",
     "count": 20,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:padding:bodies-locations/CssInjectionRule",
     "count": 320,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:padding:bodies-locations/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:padding:bodies-locations/ScriptletInjectionRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:padding:bodies/CssInjectionRule",
     "count": 320,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:padding:bodies/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:padding:bodies/ScriptletInjectionRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:padding:default/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:padding:default/HtmlFilteringRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:padding:default/ScriptletInjectionRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:padding:locations/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:padding:locations/HtmlFilteringRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "corpus:padding:locations/ScriptletInjectionRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies-locations/AgentCommentRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies-locations/CssInjectionRule",
     "count": 252,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies-locations/ElementHidingRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies-locations/HintCommentRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies-locations/HtmlFilteringRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies-locations/JsInjectionRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies-locations/NetworkRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies-locations/PreProcessorCommentRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies-locations/ScriptletInjectionRule",
     "count": 8,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies/CssInjectionRule",
     "count": 211,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies/ElementHidingRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies/HintCommentRule",
     "count": 10,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies/JsInjectionRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies/NetworkRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies/PreProcessorCommentRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies/ScriptletInjectionRule",
     "count": 12,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:default/CssInjectionRule",
     "count": 45,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:default/ElementHidingRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:default/HintCommentRule",
     "count": 8,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:default/HtmlFilteringRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:default/JsInjectionRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:default/NetworkRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:default/PreProcessorCommentRule",
     "count": 4,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:default/ScriptletInjectionRule",
     "count": 18,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:locations/AgentCommentRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:locations/CssInjectionRule",
     "count": 38,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:locations/ElementHidingRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:locations/HintCommentRule",
     "count": 3,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:locations/HtmlFilteringRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:locations/JsInjectionRule",
     "count": 6,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:locations/NetworkRule",
     "count": 5,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:locations/PreProcessorCommentRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:random:locations/ScriptletInjectionRule",
     "count": 14,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:zero-width:specialized-CssInjectionRule/CssInjectionRule",
     "count": 1,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:zero-width:specialized-HtmlFilteringRule/HtmlFilteringRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "fuzz:zero-width:specialized-ScriptletInjectionRule/ScriptletInjectionRule",
     "count": 2,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "grammar:cosmetic/ElementHidingRule",
     "count": 217,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "grammar:cross-family/CommentRule",
     "count": 820,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "grammar:cross-family/CssInjectionRule",
     "count": 802,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "grammar:cross-family/ElementHidingRule",
     "count": 472,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "grammar:cross-family/HintCommentRule",
     "count": 19,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "grammar:cross-family/HtmlFilteringRule",
     "count": 540,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "grammar:cross-family/JsInjectionRule",
     "count": 207,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "grammar:cross-family/MetadataCommentRule",
     "count": 21,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "grammar:cross-family/NetworkRule",
     "count": 57,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "grammar:cross-family/PreProcessorCommentRule",
     "count": 89,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "grammar:cross-family/ScriptletInjectionRule",
     "count": 408,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   },
   {
     "invariant": "RT-TEXT",
     "family": "grammar:lenient/NetworkRule",
     "count": 1198,
-    "issue": "AG-63802"
+    "issue": "library-defect"
   }
 ]

@@ -1,3 +1,4 @@
+import { KnownIssue } from '../../known-issues';
 import { type Case, defineCases } from '../_schema';
 
 /**
@@ -35,14 +36,14 @@ const cases = [{
     spec: [],
     origin: 'released-diff:directive-text',
     error: { code: 'UnexpectedText', at: 'text' },
-    known: 'AG-63802',
+    known: KnownIssue.LibraryDefect,
 }, {
     id: 'cmt-hint-name-001',
     input: '!+ NOT_VALIDATE$third-party',
     spec: [],
     origin: 'released-diff:hint-name',
     error: { code: 'UnexpectedText', at: '$third-party' },
-    known: 'AG-63802',
+    known: KnownIssue.LibraryDefect,
 }, {
     id: 'cmt-aglint-001',
     input: '! aglint-disable rule-name',
@@ -70,7 +71,7 @@ const cases = [{
     loc: { 'modifiers[0]': ['redirect=noopjs', 1] },
     roundTrip: 'whitespace',
     roundTripOutput: '||example.com^$redirect=noopjs',
-    known: 'AG-63802',
+    known: KnownIssue.LibraryDefect,
 }, {
     id: 'net-replace-comma-001',
     input: '||example.com^$script,replace=/a{1,3}b//',
@@ -102,7 +103,7 @@ const cases = [{
     spec: [],
     origin: 'released-diff:modifier-text',
     error: { code: 'UnexpectedText', at: '}x' },
-    known: 'AG-63802',
+    known: KnownIssue.LibraryDefect,
 }, {
     id: 'cos-scriptlet-quote-001',
     input: String.raw`example.com##+js(aeld, , '\')`,
@@ -119,15 +120,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         abp: {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+abp': {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }] satisfies Case[];

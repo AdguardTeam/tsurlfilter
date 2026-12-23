@@ -9,7 +9,7 @@ import { RawListOracle } from './raw-list';
 
 testCorpusOption(CorpusOption.Raws);
 
-it.fails('[AG-63806] raw corpus parsing preserves nodes and byte-equal list generation', () => {
+it.fails('[v6-architecture] raw corpus parsing preserves nodes and byte-equal list generation', () => {
     const source = '! comment\r\n||example.com^\r\n';
     const list = parseList(source, { raws: true, locations: true });
 

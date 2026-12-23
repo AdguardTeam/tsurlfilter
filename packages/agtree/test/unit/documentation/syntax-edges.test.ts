@@ -41,7 +41,7 @@ describe('special syntax edges', () => {
         expect(uboParameters('+js(set, a, "")')[2]).toMatchObject({ value: '', quoteType: 'double' });
     });
 
-    it.fails('[AG-63802] represents an unquoted empty uBO argument — remove `known` if this passes', () => {
+    it.fails('[library-defect] represents an unquoted empty uBO argument — remove `known` if this passes', () => {
         expect(uboParameters('+js(set, a, )')[2]).toMatchObject({ value: '', quoteType: 'none' });
     });
 
@@ -53,7 +53,7 @@ describe('special syntax edges', () => {
         expect(ast.body.selectorList).toMatchObject({ type: NodeType.Raw, value: '.x,' });
     });
 
-    it.fails('[AG-63802] rejects a trailing selector comma in parsed body mode — remove `known` if this passes', () => {
+    it.fails('[library-defect] rejects a trailing selector comma in parsed body mode — remove `known` if fixed', () => {
         const input = 'example.com##.x,';
         expect(() => parseAst(input, { bodies: { selectors: true } })).toThrowSyntaxError(input, {
             code: 'AdblockSyntaxError',
@@ -69,7 +69,7 @@ describe('special syntax edges', () => {
         expect(ast.body.remove).toBe(true);
     });
 
-    it.fails('[AG-63802] retains raw declarations next to remove — remove `known` if this passes', () => {
+    it.fails('[library-defect] retains raw declarations next to remove — remove `known` if this passes', () => {
         const ast = parseAst('example.com#$#body { remove: true; debug: true; }');
         if (ast.type !== CosmeticRuleType.CssInjectionRule) {
             throw new Error(`Expected a CSS-injection rule, received ${ast.type}`);
@@ -81,7 +81,7 @@ describe('special syntax edges', () => {
         });
     });
 
-    it.fails('[AG-63802] retains debug next to remove during generation — remove `known` if this passes', () => {
+    it.fails('[library-defect] retains debug next to remove during generation — remove `known` if this passes', () => {
         const input = 'example.com#$#body { remove: true; debug: true; }';
         expect(generateRule(parseAst(input))).toBe(input);
     });
@@ -107,32 +107,32 @@ describe('special syntax edges', () => {
         expect(fromAst(list.children[1]).pattern).toBe('b');
     });
 
-    it.fails('[AG-63802] trims a trailing carriage return in the rule API — remove `known` if this passes', () => {
+    it.fails('[library-defect] trims a trailing carriage return in the rule API — remove `known` if fixed', () => {
         expect(fromAst(parseAst('||example.com^\r')).pattern).toBe('||example.com^');
     });
 
-    it.fails('[AG-63802] removes a trailing carriage return during generation — remove `known` if this passes', () => {
+    it.fails('[library-defect] removes a trailing carriage return during generation — remove `known` if fixed', () => {
         expect(generateRule(parseAst('||example.com^\r'))).toBe('||example.com^');
     });
 
-    it.fails('[AG-63802] treats a final carriage return as a line terminator — remove `known` if this passes', () => {
+    it.fails('[library-defect] treats a final carriage return as a line terminator — remove `known` if fixed', () => {
         const list = parseList('||example.com^\r');
         expect(list.children).toHaveLength(1);
         expect(fromAst(list.children[0]).pattern).toBe('||example.com^');
     });
 
-    it.fails('[AG-63802] keeps form feed inside one list rule — remove `known` if this passes', () => {
+    it.fails('[library-defect] keeps form feed inside one list rule — remove `known` if this passes', () => {
         expect(parseList('a.com##+js(nowoif)\fb.com##+js(nowoif)').children).toHaveLength(1);
     });
 
-    it.fails('[AG-63802] keeps form feed inside one AST conversion — remove `known` if this passes', () => {
+    it.fails('[library-defect] keeps form feed inside one AST conversion — remove `known` if this passes', () => {
         const input = 'a.com##+js(nowoif)\fb.com##+js(nowoif)';
         const converted = FilterListConverter.convertToAdg(parseList(input));
         expect(converted.result.children).toHaveLength(1);
         expect(generateList(converted.result).split('\n')).toHaveLength(1);
     });
 
-    it.fails('[AG-63802] reports or converts a form-feed rule without mangling — remove `known` if this passes', () => {
+    it.fails('[library-defect] reports or converts a form-feed rule without mangling — remove `known` if fixed', () => {
         const input = 'a.com##+js(nowoif)\fb.com##+js(nowoif)';
         const result = RawFilterListConverter.convertToAdg(input);
         if (result.errors.length > 0) {

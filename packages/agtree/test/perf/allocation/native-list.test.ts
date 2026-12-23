@@ -19,6 +19,6 @@ test('native list allocation samples are identical in 10 runs', () => {
     expectNativeStable(NativeEntry.List, measurements);
 });
 
-test.fails('[AG-63802] scriptlet-escaped-quotes allocation through list — remove known if this passes', () => {
+test.fails('[library-defect] scriptlet-escaped-quotes allocation through list — remove known if this passes', () => {
     expectNativeLinear(NativeEntry.List, measurements);
 });

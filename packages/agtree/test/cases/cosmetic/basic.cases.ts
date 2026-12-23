@@ -1,3 +1,4 @@
+import { KnownIssue } from '../../known-issues';
 import { type Case, defineCases } from '../_schema';
 
 const cases = [{
@@ -29,15 +30,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         abp: {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+abp': {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -57,15 +58,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         abp: {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+abp': {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -96,7 +97,7 @@ const cases = [{
         args: ['set-constant', 'a\\\\b'],
     },
     loc: { 'args[1]': ["'a\\\\b'", 1] } as Case['loc'],
-    known: 'AG-63802',
+    known: KnownIssue.LibraryDefect,
     origin: 'fuzz:seed=1,case=14',
 }] satisfies Case[];
 

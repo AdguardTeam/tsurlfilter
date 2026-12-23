@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { type Case, defineCaseCatalog, defineCases } from '../../cases/_schema';
+import docExamples from '../../fixtures/doc-examples.json';
+import { DocExamplesReader } from '../../helpers/doc-examples';
+import { KnownIssue } from '../../known-issues';
 
 const validCase = {
     id: 'net-basic-001',
@@ -58,7 +61,7 @@ describe('case schema', () => {
         })).toThrow(/duplicate input/i);
     });
 
-    it('validates error substrings, location occurrences and Jira keys', () => {
+    it('validates error substrings, location occurrences and known-issue names', () => {
         expect(() => defineCases('errors/basic', [{
             id: 'err-basic-001',
             input: '||example.com^$',
@@ -71,8 +74,17 @@ describe('case schema', () => {
         }])).toThrow(/occurrence/i);
         expect(() => defineCases('network/basic', [{
             ...validCase,
-            known: 'not-a-jira-key',
-        }])).toThrow(/Jira/i);
+            known: 'not-a-known-issue',
+        } as unknown as Case])).toThrow(/Known must be a name/);
+    });
+
+    it('rejects an unknown issue name in the documentation examples', () => {
+        const [example] = docExamples.examples;
+
+        expect(() => DocExamplesReader.read({
+            ...docExamples,
+            examples: [{ ...example, known: { parse: 'not-a-known-issue' } }],
+        })).toThrow(/known/);
     });
 
     it('validates location substrings against the input', () => {
@@ -185,7 +197,7 @@ describe('case schema', () => {
         expect(defineCases('network/basic', [{
             ...validCase,
             spec: [],
-            refs: ['AG-63802'],
+            refs: [KnownIssue.LibraryDefect],
         }])).toHaveLength(1);
     });
 

@@ -1,3 +1,4 @@
+import { KnownIssue } from '../../known-issues';
 import { type Case, defineCases } from '../_schema';
 
 const cases = [{
@@ -5,7 +6,7 @@ const cases = [{
     input: '||example.com^$',
     spec: ['MODG-08'],
     error: { code: 'MissingDelimiter', at: '$' },
-    known: 'AG-63806',
+    known: KnownIssue.V6Architecture,
 }] satisfies Case[];
 
 export default defineCases('errors/modifier', cases);

@@ -5,481 +5,481 @@
             "rule": "L2",
             "file": "src/ast-builder/cosmetic/scriptlet-injection.ts",
             "detail": "ast-builder -> compatibility-tables (src/compatibility-tables/platform.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/ast-builder/cosmetic/ubo-css-injection.ts",
             "detail": "ast-builder -> walker (src/walker/index.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/ast-builder/rule-parser.ts",
             "detail": "parser -> compatibility-tables (src/compatibility-tables/platform.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/compatibility-tables/base.ts",
             "detail": "compatibility-tables -> validator (src/compatibility-tables/validators/types.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/compatibility-tables/compatibility-table-data.ts",
             "detail": "compatibility-tables -> validator (src/compatibility-tables/validators/index.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/compatibility-tables/index.ts",
             "detail": "compatibility-tables -> validator (src/compatibility-tables/validators/types.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/compatibility-tables/modifiers.ts",
             "detail": "compatibility-tables -> parser (src/ast-utils/parsing.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/compatibility-tables/modifiers.ts",
             "detail": "compatibility-tables -> validator (src/compatibility-tables/validators/index.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/compatibility-tables/modifiers.ts",
             "detail": "compatibility-tables -> validator (src/compatibility-tables/validators/types.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/compatibility-tables/redirect-resource-bridge.ts",
             "detail": "compatibility-tables -> validator (src/compatibility-tables/validators/types.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/compatibility-tables/redirects.ts",
             "detail": "compatibility-tables -> validator (src/compatibility-tables/validators/types.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/compatibility-tables/schemas/modifier.ts",
             "detail": "compatibility-tables -> validator (src/compatibility-tables/validators/index.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/compatibility-tables/scriptlets.ts",
             "detail": "compatibility-tables -> parser (src/ast-builder/rule-parser.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/compatibility-tables/scriptlets.ts",
             "detail": "compatibility-tables -> validator (src/compatibility-tables/validators/types.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/filter-list/pipeline.ts",
             "detail": "parser -> compatibility-tables (src/compatibility-tables/platform.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/filter-list/pipeline.ts",
             "detail": "parser -> walker (src/walker/index.ts)",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/utils/index.ts",
             "detail": "utils -> structural (src/utils/regex-value-regions.ts)",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L3",
             "file": "src/ast-builder/cosmetic/scriptlet-injection.ts",
             "detail": "imports entry-only src/utils/index.ts",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L3",
             "file": "src/compatibility-tables/validators/pipe-separated-domains.ts",
             "detail": "imports entry-only src/utils/index.ts",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L3",
             "file": "src/compatibility-tables/validators/regexp.ts",
             "detail": "imports entry-only src/utils/index.ts",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L3",
             "file": "src/converter/cosmetic/index.ts",
             "detail": "imports entry-only src/utils/index.ts",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L3",
             "file": "src/converter/css/index.ts",
             "detail": "imports entry-only src/utils/index.ts",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L3",
             "file": "src/generator/cosmetic/html-filtering-body/adg-html-filtering-body-generator.ts",
             "detail": "imports entry-only src/utils/index.ts",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L3",
             "file": "src/generator/misc/parameter-generator.ts",
             "detail": "imports entry-only src/utils/index.ts",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "ast-builder",
             "detail": "directory cycle edge: ast-builder -> common",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "ast-builder",
             "detail": "directory cycle edge: ast-builder -> compatibility-tables",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "ast-builder",
             "detail": "directory cycle edge: ast-builder -> parser",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "ast-builder",
             "detail": "directory cycle edge: ast-builder -> utils",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "ast-utils",
             "detail": "directory cycle edge: ast-utils -> ast-builder",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "ast-utils",
             "detail": "directory cycle edge: ast-utils -> parser",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "ast-utils",
             "detail": "directory cycle edge: ast-utils -> utils",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "common",
             "detail": "directory cycle edge: common -> utils",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "compat",
             "detail": "directory cycle edge: compat -> ast-builder",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "compat",
             "detail": "directory cycle edge: compat -> utils",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "compatibility-tables",
             "detail": "directory cycle edge: compatibility-tables -> ast-builder",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "compatibility-tables",
             "detail": "directory cycle edge: compatibility-tables -> ast-utils",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "compatibility-tables",
             "detail": "directory cycle edge: compatibility-tables -> utils",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "compatibility-tables",
             "detail": "directory cycle edge: compatibility-tables -> validator",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "converter",
             "detail": "directory cycle edge: converter -> ast-builder",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "converter",
             "detail": "directory cycle edge: converter -> ast-utils",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "converter",
             "detail": "directory cycle edge: converter -> common",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "converter",
             "detail": "directory cycle edge: converter -> compatibility-tables",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "converter",
             "detail": "directory cycle edge: converter -> generator",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "converter",
             "detail": "directory cycle edge: converter -> parser",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "converter",
             "detail": "directory cycle edge: converter -> utils",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "generator",
             "detail": "directory cycle edge: generator -> common",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "generator",
             "detail": "directory cycle edge: generator -> utils",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "parser",
             "detail": "directory cycle edge: parser -> common",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "parser",
             "detail": "directory cycle edge: parser -> compat",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "parser",
             "detail": "directory cycle edge: parser -> utils",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "utils",
             "detail": "directory cycle edge: utils -> converter",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "utils",
             "detail": "directory cycle edge: utils -> parser",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "validator",
             "detail": "directory cycle edge: validator -> compatibility-tables",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "validator",
             "detail": "directory cycle edge: validator -> utils",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L5",
             "file": "src/compatibility-tables/schemas/index.ts",
             "detail": "export * from './base'",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L5",
             "file": "src/compatibility-tables/schemas/index.ts",
             "detail": "export * from './modifier'",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L5",
             "file": "src/compatibility-tables/schemas/index.ts",
             "detail": "export * from './platform'",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L5",
             "file": "src/compatibility-tables/schemas/index.ts",
             "detail": "export * from './redirect'",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L5",
             "file": "src/compatibility-tables/schemas/index.ts",
             "detail": "export * from './scriptlet'",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L5",
             "file": "src/index.ts",
             "detail": "export * from './converter'",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L5",
             "file": "src/parser/comment/index.ts",
             "detail": "export * from './types'",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L6",
             "file": "src/ast-builder/comment/hint.ts",
             "detail": "module-level plBuf = new Int32Array",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L6",
             "file": "src/ast-builder/comment/hint.ts",
             "detail": "module-level plTokenizer = new Tokenizer",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L6",
             "file": "src/ast-utils/parsing.ts",
             "detail": "module-level htmlBodyParser = new RuleParserPipeline",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L6",
             "file": "src/ast-utils/parsing.ts",
             "detail": "module-level listTokenizer = new Tokenizer",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L6",
             "file": "src/ast-utils/parsing.ts",
             "detail": "module-level modifierTokenizer = new Tokenizer",
-            "issue": "AG-63806"
+            "issue": "v6-architecture"
         },
         {
             "rule": "L6",
             "file": "src/compat/rule-parser.ts",
             "detail": "module-level RuleParser.PIPELINE = new RuleParserPipeline",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L6",
             "file": "src/converter/cosmetic/header-removal.ts",
             "detail": "module-level sharedRuleParser = new RuleParserPipeline",
-            "issue": "AG-63805"
+            "issue": "converter-redesign"
         },
         {
             "rule": "L6",
             "file": "src/converter/css/index.ts",
             "detail": "module-level sharedCursor = new CssCursor",
-            "issue": "AG-63805"
+            "issue": "converter-redesign"
         },
         {
             "rule": "L6",
             "file": "src/converter/raw-filter-list.ts",
             "detail": "module-level listParser = new RuleParserPipeline",
-            "issue": "AG-63805"
+            "issue": "converter-redesign"
         },
         {
             "rule": "L6",
             "file": "src/converter/raw-rule.ts",
             "detail": "module-level sharedRuleParser = new RuleParserPipeline",
-            "issue": "AG-63805"
+            "issue": "converter-redesign"
         },
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
             "detail": "runtime closure loads 13 file(s) of forbidden layer \"validator\", e.g. src/compatibility-tables/validators/csp-value.ts",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
             "detail": "runtime closure loads 2 file(s) of forbidden layer \"parser\", e.g. src/ast-builder/rule-parser.ts",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
             "detail": "runtime closure loads 31 file(s) of forbidden layer \"ast-builder\", e.g. src/ast-builder/comment/agent.ts",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
             "detail": "runtime closure loads 4 file(s) of forbidden layer \"tokenizer\", e.g. src/css/tokenizer/css-token-mapping.ts",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
             "detail": "runtime closure loads 45 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/generator/index.ts",
             "detail": "runtime closure loads 2 file(s) of forbidden layer \"tokenizer\", e.g. src/tokenizer/token-types.ts",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/generator/index.ts",
             "detail": "runtime closure loads 9 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/utils/index.ts",
             "detail": "runtime closure loads 2 file(s) of forbidden layer \"tokenizer\", e.g. src/tokenizer/token-types.ts",
-            "issue": "AG-63804"
+            "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/utils/index.ts",
             "detail": "runtime closure loads 9 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
-            "issue": "AG-63804"
+            "issue": "public-api"
         }
     ]
 }

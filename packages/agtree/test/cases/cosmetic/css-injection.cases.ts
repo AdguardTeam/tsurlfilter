@@ -1,4 +1,5 @@
 /* eslint-disable max-len */
+import { KnownIssue } from '../../known-issues';
 import { type Case, defineCases } from '../_schema';
 
 const cases = [{
@@ -355,7 +356,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: 'AG-63802',
+    roundTripKnown: KnownIssue.LibraryDefect,
 }, {
     id: 'cos-css-remove-008',
     input: "#$?#.banner { remove: true; content: '}' }",
@@ -367,7 +368,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: 'AG-63802',
+    roundTripKnown: KnownIssue.LibraryDefect,
 }, {
     id: 'cos-css-remove-009',
     input: "#$?#.x { content: 'remove: true' }",
@@ -517,15 +518,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -543,15 +544,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -569,15 +570,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -595,15 +596,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -621,15 +622,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -647,15 +648,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -673,15 +674,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -699,15 +700,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }, {
@@ -725,15 +726,15 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         ubo: {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
         'adguard+ubo': {
             error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }] satisfies Case[];

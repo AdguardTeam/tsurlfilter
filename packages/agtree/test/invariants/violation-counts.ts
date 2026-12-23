@@ -1,3 +1,5 @@
+import { KnownIssue, KnownIssues } from '../known-issues';
+
 import type { InvariantId, Violation } from './invariants';
 import knownViolations from './known-violations.json';
 
@@ -21,17 +23,17 @@ export interface KnownViolation {
     count: number;
 
     /**
-     * Issue that owns the production fix.
+     * Issue behind the violations.
      */
-    issue: string;
+    issue: KnownIssue;
 }
 
-const KNOWN = knownViolations as KnownViolation[];
+const KNOWN = KnownIssues.checkRecords(knownViolations) as KnownViolation[];
 
 /**
  * Issue that owns a new violation until someone assigns another one.
  */
-const DEFAULT_ISSUE = 'AG-63802';
+const DEFAULT_ISSUE = KnownIssue.LibraryDefect;
 
 /**
  * Counts violations by invariant and narrow family.

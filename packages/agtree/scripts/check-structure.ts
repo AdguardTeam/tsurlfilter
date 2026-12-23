@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
+import { KnownIssue, KnownIssues } from '../test/known-issues';
+
 import {
     ENTRY_FORBIDDEN,
     ENTRY_ONLY_FILES,
@@ -28,7 +30,6 @@ const PUBLIC_ENTRIES = [
 ];
 const RULES = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7'];
 const ACTIONS = new Set(['keep', 'rename', 'move', 'merge', 'split', 'replace', 'remove']);
-const ISSUE_PATTERN = /^AG-\d+$/;
 
 /**
  * Source text keyed by package-relative path.
@@ -55,9 +56,9 @@ interface PathMapping {
     action: string;
 
     /**
-     * Jira issue that performs the action.
+     * Issue that covers the action.
      */
-    issue: string;
+    issue: KnownIssue;
 }
 
 /**
@@ -140,9 +141,9 @@ interface Violation {
     detail: string;
 
     /**
-     * Jira issue that owns a known violation.
+     * Issue behind a known violation.
      */
-    issue?: string;
+    issue?: KnownIssue;
 }
 
 /**
@@ -187,7 +188,7 @@ interface OrphanReport {
     /**
      * Files that a later issue removes.
      */
-    later: { file: string; issue: string }[];
+    later: { file: string; issue: KnownIssue }[];
 
     /**
      * Files without a known reason.
@@ -290,7 +291,7 @@ function readPathMap(file: string): PathMap {
         if (typeof entry.current !== 'string'
             || (entry.target !== null && typeof entry.target !== 'string')
             || !ACTIONS.has(entry.action)
-            || !ISSUE_PATTERN.test(entry.issue)) {
+            || !KnownIssues.isKnownIssue(entry.issue)) {
             throw new Error(`Invalid structure path-map entry: ${JSON.stringify(entry)}`);
         }
         if (mapping.has(entry.current)) {
@@ -725,7 +726,7 @@ function readBaseline(file: string): BaselineEntry[] {
         if (!RULES.includes(entry.rule)
             || typeof entry.file !== 'string'
             || typeof entry.detail !== 'string'
-            || !ISSUE_PATTERN.test(entry.issue)) {
+            || !KnownIssues.isKnownIssue(entry.issue)) {
             throw new Error(`Invalid structure baseline entry: ${JSON.stringify(entry)}`);
         }
         const key = violationKey(entry);
@@ -874,7 +875,7 @@ function selfTestMap(targets: Record<string, string | null>): PathMap {
     return new Map(Object.entries(targets).map(([current, target]) => [current, {
         target,
         action: target === null ? 'remove' : 'keep',
-        issue: 'AG-63806',
+        issue: KnownIssue.V6Architecture,
     }]));
 }
 
@@ -987,7 +988,7 @@ function runSelfTest(): SelfTestResult {
         rule: 'L5',
         file: 'src/shared/a.ts',
         detail: "export * from './b'",
-        issue: 'AG-63804',
+        issue: KnownIssue.PublicApi,
     };
     const seeded = analyze(cases.L5.files, selfTestMap(cases.L5.targets));
     const novelComparison = compareBaseline(seeded, []);

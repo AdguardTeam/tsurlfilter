@@ -17,6 +17,7 @@ import {
     parseSelectorComponent,
     parseStealthComponent,
 } from '../helpers/parse';
+import { KnownIssue } from '../known-issues';
 
 import { InvariantChecker, InvariantId } from './invariants';
 import { NODE_SIGNATURES } from './node-signatures';
@@ -86,7 +87,7 @@ describe('shared invariant checker', () => {
             invariant: InvariantId.Clone,
             family: 'self-test/NetworkRule',
             count: 2,
-            issue: 'AG-63802',
+            issue: KnownIssue.LibraryDefect,
         }];
         expect(ViolationCounts.compare(new Map([[key, 2]]), known)).toEqual([]);
         expect(ViolationCounts.compare(new Map([[key, 3]]), known)).toHaveLength(1);
@@ -100,7 +101,7 @@ describe('shared invariant checker', () => {
             invariant: InvariantId.Clone,
             family: 'self-test/NetworkRule',
             count: 2,
-            issue: 'AG-63802',
+            issue: KnownIssue.LibraryDefect,
         }];
         const compare = (count: number): string[] => (
             ViolationCounts.compare(new Map([[key, count]]), known, undefined, true)
@@ -120,11 +121,11 @@ describe('shared invariant checker', () => {
             invariant: InvariantId.Clone,
             family: 'known/NetworkRule',
             count: 5,
-            issue: 'AG-1',
+            issue: KnownIssue.V6Architecture,
         }];
         expect(counts.records(known).map(({ family, count, issue }) => ({ family, count, issue }))).toEqual([
-            { family: 'known/NetworkRule', count: 1, issue: 'AG-1' },
-            { family: 'new/NetworkRule', count: 1, issue: 'AG-63802' },
+            { family: 'known/NetworkRule', count: 1, issue: KnownIssue.V6Architecture },
+            { family: 'new/NetworkRule', count: 1, issue: KnownIssue.LibraryDefect },
         ]);
     });
 

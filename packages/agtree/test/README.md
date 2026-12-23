@@ -63,7 +63,7 @@ const cases = [{
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: '+js' },
-            known: 'AG-63806',
+            known: KnownIssue.V6Architecture,
         },
     },
 }] satisfies Case[];
@@ -90,12 +90,13 @@ Fields have these rules:
   and `normalized`, and rejected for `exact` and `none`.
 - `dialects` contains only configurations with different expectations. Other
   configurations inherit the base expectation.
-- `known` contains the Jira key of the fixing issue. It marks every layer.
+- `known` names the issue behind a known failure. It marks every layer.
   `factsKnown` marks AST, cursor, list, and dialect layers. `roundTripKnown`
   marks only generation. A passing known test fails and prints
   ``remove `known` `` in its title.
 - `options` uses the planned test vocabulary. Helpers map it to current APIs.
-- `refs` contains related Jira keys. `origin` records regression provenance.
+- `refs` contains related known issues or Jira keys. `origin` records
+  regression provenance.
 - `validation` contains rule, modifier, scriptlet, or redirect expectations.
   Rule expectations support `ok`, `warning`, and `error` verdicts. `ok` also
   means that there are no warnings. An optional `message` checks a diagnostic
@@ -110,11 +111,51 @@ with `goldenFactKeys`. `defineCaseCatalog` checks every `spec` reference
 against the matrix ids.
 
 Current production errors have no codes. Target-coded seeds therefore remain
-known failures tied to `AG-63806`. These cases add no production error taxonomy.
+known failures with `KnownIssue.V6Architecture`, which adds the codes. These
+cases add no production error taxonomy.
 
 Current `SyntaxFlags` values map to `Common`, `AdGuard`, `UblockOrigin`, and
 `AdblockPlus` only in `cases/_facts.ts` and test helpers. Production vocabulary
 is unchanged.
+
+## Known issues
+
+A known wrong result stays in the tests as an expected failure. Its marker says
+why the result is wrong. The `KnownIssue` enum in `known-issues.ts` has all
+names, with a description of each. `known-issue-keys.json` maps every name to its
+Jira key. No other file contains these keys.
+
+TypeScript files use the enum member, such as `KnownIssue.LibraryDefect`. JSON
+files and test titles use its value, such as `library-defect`. A wrong name in
+TypeScript is a type error. The code that reads a JSON file rejects a wrong
+name in it.
+
+To add a marker:
+
+1. Choose the name that describes the reason.
+2. Add it where the failing check reads it:
+   - `known`, `factsKnown`, or `roundTripKnown` of the case for a parser or
+     generator check. These mark every configuration.
+   - The same fields of the entry in `dialects` for a parser or generator check
+     that fails only in some configurations. A marker of the case would also mark
+     the configurations that pass, and those would fail.
+   - `known` of the entry in `validation` for a validation check.
+   - `conversion.known` for a conversion check.
+   - For a test without a case, use `it.fails` and start the title with the name
+     in brackets.
+3. For a case under `cases/upstream/`, change the input of
+   `scripts/build-syntax-matrix.ts` and run the script.
+
+To remove a marker, fix the defect. The marked test then fails, and its title
+asks to remove the marker. Delete the marker in the same PR. For a recorded
+count, change or delete the entry in the JSON file.
+
+Add a new name only for a reason that no existing name describes. Add the enum
+member with a description, and its key to `known-issue-keys.json`.
+
+If one Jira issue replaces another, change only `known-issue-keys.json`. If an
+issue is split, add a name for every new issue and update the markers of the
+defects that moved, because different defects can share a name.
 
 ## Compliance runners
 
@@ -140,7 +181,7 @@ The parsing runners run every case under seven configurations:
 
 The current API cannot disable AdGuard. The `ubo` and `ubo+abp` adapters keep
 AdGuard enabled. They disable only the available uBO or ABP options. Target
-differences must use a known failure tied to `AG-63806`.
+differences must use a known failure with `KnownIssue.V6Architecture`.
 
 Tests registered through `registerComplianceTest` use
 `[id] <configuration> <JSON input>` titles. Regression titles also contain
@@ -343,7 +384,7 @@ The command uses only the local pnpm store. It does not use the network.
 
 ## Complexity and allocation checks
 
-The complexity project checks eighteen linear shapes and three AG-63802
+The complexity project checks eighteen linear shapes and three known quadratic
 defects at 3,000, 6,000, and 12,000 repetitions. Every shape runs through the
 rule and list parsers. Two consecutive `log2` ratios must stay below `1.3`.
 Each shape and parser entry also requires ten identical counts at 3,000
@@ -360,8 +401,8 @@ pnpm vitest run --no-cache --project complexity test/complexity/
 
 The escaped-quote defect occurs in native string copies. Its source step count
 is linear, so `test/perf/allocation/native-*.test.ts` tracks its quadratic heap
-growth instead. Its two known failures use AG-63802. Cursor read-path
-allocation checks use AG-63801 until that issue removes the allocations.
+growth instead. Its two known failures use `library-defect`. Cursor read-path
+allocation checks use `cursor-allocations` until cursor reads stop allocating.
 
 The cursor workloads cover every string or array reader. They include present
 and missing modifier values, empty domains, non-scriptlet bodies, and
@@ -370,8 +411,8 @@ call every required method.
 
 Five interim datasets contain 10,000 rules each. They come from the committed
 AdGuard Base and uBO fixtures. A mixed 10,000-rule dataset samples all five
-families for the cursor and AST allocation checks. AG-63808 will supply the
-final frozen datasets. The baseline file also stores each dataset digest.
+families for the cursor and AST allocation checks. The comparison and benchmark
+tools will supply the final frozen datasets. The baseline file also stores each dataset digest.
 
 Work counts have a +2% budget. Cursor and AST allocation totals have a +5%
 budget. Both gates require ten identical runs. A report-only run keeps those
@@ -403,8 +444,9 @@ baseline to hide a regression.
 
 `scripts/structure-config.ts` defines the target import matrix and entry closures.
 `structure-path-map.json` assigns every current source file to its target path,
-action, and owning Jira issue. `structure-baseline.json` contains only current
-violations. Each baseline violation has an owning Jira issue.
+action, and owning issue. `structure-baseline.json` contains only current
+violations. Each baseline violation has an owning issue. Both files use the
+names from `test/known-issues.ts`.
 
 The output has these categories:
 
@@ -518,9 +560,9 @@ The documentation matrix and the explicit networked `docs:drift` command add no 
 
 ## Safety-net follow-up
 
-`test:corpus --full` is a separate mode for pinned downloaded corpora. AG-63808
-owns its cache integration. It currently reports `infra-unavailable` and makes
-no network request.
+`test:corpus --full` is a separate mode for pinned downloaded corpora. The
+comparison tools will add its cache integration. It currently reports
+`infra-unavailable` and makes no network request.
 
 ## Triage a safety-net failure
 
@@ -530,7 +572,8 @@ no network request.
    --case <index>`.
 4. Use `--shrink` in a long run to retain the same signature with less input.
 5. Add a self-contained record under `fuzz/regressions/` for a fixed defect.
-6. Add parser-semantic findings to `cases/` with `origin` and the fixing issue.
+6. Add parser-semantic findings to `cases/` with `origin` and the known
+   issue.
 7. Keep current defects in `invariants/known-violations.json`. Higher and lower
    counts both fail.
 8. Review `known-signatures.json` changes. A new signature needs triage and an
@@ -590,8 +633,8 @@ Use these destinations for new tests:
 Do not add tests only to increase coverage. Do not duplicate one input across
 unrelated layers. Shared compliance cases are the intended exception.
 
-Keep issue keys in `known` or `refs`. A direct `it.fails` contract may use the
-`[<key>]` form.
+Keep known-issue names in `known` or `refs`. A direct `it.fails` contract may
+use the `[<name>]` form, such as `[library-defect]`.
 
 ## Test-only access
 
@@ -696,7 +739,7 @@ make the command offline. Ordinary tests never fetch documents.
 1. Run the documented command for the failing layer.
 2. Use the case id with `pnpm vitest run test/compliance -t <id>`.
 3. Read the configuration, input, spec anchors, and source ranges.
-4. Keep a current defect as a known failure with its fixing Jira key.
+4. Keep a current defect as a known failure, see [Known issues](#known-issues).
 5. Remove `known` in the same change that fixes the defect.
 6. Run `pnpm check:changelog-diff` before submitting a case change.
 7. Run `pnpm lint` and `pnpm test` before submitting the PR.

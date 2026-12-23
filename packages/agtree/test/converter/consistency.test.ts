@@ -7,6 +7,7 @@ import {
 
 import { NotImplementedError } from '../../src/errors/not-implemented-error';
 import { hasProduct, SYNTAX_UBO } from '../../src/utils/syntax-flags';
+import { KnownIssues } from '../known-issues';
 import { readFixtureLines } from '../state/fixtures';
 
 import { ConversionTarget, currentConverterAdapter } from './consistency-adapter';
@@ -18,7 +19,9 @@ import {
     runListConsistency,
     runRuleConsistency,
 } from './consistency-runner';
-import known from './known-violations.json';
+import knownViolations from './known-violations.json';
+
+const known = KnownIssues.checkRecords(knownViolations);
 
 const SYNTHETIC_INPUTS = [
     'example.com##.ad:matches-media((min-width: 800px))',
@@ -98,7 +101,7 @@ describe('converter rule consistency', () => {
         registerRuleViolation(violation);
     }
 
-    it.fails('[AG-63806] does not invent a matches-media modifier — remove `known` if this passes', () => {
+    it.fails('[v6-architecture] does not invent a matches-media modifier — remove `known` if this passes', () => {
         const input = 'example.com##.ad:matches-media((min-width: 800px))';
         const result = currentConverterAdapter.convertRawRule(input, ConversionTarget.AdGuard);
 
@@ -143,7 +146,7 @@ describe('converter uBO target', () => {
             expect(convert).toThrow(NotImplementedError);
         });
 
-        it.fails(`[AG-63806] ${name} uBO target contract — remove \`known\` if fixed`, () => {
+        it.fails(`[v6-architecture] ${name} uBO target contract — remove \`known\` if fixed`, () => {
             expect(convert).not.toThrow();
         });
     }
