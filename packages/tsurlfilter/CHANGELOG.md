@@ -18,8 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it describes: lower case, without the scheme, the credentials, the port, the path,
   the query or the fragment that an imported or an old entry may carry, and without
   the `www.` prefix and the root label dot the generated rule covers anyway.
-- Added `SimpleRegex.parseHostWithPort()`, `SimpleRegex.isHostWithPort()`,
-  `SimpleRegex.isPlainHost()`, and `SimpleRegex.stripHostPort()` host helpers.
+- Added `SimpleRegex.parseHostWithPort()`, `SimpleRegex.isPlainHost()`,
+  and `SimpleRegex.stripHostPort()` host helpers.
 - Added APIs to support preregistration of scriptlets and JavaScript rules.
 
 ### Changed

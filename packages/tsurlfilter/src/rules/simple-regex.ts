@@ -550,19 +550,6 @@ export class SimpleRegex {
     }
 
     /**
-     * Checks whether a host ends with an explicit port. Accepts only real host
-     * characters, so a trailing `:digits` after pattern syntax is not a port.
-     *
-     * @param host Hostname or IP address without a scheme or path.
-     *
-     * @returns True if the host has a port suffix.
-     */
-    public static isHostWithPort(host: string): boolean {
-        const parsed = this.parseHostWithPort(host);
-        return parsed !== null && this.rePlainHost.test(parsed.host);
-    }
-
-    /**
      * Checks whether a string is a plain host without a port or pattern
      * syntax.
      *
