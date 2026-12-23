@@ -22,6 +22,7 @@ import {
     DEFAULT_DOMAIN_CAPACITY,
     DEFAULT_MODIFIER_CAPACITY,
     DOMAIN_RECORD_STRIDE,
+    EH_UBO_MODS_DATA_SLOTS,
     MAX_MODIFIER_RECORD_STRIDE,
     SCRIPTLET_BODY_DATA_CAPACITY,
 } from './cosmetic/constants';
@@ -57,8 +58,11 @@ export const CTX_STATUS_HARD_CAP = 2;
  * layouts keeps network rules correct (their header simply ends earlier) and
  * prevents the last cosmetic modifier record from overlapping the first
  * domain record when a small capacity makes the regions adjacent.
+ *
+ * The offset also reserves the records of the uBO modifiers, because their
+ * parser does not grow the modifier region.
  */
-const DATA_HEADER_SIZE = Math.max(NR_MODIFIER_RECORDS_OFFSET, CR_MODIFIER_RECORDS_OFFSET);
+const DATA_HEADER_SIZE = Math.max(NR_MODIFIER_RECORDS_OFFSET, CR_MODIFIER_RECORDS_OFFSET) + EH_UBO_MODS_DATA_SLOTS;
 
 /**
  * Default maximum number of tokens per rule.
@@ -244,36 +248,40 @@ export function createParserContext(
  * @param ctx Parser context whose `data` buffer will be reallocated.
  * @param region Which region to grow ({@link REGION_MODIFIERS}, {@link REGION_DOMAINS},
  *   or {@link REGION_SCRIPTLET_BODY}).
- * @param newCapacity Desired new capacity (records for mod/domain; slots for scriptlet).
+ * @param needed Capacity that the caller needs (records for mod/domain; slots
+ *   for scriptlet). The region at least doubles, up to its hard cap.
  * @param dataOffset Offset within `ctx.data` where the CR/NR header starts.
  *   Non-zero for `parseRange()` sub-parses; the header and every region are
  *   copied at the same offset in the new buffer.
  *
- * @returns `true` on success; `false` if `newCapacity` exceeds the hard cap
+ * @returns `true` on success; `false` if `needed` exceeds the hard cap
  *          (caller should then set `ctx.overflowRegion` and `ctx.status = 2`).
  */
 export function growCtxRegion(
     ctx: ParserContext,
     region: GrowableRegion,
-    newCapacity: number,
+    needed: number,
     dataOffset = 0,
 ): boolean {
-    let hardCap: number;
-    if (region === REGION_MODIFIERS) {
-        hardCap = MAX_MODIFIER_CAPACITY;
-    } else if (region === REGION_DOMAINS) {
-        hardCap = MAX_DOMAIN_CAPACITY;
-    } else {
-        hardCap = MAX_SCRIPTLET_BODY_CAPACITY;
-    }
-
-    if (newCapacity > hardCap) {
-        return false;
-    }
-
     const oldMaxMods = ctx.maxMods;
     const oldMaxDomains = ctx.maxDomains;
     const oldMaxScriptlet = ctx.maxScriptletBody;
+
+    let oldCapacity = oldMaxScriptlet;
+    let hardCap = MAX_SCRIPTLET_BODY_CAPACITY;
+    if (region === REGION_MODIFIERS) {
+        oldCapacity = oldMaxMods;
+        hardCap = MAX_MODIFIER_CAPACITY;
+    } else if (region === REGION_DOMAINS) {
+        oldCapacity = oldMaxDomains;
+        hardCap = MAX_DOMAIN_CAPACITY;
+    }
+
+    if (needed > hardCap) {
+        return false;
+    }
+
+    const newCapacity = Math.min(Math.max(needed, oldCapacity * 2), hardCap);
 
     const newMaxMods = region === REGION_MODIFIERS ? newCapacity : oldMaxMods;
     const newMaxDomains = region === REGION_DOMAINS ? newCapacity : oldMaxDomains;
@@ -287,24 +295,12 @@ export function growCtxRegion(
         newData.set(oldData.subarray(0, dataOffset), 0);
     }
 
-    // Copy header (at the caller's dataOffset).
-    for (let i = 0; i < NR_MODIFIER_RECORDS_OFFSET; i += 1) {
-        newData[dataOffset + i] = oldData[dataOffset + i];
-    }
-
-    // Copy modifier records (start offset is fixed relative to the header).
-    const modSlots = oldMaxMods * MAX_MODIFIER_RECORD_STRIDE;
-    newData.set(
-        oldData.subarray(
-            dataOffset + NR_MODIFIER_RECORDS_OFFSET,
-            dataOffset + NR_MODIFIER_RECORDS_OFFSET + modSlots,
-        ),
-        dataOffset + NR_MODIFIER_RECORDS_OFFSET,
-    );
-
-    // Copy domain records — offset shifts when maxMods grew.
+    // Copy the header and the modifier records, which start at a fixed offset.
     const oldDomainStart = dataOffset + DATA_HEADER_SIZE + oldMaxMods * MAX_MODIFIER_RECORD_STRIDE;
     const newDomainStart = dataOffset + DATA_HEADER_SIZE + newMaxMods * MAX_MODIFIER_RECORD_STRIDE;
+    newData.set(oldData.subarray(dataOffset, oldDomainStart), dataOffset);
+
+    // Copy domain records — offset shifts when maxMods grew.
     const domSlots = oldMaxDomains * DOMAIN_RECORD_STRIDE;
     newData.set(oldData.subarray(oldDomainStart, oldDomainStart + domSlots), newDomainStart);
 

@@ -206,7 +206,7 @@ export class StructuralRuleParser implements RootParser<RuleParserOptions> {
      *   - {@link NetworkRuleParser.MIN_DATA_SLOTS} = 325
      *   - {@link CommentParser.MIN_DATA_SLOTS}    = 962
      *   - {@link ElementHidingParser.MIN_DATA_SLOTS} = 35
-     *   - `AdgHtmlFilteringParser.MIN_DATA_SLOTS` = 1697 (internal parser, not
+     *   - `AdgHtmlFilteringParser.MIN_DATA_SLOTS` = 1725 (internal parser, not
      *     exported from the `./parser` subpath).
      */
     public static readonly MIN_DATA_SLOTS = Math.max(

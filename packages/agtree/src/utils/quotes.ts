@@ -90,20 +90,17 @@ export class QuoteUtils {
      */
     public static unescapeSingleEscapedOccurrences(string: string, char: string): string {
         let result = EMPTY;
+        let runStart = 0;
 
-        for (let i = 0; i < string.length; i += 1) {
-            if (
-                string[i] === char
-                && string[i - 1] === ESCAPE_CHARACTER
-                && (i === 1 || string[i - 2] !== ESCAPE_CHARACTER)
-            ) {
-                result = result.slice(0, -1);
+        // Copy the text between the escapes, so the time is linear
+        for (let i = string.indexOf(char, 1); i !== -1; i = string.indexOf(char, i + 1)) {
+            if (string[i - 1] === ESCAPE_CHARACTER && (i === 1 || string[i - 2] !== ESCAPE_CHARACTER)) {
+                result += string.slice(runStart, i - 1);
+                runStart = i;
             }
-
-            result += string[i];
         }
 
-        return result;
+        return result + string.slice(runStart);
     }
 
     /**

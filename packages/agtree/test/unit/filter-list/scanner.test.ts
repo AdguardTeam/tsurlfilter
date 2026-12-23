@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import type { ParserCapacity } from '../../../src/ast-builder/capacity';
+import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import { CapacityOverflowError } from '../../../src/errors/capacity-overflow-error';
 import { FilterListScanner } from '../../../src/filter-list/scanner';
 import { MAX_TOKEN_CAPACITY } from '../../../src/limits';
@@ -174,5 +175,13 @@ describe('FilterListScanner capacity errors', () => {
             region: 'tokens',
             message: expect.stringContaining(`Rule at offset ${firstLine.length}`),
         });
+    });
+
+    test('request the same size from the rule and the list parser', () => {
+        const oversizedRule = '.'.repeat(MAX_TOKEN_CAPACITY + 1);
+        const expected = expect.objectContaining({ region: 'tokens', requested: MAX_TOKEN_CAPACITY + 1 });
+
+        expect(() => new RuleParserPipeline().parse(oversizedRule)).toThrow(expected);
+        expect(() => new FilterListScanner().scan(oversizedRule, () => {}, () => {})).toThrow(expected);
     });
 });

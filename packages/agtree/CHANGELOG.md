@@ -582,6 +582,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - CSS declaration lists longer than `DEFAULT_MAX_DECLARATIONS` (16) no longer
   abort conversion: the declaration sub-parser signals capacity overflow via
   `ctx.status`, and the AST builders fall back to raw declaration nodes.
+- Rules with many `)` in a `:matches-path()` regexp, many `/[` in a `[$path=…]`
+  modifier, or many escaped quotes or commas in arguments no longer take
+  quadratic time to parse.
+- The parse result no longer depends on the configured parser capacity, e.g.
+  uBlock Origin modifiers no longer overwrite the domains of a rule when
+  `itemCapacity` is 1.
+- Rules with more than 32,768 domains, modifiers or scriptlet argument slots
+  are parsed up to the documented limit instead of failing early.
 
 ### Security
 

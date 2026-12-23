@@ -299,30 +299,31 @@ function endsRegexpLiteralAt(
  * @param afterParenTi Token index right after the `)`.
  * @param endTi Exclusive upper bound.
  *
- * @returns `true` if the class closes before a pseudo-class call.
+ * @returns Token index of the `]` that closes the class, or `-1` if a
+ * pseudo-class call or the end of the range comes first.
  */
-function classClosesBeforePseudoClass(
+function findClassEndBeforePseudoClass(
     types: Uint8Array,
     afterParenTi: number,
     endTi: number,
-): boolean {
+): number {
     let ti = afterParenTi;
     while (ti < endTi) {
         const t = types[ti];
         if (t === TokenType.CloseSquare) {
-            return true;
+            return ti;
         }
         if (t === TokenType.Colon) {
             const identEndTi = skipPseudoName(types, ti + 1, endTi);
             if (identEndTi > ti + 1
                 && identEndTi < endTi
                 && types[identEndTi] === TokenType.OpenParen) {
-                return false;
+                return -1;
             }
         }
         ti += 1;
     }
-    return false;
+    return -1;
 }
 
 /**
@@ -338,7 +339,7 @@ function classClosesBeforePseudoClass(
  * lists use as plain text) is not a regexp literal, and the caller keeps the
  * balanced-parenthesis scan. The same applies to a plain value whose `[` is
  * not a character class, such as `/foo[` or `/[/`; see
- * {@link classClosesBeforePseudoClass}.
+ * {@link findClassEndBeforePseudoClass}.
  *
  * @param ctx Parser context.
  * @param openParenTi Index of the opening `(` of the argument.
@@ -367,6 +368,8 @@ function findMatchesPathRegexpEnd(
 
     let inClass = false;
     let parenDepth = 0;
+    // End of the current class, once a `)` in the class looked for it
+    let classEndTi = -1;
     while (ti < endTi) {
         const t = types[ti];
 
@@ -375,13 +378,15 @@ function findMatchesPathRegexpEnd(
         if (inClass) {
             if (t === TokenType.CloseSquare) {
                 inClass = false;
-            } else if (t === TokenType.CloseParen
-                && parenDepth === 0
-                && !classClosesBeforePseudoClass(types, ti + 1, endTi)) {
+            } else if (t === TokenType.CloseParen && parenDepth === 0 && classEndTi < ti) {
+                classEndTi = findClassEndBeforePseudoClass(types, ti + 1, endTi);
+
                 // The `[` cannot be a class that closes before a
                 // pseudo-class call, so this `)` ends a plain value. It is a
                 // complete literal only if the value ends with `/` here.
-                return endsRegexpLiteralAt(ctx, ti, openParenTi) ? ti : -1;
+                if (classEndTi === -1) {
+                    return endsRegexpLiteralAt(ctx, ti, openParenTi) ? ti : -1;
+                }
             }
             ti += 1;
             continue;

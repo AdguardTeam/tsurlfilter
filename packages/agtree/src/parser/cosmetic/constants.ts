@@ -327,13 +327,18 @@ export const UBO_MOD_BIT_REMOVE = 1 << 3;
 const EH_MAX_UBO_MODS = 4;
 
 /**
+ * Slots for the records of all uBO modifiers of one rule.
+ */
+export const EH_UBO_MODS_DATA_SLOTS = EH_MAX_UBO_MODS * UBO_MODIFIER_RECORD_STRIDE;
+
+/**
  * Minimum `ctx.data` slots required by {@link ElementHidingParser} with
  * the default uBO modifier capacity.
  *
  * Layout: CR header (CR_MODIFIER_RECORDS_OFFSET=7) +
  *         EH_MAX_UBO_MODS(4) × UBO_MODIFIER_RECORD_STRIDE(7) = 35.
  */
-export const EH_MIN_DATA_SLOTS = CR_MODIFIER_RECORDS_OFFSET + EH_MAX_UBO_MODS * UBO_MODIFIER_RECORD_STRIDE;
+export const EH_MIN_DATA_SLOTS = CR_MODIFIER_RECORDS_OFFSET + EH_UBO_MODS_DATA_SLOTS;
 
 // ---------------------------------------------------------------------------
 // HTML filtering sub-kind constants
@@ -415,6 +420,7 @@ export const HF_ARG_END = 3;
  */
 export const HF_MIN_DATA_SLOTS = Math.max(
     CR_MODIFIER_RECORDS_OFFSET
+        + EH_UBO_MODS_DATA_SLOTS
         + DEFAULT_MODIFIER_CAPACITY * MAX_MODIFIER_RECORD_STRIDE
         + DEFAULT_DOMAIN_CAPACITY * DOMAIN_RECORD_STRIDE
         + SCRIPTLET_BODY_DATA_CAPACITY,

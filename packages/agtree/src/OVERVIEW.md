@@ -491,20 +491,21 @@ Offset   Size    Region
 0        7       Rule header. Network rules use 5 slots (NR_*); cosmetic
                  rules use all 7 (CR_*). Slots 5-6 hold the rest of the CR
                  header for cosmetic rules.
-7        448     Modifier records (64 × stride 7 — the region is sized for
-                 the largest, uBO, stride; network and AdGuard records use
+7        476     Modifier records (28 reserved slots for four uBO records +
+                 64 × stride 7 — the region is sized for the largest, uBO,
+                 stride; network and AdGuard records use
                  stride 5). Network records start at slot 5. uBO modifier
                  records for element-hiding rules occupy [7..34] (4 × 7).
-455      384     Domain records (128 × stride 3), after `DATA_HEADER_SIZE`
-                 (7) + 64 × 7.
-839      128     Scriptlet body data
+483      384     Domain records (128 × stride 3), after `DATA_HEADER_SIZE`
+                 (7 + 28) + 64 × 7.
+867      128     Scriptlet body data
 ──────────────────────────────────────────────────────────────────────
-967      —       Base length (7 + 64 × 7 + 128 × 3 + 128)
-967      730     Selector-list region (2 + 8 × 3 + 64 × 11), at the END of
+995      —       Base length (7 + 28 + 64 × 7 + 128 × 3 + 128)
+995      730     Selector-list region (2 + 8 × 3 + 64 × 11), at the END of
                  the buffer so a long selector cannot overwrite domains or a
                  `[$…]` modifier list.
 ──────────────────────────────────────────────────────────────────────
-Total    1697    967 + 730 (`SL_MIN_DATA_SLOTS`)
+Total    1725    995 + 730 (`SL_MIN_DATA_SLOTS`)
 ```
 
 `growCtxRegion()` reallocates the whole buffer, preserves the part before a

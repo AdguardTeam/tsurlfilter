@@ -286,6 +286,17 @@ const cases = [{
         exception: false,
         domains: ['example.com'],
     },
+}, {
+    id: 'cos-modlist-020',
+    input: '[$path=/ads|/b[/]x/]example.com##.x',
+    spec: ['COS-12'],
+    facts: {
+        kind: 'Cosmetic',
+        type: 'ElementHidingRule',
+        syntax: 'AdGuard',
+        exception: false,
+        domains: ['example.com'],
+    },
 }] satisfies Case[];
 
 export default defineCases('cosmetic/adguard-modifiers', cases);

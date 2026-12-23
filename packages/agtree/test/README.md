@@ -313,7 +313,7 @@ fixes or reintroduces its defect.
 
 | Suite | Checks and current known results |
 | --- | --- |
-| `state/capacity.test.ts` | Capacity: 104 fixture, 31 boundary, 6 growth-disabled inputs. |
+| `state/capacity.test.ts` | Capacity: no known results. |
 | `state/reuse.test.ts` | Reuse: 3 permutations, 2 poisoning inputs, and narrow re-entrancy failures. |
 | `memory/retention.test.ts` | Weak references and independent heap snapshots: 3 named retained markers. |
 | `equivalence/structural.test.ts` | Complete cosmetic cursor and materialization checks. |

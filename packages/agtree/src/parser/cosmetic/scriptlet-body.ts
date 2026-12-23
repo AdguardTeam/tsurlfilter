@@ -322,8 +322,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
                         return;
                     }
                     const relativeSlot = di - base;
-                    const requested = Math.max(ctx.maxScriptletBody * 2, relativeSlot + 4);
-                    if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, requested)) {
+                    if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, relativeSlot + 4)) {
                         data[paramCountSlot] = paramCount;
                         ctx.overflowRegion = REGION_SCRIPTLET_BODY;
                         ctx.status = CTX_STATUS_HARD_CAP;
@@ -716,8 +715,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
                     return di;
                 }
                 const relativeSlot = di - base;
-                const requested = Math.max(ctx.maxScriptletBody * 2, relativeSlot + 4);
-                if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, requested)) {
+                if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, relativeSlot + 4)) {
                     ctx.overflowRegion = REGION_SCRIPTLET_BODY;
                     ctx.status = CTX_STATUS_HARD_CAP;
                     return di;
@@ -746,8 +744,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
                     return di;
                 }
                 const relativeSlot = di - base;
-                const requested = Math.max(ctx.maxScriptletBody * 2, relativeSlot + 4);
-                if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, requested)) {
+                if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, relativeSlot + 4)) {
                     ctx.overflowRegion = REGION_SCRIPTLET_BODY;
                     ctx.status = CTX_STATUS_HARD_CAP;
                     return di;
@@ -966,8 +963,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
                     return di;
                 }
                 const relativeSlot = di - base;
-                const requested = Math.max(ctx.maxScriptletBody * 2, relativeSlot + 4);
-                if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, requested)) {
+                if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, relativeSlot + 4)) {
                     ctx.overflowRegion = REGION_SCRIPTLET_BODY;
                     ctx.status = CTX_STATUS_HARD_CAP;
                     return di;
@@ -999,8 +995,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
                     return di;
                 }
                 const relativeSlot = di - base;
-                const requested = Math.max(ctx.maxScriptletBody * 2, relativeSlot + 4);
-                if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, requested)) {
+                if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, relativeSlot + 4)) {
                     ctx.overflowRegion = REGION_SCRIPTLET_BODY;
                     ctx.status = CTX_STATUS_HARD_CAP;
                     return di;

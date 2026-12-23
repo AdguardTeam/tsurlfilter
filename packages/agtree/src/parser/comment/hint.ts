@@ -14,6 +14,7 @@
  */
 
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
+import { CHAR_UNDERSCORE, CHAR_UPPER_A, CHAR_UPPER_Z } from '../../tokenizer/char-codes';
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
 import { skipWs, tokenStart } from '../context';
@@ -68,9 +69,26 @@ export const HINT_FIELD_PARAMS_END = 3;
 export const MAX_HINT_COUNT = 240;
 
 /**
- * Matches a valid hint name.
+ * Finds the end of the uppercase letters and underscores of a hint name.
+ *
+ * @param source Source string.
+ * @param start Start offset of the name.
+ * @param end End offset of the name.
+ *
+ * @returns Offset of the first invalid character, or `end`.
  */
-const HINT_NAME_PATTERN = /[A-Z_]+/y;
+function findHintNameEnd(source: string, start: number, end: number): number {
+    let i = start;
+    while (i < end) {
+        const code = source.charCodeAt(i);
+        if (code !== CHAR_UNDERSCORE && !(code >= CHAR_UPPER_A && code <= CHAR_UPPER_Z)) {
+            break;
+        }
+        i += 1;
+    }
+
+    return i;
+}
 
 /**
  * Parser for hint comment rules (`!+ HINT_NAME[(params)] ...`).
@@ -131,12 +149,11 @@ export class HintCommentParser implements StructuralParser {
                 throw new AdblockSyntaxError('Empty hint name', nameStart, ends[ti]);
             }
 
-            HINT_NAME_PATTERN.lastIndex = nameStart;
-            HINT_NAME_PATTERN.test(source);
-            if (HINT_NAME_PATTERN.lastIndex !== nameEnd) {
+            const validEnd = findHintNameEnd(source, nameStart, nameEnd);
+            if (validEnd !== nameEnd) {
                 throw new AdblockSyntaxError(
                     `Invalid hint name: "${source.slice(nameStart, nameEnd)}"`,
-                    Math.max(HINT_NAME_PATTERN.lastIndex, nameStart),
+                    validEnd,
                     nameEnd,
                 );
             }

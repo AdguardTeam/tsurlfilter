@@ -1,5 +1,5 @@
 /**
- * Deterministic measure used for a known quadratic defect.
+ * Deterministic measure that shows quadratic work.
  */
 export enum QuadraticMetric {
     Steps = 'steps',
@@ -16,7 +16,7 @@ export interface ComplexityShape {
     id: string;
 
     /**
-     * Deterministic measure that exposes the quadratic defect.
+     * Deterministic measure that is checked in a separate file.
      */
     quadraticMetric?: QuadraticMetric;
 
@@ -33,7 +33,7 @@ export interface ComplexityShape {
 const repeat = (text: string, n: number): string => text.repeat(n);
 
 /**
- * Twenty-nine shapes that must stay linear and three known quadratic shapes.
+ * Shapes that must stay linear.
  */
 export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     {
@@ -45,6 +45,10 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
         id: 'path-header-scan',
         quadraticMetric: QuadraticMetric.Steps,
         generate: (n) => `[$path=${repeat('/[', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-scan',
+        generate: (n) => `[$path=${repeat('/[|', n)}]a.com##.ad`,
     },
     {
         id: 'scriptlet-escaped-quotes',

@@ -58,6 +58,11 @@ describe('Quote utils', () => {
                 char: 'a',
             },
             {
+                actual: 'b\\ab\\\\a\\ac',
+                expected: 'bab\\\\aac',
+                char: 'a',
+            },
+            {
                 actual: '\\\\a',
                 expected: '\\\\a',
                 char: 'a',

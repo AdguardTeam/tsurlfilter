@@ -5,12 +5,8 @@ import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { AdblockSyntaxError } from '../../src/errors/adblock-syntax-error';
 import { capacityOverrides } from '../../src/testing';
-import { KnownIssues } from '../known-issues';
 
 import { parseOutcome, uniqueFixtureLines } from './fixtures';
-import knownViolations from './known-violations.json';
-
-const known = KnownIssues.checkRecords(knownViolations);
 
 const MINIMAL_CAPACITIES: ParserCapacity[] = [
     capacityOverrides.minimal,
@@ -91,10 +87,7 @@ describe('parser capacity independence', () => {
             ...capacityViolations(inputs, MINIMAL_CAPACITIES.slice(0, 2), FULL_OPTIONS),
         ]);
 
-        expect(
-            failures.size,
-            `${known.capacityFixtures.issue}: ${known.capacityFixtures.invariant}`,
-        ).toBe(known.capacityFixtures.count);
+        expect([...failures]).toEqual([]);
     }, 300_000);
 
     it('keeps boundary rules independent when growth occurs at every point', () => {
@@ -112,10 +105,7 @@ describe('parser capacity independence', () => {
         }
 
         const failures = capacityViolations(inputs, capacities, FULL_OPTIONS);
-        expect(
-            failures.length,
-            `${known.capacityGrowthAtEveryPoint.issue}: ${known.capacityGrowthAtEveryPoint.invariant}`,
-        ).toBe(known.capacityGrowthAtEveryPoint.count);
+        expect(failures).toEqual([]);
     });
 
     it('never changes a successful AST or reports a syntax error when growth is disabled', () => {
@@ -145,10 +135,6 @@ describe('parser capacity independence', () => {
             }
         }
 
-        const uniqueFailures = [...new Set(failures)];
-        expect(
-            uniqueFailures.length,
-            `${known.capacityGrowthDisabled.issue}: ${known.capacityGrowthDisabled.invariant}`,
-        ).toBe(known.capacityGrowthDisabled.count);
+        expect([...new Set(failures)]).toEqual([]);
     });
 });

@@ -20,6 +20,24 @@ interface ReplayResult {
 }
 
 /**
+ * Compares the status of a regression with the replay.
+ *
+ * @param regression Regression record.
+ * @param present Whether the replay produced the signature.
+ *
+ * @returns Status differences.
+ */
+function statusDifferences(regression: RegressionCase, present: boolean): string[] {
+    if (regression.status === RegressionStatus.Known && !present) {
+        return [`${regression.issue}: known signature did not reproduce; update or remove the marker`];
+    }
+    if (regression.status === RegressionStatus.Fixed && present) {
+        return [`${regression.issue}: fixed signature reappeared`];
+    }
+    return [];
+}
+
+/**
  * Replays one regression and checks its exact signature status.
  *
  * @param regression Regression record.
@@ -35,14 +53,7 @@ function replay(regression: RegressionCase): ReplayResult {
     );
     const signatures = result.violations.map((violation) => violation.signature);
     const present = signatures.includes(regression.signature);
-    const differences: string[] = [];
-    if (regression.status === RegressionStatus.Known && !present) {
-        differences.push(`${regression.issue}: known signature did not reproduce; update or remove the marker`);
-    }
-    if (regression.status === RegressionStatus.Fixed && present) {
-        differences.push(`${regression.issue}: fixed signature reappeared`);
-    }
-    return { signatures, differences };
+    return { signatures, differences: statusDifferences(regression, present) };
 }
 
 describe('fuzz regression replay', () => {
@@ -52,9 +63,18 @@ describe('fuzz regression replay', () => {
         });
     }
 
-    it('fails when a fixed marker hides a reintroduced defect', () => {
-        const regression = REGRESSION_CASES.find((item) => item.status === RegressionStatus.Known)!;
-        expect(replay({ ...regression, status: RegressionStatus.Fixed }).differences).toHaveLength(1);
+    it.each([
+        ['a fixed defect that is present', RegressionStatus.Fixed, true, 1],
+        ['a fixed defect that is absent', RegressionStatus.Fixed, false, 0],
+        ['a known defect that is present', RegressionStatus.Known, true, 0],
+        ['a known defect that is absent', RegressionStatus.Known, false, 1],
+    ])('checks the marker of %s', (_, status, present, count) => {
+        expect(statusDifferences({ ...REGRESSION_CASES[0], status }, present)).toHaveLength(count);
+    });
+
+    it('shrinks a failing input to the part that fails', () => {
+        const shrunk = GreedyShrinker.shrink('example.com##.ad:remove()', (text) => text.includes('##'));
+        expect(shrunk.text).toBe('##');
     });
 
     for (const regression of REGRESSION_CASES.filter((item) => item.status === RegressionStatus.Known)) {

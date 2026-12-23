@@ -13,6 +13,6 @@ test('matches-path-class-scan has 10 identical counts through rule', () => {
     expectDeterministic(shape, ParserEntry.Rule);
 });
 
-test.fails('[library-defect] matches-path-class-scan through rule — remove known if this passes', () => {
+test('matches-path-class-scan is linear through rule', () => {
     expectLinear(shape, ParserEntry.Rule);
 });

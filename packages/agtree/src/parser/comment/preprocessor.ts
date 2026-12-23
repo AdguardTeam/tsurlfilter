@@ -69,13 +69,16 @@ const INCLUDE_DIRECTIVE = 'include';
 const SAFARI_CB_AFFINITY_DIRECTIVE = 'safari_cb_affinity';
 
 /**
- * Matches the name of a known directive. A `!#…` line with any other name is a
- * plain comment.
+ * Names of the known directives. A `!#…` line with any other name is a plain
+ * comment.
  */
-const DIRECTIVE_NAME_PATTERN = new RegExp(
-    `(?:${IF_DIRECTIVE}|else|endif|${INCLUDE_DIRECTIVE}|${SAFARI_CB_AFFINITY_DIRECTIVE})`,
-    'y',
-);
+const DIRECTIVE_NAMES: readonly string[] = [
+    IF_DIRECTIVE,
+    'else',
+    'endif',
+    INCLUDE_DIRECTIVE,
+    SAFARI_CB_AFFINITY_DIRECTIVE,
+];
 
 /**
  * Finds the end of a known directive name. The name must be followed by the
@@ -88,18 +91,17 @@ const DIRECTIVE_NAME_PATTERN = new RegExp(
  * @returns End offset of the name, or `-1` if the line is not a directive.
  */
 export function matchDirectiveEnd(source: string, start: number, end: number): number {
-    DIRECTIVE_NAME_PATTERN.lastIndex = start;
-    if (!DIRECTIVE_NAME_PATTERN.test(source)) {
-        return -1;
+    for (const name of DIRECTIVE_NAMES) {
+        if (source.startsWith(name, start)) {
+            const nameEnd = start + name.length;
+            const next = nameEnd < end ? source.charCodeAt(nameEnd) : CHAR_SPACE;
+            return nameEnd <= end && (next === CHAR_SPACE || next === CHAR_TAB || next === CHAR_OPEN_PAREN)
+                ? nameEnd
+                : -1;
+        }
     }
 
-    const nameEnd = DIRECTIVE_NAME_PATTERN.lastIndex;
-    if (nameEnd === end) {
-        return nameEnd;
-    }
-
-    const next = nameEnd < end ? source.charCodeAt(nameEnd) : -1;
-    return next === CHAR_SPACE || next === CHAR_TAB || next === CHAR_OPEN_PAREN ? nameEnd : -1;
+    return -1;
 }
 
 /**

@@ -19,7 +19,12 @@
 
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
-import { lastNonWs, skipWs, tokenStart } from '../context';
+import {
+    lastNonWs,
+    regionEqualsCI,
+    skipWs,
+    tokenStart,
+} from '../context';
 import type { StructuralParser } from '../types';
 
 import { CM_KIND, CommentKind } from './types';
@@ -55,28 +60,29 @@ export const CM_META_VALUE_END_OFFSET = 5;
 export const CM_META_MARKER_IS_HASH = 6;
 
 /**
- * Matches a known metadata header name in any letter case.
+ * Known metadata header names in lowercase, grouped by their first letter.
  */
-const HEADER_PATTERN = new RegExp(`(?:${[
-    'checksum',
-    'description',
-    'diff-expires',
-    'diff-path',
-    'expires',
-    'homepage',
-    'last modified',
-    'lastmodified',
-    'licence',
-    'license',
-    'redirect',
-    'time updated',
-    'timeupdated',
-    'title',
-    'version',
-].join('|')})`, 'iy');
+const HEADERS_BY_FIRST_LETTER: ReadonlyMap<number, readonly string[]> = new Map([
+    ['checksum'],
+    ['description', 'diff-expires', 'diff-path'],
+    ['expires'],
+    ['homepage'],
+    ['last modified', 'lastmodified', 'licence', 'license'],
+    ['redirect'],
+    ['title', 'time updated', 'timeupdated'],
+    ['version'],
+].map((headers) => [headers[0].charCodeAt(0), headers]));
+
+/**
+ * The bit that differs between the cases of an ASCII letter.
+ */
+const CASE_BIT = 0x20;
 
 /**
  * Finds the end of a known metadata header name.
+ *
+ * This is not a regexp, because the engine keeps the last matched string, i.e.
+ * the whole filter list, in memory.
  *
  * @param source Source string.
  * @param start Offset where the header candidate begins.
@@ -84,9 +90,20 @@ const HEADER_PATTERN = new RegExp(`(?:${[
  * @returns End offset of the header, or `-1` if there is no known header.
  */
 export function matchMetadataHeaderEnd(source: string, start: number): number {
-    HEADER_PATTERN.lastIndex = start;
+    // eslint-disable-next-line no-bitwise
+    const headers = HEADERS_BY_FIRST_LETTER.get(source.charCodeAt(start) | CASE_BIT);
+    if (!headers) {
+        return -1;
+    }
 
-    return HEADER_PATTERN.test(source) ? HEADER_PATTERN.lastIndex : -1;
+    for (const header of headers) {
+        const end = start + header.length;
+        if (end <= source.length && regionEqualsCI(source, start, end, header)) {
+            return end;
+        }
+    }
+
+    return -1;
 }
 
 /**

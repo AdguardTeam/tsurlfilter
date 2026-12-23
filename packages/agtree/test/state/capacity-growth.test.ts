@@ -158,6 +158,33 @@ describe('regions preserved during growth', () => {
     );
 });
 
+describe('growth up to the hard cap', () => {
+    test.each([40_000, MAX_DOMAIN_CAPACITY])('keeps a rule with %d domains', (count) => {
+        // Doubling the buffer would exceed the hard cap, but the rule fits.
+        const domains = Array.from({ length: count }, (_, index) => index.toString(36));
+        const source = `${domains.join(',')}##.ad`;
+        const parser = new RuleParserPipeline({ secondaryCapacity: 40_000 - 1 });
+
+        expect(readItems(parser.parse(source))).toEqual(domains);
+    });
+
+    test('keeps the uBO modifiers when the item capacity is 1', () => {
+        const source = 'example.com,example.org##div:matches-path(/a):style(color: red)';
+
+        expect(new RuleParserPipeline({ itemCapacity: 1 }).parse(source)).toMatchObject({
+            type: CosmeticRuleType.CssInjectionRule,
+            domains: { children: [{ value: 'example.com' }, { value: 'example.org' }] },
+        });
+    });
+
+    test('keeps the location of a snippet rule with many calls', () => {
+        const source = `#$#${repeat(40, (index) => `log ${index}`, '; ')}`;
+
+        expect(new RuleParserPipeline({ itemCapacity: 0 }).parse(source, { isLocIncluded: true }))
+            .toMatchObject({ body: { start: 3, end: source.length } });
+    });
+});
+
 describe('disabled growth', () => {
     test.each<[string, ParserCapacity, string]>([
         ['6 domains', { secondaryCapacity: 5 }, 'a.com,b.com,c.com,d.com,e.com,f.com##.ad'],

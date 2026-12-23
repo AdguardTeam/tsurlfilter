@@ -198,6 +198,16 @@ export const CHAR_LOWER_F = 'f'.charCodeAt(0);
 export const CHAR_UPPER_A = 'A'.charCodeAt(0);
 
 /**
+ * Uppercase letter `Z`.
+ */
+export const CHAR_UPPER_Z = 'Z'.charCodeAt(0);
+
+/**
+ * Underscore character (`_`).
+ */
+export const CHAR_UNDERSCORE = '_'.charCodeAt(0);
+
+/**
  * Uppercase letter `E`.
  */
 export const CHAR_UPPER_E = 'E'.charCodeAt(0);

@@ -126,30 +126,22 @@ export class ParameterListAstBuilder {
      */
     private static unescapeSeparator(value: string): string {
         let result = '';
+        let runStart = 0;
 
-        for (let i = 0; i < value.length; i += 1) {
-            const ch = value[i];
+        // Copy the text between the escapes, so the time is linear
+        for (let i = value.indexOf(','); i !== -1; i = value.indexOf(',', i + 1)) {
+            let backslashStart = i;
+            while (backslashStart > runStart && value[backslashStart - 1] === '\\') {
+                backslashStart -= 1;
+            }
 
-            if (ch !== ',') {
-                result += ch;
-            } else {
-                // Count consecutive backslashes at the trailing end of the
-                // accumulated result.  Odd count → the last backslash is the
-                // escape character for this comma: strip it.
-                let bsCount = 0;
-
-                while (bsCount < result.length && result[result.length - 1 - bsCount] === '\\') {
-                    bsCount += 1;
-                }
-
-                if (bsCount % 2 === 1) {
-                    result = result.slice(0, -1);
-                }
-
-                result += ch;
+            // An odd number of backslashes: the last one escapes the comma
+            if ((i - backslashStart) % 2 === 1) {
+                result += value.slice(runStart, i - 1);
+                runStart = i;
             }
         }
 
-        return result;
+        return result + value.slice(runStart);
     }
 }

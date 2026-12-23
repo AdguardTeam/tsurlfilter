@@ -21,6 +21,17 @@ const CHAR_PIPE = 0x7c;
 const MAX_SEPARATOR_TOKENS = 5;
 
 /**
+ * Result of a search that found no regexp value.
+ */
+const NOT_REGEX = -1;
+
+/**
+ * Result of a search that found no regexp value, although it skipped a `/` in a
+ * character class. Such a search can read the whole rule.
+ */
+const NOT_REGEX_AFTER_CLASS = -2;
+
+/**
  * Checks whether the text after a `/` ends a regexp value.
  *
  * @param ctx Parser context.
@@ -83,12 +94,14 @@ function findSlashAfterBracket(ctx: ParserContext, bracketTi: number, endTi: num
  * @param slashTi Token index of the opening `/`.
  * @param endTi Exclusive end of the rule.
  *
- * @returns Token index of the closing `/`, or `-1` if the value is not a regexp.
+ * @returns Token index of the closing `/`, or {@link NOT_REGEX} or
+ * {@link NOT_REGEX_AFTER_CLASS} if the value is not a regexp.
  */
 function findClosingSlash(ctx: ParserContext, slashTi: number, endTi: number): number {
     const { types, source, ends } = ctx;
     let classDepth = 0;
     let closingTi = -1;
+    let failure = NOT_REGEX;
 
     for (let ti = slashTi + 1; ti < endTi && closingTi === -1; ti += 1) {
         const type = types[ti];
@@ -100,6 +113,8 @@ function findClosingSlash(ctx: ParserContext, slashTi: number, endTi: number): n
         } else if (type === TokenType.Slash) {
             if (classDepth === 0) {
                 closingTi = ti;
+            } else {
+                failure = NOT_REGEX_AFTER_CLASS;
             }
         } else if (type === TokenType.OpenSquare) {
             classDepth += 1;
@@ -112,7 +127,28 @@ function findClosingSlash(ctx: ParserContext, slashTi: number, endTi: number): n
         }
     }
 
-    return closingTi !== -1 && endsRegexValue(ctx, closingTi, endTi) ? closingTi : -1;
+    return closingTi !== -1 && endsRegexValue(ctx, closingTi, endTi) ? closingTi : failure;
+}
+
+/**
+ * Finds the next `/` and checks that it closes a regexp value. Brackets have no
+ * special meaning.
+ *
+ * @param ctx Parser context.
+ * @param slashTi Token index of the opening `/`.
+ * @param endTi Exclusive end of the rule.
+ *
+ * @returns Token index of the closing `/`, or {@link NOT_REGEX} if the value is
+ * not a regexp.
+ */
+function findNextSlash(ctx: ParserContext, slashTi: number, endTi: number): number {
+    const { types } = ctx;
+    let ti = slashTi + 1;
+    while (ti < endTi && types[ti] !== TokenType.Slash) {
+        ti += 1;
+    }
+
+    return ti < endTi && endsRegexValue(ctx, ti, endTi) ? ti : NOT_REGEX;
 }
 
 /**
@@ -143,14 +179,19 @@ export function findAdgModifierListEnd(ctx: ParserContext, startTi: number, endT
     const { types } = ctx;
     let depth = 1;
     let isValueStart = false;
+    let findEnd = findClosingSlash;
 
     for (let ti = startTi; ti < endTi; ti += 1) {
         const type = types[ti];
 
         if (type === TokenType.Slash) {
-            const closingTi = isValueStart ? findClosingSlash(ctx, ti, endTi) : -1;
-            if (closingTi !== -1) {
+            const closingTi = isValueStart ? findEnd(ctx, ti, endTi) : NOT_REGEX;
+            if (closingTi >= 0) {
                 ti = closingTi;
+            } else if (closingTi === NOT_REGEX_AFTER_CLASS) {
+                // Repeating a search that can read the whole rule would take
+                // quadratic time, so it runs only until it fails once.
+                findEnd = findNextSlash;
             }
         } else if (type === TokenType.OpenSquare) {
             depth += 1;

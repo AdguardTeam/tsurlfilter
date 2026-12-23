@@ -30,6 +30,7 @@ import {
     DOMAIN_FIELD_VALUE_START,
     DOMAIN_FLAG_EXCEPTION,
     DOMAIN_RECORD_STRIDE,
+    EH_UBO_MODS_DATA_SLOTS,
 } from '../cosmetic/constants';
 import type { StructuralParser } from '../types';
 
@@ -43,7 +44,7 @@ export class DomainListParser implements StructuralParser {
     /**
      * Minimum number of `ctx.data` slots for default capacity (64 modifiers, 128 domains).
      */
-    public static readonly MIN_DATA_SLOTS = 7 + 64 * 7 + 128 * DOMAIN_RECORD_STRIDE;
+    public static readonly MIN_DATA_SLOTS = 7 + EH_UBO_MODS_DATA_SLOTS + 64 * 7 + 128 * DOMAIN_RECORD_STRIDE;
 
     /**
      * Preparse a domain list from the token stream.
@@ -246,8 +247,7 @@ export class DomainListParser implements StructuralParser {
                     ctx.data[CR_DOMAIN_COUNT] = domainCount;
                     return;
                 }
-                const requested = Math.max(domainCount + 1, ctx.maxDomains * 2);
-                if (!growCtxRegion(ctx, REGION_DOMAINS, requested)) {
+                if (!growCtxRegion(ctx, REGION_DOMAINS, domainCount + 1)) {
                     ctx.overflowRegion = REGION_DOMAINS;
                     ctx.status = CTX_STATUS_HARD_CAP;
                     ctx.data[CR_DOMAIN_COUNT] = domainCount;
