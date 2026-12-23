@@ -7,6 +7,7 @@
         ".eslintrc.cjs",
         "vitest.config.ts",
         "vitest.bench.config.ts",
+        "vitest.families.bench.config.ts",
         "rollup.config.ts",
         "scripts/**/*.ts",
         "scripts/.eslintrc.cjs",

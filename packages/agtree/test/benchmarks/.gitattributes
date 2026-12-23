@@ -1,0 +1,4 @@
+# Generated data
+datasets.manifest.json linguist-generated
+corpus.lock.json linguist-generated
+baselines/** linguist-generated

@@ -9,7 +9,8 @@ import { Command } from 'commander';
 import { CliOptions } from '../shared/cli-options';
 import { ReportMetadata } from '../shared/report-metadata';
 
-import { PerformanceArtifacts, PerformanceUnavailableError } from './artifacts';
+import { PerformanceArtifacts } from './artifacts';
+import { PerformanceCommandFailure } from './command-failure';
 import { BenchmarkFamily, BenchmarkList, PerformanceDatasets } from './datasets';
 import {
     DEFAULT_ROUNDS,
@@ -166,14 +167,7 @@ export class AbCli {
             process.stderr.write(`${JSON.stringify({ status: PerformanceCommandStatus.Ok, ...output })}\n`);
             return 0;
         } catch (error) {
-            const status = error instanceof PerformanceUnavailableError
-                ? PerformanceCommandStatus.Unavailable
-                : PerformanceCommandStatus.Failed;
-            process.stderr.write(`${JSON.stringify({
-                status,
-                error: error instanceof Error ? error.message : String(error),
-            })}\n`);
-            return status === PerformanceCommandStatus.Unavailable ? 2 : 1;
+            return PerformanceCommandFailure.report(error);
         }
     }
 
@@ -186,7 +180,7 @@ export class AbCli {
      */
     private static parseFamilies(value: string): BenchmarkFamily[] {
         const families = value.split(',') as BenchmarkFamily[];
-        const supported = [BenchmarkFamily.Comment, BenchmarkFamily.NetworkPlain];
+        const supported = Object.values(BenchmarkFamily);
         if (families.length === 0 || families.some((family) => !supported.includes(family))) {
             throw new Error(`Unsupported families: ${value}`);
         }
@@ -205,7 +199,8 @@ export class AbCli {
      */
     private static parseLists(value: string): BenchmarkList[] {
         const lists = value.split(',') as BenchmarkList[];
-        if (lists.length === 0 || lists.some((list) => list !== BenchmarkList.AdGuardBase)) {
+        const supported = Object.values(BenchmarkList);
+        if (lists.length === 0 || lists.some((list) => !supported.includes(list))) {
             throw new Error(`Unsupported lists: ${value}`);
         }
         if (new Set(lists).size !== lists.length) {

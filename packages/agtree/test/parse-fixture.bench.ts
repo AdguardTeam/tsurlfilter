@@ -1,8 +1,17 @@
 import * as AGTreeV4 from 'agtree-v4';
 import { test } from 'vitest';
 
+import { InterleavedBenchmark } from '../scripts/perf/interleave';
+import {
+    DEFAULT_ROUNDS,
+    MINIMUM_WARMUP_NS,
+    MINIMUM_WARMUP_PASSES,
+    NODE_CHUNK_TARGET_NS,
+} from '../scripts/perf/measurement';
+import { PerformanceStatistic } from '../scripts/perf/method';
+
 // Vite `?raw` import — inlines the fixture as a string so this benchmark runs
-// unchanged in the Node runner and the browser (Chromium/Firefox) runners.
+// unchanged in the Node runner and the browser runners.
 // eslint-disable-next-line import/no-unresolved
 import fixture from './fixtures/ag-base.txt?raw';
 
@@ -23,6 +32,15 @@ const AGTREE = await import('@adguard/agtree').catch((error: unknown) => {
         { cause: error },
     );
 });
+
+declare module 'vitest' {
+    interface TaskMeta {
+        /**
+         * Runtime and method metadata for benchmark reporters.
+         */
+        env?: Record<string, unknown>;
+    }
+}
 
 const { RuleParserPipeline } = AGTREE;
 
@@ -72,30 +90,63 @@ const LINES: string[] = [];
 // so the engine can't eliminate the closure, and we guard it after the run.
 let resultSink = 0;
 
-test('AGTree parse ag-base fixture: v5 vs v4', async ({ bench }) => {
+test('AGTree parse ag-base fixture: v5 vs v4', async ({ bench, task }) => {
+    Object.assign(task.meta, {
+        env: {
+            runtime: typeof process === 'undefined' ? navigator.userAgent : `Node ${process.version}`,
+            method: {
+                statistic: PerformanceStatistic.ChunkMinimum,
+                rounds: DEFAULT_ROUNDS,
+                warmupPasses: MINIMUM_WARMUP_PASSES,
+                warmupMs: MINIMUM_WARMUP_NS / 1e6,
+                chunkTargetMs: NODE_CHUNK_TARGET_NS / 1e6,
+            },
+        },
+    });
     const pipeline = new RuleParserPipeline();
 
-    await bench.compare(
+    await InterleavedBenchmark.compare(bench, {
         // v5 full pipeline: tokenize + structural parse + AST builder.
-        bench('v5 parse (parser + ast builder)', () => {
-            for (const line of LINES) {
-                resultSink += pipeline.parse(line) ? 1 : 0;
-            }
-        }),
+        'v5 parse (parser + ast builder)': {
+            size: LINES.length,
+            run: (from, to) => {
+                let sink = 0;
+                for (let index = from; index < to; index += 1) {
+                    const value = pipeline.parse(LINES[index]) ? 1 : 0;
+                    resultSink += value;
+                    sink += value;
+                }
+                return sink;
+            },
+        },
         // v5 structural stage only: tokenize + structural parse, no AST built.
-        bench('v5 parseStructural (parser only)', () => {
-            for (const line of LINES) {
-                resultSink += pipeline.parseStructural(line).kind;
-            }
-        }),
+        'v5 parseStructural (parser only)': {
+            size: LINES.length,
+            run: (from, to) => {
+                let sink = 0;
+                for (let index = from; index < to; index += 1) {
+                    const value = pipeline.parseStructural(LINES[index]).kind;
+                    resultSink += value;
+                    sink += value;
+                }
+                return sink;
+            },
+        },
         // v4 full pipeline (its only public parse entry point), aligned with
         // v5 via `V4_PARSE_OPTIONS`.
-        bench('v4 parse (parser + ast builder)', () => {
-            for (const line of LINES) {
-                resultSink += AGTreeV4.RuleParser.parse(line, V4_PARSE_OPTIONS) ? 1 : 0;
-            }
-        }),
-    );
+        'v4 parse (parser + ast builder)': {
+            size: LINES.length,
+            run: (from, to) => {
+                let sink = 0;
+                for (let index = from; index < to; index += 1) {
+                    const value = AGTreeV4.RuleParser.parse(LINES[index], V4_PARSE_OPTIONS) ? 1 : 0;
+                    resultSink += value;
+                    sink += value;
+                }
+                return sink;
+            },
+        },
+    });
 
     if (resultSink === 0) {
         throw new Error('benchmark produced no observable results');

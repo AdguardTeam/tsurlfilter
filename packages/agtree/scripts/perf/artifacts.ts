@@ -3,6 +3,9 @@ import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { NodeBaselineGitAdapter } from './baseline-git';
+import { BaselineArtifactKind, RevisionBuilds } from './baseline-manifest';
+import { BaselineRevisions } from './baseline-revision';
 import { PerformanceUnavailableError } from './errors';
 
 export { PerformanceUnavailableError } from './errors';
@@ -44,12 +47,32 @@ export interface PerformanceArtifact {
      * SHA-256 of the built entry point.
      */
     distSha256: string;
+
+    /**
+     * Full commit for an isolated revision build.
+     */
+    commit?: string;
+
+    /**
+     * SHA-256 of the isolated JavaScript module graph identities.
+     */
+    artifactSha256?: string;
 }
 
 /**
  * Injectable dependencies for artifact resolution.
  */
 export interface PerformanceArtifactResolutionDependencies {
+    /**
+     * Resolves an explicit revision to a full commit.
+     *
+     * @param spec Explicit revision expression.
+     * @param packageRoot AGTree package root.
+     *
+     * @returns Full commit identifier.
+     */
+    resolveRevision?: (spec: string, packageRoot: string) => string;
+
     /**
      * Resolves a released alias to its built entry point path.
      *
@@ -69,7 +92,7 @@ export class PerformanceArtifacts {
      *
      * @param spec Alias, revision, dist directory, or built entry point.
      * @param packageRoot AGTree package root.
-     * @param dependencies Injectable alias resolver.
+     * @param dependencies Injectable revision and alias resolver.
      *
      * @returns Resolved and hashed built artifact.
      */
@@ -101,9 +124,7 @@ export class PerformanceArtifacts {
                     throw new Error('Not a built JavaScript entry point');
                 }
             } catch {
-                throw new PerformanceUnavailableError(
-                    `Artifact ${spec} is unavailable. Use v4, 5.0.1, or an existing dist path`,
-                );
+                return PerformanceArtifacts.resolveRevision(spec, packageRoot, dependencies);
             }
             kind = PerformanceArtifactKind.Current;
             revision = 'unverified-dist/unknown';
@@ -115,6 +136,63 @@ export class PerformanceArtifacts {
             revision,
             distSha256: createHash('sha256').update(readFileSync(entryPath)).digest('hex'),
         };
+    }
+
+    /**
+     * Resolves a Git revision to an existing verified package-local build.
+     *
+     * @param spec Explicit revision expression.
+     * @param packageRoot AGTree package root.
+     * @param dependencies Injectable revision resolver.
+     *
+     * @returns Verified revision artifact.
+     */
+    private static resolveRevision(
+        spec: string,
+        packageRoot: string,
+        dependencies: PerformanceArtifactResolutionDependencies,
+    ): PerformanceArtifact {
+        try {
+            BaselineRevisions.validateRevision(spec);
+            const resolveRevision = dependencies.resolveRevision ?? ((revision: string, root: string): string => (
+                new NodeBaselineGitAdapter().resolveRevision(root, revision)
+            ));
+            const commit = resolveRevision(spec, packageRoot);
+            BaselineRevisions.validateCommit(commit);
+            const perfRoot = path.join(packageRoot, '.perf');
+            RevisionBuilds.assertDirectory(perfRoot);
+            const buildsRoot = path.join(perfRoot, 'builds');
+            RevisionBuilds.assertDirectory(buildsRoot);
+            const buildPath = path.join(buildsRoot, commit);
+            const manifest = RevisionBuilds.verify(buildPath);
+            if (manifest.commit !== commit) {
+                throw new Error('Built revision commit differs from its manifest');
+            }
+            if (manifest.apiKind !== BaselineArtifactKind.Current) {
+                throw new Error('Unsupported legacy revision build API. Use a released v4 or 5.0.1 artifact instead');
+            }
+            return {
+                spec,
+                entryPath: path.join(buildPath, 'dist', 'index.js'),
+                kind: PerformanceArtifactKind.Current,
+                revision: commit,
+                commit,
+                distSha256: manifest.distSha256,
+                artifactSha256: manifest.artifactSha256,
+            };
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+                throw new PerformanceUnavailableError(
+                    `No verified revision build for ${spec}. The artifact is unavailable. `
+                    + 'Build that revision in its own checkout and use the path of its dist directory',
+                );
+            }
+            const detail = error instanceof Error ? `: ${error.message}` : '';
+            throw new PerformanceUnavailableError(
+                `Artifact ${spec} is unavailable. Use v4, 5.0.1, an existing dist path, `
+                + `or a verified revision build${detail}`,
+            );
+        }
     }
 
     /**

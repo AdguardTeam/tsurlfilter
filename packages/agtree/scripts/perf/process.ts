@@ -37,9 +37,10 @@ export interface WorkerCellResult {
     linesUsed: number;
 
     /**
-     * Composite chunk-minimum cost per line.
+     * Composite chunk-minimum cost per line, or null when no line was accepted
+     * by both implementations and nothing was measured.
      */
-    nsPerLine: number;
+    nsPerLine: number | null;
 
     /**
      * Observed warm-up pass count.
@@ -136,12 +137,15 @@ export class PerformanceProcesses {
                     || base.linesTotal !== head.linesTotal || base.linesUsed !== head.linesUsed) {
                     throw new Error(`Inconsistent line counts for ${workloadKey}`);
                 }
-                if (base.warmupPasses < 8 || head.warmupPasses < 8) {
+                if (base.linesUsed > 0 && (base.warmupPasses < 8 || head.warmupPasses < 8)) {
                     throw new Error(`Insufficient warm-up for ${workloadKey}`);
                 }
             }
-            const baseSamples = pairs.map(([base]) => base.nsPerLine);
-            const headSamples = pairs.map(([, head]) => head.nsPerLine);
+            if (firstPair[0].linesUsed === 0) {
+                return firstPair.map((cell) => PerformanceProcesses.unavailable(cell));
+            }
+            const baseSamples = pairs.map(([base]) => PerformanceProcesses.measuredCost(base));
+            const headSamples = pairs.map(([, head]) => PerformanceProcesses.measuredCost(head));
             // Each index identifies one child process that measured both artifacts.
             const ratios = baseSamples.map((value, index) => headSamples[index] / value);
             const decision = PerformanceStatistics.ratioVerdict(ratios, {
@@ -187,6 +191,43 @@ export class PerformanceProcesses {
             };
             return [baseCell, headCell];
         });
+    }
+
+    /**
+     * Creates an unavailable cell for a workload without commonly accepted lines.
+     *
+     * @param cell Worker cell without a measurement.
+     *
+     * @returns Shared cell without a cost or ratio.
+     */
+    private static unavailable(cell: WorkerCellResult): PerformanceCell {
+        return {
+            family: cell.family,
+            list: cell.list,
+            workload: cell.workload,
+            impl: cell.impl,
+            linesTotal: cell.linesTotal,
+            linesUsed: 0,
+            nsPerLine: PerformanceStatistics.absolute([0]),
+            status: PerformanceCellStatus.Unavailable,
+            note: cell.linesTotal === 0
+                ? 'the dataset has no lines; no measurement recorded'
+                : 'no lines accepted by both implementations; no measurement recorded',
+        };
+    }
+
+    /**
+     * Reads the cost of a cell that must contain a measurement.
+     *
+     * @param cell Worker cell with accepted lines.
+     *
+     * @returns Composite chunk-minimum cost per line.
+     */
+    private static measuredCost(cell: WorkerCellResult): number {
+        if (cell.nsPerLine === null) {
+            throw new Error(`Missing measurement for ${PerformanceProcesses.workloadKey(cell)}`);
+        }
+        return cell.nsPerLine;
     }
 
     /**

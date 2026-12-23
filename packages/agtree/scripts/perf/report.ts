@@ -5,7 +5,13 @@ import { z } from 'zod';
 import { ReportMetadata, type ReportMetadata as ReportMetadataData } from '../shared/report-metadata';
 import { RuntimeKind } from '../shared/runtime-kind';
 
-import { InputPreparation, PerformanceStatistic, ProcessModel } from './method';
+import {
+    ImplementationRole,
+    InputPreparation,
+    PerformanceCellStatus,
+    PerformanceStatistic,
+    ProcessModel,
+} from './method';
 import {
     MINIMUM_CLAIM_PROCESSES,
     MINIMUM_CLAIM_ROUNDS,
@@ -16,6 +22,7 @@ import {
 
 export {
     InputPreparation,
+    PerformanceCellStatus,
     PerformanceStatistic,
     PerformanceWorkload,
     ProcessModel,
@@ -32,38 +39,59 @@ export const PERFORMANCE_RESULT_SCHEMA = 'agtree-performance/1';
 export const PERFORMANCE_COMPARISON_SCHEMA = 'agtree-performance-comparison/1';
 
 /**
- * Measurement state for one result cell.
+ * Comparable performance method metadata. The mode remains open for sibling workloads.
  */
-export enum PerformanceCellStatus {
-    Ok = 'ok',
-    Partial = 'partial',
-    Invalid = 'invalid',
-    Unavailable = 'unavailable',
-}
-
-/**
- * Comparable performance method metadata.
- */
-export const performanceMethodSchema = z.object({
-    statistic: z.literal(PerformanceStatistic.ChunkMinimum),
+const sharedMethodFields = {
     runtime: z.nativeEnum(RuntimeKind),
     processes: z.number().int().positive(),
+    mode: z.string().min(1),
+    parserReuse: z.boolean(),
+    inputPreparation: z.literal(InputPreparation.OutsideTiming),
+    processModel: z.literal(ProcessModel.Sequential),
+};
+
+const chunkMethodSchema = z.object({
+    ...sharedMethodFields,
+    statistic: z.literal(PerformanceStatistic.ChunkMinimum),
     rounds: z.number().int().positive(),
     warmupPasses: z.number().int().min(8),
     warmupMs: z.number().min(300),
     chunkTargetMs: z.number().positive(),
-    mode: z.string().min(1),
-    parserReuse: z.literal(true),
-    inputPreparation: z.literal(InputPreparation.OutsideTiming),
-    processModel: z.literal(ProcessModel.Sequential),
 }).strict();
+
+const allocationMethodSchema = z.object({
+    ...sharedMethodFields,
+    statistic: z.literal(PerformanceStatistic.GcFreeHeapDelta),
+    rounds: z.number().int().positive(),
+    warmupPasses: z.number().int().min(8),
+    warmupMs: z.literal(0),
+    chunkTargetMs: z.null(),
+}).strict();
+
+const coldMethodSchema = z.object({
+    ...sharedMethodFields,
+    statistic: z.literal(PerformanceStatistic.ColdFreshProcess),
+    rounds: z.literal(1),
+    warmupPasses: z.literal(0),
+    warmupMs: z.literal(0),
+    chunkTargetMs: z.null(),
+}).strict();
+
+export const performanceMethodSchema = z.discriminatedUnion('statistic', [
+    chunkMethodSchema,
+    allocationMethodSchema,
+    coldMethodSchema,
+]);
 
 /**
  * Performance method data.
  */
 export type PerformanceMethod = z.infer<typeof performanceMethodSchema>;
 
-const metadataSchema = z.object({
+/**
+ * Shared performance report metadata schema.
+ */
+export const performanceMetadataSchema = z.object({
     measurementId: z.string().min(1).optional(),
     agtreeRev: z.string().min(1),
     dirty: z.boolean(),
@@ -110,24 +138,48 @@ const ratioSchema = z.object({
     procRatios: z.array(z.number().positive()).min(1).optional(),
 }).strict();
 
+const runtimeMetricSchema = z.object({
+    min: z.number().nonnegative(),
+    median: z.number().nonnegative(),
+    max: z.number().nonnegative(),
+    samples: z.array(z.number().nonnegative()).min(1),
+}).strict();
+
+const allocationSchema = z.object({
+    bytesPerLine: runtimeMetricSchema,
+    retainedBytesPerLine: runtimeMetricSchema.optional(),
+    acceptedPasses: z.number().int().nonnegative(),
+    rejectedGcPasses: z.number().int().nonnegative(),
+    expectedBytesPerLine: z.number().nonnegative().optional(),
+    toleranceBytes: z.number().nonnegative().optional(),
+    sink: z.number().nonnegative().optional(),
+}).strict();
+
 const cellSchema = z.object({
     family: z.string().min(1),
     list: z.string().min(1),
     workload: z.string().min(1),
     impl: z.string().min(1),
     linesTotal: z.number().int().nonnegative(),
-    linesUsed: z.number().int().positive(),
+    linesUsed: z.number().int().nonnegative(),
     nsPerLine: z.object({
         min: z.number().nonnegative(),
         median: z.number().nonnegative(),
+        max: z.number().nonnegative().optional(),
         procMin: z.array(z.number().nonnegative().finite()).min(1),
     }).strict(),
     ratioTo: ratioSchema.extend({ impl: z.string().min(1) }).optional(),
+    allocation: allocationSchema.optional(),
+    gcCounts: z.record(z.string(), runtimeMetricSchema).optional(),
+    charactersTokenizedPerLine: z.number().nonnegative().optional(),
     status: z.nativeEnum(PerformanceCellStatus),
     note: z.string().min(1),
 }).strict().superRefine((cell, context) => {
     if (cell.linesUsed > cell.linesTotal) {
         context.addIssue({ code: 'custom', message: 'linesUsed cannot exceed linesTotal' });
+    }
+    if (cell.status !== PerformanceCellStatus.Unavailable && cell.linesUsed < 1) {
+        context.addIssue({ code: 'custom', message: 'linesUsed must be positive for measured cells' });
     }
     const { procMin } = cell.nsPerLine;
     if (procMin.length > 0 && procMin.every((value) => Number.isFinite(value) && value >= 0)) {
@@ -146,7 +198,7 @@ const cellSchema = z.object({
  */
 export const performanceResultSchema = z.object({
     schema: z.string(),
-    meta: metadataSchema,
+    meta: performanceMetadataSchema,
     cells: z.array(cellSchema),
 }).strict();
 
@@ -235,22 +287,22 @@ export interface PerformanceComparisonRow {
     /**
      * Reference median absolute cost.
      */
-    referenceNsPerLine: number;
+    referenceNsPerLine: number | null;
 
     /**
      * Head median absolute cost.
      */
-    headNsPerLine: number;
+    headNsPerLine: number | null;
 
     /**
-     * Per-process ratio summary.
+     * Per-process ratio summary, or null when no ratio evidence exists.
      */
-    ratio: RatioSummary;
+    ratio: RatioSummary | null;
 
     /**
-     * Evidence used for the ratio and verdict.
+     * Evidence used for the ratio and verdict, or null without a ratio.
      */
-    ratioSource: RatioSource;
+    ratioSource: RatioSource | null;
 
     /**
      * Claim outcome.
@@ -271,6 +323,11 @@ export interface PerformanceComparisonRow {
      * Whether a merge-base regression must be flagged.
      */
     flagged: boolean;
+
+    /**
+     * Cell detail or the reason that comparison is unavailable.
+     */
+    note: string;
 }
 
 /**
@@ -368,8 +425,11 @@ export class PerformanceReport {
             const referenceKey = PerformanceReport.cellKey(referenceCell);
             const headCell = headCellsByKey.get(referenceKey);
             if (headCell) {
-                if (referenceCell.linesTotal !== headCell.linesTotal
-                    || referenceCell.linesUsed !== headCell.linesUsed) {
+                // An unavailable cell has no measurement, so its line counts cannot make a comparison wrong.
+                const measured = referenceCell.status !== PerformanceCellStatus.Unavailable
+                    && headCell.status !== PerformanceCellStatus.Unavailable;
+                if (measured && (referenceCell.linesTotal !== headCell.linesTotal
+                    || referenceCell.linesUsed !== headCell.linesUsed)) {
                     throw new Error(`Performance comparison refused: line counts differ for ${referenceKey}`);
                 }
                 continue;
@@ -395,64 +455,90 @@ export class PerformanceReport {
             const referenceBase = headCell.ratioTo
                 ? PerformanceReport.findImplementationCell(reference.cells, headCell, headCell.ratioTo.impl)
                 : undefined;
-            if ([headCell, referenceCell, recordedBase, referenceBase]
-                .some((cell) => cell?.status === PerformanceCellStatus.Unavailable)) {
-                throw new Error(`Performance comparison refused: unavailable cell ${key}`);
-            }
-            const pairedRatios = PerformanceReport.getVerifiedPairedRatios(
-                reference,
-                head,
-                headCell,
-                recordedBase,
-                referenceBase,
-            );
-            const evidenceCell = pairedRatios ? referenceBase : referenceCell ?? referenceBase;
-            if (!evidenceCell) {
+            const earlyEvidenceCell = referenceCell ?? referenceBase;
+            if (!earlyEvidenceCell) {
                 throw new Error(`Performance comparison refused: missing cell ${key}`);
             }
-            if (evidenceCell.nsPerLine.procMin.length !== reference.meta.method.processes
-                || headCell.nsPerLine.procMin.length !== reference.meta.method.processes) {
+            const unavailable = [headCell, earlyEvidenceCell, recordedBase, referenceBase]
+                .find((cell) => cell?.status === PerformanceCellStatus.Unavailable);
+            const allocationOnly = head.meta.method.statistic === PerformanceStatistic.GcFreeHeapDelta;
+            if (unavailable || allocationOnly) {
+                rows.push({
+                    family: headCell.family,
+                    list: headCell.list,
+                    workload: headCell.workload,
+                    impl: headCell.impl,
+                    linesTotal: headCell.linesTotal,
+                    linesRejected: headCell.linesTotal - headCell.linesUsed,
+                    linesUsed: headCell.linesUsed,
+                    referenceNsPerLine: null,
+                    headNsPerLine: null,
+                    ratio: null,
+                    ratioSource: null,
+                    verdict: unavailable ? PerformanceVerdict.Unavailable : PerformanceVerdict.NotComparable,
+                    valid: false,
+                    reported: false,
+                    flagged: false,
+                    note: unavailable
+                        ? unavailable.note
+                        : 'allocation-only measurements have no timing ratio; byte values are not compared',
+                });
+                continue;
+            }
+            let evidenceCell = earlyEvidenceCell;
+            const { processes } = reference.meta.method;
+            if ([evidenceCell, headCell].some((cell) => !PerformanceReport.hasProcessSamples(cell, processes))) {
                 throw new Error(`Performance comparison refused: invalid process samples for ${key}`);
             }
-            let ratio: RatioSummary;
-            let ratioSource = RatioSource.AbsoluteUnpaired;
+            const status = PerformanceReport.comparisonStatus([
+                headCell,
+                referenceCell,
+                referenceBase,
+            ]);
+            let ratio: RatioSummary | null = null;
+            let ratioSource: RatioSource | null = null;
             let verdict = PerformanceVerdict.Inconclusive;
             let valid = false;
             let reported = false;
             let flagged = false;
-            if (pairedRatios && referenceBase) {
-                const decision = PerformanceStatistics.ratioVerdict(pairedRatios, {
-                    processes: reference.meta.method.processes,
-                    rounds: reference.meta.method.rounds,
-                    runtime: reference.meta.method.runtime,
-                    againstMergeBase: options.againstMergeBase,
-                });
-                ratio = { median: decision.median, min: decision.min, max: decision.max };
-                ratioSource = RatioSource.SameProcess;
-                verdict = decision.verdict;
-                valid = decision.valid;
-                reported = decision.reported;
-                flagged = decision.flagged;
-            } else {
-                if (evidenceCell.linesTotal !== headCell.linesTotal
-                    || evidenceCell.linesUsed !== headCell.linesUsed) {
-                    throw new Error(`Performance comparison refused: line counts differ for ${key}`);
-                }
-                const absoluteRatio = PerformanceReport.calculateRatio(
-                    headCell.nsPerLine.median,
-                    evidenceCell.nsPerLine.median,
-                );
-                ratio = { median: absoluteRatio, min: absoluteRatio, max: absoluteRatio };
-            }
-            if (evidenceCell.status === PerformanceCellStatus.Invalid
-                || headCell.status === PerformanceCellStatus.Invalid) {
+            if (status === PerformanceCellStatus.Unavailable) {
+                verdict = PerformanceVerdict.NotComparable;
+            } else if (status === PerformanceCellStatus.Invalid) {
                 verdict = PerformanceVerdict.Invalid;
-                valid = false;
-                flagged = false;
-            } else if (evidenceCell.status === PerformanceCellStatus.Partial
-                || headCell.status === PerformanceCellStatus.Partial) {
-                verdict = PerformanceVerdict.Inconclusive;
-                flagged = false;
+            } else if (status === PerformanceCellStatus.Ok) {
+                const pairedRatios = PerformanceReport.getVerifiedPairedRatios(
+                    reference,
+                    head,
+                    headCell,
+                    recordedBase,
+                    referenceBase,
+                );
+                ratioSource = RatioSource.AbsoluteUnpaired;
+                if (pairedRatios && referenceBase) {
+                    evidenceCell = referenceBase;
+                    const decision = PerformanceStatistics.ratioVerdict(pairedRatios, {
+                        processes: reference.meta.method.processes,
+                        rounds: reference.meta.method.rounds,
+                        runtime: reference.meta.method.runtime,
+                        againstMergeBase: options.againstMergeBase,
+                    });
+                    ratio = { median: decision.median, min: decision.min, max: decision.max };
+                    ratioSource = RatioSource.SameProcess;
+                    verdict = decision.verdict;
+                    valid = decision.valid;
+                    reported = decision.reported;
+                    flagged = decision.flagged;
+                } else {
+                    if (evidenceCell.linesTotal !== headCell.linesTotal
+                        || evidenceCell.linesUsed !== headCell.linesUsed) {
+                        throw new Error(`Performance comparison refused: line counts differ for ${key}`);
+                    }
+                    const absoluteRatio = PerformanceReport.calculateRatio(
+                        headCell.nsPerLine.median,
+                        evidenceCell.nsPerLine.median,
+                    );
+                    ratio = { median: absoluteRatio, min: absoluteRatio, max: absoluteRatio };
+                }
             }
             rows.push({
                 family: headCell.family,
@@ -470,6 +556,7 @@ export class PerformanceReport {
                 valid,
                 reported,
                 flagged,
+                note: headCell.note,
             });
         }
         const meta = ReportMetadata.redact({
@@ -505,6 +592,7 @@ export class PerformanceReport {
             'Valid',
             'Reported',
             'Flagged',
+            'Note',
         ];
         const lines = [
             '# Performance comparison',
@@ -518,7 +606,14 @@ export class PerformanceReport {
             `| ${header.map(() => '---').join(' | ')} |`,
         ];
         for (const row of comparison.rows) {
-            const ratio = PerformanceReport.formatRatio(row.ratio);
+            const missingEvidence = row.ratio === null;
+            const ratio = row.ratio ? PerformanceReport.formatRatio(row.ratio) : row.verdict;
+            const referenceCost = missingEvidence || row.referenceNsPerLine === null
+                ? row.verdict
+                : PerformanceReport.formatNumber(row.referenceNsPerLine);
+            const headCost = missingEvidence || row.headNsPerLine === null
+                ? row.verdict
+                : PerformanceReport.formatNumber(row.headNsPerLine);
             const columns = [
                 PerformanceReport.escape(row.family),
                 PerformanceReport.escape(row.list),
@@ -527,14 +622,15 @@ export class PerformanceReport {
                 String(row.linesTotal),
                 String(row.linesRejected),
                 String(row.linesUsed),
-                PerformanceReport.formatNumber(row.referenceNsPerLine),
-                PerformanceReport.formatNumber(row.headNsPerLine),
+                referenceCost,
+                headCost,
                 ratio,
-                row.ratioSource,
+                row.ratioSource ?? 'none',
                 row.verdict,
                 String(row.valid),
                 String(row.reported),
                 String(row.flagged),
+                PerformanceReport.escape(row.note),
             ];
             lines.push(`| ${columns.join(' | ')} |`);
         }
@@ -565,6 +661,11 @@ export class PerformanceReport {
             'Lines used',
             'ns/line min',
             'ns/line median',
+            'ns/line max',
+            'Allocated B/line',
+            'Retained B/line',
+            'GC/pass median',
+            'Tokenized chars/line',
             'Ratio to base',
             'Status',
             'Note',
@@ -577,9 +678,31 @@ export class PerformanceReport {
             `| ${header.map(() => '---').join(' | ')} |`,
         ];
         for (const cell of result.cells) {
-            const ratio = cell.ratioTo
-                ? PerformanceReport.formatRatio(cell.ratioTo)
-                : 'reference';
+            const missingEvidence = cell.status !== PerformanceCellStatus.Ok;
+            let ratio = cell.impl === ImplementationRole.Base ? 'reference' : 'unpaired';
+            if (cell.status === PerformanceCellStatus.Unavailable) {
+                ratio = 'not-comparable';
+            } else if (cell.status === PerformanceCellStatus.Invalid) {
+                ratio = 'invalid';
+            } else if (cell.status === PerformanceCellStatus.Partial) {
+                ratio = 'inconclusive';
+            } else if (cell.ratioTo) {
+                ratio = PerformanceReport.formatRatio(cell.ratioTo);
+            }
+            const allocated = cell.allocation
+                ? PerformanceReport.formatNumber(cell.allocation.bytesPerLine.median)
+                : 'unavailable';
+            const retained = cell.allocation?.retainedBytesPerLine
+                ? PerformanceReport.formatNumber(cell.allocation.retainedBytesPerLine.median)
+                : 'unavailable';
+            const gcCounts = cell.gcCounts
+                ? Object.entries(cell.gcCounts)
+                    .map(([kind, summary]) => `${kind}: ${PerformanceReport.formatNumber(summary.median)}`)
+                    .join('; ')
+                : 'unavailable';
+            const tokenized = cell.charactersTokenizedPerLine === undefined
+                ? 'unavailable'
+                : PerformanceReport.formatNumber(cell.charactersTokenizedPerLine);
             const columns = [
                 PerformanceReport.escape(cell.family),
                 PerformanceReport.escape(cell.list),
@@ -588,8 +711,15 @@ export class PerformanceReport {
                 String(cell.linesTotal),
                 String(cell.linesTotal - cell.linesUsed),
                 String(cell.linesUsed),
-                PerformanceReport.formatNumber(cell.nsPerLine.min),
-                PerformanceReport.formatNumber(cell.nsPerLine.median),
+                missingEvidence ? cell.status : PerformanceReport.formatNumber(cell.nsPerLine.min),
+                missingEvidence ? cell.status : PerformanceReport.formatNumber(cell.nsPerLine.median),
+                missingEvidence
+                    ? cell.status
+                    : PerformanceReport.formatOptionalNumber(cell.nsPerLine.max, 'unavailable'),
+                missingEvidence ? cell.status : allocated,
+                missingEvidence ? cell.status : retained,
+                missingEvidence ? cell.status : (gcCounts || 'none'),
+                missingEvidence ? cell.status : tokenized,
                 ratio,
                 cell.status,
                 PerformanceReport.escape(cell.note),
@@ -598,6 +728,43 @@ export class PerformanceReport {
         }
         lines.push('');
         return lines.join('\n');
+    }
+
+    /**
+     * Tests whether a cell has the timing samples its status requires.
+     *
+     * An OK cell needs one sample per process. A partial or invalid cell can
+     * have fewer, because invalid processes supply no timing sample. Such a
+     * cell never gets a ratio.
+     *
+     * @param cell Cell to check.
+     * @param processes Number of processes in the report.
+     *
+     * @returns Whether the sample count is valid.
+     */
+    private static hasProcessSamples(cell: PerformanceCell, processes: number): boolean {
+        const samples = cell.nsPerLine.procMin.length;
+        return cell.status === PerformanceCellStatus.Ok ? samples === processes : samples <= processes;
+    }
+
+    /**
+     * Returns the strongest non-OK status before any ratio is calculated.
+     *
+     * @param cells Cells involved in one comparison row.
+     *
+     * @returns Unavailable, invalid, partial, or OK status.
+     */
+    private static comparisonStatus(cells: Array<PerformanceCell | undefined>): PerformanceCellStatus {
+        if (cells.some((cell) => cell?.status === PerformanceCellStatus.Unavailable)) {
+            return PerformanceCellStatus.Unavailable;
+        }
+        if (cells.some((cell) => cell?.status === PerformanceCellStatus.Invalid)) {
+            return PerformanceCellStatus.Invalid;
+        }
+        if (cells.some((cell) => cell?.status === PerformanceCellStatus.Partial)) {
+            return PerformanceCellStatus.Partial;
+        }
+        return PerformanceCellStatus.Ok;
     }
 
     /**
@@ -710,6 +877,18 @@ export class PerformanceReport {
             throw new Error('Markdown numeric values must be finite');
         }
         return value.toFixed(3);
+    }
+
+    /**
+     * Formats an optional finite Markdown number.
+     *
+     * @param value Optional numeric value.
+     * @param fallback Text used when the value is absent.
+     *
+     * @returns Formatted number or the fallback text.
+     */
+    private static formatOptionalNumber(value: number | undefined, fallback: string): string {
+        return value === undefined ? fallback : PerformanceReport.formatNumber(value);
     }
 
     /**

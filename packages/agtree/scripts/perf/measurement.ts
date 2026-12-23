@@ -1,3 +1,6 @@
+/* eslint-disable import/extensions -- The plain module is shared with the restricted Node child. */
+
+import { chunkSizeFor } from './chunk-minimum-core.mjs';
 import { PerformanceStatistics } from './statistics';
 
 /**
@@ -35,6 +38,11 @@ export interface MeasuredImplementation {
     size: number;
 
     /**
+     * Prepares one line range before its measured run.
+     */
+    prepare?: (from: number, to: number) => void;
+
+    /**
      * Runs a line range and returns an observable checksum.
      */
     run: (from: number, to: number) => number;
@@ -58,6 +66,11 @@ export interface WarmupOptions {
      * Minimum warm-up duration in nanoseconds.
      */
     minNs: number;
+
+    /**
+     * Prepares the next pass outside its run-only duration.
+     */
+    prepare?: () => void;
 }
 
 /**
@@ -113,6 +126,11 @@ export interface MeasurementOptions {
      * Target chunk duration in nanoseconds.
      */
     chunkTargetNs?: number;
+
+    /**
+     * Fixed chunk size for inputs prepared before measurement.
+     */
+    chunkSize?: number;
 }
 
 /**
@@ -133,6 +151,11 @@ export interface ImplementationMeasurement {
      * Number of warm-up passes.
      */
     warmupPasses: number;
+
+    /**
+     * Lines per chunk calculated from the run-only warm-up duration.
+     */
+    chunkSize: number;
 
     /**
      * Composite chunk-minimum duration in nanoseconds.
@@ -164,6 +187,7 @@ export class ChunkMeasurement {
         let lastPassNs = 0;
         let sink = 0;
         while (passes < options.minPasses || elapsedNs < options.minNs) {
+            options.prepare?.();
             const passStarted = options.now();
             sink += run();
             const passEnded = options.now();
@@ -197,14 +221,21 @@ export class ChunkMeasurement {
         }
         const now = options.now ?? ((): bigint => BigInt(Math.round(performance.now() * 1e6)));
         const chunkTargetNs = options.chunkTargetNs ?? NODE_CHUNK_TARGET_NS;
+        if (options.chunkSize !== undefined
+            && (!Number.isInteger(options.chunkSize) || options.chunkSize < 1)) {
+            throw new Error('Fixed chunk size must be a positive integer');
+        }
         const prepared = implementations.map((implementation) => {
             const warmup = ChunkMeasurement.warmUp(() => implementation.run(0, size), {
                 now,
                 minPasses: options.warmupPasses ?? MINIMUM_WARMUP_PASSES,
                 minNs: options.warmupNs ?? MINIMUM_WARMUP_NS,
+                prepare: () => implementation.prepare?.(0, size),
             });
-            const nsPerItem = Math.max(1, warmup.lastPassNs / size);
-            const chunkSize = Math.max(1, Math.min(size, Math.max(8, Math.round(chunkTargetNs / nsPerItem))));
+            const chunkSize = Math.min(
+                size,
+                options.chunkSize ?? chunkSizeFor(warmup.lastPassNs, size, chunkTargetNs),
+            );
             return {
                 implementation,
                 warmup,
@@ -221,6 +252,7 @@ export class ChunkMeasurement {
                 for (let chunk = 0; chunk < item.chunkCount; chunk += 1) {
                     const from = chunk * item.chunkSize;
                     const to = Math.min(size, from + item.chunkSize);
+                    item.implementation.prepare?.(from, to);
                     const started = now();
                     let repeats = 0;
                     let elapsedNs = 0;
@@ -240,6 +272,7 @@ export class ChunkMeasurement {
                 name: item.implementation.name,
                 nsPerLine: compositeNs / size,
                 warmupPasses: item.warmup.passes,
+                chunkSize: item.chunkSize,
                 compositeNs,
                 sink: item.sink,
             };

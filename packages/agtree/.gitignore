@@ -5,6 +5,12 @@
 coverage
 dist
 node_modules
+.perf/
+.vitest/
 
 # Release file for npm.
 *.tgz
+
+# Interrupted performance baseline writes.
+test/benchmarks/baselines/.*.lock
+test/benchmarks/baselines/.baseline-*

@@ -106,6 +106,28 @@ describe('shared report metadata', () => {
         expect(redacted.commandLine).toEqual(value.commandLine);
     });
 
+    it('redacts nested sensitive arrays before recursion and preserves their keys', () => {
+        const value = {
+            corelibsDiagnostics: [{ message: 'private-diagnostic' }, ['nested-private']],
+            CORELIBSREVISIONS: ['private-one', 'private-two'],
+            harmless: ['corelibs', 'CORELIBS-D002'],
+            commandLine: ['--corelibs-revision', 'private-command'],
+        };
+
+        const redacted = ReportMetadata.redact(value);
+        const serialized = JSON.stringify(redacted);
+
+        expect(redacted.corelibsDiagnostics).toBe('[redacted]');
+        expect(redacted.CORELIBSREVISIONS).toBe('[redacted]');
+        expect(redacted.harmless).toEqual(['corelibs', 'CORELIBS-D002']);
+        expect(redacted.commandLine).toContain('[redacted]');
+        expect(serialized).not.toContain('private-diagnostic');
+        expect(serialized).not.toContain('nested-private');
+        expect(serialized).not.toContain('private-one');
+        expect(serialized).not.toContain('private-two');
+        expect(serialized).not.toContain('private-command');
+    });
+
     it('redacts nested CoreLibs values and arrays without leaking their contents', () => {
         const value = {
             refs: { corelibs: { token: 12345 } },

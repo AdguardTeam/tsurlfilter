@@ -16,6 +16,7 @@ import {
     PERFORMANCE_RESULT_SCHEMA,
     type PerformanceCell,
     PerformanceCellStatus,
+    type PerformanceComparison,
     PerformanceReport,
     type PerformanceResult,
     performanceResultSchema,
@@ -117,7 +118,106 @@ const makeBaseOnlyReference = (report: PerformanceResult): PerformanceResult => 
     report.cells.filter((cell) => cell.impl === 'base'),
 );
 
+const makeAllocationReport = (): PerformanceResult => {
+    const metadata = makeMetadata();
+    metadata.method = {
+        statistic: 'gc-free-heap-delta',
+        runtime: RuntimeKind.Node,
+        processes: 1,
+        rounds: 5,
+        warmupPasses: 8,
+        warmupMs: 0,
+        chunkTargetMs: null,
+        mode: 'allocation',
+        parserReuse: true,
+        inputPreparation: 'outside-timing',
+        processModel: 'sequential',
+    };
+    const cell = makeCell([0]);
+    cell.workload = 'alloc-ast';
+    cell.allocation = {
+        bytesPerLine: {
+            min: 100, median: 100, max: 100, samples: [100],
+        },
+        acceptedPasses: 5,
+        rejectedGcPasses: 0,
+    };
+    return PerformanceReport.create(metadata, [cell]);
+};
+
+describe('performance result cells', () => {
+    it.each([
+        'parse',
+        'family-matrix',
+        'comparative',
+        'downstream',
+        'allocation',
+        'cold',
+        'pipeline',
+    ])('accepts the known workload mode %s', (mode) => {
+        const metadata = makeMetadata();
+        metadata.method.mode = mode;
+
+        expect(() => PerformanceReport.create(metadata, [makeCell([1, 1, 1, 1, 1])])).not.toThrow();
+    });
+
+    it('allows empty unavailable cells but requires measured lines otherwise', () => {
+        const unavailable = makeCell([0], PerformanceCellStatus.Unavailable);
+        unavailable.linesTotal = 0;
+        unavailable.linesUsed = 0;
+        expect(() => PerformanceReport.create(makeMetadata(), [unavailable])).not.toThrow();
+
+        const measured = makeCell([0]);
+        measured.linesUsed = 0;
+        expect(() => PerformanceReport.create(makeMetadata(), [measured])).toThrow(/linesUsed/i);
+    });
+});
+
 describe('performance report comparison', () => {
+    it('compares family structural cells without ratios for unavailable references', () => {
+        const unavailable = makeCell([0, 0, 0, 0, 0], PerformanceCellStatus.Unavailable, undefined, 'v4');
+        unavailable.workload = 'structural';
+        unavailable.linesUsed = 0;
+        const current = makeCell([1, 1, 1, 1, 1], PerformanceCellStatus.Ok, undefined, 'current');
+        current.workload = 'structural';
+        const report = PerformanceReport.create(makeMetadata(), [unavailable, current]);
+
+        const comparison = PerformanceReport.compare(report, report);
+        const unavailableRow = comparison.rows.find((row) => row.impl === 'v4')!;
+
+        expect(unavailableRow.verdict).toBe('unavailable');
+        expect(unavailableRow.ratio).toBeNull();
+        expect(unavailableRow.ratioSource).toBeNull();
+        const serialized = JSON.parse(JSON.stringify(comparison)) as PerformanceComparison;
+        expect(serialized.rows.find((row) => row.impl === 'v4')?.ratio).toBeNull();
+        expect(serialized.rows.find((row) => row.impl === 'v4')?.ratioSource).toBeNull();
+        expect(PerformanceReport.markdown(comparison)).toContain('unavailable');
+        expect(PerformanceReport.markdownResult(report)).toContain('unavailable');
+        expect(PerformanceReport.markdown(comparison)).not.toMatch(/v4[^\n]*0\.000/);
+        expect(PerformanceReport.markdownResult(report)).not.toMatch(/v4[^\n]*0\.000/);
+    });
+
+    it.each([
+        [PerformanceCellStatus.Invalid, 'invalid', 'invalid'],
+        [PerformanceCellStatus.Partial, 'inconclusive', 'partial'],
+    ])('omits ratio evidence and numeric zero costs for %s cells', (status, verdict, resultStatus) => {
+        const report = makeReport([0, 0, 0, 0, 0], status);
+
+        const comparison = PerformanceReport.compare(report, report);
+
+        expect(comparison.rows[0].verdict).toBe(verdict);
+        for (const [markdown, expectedStatus] of [
+            [PerformanceReport.markdown(comparison), verdict],
+            [PerformanceReport.markdownResult(report), resultStatus],
+        ]) {
+            const row = markdown.split('\n').find((line) => line.startsWith('| net.plain |'));
+            expect(row).toContain(`| ${expectedStatus} |`);
+            expect(row).not.toContain('0.000');
+        }
+        expect(comparison.rows[0].ratio).toBeNull();
+        expect(comparison.rows[0].ratioSource).toBeNull();
+    });
+
     it('compares paired process minima and renders Markdown', () => {
         const head = makePairedReport(
             [100, 110, 120, 130, 140],
@@ -322,8 +422,102 @@ describe('performance report comparison', () => {
 
         const comparison = PerformanceReport.compare(positive, makeReport([2, 2, 2, 2, 2]));
         comparison.rows[0].referenceNsPerLine = 0;
-        comparison.rows[0].ratio.median = Number.POSITIVE_INFINITY;
+        comparison.rows[0].ratio!.median = Number.POSITIVE_INFINITY;
         expect(() => PerformanceReport.markdown(comparison)).toThrow(/finite|positive/i);
+    });
+
+    it('emits unavailable pipeline rows without calculating a zero-cost ratio', () => {
+        const report = makeReport([0], PerformanceCellStatus.Unavailable);
+        report.cells[0].workload = 'structural-from-stored-record';
+
+        const comparison = PerformanceReport.compare(report, report);
+
+        expect(comparison.rows[0]).toMatchObject({
+            workload: 'structural-from-stored-record',
+            referenceNsPerLine: null,
+            headNsPerLine: null,
+            ratio: null,
+            ratioSource: null,
+            verdict: 'unavailable',
+            valid: false,
+            reported: false,
+            flagged: false,
+        });
+        expect(PerformanceReport.markdown(comparison)).toContain('unavailable');
+    });
+
+    it('marks allocation-only reports not comparable without timing ratios', () => {
+        const report = makeAllocationReport();
+
+        const comparison = PerformanceReport.compare(report, report);
+
+        expect(comparison.rows[0]).toMatchObject({
+            workload: 'alloc-ast',
+            referenceNsPerLine: null,
+            headNsPerLine: null,
+            ratio: null,
+            ratioSource: null,
+            verdict: 'not-comparable',
+            valid: false,
+            reported: false,
+            flagged: false,
+        });
+        expect(comparison.rows[0].note).toMatch(/allocation-only|no timing/i);
+        expect(PerformanceReport.markdown(comparison)).toContain('not-comparable');
+    });
+
+    it('handles a forged zero-cost ratio on an unavailable cell before verification', () => {
+        const report = makePairedReport([0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [1, 1, 1, 1, 1]);
+        report.cells[1].status = PerformanceCellStatus.Unavailable;
+        report.cells[0].workload = 'structural-from-stored-record';
+        report.cells[1].workload = 'structural-from-stored-record';
+
+        const comparison = PerformanceReport.compare(report, report);
+
+        expect(comparison.rows).toHaveLength(1);
+        expect(comparison.rows[0]).toMatchObject({
+            verdict: 'unavailable',
+            ratio: null,
+            ratioSource: null,
+        });
+    });
+
+    it('handles a forged zero-cost ratio on an allocation-only cell before verification', () => {
+        const source = makeAllocationReport();
+        const head = source.cells[0];
+        const base = { ...head, impl: 'base' };
+        head.ratioTo = {
+            impl: 'base',
+            median: 1,
+            min: 1,
+            max: 1,
+            procRatios: [1],
+        };
+        const report = PerformanceReport.create(source.meta, [base, head]);
+
+        const comparison = PerformanceReport.compare(report, report);
+
+        expect(comparison.rows).toHaveLength(1);
+        expect(comparison.rows[0]).toMatchObject({
+            verdict: 'not-comparable',
+            ratio: null,
+            ratioSource: null,
+        });
+    });
+
+    it('handles an unavailable zero-cost paired base before ratio verification', () => {
+        const report = makePairedReport([0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [1, 1, 1, 1, 1]);
+        report.cells[0].status = PerformanceCellStatus.Unavailable;
+
+        const comparison = PerformanceReport.compare(report, report);
+
+        expect(comparison.rows).toHaveLength(1);
+        expect(comparison.rows[0]).toMatchObject({
+            impl: 'head',
+            verdict: 'unavailable',
+            ratio: null,
+            ratioSource: null,
+        });
     });
 
     it('refuses unsupported or different schemas', () => {
@@ -369,6 +563,41 @@ describe('performance report comparison', () => {
         expect(() => PerformanceReport.compare(reference, head)).toThrow(/line counts differ/i);
     });
 
+    it.each(['reference', 'head'])('keeps the other rows when a family is unavailable in the %s report', (side) => {
+        const measured = makePairedReport(
+            [100, 110, 120, 130, 140],
+            [110, 115.5, 126, 136.5, 147],
+            [1.1, 1.05, 1.05, 1.05, 1.05],
+        );
+        for (const cell of structuredClone(measured.cells)) {
+            cell.family = 'config-comment';
+            measured.cells.push(cell);
+        }
+        const partial = structuredClone(measured);
+        for (const cell of partial.cells.filter(({ family }) => family === 'config-comment')) {
+            cell.linesUsed = 0;
+            cell.nsPerLine = PerformanceStatistics.absolute([0]);
+            cell.status = PerformanceCellStatus.Unavailable;
+            cell.note = 'nothing was measured';
+            delete cell.ratioTo;
+        }
+
+        const { rows } = side === 'reference'
+            ? PerformanceReport.compare(partial, measured)
+            : PerformanceReport.compare(measured, partial);
+
+        expect(rows.find(({ family }) => family === 'net.plain')).toMatchObject({
+            impl: 'head',
+            verdict: 'slower',
+            ratio: { median: 1.05 },
+        });
+        const unavailable = rows.filter(({ family }) => family === 'config-comment');
+        expect(unavailable.map(({ impl }) => impl)).toContain('head');
+        for (const row of unavailable) {
+            expect(row).toMatchObject({ verdict: 'unavailable', ratio: null, note: 'nothing was measured' });
+        }
+    });
+
     it('refuses absolute fallback when base evidence covers different lines', () => {
         const headCell = makeCell(
             [110, 115.5, 126, 136.5, 147],
@@ -383,10 +612,17 @@ describe('performance report comparison', () => {
         expect(() => PerformanceReport.compare(reference, head)).toThrow(/line counts differ/i);
     });
 
-    it('refuses unavailable cells instead of comparing them as okay', () => {
+    it('preserves unavailable cells instead of comparing them as okay', () => {
         const report = makeReport([1, 1, 1, 1, 1], PerformanceCellStatus.Unavailable);
 
-        expect(() => PerformanceReport.compare(report, report)).toThrow(/unavailable cell/i);
+        const comparison = PerformanceReport.compare(report, report);
+
+        expect(comparison.rows[0]).toMatchObject({
+            verdict: 'unavailable',
+            ratio: null,
+            ratioSource: null,
+            valid: false,
+        });
     });
 
     it('does not verify paired ratios when the recorded base status differs', () => {
@@ -469,6 +705,90 @@ describe('performance report comparison', () => {
             verdict: 'inconclusive',
             flagged: false,
         });
+    });
+
+    it('compares a partial cell with fewer samples than processes without a ratio', () => {
+        const valid = makeReport([1, 1, 1, 1, 1]);
+        const partial = makeReport([1, 1, 1], PerformanceCellStatus.Partial);
+
+        for (const comparison of [
+            PerformanceReport.compare(valid, partial),
+            PerformanceReport.compare(partial, valid),
+        ]) {
+            expect(comparison.rows[0]).toMatchObject({ verdict: 'inconclusive', ratio: null });
+        }
+        expect(() => PerformanceReport.compare(valid, makeReport([1, 1, 1]))).toThrow(/invalid process samples/i);
+    });
+
+    it('preserves allocation, GC, tokenized-character, and cold-process fields', () => {
+        const metadata = makeMetadata();
+        metadata.method = {
+            statistic: 'cold-fresh-process',
+            runtime: RuntimeKind.Node,
+            processes: 2,
+            rounds: 1,
+            warmupPasses: 0,
+            warmupMs: 0,
+            chunkTargetMs: null,
+            mode: 'cold',
+            parserReuse: true,
+            inputPreparation: 'outside-timing',
+            processModel: 'sequential',
+        };
+        const cell = makeCell([100, 300]);
+        cell.nsPerLine.max = 300;
+        cell.allocation = {
+            bytesPerLine: {
+                min: 10, median: 12, max: 14, samples: [10, 12, 14],
+            },
+            retainedBytesPerLine: {
+                min: 100, median: 120, max: 140, samples: [100, 120, 140],
+            },
+            acceptedPasses: 3,
+            rejectedGcPasses: 1,
+            expectedBytesPerLine: 4096,
+            toleranceBytes: 7,
+        };
+        cell.gcCounts = {
+            scavenge: {
+                min: 0, median: 1, max: 2, samples: [0, 1, 2],
+            },
+        };
+        cell.charactersTokenizedPerLine = 42;
+
+        const report = PerformanceReport.create(metadata, [cell]);
+
+        expect(report.cells[0]).toMatchObject({
+            allocation: { acceptedPasses: 3, rejectedGcPasses: 1, toleranceBytes: 7 },
+            gcCounts: { scavenge: { median: 1 } },
+            charactersTokenizedPerLine: 42,
+            nsPerLine: { max: 300 },
+        });
+        const markdown = PerformanceReport.markdownResult(report);
+        expect(markdown).toContain('Tokenized chars/line');
+        expect(markdown).toContain('ns/line max');
+        expect(markdown).toContain('| 100.000 | 200.000 | 300.000 |');
+        const withoutMaximum = PerformanceReport.create(metadata, [makeCell([100, 300])]);
+        expect(PerformanceReport.markdownResult(withoutMaximum)).toContain('| 100.000 | 200.000 | unavailable |');
+    });
+
+    it('accepts the GC-free allocation method without timing fields', () => {
+        const metadata = makeMetadata();
+        metadata.method = {
+            statistic: 'gc-free-heap-delta',
+            runtime: RuntimeKind.Node,
+            processes: 1,
+            rounds: 5,
+            warmupPasses: 8,
+            warmupMs: 0,
+            chunkTargetMs: null,
+            mode: 'allocation',
+            parserReuse: true,
+            inputPreparation: 'outside-timing',
+            processModel: 'sequential',
+        };
+
+        expect(() => PerformanceReport.create(metadata, [makeCell([0])])).not.toThrow();
     });
 
     it('redacts CoreLibs reference values when creating a report', () => {

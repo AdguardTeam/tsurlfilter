@@ -3,6 +3,8 @@
  */
 export enum PerformanceStatistic {
     ChunkMinimum = 'chunk-minimum',
+    GcFreeHeapDelta = 'gc-free-heap-delta',
+    ColdFreshProcess = 'cold-fresh-process',
 }
 
 /**
@@ -32,4 +34,20 @@ export enum ImplementationRole {
  */
 export enum PerformanceWorkload {
     Parse = 'parse',
+    FamilyMatrix = 'family-matrix',
+    Comparative = 'comparative',
+    Downstream = 'downstream',
+    Allocation = 'allocation',
+    Cold = 'cold',
+    Pipeline = 'pipeline',
+}
+
+/**
+ * Measurement state for one result cell.
+ */
+export enum PerformanceCellStatus {
+    Ok = 'ok',
+    Partial = 'partial',
+    Invalid = 'invalid',
+    Unavailable = 'unavailable',
 }
