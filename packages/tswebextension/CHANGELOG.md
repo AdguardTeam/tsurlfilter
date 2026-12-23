@@ -87,6 +87,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (via [@adguard/tsurlfilter]).
 - A higher-priority matching `$stealth` exception now wins in the filtering log
   (via [@adguard/tsurlfilter]).
+- A `$stealth` exception with only unsupported values, e.g.
+  `@@||example.org^$stealth=webrtc`, no longer turns Stealth Mode off for the
+  site (via [@adguard/tsurlfilter]).
+- A valueless `$stealth` exception, e.g. `@@||example.org^$stealth`, now also
+  stops self-destructing cookies for the site (via [@adguard/tsurlfilter]).
+- When equal-priority `$redirect` or `$header` rules match, the rule from the
+  first filter list now applies (via [@adguard/tsurlfilter]).
 - In MV3, ad slots could stay hidden forever on pages that Chrome loaded via
   prerendering while the site was disabled from filtering. Cosmetic and cookie
   rules for such documents are now matched by the document's own URL instead

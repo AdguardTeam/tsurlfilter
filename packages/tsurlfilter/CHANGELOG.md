@@ -71,6 +71,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `$stealth` rules now follow rule priority when several match, so
   `@@||example.org^$important,stealth=referrer` overrides
   `@@||example.org^$stealth=referrer` in the filtering log.
+- A `$stealth` exception with only unsupported values, e.g.
+  `@@||example.org^$stealth=webrtc`, no longer disables Stealth Mode for the
+  site.
+- A valueless `$stealth` exception, e.g. `@@||example.org^$stealth`, now also
+  disables self-destructing cookies for the site.
+- When equal-priority `$redirect` or `$header` rules match, the rule from the
+  first filter list now applies.
 - Cosmetic exceptions (`$elemhide`, `$generichide`, `$specifichide`,
   `$jsinject`) no longer allow requests blocked by network rules or cancel
   `$redirect` and `$popup` rules, e.g. `||ads.example.com^` now applies next
