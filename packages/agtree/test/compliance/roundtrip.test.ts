@@ -1,5 +1,6 @@
 import { describe, expect } from 'vitest';
 
+import { RoundTripMode } from '../../scripts/doc-example-types';
 import { allCases } from '../cases';
 import { ComplianceLayer } from '../cases/_schema';
 import { caseConfigurations, registerComplianceTest } from '../helpers/compliance';
@@ -23,9 +24,9 @@ describe('round-trip compliance', () => {
                     const ast = parseAst(testCase.input, testCase.options, configuration);
                     const generated = generateRule(ast);
                     context.actual = generated;
-                    if (context.expected.roundTrip === 'exact') {
+                    if (context.expected.roundTrip === RoundTripMode.Exact) {
                         expect(generated).toBe(testCase.input);
-                    } else if (context.expected.roundTrip === 'whitespace') {
+                    } else if (context.expected.roundTripOutput !== undefined) {
                         expect(generated).toBe(context.expected.roundTripOutput);
                     } else {
                         expect(generated).toBeTypeOf('string');
