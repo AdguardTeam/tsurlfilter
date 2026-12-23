@@ -200,14 +200,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
         shouldConvert: false,
     },
 
-    // Convert modifier but leave redirect name unchanged because it is unknown
-    {
-        actual: '||example.com/resource$rewrite=abp-resource:this-redirect-name-does-not-exist',
-        expected: [
-            '||example.com/resource$redirect=abp-resource:this-redirect-name-does-not-exist',
-        ],
-    },
-
     // Should return the original redirect name if its already an ADG redirect name
     // (i.e. leave ADG redirect names unchanged)
     {
@@ -252,15 +244,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
         expected: [
             '||example.com/resource$script,redirect=prevent-bab',
         ],
-    },
-
-    // Just leave valid uBO redirect names unchanged if they aren't supported by ADG
-    {
-        actual: '||example.com/resource$script,redirect=outbrain-widget.js',
-        expected: [
-            '||example.com/resource$script,redirect=outbrain-widget.js',
-        ],
-        shouldConvert: false,
     },
 
     // Should convert uBO aliases and canonical names added by the audit

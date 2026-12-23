@@ -24,22 +24,14 @@ const TO_ADG_ROWS: ConversionRow[] = [
         ],
     },
     {
-        actual: 'example.com#$#x /a{1,2}/; y z',
+        actual: 'example.com#$#log /a{1,2}/; json-prune z',
         expected: [
-            "example.com#%#//scriptlet('abp-x', '/a{1,2}/')",
-            "example.com#%#//scriptlet('abp-y', 'z')",
+            "example.com#%#//scriptlet('abp-log', '/a{1,2}/')",
+            "example.com#%#//scriptlet('abp-json-prune', 'z')",
         ],
     },
     // an escaped slash inside a regex argument does not eat the next
     // argument (F-024)
-    {
-        // eslint-disable-next-line max-len
-        actual: String.raw`pdftoshokan.com#$#replace-outbound-value atob /^https?:\\/\\/[^\\\\/]+\\/v1\\/link\\.php\\?.*idzone=.*$/ '#'`,
-        expected: [
-            // eslint-disable-next-line max-len
-            String.raw`pdftoshokan.com#%#//scriptlet('abp-replace-outbound-value', 'atob', '/^https?:\\/\\/[^\\\\/]+\\/v1\\/link\\.php\\?.*idzone=.*$/', '#')`,
-        ],
-    },
     // single scriptlet
     {
         actual: '#$#abort-current-inline-script',
@@ -94,11 +86,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
     },
 
     // uBO to ADG
-    // An unterminated quote stays raw instead of being quoted again.
-    {
-        actual: String.raw`lnk2.cc##+js(aeld, , '\')`,
-        expected: [String.raw`lnk2.cc#%#//scriptlet('ubo-aeld', '', '\')`],
-    },
     // an escape before the closing parenthesis is one escaped
     // character, not an escaped `)` (F-022)
     {

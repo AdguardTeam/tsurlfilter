@@ -560,6 +560,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/converter/converted-rule-parser.ts",
+            "target": "src/converter/converted-rule-parser.ts",
+            "action": "keep",
+            "issue": "converter-redesign"
+        },
+        {
             "current": "src/converter/cosmetic/css.ts",
             "target": "src/converter/cosmetic/css.ts",
             "action": "keep",
@@ -594,6 +600,12 @@
             "target": "src/converter/cosmetic/path-converter.ts",
             "action": "keep",
             "issue": "v6-architecture"
+        },
+        {
+            "current": "src/converter/cosmetic/media-query.ts",
+            "target": "src/converter/cosmetic/media-query.ts",
+            "action": "keep",
+            "issue": "converter-redesign"
         },
         {
             "current": "src/converter/cosmetic/rule-modifiers/adg.ts",
@@ -690,6 +702,12 @@
             "target": "src/converter/rule.ts",
             "action": "keep",
             "issue": "v6-architecture"
+        },
+        {
+            "current": "src/converter/shared-rule-parser.ts",
+            "target": "src/converter/shared-rule-parser.ts",
+            "action": "keep",
+            "issue": "converter-redesign"
         },
         {
             "current": "src/converter/source-map.ts",

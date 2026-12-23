@@ -651,7 +651,7 @@ export class UboCssInjectionAstBuilder {
             type: CosmeticRuleType.CssInjectionRule,
             syntax: SYNTAX_UBO,
             exception,
-            modifiers,
+            ...(modifiers && { modifiers }),
             domains,
             separator,
             body,

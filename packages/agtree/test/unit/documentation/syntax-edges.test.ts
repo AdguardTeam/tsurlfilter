@@ -132,7 +132,7 @@ describe('special syntax edges', () => {
         expect(generateList(converted.result).split('\n')).toHaveLength(1);
     });
 
-    it.fails('[library-defect] reports or converts a form-feed rule without mangling — remove `known` if fixed', () => {
+    it('reports or converts a form-feed rule without mangling', () => {
         const input = 'a.com##+js(nowoif)\fb.com##+js(nowoif)';
         const result = RawFilterListConverter.convertToAdg(input);
         if (result.errors.length > 0) {

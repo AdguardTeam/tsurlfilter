@@ -4,7 +4,6 @@
  * Technically, this is a wrapper around `RuleConverter` that works with nodes instead of strings.
  */
 
-import { RuleParserPipeline } from '../ast-builder/rule-parser';
 import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
 import { RuleGenerator } from '../generator';
 import { type AnyRule } from '../nodes';
@@ -13,12 +12,7 @@ import { BaseConverter } from './base-interfaces/base-converter';
 import { type ConversionResult, createConversionResult } from './base-interfaces/conversion-result';
 import { CONVERTER_PARSE_OPTIONS, CONVERTER_PARSE_OPTIONS_RAW_HTML_BODIES } from './parse-options';
 import { RuleConverter } from './rule';
-
-/**
- * Module-shared pipeline: reused across every `convertToAdg` call so filter-list
- * preparation does not allocate a tokenizer + Int32Array context per line.
- */
-const sharedRuleParser = new RuleParserPipeline();
+import { sharedRuleParser } from './shared-rule-parser';
 
 /**
  * Adblock filtering rule converter class.

@@ -677,9 +677,8 @@ const cases: Case[] = [
         ],
         conversion: {
             target: ConversionTarget.AdGuard,
-            output: ["[$path=/page]example.com#%#//scriptlet('ubo-aopr', 'a')"],
+            output: ["[$path=/page]example.org#%#//scriptlet('ubo-aopr', 'a')"],
             isConverted: true,
-            known: KnownIssue.LibraryDefect,
         },
         dialects: {
             adguard: {
@@ -4177,7 +4176,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             output: ['example.com#$#@media (min-width: 800px) { .ad { display: none !important; } }'],
             isConverted: true,
         },
@@ -4218,7 +4216,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
         roundTripKnown: KnownIssue.LibraryDefect,
@@ -4258,7 +4255,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
         dialects: {
@@ -4297,7 +4293,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
         dialects: {
@@ -4426,7 +4421,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
     },
@@ -4752,7 +4746,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             output: ['[$path=/x]a.com$$script:contains(x)'],
             isConverted: true,
         },
@@ -4769,7 +4762,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
         dialects: {
@@ -4808,7 +4800,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
         dialects: {
@@ -4847,7 +4838,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
         dialects: {
@@ -4885,7 +4875,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
     },
@@ -4900,9 +4889,8 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
-            output: ['@@||example.com^$csp,inline-script'],
-            isConverted: false,
+            output: ['@@||example.com^$csp'],
+            isConverted: true,
         },
     },
     {
@@ -4917,7 +4905,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             output: ['example.com#?#div:has(.ad)'],
             isConverted: true,
         },
@@ -4959,7 +4946,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             output: ['example.com$$script:contains(/x/i)'],
             isConverted: true,
         },

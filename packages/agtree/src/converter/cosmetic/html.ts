@@ -4,7 +4,7 @@
 
 import { sprintf } from 'sprintf-js';
 
-import { cloneDomainListNode } from '../../ast-utils/clone';
+import { cloneDomainListNode, cloneModifierListNode } from '../../ast-utils/clone';
 import { parseHtmlFilteringBody } from '../../ast-utils/parsing';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
@@ -88,6 +88,11 @@ const AdgPseudoClasses = {
     Contains: 'contains',
     Xpath: 'xpath',
 } as const;
+
+/**
+ * Adblock Plus alias of `:contains()`, uBlock Origin accepts it too.
+ */
+const ABP_CONTAINS_PSEUDO_CLASS = '-abp-contains';
 
 /**
  * Set of {@link UboPseudoClasses}.
@@ -215,6 +220,7 @@ export const ERROR_MESSAGES = {
     INVALID_RULE: 'Invalid HTML filtering rule: %s',
     MIXED_SYNTAX_ADG_UBO: 'Mixed AdGuard and uBlock syntax',
 
+    LENGTH_RANGE_EMPTY: 'Minimum length %d is greater than maximum length %d',
     EMPTY_SELECTOR_LIST: 'Selector list of HTML filtering rule must not be empty',
     EMPTY_COMPLEX_SELECTOR: 'Complex selector of selector list must not be empty',
     INVALID_SELECTOR_COMBINATOR: "Invalid selector combinator '%s' used between selectors",
@@ -459,6 +465,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 },
 
                 body: convertedBody,
+                ...(rule.modifiers && { modifiers: cloneModifierListNode(rule.modifiers) }),
             }],
             true,
         );
@@ -1068,6 +1075,10 @@ export class HtmlRuleConverter extends RuleConverterBase {
             [max] = maxValues;
         }
 
+        if (min !== null && max !== null && min > max) {
+            throw new RuleConversionError(sprintf(ERROR_MESSAGES.LENGTH_RANGE_EMPTY, min, max));
+        }
+
         return { min, max };
     }
 
@@ -1371,7 +1382,10 @@ export class HtmlRuleConverter extends RuleConverterBase {
 
                     case 'PseudoClassSelector': {
                         // The converters below compare the name with lowercase literals
-                        const name = selector.name.value.toLowerCase();
+                        let name = selector.name.value.toLowerCase();
+                        if (shouldMergeUboTextSelectors && name === ABP_CONTAINS_PSEUDO_CLASS) {
+                            name = AdgPseudoClasses.Contains;
+                        }
                         if (isExtendedCssPseudoClass(name, 0, name.length)
                             && !SUPPORTED_HTML_FILTERING_EXTENDED_CSS_PSEUDO_CLASSES.has(name)) {
                             throw new RuleConversionError(sprintf(

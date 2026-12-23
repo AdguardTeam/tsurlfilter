@@ -32672,8 +32672,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -32710,8 +32710,7 @@
       "tests": [
         "doc-matrix-545",
         "doc-conversion-027"
-      ],
-      "releaseNote": "extended CSS separator `#?#` / `#@?#` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "COS-03",
@@ -33249,8 +33248,8 @@
       "missingCoverage": null,
       "intentionalLimitation": "no path/domain split in the AST",
       "dialectDifferences": "ABP: \"Paths are ignored\" (`example.com/news##.ad` does not limit the filter); uBO: not supported",
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -33283,8 +33282,7 @@
         "doc-cosmetic-036",
         "doc-cosmetic-037",
         "doc-conversion-023"
-      ],
-      "releaseNote": "path-in-domain (`example.org/checkout##.promo`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "COS-12",
@@ -33307,8 +33305,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -33338,8 +33336,7 @@
         "doc-cosmetic-051",
         "doc-cosmetic-052",
         "doc-conversion-021"
-      ],
-      "releaseNote": "ADG cosmetic modifiers `[$…]` (escapes `\\[ \\] \\, \\\\`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "COS-13",
@@ -33694,8 +33691,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -33720,8 +33717,7 @@
       "tests": [
         "doc-matrix-561",
         "doc-conversion-024"
-      ],
-      "releaseNote": "`:style()` action does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "UACT-02",
@@ -34040,8 +34036,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": "The separate documentation-error register covers the invalid wildcard example.",
       "sources": [
         {
@@ -34068,8 +34064,7 @@
         "doc-cosmetic-044",
         "doc-conversion-012",
         "doc-conversion-021"
-      ],
-      "releaseNote": "special attributes `tag-content` `wildcard` `max-length` `min-length` (deprecated), `\"\"` escaping does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "HTML-03",
@@ -34237,8 +34232,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -34271,8 +34266,7 @@
         "doc-conversion-019",
         "doc-conversion-020",
         "doc-conversion-029"
-      ],
-      "releaseNote": "uBO `##^selector` / `#@#^` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "HTML-07",
@@ -34294,8 +34288,8 @@
       "missingCoverage": null,
       "intentionalLimitation": "no dedicated node; a PseudoClassSelector `responseheader` with body parsing",
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -34324,8 +34318,7 @@
         "doc-cosmetic-028",
         "doc-conversion-022",
         "doc-conversion-023"
-      ],
-      "releaseNote": "uBO `##^responseheader(name)` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "HTML-08",
@@ -35109,8 +35102,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -35159,8 +35152,7 @@
         "doc-cosmetic-007",
         "doc-cosmetic-008",
         "doc-conversion-005"
-      ],
-      "releaseNote": "ABP snippet filters `#$#name arg …` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "SCRG-13",

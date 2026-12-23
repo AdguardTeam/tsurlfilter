@@ -292,6 +292,11 @@ export class CssSelectorConverter extends BaseConverter {
 
                 if (attr.startsWith(LEGACY_EXT_CSS_ATTRIBUTE_PREFIX)) {
                     attr = attr.slice(LEGACY_EXT_CSS_ATTRIBUTE_PREFIX.length);
+
+                    // `-ext-abp-has` is the attribute form of `:-abp-has()`
+                    if (`-${attr}`.startsWith(`${ABP_EXT_CSS_PREFIX}-`)) {
+                        attr = `-${attr}`;
+                    }
                 }
 
                 cursor.advance();
@@ -336,7 +341,7 @@ export class CssSelectorConverter extends BaseConverter {
                 convertAndPushPseudo(attr);
                 let processedValue = QuoteUtils.removeQuotes(value);
 
-                if (attr === PseudoClasses.Has) {
+                if (attr === PseudoClasses.Has || attr === PseudoClasses.AbpHas) {
                     processedValue = CssSelectorConverter.convertToAdg({
                         type: NodeType.Raw,
                         value: processedValue,

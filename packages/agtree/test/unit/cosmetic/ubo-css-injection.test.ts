@@ -439,11 +439,13 @@ describe('uBO CSS injection', () => {
     it('does not lift modifier-like text from a string inside :not()', () => {
         const input = '##div:not([title=":matches-path(/x)"])';
 
-        expect(parseAst(input)).toMatchObject({
+        const rule = parseAst(input);
+
+        expect(rule).toMatchObject({
             type: CosmeticRuleType.ElementHidingRule,
-            modifiers: undefined,
             body: { selectorList: { type: NodeType.Raw, value: input.slice(2) } },
         });
+        expect(rule).not.toHaveProperty('modifiers');
     });
 
     it.each([

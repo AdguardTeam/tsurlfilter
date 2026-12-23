@@ -138,7 +138,7 @@ export class JsInjectionAstBuilder {
             type: CosmeticRuleType.JsInjectionRule,
             syntax: SYNTAX_ADG,
             exception,
-            modifiers,
+            ...(modifiers && { modifiers }),
             domains,
             separator,
             body,

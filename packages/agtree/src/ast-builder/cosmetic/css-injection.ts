@@ -288,7 +288,7 @@ export class CssInjectionAstBuilder {
             type: CosmeticRuleType.CssInjectionRule,
             syntax,
             exception,
-            modifiers,
+            ...(modifiers && { modifiers }),
             domains,
             separator,
             body,

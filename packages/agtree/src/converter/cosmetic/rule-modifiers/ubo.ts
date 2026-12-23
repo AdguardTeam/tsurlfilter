@@ -17,16 +17,12 @@ import {
     ADG_DOMAINS_MODIFIER,
     ADG_PATH_MODIFIER,
     ADG_URL_MODIFIER,
-    CLOSE_SQUARE_BRACKET,
     COMMA_DOMAIN_LIST_SEPARATOR,
-    ESCAPE_CHARACTER,
-    OPEN_SQUARE_BRACKET,
     PIPE_MODIFIER_SEPARATOR,
     UBO_MATCHES_PATH_OPERATOR,
 } from '../../../utils/constants';
 import { MultiValueMap } from '../../../utils/multi-value-map';
 import { RegExpUtils } from '../../../utils/regexp';
-import { StringUtils } from '../../../utils/string';
 import { type ConversionResult, createConversionResult } from '../../base-interfaces/conversion-result';
 
 /**
@@ -36,14 +32,21 @@ import { type ConversionResult, createConversionResult } from '../../base-interf
 const UBO_MAIN_PAGE_MATCHER = '/^/$/';
 
 /**
- * Special characters in modifier regexps that should be escaped.
+ * Matches the escaped special characters of a regexp in an AdGuard modifier.
+ *
+ * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#non-basic-rules-modifiers}
  */
-const SPECIAL_MODIFIER_REGEX_CHARS = new Set([
-    OPEN_SQUARE_BRACKET,
-    CLOSE_SQUARE_BRACKET,
-    COMMA_DOMAIN_LIST_SEPARATOR,
-    ESCAPE_CHARACTER,
-]);
+const ESCAPED_MODIFIER_REGEX_CHARS = /\\([[\],\\])/g;
+
+/**
+ * Removes the escapes that AdGuard modifier lists need in a regexp. The
+ * argument of a uBO operator does not need them.
+ *
+ * @param value Regexp in the modifier.
+ *
+ * @returns Regexp without the escapes.
+ */
+const unescapeModifierRegex = (value: string): string => value.replace(ESCAPED_MODIFIER_REGEX_CHARS, '$1');
 
 /**
  * Helper class for converting cosmetic rule modifiers from ADG to uBO.
@@ -149,13 +152,12 @@ export class UboCosmeticRuleModifierConverter {
                         value = UBO_MAIN_PAGE_MATCHER;
                     } else if (RegExpUtils.isNegatedRegexPattern(modifier.value.value)) {
                         exception = true;
-                        value = StringUtils.escapeCharacters(
+                        value = unescapeModifierRegex(
                             RegExpUtils.removeNegationFromRegexPattern(modifier.value.value),
-                            SPECIAL_MODIFIER_REGEX_CHARS,
                         );
                     } else {
                         value = RegExpUtils.isRegexPattern(modifier.value.value)
-                            ? StringUtils.escapeCharacters(modifier.value.value, SPECIAL_MODIFIER_REGEX_CHARS)
+                            ? unescapeModifierRegex(modifier.value.value)
                             : modifier.value.value;
                     }
 

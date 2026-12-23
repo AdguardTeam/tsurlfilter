@@ -74,6 +74,10 @@ export class AdgCosmeticRuleModifierConverter {
                             : value,
                     ),
                 );
+            } else {
+                throw new RuleConversionError(
+                    `uBO operator ':${modifier.name.value}()' has no AdGuard equivalent`,
+                );
             }
         });
 

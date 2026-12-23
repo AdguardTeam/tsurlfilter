@@ -91,6 +91,11 @@ const REDIRECT_MODIFIERS = new Set([
 ]);
 
 /**
+ * Platforms whose redirect resources are converted to AdGuard resources.
+ */
+const REDIRECT_SOURCE_PLATFORMS = [Platform.UboAny, Platform.AbpAny];
+
+/**
  * Conversion map for ADG network rule modifiers.
  */
 const ADG_CONVERSION_MAP = new Map<string, ModifierConversion[]>([
@@ -195,6 +200,13 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
             const modifierConversions = ADG_CONVERSION_MAP.get(modifierNode.name.value);
 
             if (modifierConversions) {
+                // A replacement with a value has no negated form
+                if (modifierNode.exception && modifierConversions.some(({ value }) => value)) {
+                    throw new RuleConversionError(
+                        `Negated modifier '${modifierNode.name.value}' has no AdGuard equivalent`,
+                    );
+                }
+
                 for (const modifierConversion of modifierConversions) {
                     const name = modifierConversion.name(modifierNode.name.value);
 
@@ -255,6 +267,21 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                     )?.name
                     : undefined;
 
+                if (
+                    redirectResource
+                    && !convertedRedirectResource
+                    && (
+                        modifierNode.name.value === ABP_REWRITE_MODIFIER
+                        || REDIRECT_SOURCE_PLATFORMS.some(
+                            (platform) => redirectsCompatibilityTable.translate(redirectResource, platform),
+                        )
+                    )
+                ) {
+                    throw new RuleConversionError(
+                        `Redirect resource '${redirectResource}' has no AdGuard equivalent`,
+                    );
+                }
+
                 // Check if the modifier name or the redirect resource name is different from the original modifier.
                 // If so, add the converted modifier to the list
                 if (
@@ -295,9 +322,16 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
             // and put it at the end of the modifier list
             if (cspCount) {
                 const cspValues: string[] = [];
+                let isEveryCsp = false;
 
                 modifierListClone.children = modifierListClone.children.filter((modifierNode) => {
                     if (modifierNode.name.value === CSP_MODIFIER) {
+                        if (!modifierNode.value?.value && isException) {
+                            // An exception without a value disables every $csp
+                            isEveryCsp = true;
+                            return false;
+                        }
+
                         if (!modifierNode.value?.value) {
                             throw new RuleConversionError(
                                 '$csp modifier value is missing',
@@ -313,7 +347,7 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                 });
 
                 modifierListClone.children.push(
-                    createModifierNode(CSP_MODIFIER, cspValues.join(CSP_SEPARATOR)),
+                    createModifierNode(CSP_MODIFIER, isEveryCsp ? undefined : cspValues.join(CSP_SEPARATOR)),
                 );
             }
 

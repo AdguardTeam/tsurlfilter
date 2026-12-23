@@ -197,7 +197,7 @@ export class ElementHidingAstBuilder {
             type: CosmeticRuleType.ElementHidingRule,
             syntax,
             exception,
-            modifiers,
+            ...(modifiers && { modifiers }),
             domains: domains || {
                 type: ListNodeType.DomainList,
                 separator: ',',

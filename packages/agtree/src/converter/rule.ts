@@ -12,6 +12,7 @@ import { type AnyRule, NetworkRuleType, RuleCategory } from '../nodes';
 import { createConversionResult, type NodeConversionResult } from './base-interfaces/conversion-result';
 import { RuleConverterBase } from './base-interfaces/rule-converter-base';
 import { CommentRuleConverter } from './comment';
+import { ConvertedRuleParser } from './converted-rule-parser';
 import { CosmeticRuleConverter } from './cosmetic';
 import { NetworkRuleConverter } from './network';
 
@@ -33,6 +34,25 @@ export class RuleConverter extends RuleConverterBase {
      * @throws If the rule is invalid or cannot be converted.
      */
     public static convertToAdg(rule: AnyRule): NodeConversionResult<AnyRule> {
+        const conversionResult = RuleConverter.convertCategoryToAdg(rule);
+
+        if (!conversionResult.isConverted) {
+            return conversionResult;
+        }
+
+        return createConversionResult(ConvertedRuleParser.parse(rule, conversionResult.result), true);
+    }
+
+    /**
+     * Converts a rule with the converter of its category.
+     *
+     * @param rule Rule node to convert.
+     *
+     * @returns Conversion result of the category converter.
+     *
+     * @throws If the rule is invalid or cannot be converted.
+     */
+    private static convertCategoryToAdg(rule: AnyRule): NodeConversionResult<AnyRule> {
         // Delegate conversion to the corresponding sub-converter
         // based on the rule category
         switch (rule.category) {

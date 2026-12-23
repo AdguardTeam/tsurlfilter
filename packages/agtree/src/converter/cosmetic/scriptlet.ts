@@ -11,7 +11,7 @@ import {
     transformAllScriptletArguments,
     transformNthScriptletArgument,
 } from '../../ast-utils/scriptlets';
-import { Platform, scriptletsCompatibilityTable } from '../../compatibility-tables';
+import { Platform, redirectsCompatibilityTable, scriptletsCompatibilityTable } from '../../compatibility-tables';
 import { type ScriptletDataSchema } from '../../compatibility-tables/schemas';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import {
@@ -88,6 +88,24 @@ const REMOVE_ATTR_CLASS_APPLYING = new Set<string>([
  */
 export class ScriptletRuleConverter extends RuleConverterBase {
     /**
+     * Checks whether AdGuard has an equivalent of a scriptlet.
+     *
+     * Redirect resources can also be injected as scriptlets, e.g. with
+     * `##+js(google-ima)`.
+     *
+     * @param name Scriptlet name in the original rule.
+     * @param prefixedName Name with the `ubo-` or `abp-` prefix.
+     *
+     * @returns Whether AdGuard has an equivalent.
+     */
+    private static isKnownInAdg(name: string, prefixedName: string): boolean {
+        return scriptletsCompatibilityTable.translate(prefixedName, Platform.AdgAny) !== null
+            || scriptletsCompatibilityTable.translate(name, Platform.AdgAny) !== null
+            || redirectsCompatibilityTable.translate(name, Platform.AdgAny) !== null
+            || redirectsCompatibilityTable.translate(`${name}${UBO_SCRIPTLET_JS_SUFFIX}`, Platform.AdgAny) !== null;
+    }
+
+    /**
      * Converts a scriptlet injection rule to AdGuard format, if possible.
      *
      * @param rule Rule node to convert.
@@ -143,8 +161,14 @@ export class ScriptletRuleConverter extends RuleConverterBase {
                     prefix = EMPTY;
             }
 
-            if (!scriptletName.startsWith(prefix)) {
-                setScriptletName(scriptletClone, `${prefix}${scriptletName}`);
+            const adgScriptletName = scriptletName.startsWith(prefix) ? scriptletName : `${prefix}${scriptletName}`;
+
+            if (!ScriptletRuleConverter.isKnownInAdg(scriptletName, adgScriptletName)) {
+                throw new RuleConversionError(`Scriptlet '${scriptletName}' has no AdGuard equivalent`);
+            }
+
+            if (adgScriptletName !== scriptletName) {
+                setScriptletName(scriptletClone, adgScriptletName);
             }
 
             if (!isUndefined(charToUnescape)) {

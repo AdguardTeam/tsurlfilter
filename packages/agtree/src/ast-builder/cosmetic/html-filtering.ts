@@ -188,7 +188,7 @@ export class HtmlFilteringAstBuilder {
             type: CosmeticRuleType.HtmlFilteringRule,
             syntax,
             exception,
-            modifiers,
+            ...(modifiers && { modifiers }),
             domains,
             separator,
             body,

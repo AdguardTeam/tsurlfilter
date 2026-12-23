@@ -8,8 +8,8 @@ import { RawRuleConverter } from '../../src/converter/raw-rule';
 const pipeline = new RuleParserPipeline();
 
 const CONVERTIBLE_RULES = [
-    'example.com##+js(foo)',
-    'example.com#$#bar;baz',
+    'example.com##+js(nowoif)',
+    'example.com#$#log;json-prune',
     'example.com##h1:style(color: red)',
     '||example.com^$queryprune=x',
     '||example.com^$1p',

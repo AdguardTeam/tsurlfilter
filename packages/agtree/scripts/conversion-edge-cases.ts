@@ -72,9 +72,8 @@ export const CONVERSION_CASE_OVERRIDES: Readonly<Record<string, CaseOverride>> =
     'doc-cosmetic-010': {
         conversion: {
             target: ConversionTarget.AdGuard,
-            output: ["[$path=/page]example.com#%#//scriptlet('ubo-aopr', 'a')"],
+            output: ["[$path=/page]example.org#%#//scriptlet('ubo-aopr', 'a')"],
             isConverted: true,
-            known: KnownIssue.LibraryDefect,
         },
     },
 };
@@ -91,6 +90,7 @@ export const CONVERSION_CASES: readonly EdgeCase[] = [
         {
             output: ['example.com#$#@media (min-width: 800px) { .ad { display: none !important; } }'],
             isConverted: true,
+            pin: true,
         },
     ),
     convert(
@@ -106,21 +106,21 @@ export const CONVERSION_CASES: readonly EdgeCase[] = [
         'example.com##.ad:not(:matches-media((min-width: 800px)))',
         ['UACT-04'],
         cosmeticFacts('ElementHidingRule', 'UblockOrigin'),
-        { error: true },
+        { error: true, pin: true },
     ),
     convert(
         'doc-conversion-004',
         'example.com##+js(unknownname)',
         ['SCRG-06', 'ALIAS-03'],
         cosmeticFacts('ScriptletInjectionRule', 'UblockOrigin'),
-        { error: true },
+        { error: true, pin: true },
     ),
     convert(
         'doc-conversion-005',
         'example.com#$#unknown-snippet a',
         ['SCRG-12', 'ALIAS-03'],
         cosmeticFacts('ScriptletInjectionRule', 'AdblockPlus'),
-        { error: true },
+        { error: true, pin: true },
     ),
     ...[
         ['doc-conversion-006', 'noop-vast2.xml', 'noopvast-2.0', 'REDIRECT-ubo-noop-vast2.xml'],
@@ -147,7 +147,7 @@ export const CONVERSION_CASES: readonly EdgeCase[] = [
         'example.org$$script[min-length="9000"][max-length="1000"]',
         ['HTML-02'],
         cosmeticFacts('HtmlFilteringRule', 'AdGuard', ['example.org']),
-        { error: true },
+        { error: true, pin: true },
     ),
     convert(
         'doc-conversion-013',
@@ -210,49 +210,49 @@ export const CONVERSION_CASES: readonly EdgeCase[] = [
         '[$path=/x]a.com$$script[tag-content="x"]',
         ['COS-12', 'HTML-02'],
         cosmeticFacts('HtmlFilteringRule', 'AdGuard', ['a.com']),
-        { output: ['[$path=/x]a.com$$script:contains(x)'], isConverted: true },
+        { output: ['[$path=/x]a.com$$script:contains(x)'], isConverted: true, pin: true },
     ),
     convert(
         'doc-conversion-022',
         '~a.com##^responseheader(x)',
         ['HTML-07'],
         cosmeticFacts('HtmlFilteringRule', 'UblockOrigin', ['~a.com']),
-        { error: true },
+        { error: true, pin: true },
     ),
     convert(
         'doc-conversion-023',
         'a.com/p##^responseheader(x)',
         ['HTML-07', 'COS-11'],
         cosmeticFacts('HtmlFilteringRule', 'UblockOrigin', ['a.com/p']),
-        { error: true },
+        { error: true, pin: true },
     ),
     convert(
         'doc-conversion-024',
         "example.com#?#div:xpath(//div[contains(text(),')]):style(content:'x')",
         ['UACT-01'],
         cosmeticFacts('CssInjectionRule', 'UblockOrigin'),
-        { error: true },
+        { error: true, pin: true },
     ),
     convert(
         'doc-conversion-025',
         '||example.com^$~inline-script',
         ['RES-02'],
         networkFacts(),
-        { error: true },
+        { error: true, pin: true },
     ),
     convert(
         'doc-conversion-026',
         '@@||example.com^$csp,inline-script',
         ['MODG-07'],
         networkFacts(),
-        { output: ['@@||example.com^$csp,inline-script'], isConverted: false },
+        { output: ['@@||example.com^$csp'], isConverted: true, pin: true },
     ),
     convert(
         'doc-conversion-027',
         'example.com##div[-ext-abp-has=".ad"]',
         ['COS-02'],
         cosmeticFacts('ElementHidingRule', 'Common'),
-        { output: ['example.com#?#div:has(.ad)'], isConverted: true },
+        { output: ['example.com#?#div:has(.ad)'], isConverted: true, pin: true },
     ),
     {
         id: 'doc-conversion-028',
@@ -273,6 +273,6 @@ export const CONVERSION_CASES: readonly EdgeCase[] = [
         'example.com##^script:-abp-contains(x)',
         ['HTML-06'],
         cosmeticFacts('HtmlFilteringRule', 'UblockOrigin'),
-        { output: ['example.com$$script:contains(/x/i)'], isConverted: true },
+        { output: ['example.com$$script:contains(/x/i)'], isConverted: true, pin: true },
     ),
 ];

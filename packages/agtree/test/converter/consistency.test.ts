@@ -101,7 +101,7 @@ describe('converter rule consistency', () => {
         registerRuleViolation(violation);
     }
 
-    it.fails('[v6-architecture] does not invent a matches-media modifier — remove `known` if this passes', () => {
+    it('does not invent a matches-media modifier', () => {
         const input = 'example.com##.ad:matches-media((min-width: 800px))';
         const result = currentConverterAdapter.convertRawRule(input, ConversionTarget.AdGuard);
 

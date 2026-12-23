@@ -236,7 +236,7 @@ export class ScriptletInjectionAstBuilder {
             type: CosmeticRuleType.ScriptletInjectionRule,
             syntax,
             exception,
-            modifiers,
+            ...(modifiers && { modifiers }),
             domains,
             separator,
             body,

@@ -2,6 +2,7 @@
  * @file CSS injection rule converter.
  */
 
+import { RuleConversionError } from '../../errors/rule-conversion-error';
 import { CosmeticRuleSeparator, type CssInjectionRule, NodeType } from '../../nodes';
 import { clone } from '../../utils/clone';
 import { isUnknown, SYNTAX_ADG } from '../../utils/syntax-flags';
@@ -30,6 +31,15 @@ export class CssInjectionRuleConverter extends RuleConverterBase {
         const separator = rule.separator.value;
         let convertedSeparator = separator;
         const convertedSelectorList = CssSelectorConverter.convertToAdg(rule.body.selectorList);
+
+        // The Extended CSS library does not support at-rules
+        if (
+            !(rule.syntax & SYNTAX_ADG)
+            && rule.body.mediaQueryList
+            && (convertedSelectorList.hasExtendedCss || rule.body.remove)
+        ) {
+            throw new RuleConversionError('Extended CSS selectors and element removal do not support media queries');
+        }
 
         // Change the separator if the rule contains ExtendedCSS elements,
         // but do not force non-extended CSS separator if the rule does not contain any ExtendedCSS selectors,

@@ -270,6 +270,24 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- A rule converted to AdGuard syntax always parses as an AdGuard rule, and its
+  nodes are the same as the nodes that the parser gives for the generated text.
+- Cosmetic rules without an AdGuard modifier list no longer have a `modifiers`
+  property with an `undefined` value.
+- `:matches-media()` converts to an AdGuard CSS injection rule with a media
+  query, e.g. `##.ad:matches-media(print)` to
+  `#$#@media print { .ad { display: none !important; } }`.
+- Conversion to AdGuard syntax reports an error instead of returning a rule with
+  another meaning for unknown scriptlets and snippets, redirect resources
+  without an AdGuard equivalent, negated aliases such as `$~inline-script`,
+  negated domains or paths before `##^responseheader()`, and a `[min-length]`
+  greater than `[max-length]`.
+- HTML filtering rules keep their `[$…]` modifiers when they are converted to
+  AdGuard syntax, and `:-abp-contains()` converts like `:has-text()`.
+- `[-ext-abp-has="…"]` converts to `:has()`, and
+  `@@||example.com^$csp,inline-script` converts to `@@||example.com^$csp`.
+- Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled
+  escapes.
 - `! Diff-Path:`, `! Diff-Expires:` and `! Redirect:` are parsed as
   `MetadataCommentRule`.
 - `!+ PLATFORM()` and escaped commas in the parameters of a hint, e.g.
