@@ -235,10 +235,11 @@ export class Pattern {
             const hostname = this.pattern
                 .slice(SimpleRegex.MASK_START_URL.length, this.pattern.length - SimpleRegex.MASK_SEPARATOR.length)
                 .toLowerCase();
-            if (SimpleRegex.isHostWithPort(hostname)) {
+            const hostWithPort = SimpleRegex.parseHostWithPort(hostname);
+            if (hostWithPort && SimpleRegex.isPlainHost(hostWithPort.host)) {
                 // `Request.hostname` has no port, so match the parsed host and port.
-                this.hostname = stripHostBrackets(SimpleRegex.stripHostPort(hostname));
-                this.port = hostname.slice(hostname.lastIndexOf(':') + 1);
+                this.hostname = stripHostBrackets(hostWithPort.host);
+                this.port = hostWithPort.port;
                 return;
             }
             if (SimpleRegex.isPlainHost(hostname)) {
@@ -285,13 +286,14 @@ export class Pattern {
         const hostWithPort = pattern
             .slice(SimpleRegex.MASK_START_URL.length, pathIndex)
             .toLowerCase();
-        if (!SimpleRegex.isHostWithPort(hostWithPort)) {
+        const parsed = SimpleRegex.parseHostWithPort(hostWithPort);
+        if (!parsed || !SimpleRegex.isPlainHost(parsed.host)) {
             return null;
         }
 
         return {
-            hostname: stripHostBrackets(SimpleRegex.stripHostPort(hostWithPort)),
-            port: hostWithPort.slice(hostWithPort.lastIndexOf(':') + 1),
+            hostname: stripHostBrackets(parsed.host),
+            port: parsed.port,
             path: pattern.slice(pathIndex),
         };
     }

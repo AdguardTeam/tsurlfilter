@@ -136,7 +136,7 @@ export class SimpleRegex {
      * Regexp matching a host-like string with a trailing port: a bracketed
      * IPv6 literal or a non-colon part followed by `:digits`.
      */
-    private static readonly reHostPortSuffix: RegExp = /^(\[[^\]]*\]|[^:]+):\d+$/;
+    private static readonly reHostPortSuffix: RegExp = /^(\[[^\]]*\]|[^:]+):(\d+)$/;
 
     /**
      * Regexp matching a bracketed IPv6 literal, a Unicode hostname, or an
@@ -531,6 +531,25 @@ export class SimpleRegex {
     }
 
     /**
+     * Splits a trailing port from a host-like string without validating the
+     * host part.
+     *
+     * @param host Host-like string.
+     *
+     * @returns Host and port, or null when the string has no trailing port.
+     */
+    public static parseHostWithPort(host: string): { host: string; port: string } | null {
+        const match = this.reHostPortSuffix.exec(host);
+        if (!match) {
+            return null;
+        }
+        return {
+            host: match[1],
+            port: match[2],
+        };
+    }
+
+    /**
      * Checks whether a host ends with an explicit port. Accepts only real host
      * characters, so a trailing `:digits` after pattern syntax is not a port.
      *
@@ -539,8 +558,8 @@ export class SimpleRegex {
      * @returns True if the host has a port suffix.
      */
     public static isHostWithPort(host: string): boolean {
-        const match = this.reHostPortSuffix.exec(host);
-        return match !== null && this.rePlainHost.test(match[1]);
+        const parsed = this.parseHostWithPort(host);
+        return parsed !== null && this.rePlainHost.test(parsed.host);
     }
 
     /**
@@ -563,7 +582,7 @@ export class SimpleRegex {
      * @returns Host without the port suffix.
      */
     public static stripHostPort(host: string): string {
-        return host.replace(this.reHostPortSuffix, '$1');
+        return this.parseHostWithPort(host)?.host ?? host;
     }
 
     /**
