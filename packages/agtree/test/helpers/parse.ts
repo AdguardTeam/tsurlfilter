@@ -1,31 +1,28 @@
-import { CssAtRulePipeline } from '../../src/ast-builder/cosmetic/atrule';
-import { CssRuleAstBuilder } from '../../src/ast-builder/cosmetic/rule';
+import type { ParserCapacity } from '../../src/ast-builder/capacity';
 import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline, type StructuralParseResult } from '../../src/ast-builder/rule-parser';
-import {
-    parseAppList,
-    parseDomainList,
-    parseMethodList,
-    parseModifier,
-    parseStealthOptionList,
-} from '../../src/ast-utils/parsing';
-import { type FilterListParseOptions, FilterListPipeline, FilterListScanner } from '../../src/filter-list';
+import { FilterListPipeline } from '../../src/filter-list/pipeline';
+import { FilterListScanner } from '../../src/filter-list/scanner';
+import type { FilterListParseOptions } from '../../src/filter-list/types';
 import { FilterListGenerator } from '../../src/generator/filterlist-generator';
 import { RuleGenerator } from '../../src/generator/rule-generator';
-import {
-    type AnyRule,
-    CosmeticRuleType,
-    type FilterList,
-    NetworkRuleType,
-    RuleCategory,
-} from '../../src/nodes';
+import type { AnyRule, FilterList } from '../../src/nodes';
+import { CosmeticRuleType, NetworkRuleType, RuleCategory } from '../../src/nodes';
 import { CosmeticRuleDataReader, NetworkRuleDataReader, RuleKind } from '../../src/parser';
-import { createParserContext, initParserContext, type ParserContext } from '../../src/parser/context';
-import { CssRuleParser } from '../../src/parser/css/rule';
-import { Tokenizer } from '../../src/tokenizer/tokenizer';
+import type { ParserContext } from '../../src/parser/context';
 import { QuoteUtils } from '../../src/utils/quotes';
 import { type CursorSnapshot, fromAst } from '../cases/_facts';
 import { type CaseOptions, DialectConfiguration } from '../cases/_schema';
+
+/**
+ * Case options plus planned options exercised only by corpus runners.
+ */
+export type CaseParseOptions = CaseOptions & {
+    /**
+     * Planned raw-source retention option.
+     */
+    raws?: boolean;
+};
 
 /**
  * Maps planned case options and a dialect set to the current parser API.
@@ -36,7 +33,7 @@ import { type CaseOptions, DialectConfiguration } from '../cases/_schema';
  * @returns Current parser options.
  */
 export function mapCaseOptions(
-    options: CaseOptions = {},
+    options: CaseParseOptions = {},
     configuration = DialectConfiguration.Default,
 ): ParseOptions {
     const ubo = configuration !== DialectConfiguration.AdGuard
@@ -59,6 +56,36 @@ export function mapCaseOptions(
 }
 
 /**
+ * Current reusable rule parser type used by safety-net runners.
+ */
+export type AstParser = RuleParserPipeline;
+
+/**
+ * Current reusable list parser type used by safety-net runners.
+ */
+export type ListParser = FilterListPipeline;
+
+/**
+ * Creates a rule parser with optional initial capacities.
+ *
+ * @param capacity Initial parser capacities.
+ *
+ * @returns Reusable rule parser.
+ */
+export function createAstParser(capacity?: ParserCapacity): AstParser {
+    return new RuleParserPipeline(capacity);
+}
+
+/**
+ * Creates a reusable filter list parser.
+ *
+ * @returns Reusable list parser.
+ */
+export function createListParser(): ListParser {
+    return new FilterListPipeline();
+}
+
+/**
  * Parses one rule through the current AST API.
  *
  * @param input Rule text.
@@ -69,10 +96,10 @@ export function mapCaseOptions(
  */
 export function parseAst(
     input: string,
-    options: CaseOptions = {},
+    options: CaseParseOptions = {},
     configuration = DialectConfiguration.Default,
 ): AnyRule {
-    return new RuleParserPipeline().parse(input, mapCaseOptions(options, configuration));
+    return createAstParser().parse(input, mapCaseOptions(options, configuration));
 }
 
 type StructuralFacts = Partial<Omit<CursorSnapshot, 'kind' | 'type' | 'syntax' | 'unsupportedFacts'>>;
@@ -141,7 +168,7 @@ function readStructuralFacts(structural: StructuralParseResult): StructuralFacts
  */
 export function parseCursor(
     input: string,
-    options: CaseOptions = {},
+    options: CaseParseOptions = {},
     configuration = DialectConfiguration.Default,
 ): CursorSnapshot {
     const parser = new RuleParserPipeline();
@@ -182,7 +209,7 @@ export function parseCursor(
  */
 export function parseList(
     input: string,
-    options: CaseOptions = {},
+    options: CaseParseOptions = {},
     tolerant = false,
     configuration = DialectConfiguration.Default,
 ): FilterList {
@@ -190,7 +217,7 @@ export function parseList(
         ...mapCaseOptions(options, configuration),
         tolerant,
     };
-    return new FilterListPipeline().parse(input, parserOptions);
+    return createListParser().parse(input, parserOptions);
 }
 
 /**
@@ -213,100 +240,6 @@ export function generateRule(ast: AnyRule): string {
  */
 export function generateList(ast: FilterList): string {
     return FilterListGenerator.generate(ast, false);
-}
-
-/**
- * A parser call represented in the golden input table.
- */
-export interface GoldenParseInstruction {
-    /**
-     * Unique golden input identifier.
-     */
-    id: string;
-
-    /**
-     * Source text to parse.
-     */
-    input: string;
-
-    /**
-     * Parser entry point, defaulting to a single rule.
-     */
-    kind?: 'rule' | 'list' | 'domainList' | 'appList' | 'methodList'
-    | 'stealthOptionList' | 'modifier' | 'atRule' | 'cssRule';
-
-    /**
-     * Planned parser options for the input.
-     */
-    options?: CaseOptions;
-
-    /**
-     * Whether list parsing should retain invalid rules.
-     */
-    tolerant?: boolean;
-}
-
-/**
- * Removes location properties from a plain AST.
- *
- * @param value AST to project.
- *
- * @returns AST without location properties.
- */
-function withoutLocations(value: unknown): unknown {
-    return JSON.parse(JSON.stringify(value, (key, item) => (
-        key === 'start' || key === 'end' ? undefined : item
-    )));
-}
-
-/**
- * Parses one golden input through its public or current fragment API.
- *
- * @param instruction Parser call to execute.
- * @param locations Whether locations are requested.
- *
- * @returns Complete plain AST.
- */
-export function parseGolden(instruction: GoldenParseInstruction, locations: boolean): unknown {
-    const options = { ...instruction.options, locations };
-    switch (instruction.kind ?? 'rule') {
-        case 'rule':
-            return parseAst(instruction.input, options);
-        case 'list':
-            return parseList(instruction.input, options, instruction.tolerant);
-        case 'domainList': {
-            const result = parseDomainList(instruction.input);
-            return locations ? result : withoutLocations(result);
-        }
-        case 'appList':
-            return parseAppList(instruction.input, locations);
-        case 'methodList':
-            return parseMethodList(instruction.input, locations);
-        case 'stealthOptionList':
-            return parseStealthOptionList(instruction.input, locations);
-        case 'modifier':
-            return parseModifier(instruction.input, locations);
-        case 'atRule':
-            return new CssAtRulePipeline().parse(instruction.input, { isLocIncluded: locations });
-        case 'cssRule': {
-            const tokenizer = new Tokenizer(1024);
-            tokenizer.setSource(instruction.input, 0);
-            const ctx = createParserContext(1024);
-            initParserContext(ctx, instruction.input, tokenizer, 0);
-            CssRuleParser.parse(ctx, 0, ctx.tokenCount, 0);
-            return CssRuleAstBuilder.parse(
-                ctx,
-                instruction.input,
-                ctx.data,
-                0,
-                0,
-                instruction.input.length,
-                { isLocIncluded: locations },
-            );
-        }
-        default:
-            throw new Error('Unknown golden parser kind');
-    }
 }
 
 /**

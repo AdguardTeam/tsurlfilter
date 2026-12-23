@@ -1,0 +1,181 @@
+import { ValidationPlatform, ValidationVerdict } from '../test/cases/_schema';
+
+/**
+ * Reviewed generated-row defects from the pinned documentation probe.
+ */
+export const GENERATED_DEFECTIVE_ROWS = new Set([
+    'SCRIPTLET-ubo-close-window',
+    'MOD-adg-app',
+    'MOD-adg-denyallow',
+    'MOD-adg-important',
+    'MOD-adg-method',
+    'MOD-adg-popup',
+    'MOD-adg-strict-first-party',
+    'MOD-adg-strict-third-party',
+    'MOD-adg-object',
+    'MOD-adg-other',
+    'MOD-adg-subdocument',
+    'MOD-adg-content',
+    'MOD-adg-extension',
+    'MOD-adg-stealth',
+    'MOD-adg-urlblock',
+    'MOD-adg-specifichide',
+    'MOD-adg-xmlprune',
+    'MOD-adg-permissions',
+    'MOD-adg-redirect-rule',
+    'MOD-adg-urltransform',
+    'MOD-adg-reason',
+    'MOD-ubo-ipaddress',
+    'MOD-ubo-permissions',
+    'MOD-ubo-top',
+    'MOD-ubo-redirect',
+    'MOD-ubo-removeparam',
+    'MOD-ubo-uritransform',
+    'MOD-ubo-urlskip',
+    'MOD-abp-webbundle',
+    'MOD-abp-sitekey',
+    'MOD-abp-header',
+    'MOD-abp-addheader',
+    'SCRIPTLET-ubo-addEventListener-logger',
+    'SCRIPTLET-ubo-trusted-create-HTML',
+    'SCRIPTLET-ubo-trusted-replace-node-text',
+    'SCRIPTLET-ubo-trusted-replace-outbound-text',
+    'SCRIPTLET-ubo-spoof-css',
+    'SCRIPTLET-ubo-disable-newtab-links',
+    'SCRIPTLET-ubo-noeval-silent',
+    'SCRIPTLET-ubo-no-floc',
+    'SCRIPTLET-ubo-prevent-refresh',
+    'SCRIPTLET-ubo-ampproject_v0',
+    'SCRIPTLET-ubo-fingerprint3',
+    'SCRIPTLET-ubo-nobab2',
+    'SCRIPTLET-ubo-nofab',
+    'SCRIPTLET-ubo-prebid-ads',
+    'REDIRECT-ubo-none',
+    'REDIRECT-ubo-doubleclick_instream_ad_status',
+    'SNIPPET-abp-prevent-element-src-loading',
+    'SNIPPET-abp-prevent-window-open',
+]);
+
+/**
+ * Rows whose documented name is absent from current product data.
+ */
+export const SUPPORT_DEFECT_ROWS = new Set([
+    'SCRIPTLET-ubo-close-window',
+    'MOD-adg-strict-first-party',
+    'MOD-adg-strict-third-party',
+    'MOD-adg-xmlprune',
+    'MOD-adg-reason',
+    'MOD-ubo-permissions',
+    'MOD-ubo-top',
+    'MOD-ubo-uritransform',
+    'MOD-abp-webbundle',
+    'MOD-abp-sitekey',
+    'MOD-abp-header',
+    'MOD-abp-addheader',
+    'SCRIPTLET-ubo-addEventListener-logger',
+    'SCRIPTLET-ubo-trusted-create-HTML',
+    'SCRIPTLET-ubo-trusted-replace-node-text',
+    'SCRIPTLET-ubo-trusted-replace-outbound-text',
+    'SCRIPTLET-ubo-spoof-css',
+    'SCRIPTLET-ubo-disable-newtab-links',
+    'SCRIPTLET-ubo-noeval-silent',
+    'SCRIPTLET-ubo-no-floc',
+    'SCRIPTLET-ubo-prevent-refresh',
+    'SCRIPTLET-ubo-ampproject_v0',
+    'SCRIPTLET-ubo-fingerprint3',
+    'SCRIPTLET-ubo-nobab2',
+    'SCRIPTLET-ubo-nofab',
+    'SCRIPTLET-ubo-prebid-ads',
+    'REDIRECT-ubo-none',
+    'REDIRECT-ubo-doubleclick_instream_ad_status',
+    'SNIPPET-abp-prevent-element-src-loading',
+    'SNIPPET-abp-prevent-window-open',
+]);
+
+/**
+ * Product cells whose documented support differs from current product data.
+ */
+export const PRODUCT_MISMATCHES: Readonly<
+Record<
+string,
+readonly {
+    platform: ValidationPlatform;
+    verdict: ValidationVerdict;
+}[]
+>
+> = {
+    'MOD-adg-denyallow': [{ platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Error }],
+    'MOD-adg-important': [{ platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error }],
+    'MOD-adg-method': [
+        { platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgCbSafari, verdict: ValidationVerdict.Ok },
+    ],
+    'MOD-adg-popup': [{ platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error }],
+    'MOD-adg-strict-first-party': [
+        { platform: ValidationPlatform.AdgOsWindows, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgOsMac, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgOsAndroid, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgExtChrome, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgExtChromeMv3, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgExtFirefox, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbSafari, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error },
+    ],
+    'MOD-adg-strict-third-party': [
+        { platform: ValidationPlatform.AdgOsWindows, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgOsMac, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgOsAndroid, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgExtChrome, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgExtChromeMv3, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgExtFirefox, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbSafari, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error },
+    ],
+    'MOD-adg-object': [
+        { platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbSafari, verdict: ValidationVerdict.Error },
+    ],
+    'MOD-adg-other': [{ platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error }],
+    'MOD-adg-subdocument': [{ platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error }],
+    'MOD-adg-content': [{ platform: ValidationPlatform.AdgExtFirefox, verdict: ValidationVerdict.Ok }],
+    'MOD-adg-stealth': [{ platform: ValidationPlatform.AdgExtChromeMv3, verdict: ValidationVerdict.Ok }],
+    'MOD-adg-urlblock': [
+        { platform: ValidationPlatform.AdgExtChromeMv3, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error },
+    ],
+    'MOD-adg-specifichide': [
+        { platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbSafari, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error },
+    ],
+    'MOD-adg-xmlprune': [
+        { platform: ValidationPlatform.AdgOsWindows, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgOsMac, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgOsAndroid, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgExtChrome, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgExtChromeMv3, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgExtFirefox, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbSafari, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error },
+    ],
+    'MOD-adg-permissions': [
+        { platform: ValidationPlatform.AdgExtChrome, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgExtChromeMv3, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgExtFirefox, verdict: ValidationVerdict.Ok },
+    ],
+    'MOD-adg-redirect-rule': [{ platform: ValidationPlatform.AdgExtChromeMv3, verdict: ValidationVerdict.Error }],
+    'MOD-adg-reason': [
+        { platform: ValidationPlatform.AdgOsWindows, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgOsMac, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgOsAndroid, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgExtChrome, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgExtChromeMv3, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgExtFirefox, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbSafari, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error },
+    ],
+};

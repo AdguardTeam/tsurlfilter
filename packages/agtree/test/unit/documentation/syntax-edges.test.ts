@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+
+import { FilterListConverter } from '../../../src/converter/filter-list';
+import { RawFilterListConverter } from '../../../src/converter/raw-filter-list';
+import {
+    CommentRuleType,
+    CosmeticRuleType,
+    NodeType,
+    type Parameter,
+    ValueKind,
+} from '../../../src/nodes';
+import { fromAst } from '../../cases/_facts';
+import {
+    generateList,
+    generateRule,
+    parseAst,
+    parseList,
+} from '../../helpers/parse';
+
+/**
+ * Parses a uBO scriptlet body as a complete generic rule.
+ *
+ * @param fragment Scriptlet body fragment.
+ *
+ * @returns Parsed scriptlet parameters.
+ */
+function uboParameters(fragment: string): (Parameter | null)[] {
+    const ast = parseAst(`##${fragment}`);
+    if (ast.type !== CosmeticRuleType.ScriptletInjectionRule) {
+        throw new Error(`Expected a scriptlet rule, received ${ast.type}`);
+    }
+    return ast.body.children[0].children;
+}
+
+describe('special syntax edges', () => {
+    it('keeps single-quoted empty uBO arguments', () => {
+        expect(uboParameters("+js(set, a, '')")[2]).toMatchObject({ value: '', quoteType: 'single' });
+    });
+
+    it('keeps double-quoted empty uBO arguments', () => {
+        expect(uboParameters('+js(set, a, "")')[2]).toMatchObject({ value: '', quoteType: 'double' });
+    });
+
+    it.fails('[AG-63802] represents an unquoted empty uBO argument — remove `known` if this passes', () => {
+        expect(uboParameters('+js(set, a, )')[2]).toMatchObject({ value: '', quoteType: 'none' });
+    });
+
+    it('keeps a trailing selector comma in raw body mode', () => {
+        const ast = parseAst('example.com##.x,');
+        if (ast.type !== CosmeticRuleType.ElementHidingRule) {
+            throw new Error(`Expected an element-hiding rule, received ${ast.type}`);
+        }
+        expect(ast.body.selectorList).toMatchObject({ type: NodeType.Raw, value: '.x,' });
+    });
+
+    it.fails('[AG-63802] rejects a trailing selector comma in parsed body mode — remove `known` if this passes', () => {
+        const input = 'example.com##.x,';
+        expect(() => parseAst(input, { bodies: { selectors: true } })).toThrowSyntaxError(input, {
+            code: 'AdblockSyntaxError',
+            at: ',',
+        });
+    });
+
+    it('reads the remove pseudo-property', () => {
+        const ast = parseAst('example.com#$#body { remove: true; debug: true; }');
+        if (ast.type !== CosmeticRuleType.CssInjectionRule) {
+            throw new Error(`Expected a CSS-injection rule, received ${ast.type}`);
+        }
+        expect(ast.body.remove).toBe(true);
+    });
+
+    it.fails('[AG-63802] retains raw declarations next to remove — remove `known` if this passes', () => {
+        const ast = parseAst('example.com#$#body { remove: true; debug: true; }');
+        if (ast.type !== CosmeticRuleType.CssInjectionRule) {
+            throw new Error(`Expected a CSS-injection rule, received ${ast.type}`);
+        }
+        expect(ast.body.declarationList).toMatchObject({
+            type: NodeType.Raw,
+            value: 'remove: true; debug: true;',
+            kind: ValueKind.CssDeclaration,
+        });
+    });
+
+    it.fails('[AG-63802] retains debug next to remove during generation — remove `known` if this passes', () => {
+        const input = 'example.com#$#body { remove: true; debug: true; }';
+        expect(generateRule(parseAst(input))).toBe(input);
+    });
+
+    it('gives && higher precedence than || in preprocessor conditions', () => {
+        const input = '!#if a || b && c';
+        const ast = parseAst(input);
+        if (ast.type !== CommentRuleType.PreProcessorCommentRule) {
+            throw new Error(`Expected a preprocessor rule, received ${ast.type}`);
+        }
+        expect(ast.params).toMatchObject({
+            type: NodeType.Operator,
+            operator: '||',
+            right: { type: NodeType.Operator, operator: '&&' },
+        });
+        expect(generateRule(ast)).toBe(input);
+    });
+
+    it('does not continue a rule after a trailing backslash', () => {
+        const list = parseList('a \\\n  b');
+        expect(list.children).toHaveLength(2);
+        expect(fromAst(list.children[0]).pattern).toBe('a \\');
+        expect(fromAst(list.children[1]).pattern).toBe('b');
+    });
+
+    it.fails('[AG-63802] trims a trailing carriage return in the rule API — remove `known` if this passes', () => {
+        expect(fromAst(parseAst('||example.com^\r')).pattern).toBe('||example.com^');
+    });
+
+    it.fails('[AG-63802] removes a trailing carriage return during generation — remove `known` if this passes', () => {
+        expect(generateRule(parseAst('||example.com^\r'))).toBe('||example.com^');
+    });
+
+    it.fails('[AG-63802] treats a final carriage return as a line terminator — remove `known` if this passes', () => {
+        const list = parseList('||example.com^\r');
+        expect(list.children).toHaveLength(1);
+        expect(fromAst(list.children[0]).pattern).toBe('||example.com^');
+    });
+
+    it.fails('[AG-63802] keeps form feed inside one list rule — remove `known` if this passes', () => {
+        expect(parseList('a.com##+js(nowoif)\fb.com##+js(nowoif)').children).toHaveLength(1);
+    });
+
+    it.fails('[AG-63802] keeps form feed inside one AST conversion — remove `known` if this passes', () => {
+        const input = 'a.com##+js(nowoif)\fb.com##+js(nowoif)';
+        const converted = FilterListConverter.convertToAdg(parseList(input));
+        expect(converted.result.children).toHaveLength(1);
+        expect(generateList(converted.result).split('\n')).toHaveLength(1);
+    });
+
+    it.fails('[AG-63802] reports or converts a form-feed rule without mangling — remove `known` if this passes', () => {
+        const input = 'a.com##+js(nowoif)\fb.com##+js(nowoif)';
+        const result = RawFilterListConverter.convertToAdg(input);
+        if (result.errors.length > 0) {
+            expect(result.converted).toBe(input);
+        } else {
+            expect(result.converted).not.toContain('nowoif)\fb.com');
+            expect(result.converted.split('\n')).toHaveLength(1);
+        }
+    });
+});

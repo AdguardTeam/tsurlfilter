@@ -1,0 +1,4817 @@
+{
+  "format": "agtree-doc-sources/1",
+  "sources": [
+    {
+      "id": "KB",
+      "url": "https://adguard.com/kb/general/ad-filtering/create-own-filters/",
+      "revision": "KnowledgeBase@832f402813c0390fee2cfe31fe04c48893061897",
+      "dialect": "adg",
+      "licence": "AdGuard-owned documentation; internal excerpt approval.",
+      "pinnedRawUrl": "https://raw.githubusercontent.com/AdguardTeam/KnowledgeBase/832f402813c0390fee2cfe31fe04c48893061897/docs/general/ad-filtering/create-own-filters.md",
+      "latestRawUrl": "https://raw.githubusercontent.com/AdguardTeam/KnowledgeBase/master/docs/general/ad-filtering/create-own-filters.md",
+      "normalizedTextSha256": "6a8a3e8aa86794e2682c4a7a6aa3152ae6002779b9955d9b4278a3559b02872b",
+      "headings": [
+        {
+          "level": 2,
+          "title": "Comments",
+          "anchor": "comments"
+        },
+        {
+          "level": 2,
+          "title": "Examples",
+          "anchor": "examples"
+        },
+        {
+          "level": 3,
+          "title": "Blocking by domain name",
+          "anchor": "blocking-by-domain-name"
+        },
+        {
+          "level": 3,
+          "title": "Blocking exact address",
+          "anchor": "blocking-exact-address"
+        },
+        {
+          "level": 3,
+          "title": "Basic rule modifiers",
+          "anchor": "basic-rule-modifiers-examples"
+        },
+        {
+          "level": 3,
+          "title": "Unblocking an address",
+          "anchor": "unblocking-an-address"
+        },
+        {
+          "level": 3,
+          "title": "Unblocking an entire website",
+          "anchor": "unblocking-an-entire-website"
+        },
+        {
+          "level": 3,
+          "title": "Cosmetic rule",
+          "anchor": "cosmetic-rule"
+        },
+        {
+          "level": 2,
+          "title": "Restrictions and limitations",
+          "anchor": "restrictions-and-limitations"
+        },
+        {
+          "level": 3,
+          "title": "Trusted filters",
+          "anchor": "trusted-filters"
+        },
+        {
+          "level": 3,
+          "title": "AdGuard Mini for Android",
+          "anchor": "adguard-mini-for-android"
+        },
+        {
+          "level": 3,
+          "title": "SafariConverterLib",
+          "anchor": "safari-converter-lib"
+        },
+        {
+          "level": 4,
+          "title": "Basic (network) rules",
+          "anchor": "basic-network-rules"
+        },
+        {
+          "level": 5,
+          "title": "Supported with limitations",
+          "anchor": "safari-converter--basic--supported-with-limitations"
+        },
+        {
+          "level": 5,
+          "title": "Not supported",
+          "anchor": "not-supported"
+        },
+        {
+          "level": 4,
+          "title": "Cosmetic rules",
+          "anchor": "cosmetic-rules-safari-limitations"
+        },
+        {
+          "level": 5,
+          "title": "Limitations of cosmetic rules",
+          "anchor": "limitations-of-cosmetic-rules"
+        },
+        {
+          "level": 4,
+          "title": "Script/scriptlet rules",
+          "anchor": "scriptscriptlet-rules"
+        },
+        {
+          "level": 4,
+          "title": "HTML filtering rules",
+          "anchor": "html-filtering-rules-safari-limitations"
+        },
+        {
+          "level": 2,
+          "title": "Basic rules",
+          "anchor": "basic-rules"
+        },
+        {
+          "level": 3,
+          "title": "Basic rule syntax",
+          "anchor": "basic-rules-syntax"
+        },
+        {
+          "level": 3,
+          "title": "Special characters",
+          "anchor": "basic-rules-special-characters"
+        },
+        {
+          "level": 3,
+          "title": "Regular expressions support",
+          "anchor": "regexp-support"
+        },
+        {
+          "level": 3,
+          "title": "Wildcard support for TLD (top-level domains)",
+          "anchor": "wildcard-for-tld"
+        },
+        {
+          "level": 3,
+          "title": "Basic rule examples",
+          "anchor": "basic-rule-examples"
+        },
+        {
+          "level": 3,
+          "title": "Basic rule modifiers",
+          "anchor": "basic-rule-modifiers"
+        },
+        {
+          "level": 3,
+          "title": "Basic modifiers",
+          "anchor": "basic-rules-basic-modifiers"
+        },
+        {
+          "level": 4,
+          "title": "$app",
+          "anchor": "app-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$denyallow",
+          "anchor": "denyallow-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$domain",
+          "anchor": "domain-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$domain modifier limitations",
+          "anchor": "domain-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$header",
+          "anchor": "header-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$header modifier limitations",
+          "anchor": "header-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$important",
+          "anchor": "important-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$match-case",
+          "anchor": "match-case-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$method",
+          "anchor": "method-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$popup",
+          "anchor": "popup-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$popup modifier limitations",
+          "anchor": "popup-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$strict-first-party",
+          "anchor": "strict-first-party-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$strict-third-party",
+          "anchor": "strict-third-party-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$third-party",
+          "anchor": "third-party-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$to",
+          "anchor": "to-modifier"
+        },
+        {
+          "level": 3,
+          "title": "Content-type modifiers",
+          "anchor": "content-type-modifiers"
+        },
+        {
+          "level": 4,
+          "title": "$document",
+          "anchor": "document-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$font",
+          "anchor": "font-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$image",
+          "anchor": "image-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$media",
+          "anchor": "media-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$object",
+          "anchor": "object-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$other",
+          "anchor": "other-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$ping",
+          "anchor": "ping-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$ping modifier limitations",
+          "anchor": "ping-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$script",
+          "anchor": "script-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$stylesheet",
+          "anchor": "stylesheet-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$subdocument",
+          "anchor": "subdocument-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$subdocument modifier limitations",
+          "anchor": "subdocument-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$websocket",
+          "anchor": "websocket-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$websocket modifier limitations",
+          "anchor": "websocket-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$xmlhttprequest",
+          "anchor": "xmlhttprequest-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$object-subrequest (removed)",
+          "anchor": "object-subrequest-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$webrtc (removed)",
+          "anchor": "webrtc-modifier"
+        },
+        {
+          "level": 3,
+          "title": "Exception rules modifiers",
+          "anchor": "exception-modifiers"
+        },
+        {
+          "level": 4,
+          "title": "$content",
+          "anchor": "content-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$elemhide",
+          "anchor": "elemhide-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$extension",
+          "anchor": "extension-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$jsinject",
+          "anchor": "jsinject-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$jsinject modifier limitations",
+          "anchor": "jsinject-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$stealth",
+          "anchor": "stealth-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$stealth modifier limitations",
+          "anchor": "stealth-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$urlblock",
+          "anchor": "urlblock-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$urlblock modifier limitations",
+          "anchor": "urlblock-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "Generic rules",
+          "anchor": "exception-modifiers-generic-rules"
+        },
+        {
+          "level": 4,
+          "title": "$genericblock",
+          "anchor": "genericblock-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$genericblock modifier limitations",
+          "anchor": "genericblock-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$generichide",
+          "anchor": "generichide-modifier"
+        },
+        {
+          "level": 4,
+          "title": "specifichide",
+          "anchor": "specifichide-modifier"
+        },
+        {
+          "level": 3,
+          "title": "Advanced capabilities",
+          "anchor": "advanced-modifiers"
+        },
+        {
+          "level": 4,
+          "title": "$all",
+          "anchor": "all-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$all modifier limitations",
+          "anchor": "all-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$badfilter",
+          "anchor": "badfilter-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$badfilter modifier limitations",
+          "anchor": "badfilter-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$cookie",
+          "anchor": "cookie-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$cookie modifier limitations",
+          "anchor": "cookie-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$csp",
+          "anchor": "csp-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$hls",
+          "anchor": "hls-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$inline-script",
+          "anchor": "inline-script-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$inline-font",
+          "anchor": "inline-font-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$jsonprune",
+          "anchor": "jsonprune-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$xmlprune",
+          "anchor": "xmlprune-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$network",
+          "anchor": "network-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$permissions",
+          "anchor": "permissions-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$permissions modifier limitations",
+          "anchor": "permissions-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$redirect",
+          "anchor": "redirect-modifier"
+        },
+        {
+          "level": 5,
+          "title": "Disabling $redirect rules",
+          "anchor": "disabling-redirect-rules"
+        },
+        {
+          "level": 5,
+          "title": "Priorities of $redirect rules",
+          "anchor": "redirect-rule-priorities"
+        },
+        {
+          "level": 5,
+          "title": "$redirect modifier limitations",
+          "anchor": "redirect-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$redirect-rule",
+          "anchor": "redirect-rule-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$referrerpolicy",
+          "anchor": "referrerpolicy-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$removeheader",
+          "anchor": "removeheader-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$removeheader modifier limitations",
+          "anchor": "removeheader-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$removeparam",
+          "anchor": "removeparam-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$removeparam modifier limitations",
+          "anchor": "removeparam-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$replace",
+          "anchor": "replace-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$urltransform",
+          "anchor": "urltransform-modifier"
+        },
+        {
+          "level": 5,
+          "title": "$urltransform modifier limitations",
+          "anchor": "urltransform-modifier-limitations"
+        },
+        {
+          "level": 4,
+          "title": "$reason",
+          "anchor": "reason-modifier"
+        },
+        {
+          "level": 4,
+          "title": "noop",
+          "anchor": "noop-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$empty (deprecated)",
+          "anchor": "empty-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$mp4 (deprecated)",
+          "anchor": "mp4-modifier"
+        },
+        {
+          "level": 3,
+          "title": "Rule priorities",
+          "anchor": "rule-priorities"
+        },
+        {
+          "level": 4,
+          "title": "Priority calculation",
+          "anchor": "priority-calculation"
+        },
+        {
+          "level": 4,
+          "title": "Basic modifiers, the presence of each adds 1 to the priority",
+          "anchor": "priority-category-1"
+        },
+        {
+          "level": 4,
+          "title": "Defined content-type modifiers, defined methods, defined headers, $all, $popup, specific exceptions",
+          "anchor": "priority-category-2"
+        },
+        {
+          "level": 4,
+          "title": "$domain or $app with allowed domains or applications",
+          "anchor": "priority-category-3"
+        },
+        {
+          "level": 4,
+          "title": "$redirect rules",
+          "anchor": "priority-category-6"
+        },
+        {
+          "level": 4,
+          "title": "Specific exceptions",
+          "anchor": "priority-category-4"
+        },
+        {
+          "level": 4,
+          "title": "Allowlist rules",
+          "anchor": "priority-category-5"
+        },
+        {
+          "level": 4,
+          "title": "$important rules",
+          "anchor": "priority-category-7"
+        },
+        {
+          "level": 4,
+          "title": "Rules for which there is no priority weight",
+          "anchor": "priority-category-extra"
+        },
+        {
+          "level": 4,
+          "title": "Examples",
+          "anchor": "examples-1"
+        },
+        {
+          "level": 2,
+          "title": "Non-basic rules",
+          "anchor": "non-basic-rules"
+        },
+        {
+          "level": 2,
+          "title": "Cosmetic rules",
+          "anchor": "cosmetic-rules"
+        },
+        {
+          "level": 3,
+          "title": "Element hiding rules",
+          "anchor": "cosmetic-elemhide-rules"
+        },
+        {
+          "level": 4,
+          "title": "Syntax",
+          "anchor": "syntax"
+        },
+        {
+          "level": 3,
+          "title": "CSS rules",
+          "anchor": "cosmetic-css-rules"
+        },
+        {
+          "level": 3,
+          "title": "Extended CSS selectors",
+          "anchor": "extended-css-selectors"
+        },
+        {
+          "level": 4,
+          "title": "ExtendedCss Limitations",
+          "anchor": "extended-css-limitations"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :has()",
+          "anchor": "extended-css-has"
+        },
+        {
+          "level": 5,
+          "title": ":has() limitations",
+          "anchor": "extended-css-has-limitations"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :contains()",
+          "anchor": "extended-css-contains"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :matches-css()",
+          "anchor": "extended-css-matches-css"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :matches-attr()",
+          "anchor": "extended-css-matches-attr"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :matches-property()",
+          "anchor": "extended-css-property"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :xpath()",
+          "anchor": "extended-css-xpath"
+        },
+        {
+          "level": 5,
+          "title": ":xpath() limitations",
+          "anchor": "extended-css-xpath-limitations"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :nth-ancestor()",
+          "anchor": "extended-css-nth-ancestor"
+        },
+        {
+          "level": 5,
+          "title": ":nth-ancestor() limitations",
+          "anchor": "extended-css-nth-ancestor-limitations"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :upward()",
+          "anchor": "extended-css-upward"
+        },
+        {
+          "level": 5,
+          "title": ":upward() limitations",
+          "anchor": "extended-css-upward-limitations"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :remove() and pseudo-property remove",
+          "anchor": "remove-pseudos"
+        },
+        {
+          "level": 5,
+          "title": ":remove() and remove limitations",
+          "anchor": "extended-css-remove-limitations"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :remove-attr()",
+          "anchor": "extended-css-remove-attr"
+        },
+        {
+          "level": 5,
+          "title": ":remove-attr() limitations",
+          "anchor": "extended-css-remove-attr-limitations"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :remove-class()",
+          "anchor": "extended-css-remove-class"
+        },
+        {
+          "level": 5,
+          "title": ":remove-class() limitations",
+          "anchor": "extended-css-remove-class-limitations"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :is()",
+          "anchor": "extended-css-is"
+        },
+        {
+          "level": 5,
+          "title": ":is() limitations",
+          "anchor": "extended-css-is-limitations"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :not()",
+          "anchor": "extended-css-not"
+        },
+        {
+          "level": 5,
+          "title": ":not() limitations",
+          "anchor": "extended-css-not-limitations"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :empty-trimmed",
+          "anchor": "extended-css-empty-trimmed"
+        },
+        {
+          "level": 4,
+          "title": "Pseudo-class :if-not() (removed)",
+          "anchor": "extended-css-if-not"
+        },
+        {
+          "level": 3,
+          "title": "Cosmetic rules priority",
+          "anchor": "cosmetic-rules-priority"
+        },
+        {
+          "level": 2,
+          "title": "HTML filtering rules",
+          "anchor": "html-filtering-rules"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-1"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-2"
+        },
+        {
+          "level": 3,
+          "title": "Special attributes",
+          "anchor": "html-filtering-rules--special-attributes"
+        },
+        {
+          "level": 4,
+          "title": ":contains()",
+          "anchor": "contains"
+        },
+        {
+          "level": 4,
+          "title": "tag-content",
+          "anchor": "tag-content"
+        },
+        {
+          "level": 4,
+          "title": "wildcard",
+          "anchor": "wildcard"
+        },
+        {
+          "level": 4,
+          "title": "max-length",
+          "anchor": "max-length"
+        },
+        {
+          "level": 4,
+          "title": "min-length",
+          "anchor": "min-length"
+        },
+        {
+          "level": 3,
+          "title": "Pseudo-classes",
+          "anchor": "html-filtering-rules--pseudo-classes"
+        },
+        {
+          "level": 4,
+          "title": ":contains()",
+          "anchor": "html-filtering-rules--contains"
+        },
+        {
+          "level": 5,
+          "title": "Syntax",
+          "anchor": "syntax-2"
+        },
+        {
+          "level": 3,
+          "title": "Exceptions",
+          "anchor": "exceptions"
+        },
+        {
+          "level": 2,
+          "title": "JavaScript rules",
+          "anchor": "javascript-rules"
+        },
+        {
+          "level": 2,
+          "title": "Scriptlet rules",
+          "anchor": "scriptlets"
+        },
+        {
+          "level": 3,
+          "title": "Trusted scriptlets",
+          "anchor": "trusted-scriptlets"
+        },
+        {
+          "level": 2,
+          "title": "Modifiers for non-basic type of rules",
+          "anchor": "non-basic-rules-modifiers"
+        },
+        {
+          "level": 3,
+          "title": "$app",
+          "anchor": "non-basic-app-modifier"
+        },
+        {
+          "level": 3,
+          "title": "$domain",
+          "anchor": "non-basic-domain-modifier"
+        },
+        {
+          "level": 3,
+          "title": "Non-basic $domain modifier limitations",
+          "anchor": "non-basic-domain-modifier-limitations"
+        },
+        {
+          "level": 3,
+          "title": "$path",
+          "anchor": "non-basic-path-modifier"
+        },
+        {
+          "level": 4,
+          "title": "Path-in-domain syntax",
+          "anchor": "path-in-domain-syntax"
+        },
+        {
+          "level": 4,
+          "title": "$path modifier limitations",
+          "anchor": "non-basic-path-modifier-limitations"
+        },
+        {
+          "level": 3,
+          "title": "$url",
+          "anchor": "non-basic-url-modifier"
+        },
+        {
+          "level": 4,
+          "title": "$url modifier limitations",
+          "anchor": "non-basic-url-modifier-limitations"
+        },
+        {
+          "level": 2,
+          "title": "Information for filter maintainers",
+          "anchor": "information-for-filter-maintainers"
+        },
+        {
+          "level": 3,
+          "title": "Preprocessor directives",
+          "anchor": "preprocessor-directives"
+        },
+        {
+          "level": 4,
+          "title": "Including a file",
+          "anchor": "include-directive"
+        },
+        {
+          "level": 4,
+          "title": "Conditions",
+          "anchor": "conditions-directive"
+        },
+        {
+          "level": 4,
+          "title": "Safari affinity",
+          "anchor": "safari-affinity-directive"
+        },
+        {
+          "level": 3,
+          "title": "Hints",
+          "anchor": "hints"
+        },
+        {
+          "level": 4,
+          "title": "NOT_OPTIMIZED hint",
+          "anchor": "not_optimized-hint"
+        },
+        {
+          "level": 4,
+          "title": "PLATFORM and NOT_PLATFORM hints",
+          "anchor": "platform-and-not_platform-hints"
+        },
+        {
+          "level": 4,
+          "title": "NOT_VALIDATE",
+          "anchor": "not_validate"
+        },
+        {
+          "level": 4,
+          "title": "NOT_CONVERT",
+          "anchor": "not_convert"
+        },
+        {
+          "level": 2,
+          "title": "How to debug filtering rules",
+          "anchor": "how-to-debug-filtering-rules"
+        },
+        {
+          "level": 3,
+          "title": "Filtering log",
+          "anchor": "filtering-log"
+        },
+        {
+          "level": 3,
+          "title": "Selectors debugging mode",
+          "anchor": "selectors-debug-mode"
+        },
+        {
+          "level": 3,
+          "title": "Debugging scriptlets",
+          "anchor": "debug-scriptlets"
+        },
+        {
+          "level": 2,
+          "title": "Compatibility tables legend",
+          "anchor": "compatibility-tables-legend"
+        },
+        {
+          "level": 3,
+          "title": "Product shortcuts",
+          "anchor": "what-product"
+        },
+        {
+          "level": 3,
+          "title": "Compatibility shortcuts",
+          "anchor": "what-compatibility"
+        }
+      ]
+    },
+    {
+      "id": "UBO",
+      "url": "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax",
+      "revision": "uBlock.wiki@ddb461b39f3ee5eb31d6e502790fd9a5a35e9ee2",
+      "dialect": "ubo",
+      "licence": "No documentation licence granted; owner-approved short rule excerpts only.",
+      "pinnedRawUrl": "https://raw.githubusercontent.com/wiki/gorhill/uBlock/ddb461b39f3ee5eb31d6e502790fd9a5a35e9ee2/Static-filter-syntax.md",
+      "latestRawUrl": "https://raw.githubusercontent.com/wiki/gorhill/uBlock/master/Static-filter-syntax.md",
+      "normalizedTextSha256": "2fbb0ff9475c98f68dedabf63e7dd4101cb0163a2e633579ef67f95a934de712",
+      "headings": [
+        {
+          "level": 2,
+          "title": "Not supported",
+          "anchor": "not-supported"
+        },
+        {
+          "level": 4,
+          "title": "document for [_entire page exception_](https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Exception-rules)",
+          "anchor": "document-for-entire-page-exception"
+        },
+        {
+          "level": 4,
+          "title": "genericblock",
+          "anchor": "genericblock"
+        },
+        {
+          "level": 4,
+          "title": "~elemhide~",
+          "anchor": "elemhide"
+        },
+        {
+          "level": 2,
+          "title": "Pre-parsing directives",
+          "anchor": "pre-parsing-directives"
+        },
+        {
+          "level": 4,
+          "title": "!#include [file name]",
+          "anchor": "include-file-name"
+        },
+        {
+          "level": 4,
+          "title": "!#if [condition]",
+          "anchor": "if-condition"
+        },
+        {
+          "level": 2,
+          "title": "Extended syntax",
+          "anchor": "extended-syntax"
+        },
+        {
+          "level": 2,
+          "title": "Static network filtering",
+          "anchor": "static-network-filtering"
+        },
+        {
+          "level": 4,
+          "title": "HOSTS files",
+          "anchor": "hosts-files"
+        },
+        {
+          "level": 4,
+          "title": "_ aka \"noop\"",
+          "anchor": "-aka-noop"
+        },
+        {
+          "level": 4,
+          "title": "aka \"all URLs\"",
+          "anchor": "aka-all-urls"
+        },
+        {
+          "level": 4,
+          "title": "1p",
+          "anchor": "1p"
+        },
+        {
+          "level": 4,
+          "title": "3p",
+          "anchor": "3p"
+        },
+        {
+          "level": 4,
+          "title": "all",
+          "anchor": "all"
+        },
+        {
+          "level": 4,
+          "title": "badfilter",
+          "anchor": "badfilter"
+        },
+        {
+          "level": 4,
+          "title": "css",
+          "anchor": "css"
+        },
+        {
+          "level": 4,
+          "title": "cname",
+          "anchor": "cname"
+        },
+        {
+          "level": 4,
+          "title": "denyallow",
+          "anchor": "denyallow"
+        },
+        {
+          "level": 4,
+          "title": "document",
+          "anchor": "document"
+        },
+        {
+          "level": 4,
+          "title": "domain",
+          "anchor": "domain"
+        },
+        {
+          "level": 4,
+          "title": "elemhide",
+          "anchor": "elemhide-1"
+        },
+        {
+          "level": 4,
+          "title": "first-party",
+          "anchor": "first-party"
+        },
+        {
+          "level": 4,
+          "title": "frame",
+          "anchor": "frame"
+        },
+        {
+          "level": 4,
+          "title": "from",
+          "anchor": "from"
+        },
+        {
+          "level": 4,
+          "title": "generichide",
+          "anchor": "generichide"
+        },
+        {
+          "level": 4,
+          "title": "header",
+          "anchor": "header"
+        },
+        {
+          "level": 4,
+          "title": "important",
+          "anchor": "important"
+        },
+        {
+          "level": 4,
+          "title": "inline-script",
+          "anchor": "inline-script"
+        },
+        {
+          "level": 4,
+          "title": "inline-font",
+          "anchor": "inline-font"
+        },
+        {
+          "level": 4,
+          "title": "ipaddress",
+          "anchor": "ipaddress"
+        },
+        {
+          "level": 4,
+          "title": "match-case",
+          "anchor": "match-case"
+        },
+        {
+          "level": 4,
+          "title": "method",
+          "anchor": "method"
+        },
+        {
+          "level": 4,
+          "title": "permissions",
+          "anchor": "permissions"
+        },
+        {
+          "level": 4,
+          "title": "ping",
+          "anchor": "ping"
+        },
+        {
+          "level": 4,
+          "title": "popunder",
+          "anchor": "popunder"
+        },
+        {
+          "level": 4,
+          "title": "specifichide",
+          "anchor": "specifichide"
+        },
+        {
+          "level": 4,
+          "title": "strict1p",
+          "anchor": "strict1p"
+        },
+        {
+          "level": 4,
+          "title": "strict3p",
+          "anchor": "strict3p"
+        },
+        {
+          "level": 4,
+          "title": "to",
+          "anchor": "to"
+        },
+        {
+          "level": 4,
+          "title": "top",
+          "anchor": "top"
+        },
+        {
+          "level": 4,
+          "title": "xhr",
+          "anchor": "xhr"
+        },
+        {
+          "level": 2,
+          "title": "Modifier filters",
+          "anchor": "modifier-filters"
+        },
+        {
+          "level": 4,
+          "title": "csp",
+          "anchor": "csp"
+        },
+        {
+          "level": 4,
+          "title": "empty",
+          "anchor": "empty"
+        },
+        {
+          "level": 4,
+          "title": "mp4",
+          "anchor": "mp4"
+        },
+        {
+          "level": 4,
+          "title": "redirect",
+          "anchor": "redirect"
+        },
+        {
+          "level": 4,
+          "title": "redirect-rule",
+          "anchor": "redirect-rule"
+        },
+        {
+          "level": 4,
+          "title": "removeparam",
+          "anchor": "removeparam"
+        },
+        {
+          "level": 4,
+          "title": "replace",
+          "anchor": "replace"
+        },
+        {
+          "level": 4,
+          "title": "uritransform",
+          "anchor": "uritransform"
+        },
+        {
+          "level": 4,
+          "title": "urlskip",
+          "anchor": "urlskip"
+        },
+        {
+          "level": 2,
+          "title": "Static extended filtering",
+          "anchor": "static-extended-filtering"
+        },
+        {
+          "level": 4,
+          "title": "Entity",
+          "anchor": "entity"
+        },
+        {
+          "level": 4,
+          "title": "Hostname regex",
+          "anchor": "hostname-regex"
+        },
+        {
+          "level": 4,
+          "title": "Specific-generic",
+          "anchor": "specific-generic"
+        },
+        {
+          "level": 3,
+          "title": "Cosmetic filters",
+          "anchor": "cosmetic-filters"
+        },
+        {
+          "level": 4,
+          "title": "Procedural cosmetic filters",
+          "anchor": "procedural-cosmetic-filters"
+        },
+        {
+          "level": 3,
+          "title": "Action operators",
+          "anchor": "action-operators"
+        },
+        {
+          "level": 4,
+          "title": "subject:remove()",
+          "anchor": "subjectremove"
+        },
+        {
+          "level": 4,
+          "title": "subject:style(arg)",
+          "anchor": "subjectstylearg"
+        },
+        {
+          "level": 4,
+          "title": "subject:remove-attr(arg), subject:remove-class(arg)",
+          "anchor": "subjectremove-attrarg-subjectremove-classarg"
+        },
+        {
+          "level": 3,
+          "title": "HTML filters",
+          "anchor": "html-filters"
+        },
+        {
+          "level": 3,
+          "title": "Response header filtering",
+          "anchor": "response-header-filtering"
+        },
+        {
+          "level": 3,
+          "title": "Scriptlet injection",
+          "anchor": "scriptlet-injection"
+        }
+      ]
+    },
+    {
+      "id": "PCF",
+      "url": "https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters",
+      "revision": "uBlock.wiki@ddb461b39f3ee5eb31d6e502790fd9a5a35e9ee2",
+      "dialect": "ubo",
+      "licence": "No documentation licence granted; owner-approved short rule excerpts only.",
+      "pinnedRawUrl": "https://raw.githubusercontent.com/wiki/gorhill/uBlock/ddb461b39f3ee5eb31d6e502790fd9a5a35e9ee2/Procedural-cosmetic-filters.md",
+      "latestRawUrl": "https://raw.githubusercontent.com/wiki/gorhill/uBlock/master/Procedural-cosmetic-filters.md",
+      "normalizedTextSha256": "80569fc84c22974c167b8b3b002d7dd8571d7bf406e3961700e67e64a00bc2ac",
+      "headings": [
+        {
+          "level": 4,
+          "title": "Important:",
+          "anchor": "important"
+        },
+        {
+          "level": 2,
+          "title": "Cosmetic filter operators",
+          "anchor": "cosmetic-filter-operators"
+        },
+        {
+          "level": 3,
+          "title": "List of available operators",
+          "anchor": "list-of-available-operators"
+        },
+        {
+          "level": 3,
+          "title": "subject:has(arg)",
+          "anchor": "subjecthasarg"
+        },
+        {
+          "level": 3,
+          "title": "subject:has-text(needle)",
+          "anchor": "subjecthas-textneedle"
+        },
+        {
+          "level": 3,
+          "title": "subject:matches-attr(arg)",
+          "anchor": "subjectmatches-attrarg"
+        },
+        {
+          "level": 3,
+          "title": "subject:matches-css(arg)",
+          "anchor": "subjectmatches-cssarg"
+        },
+        {
+          "level": 3,
+          "title": "subject:matches-css-before(arg)",
+          "anchor": "subjectmatches-css-beforearg"
+        },
+        {
+          "level": 3,
+          "title": "subject:matches-css-after(arg)",
+          "anchor": "subjectmatches-css-afterarg"
+        },
+        {
+          "level": 3,
+          "title": "subject:matches-media(arg)",
+          "anchor": "subjectmatches-mediaarg"
+        },
+        {
+          "level": 3,
+          "title": "subject:matches-path(arg)",
+          "anchor": "subjectmatches-patharg"
+        },
+        {
+          "level": 3,
+          "title": "subject:matches-prop(arg)",
+          "anchor": "subjectmatches-proparg"
+        },
+        {
+          "level": 3,
+          "title": "subject:min-text-length(n)",
+          "anchor": "subjectmin-text-lengthn"
+        },
+        {
+          "level": 3,
+          "title": "subject:not(arg)",
+          "anchor": "subjectnotarg"
+        },
+        {
+          "level": 3,
+          "title": "subject:others()",
+          "anchor": "subjectothers"
+        },
+        {
+          "level": 3,
+          "title": "subject:upward(arg)",
+          "anchor": "subjectupwardarg"
+        },
+        {
+          "level": 3,
+          "title": "subject:watch-attr(arg)",
+          "anchor": "subjectwatch-attrarg"
+        },
+        {
+          "level": 3,
+          "title": "subject:xpath(arg)",
+          "anchor": "subjectxpatharg"
+        }
+      ]
+    },
+    {
+      "id": "RES",
+      "url": "https://github.com/gorhill/uBlock/wiki/Resources-Library",
+      "revision": "uBlock.wiki@ddb461b39f3ee5eb31d6e502790fd9a5a35e9ee2",
+      "dialect": "ubo",
+      "licence": "No documentation licence granted; owner-approved short rule excerpts only.",
+      "pinnedRawUrl": "https://raw.githubusercontent.com/wiki/gorhill/uBlock/ddb461b39f3ee5eb31d6e502790fd9a5a35e9ee2/Resources-Library.md",
+      "latestRawUrl": "https://raw.githubusercontent.com/wiki/gorhill/uBlock/master/Resources-Library.md",
+      "normalizedTextSha256": "e589a70a57283ffd4bebe42b5b48dbf0fcd2a964929046b0ecb224a93305950d",
+      "headings": [
+        {
+          "level": 2,
+          "title": "Available general purpose scriptlets",
+          "anchor": "available-general-purpose-scriptlets"
+        },
+        {
+          "level": 2,
+          "title": "Available defuser scriptlets",
+          "anchor": "available-defuser-scriptlets"
+        },
+        {
+          "level": 2,
+          "title": "Available empty redirect resources",
+          "anchor": "available-empty-redirect-resources"
+        },
+        {
+          "level": 2,
+          "title": "Available URL-specific sanitized redirect resources (surrogates)",
+          "anchor": "available-url-specific-sanitized-redirect-resources-surrogates"
+        },
+        {
+          "level": 2,
+          "title": "General purpose scriptlets",
+          "anchor": "general-purpose-scriptlets"
+        },
+        {
+          "level": 3,
+          "title": "abort-current-script.js [↪](https://github.com/gorhill/uBlock/blob/784ebb09050cb6617bd857f7c6a4311ac9649ce9/assets/resources/scriptlets.js#L35)",
+          "anchor": "abort-current-scriptjs-"
+        },
+        {
+          "level": 3,
+          "title": "acs.js /",
+          "anchor": "acsjs-"
+        },
+        {
+          "level": 3,
+          "title": "abort-current-inline-script.js /",
+          "anchor": "abort-current-inline-scriptjs-"
+        },
+        {
+          "level": 3,
+          "title": "acis.js",
+          "anchor": "acisjs"
+        },
+        {
+          "level": 3,
+          "title": "abort-on-property-read.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/assets/resources/scriptlets.js#L96)",
+          "anchor": "abort-on-property-readjs-"
+        },
+        {
+          "level": 3,
+          "title": "aopr.js",
+          "anchor": "aoprjs"
+        },
+        {
+          "level": 3,
+          "title": "abort-on-property-write.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/assets/resources/scriptlets.js#L150)",
+          "anchor": "abort-on-property-writejs-"
+        },
+        {
+          "level": 3,
+          "title": "aopw.js",
+          "anchor": "aopwjs"
+        },
+        {
+          "level": 3,
+          "title": "abort-on-stack-trace.js [↪](https://github.com/gorhill/uBlock/blob/793e2c78963ba86c8d36b950807ce952f7199c1f/assets/resources/scriptlets.js#L194)",
+          "anchor": "abort-on-stack-tracejs-"
+        },
+        {
+          "level": 3,
+          "title": "aost.js",
+          "anchor": "aostjs"
+        },
+        {
+          "level": 3,
+          "title": "addEventListener-defuser.js [↪](https://github.com/gorhill/uBlock/blob/07d3c96261656e44f674550fbde50da8f6a15acc/assets/resources/scriptlets.js#L308)",
+          "anchor": "addeventlistener-defuserjs-"
+        },
+        {
+          "level": 3,
+          "title": "aeld.js /",
+          "anchor": "aeldjs-"
+        },
+        {
+          "level": 3,
+          "title": "prevent-addEventListener.js",
+          "anchor": "prevent-addeventlistenerjs"
+        },
+        {
+          "level": 3,
+          "title": "~aell.js~ /",
+          "anchor": "aelljs-"
+        },
+        {
+          "level": 3,
+          "title": "~addEventListener-logger.js~ [↪](https://github.com/gorhill/uBlock/blob/07d3c96261656e44f674550fbde50da8f6a15acc/assets/resources/scriptlets.js#L352)",
+          "anchor": "addeventlistener-loggerjs-"
+        },
+        {
+          "level": 3,
+          "title": "remove-cookie.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/assets/resources/scriptlets.js#L942)",
+          "anchor": "remove-cookiejs-"
+        },
+        {
+          "level": 3,
+          "title": "cookie-remover.js",
+          "anchor": "cookie-removerjs"
+        },
+        {
+          "level": 3,
+          "title": "~csp.js~ [↪](https://github.com/uBlockOrigin/uAssets/blob/2c68a4f5456e4677cec76f2784d2c1d7abc36efb/filters/resources.txt#L1849)",
+          "anchor": "cspjs-"
+        },
+        {
+          "level": 3,
+          "title": "call-nothrow.js [↪](https://github.com/gorhill/uBlock/blob/e93117cbb607472a830e1c0653dfbddde4c965fc/assets/resources/scriptlets.js#L1984)",
+          "anchor": "call-nothrowjs-"
+        },
+        {
+          "level": 3,
+          "title": "disable-newtab-links.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/assets/resources/scriptlets.js#L869)",
+          "anchor": "disable-newtab-linksjs-"
+        },
+        {
+          "level": 3,
+          "title": "evaldata-prune.js [↪](https://github.com/gorhill/uBlock/blob/f3b720d532c7a42a6ad5167e3b6f860004b4c2b6/assets/resources/scriptlets.js#L1039)",
+          "anchor": "evaldata-prunejs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-prune-inbound-object.js [↪](https://github.com/gorhill/uBlock/blob/66e3a1ad47162a89709e99072e5eaecdd83cb633/assets/resources/scriptlets.js#L4633)",
+          "anchor": "trusted-prune-inbound-objectjs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-prune-outbound-object.js [↪](https://github.com/gorhill/uBlock/blob/66e3a1ad47162a89709e99072e5eaecdd83cb633/assets/resources/scriptlets.js#L4713)",
+          "anchor": "trusted-prune-outbound-objectjs-"
+        },
+        {
+          "level": 3,
+          "title": "json-prune.js [↪](https://github.com/gorhill/uBlock/blob/d338e4c4b6caf339873a60c9d48fde58e9a495ce/assets/resources/scriptlets.js#L365)",
+          "anchor": "json-prunejs-"
+        },
+        {
+          "level": 3,
+          "title": "json-prune-fetch-response.js [↪](https://github.com/gorhill/uBlock/blob/66e3a1ad47162a89709e99072e5eaecdd83cb633/assets/resources/scriptlets.js#L1229)",
+          "anchor": "json-prune-fetch-responsejs-"
+        },
+        {
+          "level": 3,
+          "title": "json-prune-xhr-response.js [↪](https://github.com/gorhill/uBlock/blob/66e3a1ad47162a89709e99072e5eaecdd83cb633/assets/resources/scriptlets.js#L1795)",
+          "anchor": "json-prune-xhr-responsejs-"
+        },
+        {
+          "level": 3,
+          "title": "xml-prune.js [↪](https://github.com/gorhill/uBlock/blob/bf690145c493acd86e578d7a860da238f0af72d4/assets/resources/scriptlets.js#L1672)",
+          "anchor": "xml-prunejs-"
+        },
+        {
+          "level": 3,
+          "title": "m3u-prune.js [↪](https://github.com/gorhill/uBlock/blob/115f7bb68704c4fede763cbc2d07f1caf041274f/assets/resources/scriptlets.js#L1743)",
+          "anchor": "m3u-prunejs-"
+        },
+        {
+          "level": 3,
+          "title": "noeval.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/noeval.js)",
+          "anchor": "noevaljs-"
+        },
+        {
+          "level": 3,
+          "title": "noeval-silent.js /",
+          "anchor": "noeval-silentjs-"
+        },
+        {
+          "level": 3,
+          "title": "~silent-noeval.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/noeval-silent.js)",
+          "anchor": "silent-noevaljs-"
+        },
+        {
+          "level": 3,
+          "title": "noeval-if.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/assets/resources/scriptlets.js#L340)",
+          "anchor": "noeval-ifjs-"
+        },
+        {
+          "level": 3,
+          "title": "prevent-eval-if.js",
+          "anchor": "prevent-eval-ifjs"
+        },
+        {
+          "level": 3,
+          "title": "~no-floc.js~ [↪](https://github.com/gorhill/uBlock/blob/bfdc81e9e400f7b78b2abc97576c3d7bf3a11a0b/assets/resources/scriptlets.js#L668)",
+          "anchor": "no-flocjs-"
+        },
+        {
+          "level": 3,
+          "title": "prevent-fetch.js [↪](https://github.com/gorhill/uBlock/blob/b6ed83bc5c840431ed03cddaed1daeb395db3b0e/assets/resources/scriptlets.js#L586)",
+          "anchor": "prevent-fetchjs-"
+        },
+        {
+          "level": 3,
+          "title": "no-fetch-if.js",
+          "anchor": "no-fetch-ifjs"
+        },
+        {
+          "level": 3,
+          "title": "trusted-prevent-fetch.js [↪](https://github.com/gorhill/uBlock/blob/f106a810528825ae3e3683bf7aab2f247d91d311/src/js/resources/prevent-fetch.js#L197)",
+          "anchor": "trusted-prevent-fetchjs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-replace-xhr-response.js [↪](https://github.com/gorhill/uBlock/blob/66e3a1ad47162a89709e99072e5eaecdd83cb633/assets/resources/scriptlets.js#L4362)",
+          "anchor": "trusted-replace-xhr-responsejs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-replace-fetch-response.js [↪](https://github.com/gorhill/uBlock/blob/2282215e1cb0f9fb0974fba5d16ca5fb9c5bcc57/assets/resources/scriptlets.js#L3527)",
+          "anchor": "trusted-replace-fetch-responsejs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-rpfr.js",
+          "anchor": "trusted-rpfrjs"
+        },
+        {
+          "level": 3,
+          "title": "trusted-replace-argument.js [↪](https://github.com/gorhill/uBlock/blob/66e3a1ad47162a89709e99072e5eaecdd83cb633/assets/resources/scriptlets.js#L4747)",
+          "anchor": "trusted-replace-argumentjs-"
+        },
+        {
+          "level": 3,
+          "title": "prevent-requestAnimationFrame.js [↪](https://github.com/gorhill/uBlock/blob/1de0e820b87fdd3717b9f2653baaa7a934075055/assets/resources/scriptlets.js#L522)",
+          "anchor": "prevent-requestanimationframejs-"
+        },
+        {
+          "level": 3,
+          "title": "no-requestAnimationFrame-if.js /",
+          "anchor": "no-requestanimationframe-ifjs-"
+        },
+        {
+          "level": 3,
+          "title": "norafif.js",
+          "anchor": "norafifjs"
+        },
+        {
+          "level": 3,
+          "title": "prevent-setInterval.js [↪](https://github.com/gorhill/uBlock/blob/8f3d8cde7a9de45695d2706087701df59553c01b/assets/resources/scriptlets.js#L701)",
+          "anchor": "prevent-setintervaljs-"
+        },
+        {
+          "level": 3,
+          "title": "no-setInterval-if.js /",
+          "anchor": "no-setinterval-ifjs-"
+        },
+        {
+          "level": 3,
+          "title": "nosiif.js /",
+          "anchor": "nosiifjs-"
+        },
+        {
+          "level": 3,
+          "title": "setInterval-defuser.js",
+          "anchor": "setinterval-defuserjs"
+        },
+        {
+          "level": 3,
+          "title": "prevent-setTimeout.js [↪](https://github.com/gorhill/uBlock/blob/8f3d8cde7a9de45695d2706087701df59553c01b/assets/resources/scriptlets.js#L776)",
+          "anchor": "prevent-settimeoutjs-"
+        },
+        {
+          "level": 3,
+          "title": "no-setTimeout-if.js /",
+          "anchor": "no-settimeout-ifjs-"
+        },
+        {
+          "level": 3,
+          "title": "nostif.js /",
+          "anchor": "nostifjs-"
+        },
+        {
+          "level": 3,
+          "title": "setTimeout-defuser.js",
+          "anchor": "settimeout-defuserjs"
+        },
+        {
+          "level": 3,
+          "title": "nowebrtc.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/assets/resources/scriptlets.js#L721)",
+          "anchor": "nowebrtcjs-"
+        },
+        {
+          "level": 3,
+          "title": "prevent-innerHTML.js [↪](https://github.com/gorhill/uBlock/blob/935ce74d3a7b300be12a952f2e7dfa9f0f595db9/src/js/resources/prevent-innerHTML.js#L42)",
+          "anchor": "prevent-innerhtmljs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-create-HTML.js [↪](https://github.com/gorhill/uBlock/blob/f106a810528825ae3e3683bf7aab2f247d91d311/src/js/resources/create-html.js#L49)",
+          "anchor": "trusted-create-htmljs-"
+        },
+        {
+          "level": 3,
+          "title": "prevent-xhr.js [↪](https://github.com/gorhill/uBlock/blob/745fbd1c02b7179052ba97f51c54f7cb000636f0/assets/resources/scriptlets.js#L1171)",
+          "anchor": "prevent-xhrjs-"
+        },
+        {
+          "level": 3,
+          "title": "no-xhr-if.js",
+          "anchor": "no-xhr-ifjs"
+        },
+        {
+          "level": 3,
+          "title": "trusted-prevent-xhr.js [↪](https://github.com/gorhill/uBlock/blob/947602d4fe46ec832d3f95ee3a65633fc4113f44/assets/resources/scriptlets.js#L4173)",
+          "anchor": "trusted-prevent-xhrjs-"
+        },
+        {
+          "level": 3,
+          "title": "set-attr.js [↪](https://github.com/gorhill/uBlock/blob/786d9b2212e9a2105f516a2ffe5d031da2bdd4b5/assets/resources/scriptlets.js#L2957)",
+          "anchor": "set-attrjs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-set-attr.js [↪](https://github.com/gorhill/uBlock/blob/947602d4fe46ec832d3f95ee3a65633fc4113f44/assets/resources/attribute.js#L183)",
+          "anchor": "trusted-set-attrjs-"
+        },
+        {
+          "level": 3,
+          "title": "~remove-attr.js [↪](https://github.com/gorhill/uBlock/blob/0f330c7359567587df6c35e9108b75c339533a56/assets/resources/scriptlets.js#L658)~",
+          "anchor": "remove-attrjs-"
+        },
+        {
+          "level": 3,
+          "title": "~ra.js~",
+          "anchor": "rajs"
+        },
+        {
+          "level": 3,
+          "title": "~remove-class.js~ [↪](https://github.com/gorhill/uBlock/blob/3160bc8ccdab2b7dbc906ea213b29a4c04120be1/assets/resources/scriptlets.js#L757)",
+          "anchor": "remove-classjs-"
+        },
+        {
+          "level": 3,
+          "title": "~rc.js~",
+          "anchor": "rcjs"
+        },
+        {
+          "level": 3,
+          "title": "trusted-replace-node-text.js [↪](https://github.com/gorhill/uBlock/blob/f3b720d532c7a42a6ad5167e3b6f860004b4c2b6/assets/resources/scriptlets.js#L2570)",
+          "anchor": "trusted-replace-node-textjs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-rpnt.js /",
+          "anchor": "trusted-rpntjs-"
+        },
+        {
+          "level": 3,
+          "title": "replace-node-text.js /",
+          "anchor": "replace-node-textjs-"
+        },
+        {
+          "level": 3,
+          "title": "rpnt.js",
+          "anchor": "rpntjs"
+        },
+        {
+          "level": 3,
+          "title": "remove-node-text.js [↪](https://github.com/gorhill/uBlock/blob/f3b720d532c7a42a6ad5167e3b6f860004b4c2b6/assets/resources/scriptlets.js#L2531)",
+          "anchor": "remove-node-textjs-"
+        },
+        {
+          "level": 3,
+          "title": "rmnt.js",
+          "anchor": "rmntjs"
+        },
+        {
+          "level": 3,
+          "title": "trusted-replace-outbound-text.js [↪](https://github.com/gorhill/uBlock/blob/21e1ee30ee36c1b9a7a3c9f43ac97e52d8e79661/assets/resources/scriptlets.js#L4708)",
+          "anchor": "trusted-replace-outbound-textjs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-rpot.js",
+          "anchor": "trusted-rpotjs"
+        },
+        {
+          "level": 3,
+          "title": "href-sanitizer.js [↪](https://github.com/gorhill/uBlock/blob/d7b7dea7faaf17486d5c54454852c4a117f50fd1/assets/resources/scriptlets.js#L1845)",
+          "anchor": "href-sanitizerjs-"
+        },
+        {
+          "level": 3,
+          "title": "prevent-refresh.js [↪](https://github.com/gorhill/uBlock/blob/c0a43b0d32e38aa3858644db20fc69a7b0c85e82/assets/resources/scriptlets.js#L726)",
+          "anchor": "prevent-refreshjs-"
+        },
+        {
+          "level": 3,
+          "title": "refresh-defuser.js",
+          "anchor": "refresh-defuserjs"
+        },
+        {
+          "level": 3,
+          "title": "trusted-click-element.js [↪](https://github.com/gorhill/uBlock/blob/9123563895f0499849b4d85c4f95e1ed6ace2231/assets/resources/scriptlets.js#L4009)",
+          "anchor": "trusted-click-elementjs-"
+        },
+        {
+          "level": 3,
+          "title": "set-constant.js [↪](https://github.com/gorhill/uBlock/blob/a9e6f9c72c920d68a6e5b01b844ad39e6f2e02b0/assets/resources/scriptlets.js#L878)",
+          "anchor": "set-constantjs-"
+        },
+        {
+          "level": 3,
+          "title": "set.js",
+          "anchor": "setjs"
+        },
+        {
+          "level": 3,
+          "title": "trusted-set-constant.js [↪](https://github.com/gorhill/uBlock/blob/f3b720d532c7a42a6ad5167e3b6f860004b4c2b6/assets/resources/scriptlets.js#L2605)",
+          "anchor": "trusted-set-constantjs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-set.js",
+          "anchor": "trusted-setjs"
+        },
+        {
+          "level": 3,
+          "title": "trusted-suppress-native-method.js [↪](https://github.com/gorhill/uBlock/blob/97d11c03c20bdc15877c342c404f179ca5c63ff6/assets/resources/scriptlets.js#L4838)",
+          "anchor": "trusted-suppress-native-methodjs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-override-element-method.js [↪](https://github.com/gorhill/uBlock/blob/947602d4fe46ec832d3f95ee3a65633fc4113f44/assets/resources/scriptlets.js#L4267)",
+          "anchor": "trusted-override-element-methodjs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-prevent-dom-bypass.js [↪](https://github.com/gorhill/uBlock/blob/36db7f83274ae219d68e24d4aa477c007050e951/src/js/resources/scriptlets.js#L3568)",
+          "anchor": "trusted-prevent-dom-bypassjs-"
+        },
+        {
+          "level": 3,
+          "title": "set-cookie.js [↪](https://github.com/gorhill/uBlock/blob/4bf3faa12d893eeab5aae13b2b4e1f32af49a7ff/src/js/resources/cookie.js#L242)",
+          "anchor": "set-cookiejs-"
+        },
+        {
+          "level": 3,
+          "title": "set-cookie-reload.js [↪](https://github.com/gorhill/uBlock/blob/4bf3faa12d893eeab5aae13b2b4e1f32af49a7ff/src/js/resources/cookie.js#L176)",
+          "anchor": "set-cookie-reloadjs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-set-cookie.js [↪](https://github.com/gorhill/uBlock/blob/4649ae4d78fa7d46e80d71d39d377d1b65309020/assets/resources/scriptlets.js#L3191)",
+          "anchor": "trusted-set-cookiejs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-set-cookie-reload.js [↪](https://github.com/gorhill/uBlock/blob/4bf3faa12d893eeab5aae13b2b4e1f32af49a7ff/src/js/resources/cookie.js#L337)",
+          "anchor": "trusted-set-cookie-reloadjs-"
+        },
+        {
+          "level": 3,
+          "title": "set-local-storage-item.js [↪](https://github.com/gorhill/uBlock/blob/4649ae4d78fa7d46e80d71d39d377d1b65309020/assets/resources/scriptlets.js#L2959)",
+          "anchor": "set-local-storage-itemjs-"
+        },
+        {
+          "level": 3,
+          "title": "set-session-storage-item.js [↪](https://github.com/gorhill/uBlock/blob/4649ae4d78fa7d46e80d71d39d377d1b65309020/assets/resources/scriptlets.js#L2959)",
+          "anchor": "set-session-storage-itemjs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-set-local-storage-item.js [↪](https://github.com/gorhill/uBlock/blob/c7490e8493d449f1f4ddb6f415a4d7506f0a1802/assets/resources/scriptlets.js#L3853)",
+          "anchor": "trusted-set-local-storage-itemjs-"
+        },
+        {
+          "level": 3,
+          "title": "trusted-set-session-storage-item.js [↪](https://github.com/gorhill/uBlock/blob/c7490e8493d449f1f4ddb6f415a4d7506f0a1802/assets/resources/scriptlets.js#L3853)",
+          "anchor": "trusted-set-session-storage-itemjs-"
+        },
+        {
+          "level": 3,
+          "title": "adjust-setInterval.js [↪](https://github.com/gorhill/uBlock/blob/001f5a650084ffa4842f9361bc975ca724bd69ba/assets/resources/scriptlets.js#L463)",
+          "anchor": "adjust-setintervaljs-"
+        },
+        {
+          "level": 3,
+          "title": "nano-setInterval-booster.js /",
+          "anchor": "nano-setinterval-boosterjs-"
+        },
+        {
+          "level": 3,
+          "title": "nano-sib.js",
+          "anchor": "nano-sibjs"
+        },
+        {
+          "level": 3,
+          "title": "spoof-css.js [↪](https://github.com/gorhill/uBlock/blob/f3b720d532c7a42a6ad5167e3b6f860004b4c2b6/assets/resources/scriptlets.js#L2443)",
+          "anchor": "spoof-cssjs-"
+        },
+        {
+          "level": 3,
+          "title": "prevent-canvas.js [↪](https://github.com/gorhill/uBlock/blob/66e3a1ad47162a89709e99072e5eaecdd83cb633/assets/resources/scriptlets.js#L4030)",
+          "anchor": "prevent-canvasjs-"
+        },
+        {
+          "level": 3,
+          "title": "prevent-dialog.js [↪](https://github.com/gorhill/uBlock/blob/fd12d01928da622c87e2d046e2c8dfdf8efe4eea/src/js/resources/prevent-dialog.js)",
+          "anchor": "prevent-dialogjs-"
+        },
+        {
+          "level": 3,
+          "title": "adjust-setTimeout.js [↪](https://github.com/gorhill/uBlock/blob/001f5a650084ffa4842f9361bc975ca724bd69ba/assets/resources/scriptlets.js#L513)",
+          "anchor": "adjust-settimeoutjs-"
+        },
+        {
+          "level": 3,
+          "title": "nano-setTimeout-booster.js /",
+          "anchor": "nano-settimeout-boosterjs-"
+        },
+        {
+          "level": 3,
+          "title": "nano-stb.js",
+          "anchor": "nano-stbjs"
+        },
+        {
+          "level": 3,
+          "title": "~sharedWorker-defuser.js~ [↪](https://github.com/uBlockOrigin/uAssets/blob/2c68a4f5456e4677cec76f2784d2c1d7abc36efb/filters/resources.txt#L1822)",
+          "anchor": "sharedworker-defuserjs-"
+        },
+        {
+          "level": 3,
+          "title": "webrtc-if.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/assets/resources/scriptlets.js#L556)",
+          "anchor": "webrtc-ifjs-"
+        },
+        {
+          "level": 3,
+          "title": "close-window.js [↪](https://github.com/gorhill/uBlock/blob/8d7469afcfae7dabefe819eb513a0ba026ed9dd7/assets/resources/scriptlets.js#L1273)",
+          "anchor": "close-windowjs-"
+        },
+        {
+          "level": 3,
+          "title": "window-close-if.js",
+          "anchor": "window-close-ifjs"
+        },
+        {
+          "level": 3,
+          "title": "prevent-window-open.js [↪](https://github.com/gorhill/uBlock/blob/4649ae4d78fa7d46e80d71d39d377d1b65309020/assets/resources/scriptlets.js#L1879)",
+          "anchor": "prevent-window-openjs-"
+        },
+        {
+          "level": 3,
+          "title": "nowoif.js /",
+          "anchor": "nowoifjs-"
+        },
+        {
+          "level": 3,
+          "title": "no-window-open-if.js /",
+          "anchor": "no-window-open-ifjs-"
+        },
+        {
+          "level": 3,
+          "title": "window.open-defuser.js",
+          "anchor": "windowopen-defuserjs"
+        },
+        {
+          "level": 3,
+          "title": "window.name-defuser [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/assets/resources/scriptlets.js#L624)",
+          "anchor": "windowname-defuser-"
+        },
+        {
+          "level": 3,
+          "title": "overlay-buster.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/assets/resources/scriptlets.js#L633)",
+          "anchor": "overlay-busterjs-"
+        },
+        {
+          "level": 3,
+          "title": "alert-buster.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/assets/resources/scriptlets.js#L691)",
+          "anchor": "alert-busterjs-"
+        },
+        {
+          "level": 3,
+          "title": "edit-suite of scriptlets",
+          "anchor": "edit-suite-of-scriptlets"
+        },
+        {
+          "level": 4,
+          "title": "edit-outbound-object",
+          "anchor": "edit-outbound-object"
+        },
+        {
+          "level": 4,
+          "title": "edit-inbound-object",
+          "anchor": "edit-inbound-object"
+        },
+        {
+          "level": 4,
+          "title": "edit-this-object",
+          "anchor": "edit-this-object"
+        },
+        {
+          "level": 4,
+          "title": "edit-element-object",
+          "anchor": "edit-element-object"
+        },
+        {
+          "level": 4,
+          "title": "json-edit",
+          "anchor": "json-edit"
+        },
+        {
+          "level": 4,
+          "title": "json-edit-xhr-response",
+          "anchor": "json-edit-xhr-response"
+        },
+        {
+          "level": 4,
+          "title": "json-edit-xhr-request",
+          "anchor": "json-edit-xhr-request"
+        },
+        {
+          "level": 4,
+          "title": "json-edit-fetch-response",
+          "anchor": "json-edit-fetch-response"
+        },
+        {
+          "level": 4,
+          "title": "json-edit-fetch-request",
+          "anchor": "json-edit-fetch-request"
+        },
+        {
+          "level": 4,
+          "title": "jsonl-edit-xhr-response",
+          "anchor": "jsonl-edit-xhr-response"
+        },
+        {
+          "level": 4,
+          "title": "jsonl-edit-fetch-response",
+          "anchor": "jsonl-edit-fetch-response"
+        },
+        {
+          "level": 2,
+          "title": "Defuser scriptlets",
+          "anchor": "defuser-scriptlets"
+        },
+        {
+          "level": 3,
+          "title": "ampproject_v0.js /",
+          "anchor": "ampproject_v0js-"
+        },
+        {
+          "level": 3,
+          "title": "~ampproject.org/v0.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/ampproject_v0.js)",
+          "anchor": "ampprojectorgv0js-"
+        },
+        {
+          "level": 3,
+          "title": "fingerprint2.js [↪](https://github.com/gorhill/uBlock/blob/master/src/web_accessible_resources/fingerprint2.js)",
+          "anchor": "fingerprint2js-"
+        },
+        {
+          "level": 3,
+          "title": "fingerprint3.js [↪](https://github.com/gorhill/uBlock/blob/master/src/web_accessible_resources/fingerprint3.js)",
+          "anchor": "fingerprint3js-"
+        },
+        {
+          "level": 3,
+          "title": "nobab.js /",
+          "anchor": "nobabjs-"
+        },
+        {
+          "level": 3,
+          "title": "~bab-defuser.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/nobab.js)",
+          "anchor": "bab-defuserjs-"
+        },
+        {
+          "level": 3,
+          "title": "nobab2.js [↪](https://github.com/gorhill/uBlock/blob/d17d634b7c95261c376b42c0fb0a65fc9eff32ae/src/web_accessible_resources/nobab2.js)",
+          "anchor": "nobab2js-"
+        },
+        {
+          "level": 3,
+          "title": "nofab.js /",
+          "anchor": "nofabjs-"
+        },
+        {
+          "level": 3,
+          "title": "~fuckadblock.js-3.2.0~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/nofab.js)",
+          "anchor": "fuckadblockjs-320-"
+        },
+        {
+          "level": 3,
+          "title": "popads-dummy.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/popads-dummy.js)",
+          "anchor": "popads-dummyjs-"
+        },
+        {
+          "level": 3,
+          "title": "popads.js /",
+          "anchor": "popadsjs-"
+        },
+        {
+          "level": 3,
+          "title": "~popads.net.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/popads.js)",
+          "anchor": "popadsnetjs-"
+        },
+        {
+          "level": 3,
+          "title": "prebid-ads.js [↪](https://github.com/gorhill/uBlock/blob/master/src/web_accessible_resources/prebid-ads.js)",
+          "anchor": "prebid-adsjs-"
+        },
+        {
+          "level": 2,
+          "title": "Empty redirect resources",
+          "anchor": "empty-redirect-resources"
+        },
+        {
+          "level": 3,
+          "title": "Available resources",
+          "anchor": "available-resources"
+        },
+        {
+          "level": 2,
+          "title": "URL-specific sanitized redirect resources (surrogates)",
+          "anchor": "url-specific-sanitized-redirect-resources-surrogates"
+        },
+        {
+          "level": 3,
+          "title": "amazon_ads.js /",
+          "anchor": "amazon_adsjs-"
+        },
+        {
+          "level": 3,
+          "title": "~amazon-adsystem.com/aax2/amzn_ads.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/amazon_ads.js)",
+          "anchor": "amazon-adsystemcomaax2amzn_adsjs-"
+        },
+        {
+          "level": 3,
+          "title": "amazon_apstag.js [↪](https://github.com/gorhill/uBlock/blob/f842ab6d3c1cf0394f95d27092bf59627262da40/src/web_accessible_resources/amazon_apstag.js)",
+          "anchor": "amazon_apstagjs-"
+        },
+        {
+          "level": 3,
+          "title": "doubleclick_instream_ad_status.js /",
+          "anchor": "doubleclick_instream_ad_statusjs-"
+        },
+        {
+          "level": 3,
+          "title": "~doubleclick.net/instream/ad_status.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/doubleclick_instream_ad_status.js)",
+          "anchor": "doubleclicknetinstreamad_statusjs-"
+        },
+        {
+          "level": 3,
+          "title": "google-analytics_ga.js /",
+          "anchor": "google-analytics_gajs-"
+        },
+        {
+          "level": 3,
+          "title": "~google-analytics.com/ga.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/google-analytics_ga.js)",
+          "anchor": "google-analyticscomgajs-"
+        },
+        {
+          "level": 3,
+          "title": "google-analytics_analytics.js /",
+          "anchor": "google-analytics_analyticsjs-"
+        },
+        {
+          "level": 3,
+          "title": "~google-analytics.com/analytics.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/google-analytics_analytics.js)",
+          "anchor": "google-analyticscomanalyticsjs-"
+        },
+        {
+          "level": 3,
+          "title": "google-analytics_inpage_linkid.js /",
+          "anchor": "google-analytics_inpage_linkidjs-"
+        },
+        {
+          "level": 3,
+          "title": "~google-analytics.com/inpage_linkid.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/google-analytics_inpage_linkid.js)",
+          "anchor": "google-analyticscominpage_linkidjs-"
+        },
+        {
+          "level": 3,
+          "title": "google-analytics_cx_api.js /",
+          "anchor": "google-analytics_cx_apijs-"
+        },
+        {
+          "level": 3,
+          "title": "~google-analytics.com/cx/api.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/google-analytics_cx_api.js)",
+          "anchor": "google-analyticscomcxapijs-"
+        },
+        {
+          "level": 3,
+          "title": "google-ima.js [↪](https://github.com/gorhill/uBlock/blob/93e5133783301c0329b3ce8f9e6079badd06d62d/src/web_accessible_resources/google-ima.js)",
+          "anchor": "google-imajs-"
+        },
+        {
+          "level": 3,
+          "title": "googletagservices_gpt.js /",
+          "anchor": "googletagservices_gptjs-"
+        },
+        {
+          "level": 3,
+          "title": "~googletagservices.com/gpt.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/googletagservices_gpt.js)",
+          "anchor": "googletagservicescomgptjs-"
+        },
+        {
+          "level": 3,
+          "title": "googletagmanager_gtm.js /",
+          "anchor": "googletagmanager_gtmjs-"
+        },
+        {
+          "level": 3,
+          "title": "~googletagmanager.com/gtm.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/googletagmanager_gtm.js)",
+          "anchor": "googletagmanagercomgtmjs-"
+        },
+        {
+          "level": 3,
+          "title": "googlesyndication_adsbygoogle.js /",
+          "anchor": "googlesyndication_adsbygooglejs-"
+        },
+        {
+          "level": 3,
+          "title": "~googlesyndication.com/adsbygoogle.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/googlesyndication_adsbygoogle.js)",
+          "anchor": "googlesyndicationcomadsbygooglejs-"
+        },
+        {
+          "level": 3,
+          "title": "scorecardresearch_beacon.js /",
+          "anchor": "scorecardresearch_beaconjs-"
+        },
+        {
+          "level": 3,
+          "title": "~scorecardresearch.com/beacon.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/scorecardresearch_beacon.js)",
+          "anchor": "scorecardresearchcombeaconjs-"
+        },
+        {
+          "level": 3,
+          "title": "outbrain-widget.js /",
+          "anchor": "outbrain-widgetjs-"
+        },
+        {
+          "level": 3,
+          "title": "~widgets.outbrain.com/outbrain.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/outbrain-widget.js)",
+          "anchor": "widgetsoutbraincomoutbrainjs-"
+        },
+        {
+          "level": 3,
+          "title": "hd-main.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/hd-main.js)",
+          "anchor": "hd-mainjs-"
+        },
+        {
+          "level": 3,
+          "title": "~disqus_forums_embed.js AND disqus_embed.js~ /",
+          "anchor": "disqus_forums_embedjs-and-disqus_embedjs-"
+        },
+        {
+          "level": 3,
+          "title": "~disqus.com/forums//embed.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/disqus_forums_embed.js) AND ~disqus.com/embed.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/disqus_embed.js)",
+          "anchor": "disquscomforumsembedjs--and-disquscomembedjs-"
+        },
+        {
+          "level": 2,
+          "title": "Other",
+          "anchor": "other"
+        },
+        {
+          "level": 3,
+          "title": "golem.de.js [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/assets/resources/scriptlets.js#L756)",
+          "anchor": "golemdejs-"
+        },
+        {
+          "level": 3,
+          "title": "chartbeat.js /",
+          "anchor": "chartbeatjs-"
+        },
+        {
+          "level": 3,
+          "title": "~static.chartbeat.com/chartbeat.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/chartbeat.js)",
+          "anchor": "staticchartbeatcomchartbeatjs-"
+        },
+        {
+          "level": 3,
+          "title": "ligatus_angular-tag.js /",
+          "anchor": "ligatus_angular-tagjs-"
+        },
+        {
+          "level": 3,
+          "title": "~ligatus.com//angular-tag.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/ligatus_angular-tag.js)",
+          "anchor": "ligatuscomangular-tagjs-"
+        },
+        {
+          "level": 3,
+          "title": "addthis_widget.js /",
+          "anchor": "addthis_widgetjs-"
+        },
+        {
+          "level": 3,
+          "title": "~addthis.com/addthis_widget.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/addthis_widget.js)",
+          "anchor": "addthiscomaddthis_widgetjs-"
+        },
+        {
+          "level": 3,
+          "title": "monkeybroker.js /",
+          "anchor": "monkeybrokerjs-"
+        },
+        {
+          "level": 3,
+          "title": "~d3pkae9owd2lcf.cloudfront.net/mb105.js~ [↪](https://github.com/gorhill/uBlock/blob/a94df7f3b27080ae2dcb3b914ace39c0c294d2f6/src/web_accessible_resources/monkeybroker.js)",
+          "anchor": "d3pkae9owd2lcfcloudfrontnetmb105js-"
+        },
+        {
+          "level": 2,
+          "title": "Glossary",
+          "anchor": "glossary"
+        }
+      ]
+    },
+    {
+      "id": "SCR",
+      "url": "https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-scriptlets.md",
+      "revision": "Scriptlets@c2a53d45332b2cd470e14ff97a28a41a4a3d5230",
+      "dialect": "adg",
+      "licence": "AdGuard-owned documentation; internal excerpt approval.",
+      "pinnedRawUrl": "https://raw.githubusercontent.com/AdguardTeam/Scriptlets/c2a53d45332b2cd470e14ff97a28a41a4a3d5230/wiki/about-scriptlets.md",
+      "latestRawUrl": "https://raw.githubusercontent.com/AdguardTeam/Scriptlets/master/wiki/about-scriptlets.md",
+      "normalizedTextSha256": "476f85567e8596f8aa6047c37dd302f2c730be552c63616358d79afb705d5967",
+      "headings": [
+        {
+          "level": 1,
+          "title": "Available Scriptlets",
+          "anchor": "scriptlets"
+        },
+        {
+          "level": 2,
+          "title": "abort-current-inline-script",
+          "anchor": "abort-current-inline-script"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples"
+        },
+        {
+          "level": 2,
+          "title": "abort-on-property-read",
+          "anchor": "abort-on-property-read"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-1"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-1"
+        },
+        {
+          "level": 2,
+          "title": "abort-on-property-write",
+          "anchor": "abort-on-property-write"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-2"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-2"
+        },
+        {
+          "level": 2,
+          "title": "abort-on-stack-trace",
+          "anchor": "abort-on-stack-trace"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-3"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-3"
+        },
+        {
+          "level": 2,
+          "title": "adjust-setInterval",
+          "anchor": "adjust-setinterval"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-4"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-4"
+        },
+        {
+          "level": 2,
+          "title": "adjust-setTimeout",
+          "anchor": "adjust-settimeout"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-5"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-5"
+        },
+        {
+          "level": 2,
+          "title": "amazon-apstag",
+          "anchor": "amazon-apstag"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-6"
+        },
+        {
+          "level": 2,
+          "title": "call-nothrow",
+          "anchor": "call-nothrow"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-6"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-7"
+        },
+        {
+          "level": 2,
+          "title": "close-window",
+          "anchor": "close-window"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-7"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-8"
+        },
+        {
+          "level": 2,
+          "title": "debug-current-inline-script",
+          "anchor": "debug-current-inline-script"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-9"
+        },
+        {
+          "level": 2,
+          "title": "debug-on-property-read",
+          "anchor": "debug-on-property-read"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-10"
+        },
+        {
+          "level": 2,
+          "title": "debug-on-property-write",
+          "anchor": "debug-on-property-write"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-11"
+        },
+        {
+          "level": 2,
+          "title": "didomi-loader",
+          "anchor": "didomi-loader"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-12"
+        },
+        {
+          "level": 2,
+          "title": "dir-string",
+          "anchor": "dir-string"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-8"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-13"
+        },
+        {
+          "level": 2,
+          "title": "disable-newtab-links",
+          "anchor": "disable-newtab-links"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-9"
+        },
+        {
+          "level": 2,
+          "title": "evaldata-prune",
+          "anchor": "evaldata-prune"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-10"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-14"
+        },
+        {
+          "level": 2,
+          "title": "fingerprintjs2",
+          "anchor": "fingerprintjs2"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-15"
+        },
+        {
+          "level": 2,
+          "title": "fingerprintjs3",
+          "anchor": "fingerprintjs3"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-16"
+        },
+        {
+          "level": 2,
+          "title": "freewheel-admanager",
+          "anchor": "freewheel-admanager"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-17"
+        },
+        {
+          "level": 2,
+          "title": "gemius",
+          "anchor": "gemius"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-18"
+        },
+        {
+          "level": 2,
+          "title": "google-analytics-ga",
+          "anchor": "google-analytics-ga"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-19"
+        },
+        {
+          "level": 2,
+          "title": "google-analytics",
+          "anchor": "google-analytics"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-20"
+        },
+        {
+          "level": 2,
+          "title": "google-ima3-dai",
+          "anchor": "google-ima3-dai"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-21"
+        },
+        {
+          "level": 2,
+          "title": "google-ima3",
+          "anchor": "google-ima3"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-22"
+        },
+        {
+          "level": 2,
+          "title": "googlesyndication-adsbygoogle",
+          "anchor": "googlesyndication-adsbygoogle"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-23"
+        },
+        {
+          "level": 2,
+          "title": "googletagservices-gpt",
+          "anchor": "googletagservices-gpt"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-24"
+        },
+        {
+          "level": 2,
+          "title": "hide-in-shadow-dom",
+          "anchor": "hide-in-shadow-dom"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-11"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-25"
+        },
+        {
+          "level": 2,
+          "title": "href-sanitizer",
+          "anchor": "href-sanitizer"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-12"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-26"
+        },
+        {
+          "level": 2,
+          "title": "inject-css-in-shadow-dom",
+          "anchor": "inject-css-in-shadow-dom"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-13"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-27"
+        },
+        {
+          "level": 2,
+          "title": "json-prune-fetch-response",
+          "anchor": "json-prune-fetch-response"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-14"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-28"
+        },
+        {
+          "level": 2,
+          "title": "json-prune-xhr-response",
+          "anchor": "json-prune-xhr-response"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-15"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-29"
+        },
+        {
+          "level": 2,
+          "title": "json-prune",
+          "anchor": "json-prune"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-16"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-30"
+        },
+        {
+          "level": 2,
+          "title": "log-addEventListener",
+          "anchor": "log-addeventlistener"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-17"
+        },
+        {
+          "level": 2,
+          "title": "log-eval",
+          "anchor": "log-eval"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-18"
+        },
+        {
+          "level": 2,
+          "title": "log-on-stack-trace",
+          "anchor": "log-on-stack-trace"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-19"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-31"
+        },
+        {
+          "level": 2,
+          "title": "log",
+          "anchor": "log"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-32"
+        },
+        {
+          "level": 2,
+          "title": "m3u-prune",
+          "anchor": "m3u-prune"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-20"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-33"
+        },
+        {
+          "level": 2,
+          "title": "matomo",
+          "anchor": "matomo"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-34"
+        },
+        {
+          "level": 2,
+          "title": "metrika-yandex-tag",
+          "anchor": "metrika-yandex-tag"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-35"
+        },
+        {
+          "level": 2,
+          "title": "metrika-yandex-watch",
+          "anchor": "metrika-yandex-watch"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-36"
+        },
+        {
+          "level": 2,
+          "title": "naver-wcslog",
+          "anchor": "naver-wcslog"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-37"
+        },
+        {
+          "level": 2,
+          "title": "no-protected-audience",
+          "anchor": "no-protected-audience"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-21"
+        },
+        {
+          "level": 2,
+          "title": "no-topics",
+          "anchor": "no-topics"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-22"
+        },
+        {
+          "level": 2,
+          "title": "noeval",
+          "anchor": "noeval"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-23"
+        },
+        {
+          "level": 2,
+          "title": "nowebrtc",
+          "anchor": "nowebrtc"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-24"
+        },
+        {
+          "level": 2,
+          "title": "pardot-1.0",
+          "anchor": "pardot-1.0"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-38"
+        },
+        {
+          "level": 2,
+          "title": "prebid",
+          "anchor": "prebid"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-39"
+        },
+        {
+          "level": 2,
+          "title": "prevent-addEventListener",
+          "anchor": "prevent-addeventlistener"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-25"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-40"
+        },
+        {
+          "level": 2,
+          "title": "prevent-adfly",
+          "anchor": "prevent-adfly"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-26"
+        },
+        {
+          "level": 2,
+          "title": "prevent-bab",
+          "anchor": "prevent-bab"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-27"
+        },
+        {
+          "level": 2,
+          "title": "prevent-canvas",
+          "anchor": "prevent-canvas"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-28"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-41"
+        },
+        {
+          "level": 2,
+          "title": "prevent-constructor",
+          "anchor": "prevent-constructor"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-29"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-42"
+        },
+        {
+          "level": 2,
+          "title": "prevent-element-src-loading",
+          "anchor": "prevent-element-src-loading"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-30"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-43"
+        },
+        {
+          "level": 2,
+          "title": "prevent-eval-if",
+          "anchor": "prevent-eval-if"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-31"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-44"
+        },
+        {
+          "level": 2,
+          "title": "prevent-fab-3.2.0",
+          "anchor": "prevent-fab-3.2.0"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-32"
+        },
+        {
+          "level": 2,
+          "title": "prevent-fetch",
+          "anchor": "prevent-fetch"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-33"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-45"
+        },
+        {
+          "level": 2,
+          "title": "prevent-innerHTML",
+          "anchor": "prevent-innerhtml"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-34"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-46"
+        },
+        {
+          "level": 2,
+          "title": "prevent-navigation",
+          "anchor": "prevent-navigation"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-35"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-47"
+        },
+        {
+          "level": 2,
+          "title": "prevent-popads-net",
+          "anchor": "prevent-popads-net"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-36"
+        },
+        {
+          "level": 2,
+          "title": "prevent-refresh",
+          "anchor": "prevent-refresh"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-37"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-48"
+        },
+        {
+          "level": 2,
+          "title": "prevent-requestAnimationFrame",
+          "anchor": "prevent-requestanimationframe"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-38"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-49"
+        },
+        {
+          "level": 2,
+          "title": "prevent-setInterval",
+          "anchor": "prevent-setinterval"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-39"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-50"
+        },
+        {
+          "level": 2,
+          "title": "prevent-setTimeout",
+          "anchor": "prevent-settimeout"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-40"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-51"
+        },
+        {
+          "level": 2,
+          "title": "prevent-window-open",
+          "anchor": "prevent-window-open"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-41"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-52"
+        },
+        {
+          "level": 3,
+          "title": "Old syntax of prevent-window-open parameters",
+          "anchor": "old-syntax-of-prevent-window-open-parameters"
+        },
+        {
+          "level": 3,
+          "title": "Examples of old syntax",
+          "anchor": "examples-of-old-syntax"
+        },
+        {
+          "level": 2,
+          "title": "prevent-xhr",
+          "anchor": "prevent-xhr"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-42"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-53"
+        },
+        {
+          "level": 2,
+          "title": "remove-attr",
+          "anchor": "remove-attr"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-43"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-54"
+        },
+        {
+          "level": 2,
+          "title": "remove-class",
+          "anchor": "remove-class"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-44"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-55"
+        },
+        {
+          "level": 2,
+          "title": "remove-cookie",
+          "anchor": "remove-cookie"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-45"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-56"
+        },
+        {
+          "level": 2,
+          "title": "remove-in-shadow-dom",
+          "anchor": "remove-in-shadow-dom"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-46"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-57"
+        },
+        {
+          "level": 2,
+          "title": "remove-node-text",
+          "anchor": "remove-node-text"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-47"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-58"
+        },
+        {
+          "level": 2,
+          "title": "remove-request-query-parameter",
+          "anchor": "remove-request-query-parameter"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-48"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-59"
+        },
+        {
+          "level": 2,
+          "title": "scorecardresearch-beacon",
+          "anchor": "scorecardresearch-beacon"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-60"
+        },
+        {
+          "level": 2,
+          "title": "set-attr",
+          "anchor": "set-attr"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-49"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-61"
+        },
+        {
+          "level": 2,
+          "title": "set-constant",
+          "anchor": "set-constant"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-50"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-62"
+        },
+        {
+          "level": 2,
+          "title": "set-cookie-reload",
+          "anchor": "set-cookie-reload"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-51"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-63"
+        },
+        {
+          "level": 2,
+          "title": "set-cookie",
+          "anchor": "set-cookie"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-52"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-64"
+        },
+        {
+          "level": 2,
+          "title": "set-local-storage-item",
+          "anchor": "set-local-storage-item"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-53"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-65"
+        },
+        {
+          "level": 2,
+          "title": "set-popads-dummy",
+          "anchor": "set-popads-dummy"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-54"
+        },
+        {
+          "level": 2,
+          "title": "set-session-storage-item",
+          "anchor": "set-session-storage-item"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-55"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-66"
+        },
+        {
+          "level": 2,
+          "title": "spoof-css",
+          "anchor": "spoof-css"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-56"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-67"
+        },
+        {
+          "level": 2,
+          "title": "xml-prune",
+          "anchor": "xml-prune"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-57"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-68"
+        }
+      ]
+    },
+    {
+      "id": "TSCR",
+      "url": "https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-trusted-scriptlets.md",
+      "revision": "Scriptlets@c2a53d45332b2cd470e14ff97a28a41a4a3d5230",
+      "dialect": "adg",
+      "licence": "AdGuard-owned documentation; internal excerpt approval.",
+      "pinnedRawUrl": "https://raw.githubusercontent.com/AdguardTeam/Scriptlets/c2a53d45332b2cd470e14ff97a28a41a4a3d5230/wiki/about-trusted-scriptlets.md",
+      "latestRawUrl": "https://raw.githubusercontent.com/AdguardTeam/Scriptlets/master/wiki/about-trusted-scriptlets.md",
+      "normalizedTextSha256": "0cc026d033496d59b638a3825b145f715f5f78d8e92fa2cdabd52c1d346731c9",
+      "headings": [
+        {
+          "level": 1,
+          "title": "Available Trusted Scriptlets",
+          "anchor": "trusted-scriptlets"
+        },
+        {
+          "level": 2,
+          "title": "trusted-click-element",
+          "anchor": "trusted-click-element"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples"
+        },
+        {
+          "level": 2,
+          "title": "trusted-create-element",
+          "anchor": "trusted-create-element"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-1"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-1"
+        },
+        {
+          "level": 2,
+          "title": "trusted-dispatch-event",
+          "anchor": "trusted-dispatch-event"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-2"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-2"
+        },
+        {
+          "level": 2,
+          "title": "trusted-json-set-fetch-response",
+          "anchor": "trusted-json-set-fetch-response"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-3"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-3"
+        },
+        {
+          "level": 2,
+          "title": "trusted-json-set-xhr-response",
+          "anchor": "trusted-json-set-xhr-response"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-4"
+        },
+        {
+          "level": 3,
+          "title": "Example",
+          "anchor": "example"
+        },
+        {
+          "level": 2,
+          "title": "trusted-json-set",
+          "anchor": "trusted-json-set"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-5"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-4"
+        },
+        {
+          "level": 2,
+          "title": "trusted-prevent-xhr",
+          "anchor": "trusted-prevent-xhr"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-6"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-5"
+        },
+        {
+          "level": 2,
+          "title": "trusted-prune-inbound-object",
+          "anchor": "trusted-prune-inbound-object"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-7"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-6"
+        },
+        {
+          "level": 2,
+          "title": "trusted-replace-argument",
+          "anchor": "trusted-replace-argument"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-8"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-7"
+        },
+        {
+          "level": 2,
+          "title": "trusted-replace-fetch-response",
+          "anchor": "trusted-replace-fetch-response"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-9"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-8"
+        },
+        {
+          "level": 2,
+          "title": "trusted-replace-node-text",
+          "anchor": "trusted-replace-node-text"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-10"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-9"
+        },
+        {
+          "level": 2,
+          "title": "trusted-replace-outbound-text",
+          "anchor": "trusted-replace-outbound-text"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-11"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-10"
+        },
+        {
+          "level": 2,
+          "title": "trusted-replace-xhr-response",
+          "anchor": "trusted-replace-xhr-response"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-12"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-11"
+        },
+        {
+          "level": 2,
+          "title": "trusted-set-attr",
+          "anchor": "trusted-set-attr"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-13"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-12"
+        },
+        {
+          "level": 2,
+          "title": "trusted-set-constant",
+          "anchor": "trusted-set-constant"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-14"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-13"
+        },
+        {
+          "level": 2,
+          "title": "trusted-set-cookie-reload",
+          "anchor": "trusted-set-cookie-reload"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-15"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-14"
+        },
+        {
+          "level": 2,
+          "title": "trusted-set-cookie",
+          "anchor": "trusted-set-cookie"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-16"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-15"
+        },
+        {
+          "level": 2,
+          "title": "trusted-set-local-storage-item",
+          "anchor": "trusted-set-local-storage-item"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-17"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-16"
+        },
+        {
+          "level": 2,
+          "title": "trusted-set-session-storage-item",
+          "anchor": "trusted-set-session-storage-item"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-18"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-17"
+        },
+        {
+          "level": 2,
+          "title": "trusted-suppress-native-method",
+          "anchor": "trusted-suppress-native-method"
+        },
+        {
+          "level": 3,
+          "title": "Syntax",
+          "anchor": "syntax-19"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-18"
+        }
+      ]
+    },
+    {
+      "id": "RED",
+      "url": "https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/about-redirects.md",
+      "revision": "Scriptlets@c2a53d45332b2cd470e14ff97a28a41a4a3d5230",
+      "dialect": "adg",
+      "licence": "AdGuard-owned documentation; internal excerpt approval.",
+      "pinnedRawUrl": "https://raw.githubusercontent.com/AdguardTeam/Scriptlets/c2a53d45332b2cd470e14ff97a28a41a4a3d5230/wiki/about-redirects.md",
+      "latestRawUrl": "https://raw.githubusercontent.com/AdguardTeam/Scriptlets/master/wiki/about-redirects.md",
+      "normalizedTextSha256": "f80383cb586fa3aa23d537adf7d0686d1497596a5409b3867bb1a8ed6a7acd76",
+      "headings": [
+        {
+          "level": 1,
+          "title": "Available Redirect resources",
+          "anchor": "redirect-resources"
+        },
+        {
+          "level": 2,
+          "title": "1x1-transparent.gif",
+          "anchor": "1x1-transparent.gif"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples"
+        },
+        {
+          "level": 2,
+          "title": "2x2-transparent.png",
+          "anchor": "2x2-transparent.png"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-1"
+        },
+        {
+          "level": 2,
+          "title": "3x2-transparent.png",
+          "anchor": "3x2-transparent.png"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-2"
+        },
+        {
+          "level": 2,
+          "title": "32x32-transparent.png",
+          "anchor": "32x32-transparent.png"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-3"
+        },
+        {
+          "level": 2,
+          "title": "noopframe",
+          "anchor": "noopframe"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-4"
+        },
+        {
+          "level": 2,
+          "title": "noopcss",
+          "anchor": "noopcss"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-5"
+        },
+        {
+          "level": 2,
+          "title": "noopjs",
+          "anchor": "noopjs"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-6"
+        },
+        {
+          "level": 2,
+          "title": "noopjson",
+          "anchor": "noopjson"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-7"
+        },
+        {
+          "level": 2,
+          "title": "nooptext",
+          "anchor": "nooptext"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-8"
+        },
+        {
+          "level": 2,
+          "title": "empty",
+          "anchor": "empty"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-9"
+        },
+        {
+          "level": 2,
+          "title": "noopvmap-1.0",
+          "anchor": "noopvmap-1.0"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-10"
+        },
+        {
+          "level": 2,
+          "title": "noopvast-2.0",
+          "anchor": "noopvast-2.0"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-11"
+        },
+        {
+          "level": 2,
+          "title": "noopvast-3.0",
+          "anchor": "noopvast-3.0"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-12"
+        },
+        {
+          "level": 2,
+          "title": "noopvast-4.0",
+          "anchor": "noopvast-4.0"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-13"
+        },
+        {
+          "level": 2,
+          "title": "noopmp3-0.1s",
+          "anchor": "noopmp3-0.1s"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-14"
+        },
+        {
+          "level": 2,
+          "title": "noopmp4-1s",
+          "anchor": "noopmp4-1s"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-15"
+        },
+        {
+          "level": 2,
+          "title": "amazon-apstag",
+          "anchor": "amazon-apstag"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-16"
+        },
+        {
+          "level": 2,
+          "title": "ati-smarttag",
+          "anchor": "ati-smarttag"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-17"
+        },
+        {
+          "level": 2,
+          "title": "didomi-loader",
+          "anchor": "didomi-loader"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-18"
+        },
+        {
+          "level": 2,
+          "title": "fingerprintjs2",
+          "anchor": "fingerprintjs2"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-19"
+        },
+        {
+          "level": 2,
+          "title": "fingerprintjs3",
+          "anchor": "fingerprintjs3"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-20"
+        },
+        {
+          "level": 2,
+          "title": "freewheel-admanager",
+          "anchor": "freewheel-admanager"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-21"
+        },
+        {
+          "level": 2,
+          "title": "gemius",
+          "anchor": "gemius"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-22"
+        },
+        {
+          "level": 2,
+          "title": "google-analytics-ga",
+          "anchor": "google-analytics-ga"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-23"
+        },
+        {
+          "level": 2,
+          "title": "google-analytics",
+          "anchor": "google-analytics"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-24"
+        },
+        {
+          "level": 2,
+          "title": "google-ima3-dai",
+          "anchor": "google-ima3-dai"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-25"
+        },
+        {
+          "level": 2,
+          "title": "google-ima3",
+          "anchor": "google-ima3"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-26"
+        },
+        {
+          "level": 2,
+          "title": "googlesyndication-adsbygoogle",
+          "anchor": "googlesyndication-adsbygoogle"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-27"
+        },
+        {
+          "level": 2,
+          "title": "googletagservices-gpt",
+          "anchor": "googletagservices-gpt"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-28"
+        },
+        {
+          "level": 2,
+          "title": "matomo",
+          "anchor": "matomo"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-29"
+        },
+        {
+          "level": 2,
+          "title": "metrika-yandex-tag",
+          "anchor": "metrika-yandex-tag"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-30"
+        },
+        {
+          "level": 2,
+          "title": "metrika-yandex-watch",
+          "anchor": "metrika-yandex-watch"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-31"
+        },
+        {
+          "level": 2,
+          "title": "naver-wcslog",
+          "anchor": "naver-wcslog"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-32"
+        },
+        {
+          "level": 2,
+          "title": "noeval",
+          "anchor": "noeval"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-33"
+        },
+        {
+          "level": 2,
+          "title": "pardot-1.0",
+          "anchor": "pardot-1.0"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-34"
+        },
+        {
+          "level": 2,
+          "title": "prebid-ads",
+          "anchor": "prebid-ads"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-35"
+        },
+        {
+          "level": 2,
+          "title": "prebid",
+          "anchor": "prebid"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-36"
+        },
+        {
+          "level": 2,
+          "title": "prevent-bab",
+          "anchor": "prevent-bab"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-37"
+        },
+        {
+          "level": 2,
+          "title": "prevent-bab2",
+          "anchor": "prevent-bab2"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-38"
+        },
+        {
+          "level": 2,
+          "title": "prevent-fab-3.2.0",
+          "anchor": "prevent-fab-3.2.0"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-39"
+        },
+        {
+          "level": 2,
+          "title": "prevent-popads-net",
+          "anchor": "prevent-popads-net"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-40"
+        },
+        {
+          "level": 2,
+          "title": "scorecardresearch-beacon",
+          "anchor": "scorecardresearch-beacon"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-41"
+        },
+        {
+          "level": 2,
+          "title": "set-popads-dummy",
+          "anchor": "set-popads-dummy"
+        },
+        {
+          "level": 3,
+          "title": "Examples",
+          "anchor": "examples-42"
+        },
+        {
+          "level": 2,
+          "title": "click2load.html",
+          "anchor": "click2load.html"
+        },
+        {
+          "level": 3,
+          "title": "Example",
+          "anchor": "example"
+        }
+      ]
+    },
+    {
+      "id": "SCT",
+      "url": "https://github.com/AdguardTeam/Scriptlets/blob/master/wiki/compatibility-table.md",
+      "revision": "Scriptlets@c2a53d45332b2cd470e14ff97a28a41a4a3d5230",
+      "dialect": "adg",
+      "licence": "AdGuard-owned documentation; internal excerpt approval.",
+      "pinnedRawUrl": "https://raw.githubusercontent.com/AdguardTeam/Scriptlets/c2a53d45332b2cd470e14ff97a28a41a4a3d5230/wiki/compatibility-table.md",
+      "latestRawUrl": "https://raw.githubusercontent.com/AdguardTeam/Scriptlets/master/wiki/compatibility-table.md",
+      "normalizedTextSha256": "b981728ed7b8fd7f540cbef6fb7f0ddbe7fc7a6dafac82e03e87fde7d58d02b7",
+      "headings": [
+        {
+          "level": 1,
+          "title": "Scriplets and Redirects compatibility tables",
+          "anchor": "scriplets-and-redirects-compatibility-tables"
+        },
+        {
+          "level": 2,
+          "title": "Scriptlets compatibility table",
+          "anchor": "scriptlets"
+        },
+        {
+          "level": 2,
+          "title": "Redirects compatibility table",
+          "anchor": "redirects"
+        }
+      ]
+    },
+    {
+      "id": "ABP",
+      "url": "https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters",
+      "revision": "fetched 2026-12-15 (sha256:85c623c52fda240080fe94c226e77ab86b64136d34166eeb411c17944fdd6a05)",
+      "dialect": "abp",
+      "licence": "No documentation licence granted; owner-approved short rule excerpts only.",
+      "pinnedRawUrl": "https://web.archive.org/web/20261208105958id_/https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters",
+      "latestRawUrl": "https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters",
+      "normalizedTextSha256": "85c623c52fda240080fe94c226e77ab86b64136d34166eeb411c17944fdd6a05",
+      "headings": [
+        {
+          "level": 2,
+          "title": "About Adblock Plus filter lists",
+          "anchor": "About-Adblock-Plus-filter-lists"
+        },
+        {
+          "level": 2,
+          "title": "Types of filters",
+          "anchor": "Types-of-filters"
+        },
+        {
+          "level": 2,
+          "title": "Blocking filters",
+          "anchor": "Blocking-filters"
+        },
+        {
+          "level": 3,
+          "title": "Matching the start or end of a request",
+          "anchor": "Matching-the-start-or-end-of-a-request"
+        },
+        {
+          "level": 3,
+          "title": "Matching separator characters",
+          "anchor": "Matching-separator-characters"
+        },
+        {
+          "level": 3,
+          "title": "Exception rules",
+          "anchor": "Exception-rules"
+        },
+        {
+          "level": 2,
+          "title": "Blocking filter options and patterns",
+          "anchor": "Blocking-filter-options-and-patterns"
+        },
+        {
+          "level": 3,
+          "title": "Filter options",
+          "anchor": "Filter-options"
+        },
+        {
+          "level": 4,
+          "title": "Exception-only options",
+          "anchor": "Exception-only-options"
+        },
+        {
+          "level": 4,
+          "title": "Behavior options",
+          "anchor": "Behavior-options"
+        },
+        {
+          "level": 4,
+          "title": "Redirecting requests to a blank resource",
+          "anchor": "Redirecting-requests-to-a-blank-resource"
+        },
+        {
+          "level": 4,
+          "title": "Rules for $rewrite= filters",
+          "anchor": "Rules-for-$rewrite=-filters"
+        },
+        {
+          "level": 3,
+          "title": "Header matching",
+          "anchor": "Header-matching"
+        },
+        {
+          "level": 4,
+          "title": "Adding headers to a request or response",
+          "anchor": "Adding-headers-to-a-request-or-response"
+        },
+        {
+          "level": 3,
+          "title": "Regular expressions",
+          "anchor": "Regular-expressions"
+        },
+        {
+          "level": 2,
+          "title": "Comments",
+          "anchor": "Comments"
+        },
+        {
+          "level": 2,
+          "title": "Element hiding filters",
+          "anchor": "Element-hiding-filters"
+        },
+        {
+          "level": 3,
+          "title": "Rule syntax",
+          "anchor": "Rule-syntax"
+        },
+        {
+          "level": 3,
+          "title": "Basic element hiding filters",
+          "anchor": "Basic-element-hiding-filters"
+        },
+        {
+          "level": 3,
+          "title": "Restricting a filter to certain domains",
+          "anchor": "Restricting-a-filter-to-certain-domains"
+        },
+        {
+          "level": 4,
+          "title": "Excluding a domain",
+          "anchor": "Excluding-a-domain"
+        },
+        {
+          "level": 4,
+          "title": "Matching any top-level domain",
+          "anchor": "Matching-any-top-level-domain"
+        },
+        {
+          "level": 3,
+          "title": "Attribute selectors",
+          "anchor": "Attribute-selectors"
+        },
+        {
+          "level": 3,
+          "title": "Advanced selectors",
+          "anchor": "Advanced-selectors"
+        },
+        {
+          "level": 3,
+          "title": "Inline CSS styles",
+          "anchor": "Inline-CSS-styles"
+        },
+        {
+          "level": 4,
+          "title": "What you can write",
+          "anchor": "What-you-can-write"
+        },
+        {
+          "level": 3,
+          "title": "Remove action",
+          "anchor": "Remove-action"
+        },
+        {
+          "level": 3,
+          "title": "Extended CSS selectors",
+          "anchor": "Extended-CSS-selectors"
+        },
+        {
+          "level": 4,
+          "title": "Prefer :has() and :has-text()",
+          "anchor": "Prefer-:has()-and-:has-text()"
+        },
+        {
+          "level": 4,
+          "title": "Deciding which to use",
+          "anchor": "Deciding-which-to-use"
+        },
+        {
+          "level": 3,
+          "title": "Element hiding exception rules",
+          "anchor": "Element-hiding-exception-rules"
+        },
+        {
+          "level": 4,
+          "title": "The selector has to match exactly",
+          "anchor": "The-selector-has-to-match-exactly"
+        },
+        {
+          "level": 4,
+          "title": "Filters with styles or a remove action",
+          "anchor": "Filters-with-styles-or-a-remove-action"
+        },
+        {
+          "level": 2,
+          "title": "Snippet filters",
+          "anchor": "Snippet-filters"
+        },
+        {
+          "level": 3,
+          "title": "Snippet exceptions",
+          "anchor": "Snippet-exceptions"
+        },
+        {
+          "level": 2,
+          "title": "Appendix: Implementing a sitekey on the server",
+          "anchor": "Appendix:-Implementing-a-sitekey-on-the-server"
+        }
+      ]
+    },
+    {
+      "id": "ABPS",
+      "url": "https://help.adblockplus.org/adblock-plus-help-center/snippet-filters-tutorial",
+      "revision": "fetched 2026-12-15 (sha256:46ce560b5b08e7bfa728fada3ea5c9270fc4452f01021de4038d60ed7a403004)",
+      "dialect": "abp",
+      "licence": "No documentation licence granted; owner-approved short rule excerpts only.",
+      "pinnedRawUrl": "https://web.archive.org/web/20261207134357id_/https://help.adblockplus.org/adblock-plus-help-center/snippet-filters-tutorial",
+      "latestRawUrl": "https://help.adblockplus.org/adblock-plus-help-center/snippet-filters-tutorial",
+      "normalizedTextSha256": "46ce560b5b08e7bfa728fada3ea5c9270fc4452f01021de4038d60ed7a403004",
+      "headings": [
+        {
+          "level": 2,
+          "title": "Table of contents",
+          "anchor": "Table-of-contents"
+        },
+        {
+          "level": 2,
+          "title": "What are snippet filters?",
+          "anchor": "What-are-snippet-filters?"
+        },
+        {
+          "level": 2,
+          "title": "Syntax",
+          "anchor": "Syntax"
+        },
+        {
+          "level": 2,
+          "title": "Arguments",
+          "anchor": "Arguments"
+        },
+        {
+          "level": 2,
+          "title": "Examples",
+          "anchor": "Examples"
+        },
+        {
+          "level": 5,
+          "title": "Example 1",
+          "anchor": "Example-1"
+        },
+        {
+          "level": 5,
+          "title": "Example 2",
+          "anchor": "Example-2"
+        },
+        {
+          "level": 5,
+          "title": "Example 3a",
+          "anchor": "Example-3a"
+        },
+        {
+          "level": 5,
+          "title": "Example 3b",
+          "anchor": "Example-3b"
+        },
+        {
+          "level": 5,
+          "title": "Example 3c",
+          "anchor": "Example-3c"
+        },
+        {
+          "level": 5,
+          "title": "Example 4",
+          "anchor": "Example-4"
+        },
+        {
+          "level": 5,
+          "title": "Example 5",
+          "anchor": "Example-5"
+        },
+        {
+          "level": 5,
+          "title": "Example 6",
+          "anchor": "Example-6"
+        },
+        {
+          "level": 2,
+          "title": "Debugging",
+          "anchor": "Debugging"
+        },
+        {
+          "level": 4,
+          "title": "debug",
+          "anchor": "debug"
+        },
+        {
+          "level": 4,
+          "title": "log",
+          "anchor": "log"
+        },
+        {
+          "level": 4,
+          "title": "profile",
+          "anchor": "profile"
+        },
+        {
+          "level": 4,
+          "title": "trace",
+          "anchor": "trace"
+        },
+        {
+          "level": 2,
+          "title": "Performance",
+          "anchor": "Performance"
+        },
+        {
+          "level": 4,
+          "title": "race",
+          "anchor": "race"
+        },
+        {
+          "level": 2,
+          "title": "Behavioral Snippets",
+          "anchor": "Behavioral-Snippets"
+        },
+        {
+          "level": 3,
+          "title": "abort-current-inline-script",
+          "anchor": "abort-current-inline-script"
+        },
+        {
+          "level": 3,
+          "title": "abort-on-property-read",
+          "anchor": "abort-on-property-read"
+        },
+        {
+          "level": 3,
+          "title": "abort-on-property-write",
+          "anchor": "abort-on-property-write"
+        },
+        {
+          "level": 3,
+          "title": "abort-on-iframe-property-read",
+          "anchor": "abort-on-iframe-property-read"
+        },
+        {
+          "level": 3,
+          "title": "abort-on-iframe-property-write",
+          "anchor": "abort-on-iframe-property-write"
+        },
+        {
+          "level": 3,
+          "title": "array-override",
+          "anchor": "array-override"
+        },
+        {
+          "level": 3,
+          "title": "blob-override",
+          "anchor": "blob-override"
+        },
+        {
+          "level": 3,
+          "title": "cookie-remover",
+          "anchor": "cookie-remover"
+        },
+        {
+          "level": 3,
+          "title": "event-override",
+          "anchor": "event-override"
+        },
+        {
+          "level": 3,
+          "title": "freeze-element",
+          "anchor": "freeze-element"
+        },
+        {
+          "level": 3,
+          "title": "json-override",
+          "anchor": "json-override"
+        },
+        {
+          "level": 3,
+          "title": "json-prune",
+          "anchor": "json-prune"
+        },
+        {
+          "level": 3,
+          "title": "map-override",
+          "anchor": "map-override"
+        },
+        {
+          "level": 3,
+          "title": "override-property-read",
+          "anchor": "override-property-read"
+        },
+        {
+          "level": 3,
+          "title": "prevent-listener",
+          "anchor": "prevent-listener"
+        },
+        {
+          "level": 3,
+          "title": "replace-fetch-response",
+          "anchor": "replace-fetch-response"
+        },
+        {
+          "level": 3,
+          "title": "replace-outbound-value",
+          "anchor": "replace-outbound-value"
+        },
+        {
+          "level": 3,
+          "title": "replace-xhr-response",
+          "anchor": "replace-xhr-response"
+        },
+        {
+          "level": 3,
+          "title": "prevent-element-src-loading",
+          "anchor": "prevent-element-src-loading"
+        },
+        {
+          "level": 3,
+          "title": "timer-override",
+          "anchor": "timer-override"
+        },
+        {
+          "level": 3,
+          "title": "replace-xhr-request",
+          "anchor": "replace-xhr-request"
+        },
+        {
+          "level": 3,
+          "title": "simulate-mouse-event",
+          "anchor": "simulate-mouse-event"
+        },
+        {
+          "level": 3,
+          "title": "skip-video",
+          "anchor": "skip-video"
+        },
+        {
+          "level": 3,
+          "title": "strip-fetch-query-parameter",
+          "anchor": "strip-fetch-query-parameter"
+        },
+        {
+          "level": 3,
+          "title": "prevent-window-open",
+          "anchor": "prevent-window-open"
+        },
+        {
+          "level": 3,
+          "title": "replace-argument",
+          "anchor": "replace-argument"
+        },
+        {
+          "level": 3,
+          "title": "replace-fetch-request",
+          "anchor": "replace-fetch-request"
+        },
+        {
+          "level": 2,
+          "title": "Conditional Hiding Snippets",
+          "anchor": "Conditional-Hiding-Snippets"
+        },
+        {
+          "level": 3,
+          "title": "hide-if-canvas-contains",
+          "anchor": "hide-if-canvas-contains"
+        },
+        {
+          "level": 3,
+          "title": "hide-if-contains",
+          "anchor": "hide-if-contains"
+        },
+        {
+          "level": 3,
+          "title": "hide-if-contains-image",
+          "anchor": "hide-if-contains-image"
+        },
+        {
+          "level": 3,
+          "title": "hide-if-contains-similar-text",
+          "anchor": "hide-if-contains-similar-text"
+        },
+        {
+          "level": 3,
+          "title": "hide-if-contains-visible-text",
+          "anchor": "hide-if-contains-visible-text"
+        },
+        {
+          "level": 3,
+          "title": "hide-if-contains-and-matches-style",
+          "anchor": "hide-if-contains-and-matches-style"
+        },
+        {
+          "level": 3,
+          "title": "hide-if-has-and-matches-style",
+          "anchor": "hide-if-has-and-matches-style"
+        },
+        {
+          "level": 3,
+          "title": "hide-if-labelled-by",
+          "anchor": "hide-if-labelled-by"
+        },
+        {
+          "level": 3,
+          "title": "hide-if-matches-computed-xpath",
+          "anchor": "hide-if-matches-computed-xpath"
+        },
+        {
+          "level": 3,
+          "title": "hide-if-matches-xpath",
+          "anchor": "hide-if-matches-xpath"
+        },
+        {
+          "level": 3,
+          "title": "hide-if-matches-xpath3",
+          "anchor": "hide-if-matches-xpath3"
+        },
+        {
+          "level": 3,
+          "title": "hide-if-shadow-contains",
+          "anchor": "hide-if-shadow-contains"
+        },
+        {
+          "level": 3,
+          "title": "hide-if-svg-contains",
+          "anchor": "hide-if-svg-contains"
+        },
+        {
+          "level": 2,
+          "title": "How to access shadow DOM elements",
+          "anchor": "How-to-access-shadow-DOM-elements"
+        },
+        {
+          "level": 2,
+          "title": "JSONPath evaluator",
+          "anchor": "JSONPath-evaluator"
+        }
+      ]
+    },
+    {
+      "id": "ABPO",
+      "url": "https://developers.eyeo.com/snippets-overview",
+      "revision": "fetched 2026-12-15 (sha256:89a8d727a5091852dc9f96dba3531781017786a315e25bc842c4b0428941e612)",
+      "dialect": "abp",
+      "licence": "No documentation licence granted; owner-approved short rule excerpts only.",
+      "pinnedRawUrl": "https://developers.eyeo.com/snippets-overview",
+      "latestRawUrl": "https://developers.eyeo.com/snippets-overview",
+      "normalizedTextSha256": "89a8d727a5091852dc9f96dba3531781017786a315e25bc842c4b0428941e612",
+      "headings": [
+        {
+          "level": 2,
+          "title": "Snippets Overview",
+          "anchor": "Snippets-Overview"
+        },
+        {
+          "level": 3,
+          "title": "Snippet basics",
+          "anchor": "Snippet-basics"
+        },
+        {
+          "level": 3,
+          "title": "Snippet filter structure",
+          "anchor": "Snippet-filter-structure"
+        },
+        {
+          "level": 4,
+          "title": "Escaping in parameters",
+          "anchor": "Escaping-in-parameters"
+        },
+        {
+          "level": 3,
+          "title": "How snippets work",
+          "anchor": "How-snippets-work"
+        },
+        {
+          "level": 4,
+          "title": "Injected and isolated snippets",
+          "anchor": "Injected-and-isolated-snippets"
+        },
+        {
+          "level": 3,
+          "title": "Types of snippets",
+          "anchor": "Types-of-snippets"
+        },
+        {
+          "level": 3,
+          "title": "Working with snippets",
+          "anchor": "Working-with-snippets"
+        },
+        {
+          "level": 4,
+          "title": "Invoking snippets",
+          "anchor": "Invoking-snippets"
+        },
+        {
+          "level": 4,
+          "title": "Combining snippets on a single website",
+          "anchor": "Combining-snippets-on-a-single-website"
+        },
+        {
+          "level": 4,
+          "title": "Where you can use snippets",
+          "anchor": "Where-you-can-use-snippets"
+        },
+        {
+          "level": 3,
+          "title": "FAQs",
+          "anchor": "FAQs"
+        },
+        {
+          "level": 3,
+          "title": "Other resources",
+          "anchor": "Other-resources"
+        }
+      ]
+    }
+  ]
+}
