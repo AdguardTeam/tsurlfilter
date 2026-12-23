@@ -392,6 +392,10 @@ export class Engine {
     /**
      * Matches current frame and returns document-level allowlist rule if found.
      *
+     * A document-wide allowlist rule (`$urlblock`, including `$document`) wins
+     * over other document-level allowlist rules, even if they have a higher
+     * priority, so sub-requests receive the document-wide allowlist.
+     *
      * @param frameUrl The URL of the frame to match.
      *
      * @returns Document-level allowlist rule if found, otherwise null.
@@ -404,15 +408,23 @@ export class Engine {
         sourceRules = MatchingResult.removeBadfilterRules(sourceRules, this.resolveWrittenText);
 
         let result: NetworkRule | null = null;
+        let urlblockResult: NetworkRule | null = null;
         sourceRules.forEach((r) => {
-            if (r.isDocumentLevelAllowlistRule()) {
-                if (!result || r.isHigherPriority(result)) {
-                    result = r;
-                }
+            if (!r.isDocumentLevelAllowlistRule()) {
+                return;
+            }
+
+            if (!result || r.isHigherPriority(result)) {
+                result = r;
+            }
+
+            if (r.isOptionEnabled(NetworkRuleOption.Urlblock)
+                && (!urlblockResult || r.isHigherPriority(urlblockResult))) {
+                urlblockResult = r;
             }
         });
 
-        return result;
+        return urlblockResult ?? result;
     }
 
     /**

@@ -2187,6 +2187,31 @@ describe('Cosmetic exceptions and network blocking', () => {
         expect(result.getCookieRules()).toHaveLength(0);
     });
 
+    it('keeps the document-wide frame allowlist hidden by a higher-priority $content exception', () => {
+        const documentAllowlistRule = '@@||example.org^$document';
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: [
+                    '||ads.net^$cookie=track',
+                    documentAllowlistRule,
+                    '@@||example.org^$content,important',
+                ].join('\n'),
+            }],
+        });
+
+        const frameUrl = 'https://example.org/';
+        const frameRule = engine.matchFrame(frameUrl);
+        expect(engine.retrieveRuleText(frameRule!.getFilterListId(), frameRule!.getIndex()))
+            .toBe(documentAllowlistRule);
+
+        const request = new Request('https://ads.net/track', frameUrl, RequestType.Script);
+        const result = engine.matchRequest(request, frameRule);
+
+        expect(result.getCookieRules()).toEqual([]);
+        expect(getBasicResultText(engine, request, frameRule)).toBe(documentAllowlistRule);
+    });
+
     it.each([
         ['the blocking rule comes first', ['||example.com^$popup', '@@||example.com^$popup,important']],
         ['the exception comes first', ['@@||example.com^$popup,important', '||example.com^$popup']],
