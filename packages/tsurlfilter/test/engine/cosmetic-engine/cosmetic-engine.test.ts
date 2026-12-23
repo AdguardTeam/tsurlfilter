@@ -301,7 +301,7 @@ describe('Test cosmetic engine', () => {
 
     it('removes duplicates in result domain rules', () => {
         const rulesLocal = [
-            `base.com, a.base.com, b.base.com##${specificRuleContent}`,
+            `base.com,a.base.com,b.base.com##${specificRuleContent}`,
         ];
         const cosmeticEngine = createCosmeticEngine([new StringRuleList(1, rulesLocal.join('\n'))]);
 

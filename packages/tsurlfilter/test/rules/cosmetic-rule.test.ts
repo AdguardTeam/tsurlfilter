@@ -1117,7 +1117,7 @@ describe('Javascript rules', () => {
         };
         expect(getScriptletName("example.org#%#//scriptlet('log', 'arg')")).toBe('log');
         expect(getScriptletName("#%#//scriptlet('log', 'arg')")).toBe('log');
-        expect(getScriptletName('example.org#%#//scriptlet()')).toBe(null);
+        expect(() => getScriptletName('example.org#%#//scriptlet()')).toThrow('no scriptlet name specified');
         expect(getScriptletName('#@%#//scriptlet()')).toBe(null);
         expect(getScriptletName("#@%#//scriptlet('set-cookie')")).toBe('set-cookie');
         expect(getScriptletName('#@%#//scriptlet("set-cookie")')).toBe('set-cookie');
