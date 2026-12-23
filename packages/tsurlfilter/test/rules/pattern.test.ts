@@ -309,6 +309,15 @@ describe('Pattern Tests', () => {
         )).toBeFalsy();
     });
 
+    it('does not match a host with a port on an unsupported scheme', () => {
+        const request = new Request('httpfoo://example.com:8080/path', null, RequestType.Document);
+        const portPattern = new Pattern('||example.com:8080^');
+        const pathPattern = new Pattern('||example.com:8080/path');
+
+        expect(portPattern.matchPattern(request, false)).toBeFalsy();
+        expect(pathPattern.matchPattern(request, false)).toBeFalsy();
+    });
+
     it('does not match non hostname cases', () => {
         const pattern = new Pattern('||*/te/^');
 

@@ -307,7 +307,7 @@ export class Pattern {
      * authority.
      */
     private static parseUrlAuthority(url: string): { port: string; path: string } {
-        const authority = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/\\?#]*@)?(?:\[[^\]]*\]|[^:/\\?#]*)(?::(\d+))?/i.exec(url);
+        const authority = /^(?:https?|wss?):\/\/(?:[^/\\?#]*@)?(?:\[[^\]]*\]|[^:/\\?#]*)(?::(\d+))?/i.exec(url);
         if (!authority) {
             return { port: '', path: url };
         }
