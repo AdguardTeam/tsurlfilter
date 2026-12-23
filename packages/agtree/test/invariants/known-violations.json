@@ -1094,7 +1094,7 @@
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:bodies-locations/ScriptletInjectionRule",
-    "count": 6,
+    "count": 5,
     "issue": "library-defect"
   },
   {
@@ -1160,7 +1160,7 @@
   {
     "invariant": "COMPONENT",
     "family": "fuzz:random:locations/ScriptletInjectionRule",
-    "count": 13,
+    "count": 12,
     "issue": "library-defect"
   },
   {
@@ -1339,12 +1339,6 @@
   },
   {
     "invariant": "RT-TEXT",
-    "family": "corpus:mutation:bodies-locations/HintCommentRule",
-    "count": 14,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies-locations/HtmlFilteringRule",
     "count": 31,
     "issue": "library-defect"
@@ -1365,12 +1359,6 @@
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:bodies/ElementHidingRule",
     "count": 2,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-TEXT",
-    "family": "corpus:mutation:bodies/HintCommentRule",
-    "count": 14,
     "issue": "library-defect"
   },
   {
@@ -1399,12 +1387,6 @@
   },
   {
     "invariant": "RT-TEXT",
-    "family": "corpus:mutation:default/HintCommentRule",
-    "count": 14,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-TEXT",
     "family": "corpus:mutation:default/HtmlFilteringRule",
     "count": 1,
     "issue": "library-defect"
@@ -1425,12 +1407,6 @@
     "invariant": "RT-TEXT",
     "family": "corpus:mutation:locations/ElementHidingRule",
     "count": 2,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-TEXT",
-    "family": "corpus:mutation:locations/HintCommentRule",
-    "count": 14,
     "issue": "library-defect"
   },
   {
@@ -1461,12 +1437,6 @@
     "invariant": "RT-TEXT",
     "family": "fuzz:random:bodies-locations/ElementHidingRule",
     "count": 3,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-TEXT",
-    "family": "fuzz:random:bodies-locations/HintCommentRule",
-    "count": 1,
     "issue": "library-defect"
   },
   {
@@ -1519,12 +1489,6 @@
   },
   {
     "invariant": "RT-TEXT",
-    "family": "fuzz:random:default/HintCommentRule",
-    "count": 1,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-TEXT",
     "family": "fuzz:random:locations/AgentCommentRule",
     "count": 1,
     "issue": "library-defect"
@@ -1533,12 +1497,6 @@
     "invariant": "RT-TEXT",
     "family": "fuzz:random:locations/CssInjectionRule",
     "count": 32,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-TEXT",
-    "family": "fuzz:random:locations/HintCommentRule",
-    "count": 1,
     "issue": "library-defect"
   },
   {

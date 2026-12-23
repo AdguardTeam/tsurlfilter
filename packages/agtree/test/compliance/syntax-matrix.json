@@ -35988,7 +35988,8 @@
         "doc-comment-012",
         "doc-comment-013",
         "doc-comment-014",
-        "doc-comment-024"
+        "doc-comment-024",
+        "doc-comment-027"
       ]
     },
     {
@@ -36361,7 +36362,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-605"
+        "doc-matrix-605",
+        "doc-comment-028"
       ]
     },
     {

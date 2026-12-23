@@ -81,27 +81,59 @@ const DIRECTIVE_NAMES: readonly string[] = [
 ];
 
 /**
+ * Number of the names at the start of {@link DIRECTIVE_NAMES} that make a
+ * condition.
+ */
+const CONDITION_DIRECTIVE_COUNT = 3;
+
+/**
+ * A letter, a digit or `_`.
+ */
+const WORD_CHARACTER = /\w/;
+
+/**
  * Finds the end of a known directive name. The name must be followed by the
  * end of the line, white space or `(`.
+ *
+ * The directives of a condition are read less strictly, because a line that a
+ * product takes for a part of a condition must not become a comment. Both
+ * AdGuard and uBlock Origin end a condition at `!#endif//x`. Only AdGuard does
+ * it at `!#endifx`, so such a line is an error.
  *
  * @param source Source string.
  * @param start Offset right after `!#`.
  * @param end Exclusive end offset of the rule.
  *
  * @returns End offset of the name, or `-1` if the line is not a directive.
+ *
+ * @throws {AdblockSyntaxError} If a word character follows the name of a
+ * condition directive.
  */
 export function matchDirectiveEnd(source: string, start: number, end: number): number {
-    for (const name of DIRECTIVE_NAMES) {
-        if (source.startsWith(name, start)) {
-            const nameEnd = start + name.length;
-            const next = nameEnd < end ? source.charCodeAt(nameEnd) : CHAR_SPACE;
-            return nameEnd <= end && (next === CHAR_SPACE || next === CHAR_TAB || next === CHAR_OPEN_PAREN)
-                ? nameEnd
-                : -1;
-        }
+    const index = DIRECTIVE_NAMES.findIndex((name) => source.startsWith(name, start));
+    if (index === -1) {
+        return -1;
     }
 
-    return -1;
+    const nameEnd = start + DIRECTIVE_NAMES[index].length;
+    if (nameEnd > end) {
+        return -1;
+    }
+
+    const next = nameEnd < end ? source.charCodeAt(nameEnd) : CHAR_SPACE;
+
+    if (index < CONDITION_DIRECTIVE_COUNT) {
+        if (nameEnd < end && WORD_CHARACTER.test(source.charAt(nameEnd))) {
+            throw new AdblockSyntaxError(
+                `Unexpected text after the name of the "${DIRECTIVE_NAMES[index]}" directive`,
+                nameEnd,
+                end,
+            );
+        }
+        return nameEnd;
+    }
+
+    return next === CHAR_SPACE || next === CHAR_TAB || next === CHAR_OPEN_PAREN ? nameEnd : -1;
 }
 
 /**
@@ -134,16 +166,13 @@ export class PreprocessorCommentParser implements StructuralParser {
         // Directive name starts here
         const nameStart = tokenStart(ctx, ti);
 
-        // Consume name tokens: stop at whitespace, OpenParen, or end
-        while (
-            ti < endTi
-            && ctx.types[ti] !== TokenType.Whitespace
-            && ctx.types[ti] !== TokenType.OpenParen
-        ) {
+        const nameEnd = matchDirectiveEnd(ctx.source, nameStart, ctx.ends[endTi - 1]);
+
+        // Skip the tokens of the name. The last one can have text after the
+        // name, e.g. in `!#endif-x`.
+        while (ti < endTi && ctx.ends[ti] <= nameEnd) {
             ti += 1;
         }
-
-        const nameEnd = ti > 0 ? ctx.ends[ti - 1] : nameStart;
 
         // Skip optional whitespace after directive name
         ti = skipWs(ctx, ti, endTi);
@@ -165,13 +194,21 @@ export class PreprocessorCommentParser implements StructuralParser {
         }
 
         if (ti < endTi) {
-            paramsStart = tokenStart(ctx, ti);
+            paramsStart = Math.max(nameEnd, tokenStart(ctx, ti));
             const lastTi = lastNonWs(ctx, ti, endTi);
             paramsEnd = lastTi >= 0 ? ctx.ends[lastTi] : paramsStart;
 
             const paramEndTi = lastTi >= 0 ? lastTi + 1 : ti;
 
             if (regionEquals(ctx.source, nameStart, nameEnd, IF_DIRECTIVE)) {
+                if (tokenStart(ctx, ti) < nameEnd) {
+                    throw new AdblockSyntaxError(
+                        `Unexpected text after the name of the "${IF_DIRECTIVE}" directive`,
+                        nameEnd,
+                        ctx.ends[ti],
+                    );
+                }
+
                 // eslint-disable-next-line max-len
                 LogicalExpressionParser.parse(ctx, ti, paramEndTi, ctx.data.subarray(dataOffset + CM_PREP_LE_DATA_OFFSET));
             } else if (regionEquals(ctx.source, nameStart, nameEnd, SAFARI_CB_AFFINITY_DIRECTIVE)) {

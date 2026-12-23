@@ -45,9 +45,7 @@
   "RT-TEXT | CssInjectionRule | \"…\" -> \"…\" [whitespace]",
   "RT-TEXT | ElementHidingRule | \"…\" -> \"…\" [middle-substitution@cosmetic-selector]",
   "RT-TEXT | ElementHidingRule | \"…\" -> \"…\" [whitespace]",
-  "RT-TEXT | HintCommentRule | \"…\" -> \"…\" [middle-substitution@comment-text]",
   "RT-TEXT | HtmlFilteringRule | \"…\" -> \"…\" [leading-substitution@cosmetic-prefix]",
   "RT-TEXT | HtmlFilteringRule | \"…\" -> \"…\" [middle-substitution@cosmetic-body]",
-  "RT-TEXT | JsInjectionRule | \"…\" -> \"…\" [whitespace]",
-  "RT-TEXT | ScriptletInjectionRule | \"…\" -> \"…\" [middle-substitution@semicolon]"
+  "RT-TEXT | JsInjectionRule | \"…\" -> \"…\" [whitespace]"
 ]

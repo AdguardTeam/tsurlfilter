@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
+import { RuleGenerator } from '../../../src/generator';
 import {
     type AgentCommentRule,
     type AnyExpressionNode,
@@ -237,6 +238,9 @@ describe('metadata comment nodes', () => {
 describe('preprocessor comment nodes', () => {
     it.each<[string, Located, Located | undefined]>([
         ['!#endif', ['endif', 2, 7], undefined],
+        ['!#endif-x', ['endif', 2, 7], ['-x', 7, 9]],
+        ['!#else//x', ['else', 2, 6], ['//x', 6, 9]],
+        ['!#if!adguard', ['if', 2, 4], ['!adguard', 4, 12]],
         ['!#include ../sections/ads.txt', ['include', 2, 9], ['../sections/ads.txt', 10, 29]],
         // Locations of a parenthesized expression or list exclude the parentheses.
         ['!#if (adguard)', ['if', 2, 4], ['adguard', 6, 13]],
@@ -247,6 +251,40 @@ describe('preprocessor comment nodes', () => {
 
         expect(located(input, rule.name)).toEqual(name);
         expect(located(input, rule.params)).toEqual(params);
+    });
+});
+
+describe('names of condition directives', () => {
+    it.each([
+        ['!#endifx', 'endif', 7],
+        ['!#else_1', 'else', 6],
+        ['!#iframe', 'if', 4],
+    ])('rejects %s', (input, name, start) => {
+        expect(() => parseAst(input)).toThrow(new AdblockSyntaxError(
+            `Unexpected text after the name of the "${name}" directive`,
+            start,
+            input.length,
+        ));
+    });
+
+    it.each([
+        '!#includes',
+        '!#include-x y',
+        '!#safari_cb_affinity-x',
+        '!# endif',
+    ])('reads %s as a comment', (input) => {
+        expect(parseAst(input).type).toBe(CommentRuleType.CommentRule);
+    });
+});
+
+describe('unclosed quotes in hint parameters', () => {
+    it.each([
+        "!+ PLATFORM('a)",
+        '!+ PLATFORM("a, b)',
+        "!+ PLATFORM('a\\'b)",
+        "!#safari_cb_affinity('a)",
+    ])('keeps %s', (input) => {
+        expect(RuleGenerator.generate(parseAst(input))).toBe(input);
     });
 });
 

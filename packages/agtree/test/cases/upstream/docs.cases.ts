@@ -1769,31 +1769,31 @@ const cases: Case[] = [
         id: 'doc-comment-009',
         input: '!#ifabc',
         spec: ['PRE-07'],
-        facts: {
-            kind: 'Comment',
-            type: 'CommentRule',
-            syntax: 'Common',
+        error: {
+            code: 'AdblockSyntaxError',
+            at: 'abc',
         },
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-comment-010',
         input: '!#ifx',
         spec: ['PRE-07'],
-        facts: {
-            kind: 'Comment',
-            type: 'CommentRule',
-            syntax: 'Common',
+        error: {
+            code: 'AdblockSyntaxError',
+            at: 'x',
         },
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-comment-011',
         input: '!#endifabc',
         spec: ['PRE-07'],
-        facts: {
-            kind: 'Comment',
-            type: 'CommentRule',
-            syntax: 'Common',
+        error: {
+            code: 'AdblockSyntaxError',
+            at: 'abc',
         },
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-comment-012',
@@ -1938,6 +1938,28 @@ const cases: Case[] = [
             kind: 'Comment',
             type: 'PreProcessorCommentRule',
             syntax: 'Common',
+        },
+    },
+    {
+        id: 'doc-comment-027',
+        input: '!#endif//x',
+        spec: ['PRE-03'],
+        facts: {
+            kind: 'Comment',
+            type: 'PreProcessorCommentRule',
+            syntax: 'Common',
+        },
+        roundTrip: 'whitespace',
+        roundTripOutput: '!#endif //x',
+    },
+    {
+        id: 'doc-comment-028',
+        input: "!+ PLATFORM('a)",
+        spec: ['HINT-02'],
+        facts: {
+            kind: 'Comment',
+            type: 'HintCommentRule',
+            syntax: 'AdGuard',
         },
     },
     {

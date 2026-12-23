@@ -5,6 +5,7 @@ import {
     type CommentRule,
     type ElementHidingRule,
     type NetworkRule,
+    type PreProcessorCommentRule,
     type ScriptletInjectionRule,
     ValueKind,
 } from '../../src/nodes';
@@ -45,8 +46,11 @@ describe('parsing differences from released versions', () => {
         expect(rule.body.trailingSemicolon).toBe(expected);
     });
 
-    test('text directly after a directive name makes a comment', () => {
-        expect(parser.parse('!#endif$third-party').type).toBe('CommentRule');
+    test('text directly after a directive name is not a part of the name', () => {
+        const rule = parser.parse('!#endif$third-party') as PreProcessorCommentRule;
+
+        expect(rule.name.value).toBe('endif');
+        expect(rule.params).toMatchObject({ type: 'Value', value: '$third-party' });
     });
 
     test('text after a media query block is an error', () => {
