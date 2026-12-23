@@ -141,16 +141,17 @@ export class MatchingResult {
      * of the request, i.e. document-level exclusions.
      * @param resolveText Resolves the text of a rule as written in the filter list,
      * since indexed rules do not keep it.
-     * @param sourceDocumentAllowlistRule Optional document-wide allowlist rule
-     * that a higher-priority or cosmetic frame rule hides. It disables network
-     * filtering and `$cookie`, `$removeparam`, `$removeheader` and
-     * `$urltransform` rules for the frame's sub-requests.
+     * @param sourceDocumentAllowlistRules Optional document-wide allowlist rules
+     * that a higher-priority or cosmetic frame rule hides. They disable network
+     * filtering for the frame's sub-requests, and `$urlblock` rules among them
+     * also disable `$cookie`, `$removeparam`, `$removeheader` and
+     * `$urltransform` rules.
      */
     constructor(
         rules: NetworkRule[],
         sourceRule: NetworkRule | null,
         resolveText: WrittenRuleTextResolver = resolveOwnWrittenText,
-        sourceDocumentAllowlistRule: NetworkRule | null = null,
+        sourceDocumentAllowlistRules: NetworkRule[] = [],
     ) {
         this.basicRule = null;
         this.documentRule = null;
@@ -179,24 +180,17 @@ export class MatchingResult {
             this.urlblockAllowlistRule = sourceRule;
         }
 
-        if (MatchingResult.isUrlblockAllowlistRule(sourceDocumentAllowlistRule)) {
-            this.urlblockAllowlistRule = MatchingResult.pickWithHigherPriority(
-                this.urlblockAllowlistRule,
-                sourceDocumentAllowlistRule,
-            );
-        }
+        sourceDocumentAllowlistRules.forEach((rule) => {
+            if (MatchingResult.isUrlblockAllowlistRule(rule)) {
+                this.urlblockAllowlistRule = MatchingResult.pickWithHigherPriority(
+                    this.urlblockAllowlistRule,
+                    rule,
+                );
+            }
+        });
 
-        // Second - check if blocking rules (generic or all of them) are allowed
-        // generic blocking rules are allowed by default
-        let genericAllowed = true;
-        // basic blocking rules are allowed by default
-        let basicAllowed = true;
-        if (this.documentRule?.isOptionEnabled(NetworkRuleOption.Urlblock)
-            || this.urlblockAllowlistRule) {
-            basicAllowed = false;
-        } else if (this.documentRule?.isOptionEnabled(NetworkRuleOption.Genericblock)) {
-            genericAllowed = false;
-        }
+        const documentAllowlistRules = [this.documentRule, ...sourceDocumentAllowlistRules]
+            .filter((rule): rule is NetworkRule => !!rule && rule.isAllowlist());
 
         // Iterate through the list of rules and fill the MatchingResult
         for (const rule of rules) {
@@ -279,13 +273,9 @@ export class MatchingResult {
             }
 
             // Check blocking rules against $genericblock / $urlblock
-            if (!rule.isAllowlist() && this.documentRule?.isHigherPriority(rule)) {
-                if (!basicAllowed) {
-                    continue;
-                }
-                if (!genericAllowed && rule.isGeneric()) {
-                    continue;
-                }
+            if (!rule.isAllowlist()
+                && MatchingResult.isBlockedByDocumentAllowlist(rule, documentAllowlistRules)) {
+                continue;
             }
 
             this.basicRule = MatchingResult.pickWithHigherPriority(this.basicRule, rule);
@@ -880,6 +870,32 @@ export class MatchingResult {
         });
 
         return filtered.concat([...this.cookieRules.filter((r) => r.isAllowlist())]);
+    }
+
+    /**
+     * Checks if a blocking rule is disabled by a document-wide allowlist rule
+     * that outranks it.
+     *
+     * @param rule Blocking rule to check.
+     * @param documentAllowlistRules Document-wide allowlist rules of the match.
+     *
+     * @returns True if the blocking rule must be skipped.
+     */
+    private static isBlockedByDocumentAllowlist(
+        rule: NetworkRule,
+        documentAllowlistRules: NetworkRule[],
+    ): boolean {
+        return documentAllowlistRules.some((allowlistRule) => {
+            if (!allowlistRule.isHigherPriority(rule)) {
+                return false;
+            }
+
+            if (allowlistRule.isOptionEnabled(NetworkRuleOption.Urlblock)) {
+                return true;
+            }
+
+            return allowlistRule.isOptionEnabled(NetworkRuleOption.Genericblock) && rule.isGeneric();
+        });
     }
 
     /**

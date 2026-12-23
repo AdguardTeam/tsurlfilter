@@ -2241,6 +2241,34 @@ describe('Cosmetic exceptions and network blocking', () => {
         expect(result.getCookieRules()).toEqual([]);
     });
 
+    it.each([
+        ['$genericblock first', ['@@||example.org^$genericblock', '@@||example.org^$content']],
+        ['$content first', ['@@||example.org^$content', '@@||example.org^$genericblock']],
+    ])('keeps the hidden $genericblock allowlist next to %s', (_name, allowlists) => {
+        const contentExceptionRule = '@@||example.org^$content';
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: [
+                    '||ads.net^',
+                    ...allowlists,
+                ].join('\n'),
+            }],
+        });
+
+        const frameUrl = 'https://example.org/';
+        const frameRule = engine.matchFrame(frameUrl);
+        expect(engine.retrieveRuleText(frameRule!.getFilterListId(), frameRule!.getIndex()))
+            .toBe(contentExceptionRule);
+
+        const request = new Request('https://ads.net/x', frameUrl, RequestType.Script);
+        const result = engine.matchRequest(request, frameRule);
+
+        expect(getBasicResultText(engine, request, frameRule)).toBe(contentExceptionRule);
+        expect(result.getCosmeticOption())
+            .toBe(CosmeticOption.CosmeticOptionAll ^ CosmeticOption.CosmeticOptionHtml);
+    });
+
     it('keeps the $content exception of the frame next to a $urlblock allowlist', () => {
         const contentExceptionRule = '@@||example.org^$content,important';
         const engine = Engine.createSync({

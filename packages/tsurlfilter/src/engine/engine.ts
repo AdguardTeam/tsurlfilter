@@ -26,16 +26,16 @@ import { MatchingResult } from './matching-result';
 import { NetworkEngine } from './network-engine';
 
 /**
- * Document-wide allowlist rule hidden by the frame rule that drives cosmetic
+ * Document-wide allowlist rules hidden by the frame rule that drives cosmetic
  * options and `$content` behavior.
  */
-const FRAME_DOCUMENT_ALLOWLIST_RULE = Symbol('frameDocumentAllowlistRule');
+const FRAME_DOCUMENT_ALLOWLIST_RULES = Symbol('frameDocumentAllowlistRules');
 
 /**
- * Frame rule with an optional hidden document-wide allowlist rule.
+ * Frame rule with optional hidden document-wide allowlist rules.
  */
 type FrameRuleWithDocumentAllowlist = NetworkRule & {
-    [FRAME_DOCUMENT_ALLOWLIST_RULE]?: NetworkRule | null;
+    [FRAME_DOCUMENT_ALLOWLIST_RULES]?: NetworkRule[];
 };
 
 /**
@@ -377,9 +377,9 @@ export class Engine {
      * @returns Matching result.
      */
     public matchRequest(request: Request, frameRule: NetworkRule | null = null): MatchingResult {
-        const frameDocumentAllowlistRule = frameRule
-            ? (frameRule as FrameRuleWithDocumentAllowlist)[FRAME_DOCUMENT_ALLOWLIST_RULE] ?? null
-            : null;
+        const frameDocumentAllowlistRules = frameRule
+            ? (frameRule as FrameRuleWithDocumentAllowlist)[FRAME_DOCUMENT_ALLOWLIST_RULES] ?? []
+            : [];
 
         let cacheKey = `${request.url}#${request.sourceHostname}#${request.requestType}`;
 
@@ -395,8 +395,10 @@ export class Engine {
             cacheKey += `#${frameRule.getIndex()}`;
         }
 
-        if (frameDocumentAllowlistRule) {
-            cacheKey += `#${frameDocumentAllowlistRule.getFilterListId()}:${frameDocumentAllowlistRule.getIndex()}`;
+        if (frameDocumentAllowlistRules.length > 0) {
+            cacheKey += `#${frameDocumentAllowlistRules.map(
+                (rule) => `${rule.getFilterListId()}:${rule.getIndex()}`,
+            ).join('-')}`;
         }
 
         const res = this.resultCache.get(cacheKey);
@@ -409,7 +411,7 @@ export class Engine {
             networkRules,
             frameRule,
             this.resolveWrittenText,
-            frameDocumentAllowlistRule,
+            frameDocumentAllowlistRules,
         );
         this.resultCache.set(cacheKey, result);
         return result;
@@ -437,9 +439,10 @@ export class Engine {
 
         let result: NetworkRule | null = null;
         let urlblockResult: NetworkRule | null = null;
-        sourceRules.forEach((r) => {
+        let genericblockResult: NetworkRule | null = null;
+        for (const r of sourceRules) {
             if (!r.isDocumentLevelAllowlistRule()) {
-                return;
+                continue;
             }
 
             const isEqualWithCosmeticOption = result
@@ -455,18 +458,35 @@ export class Engine {
                 && (!urlblockResult || r.isHigherPriority(urlblockResult))) {
                 urlblockResult = r;
             }
-        });
+
+            if (r.isOptionEnabled(NetworkRuleOption.Genericblock)
+                && (!genericblockResult || r.isHigherPriority(genericblockResult))) {
+                genericblockResult = r;
+            }
+        }
 
         if (!result) {
             return urlblockResult;
         }
 
-        if (urlblockResult && urlblockResult !== result) {
+        const hiddenAllowlistRules: NetworkRule[] = [];
+        if (urlblockResult
+            && urlblockResult !== result
+            && !result.isOptionEnabled(NetworkRuleOption.Urlblock)) {
+            hiddenAllowlistRules.push(urlblockResult);
+        }
+        if (genericblockResult
+            && genericblockResult !== result
+            && !result.isOptionEnabled(NetworkRuleOption.Genericblock)) {
+            hiddenAllowlistRules.push(genericblockResult);
+        }
+
+        if (hiddenAllowlistRules.length > 0) {
             const frameRule = Object.assign(
                 Object.create(NetworkRule.prototype) as NetworkRule,
                 result,
             ) as FrameRuleWithDocumentAllowlist;
-            frameRule[FRAME_DOCUMENT_ALLOWLIST_RULE] = urlblockResult;
+            frameRule[FRAME_DOCUMENT_ALLOWLIST_RULES] = hiddenAllowlistRules;
             return frameRule;
         }
 
