@@ -25,18 +25,18 @@ describe('Stealth modifier api', () => {
         expect(modifier.hasStealthOption(StealthOptionName.HideReferrer)).toBeTruthy();
 
         modifier = new StealthModifier('    ');
-        expect(modifier.hasValues()).toBeFalsy();
+        expect(modifier.isValueless()).toBeTruthy();
         expect(loggerMocks.trace).toHaveBeenCalledTimes(0);
 
         modifier = new StealthModifier('referrer|flash');
-        expect(modifier.hasValues()).toBeTruthy();
+        expect(modifier.isValueless()).toBeFalsy();
         expect(modifier.hasStealthOption(StealthOptionName.HideReferrer)).toBeTruthy();
         expect(loggerMocks.trace).toHaveBeenCalledTimes(0);
 
         let traceCalls = 0;
         modifier = new StealthModifier('donottrack|donottrack');
         traceCalls += 1;
-        expect(modifier.hasValues()).toBeTruthy();
+        expect(modifier.isValueless()).toBeFalsy();
         expect(loggerMocks.trace).toHaveBeenCalledTimes(traceCalls);
         expect(loggerMocks.trace).toHaveBeenCalledWith(
             // eslint-disable-next-line max-len
@@ -45,7 +45,8 @@ describe('Stealth modifier api', () => {
 
         modifier = new StealthModifier('webrtc|java');
         traceCalls += 1;
-        expect(modifier.hasValues()).toBeFalsy();
+        expect(modifier.isValueless()).toBeFalsy();
+        expect(modifier.hasStealthOption(StealthOptionName.HideReferrer)).toBeFalsy();
         expect(loggerMocks.trace).toHaveBeenCalledTimes(traceCalls);
         expect(loggerMocks.trace).toHaveBeenCalledWith(
             // eslint-disable-next-line max-len
@@ -65,7 +66,7 @@ describe('Stealth modifier api', () => {
         for (const value of ['fingerprinting', 'referrer|fingerprinting']) {
             const modifier = new StealthModifier(value);
             expect(modifier.hasStealthOption(StealthOptionName.Fingerprinting)).toBeTruthy();
-            expect(modifier.hasValues()).toBeTruthy();
+            expect(modifier.isValueless()).toBeFalsy();
         }
 
         const modifier = new StealthModifier('referrer');
@@ -99,14 +100,16 @@ describe('Stealth modifier api', () => {
         expect(modifier.hasStealthOption(StealthOptionName.ThirdPartyCookies)).toBeFalsy();
     });
 
-    it('specifically indicates if at least one option was set', () => {
+    it('indicates if the modifier value is valueless', () => {
         let modifier = new StealthModifier('3p-cookie');
-        expect(modifier.hasValues()).toBeTruthy();
+        expect(modifier.isValueless()).toBeFalsy();
+        expect(modifier.hasStealthOption(StealthOptionName.ThirdPartyCookies)).toBeTruthy();
 
         modifier = new StealthModifier('1p-cookie|donottrack');
-        expect(modifier.hasValues()).toBeTruthy();
+        expect(modifier.isValueless()).toBeFalsy();
+        expect(modifier.hasStealthOption(StealthOptionName.FirstPartyCookies)).toBeTruthy();
 
         modifier = new StealthModifier('');
-        expect(modifier.hasValues()).toBeFalsy();
+        expect(modifier.isValueless()).toBeTruthy();
     });
 });
