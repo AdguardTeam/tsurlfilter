@@ -52,7 +52,7 @@ type ReceivedSchema = z.infer<typeof receivedSchema>;
  *
  * @returns Matcher result.
  */
-const toBeConvertedProperlyNew = (
+const toBeConvertedProperly = (
     received: unknown,
     converter: BaseConverter,
     method: string,
@@ -187,7 +187,7 @@ const toBeConvertedProperlyNew = (
 
 // Extend Vitest's expect() with the custom matcher
 expect.extend({
-    toBeConvertedProperlyNew,
+    toBeConvertedProperly,
 });
 
-export type ToBeConvertedProperlyNew = typeof toBeConvertedProperlyNew;
+export type ToBeConvertedProperly = typeof toBeConvertedProperly;

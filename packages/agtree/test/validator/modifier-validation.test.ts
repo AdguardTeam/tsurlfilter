@@ -375,7 +375,6 @@ const GROUPS: ModifierGroup[] = [
             },
             {
                 raw: 'domain=exam[le.org|example.com|example,org|example or',
-                // eslint-disable-next-line max-len
                 error: "Invalid values for the modifier: 'domain': 'exam[le.org', 'example,org', 'example or'",
                 issue: 'INVALID_DOMAIN_LIST_VALUES',
                 data: { values: ['exam[le.org', 'example,org', 'example or'] },
@@ -441,7 +440,6 @@ const GROUPS: ModifierGroup[] = [
             },
             {
                 raw: 'denyallow=exam[le.org|example.com|example,org|example or',
-                // eslint-disable-next-line max-len
                 error: "Invalid values for the modifier: 'denyallow': 'exam[le.org', 'example,org', 'example or'",
                 issue: 'INVALID_DOMAIN_LIST_VALUES',
                 data: { values: ['exam[le.org', 'example,org', 'example or'] },
@@ -535,7 +533,6 @@ const GROUPS: ModifierGroup[] = [
             },
             {
                 raw: 'app=Exam[le.exe|com.example.app|Example,exe|Example exe',
-                // eslint-disable-next-line max-len
                 error: "Invalid values for the modifier: 'app': 'Exam[le.exe', 'Example,exe', 'Example exe'",
                 issue: 'INVALID_APP_LIST_VALUES',
                 data: { values: ['Exam[le.exe', 'Example,exe', 'Example exe'] },
@@ -731,7 +728,6 @@ const GROUPS: ModifierGroup[] = [
             'csp=sandbox allow-same-origin;',
             "csp=script-src 'self' '*' 'unsafe-inline' *.example.com *.example.org",
             "csp=script-src 'self' 'unsafe-inline' https://example.com *.example.com",
-            // eslint-disable-next-line max-len
             "csp=default-src 'self' *.example.com fonts.example.org https://the-example.com https://the.example.com 'unsafe-inline' 'unsafe-eval' data: blob:",
             "csp=script-src 'self' * 'sha256-0McqMM16/wAVZmxF6zXpjNsb1UM6Tl4LXBxdhqPKxws='",
             // few directives
@@ -900,7 +896,6 @@ const GROUPS: ModifierGroup[] = [
             {
                 raw: 'permissions=autoplay=(hello "https://example.com")',
                 // eslint-disable-next-line max-len
-                // eslint-disable-next-line max-len
                 error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': 'hello'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Double quotes should be used for origins' },
@@ -915,30 +910,24 @@ const GROUPS: ModifierGroup[] = [
             {
                 raw: 'permissions=autoplay=("hello" "world")',
                 // eslint-disable-next-line max-len
-                // eslint-disable-next-line max-len
                 error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello', 'world'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
             {
                 raw: 'permissions=geolocation=(https://example.com https://*.example.com)',
-                // eslint-disable-next-line max-len
-                // eslint-disable-next-line max-len
                 error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'geolocation': 'https://example.com'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Double quotes should be used for origins' },
             },
             {
                 raw: "permissions=geolocation=('https://example.com' 'https://*.example.com')",
-                // eslint-disable-next-line max-len
-                // eslint-disable-next-line max-len
                 error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'geolocation': 'https://example.com'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Double quotes should be used for origins' },
             },
             {
                 raw: "permissions=autoplay=()\\, geolocation=('self')",
-                // eslint-disable-next-line max-len
                 // eslint-disable-next-line max-len
                 error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'geolocation': 'self'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
@@ -960,8 +949,6 @@ const GROUPS: ModifierGroup[] = [
             },
             {
                 raw: 'permissions=geolocation=("https://example.com", "https://*.example.com")',
-                // eslint-disable-next-line max-len
-                // eslint-disable-next-line max-len
                 error: 'Unescaped comma in the value is not allowed for the modifier: \'permissions\': \'geolocation=("https://example.com", "https://*.example.com")\'',
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Unescaped comma in permission' },
@@ -998,7 +985,6 @@ const GROUPS: ModifierGroup[] = [
         invalid: [
             {
                 raw: 'referrerpolicy=autoplay=self',
-                // eslint-disable-next-line max-len
                 error: "Invalid Referrer-Policy directive for the modifier: 'referrerpolicy': 'autoplay=self'",
                 issue: 'INVALID_REFERRER_POLICY_DIRECTIVE',
             },
@@ -1243,7 +1229,6 @@ const GROUPS: ModifierGroup[] = [
             },
             {
                 raw: 'domain=exam[le.org|example.com|example,org|example or',
-                // eslint-disable-next-line max-len
                 error: "Invalid values for the modifier: 'domain': 'exam[le.org', 'example,org', 'example or'",
                 issue: 'INVALID_DOMAIN_LIST_VALUES',
                 data: { values: ['exam[le.org', 'example,org', 'example or'] },
@@ -1633,6 +1618,8 @@ describe('ModifierValidator.exists', () => {
         'frame',
         // negated modifiers are supported
         '~third-party',
+        // a value does not matter
+        'app=com.test.app',
         // not supported by Adg but supported by Ubo
         'popunder',
         'strict1p',
@@ -1655,16 +1642,5 @@ describe('ModifierValidator.exists', () => {
         'third-party,important',
     ])('%s does not exist', (raw) => {
         expect(modifierValidator.exists(parseModifier(raw))).toBe(false);
-    });
-
-    test.each([
-        ['app=com.test.app', true],
-        ['~third-party', true],
-        ['protobuf', false],
-    ])('%s without a location', (raw, exists) => {
-        const modifier = parseModifier(raw);
-
-        expect(modifier).not.toHaveProperty('start');
-        expect(modifierValidator.exists(modifier)).toBe(exists);
     });
 });

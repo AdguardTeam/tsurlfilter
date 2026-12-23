@@ -8,7 +8,7 @@
 import 'vitest';
 
 import { type ErrorExpectation, type Facts } from '../test/cases/_schema';
-import { type ToBeConvertedProperlyNew } from '../test/setup/custom-matchers/check-conversion-new';
+import { type ToBeConvertedProperly } from '../test/setup/custom-matchers/check-conversion';
 import { type ConversionTarget } from '../test/setup/custom-matchers/to-convert-to';
 
 // Note: first argument is passed to `expect`, so we need to remove it
@@ -21,9 +21,9 @@ declare module 'vitest' {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     interface Matchers<R, T> {
         /**
-         * Checks conversion with the current comparison helper.
+         * Checks that the rule converts to the expected rule texts and that `isConverted` is set as expected.
          */
-        toBeConvertedProperlyNew: RemoveFirstArg<ToBeConvertedProperlyNew>;
+        toBeConvertedProperly: RemoveFirstArg<ToBeConvertedProperly>;
 
         /**
          * Checks conversion to the requested dialect targets.

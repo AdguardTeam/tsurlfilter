@@ -3,7 +3,7 @@
  *
  * @see https://vitest.dev/guide/extending-matchers#extending-matchers
  */
-import './check-conversion-new';
+import './check-conversion';
 import './to-convert-to';
 import './to-have-facts';
 import './to-throw-syntax-error';
