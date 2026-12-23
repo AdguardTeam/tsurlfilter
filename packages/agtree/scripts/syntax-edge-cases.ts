@@ -761,6 +761,32 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         options: { bodies: { html: true } },
     },
     {
+        id: 'doc-cosmetic-064',
+        input: 'example.com#$?##ad { remove: true !important; }',
+        spec: ['COS-05'],
+        facts: cosmeticFacts('CssInjectionRule', 'AdGuard', { domains: ['example.com'] }),
+        roundTrip: 'normalized',
+        roundTripOutput: 'example.com#$?##ad { remove: true; }',
+    },
+    {
+        id: 'doc-cosmetic-065',
+        input: 'example.com#$?#.ad { /* note */ remove: true; padding: 0; }',
+        spec: ['COS-05'],
+        facts: cosmeticFacts('CssInjectionRule', 'AdGuard', { domains: ['example.com'] }),
+        roundTrip: 'normalized',
+        roundTripOutput: 'example.com#$?#.ad { remove: true; padding: 0; }',
+    },
+    {
+        id: 'doc-cosmetic-066',
+        input: 'example.com#$#hide-if-contains /[/{]/ .ad',
+        spec: ['SCRG-14'],
+        facts: cosmeticFacts('ScriptletInjectionRule', 'AdblockPlus', {
+            domains: ['example.com'], args: ['hide-if-contains', '/[/{]/', '.ad'],
+        }),
+        // The `/` in the character class ends the argument too late
+        factsKnown: KnownIssue.LibraryDefect,
+    },
+    {
         id: 'doc-comment-001',
         input: '! aglint-disable some-rule',
         spec: ['CMT-05'],

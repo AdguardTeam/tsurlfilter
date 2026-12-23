@@ -13,6 +13,25 @@ import { SelectorListOrRawGenerator } from '../cosmetic/selector/selector-list-o
 import { DeclarationListGenerator } from './declaration-list-generator';
 
 /**
+ * A CSS string or an unquoted URL.
+ */
+const CSS_TEXT = String.raw`"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|[uU][rR][lL]\((?!\s*["'])(?:\\[^]|[^)\\])*(?:\)|$)`;
+
+/**
+ * A CSS comment, or a text that can contain the same characters.
+ */
+const COMMENT_OR_TEXT = new RegExp(String.raw`/\*[^]*?(?:\*/|$)|${CSS_TEXT}`, 'g');
+
+/**
+ * A removal declaration with the text before it, or a text that can contain the
+ * same characters.
+ */
+const REMOVAL_OR_TEXT = new RegExp(
+    String.raw`((?:^|;)\s*)remove\s*:\s*true(?:\s*!\s*[A-Za-z]+)?(?=\s*(?:;|$))|${CSS_TEXT}`,
+    'g',
+);
+
+/**
  * AdGuard CSS injection generator.
  */
 export class AdgCssInjectionGenerator extends BaseGenerator {
@@ -51,11 +70,12 @@ export class AdgCssInjectionGenerator extends BaseGenerator {
         result.push(SelectorListOrRawGenerator.generate(node.selectorList), SPACE, OPEN_CURLY_BRACKET, SPACE);
 
         if (node.declarationList) {
-            if (node.declarationList.type === NodeType.Raw) {
-                result.push(node.declarationList.value);
-            } else {
-                result.push(DeclarationListGenerator.generate(node.declarationList));
-            }
+            const declarations = node.declarationList.type === NodeType.Raw
+                ? node.declarationList.value
+                : DeclarationListGenerator.generate(node.declarationList);
+            result.push(node.remove
+                ? AdgCssInjectionGenerator.normalizeRemoval(declarations)
+                : declarations);
         } else if (node.remove) {
             // A rule converted from the uBO `:remove()` has no block.
             result.push(AdgCssInjectionGenerator.REMOVE_DECLARATION);
@@ -68,5 +88,28 @@ export class AdgCssInjectionGenerator extends BaseGenerator {
         }
 
         return result.join(EMPTY);
+    }
+
+    /**
+     * Writes the removal declaration in the only form that Extended CSS accepts,
+     * and leaves the other declarations as they are. Extended CSS does not
+     * remove the element with `remove: true !important`, and it rejects comments.
+     *
+     * @param declarations Declaration list that contains the removal declaration.
+     *
+     * @returns Declaration list without comments and with `remove: true`.
+     */
+    private static normalizeRemoval(declarations: string): string {
+        if (!declarations.includes('/*') && !declarations.includes('!')) {
+            return declarations;
+        }
+
+        // The strings and unquoted URLs are matched to skip the text in them
+        return declarations
+            .replace(COMMENT_OR_TEXT, (match) => (match.startsWith('/*') ? EMPTY : match))
+            .replace(REMOVAL_OR_TEXT, (match, start?: string) => (
+                start === undefined ? match : `${start}remove: true`
+            ))
+            .trim();
     }
 }

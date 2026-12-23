@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   line that is only a hostname, e.g. `file-ad`, is a host rule, so `DnsEngine`
   blocks this host and not every host that contains the text.
 - An empty `#%#//scriptlet()` is loaded only as an exception rule.
+- A line such as `## .ad` is loaded as an element hiding rule, not as a comment.
 
 ### Deprecated
 

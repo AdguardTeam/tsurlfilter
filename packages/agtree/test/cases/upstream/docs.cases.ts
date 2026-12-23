@@ -1654,6 +1654,68 @@ const cases: Case[] = [
         },
     },
     {
+        id: 'doc-cosmetic-064',
+        input: 'example.com#$?##ad { remove: true !important; }',
+        spec: ['COS-05'],
+        facts: {
+            kind: 'Cosmetic',
+            type: 'CssInjectionRule',
+            syntax: 'AdGuard',
+            domains: ['example.com'],
+        },
+        roundTrip: 'normalized',
+        roundTripOutput: 'example.com#$?##ad { remove: true; }',
+    },
+    {
+        id: 'doc-cosmetic-065',
+        input: 'example.com#$?#.ad { /* note */ remove: true; padding: 0; }',
+        spec: ['COS-05'],
+        facts: {
+            kind: 'Cosmetic',
+            type: 'CssInjectionRule',
+            syntax: 'AdGuard',
+            domains: ['example.com'],
+        },
+        roundTrip: 'normalized',
+        roundTripOutput: 'example.com#$?#.ad { remove: true; padding: 0; }',
+    },
+    {
+        id: 'doc-cosmetic-066',
+        input: 'example.com#$#hide-if-contains /[/{]/ .ad',
+        spec: ['SCRG-14'],
+        facts: {
+            kind: 'Cosmetic',
+            type: 'ScriptletInjectionRule',
+            syntax: 'AdblockPlus',
+            domains: ['example.com'],
+            args: ['hide-if-contains', '/[/{]/', '.ad'],
+        },
+        factsKnown: KnownIssue.LibraryDefect,
+        dialects: {
+            adguard: {
+                error: {
+                    code: 'DialectNotAccepted',
+                    at: '#$#',
+                },
+                known: KnownIssue.V6Architecture,
+            },
+            ubo: {
+                error: {
+                    code: 'DialectNotAccepted',
+                    at: '#$#',
+                },
+                known: KnownIssue.V6Architecture,
+            },
+            'adguard+ubo': {
+                error: {
+                    code: 'DialectNotAccepted',
+                    at: '#$#',
+                },
+                known: KnownIssue.V6Architecture,
+            },
+        },
+    },
+    {
         id: 'doc-comment-001',
         input: '! aglint-disable some-rule',
         spec: ['CMT-05'],

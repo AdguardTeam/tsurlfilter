@@ -99,15 +99,20 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A line such as `## .ad` or `#@# .ad` is an element hiding rule, not a comment.
 - White space in a domain list, e.g. `example.com, example.org##.ad`, and more
   than one `~` before a domain are an `AdblockSyntaxError`.
-- An `#$#` rule with an unclosed or empty block, e.g. `#$#body { }`, or with an
-  at-rule other than `@media` is an `AdblockSyntaxError`.
-- An empty scriptlet call is allowed only in an exception rule, so
-  `#%#//scriptlet()`, `##+js` and an empty call in an Adblock Plus snippet chain
-  are an `AdblockSyntaxError`.
-- `:remove()` with an argument, e.g. `##.ad:remove(1)`, is an
+- An `#$#` rule with an unclosed or empty block, e.g. `#$#.ad { color: red` or
+  `#$#body { ; }`, with an at-rule other than `@media`, or with an `@media` in
+  another `@media` is an `AdblockSyntaxError`. This includes text that looks like
+  a snippet call with an empty block, e.g. `#$#log {}`.
+- An empty `#%#//scriptlet()` call is allowed only in an exception rule. `##+js`
+  without parentheses and an empty call in an Adblock Plus snippet chain are an
   `AdblockSyntaxError`.
+- `:remove()` with an argument, e.g. `##.ad:remove(1)`, is an
+  `AdblockSyntaxError`. So is `:matches-path()` or `:matches-media()` without
+  an argument.
 - A CSS injection rule with `remove: true` keeps its block in
-  `declarationList`, so other declarations, e.g. `debug: true`, are not lost.
+  `declarationList`, so other declarations, e.g. `debug: true`, are not lost. The
+  generated rule has no comments in this block, and `remove: true !important` is
+  generated as `remove: true`, because Extended CSS accepts only this form.
 - The redirect compatibility table now matches the AdGuard Scriptlets,
   uBlock Origin, and Adblock Plus redirect manifests: aliases, product
   mappings, `docs`, `version_added`, and `resource_types` are corrected.
@@ -257,11 +262,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 - `:matches-path()` after a uBlock Origin scriptlet, e.g.
   `##+js(aopr, a):matches-path(/page)`, is a modifier of the rule and not a part
-  of the last argument.
+  of the last argument. Another modifier after it is an `AdblockSyntaxError`.
 - `#@#^responseheader()` is parsed as an exception rule, and a scriptlet argument
   can end with a backslash, e.g. `##+js(x, b\)`.
 - A `;` in a CSS string or comment no longer splits a declaration.
-- `remove: true-ish` is an ordinary declaration and does not make a removal rule.
+- Only a whole `remove: true` declaration makes a removal rule, so `true-ish` or
+  `(remove: true)` do not.
 - `cloneRule()` and the other clone functions copy every property of a node.
 - Commas in a regular expression no longer split a modifier, e.g. in
   `$removeparam=/x,y,z/`, `$domain=/a,b/|example.com`,

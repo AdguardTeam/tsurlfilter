@@ -32882,7 +32882,9 @@
         ]
       },
       "tests": [
-        "doc-matrix-548"
+        "doc-matrix-548",
+        "doc-cosmetic-064",
+        "doc-cosmetic-065"
       ]
     },
     {
@@ -35285,7 +35287,8 @@
         "doc-cosmetic-058",
         "doc-cosmetic-059",
         "doc-cosmetic-060",
-        "doc-cosmetic-062"
+        "doc-cosmetic-062",
+        "doc-cosmetic-066"
       ],
       "releaseNote": "ABP argument tokenizer: `'` toggles quoting mid-token, `\\ ` escaped space, `\\uNNNN`, `\\n\\r\\t`, other `\\x` -> `x` does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },

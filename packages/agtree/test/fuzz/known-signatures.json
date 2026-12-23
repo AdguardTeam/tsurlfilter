@@ -70,6 +70,5 @@
   "RT-TEXT | JsInjectionRule | \"…\" -> \"…\" [whitespace]",
   "RT-TEXT | PreProcessorCommentRule | \"…\" -> \"…\" [middle-insertion@comment-text]",
   "RT-TEXT | PreProcessorCommentRule | \"…\" -> \"…\" [trailing-deletion@comment-text]",
-  "RT-TEXT | PreProcessorCommentRule | \"…\" -> \"…\" [trailing-insertion@comment-text]",
-  "RT-TEXT | ScriptletInjectionRule | \"…\" -> \"…\" [middle-substitution@semicolon]"
+  "RT-TEXT | PreProcessorCommentRule | \"…\" -> \"…\" [trailing-insertion@comment-text]"
 ]

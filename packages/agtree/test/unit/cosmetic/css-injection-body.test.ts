@@ -266,6 +266,8 @@ describe('CSS injection body', () => {
     it.each<[string, string, string]>([
         ['.textad { remove: true; }', '.textad', 'remove: true;'],
         ['.ad {remove:true;}', '.ad', 'remove:true;'],
+        ['.ad { remove: true !important; }', '.ad', 'remove: true !important;'],
+        ['.ad { /* a */ remove /* b */ : true }', '.ad', '/* a */ remove /* b */ : true'],
         ['.ad { remove:   true ; }', '.ad', 'remove:   true ;'],
         ['.ad { remove: true; display: none; }', '.ad', 'remove: true; display: none;'],
         [".banner { remove: true; content: '}' }", '.banner', "remove: true; content: '}'"],
@@ -278,6 +280,7 @@ describe('CSS injection body', () => {
         [".x { content: 'remove: true' }", { selector: '.x', declarations: "content: 'remove: true'" }],
         ['.x { content: "remove: true" }', { selector: '.x', declarations: 'content: "remove: true"' }],
         ['.ad { no-remove: true; }', { selector: '.ad', declarations: 'no-remove: true;' }],
+        ['.ad { (remove: true) }', { selector: '.ad', declarations: '(remove: true)' }],
         ['.ad { remove: true-ish }', { selector: '.ad', declarations: 'remove: true-ish' }],
         ['.ad { /* remove: true */ color: red }', { selector: '.ad', declarations: '/* remove: true */ color: red' }],
     ])('does not treat %s as a removal', (input, expected) => {
@@ -293,9 +296,14 @@ describe('CSS injection body', () => {
         ['.a { color: red } garbage', 'Unexpected content after the declaration block'],
         ['@media screen { .a { color: red } garbage }', 'Unexpected content after the declaration block'],
         ['.textad { remove: false; }', "Invalid 'remove' property value 'false'"],
+        ['.textad { remove: true false; }', "Invalid 'remove' property value 'true false'"],
         ['.textad { remove: yes; }', "Invalid 'remove' property value 'yes'"],
         ['{ padding: 0; }', 'CSS injection selector list is empty'],
         ['body { }', 'CSS injection declaration list is empty'],
+        ['body { ; }', 'CSS injection declaration list is empty'],
+        ['body {;;}', 'CSS injection declaration list is empty'],
+        ['@media print { @media screen { body { padding: 0; } } }', "A nested '@media' is not supported"],
+        ['@supports (a: b) { body { padding: 0; } }', "Unsupported at-rule '@supports', only '@media' is supported"],
         ['@media { body { padding: 0; } }', 'Media query list is empty'],
     ])('rejects %j', (input, message) => {
         expect(() => parseCssInjectionComponent(input)).toThrow(message);

@@ -820,6 +820,21 @@ export class CosmeticRule implements IRule {
     }
 
     /**
+     * Drops the declarations that Extended CSS ignores: if a rule removes the
+     * element, nothing else in its block has an effect.
+     *
+     * @param ruleNode Cosmetic rule node.
+     *
+     * @returns Node to generate the content from.
+     */
+    private static dropUnusedDeclarations(ruleNode: AnyCosmeticRule): AnyCosmeticRule {
+        if (ruleNode.type !== CosmeticRuleType.CssInjectionRule || !ruleNode.body.remove) {
+            return ruleNode;
+        }
+        return { ...ruleNode, body: { ...ruleNode.body, declarationList: undefined } };
+    }
+
+    /**
      * Validates cosmetic rule node.
      *
      * @param ruleNode Cosmetic rule node to validate.
@@ -874,10 +889,12 @@ export class CosmeticRule implements IRule {
                     // Detect ExtendedCss and unsupported pseudo-classes
                     result.isExtendedCss = selectorListValidationResult.isExtendedCss;
 
-                    // AGTree won't allow the following rule:
-                    // `#$#selector { remove: true; padding: 0; }`
-                    // because it mixes removal and non-removal declarations.
-                    if (ruleNode.body.declarationList) {
+                    // Extended CSS ignores the other declarations of a removal
+                    // rule, e.g. in `#$#.ad { remove: true; padding: 0; }`, so
+                    // they are neither checked nor used.
+                    if (ruleNode.body.remove) {
+                        result.isExtendedCss = true;
+                    } else if (ruleNode.body.declarationList) {
                         // eslint-disable-next-line max-len
                         const declarationListValidationResult = validateDeclarationList(getRawCssListText(ruleNode.body.declarationList));
 
@@ -1083,7 +1100,7 @@ export class CosmeticRule implements IRule {
         this.type = parsedNode.type;
         this.isScriptlet = parsedNode.type === CosmeticRuleType.ScriptletInjectionRule;
 
-        this.content = CosmeticRuleBodyGenerator.generate(parsedNode);
+        this.content = CosmeticRuleBodyGenerator.generate(CosmeticRule.dropUnusedDeclarations(parsedNode));
 
         // Store the scriptlet parameters. They will be used later, when we initialize the scriptlet,
         // but at this point we need to store them in order to avoid double parsing

@@ -15547,7 +15547,6 @@ const cases: Case[] = [
             domains: ['example.com'],
         },
         factsKnown: KnownIssue.LibraryDefect,
-        roundTripKnown: KnownIssue.LibraryDefect,
         dialects: {
             adguard: {
                 error: {

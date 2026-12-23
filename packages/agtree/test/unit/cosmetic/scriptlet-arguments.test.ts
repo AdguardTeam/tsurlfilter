@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CosmeticRuleType, NodeType, type ScriptletInjectionRule } from '../../../src/nodes';
 import { QuoteType } from '../../../src/utils/quotes';
 import { DialectConfiguration } from '../../cases/_schema';
-import { listSourceRanges, parseAst } from '../../helpers/parse';
+import { generateRule, listSourceRanges, parseAst } from '../../helpers/parse';
 
 /**
  * Expected argument: a plain string without quotes, a quoted value, or `null`
@@ -69,6 +69,9 @@ describe('scriptlet arguments', () => {
         ['#$#snippet0 arg0', [['snippet0', 'arg0']]],
         ['example.com#$#log /{}/', [['log', '/{}/']]],
         ['example.com#$#log /[{]/ a', [['log', '/[{]/', 'a']]],
+        ['example.com#$#hide-if-contains a{b .x', [['hide-if-contains', 'a{b', '.x']]],
+        ['example.com#$#log {5; log b', [['log', '{5'], ['log', 'b']]],
+        ["example.com#$#log 'a'b'c'", [['log', "'a'b'c'"]]],
         ["example.com#$#log 'a{' b", [['log', single('a{'), 'b']]],
         ['example.com#$#ul:has(li)', [['ul:has(li)']]],
         ['example.com#$#abort-on-property-read a; log b;', [['abort-on-property-read', 'a'], ['log', 'b']]],
@@ -153,12 +156,33 @@ describe('scriptlet arguments', () => {
         ['example.org##+js(aopr, a):matches-path(/page)', '/page'],
         ['example.org##+js(aopr, a):matches-path( /a b )', '/a b'],
         ['example.org##+js():matches-path(/x(y)/)', '/x(y)/'],
-        ['example.org##+js(aopr, a):matches-path()', undefined],
     ])('reads the path modifier of %s', (input, value) => {
         expect(parseRule(input).modifiers?.children.map((modifier) => [
             modifier.name.value,
             modifier.value?.value,
         ])).toEqual([['matches-path', value]]);
+    });
+
+    it.each([
+        ['example.org##+js(aopr, a):matches-path()', ':matches-path() needs a value'],
+        ['example.org##+js(aopr, a):matches-path( )', ':matches-path() needs a value'],
+        [
+            'example.org##+js(aopr, a):matches-path(/p):matches-media((min-width: 1px))',
+            'only a :matches-path() can stand after it',
+        ],
+        ['example.org##+js(aopr, a):matches-path(/p):style(color: red)', 'only a :matches-path() can stand after it'],
+        ['example.org##+js(aopr, a):matches-path(/p):remove()', 'only a :matches-path() can stand after it'],
+    ])('rejects the modifiers of %s', (input, message) => {
+        expect(() => parseRule(input)).toThrow(`Invalid uBO scriptlet call, ${message}`);
+    });
+
+    it.each([
+        "example.com#$#log 'a'b'c'",
+        String.raw`example.com#$#log 'a\'b' "c'd"`,
+        "example.com#$#log a'b c'd",
+        'example.com#$#hide-if-contains /[/{]/ .x',
+    ])('keeps the arguments of %s', (input) => {
+        expect(generateRule(parseRule(input))).toBe(input);
     });
 
     it('locates the parts of a scriptlet rule', () => {

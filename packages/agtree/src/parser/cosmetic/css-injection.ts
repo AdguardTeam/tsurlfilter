@@ -11,7 +11,12 @@
  * {@link findRawArgumentEnd}.
  */
 
-import { cssStringLength, isCssStringUnterminated, skipCssText } from '../../css/tokenizer/css-token-mapping';
+import {
+    cssCommentLength,
+    cssStringLength,
+    isCssStringUnterminated,
+    skipCssText,
+} from '../../css/tokenizer/css-token-mapping';
 import { isCssIdentRun } from '../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { TokenType } from '../../tokenizer/token-types';
@@ -20,6 +25,7 @@ import {
     lastNonWs,
     regionEquals,
     regionEqualsCI,
+    skipUntil,
     skipWs,
     tokenStart,
 } from '../context';
@@ -232,21 +238,74 @@ function assertNoTrailingContent(ctx: ParserContext, closeBraceTi: number, endTi
 }
 
 /**
- * Scan declaration tokens for `remove: true` pattern.
- * Also validates that `remove:` is only followed by `true`.
+ * Skips white space and CSS comments.
  *
- * Uses token types from the adblock tokenizer to locate candidates,
- * then falls back to source-text comparison (via `regionEquals`) only
- * for the actual keyword check — consistent with how other parsers
- * handle ident matching.
+ * @param types Token types.
+ * @param ti Token index.
+ * @param endTi Exclusive end of the range.
  *
- * CSS strings and comments are skipped, so `content: 'remove: true'` does not
- * set the removal flag. A longer value, e.g. `true-ish`, is an ordinary
- * declaration.
+ * @returns Index of the first other token, or `endTi`.
+ */
+function skipWsAndComments(types: Uint8Array, ti: number, endTi: number): number {
+    while (ti < endTi) {
+        const length = types[ti] === TokenType.Whitespace ? 1 : cssCommentLength(types, ti, endTi);
+        if (length === 0) {
+            return ti;
+        }
+        ti += length;
+    }
+    return endTi;
+}
+
+/**
+ * Checks whether a token is the given word, and not a part of a longer name,
+ * e.g. of `true-ish`.
  *
- * Guards against partial-ident false positives (e.g. `no-remove: true`)
- * by checking that the `Letter` token for "remove" is not preceded by
- * a CSS ident-run token ({@link isCssIdentRun}).
+ * @param ctx Parser context.
+ * @param ti Token index.
+ * @param endTi Exclusive end of the range.
+ * @param word Word to compare with.
+ *
+ * @returns Whether the token is the word.
+ */
+function isWord(ctx: ParserContext, ti: number, endTi: number, word: string): boolean {
+    return ti < endTi
+        && ctx.types[ti] === TokenType.Letter
+        && regionEquals(ctx.source, tokenStart(ctx, ti), ctx.ends[ti], word)
+        && (ti + 1 >= endTi || !isCssIdentRun(ctx.types[ti + 1]));
+}
+
+/**
+ * Checks whether a removal declaration ends at a token. An `!important` can
+ * stand before the end.
+ *
+ * @param ctx Parser context.
+ * @param ti Token index after the value.
+ * @param endTi Exclusive end of the declaration list.
+ *
+ * @returns Whether the declaration has no other text.
+ */
+function isRemovalEnd(ctx: ParserContext, ti: number, endTi: number): boolean {
+    const { types, source, ends } = ctx;
+
+    let next = skipWsAndComments(types, ti, endTi);
+    if (next < endTi && types[next] === TokenType.ExclamationMark) {
+        next = skipWsAndComments(types, next + 1, endTi);
+        if (next >= endTi || !regionEqualsCI(source, tokenStart(ctx, next), ends[next], 'important')) {
+            return false;
+        }
+        next = skipWsAndComments(types, next + 1, endTi);
+    }
+
+    return next >= endTi || types[next] === TokenType.Semicolon;
+}
+
+/**
+ * Checks whether a declaration list has the removal declaration `remove: true`.
+ *
+ * Only a whole declaration counts, so `content: 'remove: true'` and
+ * `(remove: true)` do not remove the element. The declaration can have an
+ * `!important`. A longer value, e.g. `true-ish`, is an ordinary declaration.
  *
  * @param ctx Parser context.
  * @param dlStartTi Declaration list start token index.
@@ -262,96 +321,62 @@ function detectRemoveTrue(
     dlEndTi: number,
 ): boolean {
     const { types, ends, source } = ctx;
-    const REMOVE = 'remove';
-    const TRUE = 'true';
+
+    let depth = 0;
+    let isDeclarationStart = true;
 
     for (let ti = dlStartTi; ti < dlEndTi; ti += 1) {
         // Text in a string or in a comment is not a property, e.g.
         // `content: 'remove: true'`.
         const textEndTi = skipCssText(types, ti, dlEndTi);
         if (textEndTi > ti) {
+            isDeclarationStart &&= cssCommentLength(types, ti, dlEndTi) > 0;
             ti = textEndTi - 1;
             continue;
         }
 
-        // Look for Letter token
-        if (types[ti] !== TokenType.Letter) {
-            // eslint-disable-next-line no-continue
+        const type = types[ti];
+        if (type === TokenType.Whitespace) {
             continue;
         }
 
-        // Guard: "remove" must be a standalone CSS ident, not a substring
-        // of a larger ident like "no-remove". Check the preceding token is
-        // not an ident-run token (Letter, Hyphen, Digit, Underscore,
-        // NonAscii, Escaped).
-        if (ti > dlStartTi && isCssIdentRun(types[ti - 1])) {
-            // eslint-disable-next-line no-continue
-            continue;
+        if (isDeclarationStart && isWord(ctx, ti, dlEndTi, 'remove')) {
+            const colonTi = skipWsAndComments(types, ti + 1, dlEndTi);
+
+            if (colonTi < dlEndTi && types[colonTi] === TokenType.Colon) {
+                const valueTi = skipWsAndComments(types, colonTi + 1, dlEndTi);
+                if (isWord(ctx, valueTi, dlEndTi, 'true') && isRemovalEnd(ctx, valueTi + 1, dlEndTi)) {
+                    return true;
+                }
+
+                if (valueTi < dlEndTi && types[valueTi] !== TokenType.Letter) {
+                    throw new AdblockSyntaxError(
+                        "Invalid 'remove' property value: the 'remove' property only accepts the value 'true'",
+                        tokenStart(ctx, valueTi),
+                        ends[valueTi],
+                    );
+                }
+
+                if (valueTi < dlEndTi && !(valueTi + 1 < dlEndTi && isCssIdentRun(types[valueTi + 1]))) {
+                    const valueStart = tokenStart(ctx, valueTi);
+                    const nextTi = skipUntil(ctx, valueTi, dlEndTi, TokenType.Semicolon);
+                    const valueEnd = ends[lastNonWs(ctx, valueTi, nextTi)];
+                    throw new AdblockSyntaxError(
+                        `Invalid 'remove' property value '${source.slice(valueStart, valueEnd)}': `
+                        + "the 'remove' property only accepts the value 'true'",
+                        valueStart,
+                        valueEnd,
+                    );
+                }
+            }
         }
 
-        // Check if ident is exactly "remove" — regionEquals already
-        // verifies length equality, but we add an explicit length guard
-        // so correctness is self-evident without tracing into that helper.
-        const identStart = ti === 0 ? ctx.sourceStart : ends[ti - 1];
-        const identEnd = ends[ti];
-
-        if (identEnd - identStart !== REMOVE.length
-            || !regionEquals(source, identStart, identEnd, REMOVE)) {
-            // eslint-disable-next-line no-continue
-            continue;
+        if (type === TokenType.OpenParen || type === TokenType.OpenSquare || type === TokenType.OpenBrace) {
+            depth += 1;
+        } else if (type === TokenType.CloseParen || type === TokenType.CloseSquare || type === TokenType.CloseBrace) {
+            depth = Math.max(0, depth - 1);
         }
-
-        // Next non-whitespace must be Colon
-        let next = ti + 1;
-        if (next < dlEndTi && types[next] === TokenType.Whitespace) {
-            next += 1;
-        }
-
-        if (next >= dlEndTi || types[next] !== TokenType.Colon) {
-            // eslint-disable-next-line no-continue
-            continue;
-        }
-
-        // Skip past colon and optional whitespace
-        next += 1;
-        if (next < dlEndTi && types[next] === TokenType.Whitespace) {
-            next += 1;
-        }
-
-        if (next >= dlEndTi) {
-            // eslint-disable-next-line no-continue
-            continue;
-        }
-
-        // Check value — must be an ident
-        if (types[next] !== TokenType.Letter) {
-            throw new AdblockSyntaxError(
-                "Invalid 'remove' property value: the 'remove' property only accepts the value 'true'",
-                tokenStart(ctx, next),
-                ends[next],
-            );
-        }
-
-        if (next + 1 < dlEndTi && isCssIdentRun(types[next + 1])) {
-            // eslint-disable-next-line no-continue
-            continue;
-        }
-
-        const valStart = ends[next - 1];
-        const valEnd = ends[next];
-
-        // Exact length + content match for "true".
-        if (valEnd - valStart === TRUE.length
-            && regionEquals(source, valStart, valEnd, TRUE)) {
-            return true;
-        }
-
-        throw new AdblockSyntaxError(
-            `Invalid 'remove' property value '${source.slice(valStart, valEnd)}': `
-            + "the 'remove' property only accepts the value 'true'",
-            valStart,
-            valEnd,
-        );
+        isDeclarationStart = type === TokenType.Semicolon && depth === 0;
     }
 
     return false;
@@ -413,29 +438,34 @@ function rejectAtRule(ctx: ParserContext, ti: number, endTi: number): void {
     const start = tokenStart(ctx, ti);
     const end = ctx.ends[nameEndTi - 1];
     throw new AdblockSyntaxError(
-        `Unsupported at-rule '${ctx.source.slice(start, end)}', only '@media' is supported`,
+        matchAtMedia(ctx, ti, endTi) > 0
+            ? "A nested '@media' is not supported"
+            : `Unsupported at-rule '${ctx.source.slice(start, end)}', only '@media' is supported`,
         start,
         end,
     );
 }
 
 /**
- * Finds the end of a regexp literal of an ABP snippet argument.
+ * Checks whether a text starts as an ABP snippet call: a snippet name and then
+ * white space, a `;` or the end.
  *
- * @param types Token types.
- * @param slashTi Token index of the opening `/`.
- * @param endTi Exclusive end of the range.
+ * @param ctx Parser context.
+ * @param startTi First token of the body.
+ * @param endTi Exclusive end of the body.
  *
- * @returns Token index of the closing `/`, or `-1`.
+ * @returns Whether the text can be a snippet call.
  */
-function findSnippetRegexEnd(types: Uint8Array, slashTi: number, endTi: number): number {
-    for (let ti = slashTi + 1; ti < endTi; ti += 1) {
-        if (types[ti] === TokenType.Slash) {
-            return ti;
-        }
+function startsWithSnippetName(ctx: ParserContext, startTi: number, endTi: number): boolean {
+    const { types } = ctx;
+    let ti = startTi;
+
+    // Letter, Hyphen, Digit and Underscore
+    while (ti < endTi && types[ti] <= TokenType.Underscore) {
+        ti += 1;
     }
 
-    return -1;
+    return ti > startTi && (ti >= endTi || types[ti] === TokenType.Whitespace || types[ti] === TokenType.Semicolon);
 }
 
 /**
@@ -443,8 +473,10 @@ function findSnippetRegexEnd(types: Uint8Array, slashTi: number, endTi: number):
  * snippet call.
  *
  * A CSS injection ends with the block of its rule. A body that starts with an
- * at-rule or that opens a block without closing it is neither of them, so it is
- * also handled as CSS, and the CSS parser reports the error.
+ * at-rule is also handled as CSS, and so is a body that opens a block without
+ * closing it, if it does not start as a snippet call. The CSS parser reports
+ * the error of these. The arguments of a snippet can contain any brace, e.g.
+ * `hide-if-contains /[/{]/ .ad`.
  *
  * @param ctx Parser context.
  * @param startTi First token of the body.
@@ -464,10 +496,12 @@ export function isCssInjectionBody(ctx: ParserContext, startTi: number, endTi: n
         return findOpenBrace(ctx, startTi, endTi, 0) !== -1;
     }
 
-    // Look for a block without a closing brace. Strings and regexp literals of
-    // snippet arguments can contain any brace.
+    if (startsWithSnippetName(ctx, startTi, endTi)) {
+        return false;
+    }
+
+    // Look for a block without a closing brace
     let depth = 0;
-    let hasUnclosedLiteral = false;
     for (let ti = startTi; ti < endTi; ti += 1) {
         const type = types[ti];
         if (type === TokenType.OpenBrace) {
@@ -476,10 +510,6 @@ export function isCssInjectionBody(ctx: ParserContext, startTi: number, endTi: n
             depth = Math.max(0, depth - 1);
         } else if (type === TokenType.Quote || type === TokenType.Apostrophe) {
             ti += cssStringLength(types, ti, endTi) - 1;
-        } else if (type === TokenType.Slash && !hasUnclosedLiteral) {
-            const literalEndTi = findSnippetRegexEnd(types, ti, endTi);
-            hasUnclosedLiteral = literalEndTi === -1;
-            ti = hasUnclosedLiteral ? ti : literalEndTi;
         }
     }
 
@@ -529,7 +559,7 @@ export class AdgCssInjectionParser implements StructuralParser {
         dataOffset = 0,
         required = true,
     ): boolean {
-        const { ends, data } = ctx;
+        const { types, ends, data } = ctx;
         const bodyStart = startTi > 0 ? ends[startTi - 1] : ctx.sourceStart;
         const bodyEnd = endTi > 0 && endTi <= ctx.tokenCount ? ends[endTi - 1] : bodyStart;
 
@@ -671,7 +701,16 @@ export class AdgCssInjectionParser implements StructuralParser {
         const dlCandidateStartTi = skipWs(ctx, innerOpenBraceTi + 1, endTi);
         const dlEndTi = lastNonWs(ctx, dlCandidateStartTi, innerCloseBraceTi);
 
-        if (dlEndTi < 0) {
+        // A block with only `;` has no declaration either
+        let firstTextTi = dlCandidateStartTi;
+        while (
+            firstTextTi < innerCloseBraceTi
+            && (types[firstTextTi] === TokenType.Semicolon || types[firstTextTi] === TokenType.Whitespace)
+        ) {
+            firstTextTi += 1;
+        }
+
+        if (firstTextTi >= innerCloseBraceTi) {
             throw new AdblockSyntaxError(
                 EMPTY_DECLARATION_LIST_ERROR,
                 ends[innerOpenBraceTi],

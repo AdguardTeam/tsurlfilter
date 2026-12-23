@@ -126,7 +126,6 @@ const CURATED_FACT_DEFECTS = new Set([
 const CURATED_ROUNDTRIP_DEFECTS = new Set([
     'HINT-02',
     'PRE-04',
-    'SCRG-14',
 ]);
 const SEED_CASES = new Map(
     [commentBasic, cosmeticBasic, modifierErrors, networkBasic, whitespace]

@@ -939,6 +939,17 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
                         );
                     }
 
+                    if (modBit === UBO_MOD_BIT_MATCHES_PATH || modBit === UBO_MOD_BIT_MATCHES_MEDIA) {
+                        const argumentTi = skipWs(ctx, identEndTi + 1, endTi);
+                        if (argumentTi < endTi && types[argumentTi] === TokenType.CloseParen) {
+                            throw new AdblockSyntaxError(
+                                `:${source.slice(identStart, identEnd)}() needs a value`,
+                                tokenStart(ctx, ti),
+                                ends[argumentTi],
+                            );
+                        }
+                    }
+
                     if (modBit === UBO_MOD_BIT_REMOVE) {
                         const argumentTi = skipWs(ctx, identEndTi + 1, endTi);
                         if (argumentTi < endTi && types[argumentTi] !== TokenType.CloseParen) {

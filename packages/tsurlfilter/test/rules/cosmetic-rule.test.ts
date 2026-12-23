@@ -786,6 +786,18 @@ describe('CosmeticRule.CSS', () => {
         expect(rule).toBeTruthy();
     });
 
+    it.each([
+        'example.com#$?#.ad { remove: true !important; }',
+        'example.com#$?#.ad { /* note */ remove: true }',
+        'example.com#$?#.ad { remove: true; background: url(https://example.org/a.png) }',
+        'example.com#$#.ad { remove: true; padding: 0; }',
+    ])('uses only the removal of %s', (ruleText) => {
+        const rule = createCosmeticRule(ruleText, 0);
+
+        expect(rule.isExtendedCss()).toBe(true);
+        expect(rule.getContent()).toBe('.ad { remove: true; }');
+    });
+
     it('checks backslash in cosmetic rules content', () => {
         const backslashInElemhideRules = createCosmeticRule('example.org###Meebo\\:AdElement\\.Root', 0);
         expect(backslashInElemhideRules).toBeDefined();

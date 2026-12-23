@@ -86,6 +86,26 @@ function getParameterQuoteType(raw: string): QuoteType {
 }
 
 /**
+ * Checks whether a quoted argument has the same quote also between its first and
+ * last character, e.g. `'a'b'c'`. Escaped quotes do not count.
+ *
+ * @param raw Raw parameter text.
+ *
+ * @returns Whether the argument has an inner quote.
+ */
+function hasInnerQuote(raw: string): boolean {
+    for (let i = 1; i < raw.length - 1; i += 1) {
+        if (raw[i] === ESCAPE_CHARACTER) {
+            i += 1;
+        } else if (raw[i] === raw[0]) {
+            return QuoteUtils.getStringQuoteType(raw) !== QuoteType.None;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Scriptlet injection cosmetic rule AST parser.
  *
  * Handles ADG (`#%#//scriptlet(…)`), UBO (`##+js(…)`), and
@@ -378,7 +398,9 @@ export class ScriptletInjectionAstBuilder {
                     parameterList.children.push(null);
                 } else {
                     const raw = source.slice(pStart, pEnd);
-                    const quoteType = getParameterQuoteType(raw);
+                    // Adblock Plus joins quoted and other parts of an argument,
+                    // e.g. `'a'b'c'`. Such an argument keeps its text.
+                    const quoteType = hasInnerQuote(raw) ? QuoteType.None : getParameterQuoteType(raw);
                     const param: Parameter = {
                         type: NodeType.Parameter,
                         value: quoteType !== QuoteType.None ? QuoteUtils.removeQuotesAndUnescape(raw) : raw,

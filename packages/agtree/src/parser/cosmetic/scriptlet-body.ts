@@ -35,6 +35,7 @@ import {
     UBO_SCRIPTLET_MASK,
     UBO_SCRIPTLET_MASK_LEGACY,
 } from '../../utils/constants';
+import { isRegexPattern } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
 import {
     CTX_STATUS_HARD_CAP,
@@ -74,6 +75,15 @@ import {
 } from './constants';
 
 /**
+ * Starts of the uBO modifiers that cannot follow a scriptlet call.
+ */
+const UBO_MODIFIER_CALLS: readonly string[] = [
+    UboPseudoName.MatchesMedia,
+    UboPseudoName.Style,
+    UboPseudoName.Remove,
+].map((name) => `${name}(`);
+
+/**
  * Start of the only uBO modifier that a scriptlet call can have.
  */
 const UBO_MATCHES_PATH_CALL = `:${UboPseudoName.MatchesPath}(`;
@@ -98,6 +108,8 @@ const UBO_ERRORS = {
     NO_OPENING_PARENTHESIS: `Invalid uBO scriptlet call, no opening parentheses '${OPEN_PARENTHESIS}' found`,
     NO_CLOSING_PARENTHESIS: `Invalid uBO scriptlet call, no closing parentheses '${CLOSE_PARENTHESIS}' found`,
     NO_SCRIPTLET_NAME: 'Invalid uBO scriptlet call, no scriptlet name specified',
+    NO_MATCHES_PATH_VALUE: 'Invalid uBO scriptlet call, :matches-path() needs a value',
+    SECOND_SUFFIX: 'Invalid uBO scriptlet call, only a :matches-path() can stand after it',
     MIXED_MODIFIERS: 'Cannot mix AdGuard modifier list [$...] with uBO pseudo-class modifiers',
     WHITESPACE_AFTER_MASK: 'Invalid uBO scriptlet call, whitespace is not allowed after the scriptlet call mask',
 };
@@ -517,20 +529,52 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
         }
         valueStartTi = skipWs(ctx, valueStartTi, closeParenTi);
         valueStart = tokenStart(ctx, valueStartTi);
-        const hasValue = valueStartTi < closeParenTi;
+        if (valueStartTi >= closeParenTi) {
+            throw new AdblockSyntaxError(UBO_ERRORS.NO_MATCHES_PATH_VALUE, start, end);
+        }
+        const valueEnd = ctx.ends[skipWsBack(ctx, closeParenTi - 1, valueStartTi)];
+        ScriptletBodyParser.rejectSecondSuffix(ctx, valueStartTi, closeParenTi, valueEnd);
 
         data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_NAME_START] = start + 1;
         data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_NAME_END] = nameEnd;
         data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_FLAGS] = 0;
-        data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_VALUE_START] = hasValue ? valueStart : NO_VALUE;
-        data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_VALUE_END] = hasValue
-            ? ctx.ends[skipWsBack(ctx, closeParenTi - 1, valueStartTi)]
-            : NO_VALUE;
+        data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_VALUE_START] = valueStart;
+        data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_VALUE_END] = valueEnd;
         data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_SRC_START] = start;
         data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_SRC_END] = end;
         data[CR_MODIFIER_COUNT_OFFSET] = 1;
         // eslint-disable-next-line no-bitwise
         data[CR_FLAGS_OFFSET] |= CR_FLAG_HAS_UBO_MODS;
+    }
+
+    /**
+     * Rejects another uBO modifier after the `:matches-path()` of a scriptlet
+     * call, e.g. `:matches-path(/a):style(color: red)`. Without this check its
+     * text would be a part of the path.
+     *
+     * @param ctx Parser context.
+     * @param startTi First token of the path.
+     * @param endTi Exclusive end of the path.
+     * @param valueEnd Source offset of the end of the path.
+     *
+     * @throws AdblockSyntaxError if there is another modifier.
+     */
+    private static rejectSecondSuffix(ctx: ParserContext, startTi: number, endTi: number, valueEnd: number): void {
+        const { types, source, ends } = ctx;
+        if (isRegexPattern(source, tokenStart(ctx, startTi), valueEnd)) {
+            return;
+        }
+
+        for (let ti = startTi + 1; ti < endTi; ti += 1) {
+            if (types[ti] !== TokenType.Colon || types[ti - 1] !== TokenType.CloseParen) {
+                continue;
+            }
+            const nameStart = ends[ti];
+            const isModifier = UBO_MODIFIER_CALLS.some((call) => source.startsWith(call, nameStart));
+            if (isModifier) {
+                throw new AdblockSyntaxError(UBO_ERRORS.SECOND_SUFFIX, tokenStart(ctx, ti), ends[endTi]);
+            }
+        }
     }
 
     /**
