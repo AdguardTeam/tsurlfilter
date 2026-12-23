@@ -321,6 +321,8 @@ describe('performance revision baseline builder', () => {
         writeFileSync(path.join(worktrees, `${COMMIT}.lock`), 'interrupted');
         mkdirSync(path.join(builds, `.build-${COMMIT}-interrupted`));
         const otherCommit = 'c'.repeat(40);
+        const otherWorktreePath = path.join(worktrees, otherCommit);
+        git.addWorktree(packageRoot, otherWorktreePath, otherCommit);
         writeFileSync(path.join(worktrees, `${otherCommit}.lock`), 'interrupted');
         mkdirSync(path.join(builds, `.build-${otherCommit}-interrupted`));
         mkdirSync(path.join(builds, otherCommit));
@@ -328,6 +330,7 @@ describe('performance revision baseline builder', () => {
         await BaselineBuilder.cleanup(packageRoot, { git });
 
         expect(git.removeWorktree).toHaveBeenCalledWith(packageRoot, worktreePath);
+        expect(git.removeWorktree).toHaveBeenCalledWith(packageRoot, otherWorktreePath);
         expect(readdirSync(worktrees)).toEqual([]);
         expect(readdirSync(builds)).toEqual([otherCommit]);
     });

@@ -533,7 +533,7 @@ visibility does not guarantee durability after power loss.
 Stop active builds, report producers, and baseline writers. Then run:
 
 ```bash
-pnpm perf:baseline HEAD --cleanup
+pnpm perf:baseline --cleanup
 ```
 
 Cleanup removes the generated worktrees, locks, and staging files of every
@@ -574,7 +574,8 @@ The report includes `FilterList`, engine creation from text and converted
 lists, forced materialization, request replay, parser counts, and memory.
 Request replay sends 100 different requests to one engine of the complete list
 and reports the time per request. The engine's result cache is cleared before
-every pass. All other stages report the time per line.
+every pass, and so is its cache of materialized rules before every
+materialization pass. All other stages report the time per line.
 Preparation stays outside timed regions. Chunk sizing uses run-only warm-up
 durations. Parser counters are disabled outside the count phase.
 Each memory sample uses a fresh process with `--expose-gc`. Cumulative

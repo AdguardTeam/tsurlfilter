@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { BenchmarkFamily, BenchmarkList, PerformanceDatasets } from './datasets';
-import type { DownstreamMemoryProcessResult, DownstreamProcessResult } from './downstream';
+import type { DownstreamGraphEvidence, DownstreamMemoryProcessResult, DownstreamProcessResult } from './downstream';
 import { DownstreamBenchmark } from './downstream';
 import { BuiltDownstreamAdapter, type DownstreamEngineLoadOptions } from './downstream-engine';
 import { DownstreamMemory } from './downstream-memory';
@@ -85,6 +85,11 @@ export interface DownstreamMemoryWorkerOutput {
      * Numeric memory sample when the API is compatible.
      */
     result?: DownstreamMemoryProcessResult;
+
+    /**
+     * Measured graph fingerprint and redirect evidence of a numeric sample.
+     */
+    graph?: DownstreamGraphEvidence;
 
     /**
      * Explicit API or garbage-collection unavailability reason.
@@ -219,6 +224,7 @@ export class DownstreamWorker {
                     linesUsed: lines.length,
                     ...sample,
                 },
+                graph: adapter.graphEvidence,
             };
         } catch (error) {
             return {

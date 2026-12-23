@@ -52,6 +52,11 @@ interface BuiltRuleStorage {
      * Materializes one rule by storage index.
      */
     retrieveRule: (index: number) => unknown;
+
+    /**
+     * Materialized rules. The property is private in the engine source.
+     */
+    cache: { clear: () => void };
 }
 
 /**
@@ -381,7 +386,10 @@ export class BuiltDownstreamAdapter implements DownstreamAdapter, DownstreamMemo
             return this.createEngineFromList(input.list as BuiltFilterList).getRulesCount() + 1;
         }
         if (input.stage === DownstreamStage.Materialization) {
-            return this.materialize(input.engine);
+            const engine = input.engine as BuiltEngine;
+            // Without this, a repeated pass would read the rules of the first pass from the cache.
+            engine.ruleStorage.cache.clear();
+            return this.materialize(engine);
         }
         const { engine, requests } = input as { engine: BuiltEngine; requests: unknown[] };
         // Without this, a repeated pass would measure the cache instead of the matching.

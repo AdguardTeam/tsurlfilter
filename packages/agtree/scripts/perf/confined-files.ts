@@ -1,3 +1,4 @@
+import { lstatSync } from 'node:fs';
 import {
     rename as fsRename,
     lstat,
@@ -71,8 +72,7 @@ export class ConfinedFiles {
                 // eslint-disable-next-line no-await-in-loop
                 await mkdir(directory);
             }
-            // eslint-disable-next-line no-await-in-loop
-            await ConfinedFiles.assertDirectory(directory);
+            ConfinedFiles.assertDirectory(directory);
         }
         return directory;
     }
@@ -108,8 +108,7 @@ export class ConfinedFiles {
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
                 throw new Error(
-                    // eslint-disable-next-line max-len
-                    `${noun} lock exists: ${lockPath}. Stop the other command, then run pnpm perf:baseline HEAD --cleanup`,
+                    `${noun} lock exists: ${lockPath}. Stop the other command, then run pnpm perf:baseline --cleanup`,
                 );
             }
             throw error;
@@ -132,7 +131,7 @@ export class ConfinedFiles {
         let stagingDirectory: string | undefined;
         try {
             if (await ConfinedFiles.pathExists(outputPath)) {
-                await ConfinedFiles.assertRegularFile(outputPath);
+                ConfinedFiles.assertFile(outputPath);
                 if (!options.force) {
                     throw new Error(`${noun} already exists: ${outputPath}. Use --force to replace it`);
                 }
@@ -160,7 +159,7 @@ export class ConfinedFiles {
         if (!await ConfinedFiles.pathExists(directory)) {
             return;
         }
-        await ConfinedFiles.assertDirectory(directory);
+        ConfinedFiles.assertDirectory(directory);
         const entries = await readdir(directory);
         await Promise.all(entries.filter(isStale).map((entry) => (
             rm(path.join(directory, entry), { recursive: true, force: true })
@@ -168,24 +167,24 @@ export class ConfinedFiles {
     }
 
     /**
-     * Requires a directory that is not a symlink.
+     * Requires an existing directory that is not a symlink.
      *
-     * @param directory Directory to inspect.
+     * @param directoryPath Directory to inspect.
      */
-    private static async assertDirectory(directory: string): Promise<void> {
-        const metadata = await lstat(directory);
+    public static assertDirectory(directoryPath: string): void {
+        const metadata = lstatSync(directoryPath);
         if (!metadata.isDirectory() || metadata.isSymbolicLink()) {
-            throw new Error(`Expected a real directory without symlinks: ${directory}`);
+            throw new Error(`Expected a real directory without symlinks: ${directoryPath}`);
         }
     }
 
     /**
-     * Requires a regular file that is not a symlink.
+     * Requires an existing regular file that is not a symlink.
      *
      * @param filePath File to inspect.
      */
-    private static async assertRegularFile(filePath: string): Promise<void> {
-        const metadata = await lstat(filePath);
+    public static assertFile(filePath: string): void {
+        const metadata = lstatSync(filePath);
         if (!metadata.isFile() || metadata.isSymbolicLink()) {
             throw new Error(`Expected a regular file without symlinks: ${filePath}`);
         }

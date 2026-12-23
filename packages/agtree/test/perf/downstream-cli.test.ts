@@ -1,8 +1,11 @@
+import { pathToFileURL } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import { BenchmarkList } from '../../scripts/perf/datasets';
-import type { DownstreamProcessResult } from '../../scripts/perf/downstream';
+import type { DownstreamGraphEvidence, DownstreamProcessResult } from '../../scripts/perf/downstream';
 import { DownstreamStage } from '../../scripts/perf/downstream';
+import type { DownstreamArtifactGraph } from '../../scripts/perf/downstream-artifacts';
 import { DownstreamCli } from '../../scripts/perf/downstream-cli';
 import { type DownstreamMemoryWorkerOutput, DownstreamWorkerMode } from '../../scripts/perf/downstream-worker';
 import { ImplementationRole } from '../../scripts/perf/method';
@@ -63,6 +66,36 @@ describe('perf:downstream arguments', () => {
         expect(DownstreamCli.availabilityStatus(warnings, 'documented compatibility probe')).toBe(
             PerformanceCommandStatus.Ok,
         );
+    });
+
+    it('refuses a build that changed before a memory process', () => {
+        const entry = '/dist/index.js';
+        const graph = (graphSha256: string): DownstreamArtifactGraph => ({
+            engineEntryPath: '/engine/index.js',
+            engineFacadePath: '/engine/facade.js',
+            entries: {
+                '@adguard/agtree': entry,
+                '@adguard/agtree/parser': entry,
+                '@adguard/agtree/generator': entry,
+                '@adguard/agtree/utils': entry,
+            },
+            graphSha256,
+            warnings: [],
+        });
+        const evidence = (graphSha256: string): DownstreamGraphEvidence => ({
+            role: ImplementationRole.Head,
+            graphSha256,
+            redirects: { '@adguard/agtree': pathToFileURL(entry).href },
+            importers: {},
+        });
+        const check = (memorySha256: string) => () => DownstreamCli.graphReferences(
+            [evidence('head'), evidence(memorySha256)],
+            graph('head'),
+            graph('base'),
+        );
+
+        expect(check('head')()).toEqual({ headGraphSha256: 'head', baseGraphSha256: 'unavailable' });
+        expect(check('rebuilt')).toThrow(/head graph hash does not match/);
     });
 
     it.each([
