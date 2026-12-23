@@ -2,10 +2,9 @@ import { describe, expect, test } from 'vitest';
 
 import type { NetworkRule } from '../../src/nodes';
 import {
-    findRegexClosingSlash,
     findUnescapedSlash,
-    isInCharacterClass,
     isRegexPattern,
+    RegexLiteralFinder,
     skipRegexFlags,
 } from '../../src/utils/regex-pattern';
 import { RegExpUtils } from '../../src/utils/regexp';
@@ -51,18 +50,38 @@ describe('regexp literal search', () => {
         ['/a[/b/c', 3],
         ['/abc', -1],
     ])('finds the closing slash of %s at %i', (text, expected) => {
-        expect(findRegexClosingSlash(text, 1, text.length)).toBe(expected);
+        expect(new RegexLiteralFinder().findClosingSlash(text, 1, text.length)).toBe(expected);
     });
 
     test('stops at the end of the range', () => {
-        expect(findRegexClosingSlash('/ab/', 1, 3)).toBe(-1);
+        expect(new RegexLiteralFinder().findClosingSlash('/ab/', 1, 3)).toBe(-1);
         expect(findUnescapedSlash('ab/', 0, 2)).toBe(-1);
         expect(skipRegexFlags('gig', 0, 2)).toBe(2);
     });
 
-    test('knows whether an offset is in a character class', () => {
-        expect(isInCharacterClass('a[/]b', 0, 2)).toBe(true);
-        expect(isInCharacterClass('a[/]b', 0, 4)).toBe(false);
-        expect(isInCharacterClass(String.raw`a\[/`, 0, 3)).toBe(false);
+    test.each([
+        '/[a,/[b,/c',
+        '/[a,/[b,]/x,/d/[e',
+        '/a/,/[b]/,/[c/,/d[/]/',
+        String.raw`/[a\]/,/[b\/]/,/\[c/[`,
+        '/[a]/,/[b]/,/[c/',
+    ])('finds the same end with a kept result in %s', (text) => {
+        const finder = new RegexLiteralFinder();
+
+        for (let i = 0; i < text.length; i += 1) {
+            if (text[i] === '/' && text[i - 1] !== '\\') {
+                expect(finder.findClosingSlash(text, i + 1, text.length))
+                    .toBe(new RegexLiteralFinder().findClosingSlash(text, i + 1, text.length));
+            }
+        }
+    });
+
+    test('forgets the kept result', () => {
+        const finder = new RegexLiteralFinder();
+
+        expect(finder.findClosingSlash('/[ab/', 1, 5)).toBe(4);
+        finder.reset();
+        expect(finder.findClosingSlash('/[/]/', 1, 5)).toBe(4);
+        expect(finder.findClosingSlash('/[/]/', 1, 4)).toBe(2);
     });
 });

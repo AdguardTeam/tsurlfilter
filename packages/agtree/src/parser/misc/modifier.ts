@@ -274,8 +274,10 @@ export class ModifierParser implements RecordParser {
                 valEndTi = ti;
             } else if (ValueParser.isReplaceName(ctx.source, nameStartIdx, nameEndIdx)) {
                 valEndTi = ValueParser.parseReplace(ctx, ti, tokenCount);
-            } else if (regionEquals(ctx.source, nameStartIdx, nameEndIdx, 'header')) {
+            } else if (ValueParser.isHeaderName(ctx.source, nameStartIdx, nameEndIdx)) {
                 valEndTi = ValueParser.parseHeader(ctx, ti, tokenCount);
+            } else if (regionEquals(ctx.source, nameStartIdx, nameEndIdx, 'urlskip')) {
+                valEndTi = ValueParser.parseSteps(ctx, ti, tokenCount);
             } else {
                 valEndTi = ValueParser.parseStandard(ctx, ti, tokenCount);
             }

@@ -27,6 +27,8 @@ describe('host rule', () => {
         ['0.0.0.0 example.com ## x', '0.0.0.0', ['example.com'], '# x'],
         ['0.0.0.0 example.com # a$$b', '0.0.0.0', ['example.com'], 'a$$b'],
         ['0.0.0.0 example.com # $script,a b', '0.0.0.0', ['example.com'], '$script,a b'],
+        ['0.0.0.0 example.com#comment', '0.0.0.0', ['example.com'], 'comment'],
+        ['0.0.0.0 example.com##.ad', '0.0.0.0', ['example.com'], '#.ad'],
         ['example.com # $script,a b', '0.0.0.0', ['example.com'], '$script,a b'],
     ])('splits %s into its parts', (input, ip, hostnames, comment) => {
         const rule = parseAst(input, { hostRules: true });
@@ -68,6 +70,7 @@ describe('host rule', () => {
         `${'a.'.repeat(126)}aa`,
         'example.com example.org',
         '0.0.0.0 example..com',
+        'example.com#ad',
     ])('reads %s as a network rule', (input) => {
         expect(parseAst(input, { hostRules: true })).toMatchObject({
             type: NetworkRuleType.NetworkRule,
@@ -82,8 +85,24 @@ describe('host rule', () => {
         },
     );
 
+    it.each(['::1 -#', '0.0.0.0 - # c', '0.0.0.0 example.com b..c #x y', 'example.com#ad'])(
+        'keeps the text after # when %s is not a host rule',
+        (input) => {
+            const rule = parseAst(input, { hostRules: true });
+
+            expect(rule).toMatchObject({ type: NetworkRuleType.NetworkRule, pattern: { value: input } });
+            expect(parseList(input, { hostRules: true }).children[0]).toEqual(rule);
+            expect(generateRule(rule)).toBe(input);
+        },
+    );
+
     it('reads a line in the same way in a filter list', () => {
-        for (const input of ['0.0.0.0 example.com ## x', 'localhost # $script,a b', 'fe80::1%lo0 localhost']) {
+        for (const input of [
+            '0.0.0.0 example.com ## x',
+            '0.0.0.0 example.com#x',
+            'localhost # $script,a b',
+            'fe80::1%lo0 localhost',
+        ]) {
             const [rule] = parseList(input, { hostRules: true }).children;
 
             expect(rule).toEqual(parseAst(input, { hostRules: true }));

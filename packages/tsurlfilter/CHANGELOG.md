@@ -13,13 +13,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rules with white space around the `$`, `,`, `~` or `=` of a modifier list,
   e.g. `||example.org^ $third-party`, are not loaded.
-- A line that is not a valid hostname, e.g. `_prebid._`, is not a host rule.
+- A line that is not a valid hostname, e.g. `_prebid._`, is not a host rule. A
+  line that is only a hostname, e.g. `file-ad`, is a host rule, so `DnsEngine`
+  blocks this host and not every host that contains the text.
 
 ### Deprecated
 
 ### Removed
 
 ### Fixed
+
+- `DnsEngine` and `HostRule` match hostnames in any letter case, e.g.
+  `0.0.0.0 EXAMPLE.com` blocks `example.com`.
 
 ### Security
 

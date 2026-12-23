@@ -262,6 +262,13 @@ export const CONVERSION_CASES: readonly EdgeCase[] = [
         known: KnownIssue.V6Architecture,
     },
     convert(
+        'doc-conversion-038',
+        '||example.com^$redirect=noop.js,3p',
+        ['ALIAS-01', 'ALIAS-03'],
+        networkFacts(),
+        { output: ['||example.com^$redirect=noopjs,third-party'], isConverted: true, pin: true },
+    ),
+    convert(
         'doc-conversion-029',
         'example.com##^script:-abp-contains(x)',
         ['HTML-06'],

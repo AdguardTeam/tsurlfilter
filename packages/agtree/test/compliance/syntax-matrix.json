@@ -31363,7 +31363,8 @@
         "doc-matrix-527",
         "doc-network-037",
         "doc-network-038",
-        "doc-network-039"
+        "doc-network-039",
+        "doc-network-043"
       ]
     },
     {
@@ -36716,6 +36717,8 @@
       "tests": [
         "doc-validation-070",
         "doc-validation-088",
+        "doc-validation-096",
+        "doc-validation-097",
         "doc-validation-092"
       ]
     },
@@ -37305,7 +37308,8 @@
         "doc-validation-030",
         "doc-validation-034",
         "doc-conversion-011",
-        "doc-conversion-028"
+        "doc-conversion-028",
+        "doc-conversion-038"
       ],
       "releaseNote": "KB-documented AdGuard modifier aliases `$doc`, `$css`, `$frame`, `$strict1p`, `$strict3p`, `$3p`, `$xhr`, `$ehide`, `$ghide`, `$shide` does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },
@@ -37814,7 +37818,8 @@
         "doc-conversion-009",
         "doc-conversion-010",
         "doc-conversion-013",
-        "doc-conversion-028"
+        "doc-conversion-028",
+        "doc-conversion-038"
       ],
       "releaseNote": "scriptlet / redirect equivalences of the Scriptlets compatibility table (ADG <-> uBO <-> ABP) does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },
@@ -38093,7 +38098,8 @@
         "UBO:49a14db5f6",
         "UBO:7d1cc4874d",
         "UBO:be23001a0f",
-        "UBO:c97219d39a"
+        "UBO:c97219d39a",
+        "doc-network-042"
       ],
       "releaseNote": "uBO `urlskip=` steps (`?param`, `&N`, `-base64`, `-uricomponent`, `+https`, `/regex/`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },

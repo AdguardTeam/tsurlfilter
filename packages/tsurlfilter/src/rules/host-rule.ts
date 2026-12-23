@@ -59,7 +59,7 @@ export class HostRule implements IRule {
     private readonly ruleText?: string;
 
     /**
-     * Hostnames.
+     * Hostnames in lower case.
      */
     private readonly hostnames: string[] = [];
 
@@ -123,18 +123,21 @@ export class HostRule implements IRule {
             return;
         }
 
-        this.hostnames = parsedNode.hostnames.children.map((hostname: { value: string }) => hostname.value);
+        this.hostnames = parsedNode.hostnames.children.map(
+            (hostname: { value: string }) => hostname.value.toLowerCase(),
+        );
     }
 
     /**
      * Match returns true if this rule can be used on the specified hostname.
+     * The letter case does not matter.
      *
      * @param hostname Hostname to check.
      *
      * @returns True if the hostname matches one of the hostnames in the rule.
      */
     public match(hostname: string): boolean {
-        return this.hostnames.includes(hostname);
+        return this.hostnames.includes(hostname.toLowerCase());
     }
 
     /**
@@ -176,7 +179,7 @@ export class HostRule implements IRule {
     /**
      * Returns hostnames.
      *
-     * @returns Array of hostnames.
+     * @returns Array of hostnames in lower case.
      */
     public getHostnames(): string[] {
         return this.hostnames;

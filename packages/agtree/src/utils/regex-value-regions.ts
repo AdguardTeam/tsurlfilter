@@ -16,11 +16,10 @@ import {
     REGEX_MARKER,
 } from './constants';
 import {
-    findRegexClosingSlash,
     findUnescapedSlash,
-    isInCharacterClass,
     isRegexValueEnd,
-    skipRegexFlags,
+    isStepEnd,
+    RegexLiteralFinder,
 } from './regex-pattern';
 
 /**
@@ -78,7 +77,12 @@ const REPLACE_MODIFIERS: readonly string[] = ['replace', 'urltransform', 'uritra
 /**
  * Modifiers with a `name:value` value.
  */
-const HEADER_MODIFIERS: readonly string[] = ['header'];
+const HEADER_MODIFIERS: readonly string[] = ['header', 'requestheader', 'responseheader'];
+
+/**
+ * Modifiers with steps separated by spaces.
+ */
+const STEP_MODIFIERS: readonly string[] = ['urlskip'];
 
 /**
  * Shared result for ranges without a regex value, so the common path does not
@@ -281,10 +285,11 @@ function hasModifierName(rule: string, index: number, names: readonly string[]):
  * Collects the regex value regions of a rule in a single forward pass.
  *
  * A region opens only in the value of a modifier (`$name=/…/` or `,name=/…/`),
- * at its start, after a `|` (`$domain=example.com|/…/`), or after the name of a
- * header (`$header=name:/…/`), so a `=/` sequence inside the rule pattern is
- * ignored. A region covers the regexp without its flags. For the modifiers that
- * replace text it also covers the replacement (`$replace=/(a)/$1/`).
+ * at its start, after a `|` (`$domain=example.com|/…/`), after the name of a
+ * header (`$header=name:/…/`), or after a space of `$urlskip`
+ * (`$urlskip=?u /…/`), so a `=/` sequence inside the rule pattern is ignored. A
+ * region covers the regexp without its flags. For the modifiers that replace
+ * text it also covers the replacement (`$replace=/(a)/$1/`).
  *
  * `start` and `end` bound the scan. When the source string holds a whole
  * filter list, pass the rule's range so the scan stays per-rule instead of
@@ -323,7 +328,14 @@ export function collectRegexValueRegions(
     // Index of the `=` of the current modifier, or `-1` outside of a value.
     let assignment = -1;
 
-    let findClosingSlash = findRegexClosingSlash;
+    // Whether the current value has steps separated by spaces.
+    let hasSteps = false;
+
+    // Whether the current value is `name:value`.
+    let hasHeader = false;
+
+    // Created only for a rule that has a regex value.
+    let finder: RegexLiteralFinder | null = null;
 
     for (let i = start; i < lastSlash; i += 1) {
         const code = rule.charCodeAt(i);
@@ -350,11 +362,14 @@ export function collectRegexValueRegions(
         } else if (code === CHAR_EQUALS) {
             if (assignment === -1 && isModifierAssignment(rule, i, start, seenSeparator)) {
                 assignment = i;
+                hasSteps = hasModifierName(rule, i, STEP_MODIFIERS);
+                hasHeader = hasModifierName(rule, i, HEADER_MODIFIERS);
                 isItemStart = true;
             }
         } else if (assignment !== -1) {
-            isItemStart = code === CHAR_PIPE
-                || (code === CHAR_COLON && hasModifierName(rule, assignment, HEADER_MODIFIERS));
+            isItemStart = hasSteps
+                ? isHorizontalWhitespace(code)
+                : code === CHAR_PIPE || (code === CHAR_COLON && hasHeader);
         }
 
         if (!isItemStart) {
@@ -365,6 +380,8 @@ export function collectRegexValueRegions(
         while (opening < end && isHorizontalWhitespace(rule.charCodeAt(opening))) {
             opening += 1;
         }
+        const isValueStart = i === assignment;
+        i = opening - 1;
         if (rule[opening] === NEGATION_MARKER) {
             opening += 1;
         }
@@ -376,26 +393,25 @@ export function collectRegexValueRegions(
 
         // Closing `/` of the pattern. No closing `/` means that no later value
         // has one either.
-        const closing = findClosingSlash(rule, opening + 1, end);
+        finder ??= new RegexLiteralFinder();
+        const closing = finder.findClosingSlash(rule, opening + 1, end);
         if (closing === -1) {
             break;
         }
 
-        // The search for the end of a character class can read the whole rule,
-        // so it runs only until it fails once.
-        if (isInCharacterClass(rule, opening + 1, closing)) {
-            findClosingSlash = findUnescapedSlash;
-        }
-
         let regionEnd = closing + 1;
-        if (i === assignment && hasModifierName(rule, i, REPLACE_MODIFIERS)) {
+        if (isValueStart && hasModifierName(rule, assignment, REPLACE_MODIFIERS)) {
             const replacementEnd = findUnescapedSlash(rule, regionEnd, end);
             if (replacementEnd !== -1) {
                 regionEnd = replacementEnd + 1;
             }
-        } else if (!isRegexValueEnd(rule, skipRegexFlags(rule, regionEnd, end), end)) {
-            // Text such as `/a/b` only looks like a regexp.
-            continue;
+        } else {
+            const flagsEnd = finder.skipFlags(rule, regionEnd, end);
+            const isRegex = hasSteps ? isStepEnd(rule, flagsEnd, end) : isRegexValueEnd(rule, flagsEnd, end);
+            if (!isRegex) {
+                // Text such as `/a/b` only looks like a regexp.
+                continue;
+            }
         }
 
         (regions ??= []).push([opening, regionEnd]);

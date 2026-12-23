@@ -5,11 +5,10 @@
  */
 
 import isIp from 'is-ip';
-import { getHostname } from 'tldts';
 
 import type { HostRule, Value } from '../../nodes';
 import { NetworkRuleType, NodeType, RuleCategory } from '../../nodes';
-import { isHostname } from '../../utils/hostname';
+import { isHostname, isHostnameAfterIp } from '../../utils/hostname';
 import { findRuleEnd, findRuleStart } from '../../utils/rule-range';
 import { StringUtils } from '../../utils/string';
 import { SYNTAX_ALL } from '../../utils/syntax-flags';
@@ -81,6 +80,9 @@ export class HostRuleAstBuilder {
                 }
                 partStart = i;
             } else if (ch === COMMENT_MARKER) {
+                if (i > partStart) {
+                    parts.push({ value: source.slice(partStart, i), start: partStart, end: i });
+                }
                 const commentStart = i;
                 i += 1;
                 while (i < len && StringUtils.isWhitespace(source[i])) {
@@ -117,8 +119,9 @@ export class HostRuleAstBuilder {
         let hostnameParts: RawPart[];
 
         if (parts.length === 1) {
-            // "Just domain" syntax, e.g. `example.org`.
-            if (!isHostname(parts[0].value)) {
+            // "Just domain" syntax, e.g. `example.org`. Only text after a space is
+            // a comment, because `example.org#ad` can be a part of a URL.
+            if (!isHostname(parts[0].value) || comment?.start === parts[0].end) {
                 return null;
             }
             ip = { type: NodeType.Value, value: NULL_IP };
@@ -130,7 +133,7 @@ export class HostRuleAstBuilder {
                 return null;
             }
             for (const hostname of rest) {
-                if (getHostname(hostname.value) !== hostname.value.toLowerCase()) {
+                if (!isHostnameAfterIp(hostname.value)) {
                     return null;
                 }
             }

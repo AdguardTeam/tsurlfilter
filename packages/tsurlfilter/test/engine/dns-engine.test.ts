@@ -90,6 +90,18 @@ describe('General DNS engine tests', () => {
         expect(result.hostRules).toHaveLength(0);
     });
 
+    it.each([
+        ['EXAMPLE.com', 'example.com'],
+        ['0.0.0.0 EXAMPLE.com', 'example.com'],
+        ['example.com', 'EXAMPLE.com'],
+    ])('matches the host rule %s with %s', (rule, hostname) => {
+        const list = new StringRuleList(1, rule, false, false, false);
+        const engine = new DnsEngine(new RuleStorage([list]));
+
+        expect(engine.match(hostname).hostRules).toHaveLength(1);
+        expect(engine.match('example.org').hostRules).toHaveLength(0);
+    });
+
     it('checks match for host level network rule - protocol', () => {
         const rules = [
             '://example.org',

@@ -1,3 +1,5 @@
+/* eslint-disable no-param-reassign */
+
 /**
  * @file Finds the cosmetic separator of a rule.
  *
@@ -7,7 +9,7 @@
  */
 
 import { TokenType } from '../tokenizer/token-types';
-import { isRegexValueEnd, skipRegexFlags } from '../utils/regex-pattern';
+import { isRegexValueEnd, isStepEnd, skipRegexFlags } from '../utils/regex-pattern';
 import { collectRegexValueRegions, type RegexValueRegion } from '../utils/regex-value-regions';
 
 import type { ParserContext } from './context';
@@ -42,21 +44,43 @@ function endsRegexDomain(types: Uint8Array, ti: number, endTi: number): boolean 
 }
 
 /**
+ * Position in the domain list. The separators of a rule are checked in order,
+ * so the search for the next one continues from here.
+ */
+interface DomainListPosition {
+    /**
+     * Token index to continue from.
+     */
+    ti: number;
+    /**
+     * Whether a domain starts at the token.
+     */
+    isDomainStart: boolean;
+}
+
+/**
+ * Reused for every rule, so the search does not allocate.
+ */
+const position: DomainListPosition = { ti: 0, isDomainStart: true };
+
+/**
  * Finds the regexp domain that contains a separator, e.g. the one in
- * `/a##b/##.ad`.
+ * `/a##b/##.ad`. Moves the {@link position} forward.
  *
  * @param ctx Parser context.
- * @param startTi Token index of the first token of the domain list.
  * @param sepTi Token index of the separator.
  * @param endTi Exclusive end of the rule.
  *
  * @returns Token index after the regexp domain, or `-1` if the separator is not
  * inside of one.
  */
-function skipRegexDomain(ctx: ParserContext, startTi: number, sepTi: number, endTi: number): number {
+function skipRegexDomain(
+    ctx: ParserContext,
+    sepTi: number,
+    endTi: number,
+): number {
     const { types } = ctx;
-    let isDomainStart = true;
-    let ti = startTi;
+    let { ti, isDomainStart } = position;
 
     while (ti < sepTi) {
         const type = types[ti];
@@ -67,9 +91,13 @@ function skipRegexDomain(ctx: ParserContext, startTi: number, sepTi: number, end
                 closingTi += 1;
             }
             if (closingTi >= endTi) {
+                // No later separator is inside of a regexp domain either
+                position.ti = endTi;
                 return -1;
             }
             if (closingTi > sepTi) {
+                position.ti = closingTi + 1;
+                position.isDomainStart = true;
                 return closingTi + 1;
             }
             ti = closingTi;
@@ -80,6 +108,8 @@ function skipRegexDomain(ctx: ParserContext, startTi: number, sepTi: number, end
         ti += 1;
     }
 
+    position.ti = ti;
+    position.isDomainStart = isDomainStart;
     return -1;
 }
 
@@ -88,7 +118,7 @@ function skipRegexDomain(ctx: ParserContext, startTi: number, sepTi: number, end
  * e.g. the one in `||example.com^$removeparam=/a##b/`.
  *
  * @param ctx Parser context.
- * @param regions Regexp value regions of the rule.
+ * @param region First regexp value that ends after the separator, if any.
  * @param sepTi Token index of the separator.
  * @param endTi Exclusive end of the rule.
  *
@@ -97,19 +127,18 @@ function skipRegexDomain(ctx: ParserContext, startTi: number, sepTi: number, end
  */
 function skipRegexValue(
     ctx: ParserContext,
-    regions: readonly RegexValueRegion[],
+    region: RegexValueRegion | undefined,
     sepTi: number,
     endTi: number,
 ): number {
     const { source, ends } = ctx;
-    const separator = tokenStart(ctx, sepTi);
-    const region = regions.find(([start, end]) => start < separator && separator < end);
-    if (region === undefined) {
+    if (region === undefined || region[0] >= tokenStart(ctx, sepTi)) {
         return -1;
     }
 
     const end = ends[endTi - 1];
-    if (!isRegexValueEnd(source, skipRegexFlags(source, region[1], end), end)) {
+    const flagsEnd = skipRegexFlags(source, region[1], end);
+    if (!isRegexValueEnd(source, flagsEnd, end) && !isStepEnd(source, flagsEnd, end)) {
         return -1;
     }
 
@@ -141,7 +170,10 @@ export function findRuleSeparator(ctx: ParserContext, startTi: number, endTi: nu
     }
 
     let sep = findCosmeticSeparator(types, endTi, domainsTi);
+    position.ti = domainsTi;
+    position.isDomainStart = true;
     let regions: readonly RegexValueRegion[] | null = null;
+    let regionIndex = 0;
 
     // A separator can belong to a regexp only if a `/` stands before it.
     while (sep !== -1) {
@@ -150,12 +182,15 @@ export function findRuleSeparator(ctx: ParserContext, startTi: number, endTi: nu
             return sep;
         }
 
-        let nextTi = skipRegexDomain(ctx, domainsTi, sepTi, endTi);
+        let nextTi = skipRegexDomain(ctx, sepTi, endTi);
         if (nextTi !== -1) {
             domainsTi = nextTi;
         } else {
             regions ??= collectRegexValueRegions(ctx.source, tokenStart(ctx, startTi), ctx.ends[endTi - 1]);
-            nextTi = skipRegexValue(ctx, regions, sepTi, endTi);
+            while (regionIndex < regions.length && regions[regionIndex][1] <= tokenStart(ctx, sepTi)) {
+                regionIndex += 1;
+            }
+            nextTi = skipRegexValue(ctx, regions[regionIndex], sepTi, endTi);
             if (nextTi === -1) {
                 return sep;
             }

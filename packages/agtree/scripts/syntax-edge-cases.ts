@@ -333,6 +333,26 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         known: KnownIssue.V6Architecture,
     },
     {
+        id: 'doc-network-042',
+        // eslint-disable-next-line max-len
+        input: String.raw`||example.com/*/$doc,to=click.example.com|track.example.com,urlskip=/\.example\.com\/[23][a-z]{0,2}\/([^\/?#]+)/ -uricomponent +https`,
+        spec: ['DIA-07'],
+        facts: networkFacts('||example.com/*/', [
+            'doc',
+            'to=click.example.com|track.example.com',
+            String.raw`urlskip=/\.example\.com\/[23][a-z]{0,2}\/([^\/?#]+)/ -uricomponent +https`,
+        ]),
+    },
+    {
+        id: 'doc-network-043',
+        input: '0.0.0.0 example.com#comment',
+        spec: ['NET-08'],
+        facts: { kind: NETWORK, type: 'HostRule', syntax: COMMON },
+        options: { hostRules: true },
+        roundTrip: 'whitespace',
+        roundTripOutput: '0.0.0.0 example.com # comment',
+    },
+    {
         id: 'doc-cosmetic-001',
         input: '#$#body{',
         spec: ['SCRG-17'],

@@ -1190,10 +1190,12 @@
             "ValueParser": {
                 "kind": "class",
                 "static": [
+                    "isHeaderName",
                     "isReplaceName",
                     "parseHeader",
                     "parseReplace",
-                    "parseStandard"
+                    "parseStandard",
+                    "parseSteps"
                 ],
                 "instance": []
             },

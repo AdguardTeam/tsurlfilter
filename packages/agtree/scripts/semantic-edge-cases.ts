@@ -582,6 +582,18 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         known: KnownIssue.V6Architecture,
     },
     network(
+        'doc-validation-096',
+        '$csp=frame-src a,b',
+        ['RES-03'],
+        rules([...ADG_OS, ValidationPlatform.AdgExtChrome], ValidationVerdict.Error),
+    ),
+    network(
+        'doc-validation-097',
+        '||example.com^$csp=report-uri /csp,report-to',
+        ['RES-03'],
+        rules([ValidationPlatform.AdgAny], ValidationVerdict.Error),
+    ),
+    network(
         'doc-validation-089',
         '||example.com^$removeparam=/x/g',
         ['MODG-04'],

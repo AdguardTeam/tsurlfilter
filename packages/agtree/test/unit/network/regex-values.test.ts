@@ -24,6 +24,11 @@ const MODIFIERS: [string, (regexp: string) => string][] = [
     ['domain', (regexp) => `domain=${regexp}`],
     ['domain list', (regexp) => `domain=example.org|${regexp}|~${regexp}`],
     ['header', (regexp) => `header=set-cookie:${regexp}`],
+    ['requestheader', (regexp) => `requestheader=set-cookie:${regexp}`],
+    ['responseheader', (regexp) => `responseheader=set-cookie:${regexp}`],
+    ['urlskip', (regexp) => `urlskip=${regexp}`],
+    ['urlskip with a step after the regexp', (regexp) => `urlskip=${regexp} +https`],
+    ['urlskip with several regexps', (regexp) => `urlskip=?url ${regexp} -base64 ${regexp}`],
     ['permissions', (regexp) => `permissions=${regexp}`],
     ['replace', (regexp) => `replace=${regexp}x,y$1/g`],
     ['urltransform', (regexp) => `urltransform=${regexp}x,y$1/`],
@@ -55,10 +60,24 @@ describe('regexp values of network rule modifiers', () => {
         });
     });
 
+    test.each([
+        ['removeparam=/a,b/ ,script', 'Unexpected text after the modifier name'],
+        ['removeparam=/a/ ,script', 'White space is not allowed next to a separator of the modifier list'],
+        ['urlskip=/a,b/ ,script', 'White space is not allowed next to a separator of the modifier list'],
+    ])('rejects a space before the next modifier: %s', (list, message) => {
+        expect(() => parseNetworkRule(`||example.com^$${list}`)).toThrow(message);
+    });
+
     test('splits a value that only looks like a regexp', () => {
         const rule = parseNetworkRule('||example.com^$redirect=/a.js,script');
 
         expect(rule.modifiers!.children.map(({ name }) => name.value)).toEqual(['redirect', 'script']);
+    });
+
+    test('splits a step that only looks like a regexp', () => {
+        const rule = parseNetworkRule('||example.com^$urlskip=/a.js +https,script');
+
+        expect(rule.modifiers!.children.map(({ name }) => name.value)).toEqual(['urlskip', 'script']);
     });
 
     test('does not end the replacement at a bracket', () => {

@@ -13,6 +13,7 @@ import { REGION_DOMAINS, REGION_MODIFIERS, REGION_SCRIPTLET_BODY } from '../erro
 import { MAX_DOMAIN_CAPACITY, MAX_MODIFIER_CAPACITY, MAX_SCRIPTLET_BODY_CAPACITY } from '../limits';
 import { TokenType } from '../tokenizer/token-types';
 import type { Tokenizer } from '../tokenizer/tokenizer';
+import { RegexLiteralFinder } from '../utils/regex-pattern';
 
 import { CM_COMMENT_MIN_DATA_SLOTS } from './comment/types';
 import {
@@ -133,6 +134,11 @@ export interface ParserContext {
     overflowRegion?: CapacityRegion;
 
     /**
+     * Finds the end of the regexp values of the current source.
+     */
+    readonly regexFinder: RegexLiteralFinder;
+
+    /**
      * Parse status code:
      *
      *   - `0` — Success. The structural data in `data` is complete.
@@ -215,6 +221,7 @@ export function createParserContext(
         maxDomains: domainCapacity,
         maxScriptletBody: scriptletBodyCapacity,
         grow,
+        regexFinder: new RegexLiteralFinder(),
         status: CTX_STATUS_OK,
         generation: 0,
     };
@@ -388,6 +395,7 @@ export function initParserContext(
     ctx.types = tokens.types;
     ctx.ends = tokens.ends;
     ctx.tokenCount = tokens.tokenCount;
+    ctx.regexFinder.reset();
     ctx.status = CTX_STATUS_OK;
     ctx.generation += 1;
 }

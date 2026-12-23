@@ -1,6 +1,8 @@
 /**
- * @file Hostname check of `/etc/hosts`-style rules.
+ * @file Hostname checks of `/etc/hosts`-style rules.
  */
+
+import { getHostname } from 'tldts';
 
 const MAX_HOSTNAME_LENGTH = 253;
 const MAX_LABEL_LENGTH = 63;
@@ -73,4 +75,19 @@ export function isHostname(text: string): boolean {
     return text.length - labelStart >= MIN_TOP_LEVEL_LABEL_LENGTH
         && isLetter(text.charCodeAt(labelStart))
         && isLetter(text.charCodeAt(text.length - 1));
+}
+
+/**
+ * Checks whether a text can follow an IP address in a hosts file.
+ *
+ * It is less strict than {@link isHostname}, because the IP address already
+ * shows that the line is a host rule. For example, a name can have non-ASCII
+ * letters and underscores.
+ *
+ * @param text Text to check.
+ *
+ * @returns Whether the text is a hostname.
+ */
+export function isHostnameAfterIp(text: string): boolean {
+    return getHostname(text) === text.toLowerCase();
 }

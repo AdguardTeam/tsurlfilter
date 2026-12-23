@@ -463,6 +463,37 @@ const cases: Case[] = [
         known: KnownIssue.V6Architecture,
     },
     {
+        id: 'doc-network-042',
+        input: '||example.com/*/$doc,to=click.example.com|track.example.com,urlskip=/\\.example\\.com\\/[23][a-z]{0,2}\\/([^\\/?#]+)/ -uricomponent +https',
+        spec: ['DIA-07'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+            pattern: '||example.com/*/',
+            modifiers: [
+                'doc',
+                'to=click.example.com|track.example.com',
+                'urlskip=/\\.example\\.com\\/[23][a-z]{0,2}\\/([^\\/?#]+)/ -uricomponent +https',
+            ],
+        },
+    },
+    {
+        id: 'doc-network-043',
+        input: '0.0.0.0 example.com#comment',
+        spec: ['NET-08'],
+        facts: {
+            kind: 'Network',
+            type: 'HostRule',
+            syntax: 'Common',
+        },
+        options: {
+            hostRules: true,
+        },
+        roundTrip: 'whitespace',
+        roundTripOutput: '0.0.0.0 example.com # comment',
+    },
+    {
         id: 'doc-cosmetic-002',
         input: '#$#body { color: red;',
         spec: ['SCRG-17'],
@@ -3865,6 +3896,55 @@ const cases: Case[] = [
         known: KnownIssue.V6Architecture,
     },
     {
+        id: 'doc-validation-096',
+        input: '$csp=frame-src a,b',
+        spec: ['RES-03'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgOsWindows,
+                verdict: ValidationVerdict.Error,
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgOsMac,
+                verdict: ValidationVerdict.Error,
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgOsAndroid,
+                verdict: ValidationVerdict.Error,
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgExtChrome,
+                verdict: ValidationVerdict.Error,
+            },
+        ],
+    },
+    {
+        id: 'doc-validation-097',
+        input: '||example.com^$csp=report-uri /csp,report-to',
+        spec: ['RES-03'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgAny,
+                verdict: ValidationVerdict.Error,
+            },
+        ],
+    },
+    {
         id: 'doc-validation-089',
         input: '||example.com^$removeparam=/x/g',
         spec: ['MODG-04'],
@@ -4777,6 +4857,21 @@ const cases: Case[] = [
             at: ' ',
         },
         known: KnownIssue.V6Architecture,
+    },
+    {
+        id: 'doc-conversion-038',
+        input: '||example.com^$redirect=noop.js,3p',
+        spec: ['ALIAS-01', 'ALIAS-03'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['||example.com^$redirect=noopjs,third-party'],
+            isConverted: true,
+        },
     },
     {
         id: 'doc-conversion-029',

@@ -237,5 +237,14 @@ describe('CosmeticRuleSeparator', () => {
         expect(CosmeticRuleSeparatorUtils.find('example.com#.ad')).toBeNull();
 
         expect(CosmeticRuleSeparatorUtils.find('example.com#{}#.ad')).toBeNull();
+
+        // Only `parseHostRules` makes this line a host rule with a comment
+        expect(CosmeticRuleSeparatorUtils.find('127.0.0.1 localhost ## comment')).toMatchObject(
+            <CosmeticRuleSeparatorFinderResult>{
+                separator: '##',
+                start: 20,
+                end: 22,
+            },
+        );
     });
 });

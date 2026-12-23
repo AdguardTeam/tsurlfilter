@@ -9,7 +9,7 @@
 import isIp from 'is-ip';
 
 import { TokenType } from '../tokenizer/token-types';
-import { isHostname } from '../utils/hostname';
+import { isHostname, isHostnameAfterIp } from '../utils/hostname';
 
 import type { ParserContext } from './context';
 import { skipUntil, skipWs, tokenStart } from './context';
@@ -78,6 +78,33 @@ export function isHostRuleCandidate(ctx: ParserContext, startTi = 0, endTi = ctx
 }
 
 /**
+ * Checks whether a part of a hosts file line has at least one hostname and
+ * nothing else.
+ *
+ * @param ctx Parser context whose tokenizer output is loaded.
+ * @param startTi Token index after the IP address.
+ * @param endTi Token index of the comment.
+ *
+ * @returns Whether every word is a hostname.
+ */
+function hasOnlyHostnames(ctx: ParserContext, startTi: number, endTi: number): boolean {
+    let ti = skipWs(ctx, startTi, endTi);
+    if (ti >= endTi) {
+        return false;
+    }
+
+    while (ti < endTi) {
+        const wordEndTi = skipUntil(ctx, ti, endTi, TokenType.Whitespace);
+        if (!isHostnameAfterIp(ctx.source.slice(tokenStart(ctx, ti), ctx.ends[wordEndTi - 1]))) {
+            return false;
+        }
+        ti = skipWs(ctx, wordEndTi, endTi);
+    }
+
+    return true;
+}
+
+/**
  * Finds the `#` that starts the comment of a host rule.
  *
  * The comment can contain any text, e.g. a cosmetic separator or a `$`, so the
@@ -108,7 +135,7 @@ export function findHostRuleComment(ctx: ParserContext, startTi: number, endTi: 
 
     // `0.0.0.0 example.com # comment`
     if (isIp(firstWord)) {
-        return skipWs(ctx, spaceTi, commentTi) < commentTi ? commentTi : -1;
+        return hasOnlyHostnames(ctx, spaceTi, commentTi) ? commentTi : -1;
     }
 
     // `example.com # comment`, but not `example.com ##.ad`, which has a

@@ -33,7 +33,7 @@ export interface ComplexityShape {
 const repeat = (text: string, n: number): string => text.repeat(n);
 
 /**
- * Eighteen shapes that must stay linear and three known quadratic shapes.
+ * Twenty-nine shapes that must stay linear and three known quadratic shapes.
  */
 export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     {
@@ -70,6 +70,50 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     {
         id: 'network-regex-values',
         generate: (n) => `||a.com^$${repeat('removeparam=/a$/,', n)}script`,
+    },
+    {
+        id: 'network-regex-values-with-separators',
+        generate: (n) => `||a.com^$${repeat('a=/a##b/,', n)}script`,
+    },
+    {
+        id: 'network-regex-list-with-separators',
+        generate: (n) => `||a.com^$domain=${repeat('/a##b/|', n)}b.com`,
+    },
+    {
+        id: 'network-regex-list-unclosed-classes',
+        generate: (n) => `||a.com^$domain=${repeat('/[a/|', n)}b.com`,
+    },
+    {
+        id: 'network-regex-values-unclosed-classes',
+        generate: (n) => `||a.com^$${repeat('removeparam=/[a,', n)}script`,
+    },
+    {
+        id: 'network-regex-values-late-class-end',
+        generate: (n) => `||a.com^$${repeat('a=/[x##y/,', n)}b=]/x`,
+    },
+    {
+        id: 'network-regex-values-late-flags',
+        generate: (n) => `||a.com^$${repeat('a=/[x,', n)}]/${repeat('g', n)}x`,
+    },
+    {
+        id: 'network-replace-unclosed-classes',
+        generate: (n) => `||a.com^$${repeat('replace=/[/a/,', n)}script`,
+    },
+    {
+        id: 'network-regex-list-class-with-slash',
+        generate: (n) => `||a.com^$domain=${repeat('/[/|a,b=', n)}c`,
+    },
+    {
+        id: 'network-regex-steps-spaces',
+        generate: (n) => `||a.com^$urlskip=/a/${repeat(' ', n)}+https`,
+    },
+    {
+        id: 'network-regex-steps',
+        generate: (n) => `||a.com^$urlskip=${repeat('/a##b,c/ /[a/ ', n)}+https`,
+    },
+    {
+        id: 'cosmetic-regex-domains-with-separators',
+        generate: (n) => `${repeat('/a##b/,', n)}b.com##.x`,
     },
     {
         id: 'network-regex-looking-pattern',
