@@ -36,37 +36,37 @@ describe('modifier validation differences from released versions', () => {
             modifierValidator.validate([Platform.UboExtFirefox], parseModifier(rawModifier), isException).valid
         );
 
-        test.fails('[AG-63802] accepts a blocking $removeparam without a value', () => {
+        test.fails('[library-defect] accepts a blocking $removeparam without a value', () => {
             expect(isValid('removeparam')).toBe(true);
         });
 
-        test.fails('[AG-63802] accepts $popunder in an exception', () => {
+        test.fails('[library-defect] accepts $popunder in an exception', () => {
             expect(isValid('popunder', true)).toBe(true);
         });
 
-        test.fails('[AG-63802] accepts a $csp directive without a value', () => {
+        test.fails('[library-defect] accepts a $csp directive without a value', () => {
             expect(isValid('csp=frame-src')).toBe(true);
         });
 
-        test.fails('[AG-63802] accepts $redirect-rule without a value in an exception', () => {
+        test.fails('[library-defect] accepts $redirect-rule without a value in an exception', () => {
             expect(isValid('redirect-rule', true)).toBe(true);
         });
 
         test.fails.each([
             'requestheader=Cookie:*example*',
             'uritransform=/a/b/',
-        ])('[AG-63802] knows the modifier in %s', (rawModifier) => {
+        ])('[library-defect] knows the modifier in %s', (rawModifier) => {
             expect(isValid(rawModifier)).toBe(true);
         });
 
         test.fails.each([
             'urlskip=?url',
             'urlskip=?url -base64',
-        ])('[AG-63802] accepts the steps of %s', (rawModifier) => {
+        ])('[library-defect] accepts the steps of %s', (rawModifier) => {
             expect(isValid(rawModifier)).toBe(true);
         });
 
-        test.fails('[AG-63802] accepts JavaScript flags of $replace', () => {
+        test.fails('[library-defect] accepts JavaScript flags of $replace', () => {
             expect(isValid('replace=/a/b/s')).toBe(true);
         });
     });

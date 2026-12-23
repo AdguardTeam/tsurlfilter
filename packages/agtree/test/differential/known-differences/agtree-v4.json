@@ -15,11 +15,11 @@
             "class": "agtree-defect",
             "explanation": "The conditional and include directives report a combined AdGuard and uBlock Origin syntax value. The previous version reports the common syntax.",
             "references": [
-                "AG-63806",
+                "v6-architecture",
                 "https://adguard.com/kb/general/ad-filtering/create-own-filters/#preprocessor-directives"
             ],
             "justification": "AG-63806 makes the syntax of these directives common again as part of the single-valued syntax contract.",
-            "regressionTest": "test/unit/released-differences.test.ts#[AG-63806] conditional and include directives have common syntax",
+            "regressionTest": "test/unit/released-differences.test.ts#[v6-architecture] conditional and include directives have common syntax",
             "count": {
                 "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 82,
                 "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 980,
@@ -232,11 +232,11 @@
             "class": "agtree-defect",
             "explanation": "The conversion succeeds, but the output has a stale spelling of the uBlock Origin resource amazon_apstag. The previous version rejects the conversion.",
             "references": [
-                "AG-63802",
+                "library-defect",
                 "https://github.com/gorhill/uBlock/wiki/Resources-Library"
             ],
             "justification": "AG-63802 corrects the stale uBlock Origin resource names.",
-            "regressionTest": "test/converter/released-differences.test.ts#[AG-63802] uses the uBlock Origin resource name of the amazon-apstag scriptlet",
+            "regressionTest": "test/converter/released-differences.test.ts#[library-defect] uses the uBlock Origin resource name of the amazon-apstag scriptlet",
             "count": {
                 "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 2,
                 "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 1,
@@ -444,7 +444,7 @@
             "class": "agtree-defect",
             "explanation": "The Safari affinity directive is accepted with text after its name or parameter list, and the text is lost. The previous version rejects the rule.",
             "references": [
-                "AG-63802",
+                "library-defect",
                 "https://adguard.com/kb/general/ad-filtering/create-own-filters/#safari-affinity-directive"
             ],
             "justification": "AG-63802 rejects unexpected text in this directive.",
@@ -491,7 +491,7 @@
             "class": "agtree-defect",
             "explanation": "A hint comment is accepted with invalid characters in a hint name or directly after a parameter list. The previous version rejects the rule.",
             "references": [
-                "AG-63802",
+                "library-defect",
                 "https://adguard.com/kb/general/ad-filtering/create-own-filters/#hints"
             ],
             "justification": "AG-63802 owns the parser defects of hints, and a hint name can contain only letters, digits and underscores.",
@@ -986,11 +986,11 @@
             "class": "agtree-defect",
             "explanation": "The uBlock Origin form repeats the xhr modifier that the source rule already has as xmlhttprequest. VAST and VMAP resources also have their current uBlock Origin names.",
             "references": [
-                "AG-63802",
+                "library-defect",
                 "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect"
             ],
             "justification": "AG-63802 owns converter defects. The repeated modifier does not change what the rule matches.",
-            "regressionTest": "test/converter/released-differences.test.ts#[AG-63802] does not repeat a resource type that the source rule already has",
+            "regressionTest": "test/converter/released-differences.test.ts#[library-defect] does not repeat a resource type that the source rule already has",
             "count": {
                 "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 23,
                 "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 21,
@@ -1382,7 +1382,7 @@
             "class": "agtree-defect",
             "explanation": "Text after a modifier name is dropped without an error when a comma after two backslashes splits a malformed value. The previous version keeps the complete value.",
             "references": [
-                "AG-63802",
+                "library-defect",
                 "https://adguard.com/kb/general/ad-filtering/create-own-filters/#basic-rules-syntax"
             ],
             "justification": "AG-63802 reports the unexpected text as a syntax error.",
@@ -1703,7 +1703,7 @@
             "class": "agtree-defect",
             "explanation": "Whitespace at the end of a rule stays in the last modifier value. It appears in the generated text, makes the validator reject the value, and prevents redirect conversion. The previous version removes it. One converted rule also repeats the xhr modifier.",
             "references": [
-                "AG-63802",
+                "library-defect",
                 "https://adguard.com/kb/general/ad-filtering/create-own-filters/#basic-rules-syntax"
             ],
             "justification": "AG-63802 excludes whitespace at both ends of a rule on every entry point.",
@@ -2203,11 +2203,11 @@
             "class": "agtree-defect",
             "explanation": "The conversion succeeds with googletagservices_gpt, although the compatibility data marks this uBlock Origin scriptlet as removed. The previous version rejects the conversion.",
             "references": [
-                "AG-63802",
+                "library-defect",
                 "https://github.com/gorhill/uBlock/wiki/Resources-Library"
             ],
             "justification": "AG-63802 stops the conversion to removed entries.",
-            "regressionTest": "test/converter/released-differences.test.ts#[AG-63802] does not convert a scriptlet to a removed uBlock Origin scriptlet",
+            "regressionTest": "test/converter/released-differences.test.ts#[library-defect] does not convert a scriptlet to a removed uBlock Origin scriptlet",
             "count": {
                 "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 5,
                 "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 2,
