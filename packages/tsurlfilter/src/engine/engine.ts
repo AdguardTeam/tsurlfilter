@@ -466,7 +466,7 @@ export class Engine {
         }
 
         if (!result) {
-            return urlblockResult;
+            return null;
         }
 
         const hiddenAllowlistRules: NetworkRule[] = [];
