@@ -43,11 +43,6 @@ describe('Name lookups are pinned to the platform entry', () => {
             expect(modifiersCompatibilityTable.supports('generichide', Platform.AbpAny)).toBe(true);
         });
 
-        it('keeps the noop modifier working', () => {
-            expect(modifiersCompatibilityTable.supports('____', Platform.AdgExtChrome)).toBe(true);
-            expect(modifiersCompatibilityTable.supports('_', Platform.UboExtChrome)).toBe(true);
-        });
-
         it('lists a feature only under the names the platform declares', () => {
             const adg = modifiersCompatibilityTable.getAll(Platform.AdgExtChrome);
             const abp = modifiersCompatibilityTable.getAll(Platform.AbpExtChrome);

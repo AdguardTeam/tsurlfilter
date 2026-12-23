@@ -3,12 +3,9 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { ElementHidingRuleConverter } from '../../../src/converter/cosmetic/element-hiding';
+import { RuleConverter } from '../../../src/converter';
 
-// Import custom matcher setup (registers toBeConvertedProperlyNew)
-import '../../setup/custom-matchers/check-conversion';
-
-describe('ElementHidingRuleConverter', () => {
+describe('element hiding rule conversion', () => {
     describe('convertToUbo', () => {
         test.each([
             // Simple rule without :contains() — no conversion needed
@@ -53,8 +50,8 @@ describe('ElementHidingRuleConverter', () => {
                 shouldConvert: true,
             },
         ])("should convert '$actual'", (testData) => {
-            expect(testData).toBeConvertedProperlyNew(
-                ElementHidingRuleConverter,
+            expect(testData).toBeConvertedProperly(
+                RuleConverter,
                 'convertToUbo',
             );
         });

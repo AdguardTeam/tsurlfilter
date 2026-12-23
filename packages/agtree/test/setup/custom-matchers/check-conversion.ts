@@ -12,6 +12,7 @@ import { type BaseConverter } from '../../../src/converter/base-interfaces/base-
 import { type NodeConversionResult } from '../../../src/converter/base-interfaces/conversion-result';
 import { RuleGenerator } from '../../../src/generator';
 import { type AnyRule } from '../../../src/nodes';
+import { type RuleParserOptions } from '../../../src/parser/options';
 import { getErrorMessage } from '../../../src/utils/error';
 import { everyRefsAreDifferent } from '../../helpers/refs';
 
@@ -47,6 +48,7 @@ type ReceivedSchema = z.infer<typeof receivedSchema>;
  * @param received Received parameter from expect().
  * @param converter Converter instance.
  * @param method Method name to call on the converter.
+ * @param parserOptions Parser options to use during rule parsing.
  *
  * @returns Matcher result.
  */
@@ -54,6 +56,7 @@ const toBeConvertedProperly = (
     received: unknown,
     converter: BaseConverter,
     method: string,
+    parserOptions: RuleParserOptions = {},
 ): SyncExpectationResult => {
     // Validate the received parameter with the zod schema
     let receivedParsed: ReceivedSchema;
@@ -72,7 +75,7 @@ const toBeConvertedProperly = (
 
     try {
         const pipeline = new RuleParserPipeline();
-        ruleNode = pipeline.parse(receivedParsed.actual) as unknown as AnyRule;
+        ruleNode = pipeline.parse(receivedParsed.actual, parserOptions);
     } catch (error: unknown) {
         return {
             pass: false,

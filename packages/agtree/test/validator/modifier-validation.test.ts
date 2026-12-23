@@ -1,0 +1,1646 @@
+/**
+ * @file Modifier validation table. Every row runs through the public validator
+ * and through the compatibility table, which must agree on the verdict.
+ */
+import { describe, expect, test } from 'vitest';
+
+import { parseModifier } from '../../src/ast-utils/parsing';
+import { Platform } from '../../src/compatibility-tables';
+import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
+import { ValidationContext } from '../../src/compatibility-tables/validators/validation-context';
+import { modifierValidator } from '../../src/validator';
+
+/**
+ * Rejected modifier.
+ */
+interface InvalidModifierRow {
+    /**
+     * Modifier text.
+     */
+    raw: string;
+
+    /**
+     * Error of the public validator. It is a prefix unless the group sets
+     * `exactError`.
+     */
+    error: string;
+
+    /**
+     * Message id of the first compatibility table issue.
+     */
+    issue?: string;
+
+    /**
+     * Data of the first compatibility table issue.
+     */
+    data?: Record<string, unknown>;
+}
+
+/**
+ * Rows which share a platform and the kinds of rule they are used in.
+ */
+interface ModifierGroup {
+    /**
+     * Group title.
+     */
+    name: string;
+
+    /**
+     * Platform to validate against.
+     */
+    platform: Platform;
+
+    /**
+     * Values of the exception flag. Every row runs with each of them. By
+     * default, the flag is omitted.
+     */
+    exceptions?: (boolean | undefined)[];
+
+    /**
+     * Whether `error` is the complete error text.
+     */
+    exactError?: boolean;
+
+    /**
+     * Accepted modifiers.
+     */
+    valid?: string[];
+
+    /**
+     * Rejected modifiers.
+     */
+    invalid?: InvalidModifierRow[];
+}
+
+const GROUPS: ModifierGroup[] = [
+    {
+        name: 'AdGuard, supported',
+        platform: Platform.AdgOsWindows,
+        valid: [
+            'all',
+            'app=com.test.app',
+            '~third-party',
+            'badfilter',
+            // valid noop modifiers may be used like this:
+            '____',
+        ],
+        invalid: [
+            {
+                raw: 'not-existent',
+                error: 'Non-existent modifier',
+            },
+            {
+                raw: 'protobuf',
+                error: 'Non-existent modifier',
+            },
+            {
+                raw: 'popunder',
+                error: 'AdGuard System-level App for Windows does not support the modifier',
+            },
+            {
+                raw: 'object-subrequest',
+                error: 'Removed and no longer supported modifier',
+            },
+            {
+                raw: 'webrtc',
+                error: 'Removed and no longer supported modifier',
+            },
+            {
+                raw: '~popup',
+                error: 'Non-negatable modifier',
+            },
+            {
+                raw: '~domain=example.com',
+                error: 'Non-negatable modifier',
+            },
+            {
+                raw: '~app',
+                error: 'Non-negatable modifier',
+            },
+            {
+                raw: 'domain',
+                error: 'Value is required for the modifier',
+            },
+            {
+                raw: 'denyallow',
+                error: 'Value is required for the modifier',
+            },
+            {
+                raw: 'network=8.8.8.8',
+                error: 'Value is not allowed for the modifier',
+            },
+            {
+                raw: 'third-party=true',
+                error: 'Value is not allowed for the modifier',
+            },
+            {
+                raw: '__noop__',
+                error: 'Invalid noop modifier',
+            },
+        ],
+    },
+    {
+        name: 'AdGuard, blocking rules',
+        platform: Platform.AdgOsWindows,
+        exceptions: [false],
+        valid: [
+            'important',
+            'script',
+            'image',
+            // no problem with 'all' modifier for blocking rules
+            'all',
+        ],
+        invalid: [
+            {
+                raw: 'content',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'extension',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'elemhide',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'genericblock',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'generichide',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'jsinject',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'specifichide',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'stealth',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'urlblock',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'popunder',
+                error: 'AdGuard System-level App for Windows does not support the modifier',
+            },
+        ],
+    },
+    {
+        name: 'AdGuard, exception rules',
+        platform: Platform.AdgOsWindows,
+        exceptions: [true],
+        valid: [
+            'important',
+            'stealth',
+        ],
+        invalid: [
+            {
+                raw: 'all',
+                error: 'Only blocking rules may contain the modifier',
+            },
+        ],
+    },
+    {
+        name: 'AdGuard, optional value',
+        platform: Platform.AdgOsWindows,
+        exceptions: [undefined, true],
+        valid: [
+            'cookie',
+            'hls',
+            'jsonprune',
+            'removeparam',
+        ],
+    },
+    {
+        name: 'AdGuard, value required in blocking rules only',
+        platform: Platform.AdgOsWindows,
+        exceptions: [undefined, false],
+        valid: [
+            'urltransform=/a/b/',
+        ],
+        invalid: [
+            {
+                raw: 'csp',
+                error: 'Value is required for the modifier',
+                issue: "Value is required for the modifier: 'csp'",
+            },
+            {
+                raw: 'permissions',
+                error: 'Value is required for the modifier',
+            },
+            {
+                raw: 'redirect',
+                error: 'Value is required for the modifier',
+                issue: "Value is required for the modifier: 'redirect'",
+            },
+            {
+                raw: 'redirect-rule',
+                error: 'Value is required for the modifier',
+                issue: "Value is required for the modifier: 'redirect-rule'",
+            },
+            {
+                raw: 'removeheader',
+                error: 'Value is required for the modifier',
+                issue: "Value is required for the modifier: 'removeheader'",
+            },
+            {
+                raw: 'replace',
+                error: 'Value is required for the modifier',
+            },
+            {
+                raw: 'urltransform',
+                error: 'Value is required for the modifier',
+            },
+        ],
+    },
+    {
+        name: 'AdGuard, value required in blocking rules only, exception rule',
+        platform: Platform.AdgOsWindows,
+        exceptions: [true],
+        valid: [
+            'csp',
+            'permissions',
+            'redirect',
+            'redirect-rule',
+            'removeheader',
+            'replace',
+            'urltransform',
+        ],
+    },
+    {
+        name: 'AdGuard, regular expression values',
+        platform: Platform.AdgOsWindows,
+        valid: [
+            'cookie=ABC',
+            'cookie=/zmFQeXtI|JPIqApiY/',
+            'csp=style-src *',
+            "csp=worker-src 'none'",
+            "csp=script-src 'self' * 'unsafe-inline'",
+            "csp=script-src 'self' 'unsafe-inline' http: https: blob:",
+            "csp=script-src 'self' * 'sha256-0McqMM66/wAVZmxF6zXpjNsb1UMbTl4LXBXdhqPKxws='",
+            "csp=script-src-attr 'none'",
+            'header=set-cookie',
+            'header=set-cookie:foo',
+            'header=set-cookie:/foo\\, bar\\$/',
+            'hls=\\/video^?*&source=video_ads',
+            'hls=/\\/video\\/?\\?.*\\&source=video_ads/i',
+            'hls=/#UPLYNK-SEGMENT:.*\\,ad/t',
+            'jsonprune=\\$..[one\\, "two three"]',
+            'jsonprune=\\$.a[?(has ad_origin)]',
+            "jsonprune=\\$.*.*[?(key-eq 'Some key' 'Some value')]",
+            'jsonprune=\\$.elements[?(has "\\$.a.b.c")]',
+            'jsonprune=\\$.elements[?(key-eq "\\$.a.b.c" "abc")]',
+            'redirect=noopjs',
+            'redirect=noopmp4-1s',
+            'redirect=googletagmanager-gtm',
+            'redirect-rule=noopjs',
+            'redirect-rule=noopmp4-1s',
+            'redirect-rule=googletagmanager-gtm',
+            'removeheader=link',
+            'removeheader=request:user-agent',
+            'removeparam=cb',
+            'removeparam=~red',
+            'removeparam=/^__s=[A-Za-z0-9]{6\\,}/',
+            'replace=/("ad":{).+"(\\}\\,"(?:log|watermark)")/\\$1\\$2/',
+            'replace=/(<VAST[\\s\\S]*?>)[\\s\\S]*<\\/VAST>/\\$1<\\/VAST>/',
+            'replace=/\\,this\\.createAdDisplayContainer\\(\\)\\,this\\.setUpIMA\\(\\)//',
+            'replace=/fourthColumnWrapper//',
+        ],
+    },
+    {
+        name: 'AdGuard, domain list',
+        platform: Platform.AdgOsWindows,
+        valid: [
+            'domain=example.com',
+            'domain=~example.com',
+            'domain=example.com|example.org',
+            'domain=example.com|example.org|test-example.*',
+        ],
+        invalid: [
+            {
+                raw: 'domain=|example.com|example.org',
+                error: 'Value list cannot start with a separator',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Value list cannot start with a separator' },
+            },
+            {
+                raw: 'domain=example.com||example.org',
+                error: 'Empty value specified in the list',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Empty value specified in the list' },
+            },
+            {
+                raw: 'domain=example.com| |example.org',
+                error: 'Empty value specified in the list',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Empty value specified in the list' },
+            },
+            {
+                raw: 'domain=example.com|example.org|',
+                error: 'Value list cannot end with a separator',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Value list cannot end with a separator' },
+            },
+            {
+                raw: 'domain=~~example.com',
+                error: 'Exception marker cannot be followed by another exception marker',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by another exception marker' },
+            },
+            {
+                raw: 'domain=example.org|~|example.com',
+                error: 'Exception marker cannot be followed by a separator',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by a separator' },
+            },
+            {
+                raw: 'domain=~ example.com',
+                error: 'Exception marker cannot be followed by whitespace',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by whitespace' },
+            },
+            {
+                raw: 'domain=example.com|example..org',
+                error: "Invalid values for the modifier: 'domain': 'example..org'",
+                issue: 'INVALID_DOMAIN_LIST_VALUES',
+                data: { values: ['example..org'] },
+            },
+            {
+                raw: 'domain=exam[le.org|example.com|example,org|example or',
+                error: "Invalid values for the modifier: 'domain': 'exam[le.org', 'example,org', 'example or'",
+                issue: 'INVALID_DOMAIN_LIST_VALUES',
+                data: { values: ['exam[le.org', 'example,org', 'example or'] },
+            },
+        ],
+    },
+    {
+        name: 'AdGuard, $denyallow domain list',
+        platform: Platform.AdgOsWindows,
+        valid: [
+            'denyallow=example.com',
+            'denyallow=example.com|example.org',
+            'denyallow=example.com|example.org|test-example.com',
+        ],
+        invalid: [
+            {
+                raw: 'denyallow=|example.com|example.org',
+                error: 'Value list cannot start with a separator',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Value list cannot start with a separator' },
+            },
+            {
+                raw: 'denyallow=example.com||example.org',
+                error: 'Empty value specified in the list',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Empty value specified in the list' },
+            },
+            {
+                raw: 'denyallow=example.com| |example.org',
+                error: 'Empty value specified in the list',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Empty value specified in the list' },
+            },
+            {
+                raw: 'denyallow=example.com|example.org|',
+                error: 'Value list cannot end with a separator',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Value list cannot end with a separator' },
+            },
+            {
+                raw: 'denyallow=~~example.com',
+                error: 'Exception marker cannot be followed by another exception marker',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by another exception marker' },
+            },
+            {
+                raw: 'denyallow=example.org|~|example.com',
+                error: 'Exception marker cannot be followed by a separator',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by a separator' },
+            },
+            {
+                raw: 'denyallow=~ example.com',
+                error: 'Exception marker cannot be followed by whitespace',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by whitespace' },
+            },
+            {
+                raw: 'denyallow=example.com|example..org',
+                error: "Invalid values for the modifier: 'denyallow': 'example..org'",
+                issue: 'INVALID_DOMAIN_LIST_VALUES',
+                data: { values: ['example..org'] },
+            },
+            {
+                raw: 'denyallow=exam[le.org|example.com|example,org|example or',
+                error: "Invalid values for the modifier: 'denyallow': 'exam[le.org', 'example,org', 'example or'",
+                issue: 'INVALID_DOMAIN_LIST_VALUES',
+                data: { values: ['exam[le.org', 'example,org', 'example or'] },
+            },
+            // due to $denyallow restrictions: no wildcard tld, no negation
+            {
+                raw: 'denyallow=example.*',
+                error: "Invalid values for the modifier: 'denyallow': 'example.*'",
+                issue: 'INVALID_DOMAIN_LIST_VALUES',
+                data: { values: ['example.*'] },
+            },
+            {
+                raw: 'denyallow=example.org|test-example.*',
+                error: "Invalid values for the modifier: 'denyallow': 'test-example.*'",
+                issue: 'INVALID_DOMAIN_LIST_VALUES',
+                data: { values: ['test-example.*'] },
+            },
+            {
+                raw: 'denyallow=~example.com',
+                error: "Values cannot be negated for the modifier: 'denyallow': 'example.com'",
+                issue: 'NEGATED_DOMAIN_VALUES',
+                data: { values: ['example.com'] },
+            },
+            {
+                raw: 'denyallow=example.com|~example.org',
+                error: "Values cannot be negated for the modifier: 'denyallow': 'example.org'",
+                issue: 'NEGATED_DOMAIN_VALUES',
+                data: { values: ['example.org'] },
+            },
+        ],
+    },
+    {
+        name: 'AdGuard, app list',
+        platform: Platform.AdgOsWindows,
+        valid: [
+            'app=Example.exe',
+            'app=Example2.exe',
+            'app=com.test_example.app',
+            'app=~com.test_example.app',
+            'app=Example.exe|com.example.app',
+            'app=Example.exe|~com.example.app|com.example.osx',
+        ],
+        invalid: [
+            {
+                raw: 'app=|Example.exe|com.example.app',
+                error: 'Value list cannot start with a separator',
+                issue: 'APP_LIST_PARSE_ERROR',
+                data: { message: 'Value list cannot start with a separator' },
+            },
+            {
+                raw: 'app=Example.exe||com.example.app',
+                error: 'Empty value specified in the list',
+                issue: 'APP_LIST_PARSE_ERROR',
+                data: { message: 'Empty value specified in the list' },
+            },
+            {
+                raw: 'app=Example.exe| |com.example.app',
+                error: 'Empty value specified in the list',
+                issue: 'APP_LIST_PARSE_ERROR',
+                data: { message: 'Empty value specified in the list' },
+            },
+            {
+                raw: 'app=Example.exe|com.example.app|',
+                error: 'Value list cannot end with a separator',
+                issue: 'APP_LIST_PARSE_ERROR',
+                data: { message: 'Value list cannot end with a separator' },
+            },
+            {
+                raw: 'app=~~Example.exe',
+                error: 'Exception marker cannot be followed by another exception marker',
+                issue: 'APP_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by another exception marker' },
+            },
+            {
+                raw: 'app=Example.exe|~|com.example.app',
+                error: 'Exception marker cannot be followed by a separator',
+                issue: 'APP_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by a separator' },
+            },
+            {
+                raw: 'app=~ Example.exe',
+                error: 'Exception marker cannot be followed by whitespace',
+                issue: 'APP_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by whitespace' },
+            },
+            {
+                raw: 'app=Example.exe|com.example..app',
+                error: "Invalid values for the modifier: 'app': 'com.example..app'",
+                issue: 'INVALID_APP_LIST_VALUES',
+                data: { values: ['com.example..app'] },
+            },
+            {
+                raw: 'app=Exam[le.exe|com.example.app|Example,exe|Example exe',
+                error: "Invalid values for the modifier: 'app': 'Exam[le.exe', 'Example,exe', 'Example exe'",
+                issue: 'INVALID_APP_LIST_VALUES',
+                data: { values: ['Exam[le.exe', 'Example,exe', 'Example exe'] },
+            },
+            // due to $app restrictions: no wildcard tld
+            {
+                raw: 'app=Example.*',
+                error: "Invalid values for the modifier: 'app': 'Example.*'",
+                issue: 'INVALID_APP_LIST_VALUES',
+                data: { values: ['Example.*'] },
+            },
+            {
+                raw: 'app=Example.exe|com.example.*',
+                error: "Invalid values for the modifier: 'app': 'com.example.*'",
+                issue: 'INVALID_APP_LIST_VALUES',
+                data: { values: ['com.example.*'] },
+            },
+        ],
+    },
+    {
+        name: 'AdGuard, method list',
+        platform: Platform.AdgOsWindows,
+        valid: [
+            'method=get',
+            'method=~head',
+            'method=post|put',
+            'method=get|post|put',
+        ],
+        invalid: [
+            {
+                raw: 'method=|get|post',
+                error: 'Value list cannot start with a separator',
+                issue: 'METHOD_LIST_PARSE_ERROR',
+                data: { message: 'Value list cannot start with a separator' },
+            },
+            {
+                raw: 'method=get||post',
+                error: 'Empty value specified in the list',
+                issue: 'METHOD_LIST_PARSE_ERROR',
+                data: { message: 'Empty value specified in the list' },
+            },
+            {
+                raw: 'method=get| |post',
+                error: 'Empty value specified in the list',
+                issue: 'METHOD_LIST_PARSE_ERROR',
+                data: { message: 'Empty value specified in the list' },
+            },
+            {
+                raw: 'method=get|post|',
+                error: 'Value list cannot end with a separator',
+                issue: 'METHOD_LIST_PARSE_ERROR',
+                data: { message: 'Value list cannot end with a separator' },
+            },
+            {
+                raw: 'method=~~get',
+                error: 'Exception marker cannot be followed by another exception marker',
+                issue: 'METHOD_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by another exception marker' },
+            },
+            {
+                raw: 'method=get|~|put',
+                error: 'Exception marker cannot be followed by a separator',
+                issue: 'METHOD_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by a separator' },
+            },
+            {
+                raw: 'method=~ get',
+                error: 'Exception marker cannot be followed by whitespace',
+                issue: 'METHOD_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by whitespace' },
+            },
+            {
+                raw: 'method=get|connect|disconnect',
+                error: "Invalid values for the modifier: 'method': 'disconnect'",
+                issue: 'INVALID_METHOD_LIST_VALUES',
+                data: { values: ['disconnect'] },
+            },
+            // despite the method is matched case-insensitively, the value should be lowercased
+            {
+                raw: 'method=GET',
+                error: "Invalid values for the modifier: 'method': 'GET'",
+                issue: 'INVALID_METHOD_LIST_VALUES',
+                data: { values: ['GET'] },
+            },
+            // due to $method restrictions: no mixed negated and not negated values
+            {
+                raw: 'method=get|~post',
+                // eslint-disable-next-line max-len
+                error: "Simultaneous usage of negated and not negated values is forbidden for the modifier: 'method': 'post'",
+                issue: 'MIXED_METHOD_NEGATIONS',
+                data: { values: ['post'] },
+            },
+            {
+                raw: 'method=~get|post|put',
+                // eslint-disable-next-line max-len
+                error: "Simultaneous usage of negated and not negated values is forbidden for the modifier: 'method': 'post', 'put'",
+                issue: 'MIXED_METHOD_NEGATIONS',
+                data: { values: ['post', 'put'] },
+            },
+        ],
+    },
+    {
+        name: 'AdGuard, stealth option list',
+        platform: Platform.AdgOsWindows,
+        exceptions: [true],
+        exactError: true,
+        valid: [
+            'stealth',
+            'stealth=searchqueries',
+            'stealth=fingerprinting',
+            'stealth=referrer|fingerprinting',
+            'stealth=donottrack|3p-cookie|1p-cookie|3p-cache|3p-auth',
+            'stealth=webrtc|push|location|flash|java|referrer',
+            'stealth=useragent|ip|xclientdata|dpi',
+        ],
+        invalid: [
+            {
+                raw: 'stealth=|donottrack|ip',
+                error: 'Value list cannot start with a separator',
+                issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
+                data: { message: 'Value list cannot start with a separator' },
+            },
+            {
+                raw: 'stealth=ip||useragent',
+                error: 'Empty value specified in the list',
+                issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
+                data: { message: 'Empty value specified in the list' },
+            },
+            {
+                raw: 'stealth=ip| |useragent',
+                error: 'Empty value specified in the list',
+                issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
+                data: { message: 'Empty value specified in the list' },
+            },
+            {
+                raw: 'stealth=useragent|dpi|',
+                error: 'Value list cannot end with a separator',
+                issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
+                data: { message: 'Value list cannot end with a separator' },
+            },
+            {
+                raw: 'stealth=~~searchqueries',
+                error: 'Exception marker cannot be followed by another exception marker',
+                issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by another exception marker' },
+            },
+            {
+                raw: 'stealth=useragent|~|dpi',
+                error: 'Exception marker cannot be followed by a separator',
+                issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by a separator' },
+            },
+            {
+                raw: 'stealth=~ dpi',
+                error: 'Exception marker cannot be followed by whitespace',
+                issue: 'STEALTH_OPTION_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by whitespace' },
+            },
+            {
+                raw: 'stealth=3p-auth|mp3',
+                error: "Invalid values for the modifier: 'stealth': 'mp3'",
+                issue: 'INVALID_STEALTH_OPTION_LIST_VALUES',
+                data: { values: ['mp3'] },
+            },
+            // due to $stealth restrictions: values should be lowercased, no negate values
+            {
+                raw: 'stealth=PUSH',
+                error: "Invalid values for the modifier: 'stealth': 'PUSH'",
+                issue: 'INVALID_STEALTH_OPTION_LIST_VALUES',
+                data: { values: ['PUSH'] },
+            },
+            {
+                raw: 'stealth=~ip',
+                error: "Values cannot be negated for the modifier: 'stealth': 'ip'",
+                issue: 'NEGATED_STEALTH_OPTION_VALUES',
+                data: { values: ['ip'] },
+            },
+            {
+                raw: 'stealth=~searchqueries|dpi',
+                error: "Values cannot be negated for the modifier: 'stealth': 'searchqueries'",
+                issue: 'NEGATED_STEALTH_OPTION_VALUES',
+                data: { values: ['searchqueries'] },
+            },
+        ],
+    },
+    {
+        name: 'AdGuard, valid CSP',
+        platform: Platform.AdgOsWindows,
+        exceptions: [true],
+        valid: [
+            'csp',
+            'csp=child-src *',
+            'csp=sandbox allow-same-origin;',
+            "csp=script-src 'self' '*' 'unsafe-inline' *.example.com *.example.org",
+            "csp=script-src 'self' 'unsafe-inline' https://example.com *.example.com",
+            "csp=default-src 'self' *.example.com fonts.example.org https://the-example.com https://the.example.com 'unsafe-inline' 'unsafe-eval' data: blob:",
+            "csp=script-src 'self' * 'sha256-0McqMM16/wAVZmxF6zXpjNsb1UM6Tl4LXBxdhqPKxws='",
+            // few directives
+            "csp=child-src 'none'; frame-src 'self' *; worker-src 'none'",
+            'csp=fenced-frame-src https://example.com/',
+            'csp=referrer "none"',
+            "csp=require-trusted-types-for 'script'",
+            "csp=script-src-attr 'none'",
+            'csp=script-src-elem https://example.com/',
+            "csp=style-src-attr 'none'",
+            'csp=style-src-elem https://example.com/',
+            "csp=trusted-types foo bar 'allow-duplicates'",
+        ],
+    },
+    {
+        name: 'AdGuard, invalid CSP',
+        platform: Platform.AdgOsWindows,
+        exactError: true,
+        invalid: [
+            // no space in error message
+            // because modifier value is trimmed during parsing into Modifier AST node
+            {
+                raw: 'csp= ;',
+                error: 'Value is invalid for the modifier: \'csp\': ";"',
+                issue: 'NO_CSP_DIRECTIVES',
+            },
+            {
+                raw: 'csp=none',
+                error: 'Invalid CSP directives for the modifier: \'csp\': "none"',
+                issue: 'INVALID_CSP_DIRECTIVES',
+                data: { directives: ['none'] },
+            },
+            {
+                raw: 'csp=default',
+                error: 'Invalid CSP directives for the modifier: \'csp\': "default"',
+                issue: 'INVALID_CSP_DIRECTIVES',
+                data: { directives: ['default'] },
+            },
+            {
+                raw: "csp='child-src' 'none'",
+                error: "CSP directives should no be quoted for the modifier: 'csp': 'child-src'",
+                issue: 'CSP_DIRECTIVE_QUOTED',
+                data: { directive: 'child-src' },
+            },
+            {
+                raw: "csp=child-src 'none'; frame src 'self' *; workers 'none'",
+                error: 'Invalid CSP directives for the modifier: \'csp\': "frame", "workers"',
+                issue: 'INVALID_CSP_DIRECTIVES',
+                data: { directives: ['frame', 'workers'] },
+            },
+            {
+                raw: "csp=child-src 'none'; ; worker-src 'none'",
+                error: 'Value is invalid for the modifier: \'csp\': "child-src \'none\'; ; worker-src \'none\'"',
+                issue: 'EMPTY_CSP_DIRECTIVE',
+            },
+            {
+                raw: 'csp=script-src',
+                error: "No CSP value for the modifier and the directive: 'csp': 'script-src'",
+                issue: 'CSP_DIRECTIVE_NO_VALUE',
+                data: { directive: 'script-src' },
+            },
+            {
+                raw: "csp=child-src 'none'; frame-src; worker-src 'none'",
+                error: "No CSP value for the modifier and the directive: 'csp': 'frame-src'",
+                issue: 'CSP_DIRECTIVE_NO_VALUE',
+                data: { directive: 'frame-src' },
+            },
+        ],
+    },
+    {
+        name: 'AdGuard, valid permissions',
+        platform: Platform.AdgOsWindows,
+        exceptions: [true],
+        valid: [
+            'permissions',
+            'permissions=fullscreen=*',
+            'permissions=autoplay=()',
+            'permissions=geolocation=(self)',
+            'permissions=geolocation=(self "https://example.com")',
+            'permissions=geolocation=("https://example.com" "https://*.example.com")',
+            'permissions=geolocation=("https://example.com"  "https://*.example.com")',
+            // multiple permissions
+            'permissions=storage-access=()\\, camera=()',
+            'permissions=join-ad-interest-group=()\\, run-ad-auction=()\\, browsing-topics=()',
+        ],
+    },
+    {
+        name: 'AdGuard, invalid permissions',
+        platform: Platform.AdgOsWindows,
+        exactError: true,
+        invalid: [
+            {
+                raw: 'permissions=wi-fi=()',
+                error: "Invalid Permissions-Policy directive for the modifier: 'permissions': 'wi-fi'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid permission directive' },
+            },
+            {
+                raw: 'permissions=autoplay=self',
+                error: "Value is invalid for the modifier: 'permissions'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid allowlist format' },
+            },
+            {
+                raw: 'permissions=autoplay=none',
+                error: "Value is invalid for the modifier: 'permissions'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid allowlist format' },
+            },
+            // quotes are checked first
+            {
+                raw: "permissions=autoplay=('*')",
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': '*'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Double quotes should be used for origins' },
+            },
+            // so after quotes are corrected, the origin is being validated
+            {
+                raw: 'permissions=autoplay=("*")',
+                // eslint-disable-next-line max-len
+                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': '*'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid origin URL' },
+            },
+            {
+                raw: 'permissions=autoplay=(',
+                error: "Value is invalid for the modifier: 'permissions'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid allowlist format' },
+            },
+            {
+                raw: 'permissions=autoplay=)',
+                error: "Value is invalid for the modifier: 'permissions'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid allowlist format' },
+            },
+            {
+                raw: 'permissions=autoplay=())',
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': ')'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Double quotes should be used for origins' },
+            },
+            {
+                raw: 'permissions=autoplay=(() "https://example.com")',
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': '()'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Double quotes should be used for origins' },
+            },
+            {
+                raw: 'permissions=autoplay=(* "https://example.com")',
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': '*'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Double quotes should be used for origins' },
+            },
+            {
+                raw: 'permissions=autoplay=(* self)',
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': '*'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Double quotes should be used for origins' },
+            },
+            {
+                raw: 'permissions=autoplay=(hello "https://example.com")',
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': 'hello'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Double quotes should be used for origins' },
+            },
+            {
+                raw: 'permissions=autoplay=("hello" "https://example.com")',
+                // eslint-disable-next-line max-len
+                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid origin URL' },
+            },
+            {
+                raw: 'permissions=autoplay=("hello" "world")',
+                // eslint-disable-next-line max-len
+                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello', 'world'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid origin URL' },
+            },
+            {
+                raw: 'permissions=geolocation=(https://example.com https://*.example.com)',
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'geolocation': 'https://example.com'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Double quotes should be used for origins' },
+            },
+            {
+                raw: "permissions=geolocation=('https://example.com' 'https://*.example.com')",
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'geolocation': 'https://example.com'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Double quotes should be used for origins' },
+            },
+            {
+                raw: "permissions=autoplay=()\\, geolocation=('self')",
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'geolocation': 'self'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Double quotes should be used for origins' },
+            },
+            {
+                raw: 'permissions=autoplay=(() self))',
+                // eslint-disable-next-line max-len
+                error: "Double quotes should be used for origins in the value of the modifier: 'permissions': 'autoplay': '()'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Double quotes should be used for origins' },
+            },
+            {
+                raw: 'permissions=autoplay=("()" self)',
+                // eslint-disable-next-line max-len
+                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': '()'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid origin URL' },
+            },
+            {
+                raw: 'permissions=geolocation=("https://example.com", "https://*.example.com")',
+                error: 'Unescaped comma in the value is not allowed for the modifier: \'permissions\': \'geolocation=("https://example.com", "https://*.example.com")\'',
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Unescaped comma in permission' },
+            },
+            {
+                raw: 'permissions=storage-access=()\\, \\, camera=()',
+                error: "Value is invalid for the modifier: 'permissions'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Empty permission' },
+            },
+        ],
+    },
+    {
+        name: 'AdGuard, valid referrer policy',
+        platform: Platform.AdgOsWindows,
+        exceptions: [true],
+        valid: [
+            'referrerpolicy=no-referrer',
+            'referrerpolicy=no-referrer-when-downgrade',
+            'referrerpolicy=origin',
+            'referrerpolicy=origin-when-cross-origin',
+            'referrerpolicy=same-origin',
+            'referrerpolicy=strict-origin',
+            'referrerpolicy=strict-origin-when-cross-origin',
+            'referrerpolicy=unsafe-url',
+            // value may be empty in unblocking rules
+            'referrerpolicy',
+        ],
+    },
+    {
+        name: 'AdGuard, invalid referrer policy',
+        platform: Platform.AdgOsWindows,
+        exactError: true,
+        invalid: [
+            {
+                raw: 'referrerpolicy=autoplay=self',
+                error: "Invalid Referrer-Policy directive for the modifier: 'referrerpolicy': 'autoplay=self'",
+                issue: 'INVALID_REFERRER_POLICY_DIRECTIVE',
+            },
+            {
+                raw: 'referrerpolicy=no-origin',
+                error: "Invalid Referrer-Policy directive for the modifier: 'referrerpolicy': 'no-origin'",
+                issue: 'INVALID_REFERRER_POLICY_DIRECTIVE',
+            },
+            // non-latin "o" in "origin"
+            {
+                raw: 'referrerpolicy=оrigin',
+                error: "Invalid Referrer-Policy directive for the modifier: 'referrerpolicy': 'оrigin'",
+                issue: 'INVALID_REFERRER_POLICY_DIRECTIVE',
+            },
+            {
+                raw: '~referrerpolicy=same-origin',
+                error: "Non-negatable modifier: 'referrerpolicy'",
+            },
+        ],
+    },
+    {
+        name: 'AdGuard, redirect resources',
+        platform: Platform.AdgOsWindows,
+        valid: [
+            'redirect=noopjs',
+            'redirect=noop.js',
+            'redirect=noopvmap-1.0',
+            'redirect-rule=noopjs',
+            'redirect-rule=noopmp4-1s',
+            'redirect=freewheel-admanager',
+            'redirect=google-ima3-dai',
+            'redirect=silent-noeval.js',
+        ],
+        invalid: [
+            {
+                raw: 'redirect=nonexistent',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+            {
+                raw: 'redirect=hd-main.js',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+            {
+                raw: 'redirect-rule=nonexistent',
+                error: "Value is invalid for the modifier: 'redirect-rule'",
+            },
+            // Domain-form aliases are declared by the uBO entry only.
+            {
+                raw: 'redirect=google-analytics.com/analytics.js',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+            {
+                raw: 'redirect=static.chartbeat.com/chartbeat.js',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+            {
+                raw: 'redirect=nonexistent-resource',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+            {
+                raw: 'redirect=scorecardresearch.com/beacon.js',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+            {
+                raw: 'redirect=nowebrtc',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+            {
+                raw: 'redirect=no-topics',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+            {
+                raw: 'redirect=no-protected-audience',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+        ],
+    },
+    {
+        name: 'uBlock Origin, supported',
+        platform: Platform.UboExtFirefox,
+        valid: [
+            'all',
+            '~third-party',
+            'badfilter',
+            'popunder',
+            '____',
+        ],
+        invalid: [
+            {
+                raw: 'not-existent',
+                error: 'Non-existent modifier',
+            },
+            {
+                raw: 'protobuf',
+                error: 'Non-existent modifier',
+            },
+            {
+                raw: 'webrtc',
+                error: 'Removed and no longer supported modifier',
+            },
+            {
+                raw: 'genericblock',
+                error: 'uBlock Origin Browser Extension for Firefox does not support the modifier',
+            },
+            {
+                raw: 'object-subrequest',
+                error: 'uBlock Origin Browser Extension for Firefox does not support the modifier',
+            },
+            {
+                raw: 'app=com.test.app',
+                error: 'uBlock Origin Browser Extension for Firefox does not support the modifier',
+            },
+            {
+                raw: 'jsinject',
+                error: 'uBlock Origin Browser Extension for Firefox does not support the modifier',
+            },
+            {
+                raw: '~popup',
+                error: 'Non-negatable modifier',
+            },
+            {
+                raw: '~domain=example.com',
+                error: 'Non-negatable modifier',
+            },
+            {
+                raw: 'domain',
+                error: 'Value is required for the modifier',
+            },
+            {
+                raw: 'denyallow',
+                error: 'Value is required for the modifier',
+            },
+            {
+                raw: 'third-party=true',
+                error: 'Value is not allowed for the modifier',
+            },
+            {
+                raw: '__-__',
+                error: 'Invalid noop modifier',
+            },
+        ],
+    },
+    {
+        name: 'uBlock Origin, blocking rules',
+        platform: Platform.UboExtFirefox,
+        exceptions: [false],
+        valid: [
+            // no problem with 'popunder' modifier for blocking rules
+            'popunder',
+        ],
+        invalid: [
+            {
+                raw: 'cname',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'ehide',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'generichide',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'specifichide',
+                error: 'Only exception rules may contain the modifier',
+            },
+        ],
+    },
+    {
+        name: 'uBlock Origin, exception rules',
+        platform: Platform.UboExtFirefox,
+        exceptions: [true],
+        valid: [
+            'important',
+            'elemhide',
+        ],
+        invalid: [
+            {
+                raw: 'popunder',
+                error: 'Only blocking rules may contain the modifier',
+            },
+        ],
+    },
+    {
+        name: 'uBlock Origin, domain list',
+        platform: Platform.UboExtFirefox,
+        valid: [
+            'to=example.com',
+            'to=~example.com',
+            'to=example.com|example.org',
+            'to=example.com|example.org|test-example.*',
+        ],
+        invalid: [
+            {
+                raw: 'domain=|example.com|example.org',
+                error: 'Value list cannot start with a separator',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Value list cannot start with a separator' },
+            },
+            {
+                raw: 'domain=example.com||example.org',
+                error: 'Empty value specified in the list',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Empty value specified in the list' },
+            },
+            {
+                raw: 'domain=example.com| |example.org',
+                error: 'Empty value specified in the list',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Empty value specified in the list' },
+            },
+            {
+                raw: 'domain=example.com|example.org|',
+                error: 'Value list cannot end with a separator',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Value list cannot end with a separator' },
+            },
+            {
+                raw: 'domain=~~example.com',
+                error: 'Exception marker cannot be followed by another exception marker',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by another exception marker' },
+            },
+            {
+                raw: 'domain=example.org|~|example.com',
+                error: 'Exception marker cannot be followed by a separator',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by a separator' },
+            },
+            {
+                raw: 'domain=~ example.com',
+                error: 'Exception marker cannot be followed by whitespace',
+                issue: 'DOMAIN_LIST_PARSE_ERROR',
+                data: { message: 'Exception marker cannot be followed by whitespace' },
+            },
+            {
+                raw: 'domain=example.com|example..org',
+                error: "Invalid values for the modifier: 'domain': 'example..org'",
+                issue: 'INVALID_DOMAIN_LIST_VALUES',
+                data: { values: ['example..org'] },
+            },
+            {
+                raw: 'domain=exam[le.org|example.com|example,org|example or',
+                error: "Invalid values for the modifier: 'domain': 'exam[le.org', 'example,org', 'example or'",
+                issue: 'INVALID_DOMAIN_LIST_VALUES',
+                data: { values: ['exam[le.org', 'example,org', 'example or'] },
+            },
+        ],
+    },
+    {
+        name: 'uBlock Origin, redirect resources',
+        platform: Platform.UboExtChrome,
+        valid: [
+            'redirect=noop.js:99',
+            'redirect=noopjs',
+            'redirect=noopvmap-1.0',
+            'redirect=noop-vast2.xml',
+            'redirect=noop.js',
+            // A numeric priority suffix is stripped
+            'redirect=noop.js:-1',
+            'redirect=noop-vmap1.xml',
+            'redirect=doubleclick.net/instream/ad_status.js',
+            'redirect=google-ima-dai.js',
+            'redirect=silent-noeval.js',
+        ],
+        invalid: [
+            // A redirect name is checked against the entry of the platform itself:
+            // `chartbeat` is the AdGuard name, uBO calls it `chartbeat.js` (F-025).
+            {
+                raw: 'redirect=chartbeat',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+            {
+                raw: 'redirect=1x1-transparent-gif',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+            // A non-numeric suffix is not a priority
+            {
+                raw: 'redirect=noop.js:abc',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+        ],
+    },
+    {
+        name: 'Adblock Plus, supported',
+        platform: Platform.AbpExtChrome,
+        valid: [
+            'domain=example.com',
+            'third-party',
+            // 'webrtc' is fully supported by ABP, not deprecated
+            'webrtc',
+            'rewrite=abp-resource:blank-js',
+        ],
+        invalid: [
+            {
+                raw: 'not-existent',
+                error: 'Non-existent modifier',
+            },
+            {
+                raw: 'protobuf',
+                error: 'Non-existent modifier',
+            },
+            {
+                raw: 'object-subrequest',
+                error: 'Adblock Plus Browser Extension for Chrome does not support the modifier',
+            },
+            {
+                raw: 'app=com.test.app',
+                error: 'Adblock Plus Browser Extension for Chrome does not support the modifier',
+            },
+            {
+                raw: 'jsinject',
+                error: 'Adblock Plus Browser Extension for Chrome does not support the modifier',
+            },
+            {
+                raw: 'denyallow',
+                error: 'Adblock Plus Browser Extension for Chrome does not support the modifier',
+            },
+            {
+                raw: '~popup',
+                error: 'Non-negatable modifier',
+            },
+            {
+                raw: '~domain=example.com',
+                error: 'Non-negatable modifier',
+            },
+            {
+                raw: 'domain',
+                error: 'Value is required for the modifier',
+            },
+            {
+                raw: 'third-party=true',
+                error: 'Value is not allowed for the modifier',
+            },
+            {
+                raw: '___',
+                error: 'Adblock Plus Browser Extension for Chrome does not support the modifier',
+            },
+            {
+                raw: 'rewrite',
+                error: 'Value is required for the modifier',
+            },
+            {
+                raw: '~rewrite=abp-resource:blank-js',
+                error: 'Non-negatable modifier',
+            },
+        ],
+    },
+    {
+        name: 'Adblock Plus, blocking rules',
+        platform: Platform.AbpExtChrome,
+        exceptions: [false],
+        valid: [
+            // no problem with 'media' modifier for blocking rules
+            'media',
+        ],
+        invalid: [
+            {
+                raw: 'elemhide',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'genericblock',
+                error: 'Only exception rules may contain the modifier',
+            },
+            {
+                raw: 'generichide',
+                error: 'Only exception rules may contain the modifier',
+            },
+        ],
+    },
+    {
+        name: 'Adblock Plus, redirect resources',
+        platform: Platform.AbpExtChrome,
+        invalid: [
+            // `blank-js` is the ABP name only.
+            {
+                raw: 'rewrite=abp-resource:noopjs',
+                error: "Value is invalid for the modifier: 'rewrite'",
+            },
+            {
+                raw: 'rewrite=abp-resource:nonexistent',
+                error: "Value is invalid for the modifier: 'rewrite'",
+            },
+        ],
+    },
+    {
+        name: 'AdGuard wildcard',
+        platform: Platform.AdgAny,
+        valid: [
+            'third-party',
+            'redirect=noop.txt',
+            'redirect=noop.js',
+        ],
+        invalid: [
+            {
+                raw: 'no-such-modifier',
+                error: "Non-existent modifier: 'no-such-modifier'",
+            },
+            {
+                raw: 'redirect=no-such-resource',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+            // Removed in AdGuard but supported by ABP
+            {
+                raw: 'webrtc',
+                error: "Removed and no longer supported modifier: 'webrtc'",
+            },
+        ],
+    },
+    {
+        name: 'uBlock Origin wildcard',
+        platform: Platform.UboAny,
+        valid: [
+            'redirect=noop.txt',
+        ],
+    },
+    {
+        name: 'any-product wildcard checks only the existence',
+        platform: Platform.Any,
+        valid: [
+            'third-party',
+            'redirect=noop.txt',
+            'redirect=noop.js',
+        ],
+        invalid: [
+            {
+                raw: 'no-such-modifier',
+                error: 'Non-existent modifier',
+            },
+        ],
+    },
+    {
+        name: 'any-product wildcard checks only the existence, exception rule',
+        platform: Platform.Any,
+        exceptions: [true],
+        valid: [
+            // Removed in AdGuard but supported by ABP.
+            'webrtc',
+            // Block-only for AdGuard, but uBO accepts it in exceptions.
+            'all',
+            // Supported only by AdGuard.
+            'app=com.x',
+        ],
+    },
+];
+
+/**
+ * Validates a modifier with the compatibility table.
+ *
+ * @param raw Modifier text.
+ * @param platform Platform to validate against.
+ * @param isException Whether the modifier is used in an exception rule.
+ *
+ * @returns Validation context with the collected issues.
+ */
+const validateWithTable = (raw: string, platform: Platform, isException?: boolean): ValidationContext => {
+    const ctx = new ValidationContext();
+    modifiersCompatibilityTable.validate(raw, ctx, platform, isException);
+    return ctx;
+};
+
+// Titles are passed as %s, because Vitest shortens the $ placeholders.
+const RUNS = GROUPS.flatMap((group) => (group.exceptions ?? [undefined]).map((isException) => ({
+    title: `${group.name} (isException: ${isException})`,
+    group,
+    isException,
+})));
+
+describe('modifier validation', () => {
+    describe.each(RUNS.map((run) => [run.title, run] as const))('%s', (_title, { group, isException }) => {
+        const { platform, exactError, valid = [] } = group;
+        const invalid = (group.invalid ?? []).map((row) => [row.raw, row] as const);
+
+        test.each(valid)('validator accepts %s', (raw) => {
+            const result = modifierValidator.validate([platform], parseModifier(raw), isException);
+
+            expect(result).toEqual({ valid: true });
+        });
+
+        test.each(valid)('compatibility table accepts %s', (raw) => {
+            const ctx = validateWithTable(raw, platform, isException);
+
+            expect(ctx.valid).toBe(true);
+            expect(ctx.issues).toBeNull();
+        });
+
+        test.each(invalid)('validator rejects %s', (raw, { error }) => {
+            const result = modifierValidator.validate([platform], parseModifier(raw), isException);
+
+            expect(result.valid).toBe(false);
+            expect(exactError ? result.error : result.error?.slice(0, error.length)).toBe(error);
+        });
+
+        test.each(invalid)('compatibility table rejects %s', (raw, { issue, data }) => {
+            const ctx = validateWithTable(raw, platform, isException);
+
+            expect(ctx.valid).toBe(false);
+            expect(ctx.issues?.[0]?.type).toBe('error');
+
+            if (issue) {
+                expect(ctx.issues?.[0]?.messageId).toBe(issue);
+            }
+
+            if (data) {
+                expect(ctx.issues?.[0]?.data).toMatchObject(data);
+            }
+        });
+    });
+
+    // The compatibility table also checks the inverse conflicts of
+    // $jsinject, and the validator does not, so the row is not shared.
+    test('validator accepts jsinject in an AdGuard exception rule', () => {
+        const result = modifierValidator.validate([Platform.AdgOsWindows], parseModifier('jsinject'), true);
+
+        expect(result).toEqual({ valid: true });
+    });
+
+    test.each([
+        'empty',
+        'mp4',
+    ])('deprecated modifier %s is valid with a warning', (raw) => {
+        const result = modifierValidator.validate([Platform.AdgOsWindows], parseModifier(raw));
+
+        expect(result.valid).toBe(true);
+        expect(result.error).toBeUndefined();
+        expect(result.warn).toContain('support shall be removed in the future');
+
+        const ctx = validateWithTable(raw, Platform.AdgOsWindows);
+
+        expect(ctx.valid).toBe(true);
+        expect(ctx.issues).toEqual([
+            expect.objectContaining({ type: 'warn', messageId: `Deprecated modifier: '${raw}'` }),
+        ]);
+    });
+});
+
+describe('validation is skipped for several products', () => {
+    const PLATFORM_SETS = [
+        [Platform.AdgAny, Platform.UboAny],
+        [Platform.AdgAny, Platform.AbpAny],
+        [Platform.UboAny, Platform.AbpAny],
+        [Platform.AdgAny, Platform.UboAny, Platform.AbpAny],
+    ];
+
+    test.each<{ raw: string; isException?: boolean }>([
+        // AdGuard-specific modifiers
+        { raw: 'app=com.test.app' },
+        { raw: 'jsinject' },
+        { raw: 'stealth' },
+        // uBlock-specific modifier
+        { raw: 'popunder' },
+        // Removed modifiers
+        { raw: 'webrtc' },
+        { raw: 'object-subrequest' },
+        // Deprecated modifier: there is no warning
+        { raw: 'empty' },
+        // Invalid value
+        { raw: 'domain=~~example.com' },
+        // Exception-only for AdGuard
+        { raw: 'elemhide', isException: false },
+        // Block-only for AdGuard
+        { raw: 'all', isException: true },
+    ])('$raw', ({ raw, isException }) => {
+        for (const platforms of PLATFORM_SETS) {
+            expect(modifierValidator.validate(platforms, parseModifier(raw), isException)).toEqual({ valid: true });
+        }
+    });
+});
+
+describe('ModifierValidator.exists', () => {
+    test.each([
+        'app',
+        'badfilter',
+        'cname',
+        'content',
+        'cookie',
+        'csp',
+        'denyallow',
+        'document',
+        'domain',
+        'elemhide',
+        'first-party',
+        'extension',
+        'font',
+        'genericblock',
+        'generichide',
+        'header',
+        'hls',
+        'image',
+        'important',
+        'inline-font',
+        'inline-script',
+        'jsinject',
+        'jsonprune',
+        'match-case',
+        'media',
+        'method',
+        'network',
+        'object',
+        'other',
+        'permissions',
+        'ping',
+        'popup',
+        'redirect-rule',
+        'redirect',
+        'referrerpolicy',
+        'rewrite',
+        'removeheader',
+        'removeparam',
+        'replace',
+        'script',
+        'specifichide',
+        'stealth',
+        'stylesheet',
+        'subdocument',
+        'third-party',
+        'to',
+        'urlblock',
+        'websocket',
+        'xmlhttprequest',
+        // not supported by Adg and Ubo but supported by Abp
+        'webrtc',
+        // noop
+        '_',
+        // aliases are supported
+        '3p',
+        'ghide',
+        'from',
+        'frame',
+        // negated modifiers are supported
+        '~third-party',
+        // a value does not matter
+        'app=com.test.app',
+        // not supported by Adg but supported by Ubo
+        'popunder',
+        'strict1p',
+        'strict3p',
+        // deprecated modifiers are existent as well (because they are supported)
+        // and should be skipped during validation
+        'empty',
+        'mp4',
+        // removed modifiers are not supported but they exist
+        // and should be skipped during the validation
+        'object-subrequest',
+    ])('%s exists', (raw) => {
+        expect(modifierValidator.exists(parseModifier(raw))).toBe(true);
+    });
+
+    test.each([
+        'invalid',
+        'protobuf',
+        // few modifiers are not supported
+        'third-party,important',
+    ])('%s does not exist', (raw) => {
+        expect(modifierValidator.exists(parseModifier(raw))).toBe(false);
+    });
+});

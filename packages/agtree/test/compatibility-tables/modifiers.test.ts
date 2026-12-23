@@ -18,13 +18,37 @@ describe('Modifiers Compatibility Table', () => {
         expect(modifiersCompatibilityTable.has('nonexistent')).toBeFalsy();
     });
 
-    it('modifiersCompatibilityTable.supports', () => {
-        expect(modifiersCompatibilityTable.supports('_', Platform.AdgExtChrome)).toBeTruthy();
-        expect(modifiersCompatibilityTable.supports('nonexistent', Platform.AbpExtChrome)).toBeFalsy();
-
-        expect(modifiersCompatibilityTable.supports('_', Platform.AdgExtAny)).toBeTruthy();
-        expect(modifiersCompatibilityTable.supports('nonexistent', Platform.AbpExtAny)).toBeFalsy();
-    });
+    it.each([
+        { name: 'nonexistent', platform: Platform.AbpExtChrome, supported: false },
+        { name: 'nonexistent', platform: Platform.AbpExtAny, supported: false },
+        // noop
+        { name: '_', platform: Platform.AdgExtChrome, supported: true },
+        { name: '_', platform: Platform.AdgExtAny, supported: true },
+        { name: '_', platform: Platform.UboExtChrome, supported: true },
+        { name: '____', platform: Platform.AdgExtChrome, supported: true },
+        // common modifiers
+        { name: 'domain', platform: Platform.AdgAny, supported: true },
+        { name: 'domain', platform: Platform.UboAny, supported: true },
+        { name: 'domain', platform: Platform.AbpAny, supported: true },
+        { name: 'third-party', platform: Platform.AdgAny, supported: true },
+        { name: 'third-party', platform: Platform.UboAny, supported: true },
+        { name: 'third-party', platform: Platform.AbpAny, supported: true },
+        { name: 'important', platform: Platform.AdgAny, supported: true },
+        { name: 'important', platform: Platform.UboAny, supported: true },
+        // AdGuard-only
+        { name: 'app', platform: Platform.AdgAny, supported: true },
+        { name: 'app', platform: Platform.UboAny, supported: false },
+        { name: 'app', platform: Platform.AbpAny, supported: false },
+        // uBO-only
+        { name: 'popunder', platform: Platform.AdgAny, supported: false },
+        { name: 'popunder', platform: Platform.UboAny, supported: true },
+        { name: 'popunder', platform: Platform.AbpAny, supported: false },
+    ].map((row) => ({ ...row, title: `${row.name} on ${row.platform}` })))(
+        'modifiersCompatibilityTable.supports: $title is $supported',
+        ({ name, platform, supported }) => {
+            expect(modifiersCompatibilityTable.supports(name, platform)).toBe(supported);
+        },
+    );
 
     it('modifiersCompatibilityTable.get', () => {
         expect(
@@ -47,6 +71,22 @@ describe('Modifiers Compatibility Table', () => {
         expect(results[0]).toMatchObject(baseThirdPartyData);
 
         expect(modifiersCompatibilityTable.queryAll('nonexistent', Platform.AdgExtAny)).toEqual([]);
+    });
+
+    it('modifiersCompatibilityTable.queryAll returns distinct entries of all products for Platform.Any', () => {
+        const results = modifiersCompatibilityTable.queryAll('domain', Platform.Any);
+        expect(results.length).toBeGreaterThanOrEqual(3);
+        expect(new Set(results).size).toBe(results.length);
+
+        expect(modifiersCompatibilityTable.queryAll('nonexistent-modifier', Platform.Any)).toEqual([]);
+    });
+
+    it('resolves noop modifiers of any length to one entry', () => {
+        const short = modifiersCompatibilityTable.get('_', Platform.AdgExtChrome);
+        const long = modifiersCompatibilityTable.get('____', Platform.AdgExtChrome);
+
+        expect(short).not.toBeNull();
+        expect(long?.name).toBe(short?.name);
     });
 
     describe('data contracts', () => {

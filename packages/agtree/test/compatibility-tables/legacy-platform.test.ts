@@ -79,10 +79,6 @@ describe('Legacy platform bitmask compatibility (CompatibilityTableBase.exists)'
         expect(exists(0)).toThrow(unsupported);
         expect(exists(-1)).toThrow(unsupported);
         expect(exists(1.5)).toThrow(unsupported);
-    });
-
-    it('rejects unmapped masks instead of answering with name existence', () => {
-        // 1 << 30 is not a valid SpecificPlatform/GenericPlatform bitmask.
-        expect(() => modifiersCompatibilityTable.exists('image', 1 << 30)).toThrow();
+        expect(() => modifiersCompatibilityTable.exists('image', 1 << 30)).toThrow(unsupported);
     });
 });
