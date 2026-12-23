@@ -165,6 +165,16 @@ export class StealthModifier {
     ): option is UniversalStealthOption => UniversalStealthOptions.has(option as UniversalStealthOption);
 
     /**
+     * Checks if this stealth modifier contains at least one option supported
+     * by the browser extension.
+     *
+     * @returns True if this stealth modifier has at least one supported option.
+     */
+    public hasValues(): boolean {
+        return this.options !== StealthOption.NotSet;
+    }
+
+    /**
      * Checks if the modifier value contains no options at all,
      * as opposed to options that are only unsupported by the browser extension.
      *

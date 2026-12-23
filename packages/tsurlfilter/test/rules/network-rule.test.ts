@@ -36,6 +36,7 @@ describe('NetworkRule constructor', () => {
             const rule = createNetworkRule('@@||example.org^$stealth', -1);
             expect(rule).toBeTruthy();
             const stealthModifier = rule.getStealthModifier();
+            expect(stealthModifier?.hasValues()).toBeFalsy();
             expect(stealthModifier?.isValueless()).toBeTruthy();
         });
 
@@ -44,6 +45,7 @@ describe('NetworkRule constructor', () => {
             expect(rule).toBeTruthy();
 
             const stealthModifier = rule.getStealthModifier();
+            expect(stealthModifier?.hasValues()).toBeTruthy();
             expect(stealthModifier?.isValueless()).toBeFalsy();
             expect(stealthModifier?.hasStealthOption(StealthOptionName.DoNotTrack)).toBeTruthy();
             expect(stealthModifier?.hasStealthOption(StealthOptionName.XClientData)).toBeTruthy();
