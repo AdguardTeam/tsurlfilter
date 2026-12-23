@@ -310,8 +310,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   applies.
 
 - A document-wide allowlist, e.g. `@@||example.org^$document`, now also
-  disables the `$cookie` rules on the page, even when a `$cookie` rule uses
-  `$important`, so cookies are no longer blocked or modified on an allowlisted
+  disables the `$cookie` rules on the page, even when a higher-priority rule
+  such as `@@||example.org^$important` or `@@||example.org^$content,important`
+  also matches, so cookies are no longer blocked or modified on an allowlisted
   site (via [@adguard/tsurlfilter]).
 
 - The context of a completed document or subframe request is now removed even
