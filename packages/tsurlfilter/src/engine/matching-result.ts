@@ -446,7 +446,7 @@ export class MatchingResult {
             const matches = stealthOption
                 ? stealthModifier.hasStealthOption(stealthOption)
                 // $stealth rules without values are globally disabling stealth mode
-                : !stealthModifier.hasValues();
+                : stealthModifier.isValueless();
 
             if (matches) {
                 result = MatchingResult.pickWithHigherPriority(result, rule);

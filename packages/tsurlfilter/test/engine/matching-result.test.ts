@@ -888,6 +888,15 @@ describe('MatchingResult constructor handling stealth modifier', () => {
         expect(result.getStealthRule()).toBe(highPriorityRule);
     });
 
+    it('does not treat unsupported stealth values as a global stealth exception', () => {
+        const rule = createNetworkRule('@@||example.org^$stealth=webrtc|java', 0);
+
+        const result = new MatchingResult([rule], null);
+
+        expect(result.getStealthRule()).toBeNull();
+        expect(result.getStealthRule(StealthOptionName.HideReferrer)).toBeNull();
+    });
+
     it('works if stealth rule is found with an other rule', () => {
         const ruleText = '||example.org^';
         const stealthRuleText = '@@||example.org^$stealth';
