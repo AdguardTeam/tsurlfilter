@@ -334,6 +334,19 @@ describe('SimpleRegex.isHostWithPort', () => {
     });
 });
 
+describe('SimpleRegex.isPlainHost', () => {
+    it.each([
+        { host: 'example.com', expected: true },
+        { host: '[2001:db8::1]', expected: true },
+        { host: '::1', expected: true },
+        { host: '2001:db8::1', expected: true },
+        { host: 'example.com:8080', expected: false },
+        { host: `${'a:'.repeat(400)}g`, expected: false },
+    ])('returns $expected for "$host"', ({ host, expected }) => {
+        expect(SimpleRegex.isPlainHost(host)).toBe(expected);
+    });
+});
+
 describe('SimpleRegex.escapeRegexSpecials', () => {
     it('escapes specials in strings', () => {
         expect(SimpleRegex.escapeRegexSpecials('*entries*')).toBe('\\*entries\\*');

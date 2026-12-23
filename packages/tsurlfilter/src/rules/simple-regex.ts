@@ -147,7 +147,7 @@ export class SimpleRegex {
     /**
      * Regexp matching a bare IPv6 address.
      */
-    private static readonly reBareIpv6: RegExp = /^[0-9a-f:.]*:[0-9a-f:.]*:[0-9a-f:.]*$/i;
+    private static readonly reBareIpv6: RegExp = /^[0-9a-f.]*(?::[0-9a-f.]*){2,}$/i;
 
     /**
      * Extracts the shortcut from the rule's pattern.
