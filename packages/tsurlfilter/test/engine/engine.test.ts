@@ -1779,6 +1779,46 @@ describe('Port in domain-anchored patterns', () => {
             ).getBasicResult(),
         ).toBeNull();
     });
+
+    it('finds a rule with a port and a path through the engine', () => {
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: '||example.com:8080/path' }],
+        });
+
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com:8080/path', null, RequestType.Document),
+            ).getBasicResult(),
+        ).not.toBeNull();
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com:9090/path', null, RequestType.Document),
+            ).getBasicResult(),
+        ).toBeNull();
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com:8080/other', null, RequestType.Document),
+            ).getBasicResult(),
+        ).toBeNull();
+    });
+
+    it('applies $badfilter to a rule with a port', () => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: [
+                    '||example.com:8080^',
+                    '||example.com:8080^$badfilter',
+                ].join('\n'),
+            }],
+        });
+
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com:8080/a', null, RequestType.Document),
+            ).getBasicResult(),
+        ).toBeNull();
+    });
 });
 
 describe('Unsafe rules can be ignored', () => {
