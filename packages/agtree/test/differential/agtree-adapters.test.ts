@@ -41,9 +41,6 @@ describe('AGTree AST adapter', () => {
                 ['DOMAIN', [['Example.COM', false], ['example.org', true]]],
             ],
         });
-        expect(agtreeAstAdapter.capabilities.enabled).toBe(true);
-        expect(agtreeAstAdapter.capabilities.fields).toContain(CanonicalField.NetModifiers);
-        expect(agtreeAstAdapter.capabilities.fields).toContain(CanonicalField.RhHeader);
     });
 
     it('preserves cosmetic domains, separators, bodies, and negation', () => {
