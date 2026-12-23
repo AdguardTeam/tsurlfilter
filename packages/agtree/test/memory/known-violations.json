@@ -1,0 +1,13 @@
+{
+    "sourceMarkers": {
+        "invariant": "released-sources-collectable",
+        "family": "ubo-style-and-domain-list-return-and-throw",
+        "count": 3,
+        "scenarios": [
+            "uBO style rule",
+            "domain list",
+            "domain list throw"
+        ],
+        "issue": "AG-63806"
+    }
+}

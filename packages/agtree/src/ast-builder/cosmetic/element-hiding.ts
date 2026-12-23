@@ -239,7 +239,16 @@ export class ElementHidingAstBuilder {
         bodyEnd: number,
         isLocIncluded: boolean,
         dataOffset = 0,
-    ): { modifierList: ModifierList; cleanedSelector: string } {
+    ): {
+        /**
+         * The modifier list value.
+         */
+            modifierList: ModifierList;
+            /**
+             * The cleaned selector value.
+             */
+            cleanedSelector: string;
+        } {
         const children: Modifier[] = [];
 
         // Collect source ranges for selector reconstruction (sorted by srcStart)

@@ -12,7 +12,7 @@ import {
 const testCase = {
     id: 'cos-scriptlet-ubo-001',
     input: 'example.com##+js(set-constant, a, 1)',
-    spec: ['ubo:scriptlet-injection'],
+    spec: ['SCRG-06'],
     facts: {
         kind: 'Cosmetic',
         type: 'ScriptletInjectionRule',

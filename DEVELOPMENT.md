@@ -210,6 +210,27 @@ pnpm build
 pnpm test:prod   # lint + smoke tests + full test suite (no cache)
 ```
 
+### Checking AGTree Documentation Drift
+
+Run this command from `packages/agtree` before each release:
+
+```bash
+pnpm docs:drift
+```
+
+This networked command compares the committed examples with the latest upstream
+documents. It reports added, removed, changed, and moved examples. Added examples
+need review. Use `--fail-on-added` to reject them:
+
+```bash
+pnpm docs:drift -- --fail-on-added
+```
+
+Use `--source <id>` to check one source. Use `--pinned` to verify pinned
+revisions. Add `--source-dir <directory>` to read local normalized `<id>.md`
+files without network access. See `packages/agtree/test/README.md` for fixture
+regeneration and drift triage.
+
 ## CI Checks and `test:prod`
 
 Every package that is published or tested in CI exposes a `test:prod` script

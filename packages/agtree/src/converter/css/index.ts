@@ -10,6 +10,7 @@ import {
     EQUALS,
     OPEN_PARENTHESIS,
 } from '../../utils/constants';
+import { startsWithName } from '../../utils/extended-css-pseudo-classes';
 import { QuoteType } from '../../utils/quotes';
 import { BaseConverter } from '../base-interfaces/base-converter';
 import { type ConversionResult, createConversionResult } from '../base-interfaces/conversion-result';
@@ -56,7 +57,7 @@ function findClosingQuote(s: string, start: number): number {
     return -1;
 }
 
-export const PseudoClasses = {
+const PseudoClasses = {
     AbpContains: '-abp-contains',
     AbpHas: '-abp-has',
     Contains: 'contains',
@@ -70,16 +71,16 @@ export const PseudoClasses = {
 
 // intentionally naming the variable the same as the type
 // eslint-disable-next-line @typescript-eslint/no-redeclare
-export type PseudoClasses = typeof PseudoClasses[keyof typeof PseudoClasses];
+type PseudoClasses = typeof PseudoClasses[keyof typeof PseudoClasses];
 
-export const PseudoElements = {
+const PseudoElements = {
     After: 'after',
     Before: 'before',
 } as const;
 
 // intentionally naming the variable the same as the type
 // eslint-disable-next-line @typescript-eslint/no-redeclare
-export type PseudoElements = typeof PseudoElements[keyof typeof PseudoElements];
+type PseudoElements = typeof PseudoElements[keyof typeof PseudoElements];
 
 const PSEUDO_ELEMENT_NAMES = new Set<string>([
     PseudoElements.After,
@@ -89,7 +90,7 @@ const PSEUDO_ELEMENT_NAMES = new Set<string>([
 /**
  * Result of `convertToAdg` including Extended CSS detection.
  */
-export interface AdgConversionResult extends ConversionResult<string> {
+interface AdgConversionResult extends ConversionResult<string> {
     /**
      * Whether the selector contains **strict** Extended CSS pseudo-classes
      * (those not natively supported by browsers, as defined by
@@ -189,7 +190,9 @@ export class CssSelectorConverter extends BaseConverter {
         let hasExtCss = false;
 
         const convertAndPushPseudo = (pseudo: string): void => {
-            switch (pseudo) {
+            // Pseudo-class names are case-insensitive
+            const name = pseudo.toLowerCase();
+            switch (name) {
                 case PseudoClasses.AbpContains:
                 case PseudoClasses.HasText:
                     converted.push(PseudoClasses.Contains);
@@ -208,7 +211,7 @@ export class CssSelectorConverter extends BaseConverter {
                 case PseudoClasses.MatchesCssAfter:
                     converted.push(PseudoClasses.MatchesCss);
                     converted.push(OPEN_PARENTHESIS);
-                    converted.push(pseudo.substring(PseudoClasses.MatchesCss.length + 1));
+                    converted.push(name.substring(PseudoClasses.MatchesCss.length + 1));
                     converted.push(COMMA);
                     break;
 
@@ -253,7 +256,7 @@ export class CssSelectorConverter extends BaseConverter {
                     const name = cursor.source.slice(cursor.start, cursor.end - 1);
 
                     // Track Extended CSS
-                    if (EXT_CSS_PSEUDO_CLASSES_STRICT.has(name)) {
+                    if (EXT_CSS_PSEUDO_CLASSES_STRICT.has(name.toLowerCase())) {
                         hasExtCss = true;
                     }
 
@@ -431,9 +434,9 @@ export class CssSelectorConverter extends BaseConverter {
 
             // Check for :contains( or :-abp-contains( at position i
             let matchedPrefix: string | null = null;
-            if (selectorList.startsWith(containsPrefix, i)) {
+            if (startsWithName(selectorList, i, containsPrefix)) {
                 matchedPrefix = containsPrefix;
-            } else if (selectorList.startsWith(abpContainsPrefix, i)) {
+            } else if (startsWithName(selectorList, i, abpContainsPrefix)) {
                 matchedPrefix = abpContainsPrefix;
             }
 

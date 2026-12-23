@@ -85,8 +85,30 @@ export function convertPathInDomainToModifier(
         return undefined;
     }
 
-    const domainsWithPaths: Array<{ domain: string; path: string; exception: boolean }> = [];
-    const domainsWithoutPaths: Array<{ domain: string; exception: boolean }> = [];
+    const domainsWithPaths: Array<{
+        /**
+         * The domain value.
+         */
+        domain: string;
+        /**
+         * The path value.
+         */
+        path: string;
+        /**
+         * The exception value.
+         */
+        exception: boolean;
+    }> = [];
+    const domainsWithoutPaths: Array<{
+        /**
+         * The domain value.
+         */
+        domain: string;
+        /**
+         * The exception value.
+         */
+        exception: boolean;
+    }> = [];
 
     rule.domains.children.forEach((domainItem) => {
         const domainValue = domainItem.value;
@@ -192,7 +214,16 @@ export function convertPathInDomainToModifier(
      * @returns The cloned rule with the attached domains.
      */
     const buildRuleWithDomains = (
-        domainItems: Array<{ domain: string; exception: boolean }>,
+        domainItems: Array<{
+            /**
+             * The domain value.
+             */
+            domain: string;
+            /**
+             * The exception value.
+             */
+            exception: boolean;
+        }>,
         path?: string,
     ): AnyCosmeticRule => {
         const convertedRule = clone(ruleWithoutDomains) as AnyCosmeticRule;
@@ -230,7 +261,16 @@ export function convertPathInDomainToModifier(
     };
 
     // Group domains by path
-    const pathGroups = new Map<string, Array<{ domain: string; exception: boolean }>>();
+    const pathGroups = new Map<string, Array<{
+        /**
+         * The domain value.
+         */
+        domain: string;
+        /**
+         * The exception value.
+         */
+        exception: boolean;
+    }>>();
 
     domainsWithPaths.forEach(({ domain, path, exception }) => {
         if (!pathGroups.has(path)) {

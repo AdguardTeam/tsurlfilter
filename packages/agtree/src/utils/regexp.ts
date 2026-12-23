@@ -50,8 +50,8 @@ export const ADBLOCK_WILDCARD = ASTERISK; // '*'
 export const ADBLOCK_WILDCARD_REGEX = REGEX_ANY_CHARACTERS;
 
 // Negation wrapper for RegExp patterns
-export const REGEX_NEGATION_PREFIX = '^((?!';
-export const REGEX_NEGATION_SUFFIX = ').)*$';
+const REGEX_NEGATION_PREFIX = '^((?!';
+const REGEX_NEGATION_SUFFIX = ').)*$';
 
 /**
  * Parts of a regular expression literal in the `/pattern/flags` form.

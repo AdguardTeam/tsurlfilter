@@ -15,7 +15,7 @@ export type FindPredicate = (node: AnyWalkNode) => boolean;
  * Type-guard predicate for the generic overloads, so a narrowed search
  * returns the narrowed node type instead of requiring a cast (F-055).
  */
-export type FindTypeGuard<N extends AnyWalkNode> = (node: AnyWalkNode) => node is N;
+type FindTypeGuard<N extends AnyWalkNode> = (node: AnyWalkNode) => node is N;
 
 /**
  * Finds the first node matching the predicate in depth-first order.

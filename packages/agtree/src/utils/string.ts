@@ -20,11 +20,11 @@ import {
     TAB,
 } from './constants';
 
-export const SINGLE_QUOTE_MARKER = "'";
-export const DOUBLE_QUOTE_MARKER = '"';
+const SINGLE_QUOTE_MARKER = "'";
+const DOUBLE_QUOTE_MARKER = '"';
 
-export type NewLineType = 'lf' | 'crlf' | 'cr';
-export type NewLineSplit = [string, NewLineType | null][];
+type NewLineType = 'lf' | 'crlf' | 'cr';
+type NewLineSplit = [string, NewLineType | null][];
 
 /**
  * Utility functions for string manipulation.

@@ -8,7 +8,7 @@ import {
     NetworkRuleType,
     NodeType,
 } from '../../src/nodes';
-import { parseGolden } from '../helpers/parse';
+import { parseGolden } from '../helpers/golden';
 
 import fixtures from './ast.json';
 import { goldenInputs } from './inputs';

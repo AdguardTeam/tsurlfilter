@@ -4,16 +4,18 @@
  * @file Element hiding cosmetic rule parser.
  *
  * Handles ##, #@#, #?#, #@?# separators. Writes structural offsets to ctx.data
- * with zero heap allocations.
+ * without heap allocations. The only exception is a regular expression in a raw
+ * Extended CSS argument, see {@link findRawArgumentEnd}.
  */
 
 import { UboPseudoName } from '../../common/ubo-selector-common';
 import { cssStringLength, isCssStringUnterminated } from '../../css/tokenizer/css-token-mapping';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { TokenType } from '../../tokenizer/token-types';
-import { isExtendedCssPseudoClass } from '../../utils/extended-css-pseudo-classes';
+import { isExtendedCssPseudoClass, isXpathPseudoClass } from '../../utils/extended-css-pseudo-classes';
 import type { ParserContext } from '../context';
 import { regionEquals, tokenStart } from '../context';
+import { findRawArgumentEnd, UNCLOSED_RAW_ARGUMENT } from '../css/extended-css-argument';
 import { findXPathCloseParenOffset } from '../css/xpath-argument';
 import { MODIFIER_FLAG_NEGATED, NO_VALUE } from '../network/constants';
 import type { CosmeticBodyParser } from '../types';
@@ -408,7 +410,7 @@ function findMatchesPathRegexpEnd(
 /**
  * Options accepted by {@link ElementHidingParser.parse}.
  */
-export interface ElementHidingParserOptions {
+interface ElementHidingParserOptions {
     /**
      * Whether to detect uBO modifiers in the rule body. Defaults to `true`.
      */
@@ -519,6 +521,7 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
             if (lastNonWsTi > bodyStartTi && types[lastNonWsTi] === TokenType.CloseBrace) {
                 // Scan for the matching top-level OpenBrace
                 let bracketDepth = 0;
+                let hasUnclosedRawArgument = false;
                 for (let ti = bodyStartTi; ti < lastNonWsTi; ti += 1) {
                     const tt = types[ti];
 
@@ -541,6 +544,17 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
                             ti += spanLength - 1;
                             continue;
                         }
+                    }
+
+                    // Skip a raw Extended CSS argument: a bracket or a brace
+                    // in `:has-text([)` is plain text.
+                    if (tt === TokenType.OpenParen && bracketDepth === 0 && !hasUnclosedRawArgument) {
+                        const rawArgumentEndTi = findRawArgumentEnd(ctx, ti, lastNonWsTi);
+                        if (rawArgumentEndTi >= 0) {
+                            ti = rawArgumentEndTi;
+                            continue;
+                        }
+                        hasUnclosedRawArgument = rawArgumentEndTi === UNCLOSED_RAW_ARGUMENT;
                     }
 
                     if (tt === TokenType.OpenSquare) {
@@ -1068,7 +1082,7 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
                     // characters, so the opening parenthesis starts a raw
                     // region instead of selector context.
                     rawOpenAtTi = identEndTi;
-                    rawOpenIsXpath = regionEquals(source, identStart, identEnd, 'xpath');
+                    rawOpenIsXpath = isXpathPseudoClass(source, identStart, identEnd);
                 }
             }
         }

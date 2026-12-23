@@ -14,7 +14,7 @@ import { isCssWhitespace } from '../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { TokenType } from '../../tokenizer/token-types';
 import { CLOSE_PARENTHESIS } from '../../utils/constants';
-import { SPECIAL_PSEUDO_CLASS_NAMES } from '../../utils/special-pseudo-classes';
+import { isSpecialPseudoClass } from '../../utils/extended-css-pseudo-classes';
 import type { ParserContext } from '../context';
 import { regionEquals, selectorListDataOffset, tokenStart } from '../context';
 import {
@@ -627,15 +627,7 @@ export class AdgHtmlFilteringParser implements CosmeticBodyParser {
             const nameStart = tokenStart(ctx, nameTi);
             const nameEnd = ends[nameTi + nameLen - 1];
 
-            let isSpecial = false;
-            for (const specialName of SPECIAL_PSEUDO_CLASS_NAMES) {
-                if (regionEquals(source, nameStart, nameEnd, specialName)) {
-                    isSpecial = true;
-                    break;
-                }
-            }
-
-            if (!isSpecial) {
+            if (!isSpecialPseudoClass(source, nameStart, nameEnd)) {
                 continue;
             }
 
@@ -659,7 +651,7 @@ export class AdgHtmlFilteringParser implements CosmeticBodyParser {
 /**
  * Options accepted by {@link UboHtmlFilteringParser.parse}.
  */
-export interface UboHtmlFilteringParserOptions {
+interface UboHtmlFilteringParserOptions {
     /**
      * Whether uBO-specific rules are allowed. When `false`, the parser
      * throws on any rule that uses uBO HTML filtering syntax. Defaults to `true`.

@@ -1,0 +1,32 @@
+{
+    "capacityFixtures": {
+        "invariant": "capacity-independence",
+        "family": "committed-fixtures",
+        "count": 104,
+        "issue": "AG-63806"
+    },
+    "capacityGrowthAtEveryPoint": {
+        "invariant": "capacity-independence",
+        "family": "boundary-growth",
+        "count": 31,
+        "issue": "AG-63806"
+    },
+    "capacityGrowthDisabled": {
+        "invariant": "capacity-independence",
+        "family": "growth-disabled",
+        "count": 6,
+        "issue": "AG-63806"
+    },
+    "pairPermutations": {
+        "invariant": "pair-contamination",
+        "family": "seven-orders-seed-5",
+        "count": 3,
+        "issue": "AG-63806"
+    },
+    "bufferPoisoning": {
+        "invariant": "buffer-poisoning",
+        "family": "unused-data-and-token-slots",
+        "count": 2,
+        "issue": "AG-63806"
+    }
+}

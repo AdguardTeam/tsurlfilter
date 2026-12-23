@@ -47,7 +47,7 @@ import {
     SINGLE_QUOTE,
     SLASH,
 } from '../../utils/constants';
-import { isExtendedCssPseudoClass } from '../../utils/extended-css-pseudo-classes';
+import { isExtendedCssPseudoClass, startsWithName } from '../../utils/extended-css-pseudo-classes';
 import { RegExpUtils } from '../../utils/regexp';
 import { SPECIAL_PSEUDO_CLASS_NAMES } from '../../utils/special-pseudo-classes';
 import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
@@ -285,9 +285,36 @@ enum UboTextConstraintKind {
  * `:contains()` pseudo-class.
  */
 type UboTextConstraint =
-    | { kind: UboTextConstraintKind.Text; value: string }
-    | { kind: UboTextConstraintKind.Regexp; argument: string }
-    | { kind: UboTextConstraintKind.MinLength; value: number };
+    | {
+        /**
+         * The kind value.
+         */
+        kind: UboTextConstraintKind.Text;
+        /**
+         * Stored value.
+         */
+        value: string;
+    }
+    | {
+        /**
+         * The kind value.
+         */
+        kind: UboTextConstraintKind.Regexp;
+        /**
+         * The argument value.
+         */
+        argument: string;
+    }
+    | {
+        /**
+         * The kind value.
+         */
+        kind: UboTextConstraintKind.MinLength;
+        /**
+         * Stored value.
+         */
+        value: number;
+    };
 
 /**
  * Union type of HTML filtering rule body generators:
@@ -973,7 +1000,16 @@ export class HtmlRuleConverter extends RuleConverterBase {
      */
     private static collectLengthConstraints(
         selectors: (SimpleSelector | SelectorCombinator)[],
-    ): { min: number | null; max: number | null } | null {
+    ): {
+        /**
+         * The min value.
+         */
+            min: number | null;
+            /**
+             * The max value.
+             */
+            max: number | null;
+        } | null {
         const minValues: number[] = [];
         const maxValues: number[] = [];
 
@@ -1093,7 +1129,9 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 return true;
             }
 
-            if (char === COLON && SPECIAL_PSEUDO_CLASS_ARG_MARKERS.some((marker) => raw.startsWith(marker, i))) {
+            if (char === COLON && SPECIAL_PSEUDO_CLASS_ARG_MARKERS.some(
+                (marker) => startsWithName(raw, i, marker),
+            )) {
                 return true;
             }
         }
@@ -1160,7 +1198,16 @@ export class HtmlRuleConverter extends RuleConverterBase {
             // the same compound selector — see appendSpecialAttributePseudoClasses
             let deferredTagContentValues: string[] = [];
             let deferredWildcardValues: string[] = [];
-            let lengthConstraints: { min: number | null; max: number | null } | null = null;
+            let lengthConstraints: {
+                /**
+                 * The min value.
+                 */
+                min: number | null;
+                /**
+                 * The max value.
+                 */
+                max: number | null;
+            } | null = null;
             let deferredUboTextConstraints: UboTextConstraint[] = [];
 
             // Length constraints and deferred values are scoped to a compound
@@ -1323,19 +1370,20 @@ export class HtmlRuleConverter extends RuleConverterBase {
                     }
 
                     case 'PseudoClassSelector': {
-                        const pseudoClassName = selector.name.value;
-                        if (isExtendedCssPseudoClass(pseudoClassName, 0, pseudoClassName.length)
-                            && !SUPPORTED_HTML_FILTERING_EXTENDED_CSS_PSEUDO_CLASSES.has(pseudoClassName)) {
+                        // The converters below compare the name with lowercase literals
+                        const name = selector.name.value.toLowerCase();
+                        if (isExtendedCssPseudoClass(name, 0, name.length)
+                            && !SUPPORTED_HTML_FILTERING_EXTENDED_CSS_PSEUDO_CLASSES.has(name)) {
                             throw new RuleConversionError(sprintf(
                                 ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_NOT_SUPPORTED,
-                                pseudoClassName,
+                                name,
                             ));
                         }
 
                         // Not a special pseudo-class selector - clone as-is after the switch
                         if (
-                            !SUPPORTED_ADG_PSEUDO_CLASSES.has(pseudoClassName)
-                            && !SUPPORTED_UBO_PSEUDO_CLASSES.has(pseudoClassName)
+                            !SUPPORTED_ADG_PSEUDO_CLASSES.has(name)
+                            && !SUPPORTED_UBO_PSEUDO_CLASSES.has(name)
                         ) {
                             break;
                         }
@@ -1348,7 +1396,6 @@ export class HtmlRuleConverter extends RuleConverterBase {
                             ));
                         }
 
-                        const name = selector.name.value;
                         const argument = selector.argument.value;
 
                         if (shouldMergeUboTextSelectors && UBO_TEXT_PSEUDO_CLASS_NAMES.has(name)) {
@@ -1519,7 +1566,16 @@ export class HtmlRuleConverter extends RuleConverterBase {
         convertedSelectors: (SimpleSelector | SelectorCombinator)[],
         tagContentValues: string[],
         wildcardGlobValues: string[],
-        lengthConstraints: { min: number | null; max: number | null } | null,
+        lengthConstraints: {
+            /**
+             * The min value.
+             */
+            min: number | null;
+            /**
+             * The max value.
+             */
+            max: number | null;
+        } | null,
     ): void {
         // Nothing was deferred
         if (

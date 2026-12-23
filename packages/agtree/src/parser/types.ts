@@ -28,9 +28,6 @@
  * the JSDoc shapes documented below.
  */
 
-import type { RuleKind } from './classifier';
-import type { ParserContext } from './context';
-
 /**
  * Top-level rule dispatcher.
  *
@@ -142,6 +139,3 @@ export interface BufferedParser<TOptions = void> {}
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-interface
 export interface RecordParser {}
-
-// Re-export referenced types so consumers don't need a second import.
-export type { ParserContext, RuleKind };

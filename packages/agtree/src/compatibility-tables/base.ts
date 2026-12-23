@@ -17,37 +17,6 @@ import { type CompatibilityTable, type HybridCompatibilityTableRow } from './typ
 import { type ValidationContext } from './validators/types';
 
 /**
- * Lists all supported entity records by a product.
- *
- * Keys are compatibility flags, values are compatibility data records.
- *
- * @template T Compatibility data schema.
- */
-export type ProductRecords<T> = {
-    [key: string]: T;
-};
-
-/**
- * Defines a compatibility table row by product.
- *
- * Keys are Adblock products, values are product records.
- *
- * @template T Compatibility data schema.
- */
-export type RowByProduct<T> = {
-    [AdblockProduct.Adg]: ProductRecords<T>;
-    [AdblockProduct.Ubo]: ProductRecords<T>;
-    [AdblockProduct.Abp]: ProductRecords<T>;
-};
-
-/**
- * Defines multiple compatibility table rows by product.
- *
- * @template T Compatibility data schema.
- */
-export type RowsByProduct<T> = RowByProduct<T>[];
-
-/**
  * Name transformer function type.
  *
  * @param name Compatibility data name.

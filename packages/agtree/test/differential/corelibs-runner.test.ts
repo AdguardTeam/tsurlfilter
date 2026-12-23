@@ -2,6 +2,7 @@ import {
     chmodSync,
     existsSync,
     mkdtempSync,
+    readFileSync,
     rmSync,
     writeFileSync,
 } from 'node:fs';
@@ -287,6 +288,35 @@ describe('optional CoreLibs runner interface', () => {
         expect(result.status).toBe(OperationStatus.Failed);
         expect(result.failure).toBe(CoreLibsRunFailure.InvalidOutput);
     });
+
+    it('kills an adapter that closes stdin early', async () => {
+        const executable = makeAdapter();
+        const pidFile = path.join(path.dirname(executable), 'pid');
+        const environment = environmentFor(executable, 'drop-stdin');
+        environment.SYNTHETIC_ADAPTER_PID_FILE = pidFile;
+
+        const result = await CoreLibsRunner.run({
+            rules: ['x'.repeat(8_388_608)],
+            environment,
+            timeoutMs: 5000,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.message).toMatch(/stdin/i);
+        const pid = Number(readFileSync(pidFile, 'utf8'));
+        await new Promise((resolve) => {
+            setTimeout(resolve, 500);
+        });
+        try {
+            expect(() => process.kill(pid, 0)).toThrow();
+        } finally {
+            try {
+                process.kill(pid, 'SIGKILL');
+            } catch {
+                // The adapter is already gone.
+            }
+        }
+    }, 300_000);
 
     it('kills an adapter that exceeds the per-line output limit', async () => {
         const result = await CoreLibsRunner.run({

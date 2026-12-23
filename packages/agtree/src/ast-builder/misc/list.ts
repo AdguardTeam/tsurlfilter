@@ -46,7 +46,20 @@ export class ListAstBuilder {
         itemType: I,
         separator: string,
         isLocIncluded: boolean,
-    ): Node & { type: L; separator: string; children: ListItem<I>[] } {
+    ): Node & {
+        /**
+         * Type discriminator.
+         */
+            type: L;
+            /**
+             * The separator value.
+             */
+            separator: string;
+            /**
+             * Child nodes.
+             */
+            children: ListItem<I>[];
+        } {
         const children: ListItem<I>[] = [];
         let listStart = -1;
         let listEnd = -1;
@@ -83,8 +96,17 @@ export class ListAstBuilder {
         }
 
         const list = { type: listType, separator, children } as Node & {
+            /**
+             * Type discriminator.
+             */
             type: L;
+            /**
+             * The separator value.
+             */
             separator: string;
+            /**
+             * Child nodes.
+             */
             children: ListItem<I>[];
         };
 

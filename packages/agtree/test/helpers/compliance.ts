@@ -1,7 +1,7 @@
 import { it } from 'vitest';
 
 import {
-    type ComplianceLayer,
+    ComplianceLayer,
     type DefinedCase,
     DialectConfiguration,
     type DialectExpectation,
@@ -45,14 +45,24 @@ export interface ResolvedExpectation {
     roundTrip: DefinedCase['roundTrip'];
 
     /**
-     * Exact generated text required for whitespace round trips.
+     * Exact generated text required for whitespace and normalized round trips.
      */
     roundTripOutput?: DefinedCase['roundTripOutput'];
 
     /**
-     * Jira key for a known failure.
+     * Jira key for a known failure in every layer.
      */
     known?: string;
+
+    /**
+     * Jira key for a known failure in AST, cursor, list, and dialect layers.
+     */
+    factsKnown?: string;
+
+    /**
+     * Jira key for a known failure in the round-trip layer.
+     */
+    roundTripKnown?: string;
 }
 
 /**
@@ -167,6 +177,8 @@ export function expectationFor(
         roundTrip: override?.roundTrip ?? testCase.roundTrip,
         roundTripOutput: override?.roundTripOutput ?? testCase.roundTripOutput,
         known: override?.known ?? testCase.known,
+        factsKnown: override?.factsKnown ?? testCase.factsKnown,
+        roundTripKnown: override?.roundTripKnown ?? testCase.roundTripKnown,
     };
 }
 
@@ -180,8 +192,30 @@ export function expectationFor(
  */
 export function caseTitle(testCase: DefinedCase, configuration: DialectConfiguration): string {
     const expectation = expectationFor(testCase, configuration);
-    const regression = expectation.known || testCase.refs?.length || testCase.origin;
+    const regression = expectation.known || expectation.factsKnown || expectation.roundTripKnown
+        || testCase.refs?.length || testCase.origin;
     return `[${testCase.id}] ${configuration} ${JSON.stringify(testCase.input)}${regression ? ' [regression]' : ''}`;
+}
+
+/**
+ * Selects the known-failure marker for a compliance layer.
+ *
+ * @param expected Resolved case expectation.
+ * @param layer Compliance layer.
+ *
+ * @returns Applicable Jira key, if any.
+ */
+function knownFailureFor(expected: ResolvedExpectation, layer: ComplianceLayer): string | undefined {
+    if (expected.known) {
+        return expected.known;
+    }
+    if (layer === ComplianceLayer.RoundTrip) {
+        return expected.roundTripKnown;
+    }
+    if (layer !== ComplianceLayer.Locations) {
+        return expected.factsKnown;
+    }
+    return undefined;
 }
 
 /**
@@ -210,7 +244,7 @@ export function registerComplianceTest(
         actual: 'not produced',
     };
     if (expected.error) {
-        context.expectedRange = rangeForSubstring(testCase.input, expected.error.at);
+        context.expectedRange = rangeForSubstring(testCase.input, expected.error.at, expected.error.occurrence ?? 1);
     }
     const callback = (): void => {
         try {
@@ -220,7 +254,8 @@ export function registerComplianceTest(
             throw new Error(formatCaseDiagnostic(context, detail), { cause: error });
         }
     };
-    if (expected.known) {
+    const known = knownFailureFor(expected, layer);
+    if (known) {
         testApi.fails(`${title} — remove \`known\` if this passes`, callback);
     } else {
         testApi(title, callback);

@@ -641,3 +641,42 @@ export class RuleParserPipeline {
         }
     }
 }
+
+/**
+ * Test-only access to the reusable parser buffers.
+ *
+ * @internal
+ */
+export const ruleParserTestAccess = {
+    /**
+     * Returns the parser context without changing its state.
+     *
+     * @param parser Parser to inspect.
+     *
+     * @returns Current parser context.
+     */
+    getContext(parser: RuleParserPipeline): ParserContext {
+        return (parser as unknown as {
+            /**
+             * Private parser context.
+             */
+            ctx: ParserContext;
+        }).ctx;
+    },
+
+    /**
+     * Returns the tokenizer without changing its state.
+     *
+     * @param parser Parser to inspect.
+     *
+     * @returns Current tokenizer.
+     */
+    getTokenizer(parser: RuleParserPipeline): Tokenizer {
+        return (parser as unknown as {
+            /**
+             * Private tokenizer.
+             */
+            tokenizer: Tokenizer;
+        }).tokenizer;
+    },
+};

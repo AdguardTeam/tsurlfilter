@@ -22,9 +22,7 @@ import { HintCommentParser } from './hint';
 import { isMetadataComment, MetadataCommentParser } from './metadata';
 import { PreprocessorCommentParser } from './preprocessor';
 import { SimpleCommentParser } from './simple';
-import { CM_COMMENT_MIN_DATA_SLOTS, CommentKind } from './types';
-
-export { CommentKind };
+import { CM_COMMENT_MIN_DATA_SLOTS, type CommentKind } from './types';
 
 /**
  * Zero-allocation comment sub-type classifier.
