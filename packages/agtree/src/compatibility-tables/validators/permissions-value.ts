@@ -20,14 +20,14 @@ import { type ValidationContext, type Validator } from './types';
  *
  * @see {@link https://w3c.github.io/webappsec-permissions-policy/#structured-header-serialization}
  */
-export const PERMISSIONS_TOKEN_SELF = 'self';
+const PERMISSIONS_TOKEN_SELF = 'self';
 
 /**
  * One of allowlist values for $permissions modifier.
  *
  * @see {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Permissions_Policy#allowlists}
  */
-export const EMPTY_PERMISSIONS_ALLOWLIST = `${OPEN_PARENTHESIS}${CLOSE_PARENTHESIS}`;
+const EMPTY_PERMISSIONS_ALLOWLIST = `${OPEN_PARENTHESIS}${CLOSE_PARENTHESIS}`;
 
 /**
  * Allowed directives for $permissions modifier.

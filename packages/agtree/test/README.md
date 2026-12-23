@@ -1,8 +1,8 @@
 # AGTree test architecture
 
-The behavior cases, the compliance runners, and the documentation matrix
-describe the expected syntax. The older tests stay next to them until they are
-migrated. Rows marked as planned below have no tests yet.
+This directory holds the behavior cases with their compliance runners, the
+documentation matrix, and the corpus, fuzz, complexity, state, and package
+checks. Older tests that read parser internals are migrated separately.
 
 Run every command from `packages/agtree/`. Ordinary commands are deterministic
 and work offline.
@@ -15,28 +15,29 @@ and work offline.
 | `compliance/` | Seven runners over the shared cases. |
 | `golden/` | Literal full-AST and fact fixtures. |
 | `unit/` | Unit tests and architecture self-tests. |
-| `api/` | Planned public API, type, misuse, and error tests. |
+| `api/` | Public export, type, misuse, and error tests. |
 | `converter/` | Conversion tests. |
 | `validator/` | Validation tests. |
 | `compatibility-tables/` | Compatibility-data tests. |
 | `e2e/` | End-to-end parser scenarios. |
-| `package/` | Package checks (planned). |
-| `state/` | Instance-state checks (planned). |
-| `invariants/` | Invariants (planned). |
-| `fuzz/` | Fixed-seed fuzz and regressions (planned). |
-| `complexity/` | Instrumented complexity checks (planned). |
-| `perf/` | Work and allocation checks (planned). |
+| `package/` | Packed-tarball checks. |
+| `state/` | Instance-state checks. |
+| `invariants/` | Shared parser invariants. |
+| `fuzz/` | Fixed-seed fuzz and regressions. |
+| `grammar/` | Generated grammar families and signatures. |
+| `complexity/` | Instrumented complexity checks. |
+| `perf/` | Work and allocation checks. |
 
 `cases/network/`, `cases/cosmetic/`, `cases/comment/`, and `cases/errors/`
 contain seed cases. `cases/upstream/matrix.cases.ts` contains generated
-name-level cases. `cases/upstream/docs.cases.ts` contains generated edge cases.
-Run `pnpm tsx scripts/build-syntax-matrix.ts` to update both files. The
-`corelibs-derived.cases.ts` group must never contain CoreLibs material. Each
-future case in that file needs a confidentiality review.
+name-level cases. `cases/upstream/docs.cases.ts` contains generated
+edge cases. Run `pnpm tsx scripts/build-syntax-matrix.ts` to update both files.
+The `corelibs-derived.cases.ts` group must never contain CoreLibs material.
+Each future case in that file needs a confidentiality review.
 
 `unit/structural/` is the only permitted home for internal buffer assertions.
-The global placement lint is not enabled yet. Existing coupled tests remain in
-place until they are migrated.
+The global placement lint is not enabled yet. Existing coupled tests
+remain in place until their family slices.
 
 ## Case format
 
@@ -107,7 +108,7 @@ with `goldenFactKeys`. `defineCaseCatalog` checks every `spec` reference
 against the matrix ids.
 
 Current production errors have no codes. Target-coded seeds therefore remain
-known failures tied to `AG-63806`.
+known failures tied to `AG-63806`. These cases add no production error taxonomy.
 
 Current `SyntaxFlags` values map to `Common`, `AdGuard`, `UblockOrigin`, and
 `AdblockPlus` only in `cases/_facts.ts` and test helpers. Production vocabulary
@@ -185,41 +186,74 @@ behavior change. Use the changelog guard for existing case expectations.
 
 ## Vitest projects
 
-`default` runs tests in parallel. It contains no timing assertions.
+`default` runs ordinary tests in parallel. It contains no timing assertions.
 
-`serial` runs these existing files in one fork with `--expose-gc`:
+`serial` runs these files in one fork with `--expose-gc`:
 
 - `test/memory/`
 - `test/resources/selector-complexity.test.ts`
 - `test/filter-list/pipeline.test.ts`
 
-The serial project never runs under coverage.
+The serial project never runs under coverage. `memory/retention.test.ts`
+contains the retention checks. Allocation checks run in the `allocation`
+project.
 
-`complexity` is reserved for a step counter, which does not exist yet. Empty
-categories use `passWithNoTests` at the root until they get tests.
+`complexity` runs `test/complexity/` and `test/perf/work-counts/`. It is the
+only project with the source step counter.
+
+`allocation` runs `test/perf/allocation/` in separate forks. Only this project
+uses `--jitless`, a 256 MB semi-space, and a single-threaded GC without
+incremental marking. These flags remove JIT-related heap changes and prevent GC
+during stable samples.
+
+The `default` and `complexity` projects share an eight-worker limit. Independent
+files run in parallel. The serial files run afterward. The `allocation` project
+runs last with two workers, because other load disturbs its samples.
+
+An allocation check runs only after ten GC-free samples have identical byte
+counts. Only the `default` project runs under coverage. Empty later categories
+use `passWithNoTests` at the root until their owners add tests.
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm test` | Run all projects. |
+| `pnpm test` | Run all projects. It needs no build. |
 | `pnpm test:unit` | Run unit-level test directories. |
 | `pnpm test:integration` | Run contract-level test directories. |
 | `pnpm test:e2e` | Run `test/e2e`. |
-| `pnpm test:regression` | Select `[regression]` titles in `test/compliance`. |
-| `pnpm docs:drift` | Compare committed examples with the latest upstream documents. |
+| `pnpm test:regression` | Select `[regression]` titles and fuzz regressions. |
 | `pnpm test:coverage` | Run `default` with Istanbul coverage. |
+| `pnpm test:api` | Build, then compare the exports with the snapshot and run the `tsd` type tests. |
+| `pnpm test:api:update` | Build, then update the export snapshot after an intended change. |
+| `pnpm test:corpus` | Check committed corpus samples, mutants, and padding. |
+| `pnpm test:fuzz` | Run 20,000 fixed-seed mutation cases. |
+| `pnpm test:grammar` | Run 5,000 generated cases per grammar family. |
+| `pnpm test:dist:safety` | Build and run public-API safety checks on `dist`. |
+| `pnpm test:packed:safety` | Run public-API safety checks on an unpacked tarball. |
 | `pnpm test:smoke` | Check package imports, exports, types, and test-code stripping. |
+| `pnpm test:package` | Check the packed tarball in an isolated offline consumer. |
+| `pnpm lint:structure` | Run structure self-tests, baseline checks, and the orphan scan. |
+| `pnpm docs:drift` | Compare committed examples with the latest upstream documents. |
 | `pnpm check:changelog-diff` | Check existing expectation changes against the PR base. |
 
+Run only the deterministic resource checks with these commands:
+
+```bash
+pnpm vitest run --no-cache --project complexity
+pnpm vitest run --no-cache --project allocation
+```
+
 `pnpm test:unit` runs `test/unit`, `test/ast-builder`, `test/ast-utils`,
-`test/css`, `test/tokenizer`, `test/utils`, `test/errors`, `test/helpers`, and
-`test/buffer-growth.test.ts`.
+`test/css`, `test/tokenizer`, `test/utils`, `test/errors`, `test/helpers`,
+`test/api`, and `test/buffer-growth.test.ts`.
 
 `pnpm test:integration` runs `test/compliance`, `test/converter`,
 `test/validator`, `test/compatibility-tables`, `test/generator`,
 `test/walker`, `test/golden`, `test/parser`, `test/filter-list`,
-`test/memory`, `test/resources`, and `test/differential`.
+`test/memory`, `test/resources`, `test/differential`, `test/equivalence`,
+`test/state`, `test/invariants`, `test/corpus`, `test/fuzz`, `test/grammar`,
+`test/complexity`, and `test/perf`.
 
 The unit, integration and e2e commands together cover every test directory, so
 they add up to `pnpm test`.
@@ -228,7 +262,293 @@ Coverage includes `src/**/*.ts`. It excludes declarations and `src/testing/**`.
 Reporters are `text-summary`, `json-summary`, `json`, and `html`.
 `reportOnFailure` is enabled. No thresholds are set.
 
-The documentation checks add no CI workflow or Docker stage.
+These commands add no CI workflow or Docker stage. `test:prod` runs
+`test:package` after the existing smoke checks.
+
+## State and equivalence checks
+
+The checks compare fresh results. They never treat a corrupted result as the
+expected value. Exact current counts live in `known-violations.json` beside
+each suite. A higher or lower count fails. Change a count only in the PR that
+fixes or reintroduces its defect.
+
+| Suite | Checks and current known results |
+| --- | --- |
+| `state/capacity.test.ts` | Capacity: 104 fixture, 31 boundary, 6 growth-disabled inputs. |
+| `state/reuse.test.ts` | Reuse: 3 permutations, 2 poisoning inputs, and narrow re-entrancy failures. |
+| `memory/retention.test.ts` | Weak references and independent heap snapshots: 3 named retained markers. |
+| `equivalence/structural.test.ts` | Complete cosmetic cursor and materialization checks. |
+| `equivalence/list.test.ts` | List/per-line parity, 17 variants, 8 BOM failures, 8,581 trailing-CR differences. |
+| `converter/consistency.test.ts` | Converter: target, invariant, idempotence, adapter, list, and no-op checks. |
+| `api/` | `tsd` types, 22 misuse cases with 8 current throws, and error-code inputs. |
+
+The retained marker scenarios are `uBO style rule`, `domain list`, and
+`domain list throw`. Each scenario is measured before the next parser call.
+The structural checks register 5,198 complete cosmetic mismatches, 5,098
+scriptlet parameters, 100 modifier inputs, and 12,575 changed fields.
+
+Run focused checks with these commands:
+
+```bash
+pnpm vitest run --project default test/state test/equivalence
+pnpm vitest run --project default test/converter/consistency.test.ts
+pnpm vitest run --project default test/api
+pnpm vitest run --project serial test/memory/retention.test.ts
+pnpm test:api
+```
+
+The export snapshot `test/api/export-surface.json` and the `tsd` tests check the
+built package, so `pnpm test` does not include them. `pnpm test:api` always
+builds first. `pnpm test:api:check` skips the build; `test:ci` uses it, because
+CI builds in an earlier step. After an intended change of the exports run
+`pnpm test:api:update` and review the diff.
+
+The serial project never runs under coverage. Retention tests construct marker
+strings from fragments. They join each marker only after reading the heap
+snapshot, so the test itself does not retain the marker. `WeakRef` holds parser
+objects and buffers, never strings.
+
+## Package checks
+
+Build before checking the tarball:
+
+```bash
+pnpm build
+pnpm test:package
+```
+
+The command packs version `0.0.0` into a temporary directory. It derives an
+offline consumer lockfile from the workspace lockfile. The isolated consumer
+installs the tarball with `--ignore-scripts --offline --frozen-lockfile`.
+The check covers these contracts:
+
+- Tarball export targets, declarations, LICENSE, and forbidden files.
+- No `src/testing`, `TestAccess`, test code, or `tsbuildinfo` in `dist`.
+- ESM imports and CommonJS `require()` for every entry, compared with the full
+  API snapshot. The comparison includes inherited static and prototype members,
+  except those of native classes, which depend on the Node.js version.
+  The seven current `require()` failures print as `KNOWN`.
+- TypeScript 5.0.4 and the catalog compiler under `node16` and `bundler`, with
+  `skipLibCheck: false`.
+- Browser bundles for every entry. Node imports fail. Sizes are reports, not
+  gates.
+- Parse, generate, convert, walk, and clone behavior through the installed
+  package.
+
+Keep the temporary directory for diagnosis:
+
+```bash
+pnpm test:package -- --keep
+```
+
+The command uses only the local pnpm store. It does not use the network.
+
+## Complexity and allocation checks
+
+The complexity project checks eighteen linear shapes and three AG-63802
+defects at 3,000, 6,000, and 12,000 repetitions. Every shape runs through the
+rule and list parsers. Two consecutive `log2` ratios must stay below `1.3`.
+Each shape and parser entry also requires ten identical counts at 3,000
+repetitions. No check reads a clock.
+
+Record the counts and exponents without skipping any assertion:
+
+```bash
+rm -f /tmp/agtree-complexity.jsonl
+AGTREE_COMPLEXITY_REPORT=1 \
+AGTREE_COMPLEXITY_REPORT_FILE=/tmp/agtree-complexity.jsonl \
+pnpm vitest run --no-cache --project complexity test/complexity/
+```
+
+The escaped-quote defect occurs in native string copies. Its source step count
+is linear, so `test/perf/allocation/native-*.test.ts` tracks its quadratic heap
+growth instead. Its two known failures use AG-63802. Cursor read-path
+allocation checks use AG-63801 until that issue removes the allocations.
+
+The cursor workloads cover every string or array reader. They include present
+and missing modifier values, empty domains, non-scriptlet bodies, and
+multi-call scriptlet bodies. Reader spy tests check that the measured callbacks
+call every required method.
+
+Five interim datasets contain 10,000 rules each. They come from the committed
+AdGuard Base and uBO fixtures. A mixed 10,000-rule dataset samples all five
+families for the cursor and AST allocation checks. AG-63808 will supply the
+final frozen datasets. The baseline file also stores each dataset digest.
+
+Work counts have a +2% budget. Cursor and AST allocation totals have a +5%
+budget. Both gates require ten identical runs. A report-only run keeps those
+determinism checks but skips the baseline comparisons.
+
+Create a work-count report with:
+
+```bash
+rm -f /tmp/agtree-work.jsonl
+AGTREE_PERF_REPORT=1 \
+AGTREE_PERF_REPORT_FILE=/tmp/agtree-work.jsonl \
+pnpm vitest run --no-cache --project complexity test/perf/work-counts/
+```
+
+Create an allocation report with:
+
+```bash
+rm -f /tmp/agtree-allocation.jsonl
+AGTREE_PERF_REPORT=1 \
+AGTREE_PERF_REPORT_FILE=/tmp/agtree-allocation.jsonl \
+pnpm vitest run --no-cache --project allocation
+```
+
+Review the JSONL records before updating `perf/perf-baselines.json`. Include a
+reason for an increased baseline in the change description. Do not update a
+baseline to hide a regression.
+
+## Structure check triage
+
+`scripts/structure-config.ts` defines the target import matrix and entry closures.
+`structure-path-map.json` assigns every current source file to its target path,
+action, and owning Jira issue. `structure-baseline.json` contains only current
+violations. Each baseline violation has an owning Jira issue.
+
+The output has these categories:
+
+- `KNOWN` reports a baseline violation without failing.
+- `NEW` fails for a violation outside the baseline. Fix the import or structure.
+  Do not add a new baseline entry in report mode.
+- `STALE` fails when a fix makes a baseline entry obsolete. Remove that entry
+  in the same change.
+- `NOVEL-ORPHAN` fails for an unreachable file without an owning later issue.
+  Delete the file or correct its mapping and entry references.
+
+Rule L4 reports import cycles. A file cycle is one violation. For directories
+every import that belongs to a cycle of any length is its own violation, for
+example `directory cycle edge: parser -> utils`. A new import into an existing
+cycle is therefore `NEW`.
+
+An unmapped file fails rule L1. Add its current path, target path, action, and
+owning issue to the path map. A stale path-map entry also fails. The self-test
+covers every rule, baseline lifecycle, and orphan classification.
+
+## Corpus and fuzz safety net
+
+Ordinary corpus, mutation, and grammar commands are deterministic and offline.
+`pnpm test` runs the same checks on `src`. No ordinary check uses a wall-clock
+assertion.
+
+Use these commands for focused checks:
+
+```bash
+pnpm test:corpus
+pnpm test:corpus --limit 20
+pnpm test:fuzz
+pnpm test:fuzz --seed 1 --case 0
+pnpm test:grammar --family lenient --seed 1 --case 0
+```
+
+The corpus command checks six option sets. It covers the committed fixtures,
+5,000-line stratified samples, 13 edits per sample, and padding variants. Its
+expected rejections include a source hash. A changed error or source hash needs
+review. A run with `--limit` reports only new problems. It cannot find stale
+expectations.
+
+The selected parser currently ignores `raws`. Raw-source preservation is not a
+passing feature. The raw-list oracle checks the case contract and records
+exact known failures under `RAW-MISSING` and `RAW-GENERATION`.
+
+The mutation command uses seed 1 and 20,000 cases by default. Case `i` uses
+`hash(seed, i)`, so a reported seed and case reproduce the input. Single-case
+replay also restores earlier parser state without reporting earlier cases.
+`--long` reports new signatures and AGTree 4.2.1 differences. A trailing-`\r`
+difference is intentional. Treat BOM and leading-whitespace differences as
+regressions.
+
+The grammar command covers seven families: network, cosmetic, comment, host,
+large-body, lenient, and cross-family. Ordinary mode runs 5,000 cases per
+family. It checks 12 network patterns, 75 modifier forms, 23 cosmetic forms,
+and 11 comment forms. The large-body family exceeds 1,024 tokens. The lenient
+family uses `fast-check` only for regex values and regex shrinking.
+
+Long modes are explicit commands:
+
+```bash
+pnpm test:fuzz --long --seed 20261215
+pnpm test:fuzz --long --minutes 30 --seed 20261215
+pnpm test:grammar --long --seed 20261215
+```
+
+Long mutation mode defaults to five minutes and includes the long grammar run.
+Long grammar mode runs 200,000 cases per family. Use `--cases <n>` for a finite
+long-mode smoke run. The previous-release comparison is report-only.
+
+## Built-package safety
+
+Run `pnpm test:dist:safety` to build `dist` and compare every public per-input
+oracle against source. After a build, use these focused targets:
+
+```bash
+pnpm test:dist:corpus
+pnpm test:dist:fuzz
+pnpm test:dist:grammar
+```
+
+Run `pnpm test:packed:safety` to pack AGTree, unpack the tarball, and run the
+same targets against the packed files. Each target runs source and built
+checks in separate processes. It compares keyed outcome hashes for verdicts,
+errors, ASTs, facts, generated text, violations, and subparser outcomes.
+
+Corpus checks cover all six option sets, including raw-list checks. Mutation
+checks cover 20,000 cases and 30 zero-width probes. Grammar checks cover
+30,000 cases in six public families. The source-only forced-builder
+cross-family check remains in `pnpm test` and `pnpm test:grammar`.
+
+Before release, run the built-package checks and a 30-minute long run:
+
+```bash
+pnpm build
+pnpm test:prod
+pnpm tgz
+tar -tf agtree.tgz
+pnpm test:dist:safety
+pnpm test:packed:safety
+pnpm test:fuzz --long --minutes 30 --seed <yyyymmdd>
+```
+
+`test:prod` includes lint, smoke tests, type checks, and all Vitest projects.
+The smoke tests run against `dist`. Confirm that the tarball contains every
+published entry and declaration target. Confirm that it contains no `src/`,
+`test/`, or `testing/` code. Remove `agtree.tgz` after the inspection.
+
+The documentation matrix and the explicit networked `docs:drift` command add no CI workflow or Docker stage.
+
+## Safety-net follow-up
+
+`test:corpus --full` is a separate mode for pinned downloaded corpora. AG-63808
+owns its cache integration. It currently reports `infra-unavailable` and makes
+no network request.
+
+## Triage a safety-net failure
+
+1. Read the family, seed, case index, option set, and JSON input in the report.
+2. Replay mutation cases with `pnpm test:fuzz --seed <seed> --case <index>`.
+3. Replay grammar cases with `pnpm test:grammar --family <family> --seed <seed>
+   --case <index>`.
+4. Use `--shrink` in a long run to retain the same signature with less input.
+5. Add a self-contained record under `fuzz/regressions/` for a fixed defect.
+6. Add parser-semantic findings to `cases/` with `origin` and the fixing issue.
+7. Keep current defects in `invariants/known-violations.json`. Higher and lower
+   counts both fail.
+8. Review `known-signatures.json` changes. A new signature needs triage and an
+   owning issue.
+9. Run `pnpm lint` and `pnpm test` after the change.
+
+Update baselines only after reviewing the changed behavior:
+
+```bash
+pnpm test:corpus --write-baselines
+pnpm test:fuzz --write-baselines
+pnpm test:grammar --write-baselines
+```
+
+Baseline writers require the complete ordinary run. They reject limited and
+long runs. Do not edit expected errors or known counts to hide a new defect.
 
 ## Changelog guard
 
@@ -252,7 +572,8 @@ and it does not run in the Docker test stage.
 
 Added cases are exempt. Removed cases and changed existing expectations need
 a `packages/agtree/CHANGELOG.md` diff. Metadata-only changes to `known`,
-`refs`, and `origin` are exempt.
+`refs`, and `origin` are exempt. This internal work needs no changelog
+entry.
 
 ## Placement rules
 
@@ -276,9 +597,10 @@ Keep issue keys in `known` or `refs`. A direct `it.fails` contract may use the
 
 ## Test-only access
 
-`src/testing/index.ts` provides `poison` and
-independent minimal capacity overrides. Later owning tasks add module-specific
-`TestAccess` objects. Do not split singleton modules before those tasks.
+`src/testing/index.ts` provides `poison`, independent capacity overrides, and
+module-specific `TestAccess` objects. Each object has an `@internal` export in
+a non-entry production module. The build strips these exports. Do not split
+singleton modules before their owning tasks.
 
 Production files under `src/` cannot import `**/testing`. ESLint enforces this
 rule. `tsconfig.build.json` excludes `src/testing/**` and enables
@@ -381,4 +703,5 @@ make the command offline. Ordinary tests never fetch documents.
 6. Run `pnpm check:changelog-diff` before submitting a case change.
 7. Run `pnpm lint` and `pnpm test` before submitting the PR.
 
-Do not weaken an expectation to make a test pass.
+Do not weaken an expectation to make a test pass. Put syntax expectations in
+`cases/`, not in the corpus or fuzz baselines.

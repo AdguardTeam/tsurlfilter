@@ -24,7 +24,7 @@
  *
  * @returns Offset of the closing parenthesis, or `-1` if it is not found.
  */
-export function findXpathArgumentEnd(source: string, start: number, end: number): number {
+function findXpathArgumentEnd(source: string, start: number, end: number): number {
     let balance = 1;
     let stringQuote = '';
     let escaped = false;
@@ -78,7 +78,7 @@ export function findXpathArgumentEnd(source: string, start: number, end: number)
  *
  * @returns Offset of the closing parenthesis, or `end` if it is not found.
  */
-export function findLegacyXpathArgumentEnd(source: string, start: number, end: number): number {
+function findLegacyXpathArgumentEnd(source: string, start: number, end: number): number {
     let balance = 1;
     let inString = false;
 

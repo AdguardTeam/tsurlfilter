@@ -1,8 +1,8 @@
 # `src/parser/` — Structural Parser Pipeline
 
 This folder contains the **new pipeline parser** for adblock filter rules.
-It is a token-driven, zero-heap-allocation parser that produces a compact
-`Int32Array` data layout consumed by the AST builders in
+It is a token-driven parser that allocates almost nothing on the heap. It
+produces a compact `Int32Array` data layout consumed by the AST builders in
 [`../ast-builder/`](../ast-builder/).
 
 ## Folder layout
@@ -93,8 +93,12 @@ allocate during the structural parse:
 - Identifier matching uses `regionEquals` / `regionEqualsCI` to avoid
   building temporary strings.
 - AST allocation is deferred to `src/ast-builder/`.
-- The one exception is `collectRegexValueRegions()`, which allocates a small
-  region array for a network rule that carries a `=/…/` regex value.
+- There are two exceptions, both for regular expressions:
+    - `collectRegexValueRegions()` allocates a small region array for a network
+      rule that carries a `=/…/` regex value.
+    - `findRegexpLiteralEnd()` stores scan positions and results for a cosmetic
+      rule that carries a regular expression in a raw Extended CSS argument, for
+      example `:contains(/ads/)`. They keep the scan linear.
 
 See [`../../AGENTS.md`](../../AGENTS.md) for the package-wide
 contribution rules.

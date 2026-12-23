@@ -44,12 +44,9 @@ export interface RuleParserOptions {
 }
 
 /**
- * Default values for {@link RuleParserOptions}.
- *
- * Exported so tests and downstream consumers can reference the canonical
- * defaults without re-typing them.
+ * Default values applied when resolving {@link RuleParserOptions}.
  */
-export const DEFAULT_RULE_PARSER_OPTIONS: Required<RuleParserOptions> = {
+const DEFAULT_RULE_PARSER_OPTIONS: Required<RuleParserOptions> = {
     parseUboSpecificRules: true,
     parseAbpSpecificRules: true,
     parseHtmlFilteringRuleBodies: false,

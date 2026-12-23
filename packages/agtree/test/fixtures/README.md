@@ -17,6 +17,8 @@ upstream file.
 
 `parse-fixture.bench.ts` parses `ag-base.txt`, and `converter-fixture.bench.ts`
 converts `ubo-filters.txt`. No benchmark or test downloads these lists.
+The ordinary corpus uses all of `ubo-filters.txt`, a deterministic 5,000-line
+`ag-base.txt` sample, seeded mutants, and padding variants.
 
 ## Documentation examples
 

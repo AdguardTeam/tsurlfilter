@@ -2,5 +2,6 @@ node_modules
 dist
 coverage
 test/smoke
+test/api/index.test-d.ts
 test/converter-fixture.bench.ts
 test/parse-fixture.bench.ts

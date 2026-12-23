@@ -17,7 +17,7 @@ export const PLATFORM_SEPARATOR = '|';
  * @note Negation is supported via the Platform.negated flag.
  * @note In YAML keys, negated platforms are exclusions - data will NOT be inserted for them.
  */
-export const PLATFORM_NEGATION = '~';
+const PLATFORM_NEGATION = '~';
 
 /**
  * Evaluates platform expressions with support for negation.

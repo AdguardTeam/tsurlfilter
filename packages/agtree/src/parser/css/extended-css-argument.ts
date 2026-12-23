@@ -3,10 +3,15 @@
  *
  * Extended CSS arguments are not necessarily valid CSS. A right parenthesis
  * inside a quoted value or a complete regular expression is plain text.
+ *
+ * The scan allocates only when the argument contains a possible regular
+ * expression: {@link findRegexpLiteralEnd} then stores the positions of the
+ * structural characters and the results of earlier scans. Without them the
+ * scan of repeated literals would not be linear.
  */
 
-import { isExtendedCssPseudoClass } from '../../utils/extended-css-pseudo-classes';
-import type { ParserContext } from '../context';
+import { isExtendedCssPseudoClass, isXpathPseudoClass } from '../../utils/extended-css-pseudo-classes';
+import { type ParserContext, tokenStart } from '../context';
 
 const enum CodePoint {
     Tab = 9,
@@ -779,7 +784,7 @@ export function findNestedExtCssCloseParenOffset(
     }
 
     if (!isExtendedCssPseudoClass(source, nameStart, openParen)
-        || (openParen - nameStart === 5 && source.startsWith('xpath', nameStart))) {
+        || isXpathPseudoClass(source, nameStart, openParen)) {
         return null;
     }
 
@@ -794,4 +799,46 @@ export function findNestedExtCssCloseParenOffset(
     }
 
     return findExtendedCssCloseParenOffset(ctx, openParen + 1, limit);
+}
+
+/**
+ * The parenthesis does not start a raw Extended CSS argument.
+ */
+export const NOT_RAW_ARGUMENT = -1;
+
+/**
+ * The raw Extended CSS argument has no closing parenthesis.
+ */
+export const UNCLOSED_RAW_ARGUMENT = -2;
+
+/**
+ * Finds the end of a raw Extended CSS argument, such as `(it's)` in
+ * `:has-text(it's)`. Quotes, brackets and braces inside it are plain text, so
+ * callers skip the whole argument.
+ *
+ * The source text is read only for an opening parenthesis.
+ *
+ * @param ctx Parser context.
+ * @param openParenTi Token index of the opening parenthesis.
+ * @param endTi Exclusive end.
+ *
+ * @returns Token index of the closing parenthesis, {@link NOT_RAW_ARGUMENT},
+ * or {@link UNCLOSED_RAW_ARGUMENT}.
+ */
+export function findRawArgumentEnd(ctx: ParserContext, openParenTi: number, endTi: number): number {
+    const closeOffset = findNestedExtCssCloseParenOffset(ctx, tokenStart(ctx, openParenTi), ctx.ends[endTi - 1]);
+    if (closeOffset === null) {
+        return NOT_RAW_ARGUMENT;
+    }
+    if (closeOffset < 0) {
+        return UNCLOSED_RAW_ARGUMENT;
+    }
+
+    for (let ti = openParenTi + 1; ti < endTi; ti += 1) {
+        if (tokenStart(ctx, ti) === closeOffset) {
+            return ti;
+        }
+    }
+
+    return UNCLOSED_RAW_ARGUMENT;
 }

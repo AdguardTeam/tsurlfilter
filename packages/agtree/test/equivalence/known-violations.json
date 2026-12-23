@@ -1,0 +1,38 @@
+{
+    "scriptletParameters": {
+        "invariant": "cursor-accessors-equal-ast",
+        "family": "quoted-scriptlet-parameters",
+        "count": 5098,
+        "issue": "AG-63806"
+    },
+    "modifierPresence": {
+        "invariant": "cursor-accessors-equal-ast",
+        "family": "cosmetic-modifier-presence",
+        "count": 100,
+        "issue": "AG-63806"
+    },
+    "cosmeticAccessors": {
+        "invariant": "all-cursor-accessors-equal-ast",
+        "family": "complete-cosmetic-record",
+        "count": 5198,
+        "issue": "AG-63806"
+    },
+    "materializedAccessors": {
+        "invariant": "materialization-preserves-accessors",
+        "family": "changed-reader-fields",
+        "count": 12575,
+        "issue": "AG-63806"
+    },
+    "lineEndingVariants": {
+        "invariant": "list-equals-per-line",
+        "family": "byte-order-mark-variants",
+        "count": 8,
+        "issue": "AG-63806"
+    },
+    "trailingCarriageReturns": {
+        "invariant": "trailing-carriage-return-trimming",
+        "family": "ubo-fixture-non-empty-lines",
+        "count": 8581,
+        "issue": "AG-63806"
+    }
+}

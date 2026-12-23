@@ -468,3 +468,42 @@ export class FilterListScanner {
         );
     }
 }
+
+/**
+ * Test-only access to the reusable scanner buffers.
+ *
+ * @internal
+ */
+export const filterListScannerTestAccess = {
+    /**
+     * Returns the scanner context without changing its state.
+     *
+     * @param scanner Scanner to inspect.
+     *
+     * @returns Current parser context.
+     */
+    getContext(scanner: FilterListScanner): ParserContext {
+        return (scanner as unknown as {
+            /**
+             * Private parser context.
+             */
+            ctx: ParserContext;
+        }).ctx;
+    },
+
+    /**
+     * Returns the tokenizer without changing its state.
+     *
+     * @param scanner Scanner to inspect.
+     *
+     * @returns Current tokenizer.
+     */
+    getTokenizer(scanner: FilterListScanner): Tokenizer {
+        return (scanner as unknown as {
+            /**
+             * Private tokenizer.
+             */
+            tokenizer: Tokenizer;
+        }).tokenizer;
+    },
+};

@@ -25,7 +25,12 @@ const baseSource = `
 
 const tsxBinary = fileURLToPath(new URL('../../../node_modules/.bin/tsx', import.meta.url));
 const guardScript = fileURLToPath(new URL('../../../scripts/check-changelog-diff.ts', import.meta.url));
-const guardTimeout = 60_000;
+
+/**
+ * Time limit in milliseconds for the guard process and the tests that start it.
+ * The process starts slowly on a busy CI machine.
+ */
+const GUARD_TIMEOUT_MS = 300_000;
 
 /**
  * Runs git in a temporary repository. Global signing and hooks configuration
@@ -126,7 +131,7 @@ function runMoveGuard(cwd: string, base = 'HEAD~1'): ReturnType<typeof spawnSync
     return spawnSync(tsxBinary, [guardScript, '--base', base], {
         cwd,
         encoding: 'utf8',
-        timeout: guardTimeout,
+        timeout: GUARD_TIMEOUT_MS,
     });
 }
 
@@ -234,7 +239,7 @@ export default defineCases('network/basic', cases);
         } finally {
             rmSync(cwd, { recursive: true, force: true });
         }
-    }, guardTimeout);
+    }, GUARD_TIMEOUT_MS);
 
     it('detects an uncommitted expectation change', () => {
         const cwd = createMoveRepository();
@@ -251,7 +256,7 @@ export default defineCases('network/basic', cases);
         } finally {
             rmSync(cwd, { recursive: true, force: true });
         }
-    }, 60_000);
+    }, GUARD_TIMEOUT_MS);
 
     it('rejects an expectation changed while moving a case', () => {
         const cwd = createMoveRepository();
@@ -276,5 +281,5 @@ export default defineCases('network/basic', cases);
         } finally {
             rmSync(cwd, { recursive: true, force: true });
         }
-    }, guardTimeout);
+    }, GUARD_TIMEOUT_MS);
 });

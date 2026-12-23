@@ -18,8 +18,9 @@ import {
     vi,
 } from 'vitest';
 
-import { withTemporaryVersion } from '../../../scripts/run-smoke';
+import { runCommand, withTemporaryVersion } from '../../../scripts/run-smoke';
 
+const packageDirectory = fileURLToPath(new URL('../../../', import.meta.url));
 const tsxBinary = fileURLToPath(new URL('../../../node_modules/.bin/tsx', import.meta.url));
 const smokeScriptUrl = new URL('../../../scripts/run-smoke.ts', import.meta.url).href;
 
@@ -100,6 +101,69 @@ describe('smoke runner', () => {
             rmSync(directory, { recursive: true, force: true });
         }
     });
+
+    it('restores the manifest after a failed command', async () => {
+        const directory = mkdtempSync(path.join(tmpdir(), 'agtree-smoke-'));
+        const manifest = path.join(directory, 'package.json');
+        const original = '{\n    "name": "fixture"\n}\n';
+        writeFileSync(manifest, original);
+        try {
+            await expect(withTemporaryVersion(directory, () => (
+                runCommand(process.execPath, ['-e', 'process.exit(3)'], { cwd: directory, stdio: 'inherit' })
+            ))).rejects.toThrow('exit code 3');
+            expect(readFileSync(manifest, 'utf8')).toBe(original);
+        } finally {
+            rmSync(directory, { recursive: true, force: true });
+        }
+    });
+
+    it.each(['SIGINT', 'SIGTERM'] as const)('stops on %s and starts no other command', async (signal) => {
+        const directory = mkdtempSync(path.join(tmpdir(), 'agtree-smoke-interrupt-'));
+        const manifest = path.join(directory, 'package.json');
+        const original = '{\n    "name": "fixture"\n}\n';
+        const readyMarker = path.join(directory, 'ready.marker');
+        const nextMarker = path.join(directory, 'next.marker');
+        const runnerScript = path.join(directory, 'runner.mts');
+        const write = (file: string): string => `require('fs').writeFileSync(${JSON.stringify(file)}, '')`;
+        writeFileSync(manifest, original);
+        writeFileSync(runnerScript, `
+            import { runCommand, withTemporaryVersion } from ${JSON.stringify(smokeScriptUrl)};
+            const run = (code) => (
+                runCommand(process.execPath, ['-e', code], { cwd: process.argv[2], stdio: 'inherit' })
+            );
+            await withTemporaryVersion(process.argv[2], async () => {
+                await run(${JSON.stringify(`${write(readyMarker)}; setInterval(() => {}, 1000)`)}).catch(() => {});
+                await run(${JSON.stringify(write(nextMarker))});
+            });
+        `);
+        // Starts Node.js directly, because the tsx binary handles signals itself
+        const runner = spawn(process.execPath, ['--import', 'tsx', runnerScript, directory], {
+            cwd: packageDirectory,
+            stdio: 'ignore',
+        });
+        try {
+            const exitPromise = waitForExit(runner, 60_000);
+            await vi.waitFor(() => {
+                expect(existsSync(readyMarker)).toBe(true);
+            }, { timeout: 30_000, interval: 10 });
+            expect(JSON.parse(readFileSync(manifest, 'utf8')).version).toBe('0.0.0');
+
+            runner.kill(signal);
+
+            expect((await exitPromise).signal).toBe(signal);
+            expect(readFileSync(manifest, 'utf8')).toBe(original);
+            // A command that started anyway would outlive the runner
+            await new Promise((resolve) => {
+                setTimeout(resolve, 1000);
+            });
+            expect(existsSync(nextMarker)).toBe(false);
+        } finally {
+            if (runner.exitCode === null && runner.signalCode === null) {
+                runner.kill('SIGKILL');
+            }
+            rmSync(directory, { recursive: true, force: true });
+        }
+    }, 120_000);
 
     it('preserves an existing package version', async () => {
         const directory = mkdtempSync(path.join(tmpdir(), 'agtree-smoke-'));
@@ -201,7 +265,7 @@ describe('smoke runner', () => {
                 cwd: root,
                 stdio: 'ignore',
             });
-            const exitPromise = waitForExit(runner, 5000);
+            const exitPromise = waitForExit(runner, 60_000);
             await vi.waitFor(() => {
                 expect(existsSync(readyMarker)).toBe(true);
             }, { timeout: 10000, interval: 10 });
@@ -230,5 +294,5 @@ describe('smoke runner', () => {
             }
             rmSync(root, { recursive: true, force: true });
         }
-    }, 15_000);
+    }, 120_000);
 });

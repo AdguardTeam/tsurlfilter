@@ -71,7 +71,13 @@ async function terminateActiveChildren(): Promise<void> {
 }
 
 /**
- * Runs a subprocess and resolves after a successful exit.
+ * Whether a signal stopped the runner. No command may start after that.
+ */
+let isInterrupted = false;
+
+/**
+ * Runs a subprocess and resolves after a successful exit. Unlike `spawnSync`,
+ * it leaves the event loop free, so a signal can still restore the manifests.
  *
  * @param command Executable to run.
  * @param args Command arguments.
@@ -81,11 +87,14 @@ async function terminateActiveChildren(): Promise<void> {
  *
  * @returns Resolves after the command exits successfully.
  */
-function runCommand(
+export function runCommand(
     command: string,
     args: readonly string[],
     options: { cwd: string; stdio: 'inherit' },
 ): Promise<void> {
+    if (isInterrupted) {
+        return Promise.reject(new Error(`Interrupted before running ${command}`));
+    }
     return new Promise((resolve, reject) => {
         const child = spawn(command, args, {
             ...options,
@@ -154,6 +163,7 @@ async function withRestoredManifests(
         return cleanupPromise;
     };
     const onSignal = (signal: NodeJS.Signals): void => {
+        isInterrupted = true;
         cleanup()
             .catch((error: unknown) => {
                 console.error(error);
@@ -228,9 +238,11 @@ export async function withTemporaryVersion(
         });
         return;
     }
-    packageJson.version = '0.0.0';
-    writeFileSync(manifest, `${JSON.stringify(packageJson, null, 4)}\n`);
-    await withRestoredManifests([manifest], [original], action);
+    await withRestoredManifests([manifest], [original], async () => {
+        packageJson.version = '0.0.0';
+        writeFileSync(manifest, `${JSON.stringify(packageJson, null, 4)}\n`);
+        await action();
+    });
 }
 
 /**

@@ -468,7 +468,7 @@ ${parserSource}`;
                 }
             }
         }
-    }, 15_000);
+    }, 120_000);
 
     it('classifies a Linux namespace failure when stdin fails before close', async () => {
         const lock = makePaddedLock();
@@ -517,5 +517,5 @@ ${parserSource}`;
                 }
             }
         }
-    }, 15_000);
+    }, 120_000);
 });

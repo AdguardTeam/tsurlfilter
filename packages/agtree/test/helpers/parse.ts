@@ -1,18 +1,96 @@
 import type { ParserCapacity } from '../../src/ast-builder/capacity';
+import { CommentAstBuilder } from '../../src/ast-builder/comment/comment';
+import { CssInjectionAstBuilder } from '../../src/ast-builder/cosmetic/css-injection';
+import { DeclarationListAstBuilder } from '../../src/ast-builder/cosmetic/declaration-list/declaration-list';
+import { ElementHidingAstBuilder } from '../../src/ast-builder/cosmetic/element-hiding';
+import { HtmlFilteringAstBuilder } from '../../src/ast-builder/cosmetic/html-filtering';
+import { JsInjectionAstBuilder } from '../../src/ast-builder/cosmetic/js-injection';
+import { ScriptletInjectionAstBuilder } from '../../src/ast-builder/cosmetic/scriptlet-injection';
+import { SelectorListAstBuilder } from '../../src/ast-builder/cosmetic/selector-list/selector-list';
+import { UboCssInjectionAstBuilder } from '../../src/ast-builder/cosmetic/ubo-css-injection';
+import { LogicalExpressionAstBuilder } from '../../src/ast-builder/misc/logical-expression';
+import { ModifierListAstBuilder } from '../../src/ast-builder/misc/modifier-list';
+import { ParameterListAstBuilder } from '../../src/ast-builder/misc/parameter-list';
+import { HostRuleAstBuilder } from '../../src/ast-builder/network/host-rule';
+import { NetworkRuleAstBuilder } from '../../src/ast-builder/network/network-rule';
 import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline, type StructuralParseResult } from '../../src/ast-builder/rule-parser';
+import {
+    parseAppList,
+    parseDomainList,
+    parseMethodList,
+    parseModifier,
+    parseStealthOptionList,
+} from '../../src/ast-utils/parsing';
+import { ProductCode, type SpecificProductCode } from '../../src/compatibility-tables/platform';
+import { isCssWhitespace } from '../../src/css/tokenizer/css-token-utils';
+import { AdblockSyntaxError } from '../../src/errors/adblock-syntax-error';
+import { CapacityOverflowError, REGION_TOKENS } from '../../src/errors/capacity-overflow-error';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { FilterListScanner } from '../../src/filter-list/scanner';
 import type { FilterListParseOptions } from '../../src/filter-list/types';
 import { FilterListGenerator } from '../../src/generator/filterlist-generator';
 import { RuleGenerator } from '../../src/generator/rule-generator';
-import type { AnyRule, FilterList } from '../../src/nodes';
+import { MAX_TOKEN_CAPACITY } from '../../src/limits';
+import type {
+    AnyExpressionNode,
+    AnyRule,
+    AppList,
+    CssDeclarationList,
+    DomainList,
+    DomainListSeparator,
+    FilterList,
+    MethodList,
+    Modifier,
+    ModifierList,
+    ParameterList,
+    ScriptletInjectionRuleBody,
+    SelectorList,
+    StealthOptionList,
+} from '../../src/nodes';
 import { CosmeticRuleType, NetworkRuleType, RuleCategory } from '../../src/nodes';
 import { CosmeticRuleDataReader, NetworkRuleDataReader, RuleKind } from '../../src/parser';
-import type { ParserContext } from '../../src/parser/context';
+import {
+    createParserContext,
+    initParserContext,
+    type ParserContext,
+    tokenStart,
+} from '../../src/parser/context';
+import {
+    CR_FLAG_BODY_ADG_SCRIPTLET,
+    CR_FLAG_BODY_UBO_CSS_INJECTION,
+    CR_FLAG_BODY_UBO_SCRIPTLET,
+    CR_FLAGS_OFFSET,
+    CR_SEP_KIND_ABP_SNIPPET,
+    CR_SEP_KIND_ADG_CSS_INJECTION,
+    CR_SEP_KIND_ADG_HTML_FILTERING,
+    CR_SEP_KIND_ADG_JS,
+    CR_SEP_KIND_MASK,
+    CR_SEP_KIND_SHIFT,
+    CR_SEP_KIND_UBO_HTML_FILTERING,
+} from '../../src/parser/cosmetic/constants';
+import { DEFAULT_MAX_DECLARATIONS } from '../../src/parser/css/declaration-list/constants';
+import { DeclarationListParser } from '../../src/parser/css/declaration-list/declaration-list';
+import { DEFAULT_MAX_COMPLEX } from '../../src/parser/css/selector-list/constants';
+import { SelectorListParser } from '../../src/parser/css/selector-list/selector-list';
+import { LogicalExpressionParser } from '../../src/parser/misc/logical-expression';
+import { ModifierListParser } from '../../src/parser/misc/modifier-list';
+import { ParameterListParser } from '../../src/parser/misc/parameter-list';
+import { NR_MODIFIER_RECORDS_OFFSET } from '../../src/parser/network/constants';
+import { TokenType } from '../../src/tokenizer/token-types';
+import { Tokenizer } from '../../src/tokenizer/tokenizer';
 import { QuoteUtils } from '../../src/utils/quotes';
 import { type CursorSnapshot, fromAst } from '../cases/_facts';
 import { type CaseOptions, DialectConfiguration } from '../cases/_schema';
+
+/**
+ * Scriptlet and hint parameter-list dialects.
+ */
+export enum ParameterComponentDialect {
+    Adg = 'adg',
+    Ubo = 'ubo',
+    Abp = 'abp',
+}
 
 /**
  * Case options plus planned options exercised only by corpus runners.
@@ -100,6 +178,276 @@ export function parseAst(
     configuration = DialectConfiguration.Default,
 ): AnyRule {
     return createAstParser().parse(input, mapCaseOptions(options, configuration));
+}
+
+/**
+ * Parses one rule with a caller-owned pipeline.
+ *
+ * @param parser Reusable rule parser.
+ * @param input Rule text.
+ * @param options Planned parse options.
+ * @param configuration Dialect configuration.
+ *
+ * @returns Parsed rule.
+ */
+export function parseAstWithParser(
+    parser: AstParser,
+    input: string,
+    options: CaseParseOptions = {},
+    configuration = DialectConfiguration.Default,
+): AnyRule {
+    return parser.parse(input, mapCaseOptions(options, configuration));
+}
+
+/**
+ * Parses through the specialized builder for the family selected by `parseRule`.
+ *
+ * @param input Rule text.
+ * @param archetype Rule returned by the general parser.
+ * @param options Planned parse options.
+ * @param configuration Dialect configuration.
+ *
+ * @returns Rule from the specialized parser.
+ */
+export function parseSpecializedRule(
+    input: string,
+    archetype: AnyRule,
+    options: CaseParseOptions = {},
+    configuration = DialectConfiguration.Default,
+): AnyRule {
+    const parserOptions = mapCaseOptions(options, configuration);
+    const parser = createAstParser();
+    const structural = parser.parseStructural(input, parserOptions);
+    const { ctx } = structural;
+    if (archetype.category === RuleCategory.Comment) {
+        return CommentAstBuilder.parse(input, ctx.data, 0, parserOptions);
+    }
+    if (archetype.category === RuleCategory.Network) {
+        if (archetype.type === NetworkRuleType.HostRule) {
+            const host = HostRuleAstBuilder.parse(input, parserOptions);
+            if (!host) {
+                throw new AdblockSyntaxError('Host parser rejected the input', 0, input.length);
+            }
+            return host;
+        }
+        return NetworkRuleAstBuilder.parse(input, ctx.data, 0, parserOptions);
+    }
+    if (archetype.category !== RuleCategory.Cosmetic) {
+        return parser.parseFromCurrentCtx(input, structural.kind, parserOptions, structural.isHostCandidate);
+    }
+    switch (archetype.type) {
+        case CosmeticRuleType.ElementHidingRule:
+            return ElementHidingAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, parserOptions);
+        case CosmeticRuleType.CssInjectionRule:
+            if ((ctx.data[CR_FLAGS_OFFSET] & CR_FLAG_BODY_UBO_CSS_INJECTION) !== 0) {
+                return UboCssInjectionAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, ctx.maxDomains, parserOptions);
+            }
+            return CssInjectionAstBuilder.parse(
+                input,
+                ctx.data,
+                0,
+                ctx.maxMods,
+                ctx.maxDomains,
+                parserOptions,
+                ctx,
+            );
+        case CosmeticRuleType.HtmlFilteringRule:
+            return HtmlFilteringAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, parserOptions);
+        case CosmeticRuleType.JsInjectionRule:
+            return JsInjectionAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, parserOptions);
+        case CosmeticRuleType.ScriptletInjectionRule: {
+            const separator = archetype.separator.value;
+            let product = ProductCode.Ubo;
+            if (separator.includes('%')) {
+                product = ProductCode.Adg;
+            } else if (separator.includes('$')) {
+                product = ProductCode.Abp;
+            }
+            return ScriptletInjectionAstBuilder.parse(
+                input,
+                ctx.data,
+                0,
+                ctx.maxMods,
+                ctx.maxDomains,
+                product,
+                parserOptions,
+            );
+        }
+        default:
+            throw new Error('No specialized parser for the cosmetic rule');
+    }
+}
+
+/**
+ * Cosmetic AST-builder families encoded by structural parser flags.
+ */
+enum StructuralCosmeticFamily {
+    ElementHiding = 'element-hiding',
+    CssInjection = 'css-injection',
+    UboCssInjection = 'ubo-css-injection',
+    HtmlFiltering = 'html-filtering',
+    JsInjection = 'js-injection',
+    ScriptletInjection = 'scriptlet-injection',
+}
+
+/**
+ * Independent AST-builder selection derived from successful structural data.
+ */
+interface StructuralFamilyDescriptor {
+    /**
+     * Top-level structural rule kind.
+     */
+    kind: RuleKind;
+
+    /**
+     * Whether host parsing should be attempted before network parsing.
+     */
+    hostCandidate: boolean;
+
+    /**
+     * Selected cosmetic builder, or `null` for non-cosmetic rules.
+     */
+    cosmetic: StructuralCosmeticFamily | null;
+
+    /**
+     * Scriptlet dialect, or `null` for other families.
+     */
+    product: SpecificProductCode | null;
+}
+
+/**
+ * Derives an independent builder family from structural flags.
+ *
+ * @param structural Successful structural parse result.
+ * @param options Current parser options.
+ *
+ * @returns Builder family descriptor.
+ */
+function describeStructuralFamily(
+    structural: StructuralParseResult,
+    options: ParseOptions,
+): StructuralFamilyDescriptor {
+    const descriptor: StructuralFamilyDescriptor = {
+        kind: structural.kind,
+        hostCandidate: structural.isHostCandidate,
+        cosmetic: null,
+        product: null,
+    };
+    if (structural.kind !== RuleKind.Cosmetic) {
+        return descriptor;
+    }
+    const flags = structural.ctx.data[CR_FLAGS_OFFSET];
+    // Structural dispatch flags use the production bit layout.
+    // eslint-disable-next-line no-bitwise
+    const separator = (flags >>> CR_SEP_KIND_SHIFT) & CR_SEP_KIND_MASK;
+    if (separator === CR_SEP_KIND_ADG_JS) {
+        // eslint-disable-next-line no-bitwise
+        if (flags & CR_FLAG_BODY_ADG_SCRIPTLET) {
+            descriptor.cosmetic = StructuralCosmeticFamily.ScriptletInjection;
+            descriptor.product = ProductCode.Adg;
+        } else {
+            descriptor.cosmetic = StructuralCosmeticFamily.JsInjection;
+        }
+    } else if (separator === CR_SEP_KIND_ADG_CSS_INJECTION) {
+        descriptor.cosmetic = StructuralCosmeticFamily.CssInjection;
+    } else if (separator === CR_SEP_KIND_ADG_HTML_FILTERING || separator === CR_SEP_KIND_UBO_HTML_FILTERING) {
+        descriptor.cosmetic = StructuralCosmeticFamily.HtmlFiltering;
+    } else if (separator === CR_SEP_KIND_ABP_SNIPPET) {
+        descriptor.cosmetic = StructuralCosmeticFamily.ScriptletInjection;
+        descriptor.product = ProductCode.Abp;
+        // eslint-disable-next-line no-bitwise
+    } else if (flags & CR_FLAG_BODY_UBO_SCRIPTLET) {
+        descriptor.cosmetic = StructuralCosmeticFamily.ScriptletInjection;
+        descriptor.product = ProductCode.Ubo;
+        // eslint-disable-next-line no-bitwise
+    } else if (flags & CR_FLAG_BODY_UBO_CSS_INJECTION) {
+        descriptor.cosmetic = StructuralCosmeticFamily.UboCssInjection;
+    } else {
+        descriptor.cosmetic = StructuralCosmeticFamily.ElementHiding;
+    }
+    if (descriptor.product === ProductCode.Abp && options.parseAbpSpecificRules === false) {
+        throw new Error('ABP snippet rules are disabled by parseAbpSpecificRules option');
+    }
+    if (descriptor.product === ProductCode.Ubo && options.parseUboSpecificRules === false) {
+        throw new Error('uBO scriptlet rules are disabled by parseUboSpecificRules option');
+    }
+    return descriptor;
+}
+
+/**
+ * Runs the cosmetic builder selected by a structural family descriptor.
+ *
+ * @param input Rule text.
+ * @param structural Successful structural parse result.
+ * @param descriptor Selected builder family.
+ * @param options Current parser options.
+ *
+ * @returns Cosmetic rule from the independent AST builder.
+ */
+function parseDescribedCosmetic(
+    input: string,
+    structural: StructuralParseResult,
+    descriptor: StructuralFamilyDescriptor,
+    options: ParseOptions,
+): AnyRule {
+    const { ctx } = structural;
+    switch (descriptor.cosmetic) {
+        case StructuralCosmeticFamily.ElementHiding:
+            return ElementHidingAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, options);
+        case StructuralCosmeticFamily.CssInjection:
+            return CssInjectionAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, ctx.maxDomains, options, ctx);
+        case StructuralCosmeticFamily.UboCssInjection:
+            return UboCssInjectionAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, ctx.maxDomains, options);
+        case StructuralCosmeticFamily.HtmlFiltering:
+            return HtmlFilteringAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, options);
+        case StructuralCosmeticFamily.JsInjection:
+            return JsInjectionAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, options);
+        case StructuralCosmeticFamily.ScriptletInjection:
+            return ScriptletInjectionAstBuilder.parse(
+                input,
+                ctx.data,
+                0,
+                ctx.maxMods,
+                ctx.maxDomains,
+                descriptor.product!,
+                options,
+            );
+        default:
+            throw new Error('Structural data did not select a cosmetic AST builder');
+    }
+}
+
+/**
+ * Selects a specialized parser from structural data after a general rejection.
+ *
+ * @param input Rule text.
+ * @param options Planned parse options.
+ * @param configuration Dialect configuration.
+ *
+ * @returns Rule from the structurally selected specialized parser.
+ */
+export function parseStructuralSpecializedRule(
+    input: string,
+    options: CaseParseOptions = {},
+    configuration = DialectConfiguration.Default,
+): AnyRule {
+    const parserOptions = mapCaseOptions(options, configuration);
+    const parser = createAstParser();
+    const structural = parser.parseStructural(input, parserOptions);
+    const descriptor = describeStructuralFamily(structural, parserOptions);
+    if (descriptor.kind === RuleKind.Comment) {
+        return CommentAstBuilder.parse(input, structural.ctx.data, 0, parserOptions);
+    }
+    if (descriptor.kind === RuleKind.Network) {
+        if (parserOptions.parseHostRules && descriptor.hostCandidate) {
+            const host = HostRuleAstBuilder.parse(input, parserOptions);
+            if (host) {
+                return host;
+            }
+        }
+        return NetworkRuleAstBuilder.parse(input, structural.ctx.data, 0, parserOptions);
+    }
+    return parseDescribedCosmetic(input, structural, descriptor, parserOptions);
 }
 
 type StructuralFacts = Partial<Omit<CursorSnapshot, 'kind' | 'type' | 'syntax' | 'unsupportedFacts'>>;
@@ -221,6 +569,31 @@ export function parseList(
 }
 
 /**
+ * Parses a filter list with a caller-owned pipeline.
+ *
+ * @param parser Reusable list parser.
+ * @param input List text.
+ * @param options Planned parse options.
+ * @param tolerant Whether invalid rules become AST nodes.
+ * @param configuration Dialect configuration.
+ *
+ * @returns Parsed filter list.
+ */
+export function parseListWithParser(
+    parser: ListParser,
+    input: string,
+    options: CaseParseOptions = {},
+    tolerant = false,
+    configuration = DialectConfiguration.Default,
+): FilterList {
+    const parserOptions: FilterListParseOptions = {
+        ...mapCaseOptions(options, configuration),
+        tolerant,
+    };
+    return parser.parse(input, parserOptions);
+}
+
+/**
  * Generates one rule.
  *
  * @param ast Rule to generate.
@@ -240,6 +613,251 @@ export function generateRule(ast: AnyRule): string {
  */
 export function generateList(ast: FilterList): string {
     return FilterListGenerator.generate(ast, false);
+}
+
+/**
+ * Parses a domain-list component.
+ *
+ * @param input Component text.
+ * @param start Absolute source start.
+ * @param separator Domain separator.
+ *
+ * @returns Parsed domain list.
+ */
+export function parseDomainComponent(input: string, start = 0, separator: DomainListSeparator = '|'): DomainList {
+    return parseDomainList(input, start, separator);
+}
+
+/**
+ * Parses a modifier component.
+ *
+ * @param input Component text.
+ * @param locations Whether to include locations.
+ *
+ * @returns Parsed modifier.
+ */
+export function parseModifierComponent(input: string, locations = false): Modifier {
+    return parseModifier(input, locations);
+}
+
+/**
+ * Parses a modifier-list component.
+ *
+ * @param input Component text.
+ * @param locations Whether to include locations.
+ *
+ * @returns Parsed modifier list.
+ */
+export function parseModifierListComponent(input: string, locations = false): ModifierList {
+    const tokenizer = new Tokenizer(1024);
+    tokenizer.setSource(input, 0);
+    const ctx = createParserContext(1024);
+    initParserContext(ctx, input, tokenizer, 0);
+    ModifierListParser.parse(ctx, 0, NR_MODIFIER_RECORDS_OFFSET, 0);
+    const result = ModifierListAstBuilder.parse(input, ctx.data, locations);
+    if (!result) {
+        throw new Error('Modifier-list component parser returned no list');
+    }
+    return result;
+}
+
+/**
+ * Parses an app-list component.
+ *
+ * @param input Component text.
+ * @param locations Whether to include locations.
+ *
+ * @returns Parsed app list.
+ */
+export function parseAppComponent(input: string, locations = false): AppList {
+    return parseAppList(input, locations);
+}
+
+/**
+ * Parses a method-list component.
+ *
+ * @param input Component text.
+ * @param locations Whether to include locations.
+ *
+ * @returns Parsed method list.
+ */
+export function parseMethodComponent(input: string, locations = false): MethodList {
+    return parseMethodList(input, locations);
+}
+
+/**
+ * Parses a stealth-option-list component.
+ *
+ * @param input Component text.
+ * @param locations Whether to include locations.
+ *
+ * @returns Parsed stealth option list.
+ */
+export function parseStealthComponent(input: string, locations = false): StealthOptionList {
+    return parseStealthOptionList(input, locations);
+}
+
+/**
+ * Tokenizes a CSS component and initializes its parser context.
+ *
+ * @param input Complete component source.
+ *
+ * @returns Initialized component parser context.
+ */
+function createCssComponentContext(input: string): ParserContext {
+    const tokenizer = new Tokenizer(1024);
+    tokenizer.setSource(input, 0);
+    while (!tokenizer.eof()) {
+        const requested = Math.min(tokenizer.types.length * 2, MAX_TOKEN_CAPACITY);
+        if (requested <= tokenizer.types.length) {
+            throw new CapacityOverflowError(REGION_TOKENS, requested, MAX_TOKEN_CAPACITY);
+        }
+        tokenizer.growCapacity(requested);
+        tokenizer.setSource(input, 0);
+    }
+    const ctx = createParserContext(1024);
+    initParserContext(ctx, input, tokenizer, 0);
+    return ctx;
+}
+
+/**
+ * Parses a selector-list component.
+ *
+ * @param input Component text.
+ * @param locations Whether to include locations.
+ *
+ * @returns Parsed selector list.
+ */
+export function parseSelectorComponent(input: string, locations = false): SelectorList {
+    const ctx = createCssComponentContext(input);
+    let startTi = 0;
+    let endTi = ctx.tokenCount;
+    while (startTi < endTi && isCssWhitespace(ctx.types[startTi])) {
+        startTi += 1;
+    }
+    while (endTi > startTi && isCssWhitespace(ctx.types[endTi - 1])) {
+        endTi -= 1;
+    }
+    SelectorListParser.parse(ctx, startTi, endTi, 0);
+    return SelectorListAstBuilder.parse(
+        input,
+        ctx.data,
+        0,
+        DEFAULT_MAX_COMPLEX,
+        tokenStart(ctx, startTi),
+        endTi > startTi ? ctx.ends[endTi - 1] : tokenStart(ctx, startTi),
+        { isLocIncluded: locations },
+    );
+}
+
+/**
+ * Parses a declaration-list component.
+ *
+ * @param input Component text.
+ * @param locations Whether to include locations.
+ *
+ * @returns Parsed declaration list.
+ */
+export function parseDeclarationComponent(input: string, locations = false): CssDeclarationList {
+    const source = `x{${input}}`;
+    const ctx = createCssComponentContext(source);
+    const closeBraceTi = ctx.tokenCount - 1;
+    let startTi = 2;
+    let endTi = closeBraceTi;
+    while (startTi < endTi && isCssWhitespace(ctx.types[startTi])) {
+        startTi += 1;
+    }
+    while (endTi > startTi && isCssWhitespace(ctx.types[endTi - 1])) {
+        endTi -= 1;
+    }
+    DeclarationListParser.parse(ctx, startTi, endTi, 0);
+    const listStart = startTi < endTi ? tokenStart(ctx, startTi) : tokenStart(ctx, closeBraceTi);
+    const listEnd = startTi < endTi ? ctx.ends[endTi - 1] : listStart;
+    return DeclarationListAstBuilder.parse(
+        source,
+        ctx.data,
+        0,
+        DEFAULT_MAX_DECLARATIONS,
+        listStart,
+        listEnd,
+        { isLocIncluded: locations },
+    );
+}
+
+/**
+ * Parses a preprocessor logical expression component.
+ *
+ * @param input Component text.
+ * @param locations Whether to include locations.
+ *
+ * @returns Parsed logical expression.
+ */
+export function parseLogicalComponent(input: string, locations = false): AnyExpressionNode {
+    const tokenizer = new Tokenizer(1024);
+    tokenizer.setSource(input, 0);
+    const ctx = createParserContext(1024);
+    initParserContext(ctx, input, tokenizer, 0);
+    LogicalExpressionParser.parse(ctx, 0, ctx.tokenCount, ctx.data);
+    return LogicalExpressionAstBuilder.parse(input, ctx.data, locations);
+}
+
+/**
+ * Parses a scriptlet or hint parameter-list component.
+ *
+ * @param input Component text.
+ * @param dialect Parameter-list dialect.
+ * @param locations Whether to include locations.
+ *
+ * @returns Parsed parameter list.
+ */
+export function parseParameterComponent(
+    input: string,
+    dialect: ParameterComponentDialect,
+    locations = false,
+): ParameterList {
+    const tokenizer = new Tokenizer(1024);
+    tokenizer.setSource(input, 0);
+    const ctx = createParserContext(1024);
+    initParserContext(ctx, input, tokenizer, 0);
+    const separator = dialect === ParameterComponentDialect.Abp ? TokenType.Whitespace : TokenType.Comma;
+    ParameterListParser.parse(
+        ctx,
+        0,
+        ctx.tokenCount,
+        0,
+        input.length,
+        ctx.data,
+        separator,
+        dialect === ParameterComponentDialect.Adg,
+    );
+    return ParameterListAstBuilder.parse(input, ctx.data, locations);
+}
+
+/**
+ * Parses a complete scriptlet-call body through its dialect rule parser.
+ *
+ * @param input Scriptlet body text.
+ * @param dialect Scriptlet dialect.
+ * @param locations Whether to include locations.
+ *
+ * @returns Parsed scriptlet body.
+ */
+export function parseScriptletComponent(
+    input: string,
+    dialect: ParameterComponentDialect,
+    locations = false,
+): ScriptletInjectionRuleBody {
+    let separator = '##';
+    if (dialect === ParameterComponentDialect.Adg) {
+        separator = '#%#';
+    } else if (dialect === ParameterComponentDialect.Abp) {
+        separator = '#$#';
+    }
+    const rule = parseAst(`example.com${separator}${input}`, { locations });
+    if (rule.type !== CosmeticRuleType.ScriptletInjectionRule) {
+        throw new Error('Scriptlet component parser selected another rule family');
+    }
+    return rule.body;
 }
 
 /**

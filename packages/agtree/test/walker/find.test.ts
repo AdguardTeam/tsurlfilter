@@ -123,7 +123,12 @@ describe('findAll', () => {
         const results = findAll(
             filterList,
             (node) => node.type === NodeType.Value,
-        ) as Array<AnyWalkNode & { value: string }>;
+        ) as Array<AnyWalkNode & {
+            /**
+             * Stored value.
+             */
+            value: string;
+        }>;
         expect(results).toHaveLength(2);
         expect(results[0].value).toBe('rule1');
         expect(results[1].value).toBe('rule2');

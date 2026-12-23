@@ -208,6 +208,13 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- A CSS injection rule whose Extended CSS argument contains a quote or a
+  bracket, e.g. `##div:has-text(it's) { content: 'x' }`, is parsed as a CSS
+  injection rule.
+- With selector parsing enabled, arguments of `:remove-attr()` and
+  `:remove-class()` are raw text.
+- Extended CSS pseudo-class names match in any letter case when rules are parsed
+  and converted, e.g. `$$div:Contains(foo)`.
 - HTML filtering conversion rejects element-hiding-only Extended CSS
   pseudo-classes, such as `:matches-css()`, with an error that names the
   pseudo-class.
