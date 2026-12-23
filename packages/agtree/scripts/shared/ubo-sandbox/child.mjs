@@ -307,48 +307,9 @@ for (const file of files) {
         keptRanges,
     }));
 }
-const includes = UboProvider.includeGraph(files);
-/** @type {Map<string, import('./provider.d.mts').UboIncludeRecord[]>} */
-const includedBy = new Map();
-for (const include of includes) {
-    if (!include.resolvedFile) {
-        continue;
-    }
-    const existing = includedBy.get(include.resolvedFile) ?? [];
-    existing.push(include);
-    includedBy.set(include.resolvedFile, existing);
-}
-
-/**
- * Tests whether any active include chain reaches a file without expanding it.
- *
- * A file that no selected file includes is active. A file included more than
- * once is active when any of its include directives is active and that
- * including file is itself reached by an active chain.
- *
- * @param {string} file File path.
- * @param {Set<string>} ancestors Include ancestors.
- *
- * @returns {boolean} Whether an active include chain reaches the file.
- */
-const chainActive = (file, ancestors = new Set()) => {
-    if (ancestors.has(file)) {
-        throw new Error('Include cycle refused');
-    }
-    const edges = includedBy.get(file) ?? [];
-    if (edges.length === 0) {
-        return true;
-    }
-    const nextAncestors = new Set(ancestors).add(file);
-    return edges.some((include) => {
-        const records = linesByFile.get(include.file);
-        if (records === undefined) {
-            return true;
-        }
-        const directive = records.find((record) => record.line === include.line);
-        return directive?.active !== false && chainActive(include.file, nextAncestors);
-    });
-};
+const splitFiles = files.map((file) => ({ ...file, records: linesByFile.get(file.file) ?? [] }));
+const includes = UboProvider.includeGraph(splitFiles);
+const chainActive = UboProvider.includeActivity(splitFiles);
 
 const header = {
     kind: UboRecordKind.Header,

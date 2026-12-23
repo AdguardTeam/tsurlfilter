@@ -1,30 +1,14 @@
-import { existsSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
 
 import { type LoadMetadata, type NodeReportMetadataDependencies, ReportMetadata } from '../../shared/report-metadata';
 import { OperationStatus } from '../../shared/status';
-import { AdapterAspect, type CanonicalAdapter, ValidatorProduct } from '../adapter';
-import { AgTreeAstAdapter } from '../adapters/agtree-ast';
-import { AgTreeAstValidatorAdapter, VALIDATOR_PRODUCT_PLATFORMS } from '../adapters/agtree-ast-validator';
-import {
-    AgTreeReleasedAdapter,
-    RELEASED_NORMALIZATIONS,
-    type ReleasedCanonicalRecord,
-    type ReleasedDetails,
-    ReleasedVersion,
-} from '../adapters/agtree-released';
-import { AgTreeWorkspaceDetails } from '../adapters/agtree-workspace';
-import { CANONICAL_FIELDS, type CanonicalRecord, CanonicalSentinel } from '../canon';
-import { type AnalyzedDifference, DifferenceClusterer, type DifferenceObservation } from '../cluster';
-import { compare, type ComparisonResult, ComparisonState } from '../compare';
-import { ReferenceKind } from '../explainers';
+import { ValidatorProduct } from '../adapter';
+import { RELEASED_NORMALIZATIONS } from '../adapters/agtree-released';
+import { type AnalyzedDifference } from '../cluster';
 import { FilterListDefectDetector } from '../filter-defects';
 import { KnownDifferenceRegistry, type KnownDifferenceRegistryData } from '../known-differences';
-import { DifferenceMinimizer } from '../minimize';
-import { type ReleasedAspectDifference, ReleasedAspects } from '../released-aspects';
 import {
     DifferentialReport,
     type DifferentialReportArtifacts,
@@ -34,6 +18,7 @@ import {
     type FilterListDefect,
 } from '../report';
 
+import { BuiltPackage } from './built-package';
 import {
     OfflineCorpus,
     OfflineCorpusError,
@@ -41,13 +26,9 @@ import {
     OfflineSuite,
 } from './corpus';
 import { CandidateAdapterName, OfflineReferenceName } from './options';
+import { ReleasedComparison } from './released-comparison';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
-
-const RELEASED_VERSIONS: Record<OfflineReferenceName, ReleasedVersion> = {
-    [OfflineReferenceName.V5]: ReleasedVersion.V5,
-    [OfflineReferenceName.V4]: ReleasedVersion.V4,
-};
 
 /**
  * Fixture whose rules use uBlock Origin syntax. Every other list targets AdGuard products.
@@ -61,10 +42,7 @@ const DEFAULT_SUITES: readonly OfflineSuite[] = [
     OfflineSuite.Conversion,
 ];
 
-const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = [
-    CandidateAdapterName.Ast,
-    CandidateAdapterName.Validator,
-];
+const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = Object.values(CandidateAdapterName);
 
 /**
  * Local metadata sources used by deterministic runs and tests.
@@ -259,21 +237,9 @@ export class OfflineDifferential {
      */
     public static run(options: OfflineRunOptions = {}): OfflineRunResult {
         const packageRoot = options.packageRoot ?? PACKAGE_ROOT;
-        const distPath = options.distPath ?? path.join(packageRoot, 'dist', 'index.js');
-        try {
-            if (!existsSync(distPath)) {
-                return {
-                    status: OperationStatus.InfraUnavailable,
-                    reason: 'Build the AGTree package before the differential command',
-                    reports: [],
-                };
-            }
-        } catch (error) {
-            return {
-                status: OperationStatus.InfraUnavailable,
-                reason: OfflineDifferential.errorMessage('Cannot inspect the built AGTree entry point', error),
-                reports: [],
-            };
+        const { distPath, failure } = BuiltPackage.entryPoint(packageRoot, options.distPath);
+        if (failure) {
+            return { ...failure, reports: [] };
         }
         let documents: readonly OfflineDocument[];
         try {
@@ -377,75 +343,23 @@ export class OfflineDifferential {
         const {
             packageRoot, distPath, documents, reference, adapters, registry, filterListDefects, options,
         } = input;
-        const releasedVersion = RELEASED_VERSIONS[reference];
-        const released = new AgTreeReleasedAdapter(releasedVersion);
-        const workspaceDetails = new AgTreeWorkspaceDetails();
-        const adaptersByName = new Map<string, CanonicalAdapter>();
-        for (const adapterName of adapters) {
-            adaptersByName.set(adapterName, OfflineDifferential.createAdapter(adapterName));
-        }
-        const aspectAdapter = adapters.includes(CandidateAdapterName.Ast)
-            ? CandidateAdapterName.Ast
-            : adapters[0];
-        const observations: DifferenceObservation[] = [];
-        for (const document of documents) {
-            const releasedRecords = released.toCanonical(document.lines);
-            const workspaceRecords = workspaceDetails.toDetails(document.lines);
-            for (const adapterName of adapters) {
-                const adapter = adaptersByName.get(adapterName)!;
-                const { leftRecords, rightRecords } = OfflineDifferential.records({
-                    released,
-                    releasedRecords,
-                    adapter,
-                    adapterName,
-                    lines: document.lines,
-                    file: document.file,
-                });
-                for (let index = 0; index < document.lines.length; index += 1) {
-                    const leftRecord = leftRecords[index];
-                    const rightRecord = rightRecords[index];
-                    observations.push({
-                        input: document.lines[index],
-                        reference: ReferenceKind.Released,
-                        adapter: adapterName,
-                        leftRecord,
-                        rightRecord,
-                        leftOutput: leftRecord.released,
-                        rightOutput: rightRecord,
-                        comparison: compare(leftRecord, rightRecord),
-                        provenance: {
-                            file: document.file,
-                            line: index + 1,
-                            text: document.lines[index],
-                        },
-                        corpusRevision: document.revision,
-                        fixture: document.fixture,
-                        aspect: AdapterAspect.Canonical,
-                    });
-                    if (adapterName === aspectAdapter) {
-                        observations.push(...OfflineDifferential.aspectObservations({
-                            document,
-                            adapter: adapterName,
-                            index,
-                            leftRecord,
-                            rightRecord,
-                            left: leftRecord.released,
-                            right: workspaceRecords[index],
-                        }));
-                    }
-                }
-            }
-        }
+        const comparison = new ReleasedComparison(reference, adapters);
+        const observations = documents.flatMap((document) => comparison.observe({
+            ...document,
+            product: OfflineDifferential.product(document.file),
+        }));
         const minimize = options.minimize === false
             ? undefined
-            : OfflineDifferential.minimizer(released, adapters);
+            : (difference: AnalyzedDifference) => (
+                comparison.minimize(difference, OfflineDifferential.product(difference.provenance.file))
+            );
         const partial = OfflineDifferential.isPartial(options, adapters);
         const metadata = OfflineDifferential.metadata({
             packageRoot,
             distPath,
             documents,
             reference,
-            releasedPackageVersion: released.packageVersion,
+            releasedPackageVersion: comparison.packageVersion,
             adapters,
             options,
             partial,
@@ -496,160 +410,16 @@ export class OfflineDifferential {
     }
 
     /**
-     * Gets comparable records for one candidate adapter.
+     * Selects the product whose modifier data judges the rules of a document.
      *
-     * The validator candidate judges modifiers for the product of the source list, so the released
-     * validator judges the same modifiers for the same product.
+     * @param file Source list or derived document name.
      *
-     * @param input Comparison inputs.
-     * @param input.released Released adapter.
-     * @param input.releasedRecords Released parser records for the lines.
-     * @param input.adapter Candidate adapter.
-     * @param input.adapterName Candidate adapter name.
-     * @param input.lines Input lines.
-     * @param input.file Source list or derived document name.
-     *
-     * @returns Reference and candidate records.
+     * @returns Product of the source list.
      */
-    private static records(input: {
-        released: AgTreeReleasedAdapter;
-        releasedRecords: ReleasedCanonicalRecord[];
-        adapter: CanonicalAdapter;
-        adapterName: string;
-        lines: readonly string[];
-        file: string;
-    }): { leftRecords: ReleasedCanonicalRecord[]; rightRecords: CanonicalRecord[] } {
-        const {
-            released, releasedRecords, adapter, adapterName, lines, file,
-        } = input;
-        if (adapterName !== CandidateAdapterName.Validator) {
-            return { leftRecords: releasedRecords, rightRecords: adapter.toCanonical(lines) };
-        }
-        const product = path.posix.basename(file) === UBO_FIXTURE_NAME
+    private static product(file: string): ValidatorProduct {
+        return path.posix.basename(file) === UBO_FIXTURE_NAME
             ? ValidatorProduct.UboForFirefox
             : ValidatorProduct.AdguardForWindows;
-        return {
-            leftRecords: released.validate(lines, releasedRecords, product),
-            rightRecords: adapter.toCanonical(lines, { platforms: [VALIDATOR_PRODUCT_PLATFORMS[product]] }),
-        };
-    }
-
-    /**
-     * Creates one observation per differing released aspect for a source line.
-     *
-     * @param input Aspect context.
-     * @param input.document Owned document.
-     * @param input.adapter Candidate adapter name.
-     * @param input.index Zero-based line index.
-     * @param input.leftRecord Reference canonical record.
-     * @param input.rightRecord Candidate canonical record.
-     * @param input.left Released detail record.
-     * @param input.right Workspace detail record.
-     *
-     * @returns Differing aspect observations in stable order.
-     */
-    private static aspectObservations(input: {
-        document: OfflineDocument;
-        adapter: CandidateAdapterName;
-        index: number;
-        leftRecord: CanonicalRecord;
-        rightRecord: CanonicalRecord;
-        left: ReleasedDetails;
-        right: ReleasedDetails;
-    }): DifferenceObservation[] {
-        const {
-            document, adapter, index, leftRecord, rightRecord, left, right,
-        } = input;
-        const familyRecord = leftRecord.cls === CanonicalSentinel.NotExposed ? rightRecord : leftRecord;
-        const family = DifferenceClusterer.family(familyRecord);
-        return ReleasedAspects.differences(left, right).map((difference) => OfflineDifferential.aspectObservation({
-            document,
-            adapter,
-            index,
-            leftRecord,
-            rightRecord,
-            family,
-            difference,
-        }));
-    }
-
-    /**
-     * Creates one differing aspect observation.
-     *
-     * @param input Aspect observation fields.
-     * @param input.document Owned document.
-     * @param input.adapter Candidate adapter name.
-     * @param input.index Zero-based line index.
-     * @param input.leftRecord Reference canonical record.
-     * @param input.rightRecord Candidate canonical record.
-     * @param input.family Rule family derived from the accepted side.
-     * @param input.difference Differing aspect with both values.
-     *
-     * @returns Differing aspect observation.
-     */
-    private static aspectObservation(input: {
-        document: OfflineDocument;
-        adapter: CandidateAdapterName;
-        index: number;
-        leftRecord: CanonicalRecord;
-        rightRecord: CanonicalRecord;
-        family: string;
-        difference: ReleasedAspectDifference;
-    }): DifferenceObservation {
-        const {
-            document, adapter, index, leftRecord, rightRecord, family, difference,
-        } = input;
-        return {
-            input: document.lines[index],
-            reference: ReferenceKind.Released,
-            adapter,
-            leftRecord,
-            rightRecord,
-            leftOutput: difference.left,
-            rightOutput: difference.right,
-            comparison: OfflineDifferential.notApplicableComparison(),
-            provenance: {
-                file: document.file,
-                line: index + 1,
-                text: document.lines[index],
-            },
-            corpusRevision: document.revision,
-            fixture: document.fixture,
-            aspect: difference.aspect,
-            aspectField: difference.field,
-            aspectComparison: {
-                left: difference.left,
-                right: difference.right,
-                equal: false,
-            },
-            family,
-        };
-    }
-
-    /**
-     * Creates a comparison whose canonical fields do not apply to an aspect observation.
-     *
-     * @returns Every canonical field marked not-applicable.
-     */
-    private static notApplicableComparison(): ComparisonResult {
-        return Object.fromEntries(CANONICAL_FIELDS.map((field) => [
-            field,
-            ComparisonState.NotApplicable,
-        ])) as ComparisonResult;
-    }
-
-    /**
-     * Creates one candidate adapter from its declared name.
-     *
-     * @param name Candidate adapter name.
-     *
-     * @returns Fresh candidate adapter.
-     */
-    private static createAdapter(name: CandidateAdapterName): CanonicalAdapter {
-        if (name === CandidateAdapterName.Ast) {
-            return new AgTreeAstAdapter();
-        }
-        return new AgTreeAstValidatorAdapter();
     }
 
     /**
@@ -668,96 +438,6 @@ export class OfflineDifferential {
             path.join(packageRoot, 'test', 'differential', 'known-differences', `${reference}.json`),
             packageRoot,
         );
-    }
-
-    /**
-     * Builds a per-adapter direction-aware minimizer for unexplained clusters.
-     *
-     * @param released Released adapter for one reference.
-     * @param adapters Selected candidate adapter names.
-     *
-     * @returns Minimizer function for report creation.
-     */
-    private static minimizer(
-        released: AgTreeReleasedAdapter,
-        adapters: readonly CandidateAdapterName[],
-    ): (difference: AnalyzedDifference) => string {
-        const candidates = new Map<string, CanonicalAdapter>();
-        for (const name of adapters) {
-            candidates.set(name, OfflineDifferential.createAdapter(name));
-        }
-        return (difference) => {
-            const adapter = candidates.get(difference.adapter);
-            if (!adapter) {
-                throw new Error(`The candidate adapter is unavailable for minimization: ${difference.adapter}`);
-            }
-            const workspace = new AgTreeWorkspaceDetails();
-            const target = {
-                field: difference.field,
-                family: difference.family,
-                signature: difference.signature,
-                aspect: difference.aspect,
-            };
-            const evaluate = (candidate: string) => {
-                const { leftRecords, rightRecords } = OfflineDifferential.records({
-                    released,
-                    releasedRecords: released.toCanonical([candidate]),
-                    adapter,
-                    adapterName: difference.adapter,
-                    lines: [candidate],
-                    file: difference.provenance.file,
-                });
-                const [leftRecord] = leftRecords;
-                const [rightRecord] = rightRecords;
-                const aspect = difference.aspect !== undefined && difference.aspect !== AdapterAspect.Canonical
-                    ? ReleasedAspects.all.find((entry) => entry.field === difference.field)
-                    : undefined;
-                if (aspect) {
-                    const leftValue = aspect.value(leftRecord.released);
-                    const rightValue = aspect.value(workspace.toDetails([candidate])[0]);
-                    const familyRecord = leftRecord.cls === CanonicalSentinel.NotExposed
-                        ? rightRecord
-                        : leftRecord;
-                    return DifferenceClusterer.analyze({
-                        input: candidate,
-                        reference: ReferenceKind.Released,
-                        adapter: difference.adapter,
-                        leftRecord,
-                        rightRecord,
-                        comparison: OfflineDifferential.notApplicableComparison(),
-                        provenance: { file: 'minimize', line: 1, text: candidate },
-                        corpusRevision: difference.corpusRevision,
-                        aspect: aspect.aspect,
-                        aspectField: aspect.field,
-                        aspectComparison: {
-                            left: leftValue,
-                            right: rightValue,
-                            equal: (aspect.equal ?? isDeepStrictEqual)(leftValue, rightValue),
-                        },
-                        family: DifferenceClusterer.family(familyRecord),
-                    });
-                }
-                return DifferenceClusterer.analyze({
-                    input: candidate,
-                    reference: ReferenceKind.Released,
-                    adapter: difference.adapter,
-                    leftRecord,
-                    rightRecord,
-                    comparison: compare(leftRecord, rightRecord),
-                    provenance: { file: 'minimize', line: 1, text: candidate },
-                    corpusRevision: difference.corpusRevision,
-                    aspect: AdapterAspect.Canonical,
-                });
-            };
-            const result = DifferenceMinimizer.minimize(
-                difference.input,
-                DifferenceMinimizer.predicate(evaluate, target),
-            );
-            if (result.input.length > difference.input.length) {
-                throw new Error('The minimized input is longer than the original input');
-            }
-            return result.input;
-        };
     }
 
     /**

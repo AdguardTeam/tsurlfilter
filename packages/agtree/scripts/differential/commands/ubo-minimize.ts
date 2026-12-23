@@ -116,6 +116,11 @@ export class UboMinimizer {
     public static readonly defaultMaxTests = 4000;
 
     /**
+     * Reason of an input that cannot become shorter.
+     */
+    public static readonly notShorterReason = 'The minimized input is not shorter than the original input';
+
+    /**
      * Minimizes one unexplained uBO cluster member.
      *
      * @param task Original input, adapter, target identity, and evaluator.
@@ -169,7 +174,7 @@ export class UboMinimizer {
             if (outcome.input.length >= task.input.length) {
                 return {
                     tests,
-                    reason: 'The minimized input is not shorter than the original input',
+                    reason: UboMinimizer.notShorterReason,
                 };
             }
             if (results.get(outcome.input) !== true) {

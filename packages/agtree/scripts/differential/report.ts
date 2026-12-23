@@ -21,7 +21,6 @@ import { TextOrder } from '../shared/text-order';
 
 import { AdapterAspect } from './adapter';
 import { CANONICAL_FIELDS, type CanonicalField, type CanonicalRecord } from './canon';
-import { DifferentialCliError } from './cli-status';
 import {
     type AnalyzedDifference,
     type DifferenceCluster,
@@ -38,6 +37,7 @@ import {
     type RegistryIssue,
     RegistryIssueKind,
 } from './known-differences';
+import { ReferenceRedaction } from './redaction';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const PACKAGE_NAME = '@adguard/agtree';
@@ -47,7 +47,6 @@ const MANIFEST_SCHEMA = 'agtree-differential-manifest/1';
 const GENERATION_PREFIX = 'generation-';
 const TEMPORARY_PREFIX = '.tmp-';
 const LEGACY_TEMPORARY_PREFIX = '.differential-tmp-';
-const REDACTED = '[redacted]';
 const FAILPOINT_VARIABLE = 'AGTREE_DIFFERENTIAL_FAILPOINT';
 const ARTIFACTS = [
     { content: 'reportJson', file: 'report.json' },
@@ -482,14 +481,9 @@ export interface DifferentialReportInput {
 }
 
 /**
- * Structured report and its three deterministic serializations.
+ * Contents of the written report files.
  */
-export interface DifferentialReportArtifacts {
-    /**
-     * Structured summary report.
-     */
-    report: DifferentialReportData;
-
+export interface DifferentialReportFiles {
     /**
      * JSON report content.
      */
@@ -504,6 +498,16 @@ export interface DifferentialReportArtifacts {
      * JSONL content with every discrepancy.
      */
     discrepanciesJsonl: string;
+}
+
+/**
+ * Structured report and its three deterministic serializations.
+ */
+export interface DifferentialReportArtifacts extends DifferentialReportFiles {
+    /**
+     * Structured summary report.
+     */
+    report: DifferentialReportData;
 }
 
 /**
@@ -596,7 +600,7 @@ export class DifferentialReport {
                             difference.minimizedInput = minimized;
                         }
                     } catch (error) {
-                        const message = DifferentialReport.minimizationMessage(difference, error);
+                        const message = ReferenceRedaction.errorMessage(difference.reference, error);
                         difference.minimizationError = message;
                         minimizationIssues.push({
                             kind: RegistryIssueKind.Minimization,
@@ -631,8 +635,8 @@ export class DifferentialReport {
         }
         const safeClusterKeys = new Map<string, string>();
         for (const difference of analysis.differences) {
-            if (difference.reference === ReferenceKind.CoreLibs) {
-                safeClusterKeys.set(difference.key, DifferentialReport.identity(difference).key);
+            if (ReferenceRedaction.isSensitive(difference.reference)) {
+                safeClusterKeys.set(difference.key, ReferenceRedaction.identity(difference.reference, difference).key);
             }
         }
         const clusters = analysis.clusters.map((cluster) => (
@@ -681,7 +685,7 @@ export class DifferentialReport {
      * @returns Written report paths.
      */
     public static write(
-        artifacts: DifferentialReportArtifacts,
+        artifacts: DifferentialReportFiles,
         options: DifferentialReportWriteOptions = {},
     ): DifferentialReportPaths {
         const packageRoot = realpathSync(options.packageRoot ?? PACKAGE_ROOT);
@@ -979,7 +983,7 @@ export class DifferentialReport {
      *
      * @returns Immutable generation directory name.
      */
-    private static artifactGeneration(artifacts: DifferentialReportArtifacts): string {
+    private static artifactGeneration(artifacts: DifferentialReportFiles): string {
         const hash = createHash('sha256');
         for (const artifact of ARTIFACTS) {
             hash.update(artifacts[artifact.content]).update('\0');
@@ -997,7 +1001,7 @@ export class DifferentialReport {
     private static prepareGeneration(
         generationDirectory: string,
         stagingDirectory: string,
-        artifacts: DifferentialReportArtifacts,
+        artifacts: DifferentialReportFiles,
     ): void {
         mkdirSync(stagingDirectory);
         try {
@@ -1026,7 +1030,7 @@ export class DifferentialReport {
      */
     private static verifyGeneration(
         generationDirectory: string,
-        artifacts: DifferentialReportArtifacts,
+        artifacts: DifferentialReportFiles,
     ): void {
         for (const artifact of ARTIFACTS) {
             const artifactPath = path.join(generationDirectory, artifact.file);
@@ -1087,8 +1091,8 @@ export class DifferentialReport {
         registryEntry?: string,
     ): DifferentialDiscrepancy {
         const entry = registry.entries.find((candidate) => candidate.id === registryEntry);
-        const sensitive = difference.reference === ReferenceKind.CoreLibs;
-        const identity = DifferentialReport.identity(difference);
+        const sensitive = ReferenceRedaction.isSensitive(difference.reference);
+        const identity = ReferenceRedaction.identity(difference.reference, difference);
         return {
             input: difference.input,
             reference: difference.reference,
@@ -1098,9 +1102,9 @@ export class DifferentialReport {
             fixture: difference.fixture,
             dialect: difference.dialect,
             aspect: difference.aspect,
-            leftOutput: sensitive ? REDACTED : difference.leftOutput ?? 'unavailable',
+            leftOutput: sensitive ? ReferenceRedaction.marker : difference.leftOutput ?? 'unavailable',
             rightOutput: difference.rightOutput ?? 'unavailable',
-            leftRecord: sensitive ? REDACTED : difference.leftRecord,
+            leftRecord: sensitive ? ReferenceRedaction.marker : difference.leftRecord,
             rightRecord: difference.rightRecord,
             comparison: difference.comparison,
             differingFields: difference.differingFields,
@@ -1114,41 +1118,6 @@ export class DifferentialReport {
             class: entry?.class ?? difference.explanation?.class ?? DifferentialDisposition.Unexplained,
             registryEntry,
         };
-    }
-
-    /**
-     * Selects public derived identity fields at the artifact boundary.
-     *
-     * @param difference Analyzed difference.
-     *
-     * @returns Public signature and cluster key.
-     */
-    private static identity(difference: AnalyzedDifference): { signature: string; key: string } {
-        if (difference.reference === ReferenceKind.CoreLibs) {
-            return {
-                signature: REDACTED,
-                key: `${difference.field} :: ${difference.family} :: ${REDACTED}`,
-            };
-        }
-        return { signature: difference.signature, key: difference.key };
-    }
-
-    /**
-     * Gets the public message of a failed minimization.
-     *
-     * A message from a sensitive reference can contain its paths or diagnostics. Only the differential command
-     * error is documented to have a neutral message, so every other message is redacted.
-     *
-     * @param difference Difference that could not be minimized.
-     * @param error Error thrown by the minimizer.
-     *
-     * @returns Error message, or a redaction marker.
-     */
-    private static minimizationMessage(difference: AnalyzedDifference, error: unknown): string {
-        if (difference.reference === ReferenceKind.CoreLibs && !(error instanceof DifferentialCliError)) {
-            return REDACTED;
-        }
-        return error instanceof Error ? error.message : String(error);
     }
 
     /**
@@ -1198,7 +1167,7 @@ export class DifferentialReport {
             key: safeKey ?? cluster.key,
             field: cluster.field,
             family: cluster.family,
-            signature: safeKey === undefined ? cluster.signature : REDACTED,
+            signature: safeKey === undefined ? cluster.signature : ReferenceRedaction.marker,
             count: cluster.count,
             active: cluster.active,
             class: classes.length === 1 ? classes[0] : DifferentialDisposition.Mixed,

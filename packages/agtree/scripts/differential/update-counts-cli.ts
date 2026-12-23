@@ -7,6 +7,7 @@ import { Command } from 'commander';
 import { CliOptions } from '../shared/cli-options';
 import { OperationStatus } from '../shared/status';
 
+import { DifferentialCliError } from './cli-status';
 import { KnownDifferenceRegistryCounts } from './known-difference-counts';
 import { KnownDifferenceRegistry } from './known-difference-registry';
 
@@ -43,11 +44,7 @@ export class UpdateCountsCli {
             write(`${JSON.stringify({ status: OperationStatus.Passed, registry: path.resolve(registryPath) })}\n`);
             return 0;
         } catch (error) {
-            write(`${JSON.stringify({
-                status: OperationStatus.Failed,
-                error: error instanceof Error ? error.message : String(error),
-            })}\n`);
-            return 1;
+            return DifferentialCliError.report(error, write);
         }
     }
 }

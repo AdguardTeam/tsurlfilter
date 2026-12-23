@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { TextOrder } from '../shared/text-order';
+
 /**
  * Canonical rule classes shared by differential adapters.
  */
@@ -357,5 +359,43 @@ export class CanonicalRecords {
             Object.assign(record, { [field]: CanonicalSentinel.NotExposed });
         }
         return record;
+    }
+
+    /**
+     * Copies a record with sorted domain lists without repeated items.
+     *
+     * Some references do not define the order of a domain list. When both sides go through this method, their lists
+     * are compared as sets of `[domain, negated]` pairs, so `example.com` and `~example.com` stay different.
+     *
+     * @param record Canonical record.
+     *
+     * @returns Record whose `cos.domains` and `net.domainLists` values are in a stable order.
+     */
+    public static withDomainSets(record: CanonicalRecord): CanonicalRecord {
+        const domains = record[CanonicalField.CosDomains];
+        const lists = record[CanonicalField.NetDomainLists];
+        return {
+            ...record,
+            [CanonicalField.CosDomains]: Array.isArray(domains) ? CanonicalRecords.domainSet(domains) : domains,
+            [CanonicalField.NetDomainLists]: Array.isArray(lists)
+                ? lists.map(([name, items]): CanonicalDomainList => (
+                    [name, Array.isArray(items) ? CanonicalRecords.domainSet(items) : items]
+                ))
+                : lists,
+        };
+    }
+
+    /**
+     * Sorts domains and removes repeated ones.
+     *
+     * @param domains Domain list.
+     *
+     * @returns Unique domains ordered by name and then by negation.
+     */
+    private static domainSet(domains: readonly CanonicalDomain[]): CanonicalDomain[] {
+        const unique = new Map(domains.map((domain) => [JSON.stringify(domain), domain]));
+        return [...unique.values()].sort((left, right) => (
+            TextOrder.compare(left[0], right[0]) || Number(left[1]) - Number(right[1])
+        ));
     }
 }

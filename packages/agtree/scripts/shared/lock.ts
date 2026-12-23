@@ -9,6 +9,7 @@ import { z } from 'zod';
 export enum LockSchema {
     Corpus = 'agtree-corpus-lock/1',
     UboDifferential = 'agtree-ubo-differential-lock/1',
+    FilterLists = 'agtree-filter-lists-lock/1',
 }
 
 /**
@@ -71,7 +72,9 @@ const repositorySchema = z.object({
     }
 });
 
-const repositoriesSchema = z.record(repositoryNameSchema, repositorySchema).superRefine((repositories, context) => {
+const repositoryMapSchema = z.record(repositoryNameSchema, repositorySchema);
+
+const repositoriesSchema = repositoryMapSchema.superRefine((repositories, context) => {
     const files = Object.values(repositories).flatMap((repository) => repository.files.map((file) => file.path));
     const filterIds = new Set<number>();
     for (const filePath of files) {
@@ -122,6 +125,16 @@ export const uboDifferentialLockSchema = z.object({
 });
 
 /**
+ * Lock schema of the complete public filter lists.
+ *
+ * The lists are compared line by line and are never compiled, so a list and its parts can be locked together.
+ */
+export const filterListsLockSchema = z.object({
+    schema: z.literal(LockSchema.FilterLists),
+    repositories: repositoryMapSchema,
+}).strict();
+
+/**
  * Corpus lock data.
  */
 export type CorpusLock = z.infer<typeof corpusLockSchema>;
@@ -132,9 +145,14 @@ export type CorpusLock = z.infer<typeof corpusLockSchema>;
 export type UboDifferentialLock = z.infer<typeof uboDifferentialLockSchema>;
 
 /**
+ * Public filter list lock data.
+ */
+export type FilterListsLock = z.infer<typeof filterListsLockSchema>;
+
+/**
  * Any supported lock.
  */
-export type DifferentialLock = CorpusLock | UboDifferentialLock;
+export type DifferentialLock = CorpusLock | UboDifferentialLock | FilterListsLock;
 
 /**
  * Repository lock data.
@@ -178,14 +196,30 @@ export class LockFile {
      * @returns Parsed lock.
      */
     public static async read(path: string): Promise<DifferentialLock> {
-        const data = JSON.parse(await readFile(path, 'utf8')) as { schema?: string };
-        if (data.schema === LockSchema.Corpus) {
-            return corpusLockSchema.parse(data);
+        return LockFile.parse(JSON.parse(await readFile(path, 'utf8')));
+    }
+
+    /**
+     * Validates lock data with the schema that it declares.
+     *
+     * @param data Lock data.
+     *
+     * @returns Parsed lock.
+     *
+     * @throws Error when the lock or its schema name is not valid.
+     */
+    public static parse(data: unknown): DifferentialLock {
+        const schema = (data as { schema?: string } | null)?.schema;
+        switch (schema) {
+            case LockSchema.Corpus:
+                return corpusLockSchema.parse(data);
+            case LockSchema.UboDifferential:
+                return uboDifferentialLockSchema.parse(data);
+            case LockSchema.FilterLists:
+                return filterListsLockSchema.parse(data);
+            default:
+                throw new Error(`Unsupported lock schema: ${schema ?? 'missing'}`);
         }
-        if (data.schema === LockSchema.UboDifferential) {
-            return uboDifferentialLockSchema.parse(data);
-        }
-        throw new Error(`Unsupported lock schema: ${data.schema ?? 'missing'}`);
     }
 
     /**
@@ -208,6 +242,17 @@ export class LockFile {
      */
     public static async readUbo(path: string): Promise<UboDifferentialLock> {
         return uboDifferentialLockSchema.parse(JSON.parse(await readFile(path, 'utf8')));
+    }
+
+    /**
+     * Reads and validates a lock of public filter lists.
+     *
+     * @param path Lock path.
+     *
+     * @returns Parsed lock.
+     */
+    public static async readFilterLists(path: string): Promise<FilterListsLock> {
+        return filterListsLockSchema.parse(JSON.parse(await readFile(path, 'utf8')));
     }
 
     /**

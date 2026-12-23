@@ -13,6 +13,7 @@ import {
     CorpusFileRole,
     type CorpusLock,
     type DifferentialLock,
+    type FilterListsLock,
     LockFile,
     LockSchema,
 } from './lock';
@@ -25,8 +26,10 @@ import {
     type AdGuardFilterRevision,
     type AdGuardPlatformPair,
     AdGuardProviderRegistry,
+    FilterListsProvider,
 } from './providers/index';
 import { OperationStatus } from './status';
+import { type AcquisitionTransport } from './transport';
 import { TransportUnavailableError } from './transport-error';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -201,12 +204,15 @@ export class CorpusCli {
                 : await CorpusAcquisition.acquire({ ...common, lock });
             return { ...result, ...CorpusCli.counts(result) };
         }
-        const revisions = CorpusCli.parseRevisions(options.revision, lock);
+        const overrides = CorpusCli.parseRevisions(options.revision, lock);
+        const { revisions, requestedFiles } = lock.schema === LockSchema.FilterLists
+            ? await CorpusCli.discoverFilterLists(lock, overrides, transport)
+            : { revisions: overrides, requestedFiles: CorpusCli.requestsFromLock(lock) };
         const result = await CorpusAcquisition.acquireLatest({
             ...common,
             lock,
             revisions,
-            requestedFiles: CorpusCli.requestsFromLock(lock),
+            requestedFiles,
             discoverUboClosure: lock.schema === LockSchema.UboDifferential,
         });
         return {
@@ -214,6 +220,45 @@ export class CorpusCli {
             ...CorpusCli.counts(result),
             candidateLockPath: result.candidateLockPath,
         };
+    }
+
+    /**
+     * Finds every public filter list of the candidate revisions, so new and removed lists are noticed.
+     *
+     * @param lock Source lock.
+     * @param overrides Exact candidate revisions. The other repositories use HEAD.
+     * @param transport Git transport.
+     *
+     * @returns Commit of every repository and file requests in repository order.
+     *
+     * @throws AcquisitionError when the transport cannot list files, or a repository has no lists.
+     */
+    private static async discoverFilterLists(
+        lock: FilterListsLock,
+        overrides: Readonly<Record<string, string>>,
+        transport: AcquisitionTransport,
+    ): Promise<{ revisions: Record<string, string>; requestedFiles: CorpusFileRequest[] }> {
+        if (!transport.lsRemote || !transport.listFiles) {
+            throw new AcquisitionError(
+                'The transport cannot list the files of a repository',
+                OperationStatus.InfraUnavailable,
+            );
+        }
+        const revisions: Record<string, string> = {};
+        const requestedFiles: CorpusFileRequest[] = [];
+        for (const [name, repository] of Object.entries(lock.repositories)) {
+            const commit = overrides[name] ?? await transport.lsRemote(repository.url, 'HEAD');
+            const lists = FilterListsProvider.select(
+                name,
+                await transport.listFiles(repository.url, commit),
+            );
+            if (lists.length === 0) {
+                throw new AcquisitionError(`No filter lists found in ${name}`, OperationStatus.Failed);
+            }
+            revisions[name] = commit;
+            requestedFiles.push(...lists);
+        }
+        return { revisions, requestedFiles };
     }
 
     /**
@@ -261,7 +306,7 @@ export class CorpusCli {
             return { ...result, ...CorpusCli.counts(result) };
         }
         const result = await CorpusAcquisition.verify({ lock, cacheRoot });
-        if (result.status !== OperationStatus.Passed) {
+        if (result.status !== OperationStatus.Passed || lock.schema === LockSchema.FilterLists) {
             return { ...result, ...CorpusCli.counts(result) };
         }
         const pairs = CorpusCli.pairsForLock(lock);
@@ -438,7 +483,7 @@ export class CorpusCli {
             if (names.length !== 1) {
                 throw new Error('Use repository=commit when the lock has multiple repositories');
             }
-            return { [names[0]]: value };
+            return { [names[0]]: CorpusCli.commit(names[0], value) };
         }
         const revisions: Record<string, string> = {};
         for (const pair of value.split(',')) {
@@ -450,9 +495,26 @@ export class CorpusCli {
             if (!Object.hasOwn(lock.repositories, repository)) {
                 throw new Error(`Unknown repository in --revision: ${repository}`);
             }
-            revisions[repository] = pair.slice(separator + 1);
+            revisions[repository] = CorpusCli.commit(repository, pair.slice(separator + 1));
         }
         return revisions;
+    }
+
+    /**
+     * Checks a commit before it can reach a Git command.
+     *
+     * @param repository Repository name.
+     * @param value Commit argument.
+     *
+     * @returns Valid commit.
+     *
+     * @throws When the value is not a complete commit hash.
+     */
+    private static commit(repository: string, value: string): string {
+        if (!/^[0-9a-f]{40}$/.test(value)) {
+            throw new Error(`Invalid revision override for ${repository}`);
+        }
+        return value;
     }
 
     /**

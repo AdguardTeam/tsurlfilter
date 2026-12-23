@@ -23,6 +23,7 @@ import {
     RegistryIssueKind,
 } from './known-differences';
 import { DifferenceMinimizer, type MinimizerDifference } from './minimize';
+import { ReferenceRedaction } from './redaction';
 import { ReleasedAspects } from './released-aspects';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -261,8 +262,11 @@ export class MinimizeCli {
         try {
             result = evaluator(reference, input);
         } catch (error) {
-            if (reference === ReferenceKind.CoreLibs && !(error instanceof DifferentialCliError)) {
-                throw new DifferentialCliError(OperationStatus.Failed, 'The reference evaluator failed: [redacted]');
+            if (ReferenceRedaction.isSensitive(reference) && !(error instanceof DifferentialCliError)) {
+                throw new DifferentialCliError(
+                    OperationStatus.Failed,
+                    `The reference evaluator failed: ${ReferenceRedaction.marker}`,
+                );
             }
             throw error;
         }
@@ -416,7 +420,9 @@ export class MinimizeCli {
         return {
             field: difference.field,
             family: difference.family,
-            signature: reference === ReferenceKind.CoreLibs ? '[redacted]' : difference.signature,
+            signature: ReferenceRedaction.isSensitive(reference)
+                ? ReferenceRedaction.marker
+                : difference.signature,
             aspect: difference.aspect,
         };
     }

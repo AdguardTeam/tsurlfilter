@@ -85,11 +85,25 @@ export class FilterListDefectDetector {
      * @returns Defects for this list.
      */
     public static detectLines(file: string, lines: readonly string[]): FilterListDefect[] {
-        const privacyList = FilterListDefectDetector.isPrivacyList(file, lines);
+        return FilterListDefectDetector.detectRecords(file, lines.map((text, index) => ({ text, line: index + 1 })));
+    }
+
+    /**
+     * Detects defects in the logical lines of one named source list.
+     *
+     * @param file Source file identifier.
+     * @param records Line texts with their one-based source lines.
+     *
+     * @returns Defects for this list.
+     */
+    public static detectRecords(
+        file: string,
+        records: readonly { readonly text: string; readonly line: number }[],
+    ): FilterListDefect[] {
+        const privacyList = FilterListDefectDetector.isPrivacyList(file, records.map(({ text }) => text));
         const defects: FilterListDefect[] = [];
-        for (let index = 0; index < lines.length; index += 1) {
-            const text = lines[index];
-            const provenance = { file, line: index + 1, text };
+        for (const { text, line } of records) {
+            const provenance = { file, line, text };
             if (FilterListDefectDetector.hasCspDirectiveTypo(text)) {
                 defects.push(FilterListDefectDetector.defect(
                     FilterListDefectKind.CspDirectiveTypo,

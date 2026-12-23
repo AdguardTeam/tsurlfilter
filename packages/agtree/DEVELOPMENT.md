@@ -266,8 +266,10 @@ pnpm --filter @adguard/agtree build-compatibility-tables-wiki
 
 The differential tests read upstream filter lists, so every input is pinned in
 `test/differential/corpus.lock.json` (AdGuard Base and platform outputs) and
-`test/differential/ubo-differential.lock.json` (uBO parser and lists). Two
-package scripts acquire and re-verify those pinned files:
+`test/differential/ubo-differential.lock.json` (uBO parser and lists). The
+[public filter lists](#public-filter-lists) have a third lock,
+`test/differential/filter-lists.lock.json`. Two package scripts acquire and
+re-verify those pinned files:
 
 ```bash
 # Download every locked file into the cache and write its manifest
@@ -309,8 +311,10 @@ Flags (all of them are optional):
   separate candidate lock in that candidate lock's cache directory
   (`--cache-root/<sha256>/candidate.lock.json`) instead of changing the pinned
   lock. The candidate keeps the pinned files and takes the current
-  `! Diff-Path:` header from the downloaded platform reference. Review the
-  printed candidate path and diff before promoting it.
+  `! Diff-Path:` header from the downloaded platform reference. For
+  `filter-lists.lock.json` the candidate has every list of the candidate
+  commits, so new and removed lists change the lock too. Review the printed
+  candidate path and diff before promoting it.
 - `--revision <repository>=<commit>` — `acquire` only, together with `--latest`.
   Pin an exact commit instead of `HEAD`. A repository key that is not in the
   lock is rejected, so a typo cannot fall back to `HEAD`. Accepts a single
@@ -322,12 +326,14 @@ Flags (all of them are optional):
 What `corpus:verify` checks depends on the lock: a corpus lock re-checks the
 cached bytes and the manifest, then regenerates the AdGuard Base windows output
 and compares it byte-for-byte with the pinned reference; a uBO lock re-checks
-the cached modules and their static import closure. If an intermediate activates
-`!#include`, lock the included file under the same repository without a `role`;
-`corpus:verify` passes every roleless file of that repository to the provider as
-include text. Included fragments pass through the pinned compiler's conversion,
-trust-level and `exclude.txt` exclusions, and validation before platform
-cleanup; lock a filter's `exclude.txt` as another roleless file.
+the cached modules and their static import closure; the lock of the public
+filter lists re-checks only the cached bytes and the manifest. If an
+intermediate activates `!#include`, lock the included file under the same
+repository without a `role`; `corpus:verify` passes every roleless file of that
+repository to the provider as include text. Included fragments pass through the
+pinned compiler's conversion, trust-level and `exclude.txt` exclusions, and
+validation before platform cleanup; lock a filter's `exclude.txt` as another
+roleless file.
 
 ### Consumer Scenarios
 
@@ -671,17 +677,18 @@ facades stay below `.perf/inputs/`. Do not commit these outputs.
 
 ### Differential commands
 
-Build `dist/` before the previous-AGTree, uBO, and CoreLibs commands. Without
-it they return `infra-unavailable`. The commands exit with `0` (passed), `1`
-(failed), `2` (infra-unavailable), or `3` (skipped). Each command prints one
-JSON summary line.
+Build `dist/` before the previous-AGTree, uBO, CoreLibs, and public list
+commands. Without it they return `infra-unavailable`. The commands exit with
+`0` (passed), `1` (failed), `2` (infra-unavailable), or `3` (skipped). Each
+command prints one JSON summary line.
 
 `pnpm test` and CI check the commands themselves on small inputs, with a stub
 build and a temporary report directory. They do not run the complete
 comparisons.
 
 Reports go to the ignored `.differential/<slot>/` directory. The slot is
-`agtree-v5`, `agtree-v4`, `ubo`, `ubo-candidate`, or `corelibs`. A run writes
+`agtree-v5`, `agtree-v4`, `ubo`, `ubo-candidate`, `corelibs`, or
+`lists-<reference>`. A run writes
 `report.json`, `report.md`, and `discrepancies.jsonl` into
 `.differential/<slot>/generation-<sha256>/`, and `current.json` in the slot
 names the current generation. Do not commit these files.
@@ -735,13 +742,14 @@ reported as a failed lifecycle issue instead of silently reusing the original
 input. Missing built `dist/` or missing committed corpus fixtures return
 `infra-unavailable`; an invalid registry, schema, or report returns `failed`.
 
-Every differential command also checks its committed fixture lists for known
-filter-list defects and writes them to the separate `filterListDefects` report
-section. Documents that are derived from a fixture and the uAssets lists are
-not checked. The detection currently recognizes the
-reviewed `scrip-src` CSP typo, `removeheader` in a privacy-oriented list, and
-`||<IPv4>^$network` rules (including the two in `ag-base.txt`). Defects never
-become registry entries.
+The previous-AGTree, uBO, and CoreLibs commands also check their committed
+fixture lists for known filter-list defects and write them to the separate
+`filterListDefects` report section. Documents that are derived from a fixture
+and the uAssets lists are not checked. The [public list
+run](#public-filter-lists) checks every selected list instead, uAssets
+included. The detection currently recognizes the reviewed `scrip-src` CSP typo,
+`removeheader` in a privacy-oriented list, and `||<IPv4>^$network` rules
+(including the two in `ag-base.txt`). Defects never become registry entries.
 
 #### uBO differential
 
@@ -789,11 +797,91 @@ The pinned GPL-3.0 uBO parser runs only in the existing sandbox. Do not vendor
 uBO source, cached files, or reports into the repository. Review the uBO
 license and the report before external sharing.
 
+#### Public filter lists
+
+`pnpm test:differential:lists` compares every unique line of a large set of
+public lists: the compiled lists of FiltersRegistry, the sections of
+AdguardFilters, and the uAssets lists. It is exploratory and is started by
+hand. Nothing else runs it, and it needs the two locks in the cache:
+
+```bash
+pnpm build
+pnpm corpus:acquire --lock test/differential/filter-lists.lock.json
+pnpm corpus:acquire --lock test/differential/ubo-differential.lock.json
+pnpm test:differential:lists
+```
+
+The lists are about 110 MB with 1.4 million unique lines. The complete run
+takes a few minutes with eight processes. Smoke runs:
+
+```bash
+pnpm test:differential:lists --limit 5000 --no-minimize
+pnpm test:differential:lists --references ubo --lists easylist,filters/filters
+```
+
+- `--references <names>` — `agtree-v5`, `agtree-v4`, `ubo`, and `corelibs`. The
+  default is all of them. `corelibs` is `skipped` without
+  `AGTREE_CORELIBS_ADAPTER`, and the summary says so.
+- `--lists <parts>` — only the lists whose `<repository>/<path>` name contains
+  one of the parts. A part that matches no list is an error.
+- `--limit <n>` — at most this many unique lines per reference, up to 100000,
+  taken evenly from all selected lists.
+- `--adapters <names>` and `--no-minimize` — as in the other commands.
+- `--jobs <n>` — number of parallel child processes, up to 64. The default is
+  the number of available processors, but at most eight. Each process compares
+  one shard and returns only counts and a few examples, so the default heap of
+  Node.js is enough.
+
+Equal lines are compared once. The report keeps the first source of a line and
+the number of its occurrences. A line that several lists have gets the
+validator product of its first list: AdGuard for Windows for the AdGuard lists,
+and uBlock Origin for Firefox for uAssets. The CoreLibs comparison always uses
+AdGuard for Windows. The uBO reference gets only the uAssets lines that its
+preparser keeps.
+
+The exit code is `0` only when registry entries explain every difference. Real
+lists change all the time, so expect `1` and a list of unexplained clusters.
+The summary gives their number of rules and clusters. Do not add registry
+entries only to get a green run: find the cause first, and add an entry with a
+test when the behavior is intended or has an issue. This run never reports
+count drift or unused entries.
+
+An entry for a difference that only the public lists have gets the count
+`"lists": <affected rules>`. No command checks this number, because the lists
+change all the time. The other commands accept that they do not find the
+difference. When they do find it, the entry also needs the exact count of their
+corpus. With a `lists` count, they do not report unused matches of the entry.
+
+The run fails without a report when a process fails, when a shard has another
+hash or line count than the parent wrote, or when the compared and excluded
+lines do not add up to the selected ones. The accounting tables of the report
+show where every source line went.
+
+Reports are in `.differential/lists-<reference>/`. `report.md` has the
+unexplained clusters with the most rules first, at most 300 of them, each with
+a source, an example, and its minimized form. `report.json` has all clusters
+and the entry that explains each of them. Known list errors have their own
+section.
+
+To move the pins, create a candidate, review its diff, and copy the file from
+`candidateLockPath` over the lock in a separate pull request:
+
+```bash
+pnpm corpus:acquire --lock test/differential/filter-lists.lock.json --latest
+```
+
+`--revision <repository>=<commit>` pins an exact commit instead of `HEAD`. The
+lists themselves stay in the ignored cache. Never commit them.
+
 #### CoreLibs differential
 
 ```bash
 pnpm test:differential:corelibs
 ```
+
+The script starts Node.js with a larger heap, because the canonical records of
+both sides stay in memory for every compared line until the report is written.
+The default suites need about 4 GB, which is close to the default limit.
 
 Set `AGTREE_CORELIBS_ADAPTER` only to an approved external adapter. An absent
 or empty variable returns `skipped` with the reason `CoreLibs reference
@@ -832,6 +920,11 @@ scope whichever modifiers they have. An element hiding rule with
 `:matches-path()`, `:matches-media()`, `:style()`, or `:remove()` counts as uBO
 syntax and is left out. A rule with another uBO-only pseudo-class, such as
 `:others()`, stays in scope.
+
+Both sides get the same text: `CoreLibsScope.rule` trims every line once, before
+the adapter and AGTree read it. The order of domains has no meaning, so
+cosmetic domains and the domain lists of network modifiers are compared as
+sets. A domain and its negation stay different.
 
 Minimization is enabled by default. Use `--no-minimize` to disable it.
 Minimization re-queries the adapter for each candidate and preserves the
@@ -894,7 +987,8 @@ for canonical fields, or the released aspect that produced the difference
 clusters. Count keys are `<suite>@<full-sha256>`; never use hand-written
 ordinal keys such as `fixtures@1`. In the uBO registry, `ubo-fixture` and
 `ubo-mutants` keys follow the same rule, and `ubo:<lock hash>:<suite>` names the
-uAssets lists of a pinned lock.
+uAssets lists of a pinned lock. The only other key is `lists`, see
+[Public filter lists](#public-filter-lists).
 
 One entry describes one cause. `match` is one object, or a list of objects when
 the cause appears in several clusters. Every match must be used, and one

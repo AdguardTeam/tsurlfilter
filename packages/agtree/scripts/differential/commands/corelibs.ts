@@ -1,32 +1,18 @@
-/* eslint-disable no-await-in-loop -- Only one reference process runs at a time. */
-
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CoreLibsRunFailure, CoreLibsRunner, type CoreLibsRunResult } from '../../shared/corelibs-runner';
-import { type CoreLibsCanonicalRecord, coreLibsCanonicalRecordSchema } from '../../shared/corelibs-schema';
+import { CoreLibsRunner } from '../../shared/corelibs-runner';
+import { type CoreLibsCanonicalRecord } from '../../shared/corelibs-schema';
 import { type LoadMetadata, type NodeReportMetadataDependencies, ReportMetadata } from '../../shared/report-metadata';
 import { OperationStatus } from '../../shared/status';
-import {
-    AdapterAspect,
-    type AdapterOptions,
-    type CanonicalAdapter,
-    ValidatorProduct,
-} from '../adapter';
-import { AgTreeAstAdapter } from '../adapters/agtree-ast';
-import { AgTreeAstValidatorAdapter, VALIDATOR_PRODUCT_PLATFORMS } from '../adapters/agtree-ast-validator';
+import { AdapterAspect } from '../adapter';
 import { ReleasedSyntax } from '../adapters/agtree-released';
-import { CANONICAL_FIELDS, type CanonicalRecord, CanonicalRecords } from '../canon';
 import { DifferentialCliError } from '../cli-status';
-import { type AnalyzedDifference, DifferenceClusterer, type DifferenceObservation } from '../cluster';
-import { compare } from '../compare';
 import { ReferenceKind } from '../explainers';
 import { FilterListDefectDetector } from '../filter-defects';
 import { KnownDifferenceRegistry, type KnownDifferenceRegistryData } from '../known-differences';
-import { DifferenceMinimizer } from '../minimize';
 import {
     DifferentialReport,
     type DifferentialReportArtifacts,
@@ -36,6 +22,8 @@ import {
     type FilterListDefect,
 } from '../report';
 
+import { BuiltPackage } from './built-package';
+import { CoreLibsComparison, type CoreLibsRulesRunner } from './corelibs-comparison';
 import { CoreLibsCorpus } from './corelibs-corpus';
 import { CoreLibsScope, type CoreLibsScopeSelection } from './corelibs-scope';
 import { type OfflineDocument, OfflineSuite } from './corpus';
@@ -46,22 +34,7 @@ const CORELIBS_REGISTRY = path.join('test', 'differential', 'known-differences',
 
 const NO_COMPARABLE_RULES = 'CoreLibs comparison produced no comparable rules';
 const DEFAULT_SUITES: readonly OfflineSuite[] = [OfflineSuite.Fixtures, OfflineSuite.Mutants, OfflineSuite.Padding];
-const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = [CandidateAdapterName.Ast, CandidateAdapterName.Validator];
-
-/**
- * CoreLibs is the engine of AdGuard products, so the validator candidate judges modifiers for an AdGuard product.
- */
-const VALIDATOR_OPTIONS: AdapterOptions = {
-    platforms: [VALIDATOR_PRODUCT_PLATFORMS[ValidatorProduct.AdguardForWindows]],
-};
-
-/**
- * Adapter function that returns one record per rule.
- */
-type CoreLibsRulesRunner = (options: {
-    rules: readonly string[];
-    environment: NodeJS.ProcessEnv;
-}) => Promise<CoreLibsRunResult>;
+const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = Object.values(CandidateAdapterName);
 
 /**
  * Metadata sources used by deterministic CoreLibs command tests.
@@ -288,13 +261,9 @@ export class CoreLibsDifferential {
             };
         }
         const packageRoot = options.packageRoot ?? PACKAGE_ROOT;
-        const distPath = options.distPath ?? path.join(packageRoot, 'dist', 'index.js');
-        if (!existsSync(distPath)) {
-            return {
-                status: OperationStatus.InfraUnavailable,
-                reason: 'Build the AGTree package before the differential command',
-                reports: [],
-            };
+        const { distPath, failure } = BuiltPackage.entryPoint(packageRoot, options.distPath);
+        if (failure) {
+            return { ...failure, reports: [] };
         }
         let documents: readonly OfflineDocument[];
         try {
@@ -324,7 +293,7 @@ export class CoreLibsDifferential {
         }
         const rules = scope.entries.map((entry) => entry.text);
         const runner = options.runner ?? ((input) => CoreLibsRunner.run(input));
-        const outcome = await CoreLibsDifferential.referenceRecords(
+        const outcome = await CoreLibsComparison.referenceRecords(
             runner,
             rules,
             environment,
@@ -426,37 +395,10 @@ export class CoreLibsDifferential {
             options,
         } = input;
         const { entries, excludedLines } = scope;
-        const observations: DifferenceObservation[] = [];
-        for (const adapterName of adapters) {
-            const adapter = CoreLibsDifferential.createAdapter(adapterName);
-            const rules = entries.map((entry) => entry.text);
-            const canonical = adapter.toCanonical(rules, VALIDATOR_OPTIONS);
-            for (let index = 0; index < entries.length; index += 1) {
-                const entry = entries[index];
-                const reference = CoreLibsDifferential.referenceRecord(records[index]);
-                const candidate = canonical[index];
-                observations.push({
-                    input: entry.text,
-                    reference: ReferenceKind.CoreLibs,
-                    adapter: adapterName,
-                    leftRecord: reference,
-                    rightRecord: candidate,
-                    rightOutput: candidate,
-                    comparison: compare(reference, candidate),
-                    provenance: {
-                        file: entry.document.file,
-                        line: entry.line,
-                        text: entry.text,
-                    },
-                    corpusRevision: entry.document.revision,
-                    fixture: entry.document.fixture,
-                    aspect: AdapterAspect.Canonical,
-                });
-            }
-        }
+        const observations = CoreLibsComparison.observations({ entries, records, adapters });
         const minimizeEnabled = options.minimize !== false;
         const minimize = minimizeEnabled
-            ? CoreLibsDifferential.minimizer({ environment, adapters })
+            ? CoreLibsComparison.minimizer({ environment, adapters })
             : undefined;
         const partial = CoreLibsDifferential.isPartial(options, adapters);
         // The registry has counts for the default corpus only.
@@ -546,51 +488,6 @@ export class CoreLibsDifferential {
     }
 
     /**
-     * Reads the reference records of all rules, one adapter process per batch.
-     *
-     * @param runner Adapter function.
-     * @param rules Rules of the whole corpus.
-     * @param environment Process environment containing the adapter.
-     * @param batchSize Rules sent to one adapter process.
-     *
-     * @returns One record per rule, or the outcome of the first batch that did not complete.
-     */
-    private static async referenceRecords(
-        runner: CoreLibsRulesRunner,
-        rules: readonly string[],
-        environment: NodeJS.ProcessEnv,
-        batchSize: number,
-    ): Promise<{ records: CoreLibsCanonicalRecord[] } | { status: OperationStatus; reason?: string }> {
-        const records: CoreLibsCanonicalRecord[] = [];
-        for (let start = 0; start < rules.length; start += batchSize) {
-            const batch = rules.slice(start, start + batchSize);
-            const result = await runner({ rules: batch, environment });
-            if (result.status !== OperationStatus.Passed) {
-                return {
-                    status: result.failure === CoreLibsRunFailure.AdapterUnavailable
-                        ? OperationStatus.InfraUnavailable
-                        : result.status,
-                    reason: result.message,
-                };
-            }
-            if (result.records.length !== batch.length) {
-                return {
-                    status: OperationStatus.Failed,
-                    reason: `Adapter line count mismatch: expected ${batch.length}, received ${result.records.length}`,
-                };
-            }
-            try {
-                for (const record of result.records) {
-                    records.push(coreLibsCanonicalRecordSchema.parse(record));
-                }
-            } catch {
-                return { status: OperationStatus.Failed, reason: 'Adapter returned an invalid canonical record' };
-            }
-        }
-        return { records };
-    }
-
-    /**
      * Rejects a report with no comparable rule comparisons.
      *
      * @param comparableRules Number of comparisons with an exposed match or difference.
@@ -604,134 +501,6 @@ export class CoreLibsDifferential {
                 NO_COMPARABLE_RULES,
             );
         }
-    }
-
-    /**
-     * Creates a per-adapter direction-aware minimizer for unexplained clusters.
-     *
-     * The predicate re-queries the external reference synchronously so the
-     * minimized input must reproduce the same field, family, and direction.
-     * Failures propagate instead of silently returning the original input.
-     *
-     * @param input Minimization context.
-     * @param input.environment Process environment containing the adapter.
-     * @param input.adapters Selected candidate adapter names.
-     *
-     * @returns Minimizer function for report creation.
-     */
-    private static minimizer(input: {
-        environment: NodeJS.ProcessEnv;
-        adapters: readonly CandidateAdapterName[];
-    }): (difference: AnalyzedDifference) => string {
-        const candidates = new Map<string, CanonicalAdapter>();
-        for (const name of input.adapters) {
-            candidates.set(name, CoreLibsDifferential.createAdapter(name));
-        }
-        return (difference) => {
-            const adapter = candidates.get(difference.adapter);
-            if (!adapter) {
-                throw new DifferentialCliError(
-                    OperationStatus.Failed,
-                    'CoreLibs minimization failed: unknown candidate adapter',
-                );
-            }
-            const target = {
-                field: difference.field,
-                family: difference.family,
-                signature: difference.signature,
-            };
-            const evaluate = (candidate: string): AnalyzedDifference | null => {
-                if (!CoreLibsScope.includes(candidate)) {
-                    return null;
-                }
-                const result = CoreLibsRunner.runSync({ rules: [candidate], environment: input.environment });
-                if (result.status !== OperationStatus.Passed || result.records.length !== 1) {
-                    if (result.failure === CoreLibsRunFailure.AdapterUnavailable) {
-                        throw new DifferentialCliError(
-                            OperationStatus.InfraUnavailable,
-                            'CoreLibs minimization failed: the reference became unavailable',
-                        );
-                    }
-                    throw new DifferentialCliError(
-                        OperationStatus.Failed,
-                        'CoreLibs minimization failed: the reference did not return one canonical record',
-                    );
-                }
-                const leftRecord = CoreLibsDifferential.referenceRecord(result.records[0]);
-                const rightRecord = adapter.toCanonical([candidate], VALIDATOR_OPTIONS)[0];
-                return DifferenceClusterer.analyze({
-                    input: candidate,
-                    reference: ReferenceKind.CoreLibs,
-                    adapter: difference.adapter,
-                    leftRecord,
-                    rightRecord,
-                    comparison: compare(leftRecord, rightRecord),
-                    provenance: { file: 'minimize', line: 1, text: candidate },
-                    corpusRevision: difference.corpusRevision,
-                    aspect: difference.aspect,
-                });
-            };
-            const predicate = DifferenceMinimizer.predicate(evaluate, target);
-            let minimized: string;
-            try {
-                minimized = DifferenceMinimizer.minimize(difference.input, predicate).input;
-            } catch (error) {
-                if (error instanceof DifferentialCliError) {
-                    throw error;
-                }
-                throw new DifferentialCliError(
-                    OperationStatus.Failed,
-                    'CoreLibs minimization failed: minimized input does not reproduce the target',
-                );
-            }
-            if (!predicate(minimized)) {
-                throw new DifferentialCliError(
-                    OperationStatus.Failed,
-                    'CoreLibs minimization failed: minimized input does not reproduce the target',
-                );
-            }
-            return minimized;
-        };
-    }
-
-    /**
-     * Creates one candidate adapter from its declared name.
-     *
-     * @param name Candidate adapter name.
-     *
-     * @returns Fresh candidate adapter.
-     */
-    private static createAdapter(name: CandidateAdapterName): CanonicalAdapter {
-        if (name === CandidateAdapterName.Ast) {
-            return new AgTreeAstAdapter();
-        }
-        return new AgTreeAstValidatorAdapter();
-    }
-
-    /**
-     * Maps one adapter envelope to the full canonical record.
-     *
-     * Fields absent from the public envelope use the not-exposed sentinel.
-     * Values are already validated by the public schema, so the mapping never
-     * silently converts an unknown value into not-exposed.
-     *
-     * @param record Adapter canonical record.
-     *
-     * @returns Reference canonical record.
-     */
-    public static referenceRecord(record: CoreLibsCanonicalRecord): CanonicalRecord {
-        const reference = CanonicalRecords.notExposed();
-        const values = record as Record<string, unknown>;
-        for (const field of CANONICAL_FIELDS) {
-            const value = values[field];
-            if (value !== undefined) {
-                Object.assign(reference, { [field]: value });
-            }
-        }
-        if (record.unsupported !== undefined) {
-            reference.unsupported = record.unsupported;
-        }
-        return reference;
     }
 
     /**

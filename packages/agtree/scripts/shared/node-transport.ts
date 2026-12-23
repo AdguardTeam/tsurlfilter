@@ -1,7 +1,9 @@
 /* eslint-disable class-methods-use-this -- Network methods implement the injectable transport interface. */
 
 import { spawnSync } from 'node:child_process';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 import {
     type AcquisitionRequestOptions,
@@ -52,6 +54,29 @@ export class NodeAcquisitionTransport implements AcquisitionTransport {
     }
 
     /**
+     * Lists the file paths of one commit without downloading the files.
+     *
+     * @param url Repository URL.
+     * @param commit Exact commit.
+     *
+     * @returns Repository-relative paths.
+     */
+    public async listFiles(url: string, commit: string): Promise<string[]> {
+        const directory = await mkdtemp(path.join(tmpdir(), 'agtree-list-files-'));
+        try {
+            NodeAcquisitionTransport.runGit(['init', '--quiet', '--bare', directory]);
+            NodeAcquisitionTransport.runGit([
+                '-C', directory, 'fetch', '--quiet', '--depth', '1', '--filter=blob:none', url, commit,
+            ]);
+            return NodeAcquisitionTransport.runGit(['-C', directory, 'ls-tree', '-r', '--name-only', '-z', commit])
+                .split('\0')
+                .filter((filePath) => filePath !== '');
+        } finally {
+            await rm(directory, { recursive: true, force: true });
+        }
+    }
+
+    /**
      * Creates a blobless sparse checkout at an exact commit.
      *
      * @param request Checkout parameters.
@@ -97,8 +122,10 @@ export class NodeAcquisitionTransport implements AcquisitionTransport {
             maxBuffer: 10 * 1024 * 1024,
         });
         if (result.error || result.status !== 0) {
-            const detail = result.error?.message ?? result.stderr.trim() ?? `exit ${result.status}`;
-            throw new TransportUnavailableError(`git ${args[0]} failed: ${detail}`);
+            const detail = result.error?.message || result.stderr.trim() || `exit ${result.status}`;
+            // `-C <directory>` comes before the name of the command.
+            const command = args[0] === '-C' ? args[2] : args[0];
+            throw new TransportUnavailableError(`git ${command} failed: ${detail}`);
         }
         return result.stdout;
     }

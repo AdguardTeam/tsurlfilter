@@ -24,6 +24,7 @@ import {
     LockFile,
     LockSchema,
 } from '../../scripts/shared/lock';
+import { NodeAcquisitionTransport } from '../../scripts/shared/node-transport';
 
 import { generateWithPinnedCompiler } from './fixtures/adguard-compiler-oracle';
 
@@ -266,6 +267,80 @@ describe('corpus command line interface', () => {
         expect(verified.code).toBe(1);
         expect(verified.result.status).toBe('failed');
     });
+
+    it('finds the lists of the candidate revisions for a lock of public filter lists', async () => {
+        const directory = makeTemporaryDirectory();
+        const lockPath = path.join(directory, 'filter-lists.lock.json');
+        const url = 'https://github.com/AdguardTeam/FiltersRegistry.git';
+        writeFileSync(lockPath, LockFile.stringify({
+            schema: LockSchema.FilterLists,
+            repositories: {
+                FiltersRegistry: {
+                    url,
+                    rawUrl: 'https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry',
+                    commit: 'b'.repeat(40),
+                    files: [],
+                },
+            },
+        }));
+        const newList = 'filters/ThirdParty/filter_999_New/filter.txt';
+        const listFiles = vi.spyOn(NodeAcquisitionTransport.prototype, 'listFiles')
+            .mockResolvedValue([newList, 'filters/filter_2_Base/diff.txt', 'README.md']);
+        const request = vi.spyOn(NodeAcquisitionTransport.prototype, 'request')
+            .mockResolvedValue({ status: 200, body: Buffer.from('||example.com^\n') });
+        try {
+            const acquired = await run([
+                'acquire', '--latest', '--revision', `FiltersRegistry=${COMMIT}`,
+                '--lock', lockPath, '--cache-root', path.join(directory, 'cache'),
+            ]);
+
+            expect(acquired.code).toBe(0);
+            expect(listFiles).toHaveBeenCalledWith(url, COMMIT);
+            const candidatePath = acquired.result.candidateLockPath as string;
+            const candidate = await LockFile.readFilterLists(candidatePath);
+            expect(candidate.repositories.FiltersRegistry.commit).toBe(COMMIT);
+            expect(candidate.repositories.FiltersRegistry.files.map((file) => file.path)).toEqual([newList]);
+
+            const verified = await run([
+                'verify', '--lock', candidatePath, '--cache-root', path.join(directory, 'cache'),
+            ]);
+            expect(verified.code).toBe(0);
+        } finally {
+            listFiles.mockRestore();
+            request.mockRestore();
+        }
+    });
+
+    it.each(['main', 'abc1234', '--upload-pack=example', 'FiltersRegistry=main'])(
+        'rejects the incomplete commit %s before any transport call',
+        async (revision) => {
+            const directory = makeTemporaryDirectory();
+            const lockPath = path.join(directory, 'filter-lists.lock.json');
+            writeFileSync(lockPath, LockFile.stringify({
+                schema: LockSchema.FilterLists,
+                repositories: {
+                    FiltersRegistry: {
+                        url: 'https://example.com/FiltersRegistry.git',
+                        rawUrl: 'https://example.com/FiltersRegistry',
+                        commit: 'b'.repeat(40),
+                        files: [],
+                    },
+                },
+            }));
+            const listFiles = vi.spyOn(NodeAcquisitionTransport.prototype, 'listFiles');
+            try {
+                const rejected = await run([
+                    'acquire', '--latest', '--revision', revision, '--lock', lockPath,
+                    '--cache-root', path.join(directory, 'cache'),
+                ]);
+
+                expect(rejected.code).toBe(1);
+                expect(listFiles).not.toHaveBeenCalled();
+            } finally {
+                listFiles.mockRestore();
+            }
+        },
+    );
 
     it('rejects a revision override for a repository outside the lock', async () => {
         const directory = makeTemporaryDirectory();

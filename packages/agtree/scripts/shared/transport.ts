@@ -78,6 +78,11 @@ export interface AcquisitionTransport {
     lsRemote?(url: string, ref: 'HEAD'): Promise<string>;
 
     /**
+     * Lists the file paths of one commit when supported.
+     */
+    listFiles?(url: string, commit: string): Promise<string[]>;
+
+    /**
      * Creates a sparse checkout when supported.
      */
     sparseCheckout?(request: SparseCheckoutRequest): Promise<void>;

@@ -17,7 +17,6 @@ import { AcquisitionError } from './acquisition-error';
 import {
     type CorpusFileRequest,
     CorpusFileRole,
-    corpusLockSchema,
     type DifferentialLock,
     type LockedFile,
     type LockedRepository,
@@ -25,9 +24,9 @@ import {
     LockSchema,
     repositoryNameSchema,
     type UboDifferentialLock,
-    uboDifferentialLockSchema,
 } from './lock';
 import { OperationStatus } from './status';
+import { TextOrder } from './text-order';
 import { type AcquisitionTransport, type SparseCheckoutRequest } from './transport';
 import { TransportUnavailableError } from './transport-error';
 
@@ -580,7 +579,7 @@ export class CorpusAcquisition {
         const expected = `${JSON.stringify(CorpusAcquisition.makeManifest(lock), null, 4)}\n`;
         if (body !== expected) {
             throw new AcquisitionError(
-                'Acquisition manifest does not match the pinned lock',
+                'Acquisition manifest does not match the pinned lock; run corpus:acquire again to rewrite it',
                 OperationStatus.Failed,
             );
         }
@@ -698,11 +697,9 @@ export class CorpusAcquisition {
                 CorpusAcquisition.refreshDiffPath(candidateLock, platformReferences[0].toString('utf8'));
             }
             for (const repository of Object.values(candidateLock.repositories)) {
-                repository.files.sort((left, right) => left.path.localeCompare(right.path));
+                repository.files.sort((left, right) => TextOrder.compare(left.path, right.path));
             }
-            const validated = candidateLock.schema === LockSchema.Corpus
-                ? corpusLockSchema.parse(candidateLock)
-                : uboDifferentialLockSchema.parse(candidateLock);
+            const validated = LockFile.parse(candidateLock);
             cacheDirectory = CorpusAcquisition.cacheDirectory(options.cacheRoot, validated);
             candidateResult.candidateLock = validated;
             candidateResult.cacheDirectory = cacheDirectory;
@@ -1215,8 +1212,8 @@ export class CorpusAcquisition {
             repositories,
             files: CorpusAcquisition.lockedFiles(lock)
                 .map((file) => ({ ...file }))
-                .sort((left, right) => left.repository.localeCompare(right.repository)
-                    || left.path.localeCompare(right.path)),
+                .sort((left, right) => TextOrder.compare(left.repository, right.repository)
+                    || TextOrder.compare(left.path, right.path)),
         };
     }
 

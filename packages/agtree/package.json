@@ -127,7 +127,8 @@
         "diff:update-counts": "tsx scripts/differential/update-counts-cli.ts",
         "test:differential": "tsx scripts/differential/commands/offline-cli.ts",
         "test:differential:ubo": "tsx scripts/differential/commands/ubo-cli.ts",
-        "test:differential:corelibs": "tsx scripts/differential/commands/corelibs-cli.ts",
+        "test:differential:lists": "tsx scripts/differential/lists/cli.ts",
+        "test:differential:corelibs": "node --max-old-space-size=8192 --import tsx scripts/differential/commands/corelibs-cli.ts",
         "test:differential:engine-acceptance": "tsx scripts/differential/engine-acceptance/cli.ts"
     },
     "dependencies": {

@@ -22,6 +22,23 @@ export class DifferentialCliError extends Error {
     }
 
     /**
+     * Prints the summary line of a failed command.
+     *
+     * @param error Thrown value.
+     * @param write Output writer.
+     *
+     * @returns Process exit code.
+     */
+    public static report(error: unknown, write: (text: string) => unknown): number {
+        const status = error instanceof DifferentialCliError ? error.status : OperationStatus.Failed;
+        write(`${JSON.stringify({
+            status,
+            error: error instanceof Error ? error.message : String(error),
+        })}\n`);
+        return DifferentialCliError.exitCode(status);
+    }
+
+    /**
      * Converts a public operation status to a process exit code.
      *
      * @param status Public operation status.

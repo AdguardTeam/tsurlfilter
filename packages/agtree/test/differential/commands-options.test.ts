@@ -7,6 +7,7 @@ import {
     DifferentialCommandOptions,
     OfflineReferenceName,
 } from '../../scripts/differential/commands/options';
+import { ListReference } from '../../scripts/differential/lists/types';
 import { UboSuite } from '../../scripts/shared/providers';
 import { OperationStatus } from '../../scripts/shared/status';
 
@@ -99,6 +100,25 @@ describe('differential command option parsing', () => {
             uboList: true,
         });
         expect(DifferentialCommandOptions.corelibs(['--minimize']).minimize).toBe(true);
+    });
+
+    it('uses every reference and all lists for the list command', () => {
+        expect(DifferentialCommandOptions.lists([])).toEqual({
+            references: [ListReference.V5, ListReference.V4, ListReference.Ubo, ListReference.CoreLibs],
+            adapters: [CandidateAdapterName.Ast, CandidateAdapterName.Validator],
+            minimize: true,
+        });
+        expect(DifferentialCommandOptions.lists([
+            '--references', 'ubo,agtree-v5', '--lists', 'easylist,filter_2_', '--limit', '10', '--jobs', '2',
+        ])).toMatchObject({
+            references: [ListReference.Ubo, ListReference.V5],
+            lists: ['easylist', 'filter_2_'],
+            limit: 10,
+            jobs: 2,
+        });
+        expect(() => DifferentialCommandOptions.lists(['--jobs', '0'])).toThrow(DifferentialCliError);
+        expect(() => DifferentialCommandOptions.lists(['--lists', 'easylist,'])).toThrow(DifferentialCliError);
+        expect(() => DifferentialCommandOptions.lists(['--suite', 'full'])).toThrow(DifferentialCliError);
     });
 
     it.each([

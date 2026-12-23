@@ -238,6 +238,14 @@ describe('registry count updates', () => {
         expect(updated).toBe(source('{\n                "b@1": 5,\n                "a@1": 2\n            }'));
     });
 
+    it('keeps the count of the public lists', () => {
+        const updated = KnownDifferenceRegistryCounts.rewrite(source('{ "test@1": 3, "lists": 7 }'), {
+            'UBO-D001': { 'test@2': 4 },
+        });
+
+        expect(JSON.parse(updated).entries[0].count).toEqual({ 'test@2': 4, lists: 7 });
+    });
+
     it('rejects an empty count object, an unknown entry, and an entry without counts', () => {
         expect(() => KnownDifferenceRegistryCounts.rewrite(source('{ "test@1": 3 }'), { 'UBO-D001': {} }))
             .toThrow(/at least one corpus revision/i);

@@ -15,6 +15,7 @@ export {
     type AdGuardPlatformPair,
     type AdGuardVerifyResult,
 } from './adguard';
+export { FilterListRepository, FilterListsProvider } from './filter-lists-provider';
 export {
     UboProbeName,
     UboProvider,

@@ -13,6 +13,13 @@ describe('acquisition transport failures', () => {
             .rejects.toBeInstanceOf(TransportUnavailableError);
     });
 
+    it('names the failed Git command and its reason', async () => {
+        const transport = new NodeAcquisitionTransport();
+
+        await expect(transport.listFiles('/nonexistent/absent.git', 'a'.repeat(40)))
+            .rejects.toThrow(/^git fetch failed: ./);
+    });
+
     it('refuses offline network and Git operations with the same error type', async () => {
         const transport: AcquisitionTransport = new OfflineAcquisitionTransport();
 

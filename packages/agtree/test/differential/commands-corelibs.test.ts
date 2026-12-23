@@ -31,6 +31,7 @@ import {
 import type { CoreLibsMetadataOptions } from '../../scripts/differential/commands/corelibs';
 import { CoreLibsDifferential } from '../../scripts/differential/commands/corelibs';
 import { CoreLibsDifferentialCli } from '../../scripts/differential/commands/corelibs-cli';
+import { CoreLibsComparison } from '../../scripts/differential/commands/corelibs-comparison';
 import { CoreLibsCorpus } from '../../scripts/differential/commands/corelibs-corpus';
 import { OfflineCorpus, OfflineSuite } from '../../scripts/differential/commands/corpus';
 import { CandidateAdapterName } from '../../scripts/differential/commands/options';
@@ -354,7 +355,7 @@ describe('CoreLibs differential command', () => {
             [CanonicalField.PreValue]: 'adguard',
         };
 
-        const mapped = CoreLibsDifferential.referenceRecord(record);
+        const mapped = CoreLibsComparison.referenceRecord(record);
 
         for (const field of Object.values(CanonicalField)) {
             expect(mapped[field]).toEqual(record[field]);

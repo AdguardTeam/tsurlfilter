@@ -1,15 +1,75 @@
 import type { UboSandboxLineRecord } from '../../shared/ubo-sandbox';
+import { AdapterAspect } from '../adapter';
 import {
     CanonicalField,
     type CanonicalRecord,
     CanonicalRecords,
     canonicalRecordSchema,
 } from '../canon';
+import type { DifferenceObservation } from '../cluster';
+import { compare } from '../compare';
+import { ReferenceKind } from '../explainers';
+
+import { CandidateAdapters } from './candidate-adapters';
+import type { CandidateAdapterName } from './options';
 
 /**
  * Complete canonical comparison for one uBO logical line.
  */
 export class UboCanonicalComparison {
+    /**
+     * Builds one observation per record and adapter.
+     *
+     * @param input Observation inputs.
+     * @param input.side Compared side.
+     * @param input.records Active records.
+     * @param input.adapters Selected adapters.
+     * @param input.dialect Actual dialect label.
+     *
+     * @returns Difference observations.
+     */
+    public static observations(input: {
+        side: string;
+        records: readonly UboSandboxLineRecord[];
+        adapters: readonly CandidateAdapterName[];
+        dialect: string;
+    }): DifferenceObservation[] {
+        const observations: DifferenceObservation[] = [];
+        for (const adapterName of input.adapters) {
+            const adapter = CandidateAdapters.create(adapterName);
+            const canonical = adapter.toCanonical(input.records.map((record) => record.text));
+            for (let index = 0; index < input.records.length; index += 1) {
+                const record = input.records[index];
+                const masked = UboCanonicalComparison.records(record.text, record, canonical[index]);
+                observations.push({
+                    input: record.text,
+                    reference: ReferenceKind.Ubo,
+                    adapter: adapterName,
+                    leftRecord: masked.reference,
+                    rightRecord: masked.candidate,
+                    leftOutput: masked.reference,
+                    rightOutput: canonical[index],
+                    comparison: compare(masked.reference, masked.candidate),
+                    provenance: {
+                        file: record.file,
+                        line: record.line,
+                        text: record.text,
+                        cond: record.cond,
+                        hint: record.hint ?? undefined,
+                        affinity: record.affinity ?? undefined,
+                        active: record.active ?? undefined,
+                    },
+                    corpusRevision: record.corpusRevision
+                        ?? `${input.side}:unknown`,
+                    fixture: record.fixture === true,
+                    dialect: input.dialect,
+                    aspect: AdapterAspect.Canonical,
+                });
+            }
+        }
+        return observations;
+    }
+
     /**
      * Builds symmetric reference and candidate records from exposed values.
      *

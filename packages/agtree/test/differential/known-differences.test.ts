@@ -26,6 +26,7 @@ import {
     KnownDifferenceRegistryAssertions,
     KnownDifferenceRegistryCounts,
     type KnownDifferenceRegistryData,
+    LISTS_REVISION,
     RegistryBaseline,
     RegistryIssueKind,
 } from '../../scripts/differential/known-differences';
@@ -250,6 +251,24 @@ describe('known-difference lifecycle', () => {
         expect(result.observedCounts).toEqual({
             'UBO-D001': { [REVISION]: 2, [OTHER_REVISION]: 1 },
         });
+    });
+
+    it('does not require an entry of the public lists in another complete run', () => {
+        const listOnly = makeRegistry([makeEntry({ count: { [LISTS_REVISION]: 1 } })]);
+        expect(KnownDifferenceLifecycle.evaluate(listOnly, []).status).toBe(OperationStatus.Passed);
+        // A difference that also appears in another corpus needs a count for that corpus.
+        expect(KnownDifferenceLifecycle.evaluate(listOnly, [makeObservation()]).issues).toMatchObject([
+            { kind: RegistryIssueKind.Drift, expected: {}, observed: { [REVISION]: 1 } },
+        ]);
+
+        const both = makeRegistry([makeEntry({
+            match: [makeEntry().match, { ...makeEntry().match, signature: 'only-in-lists' }] as KnownDifferenceMatch[],
+            count: { [REVISION]: 1, [LISTS_REVISION]: 5 },
+        })]);
+        expect(KnownDifferenceLifecycle.evaluate(both, [makeObservation()]).status).toBe(OperationStatus.Passed);
+        expect(KnownDifferenceLifecycle.evaluate(both, []).issues).toMatchObject([
+            { kind: RegistryIssueKind.Stale },
+        ]);
     });
 
     it('checks only unexplained clusters and exceeded counts in a partial run', () => {

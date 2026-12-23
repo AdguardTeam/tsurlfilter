@@ -12,16 +12,21 @@ import { ReleasedSyntax } from '../adapters/agtree-released';
 import { type OfflineDocument } from './corpus';
 
 /**
+ * Document parts that the comparison reads.
+ */
+export type ScopeDocument = Pick<OfflineDocument, 'lines' | 'file' | 'revision' | 'fixture'>;
+
+/**
  * One line compared with CoreLibs.
  */
 export interface CoreLibsScopeEntry {
     /**
      * Document of the line.
      */
-    readonly document: OfflineDocument;
+    readonly document: ScopeDocument;
 
     /**
-     * Line text.
+     * Rule text that both sides get, see `CoreLibsScope.rule`.
      */
     readonly text: string;
 
@@ -64,19 +69,33 @@ export class CoreLibsScope {
     private static readonly parser = new RuleParserPipeline();
 
     /**
+     * Gets the rule text of a source line.
+     *
+     * Whitespace around a rule is not part of it. This is the only place that removes it, before the adapter and
+     * AGTree get the text, so neither side can see a different rule because of padding.
+     *
+     * @param line Source line.
+     *
+     * @returns Line without surrounding whitespace.
+     */
+    public static rule(line: string): string {
+        return line.trim();
+    }
+
+    /**
      * Splits the corpus into compared lines and totals of the other lines.
      *
      * @param documents Selected documents.
      *
      * @returns Compared lines and excluded line counts.
      */
-    public static select(documents: readonly OfflineDocument[]): CoreLibsScopeSelection {
+    public static select(documents: readonly ScopeDocument[]): CoreLibsScopeSelection {
         const entries: CoreLibsScopeEntry[] = [];
         const excludedLines: Record<string, number> = {};
         let rules = 0;
         for (const document of documents) {
             for (let index = 0; index < document.lines.length; index += 1) {
-                const text = document.lines[index];
+                const text = CoreLibsScope.rule(document.lines[index]);
                 const { excludedSyntax, isRule } = CoreLibsScope.classify(text);
                 if (excludedSyntax !== null) {
                     excludedLines[excludedSyntax] = (excludedLines[excludedSyntax] ?? 0) + 1;

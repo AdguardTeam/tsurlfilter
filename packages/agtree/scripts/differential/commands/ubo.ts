@@ -29,11 +29,7 @@ import {
     type UboSandboxSessionOptions,
 } from '../../shared/ubo-sandbox';
 import { AdapterAspect } from '../adapter';
-import { type CanonicalAdapter } from '../adapter';
-import { AgTreeAstAdapter } from '../adapters/agtree-ast';
-import { AgTreeAstValidatorAdapter } from '../adapters/agtree-ast-validator';
 import { DifferenceClusterer, type DifferenceObservation } from '../cluster';
-import { compare } from '../compare';
 import { DifferenceClass, ReferenceKind } from '../explainers';
 import { FilterListDefectDetector } from '../filter-defects';
 import { KnownDifferenceRegistry, type KnownDifferenceRegistryData, RegistryIssueKind } from '../known-differences';
@@ -48,6 +44,8 @@ import {
 } from '../report';
 
 import { AtomicTextFile } from './atomic-file';
+import { BuiltPackage } from './built-package';
+import { CandidateAdapters } from './candidate-adapters';
 import { CandidateAdapterName } from './options';
 import { UboCanonicalComparison } from './ubo-comparison';
 import { UboCorpus, type UboCorpusDocument } from './ubo-corpus';
@@ -57,7 +55,7 @@ const PACKAGE_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const UBO_LOCK = path.join('test', 'differential', 'ubo-differential.lock.json');
 const UBO_REGISTRY = path.join('test', 'differential', 'known-differences', 'ubo.json');
 const UBO_DIALECT = 'ublock,firefox';
-const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = [CandidateAdapterName.Ast, CandidateAdapterName.Validator];
+const DEFAULT_ADAPTERS: readonly CandidateAdapterName[] = Object.values(CandidateAdapterName);
 const CANDIDATE_DIFF_SCHEMA = 'agtree-ubo-candidate-diff/1';
 
 /**
@@ -442,13 +440,9 @@ export class UboDifferential {
      */
     public static async run(options: UboDifferentialOptions = {}): Promise<UboDifferentialResult> {
         const packageRoot = options.packageRoot ?? PACKAGE_ROOT;
-        const distPath = options.distPath ?? path.join(packageRoot, 'dist', 'index.js');
-        if (!existsSync(distPath)) {
-            return {
-                status: OperationStatus.InfraUnavailable,
-                reason: 'Build the AGTree package before the differential command',
-                reports: [],
-            };
+        const { distPath, failure } = BuiltPackage.entryPoint(packageRoot, options.distPath);
+        if (failure) {
+            return { ...failure, reports: [] };
         }
         const lockPath = options.lockPath ?? path.join(packageRoot, UBO_LOCK);
         const cacheRoot = options.cacheRoot ?? CorpusAcquisition.defaultCacheRoot();
@@ -693,7 +687,7 @@ export class UboDifferential {
                 };
             }
             const dialect = sandbox.header?.env?.join(',') ?? options.dialect ?? UBO_DIALECT;
-            const observations = UboDifferential.observations({
+            const observations = UboCanonicalComparison.observations({
                 side,
                 records,
                 adapters,
@@ -832,59 +826,6 @@ export class UboDifferential {
     }
 
     /**
-     * Builds one observation per record and adapter.
-     *
-     * @param input Observation inputs.
-     * @param input.side Compared side.
-     * @param input.records Active records.
-     * @param input.adapters Selected adapters.
-     * @param input.dialect Actual dialect label.
-     *
-     * @returns Difference observations.
-     */
-    private static observations(input: {
-        side: UboComparisonSide;
-        records: readonly UboSandboxLineRecord[];
-        adapters: readonly CandidateAdapterName[];
-        dialect: string;
-    }): DifferenceObservation[] {
-        const observations: DifferenceObservation[] = [];
-        for (const adapterName of input.adapters) {
-            const adapter = UboDifferential.createAdapter(adapterName);
-            const canonical = adapter.toCanonical(input.records.map((record) => record.text));
-            for (let index = 0; index < input.records.length; index += 1) {
-                const record = input.records[index];
-                const masked = UboCanonicalComparison.records(record.text, record, canonical[index]);
-                observations.push({
-                    input: record.text,
-                    reference: ReferenceKind.Ubo,
-                    adapter: adapterName,
-                    leftRecord: masked.reference,
-                    rightRecord: masked.candidate,
-                    leftOutput: masked.reference,
-                    rightOutput: canonical[index],
-                    comparison: compare(masked.reference, masked.candidate),
-                    provenance: {
-                        file: record.file,
-                        line: record.line,
-                        text: record.text,
-                        cond: record.cond,
-                        hint: record.hint ?? undefined,
-                        affinity: record.affinity ?? undefined,
-                        active: record.active ?? undefined,
-                    },
-                    corpusRevision: record.corpusRevision
-                        ?? `${input.side}:unknown`,
-                    fixture: record.fixture === true,
-                    dialect: input.dialect,
-                    aspect: AdapterAspect.Canonical,
-                });
-            }
-        }
-        return observations;
-    }
-
-    /**
      * Minimizes the first example of every unexplained cluster.
      *
      * @param input Minimization inputs.
@@ -916,10 +857,7 @@ export class UboDifferential {
                 .filter((issue) => issue.kind === RegistryIssueKind.Unexplained && issue.clusterKey !== undefined)
                 .map((issue) => issue.clusterKey!),
         );
-        const adapters = new Map<string, CanonicalAdapter>();
-        for (const name of input.adapterNames) {
-            adapters.set(name, UboDifferential.createAdapter(name));
-        }
+        const adapters = CandidateAdapters.createAll(input.adapterNames);
         const inputs = new Map<string, string>();
         const reasons: string[] = [];
         let minimized = 0;
@@ -972,20 +910,6 @@ export class UboDifferential {
                 ...(reasons.length > 0 ? { reasons } : {}),
             },
         };
-    }
-
-    /**
-     * Creates one candidate adapter from its declared name.
-     *
-     * @param name Candidate adapter name.
-     *
-     * @returns Fresh candidate adapter.
-     */
-    private static createAdapter(name: CandidateAdapterName): CanonicalAdapter {
-        if (name === CandidateAdapterName.Ast) {
-            return new AgTreeAstAdapter();
-        }
-        return new AgTreeAstValidatorAdapter();
     }
 
     /**
