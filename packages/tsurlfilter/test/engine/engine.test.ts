@@ -2180,9 +2180,9 @@ describe('Cosmetic exceptions and network blocking', () => {
 
         const result = engine.matchRequest(request, frameRule);
 
-        // `$urlblock` disables the network rules for the document and its
-        // sub-requests: reporting the cosmetic exception instead would re-enable
-        // the `$cookie` rule for the iframe request.
+        // The cosmetic exception must not replace the document-level allowlist
+        // in the basic result: request blocking and the filtering log read
+        // `getBasicResult()` to report the rule that decides the request.
         expect(getBasicResultText(engine, request, frameRule)).toBe('@@||example.org^$urlblock');
         expect(result.getCookieRules()).toHaveLength(0);
     });
