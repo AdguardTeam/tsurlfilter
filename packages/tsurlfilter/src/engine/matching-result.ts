@@ -1039,10 +1039,11 @@ export class MatchingResult {
 
     /**
      * Returns the highest priority rule from the given array.
+     * Keeps the first rule on equal priority and does not modify the array.
      *
      * @param rules Array of network rules.
      *
-     * @returns Hightest priority rule or null if the array is empty.
+     * @returns Highest priority rule or null if the array is empty.
      */
     public static getHighestPriorityRule(rules: NetworkRule[]): NetworkRule | null {
         let result: NetworkRule | null = null;
