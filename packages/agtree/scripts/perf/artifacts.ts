@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { NodeBaselineGitAdapter } from './baseline-git';
 import { BaselineArtifactKind, RevisionBuilds } from './baseline-manifest';
 import { BaselineRevisions } from './baseline-revision';
+import { ConfinedFiles } from './confined-files';
 import { PerformanceUnavailableError } from './errors';
 
 export { PerformanceUnavailableError } from './errors';
@@ -160,9 +161,9 @@ export class PerformanceArtifacts {
             const commit = resolveRevision(spec, packageRoot);
             BaselineRevisions.validateCommit(commit);
             const perfRoot = path.join(packageRoot, '.perf');
-            RevisionBuilds.assertDirectory(perfRoot);
+            ConfinedFiles.assertDirectory(perfRoot);
             const buildsRoot = path.join(perfRoot, 'builds');
-            RevisionBuilds.assertDirectory(buildsRoot);
+            ConfinedFiles.assertDirectory(buildsRoot);
             const buildPath = path.join(buildsRoot, commit);
             const manifest = RevisionBuilds.verify(buildPath);
             if (manifest.commit !== commit) {

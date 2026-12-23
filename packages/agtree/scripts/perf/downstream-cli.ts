@@ -16,6 +16,7 @@ import { PerformanceCommandFailure } from './command-failure';
 import { BenchmarkFamily, BenchmarkList, PerformanceDatasets } from './datasets';
 import {
     DownstreamBenchmark,
+    type DownstreamGraphEvidence,
     type DownstreamMemoryProcessResult,
     DownstreamMemoryWorkload,
     type DownstreamProcessResult,
@@ -239,7 +240,14 @@ export class DownstreamCli {
                 inputPreparation: InputPreparation.OutsideTiming,
                 processModel: ProcessModel.Sequential,
             };
-            const graphRefs = DownstreamCli.graphReferences(timingResults, headGraph, baseGraph);
+            const graphRefs = DownstreamCli.graphReferences(
+                [
+                    ...timingResults.flatMap((result) => result.graphs ?? []),
+                    ...memoryOutputs.flatMap((output) => output.graph ?? []),
+                ],
+                headGraph,
+                baseGraph,
+            );
             const metadata = ReportMetadata.collectNode({
                 packageRoot: PACKAGE_ROOT,
                 distPath: head.entryPath,
@@ -288,14 +296,14 @@ export class DownstreamCli {
     /**
      * Validates measured graph identities and returns public hash metadata.
      *
-     * @param results Timing process results.
+     * @param graphs Evidence of every timing and memory process.
      * @param headGraph Expected workspace graph.
      * @param baseGraph Expected released graph.
      *
      * @returns Actual graph hashes or explicit unavailable values.
      */
-    private static graphReferences(
-        results: readonly DownstreamProcessResult[],
+    public static graphReferences(
+        graphs: readonly DownstreamGraphEvidence[],
         headGraph: DownstreamArtifactGraph,
         baseGraph: DownstreamArtifactGraph,
     ): Record<string, string> {
@@ -304,7 +312,7 @@ export class DownstreamCli {
             [ImplementationRole.Head, headGraph],
             [ImplementationRole.Base, baseGraph],
         ] as const) {
-            const evidence = results.flatMap((result) => result.graphs ?? []).filter((graph) => graph.role === role);
+            const evidence = graphs.filter((graph) => graph.role === role);
             for (const graph of evidence) {
                 if (graph.graphSha256 !== expected.graphSha256) {
                     throw new Error(`Measured ${role} graph hash does not match the validated layout`);

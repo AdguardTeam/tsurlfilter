@@ -539,7 +539,7 @@ visibility does not guarantee durability after power loss.
 Stop active builds, report producers, and baseline writers. Then run:
 
 ```bash
-pnpm perf:baseline HEAD --cleanup
+pnpm perf:baseline --cleanup
 ```
 
 Cleanup removes the generated worktrees, locks, and staging files of every
@@ -580,7 +580,8 @@ The report includes `FilterList`, engine creation from text and converted
 lists, forced materialization, request replay, parser counts, and memory.
 Request replay sends 100 different requests to one engine of the complete list
 and reports the time per request. The engine's result cache is cleared before
-every pass. All other stages report the time per line.
+every pass, and so is its cache of materialized rules before every
+materialization pass. All other stages report the time per line.
 Preparation stays outside timed regions. Chunk sizing uses run-only warm-up
 durations. Parser counters are disabled outside the count phase.
 Each memory sample uses a fresh process with `--expose-gc`. Cumulative
@@ -879,8 +880,10 @@ rule that AGTree classifies as uBO or ABP syntax only is out of scope: it does
 not reach the adapter and needs no registry entry. The JSON summary and the
 report list the number of these lines for each syntax in `excludedLines`. A run
 without any rule in scope fails. Network rules stay in
-scope whichever modifiers they have. Cosmetic rules with uBO-only
-pseudo-classes, such as `:matches-path()`, are left out.
+scope whichever modifiers they have. An element hiding rule with
+`:matches-path()`, `:matches-media()`, `:style()`, or `:remove()` counts as uBO
+syntax and is left out. A rule with another uBO-only pseudo-class, such as
+`:others()`, stays in scope.
 
 Both sides get the same text: `CoreLibsScope.rule` trims every line once, before
 the adapter and AGTree read it. The order of domains has no meaning, so

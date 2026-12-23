@@ -43,7 +43,7 @@ const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
  */
 export interface BaselineCommandOptions {
     /**
-     * Explicit Git revision to build, or null for help.
+     * Explicit Git revision to build, or null for help and cleanup.
      */
     revision: string | null;
 
@@ -191,6 +191,14 @@ export class BaselineCli {
             };
         }
         const [revision] = command.args;
+        if (flags.cleanup) {
+            if (revision !== undefined) {
+                throw new Error('--cleanup removes the interrupted files of every revision and accepts no revision');
+            }
+            return {
+                ...flags, revision: null, inputs: input, label,
+            };
+        }
         if (revision === undefined) {
             throw new Error('Exactly one explicit revision is required');
         }
@@ -255,14 +263,9 @@ export class BaselineCli {
     /**
      * Removes resources left by interrupted commands of any revision.
      *
-     * @param argv Arguments after perf:baseline.
      * @param dependencies Injectable cleanup operation.
      */
-    public static async cleanup(argv: string[], dependencies: BaselineCliDependencies = {}): Promise<void> {
-        const options = BaselineCli.parseArgs(argv);
-        if (!options.revision || options.help) {
-            throw new Error('Cleanup requires exactly one revision');
-        }
+    public static async cleanup(dependencies: BaselineCliDependencies = {}): Promise<void> {
         const packageRoot = dependencies.packageRoot ?? PACKAGE_ROOT;
         const cleanup = dependencies.cleanup ?? BaselineBuilder.cleanup;
         const cleanupWriter = dependencies.cleanupWriter ?? BaselineResultWriter.cleanup;
@@ -290,10 +293,10 @@ export class BaselineCli {
                 return 0;
             }
             if (options.cleanup) {
-                await BaselineCli.cleanup(argv, dependencies);
+                await BaselineCli.cleanup(dependencies);
                 process.stderr.write(`${JSON.stringify({
                     status: PerformanceCommandStatus.Ok,
-                    cleanup: options.revision,
+                    cleanup: true,
                 })}\n`);
                 return 0;
             }
@@ -318,6 +321,7 @@ export class BaselineCli {
     public static helpText(): string {
         return [
             'Usage: pnpm perf:baseline <rev> [options]',
+            '       pnpm perf:baseline --cleanup',
             '',
             'Build or reuse <rev> and write test/benchmarks/baselines/<label>.json.',
             'Use v4 or 5.0.1 as <rev> to record an installed release without a build.',

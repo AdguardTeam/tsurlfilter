@@ -192,7 +192,7 @@ export class BaselineBuilder {
 
             const sourceDist = path.join(sourcePackageRoot, 'dist');
             const entryPath = path.join(sourceDist, 'index.js');
-            RevisionBuilds.assertFile(entryPath);
+            ConfinedFiles.assertFile(entryPath);
             if (statSync(entryPath).mtimeMs < sourceMtimeMs) {
                 throw new Error('Built revision entry point is stale because a source file is newer');
             }
@@ -325,7 +325,7 @@ export class BaselineBuilder {
      */
     private static detectApiKind(sourcePackageRoot: string): BaselineArtifactKind {
         const indexPath = path.join(sourcePackageRoot, 'src', 'index.ts');
-        RevisionBuilds.assertFile(indexPath);
+        ConfinedFiles.assertFile(indexPath);
         const source = readFileSync(indexPath, 'utf8');
         const currentExports = [
             /^\s*export\s*\{(?!\s*type\b)[^}]*\bRuleParserPipeline\b[^}]*\}/m,
@@ -399,7 +399,7 @@ export class BaselineBuilder {
      * @param destination New destination directory.
      */
     private static copyDirectory(source: string, destination: string): void {
-        RevisionBuilds.assertDirectory(source);
+        ConfinedFiles.assertDirectory(source);
         mkdirSync(destination, { recursive: true });
         for (const entry of readdirSync(source, { withFileTypes: true })) {
             const sourceEntry = path.join(source, entry.name);

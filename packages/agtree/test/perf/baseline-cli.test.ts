@@ -196,10 +196,24 @@ describe('performance baseline command', () => {
         );
     });
 
+    it('accepts cleanup only without a revision', async () => {
+        const cleanup = vi.fn(async () => {});
+        const operations = { cleanup, cleanupWriter: cleanup, cleanupInputs: cleanup };
+        const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+        try {
+            expect(await BaselineCli.main(['--cleanup'], operations)).toBe(0);
+            expect(cleanup).toHaveBeenCalledTimes(3);
+            expect(await BaselineCli.main(['HEAD', '--cleanup'], operations)).not.toBe(0);
+            expect(cleanup).toHaveBeenCalledTimes(3);
+        } finally {
+            stderr.mockRestore();
+        }
+    });
+
     it('routes recovery through the injected cleanup operation', async () => {
         const cleanup = vi.fn(async () => {});
 
-        await BaselineCli.cleanup(['HEAD'], {
+        await BaselineCli.cleanup({
             packageRoot: '/caller/package',
             cleanup,
         });
@@ -224,7 +238,7 @@ describe('performance baseline command', () => {
         mkdirSync(path.join(inputDirectory, '.input-interrupted'));
         writeFileSync(path.join(inputDirectory, '.input-interrupted', 'result.json'), '{}\n');
 
-        await BaselineCli.cleanup(['HEAD'], {
+        await BaselineCli.cleanup({
             packageRoot,
             cleanup: async () => {},
         });

@@ -171,17 +171,17 @@ export interface DownstreamTimingSample {
     impl: string;
 
     /**
-     * Total input lines.
+     * Total input lines, or replayed requests in the replay stage.
      */
     linesTotal: number;
 
     /**
-     * Input lines supplied to the engine.
+     * Input lines supplied to the engine, or replayed requests in the replay stage.
      */
     linesUsed: number;
 
     /**
-     * Chunk-minimum cost, or null for an unavailable API.
+     * Chunk-minimum cost per line, or per request in the replay stage. Null for an unavailable API.
      */
     nsPerLine: number | null;
 
@@ -281,7 +281,7 @@ export interface DownstreamGraphEvidence {
     role: ImplementationRole;
 
     /**
-     * SHA-256 over the engine and four AGTree entries.
+     * SHA-256 over every built JavaScript file of the engine and of AGTree.
      */
     graphSha256: string;
 
