@@ -519,9 +519,14 @@ ${parserSource}`;
             '! comment',
         ]);
         expect(evaluation.records.every((record) => typeof record.canonical === 'object')).toBe(true);
+        const source = '||a.example^\n!#if env_never\n||b.example^\n!#endif\n||c.example^\n';
+        const kept = await opened.evaluator!.keptRanges(source);
+        expect(kept.status, kept.error).toBe(OperationStatus.Passed);
+        expect(kept.keptRanges).toEqual([0, 13, source.indexOf('||c.example'), source.length]);
         await opened.evaluator!.close();
         const closed = await opened.evaluator!.evaluate(['||example.com^']);
         expect(closed.status).toBe(OperationStatus.Failed);
+        expect((await opened.evaluator!.keptRanges(source)).status).toBe(OperationStatus.Failed);
     });
 
     it('returns infra-unavailable when the configured node executable does not exist', async () => {

@@ -460,6 +460,12 @@ export interface DifferentialReportInput {
     partial?: boolean;
 
     /**
+     * Corpus revisions that the registry cannot cover, for example a candidate uBO revision. A partial run does
+     * not check the counts of these revisions. An unexplained difference in them still fails.
+     */
+    unregisteredRevisions?: readonly string[];
+
+    /**
      * Separate source-list defects.
      */
     filterListDefects?: FilterListDefect[];
@@ -570,7 +576,10 @@ export class DifferentialReport {
                 aspect: difference.aspect,
                 fixture: difference.fixture,
             };
-        }), { partial: input.partial });
+        }), {
+            partial: input.partial,
+            unregisteredRevisions: input.unregisteredRevisions,
+        });
         const minimizedClusters = new Set<string>();
         const minimizationIssues: RegistryIssue[] = [];
         if (input.minimize) {

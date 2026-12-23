@@ -446,9 +446,38 @@ export interface UboSandboxSessionOptions {
 }
 
 /**
+ * Outcome of the uBO preparser for one source text.
+ */
+export interface UboSandboxKeptRangesResult {
+    /**
+     * Public operation state.
+     */
+    status: OperationStatus;
+
+    /**
+     * Neutral failure message.
+     */
+    error?: string;
+
+    /**
+     * Start and end offsets of the active parts of the text, in pairs.
+     */
+    keptRanges?: number[];
+}
+
+/**
  * Persistent reference evaluator contract used by command orchestration.
  */
 export interface UboSandboxEvaluator {
+    /**
+     * Finds the parts of a list that the uBO preparser keeps for the sandbox environment.
+     *
+     * @param source Complete list text without a leading BOM.
+     *
+     * @returns Active ranges for `UboProvider.logicalLines`.
+     */
+    keptRanges(source: string): Promise<UboSandboxKeptRangesResult>;
+
     /**
      * Evaluates lines in order.
      *
@@ -1528,13 +1557,23 @@ export class UboSandboxRunner {
 }
 
 /**
+ * One raw response line of the sandbox child.
+ */
+type UboSandboxResponse = Record<string, unknown>;
+
+/**
+ * Text of one request. A line is parsed as a rule, and a source text goes through the preparser.
+ */
+type UboSandboxRequest = { text: string } | { source: string };
+
+/**
  * One in-flight evaluation request.
  */
 interface UboSandboxPendingRequest {
     /**
-     * Resolve the parsed response.
+     * Resolve the raw response.
      */
-    resolve: (value: UboSandboxEvaluationResponse) => void;
+    resolve: (value: UboSandboxResponse) => void;
 
     /**
      * Reject the request after a transport failure.
@@ -1551,11 +1590,6 @@ interface UboSandboxPendingRequest {
  * One parsed evaluation response from the sandbox child.
  */
 interface UboSandboxEvaluationResponse {
-    /**
-     * Request identifier.
-     */
-    id: number;
-
     /**
      * Whether uBO accepted the line.
      */
@@ -1868,21 +1902,16 @@ export class UboSandboxSession implements UboSandboxEvaluator {
      * @returns One parsed record per line.
      */
     public async evaluate(lines: readonly string[]): Promise<UboSandboxEvaluationResult> {
-        if (this.failure) {
-            return { status: this.failure.status, error: this.failure.error, records: [] };
-        }
-        if (this.exited || !this.child.stdin) {
-            return {
-                status: OperationStatus.Failed,
-                error: 'The uBO sandbox session is closed',
-                records: [],
-            };
+        const unavailable = this.unavailable();
+        if (unavailable) {
+            return { ...unavailable, records: [] };
         }
         try {
             const records: UboSandboxLineRecord[] = [];
             for (let start = 0; start < lines.length; start += UboSandboxSession.batchSize) {
                 const batch = lines.slice(start, start + UboSandboxSession.batchSize);
-                const responses = await this.request(batch);
+                const responses = (await this.request(batch.map((text) => ({ text }))))
+                    .map((response) => this.evaluationResponse(response));
                 for (let index = 0; index < batch.length; index += 1) {
                     const response = responses[index];
                     const text = batch[index];
@@ -1912,14 +1941,72 @@ export class UboSandboxSession implements UboSandboxEvaluator {
             }
             return { status: OperationStatus.Passed, records };
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            const failure = this.currentFailure();
-            return {
-                status: failure?.status ?? OperationStatus.Failed,
-                error: failure?.error ?? message,
-                records: [],
-            };
+            return { ...this.requestFailure(error), records: [] };
         }
+    }
+
+    /**
+     * Finds the parts of a list that the uBO preparser keeps for the sandbox environment.
+     *
+     * @param source Complete list text without a leading BOM.
+     *
+     * @returns Active ranges, or the session failure.
+     */
+    public async keptRanges(source: string): Promise<UboSandboxKeptRangesResult> {
+        const unavailable = this.unavailable();
+        if (unavailable) {
+            return unavailable;
+        }
+        try {
+            const [{ keptRanges }] = await this.request([{ source }]);
+            if (!Array.isArray(keptRanges)
+                || keptRanges.length % 2 !== 0
+                || !keptRanges.every((offset) => Number.isInteger(offset))) {
+                throw this.invalidResponse();
+            }
+            return { status: OperationStatus.Passed, keptRanges };
+        } catch (error) {
+            return this.requestFailure(error);
+        }
+    }
+
+    /**
+     * Checks whether the session can accept a request.
+     *
+     * @returns Failure of a stopped session, or undefined for a usable session.
+     */
+    private unavailable(): { status: OperationStatus; error: string } | undefined {
+        if (this.failure) {
+            return this.failure;
+        }
+        return this.exited || !this.child.stdin
+            ? { status: OperationStatus.Failed, error: 'The uBO sandbox session is closed' }
+            : undefined;
+    }
+
+    /**
+     * Gets the public failure of a rejected request.
+     *
+     * @param error Request error.
+     *
+     * @returns Session failure when present, otherwise the request error.
+     */
+    private requestFailure(error: unknown): { status: OperationStatus; error: string } {
+        return this.currentFailure() ?? {
+            status: OperationStatus.Failed,
+            error: error instanceof Error ? error.message : String(error),
+        };
+    }
+
+    /**
+     * Stops the session after a response that does not match its request.
+     *
+     * @returns Error for the current request.
+     */
+    private invalidResponse(): Error {
+        const message = 'The uBO sandbox returned an invalid evaluation response';
+        this.terminate(OperationStatus.Failed, message);
+        return new Error(message);
     }
 
     /**
@@ -1942,26 +2029,26 @@ export class UboSandboxSession implements UboSandboxEvaluator {
     /**
      * Sends one batch and waits for its responses.
      *
-     * @param lines Batch line texts.
+     * @param requests Batch requests.
      *
-     * @returns Responses in input order.
+     * @returns Raw responses in input order.
      */
-    private async request(lines: readonly string[]): Promise<UboSandboxEvaluationResponse[]> {
+    private async request(requests: readonly UboSandboxRequest[]): Promise<UboSandboxResponse[]> {
         const { stdin } = this.child;
         if (!stdin || stdin.destroyed || stdin.writableEnded) {
             throw new Error('The uBO sandbox stdin is closed');
         }
-        const responses = lines.map((text) => {
+        const responses = requests.map((request) => {
             const id = this.nextId;
             this.nextId += 1;
-            return new Promise<UboSandboxEvaluationResponse>((resolve, reject) => {
+            return new Promise<UboSandboxResponse>((resolve, reject) => {
                 const timer = setTimeout(() => {
                     this.terminate(OperationStatus.Failed, 'The uBO sandbox evaluation timed out');
                 }, this.requestTimeoutMs);
                 timer.unref();
                 this.pending.set(id, { resolve, reject, timer });
                 try {
-                    stdin.write(`${JSON.stringify({ id, text })}\n`);
+                    stdin.write(`${JSON.stringify({ id, ...request })}\n`);
                 } catch (error) {
                     const message = error instanceof Error ? error.message : String(error);
                     this.terminate(OperationStatus.Failed, `uBO sandbox stdin failed: ${message}`);
@@ -1996,30 +2083,45 @@ export class UboSandboxSession implements UboSandboxEvaluator {
         if (line.trim() === '') {
             return;
         }
-        const value = JSON.parse(line) as UboSandboxEvaluationResponse & { kind?: string; error?: string };
+        const value = JSON.parse(line) as UboSandboxResponse;
         if (value.kind === UboRecordKind.Ready) {
             this.markReady();
             return;
         }
-        if (typeof value.id !== 'number' || !this.pending.has(value.id) || typeof value.canonical !== 'object') {
+        if (typeof value.id !== 'number' || !this.pending.has(value.id)) {
             throw new Error('The uBO sandbox returned an invalid evaluation response');
         }
         const request = this.pending.get(value.id)!;
         this.pending.delete(value.id);
         clearTimeout(request.timer);
-        request.resolve({
-            id: value.id,
+        request.resolve(value);
+    }
+
+    /**
+     * Reads the parsed values of one rule response.
+     *
+     * @param value Raw response.
+     *
+     * @returns Validated response values.
+     *
+     * @throws Error when the response has no canonical record.
+     */
+    private evaluationResponse(value: UboSandboxResponse): UboSandboxEvaluationResponse {
+        if (typeof value.canonical !== 'object') {
+            throw this.invalidResponse();
+        }
+        return {
             accepted: value.accepted === true,
             exception: value.exception === true,
             type: typeof value.type === 'number' ? value.type : null,
             flavor: typeof value.flavor === 'number' ? value.flavor : null,
             network: value.network === true,
             regex: value.regex === true,
-            error: value.error ?? null,
+            error: typeof value.error === 'number' || typeof value.error === 'string' ? value.error : null,
             unsupported: value.unsupported === true,
             thrown: value.thrown === true,
             canonical: value.canonical,
-        });
+        };
     }
 
     /**

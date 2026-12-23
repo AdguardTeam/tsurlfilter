@@ -19,6 +19,9 @@ node_modules
 # AGTree performance results and builds
 packages/agtree/.perf/
 
+# AGTree differential reports
+packages/agtree/.differential/
+
 # TypeScript incremental build info
 *.tsbuildinfo
 

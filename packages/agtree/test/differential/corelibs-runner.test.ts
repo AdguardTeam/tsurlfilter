@@ -16,6 +16,8 @@ import {
     it,
 } from 'vitest';
 
+import { AgTreeAstAdapter } from '../../scripts/differential/adapters/agtree-ast';
+import { CoreLibsDifferential } from '../../scripts/differential/commands/corelibs';
 import { CoreLibsRunFailure, CoreLibsRunMode, CoreLibsRunner } from '../../scripts/shared/corelibs-runner';
 import { OperationStatus } from '../../scripts/shared/status';
 
@@ -26,7 +28,8 @@ const makeAdapter = (): string => {
     temporaryDirectories.push(directory);
     const executable = path.join(directory, 'adapter.mjs');
     writeFileSync(executable, `#!/usr/bin/env node
-import { closeSync, writeFileSync as markLaunch } from 'node:fs';
+import { closeSync, createReadStream, writeFileSync as markLaunch } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 if (process.env.SYNTHETIC_ADAPTER_MARKER) markLaunch(process.env.SYNTHETIC_ADAPTER_MARKER, 'launched');
 const behavior = process.env.SYNTHETIC_ADAPTER_BEHAVIOR ?? 'success';
 if (behavior === 'drop-stdin') {
@@ -52,6 +55,10 @@ if (behavior === 'flood-total') {
     process.exit(0);
 }
 if (behavior === 'failure') process.exit(3);
+if (behavior === 'records') {
+    await pipeline(createReadStream(process.env.SYNTHETIC_ADAPTER_RECORDS), process.stdout);
+    process.exit(0);
+}
 const rules = input === '' ? [] : input.trimEnd().split(/\\r?\\n/);
 const records = behavior === 'mismatch' ? rules.slice(1) : rules;
 for (const rule of records) {
@@ -171,6 +178,27 @@ describe('optional CoreLibs runner interface', () => {
         expect(result.records).toHaveLength(2);
         expect(result.records[1]).toMatchObject({ exception: true });
     });
+
+    it('reads one default-size batch of complete records within the default limits', async () => {
+        const list = readFileSync(new URL('../fixtures/ag-base.txt', import.meta.url), 'utf8');
+        const rules = list.split(/\r?\n/).slice(0, CoreLibsDifferential.batchSize);
+        const executable = makeAdapter();
+        const recordsPath = path.join(path.dirname(executable), 'records.ndjson');
+        const records = new AgTreeAstAdapter().toCanonical(rules);
+        writeFileSync(recordsPath, records.map((record) => `${JSON.stringify(record)}\n`).join(''));
+
+        const result = await CoreLibsRunner.run({
+            rules,
+            environment: {
+                ...environmentFor(executable, 'records'),
+                SYNTHETIC_ADAPTER_RECORDS: recordsPath,
+            },
+        });
+
+        expect(rules).toHaveLength(CoreLibsDifferential.batchSize);
+        expect(result.status).toBe(OperationStatus.Passed);
+        expect(result.records).toHaveLength(rules.length);
+    }, 60_000);
 
     it('declares and forwards the timing contract without timing in the runner', async () => {
         const result = await CoreLibsRunner.run({

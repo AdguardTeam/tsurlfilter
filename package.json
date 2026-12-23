@@ -37,7 +37,8 @@
             "@adguard/scriptlets@2.5.1>@adguard/agtree": "4.2.1",
             "@adguard/scriptlets@3.0.1>@adguard/agtree": "5.0.1",
             "@adguard/tsurlfilter@3>@adguard/agtree": "^3.2.3",
-            "@adguard/tsurlfilter@6.0.4>@adguard/agtree": "4.3.0"
+            "@adguard/tsurlfilter@6.0.4>@adguard/agtree": "4.3.0",
+            "@adguard/tsurlfilter@7.0.1>@adguard/agtree@5": "5.0.1"
         }
     }
 }

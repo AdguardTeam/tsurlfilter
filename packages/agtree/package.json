@@ -112,7 +112,12 @@
         "corpus:ubo:probe": "tsx scripts/shared/ubo-cli.ts probe",
         "perf:ab": "tsx scripts/perf/ab-cli.ts",
         "perf:compare": "tsx scripts/perf/compare-cli.ts",
-        "diff:minimize": "tsx scripts/differential/minimize-cli.ts"
+        "diff:minimize": "tsx scripts/differential/minimize-cli.ts",
+        "diff:update-counts": "tsx scripts/differential/update-counts-cli.ts",
+        "test:differential": "tsx scripts/differential/commands/offline-cli.ts",
+        "test:differential:ubo": "tsx scripts/differential/commands/ubo-cli.ts",
+        "test:differential:corelibs": "tsx scripts/differential/commands/corelibs-cli.ts",
+        "test:differential:engine-acceptance": "tsx scripts/differential/engine-acceptance/cli.ts"
     },
     "dependencies": {
         "camelcase-keys": "^7.0.2",
@@ -151,6 +156,7 @@
         "agtree-v4": "catalog:",
         "agtree-v5": "catalog:",
         "commander": "catalog:",
+        "tsurlfilter-v7": "catalog:",
         "comment-parser": "^1.4.5",
         "esbuild": "catalog:",
         "eslint": "catalog:",

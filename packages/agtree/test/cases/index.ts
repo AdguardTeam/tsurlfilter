@@ -8,6 +8,7 @@ import networkBasic from './network/basic.cases';
 import corelibsDerived from './upstream/corelibs-derived.cases';
 import documentation from './upstream/docs.cases';
 import matrix from './upstream/matrix.cases';
+import released from './upstream/released.cases';
 import ubo from './upstream/ubo.cases';
 import whitespace from './whitespace.cases';
 
@@ -19,6 +20,7 @@ const catalog = defineCaseCatalog({
     'upstream/corelibs-derived': corelibsDerived,
     'upstream/docs': documentation,
     'upstream/matrix': matrix,
+    'upstream/released': released,
     'upstream/ubo': ubo,
     whitespace,
 }, {

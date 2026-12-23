@@ -184,6 +184,15 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `.js`-free uBlock Origin aliases. uBlock Origin token metadata includes the
   actual key-value arguments for `json-prune`, `json-edit`, `prevent-fetch`,
   `set-constant`, `set-attr`, node-text and other scriptlets.
+- ADG→uBO conversion writes the `:contains()` text of element hiding rules as a
+  quoted `:has-text()` argument, e.g. `#?#div:contains(ad)` becomes
+  `##div:has-text('ad')`.
+- The `syntax` of the `!#safari_cb_affinity` directive is AdGuard instead of
+  common.
+- Trailing whitespace is no longer part of comments and preprocessor
+  directives, and `!#safari_cb_affinity` followed by a space is accepted.
+- A `$` that does not start a valid modifier list stays in the network rule
+  pattern, e.g. `||example.com^$script\,image`.
 - Scriptlet entries keep nested metadata in camelCase, so parameters,
   variadic arguments and uBO tokens expose the documented fields.
 
@@ -200,6 +209,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - **BREAKING:** the legacy `parser-legacy` module and its monolithic parser
   implementations are removed. Use `RuleParserPipeline` and
   `FilterListPipeline`, or the deprecated `RuleParser` compatibility shim.
+- **BREAKING:** AGLint configuration comments, e.g. `! aglint-disable`, are no
+  longer parsed into `ConfigCommentRule`. They are plain `CommentRule` nodes
+  that keep the original text.
 - **BREAKING:** the legacy `converter`, `generator`, `nodes` and `ast-utils`
   implementations are replaced by the pipeline stack.
 - **BREAKING:** the `platform-helpers` utilities, replaced by `Platform`
@@ -360,6 +372,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A `$` inside a `$replace`/`$removeparam` regex value is no longer treated as
   the modifier separator, so `$replace=/a$b/good/` and
   `$removeparam=/x$y,z/` are single modifiers.
+- An unescaped comma in the `$replace` regexp no longer splits the modifier, so
+  `$replace=/a{1,3}b//` is a single modifier.
+- The modifier validator accepts regular expressions in `$domain`, e.g.
+  `$domain=/^ads\d+\.example\.com$/|example.org`.
+- ADG→uBO conversion decodes escaped quotes in scriptlet parameters, so
+  `'a[title=\'x\']'` becomes `a[title='x']`.
 - `collectRegexValueRegions()` accepts spaces and tabs between `=` and the
   opening `/`, matching the structural parser.
 - `FilterListScanner` reports a token-buffer hard-cap overflow as
@@ -405,9 +423,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   asked for, as 4.x did. `supports()`, `get()`, `query()`, `queryAll()`,
   `getAll()` and `exists()` no longer report a name the platform does not
   declare (`exists('redirect', GenericPlatform.AbpAny)` is `false`; the
-  modifier validator rejects `$redirect=noopjs` for uBO and
-  `$rewrite=abp-resource:noopjs` for ABP). Code that relied on the old
-  cross-product mapping should call `translate()`.
+  modifier validator rejects `$rewrite=abp-resource:noopjs` for ABP). Code that
+  relied on the old cross-product mapping should call `translate()`.
 - Compatibility table results are frozen again, as in 4.x: objects from
   `get()`, `query()` and `queryAll()`, their nested lists, and the array from
   `getAllVariants()`.

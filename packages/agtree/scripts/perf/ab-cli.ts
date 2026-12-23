@@ -4,6 +4,9 @@ import { loadavg } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Command } from 'commander';
+
+import { CliOptions } from '../shared/cli-options';
 import { ReportMetadata } from '../shared/report-metadata';
 
 import { PerformanceArtifacts, PerformanceUnavailableError } from './artifacts';
@@ -83,49 +86,25 @@ export class AbCli {
      * @returns Validated command options.
      */
     public static parseArgs(argv: string[]): AbCommandOptions {
-        const options: AbCommandOptions = {
-            base: '',
-            head: '',
-            families: [BenchmarkFamily.Comment, BenchmarkFamily.NetworkPlain],
-            lists: [BenchmarkList.AdGuardBase],
-            processes: DEFAULT_PROCESSES,
-            rounds: DEFAULT_ROUNDS,
-            againstMergeBase: false,
-        };
-        for (let index = 0; index < argv.length; index += 1) {
-            const flag = argv[index];
-            if (flag === '--merge-base') {
-                options.againstMergeBase = true;
-                continue;
-            }
-            if (!flag.startsWith('--')) {
-                throw new Error(`Unexpected argument: ${flag}`);
-            }
-            const name = flag.slice(2);
-            if (!['base', 'head', 'families', 'lists', 'processes', 'rounds'].includes(name)) {
-                throw new Error(`Unknown option: ${flag}`);
-            }
-            const value = argv[index + 1];
-            if (!value || value.startsWith('--')) {
-                throw new Error(`Option requires a value: ${flag}`);
-            }
-            index += 1;
-            if (name === 'base' || name === 'head') {
-                options[name] = value;
-            } else if (name === 'families') {
-                options.families = AbCli.parseFamilies(value);
-            } else if (name === 'lists') {
-                options.lists = AbCli.parseLists(value);
-            } else if (name === 'processes') {
-                options.processes = AbCli.parsePositiveInteger(value, 'processes');
-            } else {
-                options.rounds = AbCli.parsePositiveInteger(value, 'rounds');
-            }
-        }
+        const command = new Command()
+            .option('--base <artifact>', 'Reference artifact')
+            .option('--head <artifact>', 'Head artifact')
+            .option('--families <names>', 'Rule families', AbCli.parseFamilies, [
+                BenchmarkFamily.Comment,
+                BenchmarkFamily.NetworkPlain,
+            ])
+            .option('--lists <names>', 'Fixture lists', AbCli.parseLists, [BenchmarkList.AdGuardBase])
+            .option('--processes <count>', 'Independent processes', CliOptions.positiveInteger(), DEFAULT_PROCESSES)
+            .option('--rounds <count>', 'Rotating rounds', CliOptions.positiveInteger(), DEFAULT_ROUNDS)
+            .option('--merge-base', 'The base artifact is the merge base', false);
+        CliOptions.parse(command, argv);
+        const { mergeBase, ...options } = command.opts<Omit<AbCommandOptions, 'againstMergeBase'> & {
+            mergeBase: boolean;
+        }>();
         if (!options.base || !options.head) {
             throw new Error('Both --base and --head are required');
         }
-        return options;
+        return { ...options, againstMergeBase: mergeBase };
     }
 
     /**
@@ -233,22 +212,6 @@ export class AbCli {
             throw new Error(`Duplicate lists: ${value}`);
         }
         return lists;
-    }
-
-    /**
-     * Parses a positive integer option.
-     *
-     * @param value Raw value.
-     * @param name Option name.
-     *
-     * @returns Positive integer.
-     */
-    private static parsePositiveInteger(value: string, name: string): number {
-        const parsed = Number(value);
-        if (!Number.isInteger(parsed) || parsed < 1) {
-            throw new Error(`${name} must be a positive integer`);
-        }
-        return parsed;
     }
 
     /**

@@ -2,15 +2,9 @@ import * as AGTreeV4 from 'agtree-v4';
 import * as AGTreeV5 from 'agtree-v5';
 
 import { type AnyRule, QuoteUtils } from '../../../src';
-import {
-    AdapterAspect,
-    type AdapterCapabilities,
-    type CanonicalAdapter,
-    type ValidatorProduct,
-} from '../adapter';
+import type { CanonicalAdapter, ValidatorProduct } from '../adapter';
 import { CanonicalClass, type CanonicalRecord, CanonicalSentinel } from '../canon';
 
-import { AgTreeAstAdapter } from './agtree-ast';
 import { AgTreeCanon, type AstDomain } from './agtree-canon';
 
 /**
@@ -478,27 +472,6 @@ interface ReleasedLibrary {
  * Adapter for the exact released AGTree packages behind {@link ReleasedVersion}.
  */
 export class AgTreeReleasedAdapter implements CanonicalAdapter {
-    /**
-     * Static capabilities for canonical and released-only aspects.
-     */
-    public static readonly capabilities: AdapterCapabilities = {
-        ...AgTreeAstAdapter.capabilities,
-        aspects: [
-            AdapterAspect.Canonical,
-            AdapterAspect.Verdict,
-            AdapterAspect.Type,
-            AdapterAspect.Syntax,
-            AdapterAspect.Facts,
-            AdapterAspect.Text,
-            AdapterAspect.Conversion,
-        ],
-    };
-
-    /**
-     * Adapter capabilities.
-     */
-    public readonly capabilities = AgTreeReleasedAdapter.capabilities;
-
     /**
      * Selected exact release alias.
      */

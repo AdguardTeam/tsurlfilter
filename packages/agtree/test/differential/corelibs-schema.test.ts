@@ -95,14 +95,19 @@ describe('CoreLibs public canonical schema', () => {
 
     it.each([
         ['cls', CanonicalSentinel.NotExposed],
-        ['subtype', CanonicalSentinel.NotExposed],
         ['accepted', CanonicalSentinel.NotExposed],
-        ['exception', CanonicalSentinel.NotExposed],
         ['cls', CanonicalSentinel.NotApplicable],
+        ['accepted', CanonicalSentinel.NotApplicable],
     ])('rejects sentinel %s value from the required contract', (field, value) => {
         const record = { ...fullRecord(), [field]: value };
 
         expect(coreLibsCanonicalRecordSchema.safeParse(record).success).toBe(false);
+    });
+
+    it.each(Object.values(CanonicalSentinel))('accepts the sentinel %j for subtype and exception', (value) => {
+        const record = { ...fullRecord(), subtype: value, exception: value };
+
+        expect(coreLibsCanonicalRecordSchema.parse(record)).toMatchObject({ subtype: value, exception: value });
     });
 
     it('rejects a record whose required fields are all sentinels', () => {

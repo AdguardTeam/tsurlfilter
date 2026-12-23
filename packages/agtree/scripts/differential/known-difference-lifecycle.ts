@@ -122,7 +122,7 @@ export class KnownDifferenceLifecycle {
         for (const entry of registry.entries) {
             const observed = observedCounts[entry.id];
             if (options.partial) {
-                if (KnownDifferenceLifecycle.exceedsCounts(entry.count, observed)) {
+                if (KnownDifferenceLifecycle.exceedsCounts(entry.count, observed, options.unregisteredRevisions)) {
                     issues.push({
                         kind: RegistryIssueKind.Drift,
                         entryId: entry.id,
@@ -191,16 +191,21 @@ export class KnownDifferenceLifecycle {
     /**
      * Checks whether a partial run already observes more differences than the registry allows.
      *
-     * A revision that the registry does not contain is skipped, because a cut derived document has its own revision.
+     * A revision without a registered count allows no difference, so a changed corpus cannot pass unnoticed.
      *
      * @param expected Registered counts.
      * @param observed Observed counts.
+     * @param unregistered Revisions that the caller declares as not covered by the registry.
      *
-     * @returns Whether a registered revision has too many differences.
+     * @returns Whether a checked revision has too many differences.
      */
-    private static exceedsCounts(expected: Record<string, number>, observed: Record<string, number>): boolean {
+    private static exceedsCounts(
+        expected: Record<string, number>,
+        observed: Record<string, number>,
+        unregistered: readonly string[] = [],
+    ): boolean {
         return Object.entries(observed).some(([revision, count]) => (
-            expected[revision] !== undefined && count > expected[revision]
+            !unregistered.includes(revision) && count > (expected[revision] ?? 0)
         ));
     }
 

@@ -1,9 +1,9 @@
 import type { Platform } from '../../src/compatibility-tables';
 
-import type { CanonicalField, CanonicalRecord } from './canon';
+import type { CanonicalRecord } from './canon';
 
 /**
- * Additional aspects exposed by an adapter.
+ * Aspects compared by the differential tools.
  */
 export enum AdapterAspect {
     Canonical = 'canonical',
@@ -26,26 +26,6 @@ export enum ValidatorProduct {
 }
 
 /**
- * Static description of adapter output.
- */
-export interface AdapterCapabilities {
-    /**
-     * Whether the adapter can produce its intended output.
-     */
-    readonly enabled: boolean;
-
-    /**
-     * Canonical fields for which the adapter exposes values.
-     */
-    readonly fields: readonly CanonicalField[];
-
-    /**
-     * Additional comparison aspects exposed by the adapter.
-     */
-    readonly aspects: readonly AdapterAspect[];
-}
-
-/**
  * Options shared by AGTree adapters.
  */
 export interface AdapterOptions {
@@ -59,11 +39,6 @@ export interface AdapterOptions {
  * Common differential adapter contract.
  */
 export interface CanonicalAdapter {
-    /**
-     * Adapter capabilities.
-     */
-    readonly capabilities: AdapterCapabilities;
-
     /**
      * Converts input lines to canonical records.
      *
