@@ -6,7 +6,7 @@ import { AdblockSyntax } from '../../src/utils/adblockers';
 
 const JIRA_KEY_PATTERN = /^[A-Z][A-Z0-9]*-\d+$/;
 const CASE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*-\d{3}$/;
-const ORIGIN_PATTERN = /^(?:fuzz:seed=[^,]+,case=\d+|ubo-diff:.+|docs:.+|ubo:.+|adguard-engine:.+)$/;
+const ORIGIN_PATTERN = /^(?:fuzz:seed=[^,]+,case=\d+|ubo-diff:.+|released-diff:.+|docs:.+|ubo:.+|adguard-engine:.+)$/;
 
 /**
  * Compliance layers which execute the same cases.

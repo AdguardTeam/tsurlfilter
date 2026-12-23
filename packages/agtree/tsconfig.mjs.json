@@ -1,0 +1,11 @@
+{
+    "extends": "./tsconfig.base.json",
+    "compilerOptions": {
+        "noEmit": true,
+        "checkJs": true
+    },
+    "include": [
+        "scripts/**/*.mjs",
+        "test/differential/fixtures/*.mjs"
+    ]
+}

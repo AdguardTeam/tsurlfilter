@@ -1,0 +1,5 @@
+{
+    "reference": "corelibs",
+    "lock": "corpus.lock.json",
+    "entries": []
+}

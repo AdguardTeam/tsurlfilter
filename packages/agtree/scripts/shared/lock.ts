@@ -21,6 +21,7 @@ export enum CorpusFileRole {
     AdGuardPlatform = 'adguard-platform',
     AdGuardAuthored = 'adguard-authored',
     AdGuardThirdParty = 'adguard-thirdparty',
+    AbpList = 'abp-list',
     UboModule = 'ubo-module',
     UboLicense = 'ubo-license',
     UboList = 'ubo-list',

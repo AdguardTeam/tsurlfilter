@@ -16,7 +16,9 @@ import {
     it,
 } from 'vitest';
 
-import { CoreLibsRunMode, CoreLibsRunner } from '../../scripts/shared/corelibs-runner';
+import { AgTreeAstAdapter } from '../../scripts/differential/adapters/agtree-ast';
+import { CoreLibsDifferential } from '../../scripts/differential/commands/corelibs';
+import { CoreLibsRunFailure, CoreLibsRunMode, CoreLibsRunner } from '../../scripts/shared/corelibs-runner';
 import { OperationStatus } from '../../scripts/shared/status';
 
 const temporaryDirectories: string[] = [];
@@ -26,7 +28,8 @@ const makeAdapter = (): string => {
     temporaryDirectories.push(directory);
     const executable = path.join(directory, 'adapter.mjs');
     writeFileSync(executable, `#!/usr/bin/env node
-import { closeSync, writeFileSync as markLaunch } from 'node:fs';
+import { closeSync, createReadStream, writeFileSync as markLaunch } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 if (process.env.SYNTHETIC_ADAPTER_MARKER) markLaunch(process.env.SYNTHETIC_ADAPTER_MARKER, 'launched');
 const behavior = process.env.SYNTHETIC_ADAPTER_BEHAVIOR ?? 'success';
 if (behavior === 'drop-stdin') {
@@ -52,11 +55,47 @@ if (behavior === 'flood-total') {
     process.exit(0);
 }
 if (behavior === 'failure') process.exit(3);
+if (behavior === 'records') {
+    await pipeline(createReadStream(process.env.SYNTHETIC_ADAPTER_RECORDS), process.stdout);
+    process.exit(0);
+}
 const rules = input === '' ? [] : input.trimEnd().split(/\\r?\\n/);
 const records = behavior === 'mismatch' ? rules.slice(1) : rules;
 for (const rule of records) {
-    if (behavior === 'invalid') {
+    if (behavior === 'unknown-value') {
+        process.stdout.write(JSON.stringify({
+            cls: 'network-plus', subtype: 'network', accepted: true, exception: false,
+        }) + '\\n');
+    } else if (behavior === 'invalid') {
         process.stdout.write('not-json\\n');
+    } else if (behavior === 'timings') {
+        process.stdout.write(JSON.stringify({
+            cls: 'network',
+            subtype: 'network',
+            accepted: true,
+            exception: rule.startsWith('@@'),
+            timings: [{
+                level: 'L0', workload: 'parser-only', sampleMs: 200, nsPerLine: 100, linesUsed: rules.length,
+            }],
+        }) + '\\n');
+    } else if (behavior === 'inconsistent-timings') {
+        process.stdout.write(JSON.stringify({
+            cls: 'network',
+            subtype: 'network',
+            accepted: true,
+            exception: rule.startsWith('@@'),
+            timings: [{
+                level: 'L0', workload: 'parser-only', sampleMs: 200, nsPerLine: 100, linesUsed: rules.length + 1,
+            }],
+        }) + '\\n');
+    } else if (behavior === 'bogus-timings') {
+        process.stdout.write(JSON.stringify({
+            cls: 'network',
+            subtype: 'network',
+            accepted: true,
+            exception: rule.startsWith('@@'),
+            timings: [{ bogus: true }],
+        }) + '\\n');
     } else {
         process.stdout.write(JSON.stringify({
             cls: 'network',
@@ -94,14 +133,39 @@ describe('optional CoreLibs runner interface', () => {
         expect(result.records).toEqual([]);
     });
 
-    it('treats an empty adapter variable as unavailable', async () => {
-        const result = await CoreLibsRunner.run({
+    it('returns skipped when the adapter variable is empty', async () => {
+        const asynchronous = await CoreLibsRunner.run({
+            rules: ['||example.com^'],
+            environment: { AGTREE_CORELIBS_ADAPTER: '' },
+        });
+        const synchronous = CoreLibsRunner.runSync({
             rules: ['||example.com^'],
             environment: { AGTREE_CORELIBS_ADAPTER: '' },
         });
 
-        expect(result.status).toBe(OperationStatus.Skipped);
-        expect(result.message).toBe('CoreLibs reference unavailable');
+        for (const result of [asynchronous, synchronous]) {
+            expect(result.status).toBe(OperationStatus.Skipped);
+            expect(result.message).toBe('CoreLibs reference unavailable');
+            expect(result.failure).toBeUndefined();
+        }
+    });
+
+    it('maps synchronous spawn exceptions to the unavailable category', async () => {
+        const environment = { AGTREE_CORELIBS_ADAPTER: '\u0000invalid-adapter' };
+        const asynchronous = await CoreLibsRunner.run({
+            rules: ['||example.com^'],
+            environment,
+        });
+        const synchronous = CoreLibsRunner.runSync({
+            rules: ['||example.com^'],
+            environment,
+        });
+
+        for (const result of [asynchronous, synchronous]) {
+            expect(result.status).toBe(OperationStatus.Failed);
+            expect(result.failure).toBe(CoreLibsRunFailure.AdapterUnavailable);
+            expect(result.message).not.toContain('invalid-adapter');
+        }
     });
 
     it('sends one rule per line and reads one canonical record per line', async () => {
@@ -114,6 +178,27 @@ describe('optional CoreLibs runner interface', () => {
         expect(result.records).toHaveLength(2);
         expect(result.records[1]).toMatchObject({ exception: true });
     });
+
+    it('reads one default-size batch of complete records within the default limits', async () => {
+        const list = readFileSync(new URL('../fixtures/ag-base.txt', import.meta.url), 'utf8');
+        const rules = list.split(/\r?\n/).slice(0, CoreLibsDifferential.batchSize);
+        const executable = makeAdapter();
+        const recordsPath = path.join(path.dirname(executable), 'records.ndjson');
+        const records = new AgTreeAstAdapter().toCanonical(rules);
+        writeFileSync(recordsPath, records.map((record) => `${JSON.stringify(record)}\n`).join(''));
+
+        const result = await CoreLibsRunner.run({
+            rules,
+            environment: {
+                ...environmentFor(executable, 'records'),
+                SYNTHETIC_ADAPTER_RECORDS: recordsPath,
+            },
+        });
+
+        expect(rules).toHaveLength(CoreLibsDifferential.batchSize);
+        expect(result.status).toBe(OperationStatus.Passed);
+        expect(result.records).toHaveLength(rules.length);
+    }, 60_000);
 
     it('declares and forwards the timing contract without timing in the runner', async () => {
         const result = await CoreLibsRunner.run({
@@ -165,6 +250,7 @@ describe('optional CoreLibs runner interface', () => {
         ['mismatch', /line.*count|count.*line/i],
         ['failure', /exit|failed/i],
         ['invalid', /JSON|record/i],
+        ['unknown-value', /JSON|record/i],
     ])('returns failed for adapter %s', async (behavior, message) => {
         const result = await CoreLibsRunner.run({
             rules: ['||example.com^', '||example.org^'],
@@ -173,6 +259,62 @@ describe('optional CoreLibs runner interface', () => {
 
         expect(result.status).toBe(OperationStatus.Failed);
         expect(result.message).toMatch(message);
+    });
+
+    it('reports an unavailable adapter when the executable is missing', async () => {
+        const result = await CoreLibsRunner.run({
+            rules: ['||example.com^'],
+            environment: {
+                PATH: process.env.PATH,
+                AGTREE_CORELIBS_ADAPTER: path.join(tmpdir(), 'missing-adapter-executable'),
+            },
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.failure).toBe(CoreLibsRunFailure.AdapterUnavailable);
+        expect(result.message).not.toContain('missing-adapter-executable');
+    });
+
+    it('rejects bogus timing summaries from the adapter', async () => {
+        const result = await CoreLibsRunner.run({
+            rules: ['||example.com^'],
+            environment: environmentFor(makeAdapter(), 'bogus-timings'),
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.failure).toBe(CoreLibsRunFailure.InvalidOutput);
+    });
+
+    it('rejects timing summaries outside timing mode', async () => {
+        const result = await CoreLibsRunner.run({
+            rules: ['||example.com^'],
+            environment: environmentFor(makeAdapter(), 'timings'),
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.failure).toBe(CoreLibsRunFailure.InvalidOutput);
+        expect(result.message).toMatch(/timing mode/i);
+    });
+
+    it('reports an invalid output category for timing summaries that contradict the input', async () => {
+        const result = await CoreLibsRunner.run({
+            rules: ['||example.com^'],
+            environment: environmentFor(makeAdapter(), 'inconsistent-timings'),
+            mode: CoreLibsRunMode.Timing,
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.failure).toBe(CoreLibsRunFailure.InvalidOutput);
+    });
+
+    it('reports an invalid output category for unknown canonical values', async () => {
+        const result = await CoreLibsRunner.run({
+            rules: ['||example.com^'],
+            environment: environmentFor(makeAdapter(), 'unknown-value'),
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.failure).toBe(CoreLibsRunFailure.InvalidOutput);
     });
 
     it('kills an adapter that closes stdin early', async () => {
@@ -236,5 +378,54 @@ describe('optional CoreLibs runner interface', () => {
 
         expect(result.status).toBe(OperationStatus.Failed);
         expect(result.message).toMatch(/one rule|line break/i);
+    });
+});
+
+describe('synchronous CoreLibs probes', () => {
+    it('returns one canonical record for one rule', () => {
+        const result = CoreLibsRunner.runSync({
+            rules: ['@@||example.com^'],
+            environment: environmentFor(makeAdapter()),
+        });
+
+        expect(result.status).toBe(OperationStatus.Passed);
+        expect(result.records).toHaveLength(1);
+        expect(result.records[0]).toMatchObject({ exception: true });
+    });
+
+    it('maps a missing executable to the unavailable category', () => {
+        const result = CoreLibsRunner.runSync({
+            rules: ['||example.com^'],
+            environment: {
+                PATH: process.env.PATH,
+                AGTREE_CORELIBS_ADAPTER: path.join(tmpdir(), 'missing-sync-adapter'),
+            },
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.failure).toBe(CoreLibsRunFailure.AdapterUnavailable);
+        expect(result.message).not.toContain('missing-sync-adapter');
+    });
+
+    it('rejects timing mode in the synchronous probe', () => {
+        const result = CoreLibsRunner.runSync({
+            rules: ['||example.com^'],
+            environment: environmentFor(makeAdapter()),
+            mode: CoreLibsRunMode.Timing,
+            timing: { sampleMs: CoreLibsRunner.minimumTimingSampleMs },
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.message).toMatch(/differential mode/i);
+    });
+
+    it('does not forward adapter stderr', () => {
+        const result = CoreLibsRunner.runSync({
+            rules: ['||example.com^'],
+            environment: environmentFor(makeAdapter(), 'failure'),
+        });
+
+        expect(result.status).toBe(OperationStatus.Failed);
+        expect(result.message).not.toContain('stderr');
     });
 });

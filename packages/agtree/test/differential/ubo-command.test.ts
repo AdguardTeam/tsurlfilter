@@ -24,6 +24,7 @@ describe('uBO sandbox command construction', () => {
         [1, 'unshare: unshare failed: Operation not permitted', undefined],
         [1, 'unshare: unshare failed: Permission denied', undefined],
         [1, 'unshare: unshare(0x50000000): Operation not permitted', undefined],
+        [1, 'unshare: write failed /proc/self/uid_map: Operation not permitted', undefined],
         [null, '', 'ENOENT'],
     ])('recognizes unavailable Linux user namespaces without weakening isolation', (code, stderr, error) => {
         expect(UboSandboxRunner.isUserNamespaceUnavailable('linux', code, stderr, error)).toBe(true);

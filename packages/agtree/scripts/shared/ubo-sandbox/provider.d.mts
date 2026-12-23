@@ -9,9 +9,18 @@ export declare enum UboSuite {
 }
 
 /**
+ * Operations of the sandbox child.
+ */
+export declare enum UboChildMode {
+    Run = 'run',
+    Evaluate = 'evaluate',
+}
+
+/**
  * NDJSON record kinds shared by the sandbox entries and the parent parser.
  */
 export declare enum UboRecordKind {
+    Ready = 'ready',
     Header = 'header',
     Line = 'line',
     Footer = 'footer',

@@ -15,6 +15,11 @@ import { RuntimeKind } from './runtime-kind';
 export { RuntimeKind } from './runtime-kind';
 
 /**
+ * Warning of a report whose artifact is older than the caller source.
+ */
+export const STALE_SOURCE_WARNING = 'Built entry point is stale because a source file is newer';
+
+/**
  * Hash and line count for one corpus input.
  */
 export interface CorpusMetadata {
@@ -326,9 +331,15 @@ export class ReportMetadata {
      * @returns A redacted deep copy.
      */
     public static redact<T>(value: T): T {
+        const root = value as unknown;
+        const reportWrapper = root !== null
+            && typeof root === 'object'
+            && !Array.isArray(root)
+            && (Object.hasOwn(root, 'report') || Object.hasOwn(root, 'discrepancies'));
         const secrets = new Set<string>();
-        const collect = (item: unknown, key = ''): void => {
-            if (/corelibs/i.test(key)) {
+        const collect = (item: unknown, key = '', inMetadata = false): void => {
+            const metadataContext = inMetadata || key === 'meta';
+            if (metadataContext && /corelibs/i.test(key)) {
                 ReportMetadata.collectStrings(item, secrets);
                 return;
             }
@@ -336,18 +347,20 @@ export class ReportMetadata {
                 if (ReportMetadata.isCommandLineKey(key)) {
                     for (let index = 0; index < item.length; index += 1) {
                         const argument = item[index];
-                        if (typeof argument !== 'string' || !/corelibs/i.test(argument)) {
+                        if (!metadataContext || typeof argument !== 'string') {
                             continue;
                         }
                         const assignment = /^([^=]+)=(.*)$/.exec(argument);
-                        if (assignment) {
+                        if (assignment && /corelibs/i.test(assignment[1])) {
                             const [, option, assignedValue] = assignment;
                             const booleanLiteral = ReportMetadata.isBooleanCoreLibsOption(option)
                                 && /^(?:true|false)$/i.test(assignedValue);
                             if (!booleanLiteral) {
                                 secrets.add(assignedValue);
                             }
-                        } else if (!ReportMetadata.isBooleanCoreLibsOption(argument)) {
+                        } else if (argument.startsWith('-')
+                            && /corelibs/i.test(argument)
+                            && !ReportMetadata.isBooleanCoreLibsOption(argument)) {
                             const next = item[index + 1];
                             if (typeof next === 'string') {
                                 secrets.add(next);
@@ -356,40 +369,44 @@ export class ReportMetadata {
                     }
                 }
                 for (const argument of item) {
-                    collect(argument);
+                    collect(argument, '', metadataContext);
                 }
                 return;
             }
             if (item && typeof item === 'object') {
                 for (const [childKey, child] of Object.entries(item)) {
-                    collect(child, childKey);
+                    collect(child, childKey, metadataContext);
                 }
             }
         };
-        collect(value);
+        collect(value, '', !reportWrapper);
 
         const orderedSecrets = [...secrets].filter(Boolean).sort((a, b) => b.length - a.length);
-        const redactValue = (item: unknown, key = ''): unknown => {
+        const redactValue = (item: unknown, key = '', inMetadata = false): unknown => {
+            const metadataContext = inMetadata || key === 'meta';
             if (typeof item === 'boolean') {
                 return item;
             }
-            if (/corelibs/i.test(key)) {
+            if (metadataContext && /corelibs/i.test(key)) {
                 return '[redacted]';
             }
             if (typeof item === 'string') {
                 return orderedSecrets.reduce((text, secret) => text.replaceAll(secret, '[redacted]'), item);
             }
             if (Array.isArray(item)) {
-                return item.map((child) => redactValue(child));
+                return item.map((child) => redactValue(child, '', metadataContext));
             }
             if (item && typeof item === 'object') {
                 return Object.fromEntries(
-                    Object.entries(item).map(([childKey, child]) => [childKey, redactValue(child, childKey)]),
+                    Object.entries(item).map(([childKey, child]) => [
+                        childKey,
+                        redactValue(child, childKey, metadataContext),
+                    ]),
                 );
             }
             return item;
         };
-        return redactValue(value) as T;
+        return redactValue(value, '', !reportWrapper) as T;
     }
 
     /**
@@ -424,7 +441,7 @@ export class ReportMetadata {
         const staleSrc = ReportMetadata.newestMtime(sourceDirectory) > distMtime;
         const warnings: string[] = [];
         if (staleSrc) {
-            warnings.push('Built entry point is stale because a source file is newer');
+            warnings.push(STALE_SOURCE_WARNING);
         }
         const metadata: ReportMetadata = {
             agtreeRev: git(['rev-parse', 'HEAD']).trim(),

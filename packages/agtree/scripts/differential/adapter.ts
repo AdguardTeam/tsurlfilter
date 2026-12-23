@@ -1,9 +1,9 @@
 import type { Platform } from '../../src/compatibility-tables';
 
-import type { CanonicalField, CanonicalRecord } from './canon';
+import type { CanonicalRecord } from './canon';
 
 /**
- * Additional aspects exposed by an adapter.
+ * Aspects compared by the differential tools.
  */
 export enum AdapterAspect {
     Canonical = 'canonical',
@@ -16,23 +16,13 @@ export enum AdapterAspect {
 }
 
 /**
- * Static description of adapter output.
+ * Product whose modifier data decides a validator verdict.
+ *
+ * Values are the platform names shared by the workspace `Platform` class and the released `SpecificPlatform` enum.
  */
-export interface AdapterCapabilities {
-    /**
-     * Whether the adapter can produce its intended output.
-     */
-    readonly enabled: boolean;
-
-    /**
-     * Canonical fields for which the adapter exposes values.
-     */
-    readonly fields: readonly CanonicalField[];
-
-    /**
-     * Additional comparison aspects exposed by the adapter.
-     */
-    readonly aspects: readonly AdapterAspect[];
+export enum ValidatorProduct {
+    AdguardForWindows = 'AdgOsWindows',
+    UboForFirefox = 'UboExtFirefox',
 }
 
 /**
@@ -49,11 +39,6 @@ export interface AdapterOptions {
  * Common differential adapter contract.
  */
 export interface CanonicalAdapter {
-    /**
-     * Adapter capabilities.
-     */
-    readonly capabilities: AdapterCapabilities;
-
     /**
      * Converts input lines to canonical records.
      *

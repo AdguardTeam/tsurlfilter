@@ -41,8 +41,6 @@ describe('AGTree AST adapter', () => {
                 ['DOMAIN', [['Example.COM', false], ['example.org', true]]],
             ],
         });
-        expect(agtreeAstAdapter.capabilities.enabled).toBe(true);
-        expect(agtreeAstAdapter.capabilities.fields).toContain(CanonicalField.NetModifiers);
     });
 
     it('preserves cosmetic domains, separators, bodies, and negation', () => {
@@ -112,6 +110,28 @@ describe('AGTree AST adapter', () => {
             [CanonicalField.PreDirective]: 'if',
             [CanonicalField.PreValue]: 'adguard',
         });
+    });
+
+    it('gives response header rules their own subtype', () => {
+        const [rule, exception, other] = agtreeAstAdapter.toCanonical([
+            'example.com##^responseheader(location)',
+            'example.com#@#^responseheader(refresh)',
+            'example.com##^script:has-text(responseheader(location))',
+        ]);
+
+        expect(rule).toMatchObject({
+            cls: CanonicalClass.Cosmetic,
+            subtype: CanonicalSubtype.ResponseHeader,
+            exception: false,
+            [CanonicalField.RhHeader]: 'location',
+            [CanonicalField.HtmlBody]: CanonicalSentinel.NotApplicable,
+        });
+        expect(exception).toMatchObject({
+            subtype: CanonicalSubtype.ResponseHeader,
+            exception: true,
+            [CanonicalField.RhHeader]: 'refresh',
+        });
+        expect(other.subtype).toBe(CanonicalSubtype.Html);
     });
 
     it('marks rejection without structural classification as not exposed', () => {

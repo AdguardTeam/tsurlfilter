@@ -1,39 +1,13 @@
 import { RuleKind, RuleParserPipeline } from '../../../src';
-import { AdapterAspect, type AdapterCapabilities, type CanonicalAdapter } from '../adapter';
-import {
-    CANONICAL_FIELDS,
-    CanonicalClass,
-    CanonicalField,
-    type CanonicalRecord,
-    CanonicalSentinel,
-} from '../canon';
+import type { CanonicalAdapter } from '../adapter';
+import { CanonicalClass, type CanonicalRecord, CanonicalSentinel } from '../canon';
 
 import { AgTreeCanon } from './agtree-canon';
-
-const EXPOSED_FIELDS = CANONICAL_FIELDS.filter((field) => ![
-    CanonicalField.NetAnchors,
-    CanonicalField.NetTypes,
-    CanonicalField.RhHeader,
-].includes(field));
 
 /**
  * Canonical adapter backed by the current AGTree AST parser.
  */
 export class AgTreeAstAdapter implements CanonicalAdapter {
-    /**
-     * Static adapter capabilities.
-     */
-    public static readonly capabilities: AdapterCapabilities = {
-        enabled: true,
-        fields: EXPOSED_FIELDS,
-        aspects: [AdapterAspect.Canonical],
-    };
-
-    /**
-     * Adapter capabilities.
-     */
-    public readonly capabilities = AgTreeAstAdapter.capabilities;
-
     /**
      * Reused parser pipeline.
      */

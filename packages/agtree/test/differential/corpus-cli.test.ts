@@ -287,4 +287,19 @@ describe('corpus command line interface', () => {
         expect(rejected.code).toBe(1);
         expect(rejected.result.error).toMatch(/unknown repository/i);
     });
+
+    it.each([
+        ['no operation', [], /operation/],
+        ['an unknown operation', ['generate'], /acquire, verify/],
+        ['a candidate option for verification', ['verify', '--latest'], /does not accept --latest/],
+        ['a revision for verification', ['verify', '--revision', COMMIT], /does not accept --latest/],
+        ['an unknown option', ['verify', '--unknown'], /unknown option/],
+        ['a missing value', ['acquire', '--lock', '--offline'], /requires a value/],
+    ])('rejects %s', async (_name, argv, message) => {
+        const rejected = await run(argv);
+
+        expect(rejected.code).toBe(1);
+        expect(rejected.result.status).toBe('failed');
+        expect(rejected.result.error).toMatch(message);
+    });
 });

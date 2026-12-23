@@ -2,10 +2,9 @@ import * as AGTreeV4 from 'agtree-v4';
 import * as AGTreeV5 from 'agtree-v5';
 
 import { type AnyRule, QuoteUtils } from '../../../src';
-import { AdapterAspect, type AdapterCapabilities, type CanonicalAdapter } from '../adapter';
-import { type CanonicalRecord, CanonicalSentinel } from '../canon';
+import type { CanonicalAdapter, ValidatorProduct } from '../adapter';
+import { CanonicalClass, type CanonicalRecord, CanonicalSentinel } from '../canon';
 
-import { AgTreeAstAdapter } from './agtree-ast';
 import { AgTreeCanon, type AstDomain } from './agtree-canon';
 
 /**
@@ -305,6 +304,31 @@ interface ReleasedParserOptions {
 }
 
 /**
+ * Released network modifier fields read by the validator boundary.
+ */
+interface ReleasedModifier {
+    /**
+     * Modifier name node.
+     */
+    name: { value: string };
+}
+
+/**
+ * Released modifier validation result.
+ */
+interface ReleasedValidation {
+    /**
+     * Whether the modifier is valid for the product.
+     */
+    valid: boolean;
+
+    /**
+     * Validation error.
+     */
+    error?: string;
+}
+
+/**
  * Released node-conversion result.
  */
 interface ReleasedNodeConversion {
@@ -401,6 +425,27 @@ interface ReleasedLibrary {
     };
 
     /**
+     * Released platform bits keyed by platform name.
+     */
+    readonly SpecificPlatform: Readonly<Record<ValidatorProduct, number>>;
+
+    /**
+     * Released network modifier validator.
+     */
+    readonly modifierValidator: {
+        /**
+         * Validates one modifier.
+         *
+         * @param platforms Platform bits.
+         * @param modifier Released modifier node.
+         * @param isException Whether the rule is an exception.
+         *
+         * @returns Validation result.
+         */
+        validate(platforms: number, modifier: ReleasedModifier, isException: boolean): ReleasedValidation;
+    };
+
+    /**
      * Released domain-list parser.
      */
     readonly DomainListParser: {
@@ -428,30 +473,18 @@ interface ReleasedLibrary {
  */
 export class AgTreeReleasedAdapter implements CanonicalAdapter {
     /**
-     * Static capabilities for canonical and released-only aspects.
-     */
-    public static readonly capabilities: AdapterCapabilities = {
-        ...AgTreeAstAdapter.capabilities,
-        aspects: [
-            AdapterAspect.Canonical,
-            AdapterAspect.Verdict,
-            AdapterAspect.Type,
-            AdapterAspect.Syntax,
-            AdapterAspect.Facts,
-            AdapterAspect.Text,
-            AdapterAspect.Conversion,
-        ],
-    };
-
-    /**
-     * Adapter capabilities.
-     */
-    public readonly capabilities = AgTreeReleasedAdapter.capabilities;
-
-    /**
      * Selected exact release alias.
      */
     public readonly version: ReleasedVersion;
+
+    /**
+     * Exact released package version loaded from its module.
+     *
+     * @returns Released package version string.
+     */
+    public get packageVersion(): string {
+        return this.library.AGTREE_VERSION;
+    }
 
     /**
      * Released module namespace.
@@ -477,6 +510,59 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
      */
     public toCanonical(lines: readonly string[]): ReleasedCanonicalRecord[] {
         return lines.map((line) => this.convertLine(line));
+    }
+
+    /**
+     * Applies the released modifier validator to records of the same release.
+     *
+     * The workspace validator adapter must be compared with this result. A comparison with the plain
+     * parser verdict reports every modifier that the product does not support as a difference.
+     *
+     * @param lines Input lines.
+     * @param records Records returned by {@link toCanonical} for the same lines.
+     * @param product Product that decides the verdict.
+     *
+     * @returns Records with the parser and validator verdict.
+     */
+    public validate(
+        lines: readonly string[],
+        records: readonly ReleasedCanonicalRecord[],
+        product: ValidatorProduct,
+    ): ReleasedCanonicalRecord[] {
+        return records.map((record, index) => {
+            if (record.cls !== CanonicalClass.Network || record.accepted !== true) {
+                return record;
+            }
+            const error = this.modifierError(lines[index], product);
+            return error === null ? record : { ...record, accepted: false, error };
+        });
+    }
+
+    /**
+     * Gets the first released modifier validation error of a network rule.
+     *
+     * @param line Input line that the released parser accepts.
+     * @param product Product that decides the verdict.
+     *
+     * @returns Validation error, or null for a valid rule.
+     */
+    private modifierError(line: string, product: ValidatorProduct): string | null {
+        const node = this.library.RuleParser.parse(line, this.library.defaultParserOptions) as ReleasedRule & {
+            exception?: boolean;
+            modifiers?: { children: ReleasedModifier[] };
+        };
+        const platform = this.library.SpecificPlatform[product];
+        for (const modifier of node.modifiers?.children ?? []) {
+            try {
+                const result = this.library.modifierValidator.validate(platform, modifier, node.exception === true);
+                if (!result.valid) {
+                    return `validator: ${modifier.name.value}: ${result.error ?? 'invalid modifier'}`;
+                }
+            } catch (error) {
+                return `validator: ${error instanceof Error ? error.message : String(error)}`;
+            }
+        }
+        return null;
     }
 
     /**
@@ -618,7 +704,7 @@ export class AgTreeReleasedAdapter implements CanonicalAdapter {
      *
      * @returns Common syntax name.
      */
-    private static syntaxName(syntax: unknown): ReleasedSyntax | string | null {
+    public static syntaxName(syntax: unknown): ReleasedSyntax | string | null {
         if (typeof syntax === 'string') {
             return {
                 Common: ReleasedSyntax.Common,

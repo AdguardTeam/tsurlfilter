@@ -289,7 +289,7 @@ module.exports = {
     parser: '@typescript-eslint/parser',
     parserOptions: {
         tsconfigRootDir: path.join(__dirname),
-        project: 'tsconfig.json',
+        project: ['tsconfig.json', 'tsconfig.mjs.json'],
     },
     plugins: [
         'import',
@@ -348,6 +348,23 @@ module.exports = {
                 'jsdoc/require-description': ['error', {
                     contexts: JSDOC_TEST_CONTEXTS,
                 }],
+            },
+        },
+        {
+            // Plain modules run in a restricted Node child without the TypeScript loader, so they describe
+            // their types in JSDoc and import with file extensions. `tsconfig.mjs.json` checks their types.
+            files: ['**/*.mjs'],
+            rules: {
+                '@typescript-eslint/explicit-member-accessibility': 'off',
+                'import/extensions': ['error', 'always', { ignorePackages: true }],
+                'jsdoc/no-types': 'off',
+                'jsdoc/multiline-blocks': ['error', {
+                    noSingleLineBlocks: true,
+                    singleLineTags: ['type', 'typedef'],
+                }],
+                'no-param-reassign': ['error', { props: false }],
+                'jsdoc/require-param-type': 'error',
+                'jsdoc/require-returns-type': 'error',
             },
         },
         {

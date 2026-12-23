@@ -2,6 +2,10 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Command, Option } from 'commander';
+
+import { CliOptions } from '../shared/cli-options';
+
 import { PerformanceReport } from './report';
 import { PerformanceCommandStatus } from './status';
 
@@ -50,34 +54,18 @@ export class CompareCli {
      * @returns Validated comparison options.
      */
     public static parseArgs(argv: string[]): CompareCommandOptions {
-        const positional: string[] = [];
-        let format = ComparisonFormat.Json;
-        let againstMergeBase = false;
-        for (let index = 0; index < argv.length; index += 1) {
-            const argument = argv[index];
-            if (argument === '--merge-base') {
-                againstMergeBase = true;
-                continue;
-            }
-            if (argument === '--format') {
-                const value = argv[index + 1];
-                if (value !== ComparisonFormat.Json && value !== ComparisonFormat.Markdown) {
-                    throw new Error('The --format value must be json or md');
-                }
-                format = value;
-                index += 1;
-                continue;
-            }
-            if (argument.startsWith('--')) {
-                throw new Error(`Unknown option: ${argument}`);
-            }
-            positional.push(argument);
-        }
-        if (positional.length !== 2) {
-            throw new Error('Use perf:compare <a> <b> [--format md]');
-        }
+        const command = new Command()
+            .argument('<reference>', 'Reference report path')
+            .argument('<head>', 'Head report path')
+            .addOption(new Option('--format <format>', 'Output format')
+                .choices(Object.values(ComparisonFormat))
+                .default(ComparisonFormat.Json))
+            .option('--merge-base', 'The reference is the merge base', false);
+        CliOptions.parse(command, argv);
+        const [reference, head] = command.args;
+        const { format, mergeBase } = command.opts<{ format: ComparisonFormat; mergeBase: boolean }>();
         return {
-            reference: positional[0], head: positional[1], format, againstMergeBase,
+            reference, head, format, againstMergeBase: mergeBase,
         };
     }
 

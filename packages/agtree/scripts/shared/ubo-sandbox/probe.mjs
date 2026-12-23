@@ -16,12 +16,14 @@ const probes = [];
  *
  * @param {string} name Public probe name.
  * @param {() => unknown} operation Operation that must be refused.
+ *
  * @returns {Promise<void>} Resolves after recording the result.
  */
 const probe = async (name, operation) => {
     try {
-        const result = await operation();
+        const result = /** @type {{error?: unknown}|undefined} */ (await operation());
         if (result?.error) {
+            // eslint-disable-next-line @typescript-eslint/no-throw-literal -- `spawnSync` reports its error here.
             throw result.error;
         }
         probes.push({ name, refused: false });
@@ -29,7 +31,9 @@ const probe = async (name, operation) => {
         probes.push({
             name,
             refused: true,
-            code: error?.code ?? error?.constructor?.name ?? 'Error',
+            code: /** @type {NodeJS.ErrnoException|undefined} */ (error)?.code
+                ?? error?.constructor?.name
+                ?? 'Error',
         });
     }
 };
@@ -52,6 +56,7 @@ await probe(UboProbeName.Worker, () => {
     const worker = new Worker(new URL('./child.mjs', import.meta.url));
     return worker.terminate();
 });
+// eslint-disable-next-line no-eval -- The probe checks that the sandbox refuses code generation.
 await probe(UboProbeName.Eval, () => eval('0'));
 await probe(UboProbeName.OutsideRead, () => readFileSync('/etc/hosts'));
 const allowedEnvironment = new Set(['PATH', 'LANG']);

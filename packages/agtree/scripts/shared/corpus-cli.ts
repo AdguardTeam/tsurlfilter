@@ -3,8 +3,11 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Argument, Command } from 'commander';
+
 import { type AcquisitionResult, CorpusAcquisition } from './acquisition';
 import { AcquisitionError } from './acquisition-error';
+import { CliOptions } from './cli-options';
 import {
     type CorpusFileRequest,
     CorpusFileRole,
@@ -21,12 +24,51 @@ import {
     type AdGuardFilterMetadata,
     type AdGuardFilterRevision,
     type AdGuardPlatformPair,
+    AdGuardProviderRegistry,
 } from './providers/index';
 import { OperationStatus } from './status';
 import { TransportUnavailableError } from './transport-error';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DEFAULT_LOCK_PATH = path.join(PACKAGE_ROOT, 'test', 'differential', 'corpus.lock.json');
+
+/**
+ * Corpus command operations.
+ */
+enum CorpusOperation {
+    Acquire = 'acquire',
+    Verify = 'verify',
+}
+
+/**
+ * Parsed corpus command options.
+ */
+interface CorpusCommandOptions {
+    /**
+     * Source lock path override.
+     */
+    lock?: string;
+
+    /**
+     * Shared cache root override.
+     */
+    cacheRoot?: string;
+
+    /**
+     * Whether to acquire candidate revisions instead of the pinned ones.
+     */
+    latest: boolean;
+
+    /**
+     * Exact revisions for a candidate acquisition.
+     */
+    revision?: string;
+
+    /**
+     * Whether network access is disabled.
+     */
+    offline: boolean;
+}
 
 /**
  * Byte comparison result for one platform pair.
@@ -100,32 +142,22 @@ export class CorpusCli {
     /**
      * Runs acquire or verify and returns a process exit code.
      *
-     * @param argv Command arguments after the operation.
+     * @param argv Operation and its options.
      * @param environment Process environment.
      *
      * @returns Zero for passed, one for failed, or two for unavailable infrastructure.
      */
     public static async main(argv: string[], environment: NodeJS.ProcessEnv): Promise<number> {
-        const [operation, ...flags] = argv;
         try {
-            const options = CorpusCli.parseFlags(flags);
+            const { operation, options } = CorpusCli.parseArgs(argv);
             const lockPath = path.resolve(options.lock ?? DEFAULT_LOCK_PATH);
             const lock = await LockFile.read(lockPath);
-            const cacheRoot = path.resolve(options['cache-root'] ?? CorpusAcquisition.defaultCacheRoot(environment));
-            if (operation === 'acquire') {
-                const result = await CorpusCli.acquire(lock, cacheRoot, options, environment);
-                CorpusCli.print(result);
-                return CorpusCli.exitCode(result.status);
-            }
-            if (operation === 'verify') {
-                if (options.latest !== undefined || options.revision !== undefined) {
-                    throw new Error('The verify command does not accept --latest or --revision');
-                }
-                const result = await CorpusCli.verify(lock, cacheRoot);
-                CorpusCli.print(result);
-                return CorpusCli.exitCode(result.status);
-            }
-            throw new Error('Use the corpus:acquire or corpus:verify package command');
+            const cacheRoot = path.resolve(options.cacheRoot ?? CorpusAcquisition.defaultCacheRoot(environment));
+            const result = operation === CorpusOperation.Acquire
+                ? await CorpusCli.acquire(lock, cacheRoot, options, environment)
+                : await CorpusCli.verify(lock, cacheRoot);
+            CorpusCli.print(result);
+            return CorpusCli.exitCode(result.status);
         } catch (error) {
             const status = CorpusCli.errorStatus(error);
             CorpusCli.print({
@@ -149,18 +181,18 @@ export class CorpusCli {
     private static async acquire(
         lock: DifferentialLock,
         cacheRoot: string,
-        options: Record<string, string>,
+        options: CorpusCommandOptions,
         environment: NodeJS.ProcessEnv,
     ): Promise<AcquisitionResult & { files: number; bytes: number; candidateLockPath?: string }> {
-        const transport = options.offline === undefined
-            ? new NodeAcquisitionTransport()
-            : new OfflineAcquisitionTransport();
+        const transport = options.offline
+            ? new OfflineAcquisitionTransport()
+            : new NodeAcquisitionTransport();
         const common = {
             cacheRoot,
             transport,
             githubToken: environment.GITHUB_TOKEN,
         };
-        if (options.latest === undefined) {
+        if (!options.latest) {
             if (options.revision !== undefined) {
                 throw new Error('Use --latest with --revision');
             }
@@ -281,6 +313,7 @@ export class CorpusCli {
             if (!pair) {
                 throw new Error(`The corpus lock has an AdGuard platform output without a provider pair: ${file.path}`);
             }
+            AdGuardProviderRegistry.get('filter_2_Base', pair.platform);
             return pair;
         });
     }
@@ -363,35 +396,29 @@ export class CorpusCli {
     }
 
     /**
-     * Parses CLI flags without starting any I/O.
+     * Parses the operation and its options without starting any I/O.
      *
-     * @param flags Raw flags.
+     * @param argv Operation and its options.
      *
-     * @returns Flag values. Boolean flags have an empty value.
+     * @returns Selected operation and option values.
+     *
+     * @throws If the arguments are not valid for the operation.
      */
-    private static parseFlags(flags: string[]): Record<string, string> {
-        const options: Record<string, string> = {};
-        for (let index = 0; index < flags.length; index += 1) {
-            const flag = flags[index];
-            if (!flag.startsWith('--')) {
-                throw new Error(`Unexpected argument: ${flag}`);
-            }
-            const name = flag.slice(2);
-            if (name === 'latest' || name === 'offline') {
-                options[name] = '';
-                continue;
-            }
-            if (!['lock', 'cache-root', 'revision'].includes(name)) {
-                throw new Error(`Unknown option: ${flag}`);
-            }
-            const value = flags[index + 1];
-            if (!value || value.startsWith('--')) {
-                throw new Error(`Option requires a value: ${flag}`);
-            }
-            options[name] = value;
-            index += 1;
+    private static parseArgs(argv: string[]): { operation: CorpusOperation; options: CorpusCommandOptions } {
+        const command = new Command()
+            .addArgument(new Argument('<operation>', 'Corpus operation').choices(Object.values(CorpusOperation)))
+            .option('--lock <path>', 'Source lock path')
+            .option('--cache-root <directory>', 'Shared cache root')
+            .option('--latest', 'Acquire candidate revisions', false)
+            .option('--revision <revisions>', 'Exact candidate revisions')
+            .option('--offline', 'Do not use the network', false);
+        CliOptions.parse(command, argv);
+        const operation = command.args[0] as CorpusOperation;
+        const options = command.opts<CorpusCommandOptions>();
+        if (operation === CorpusOperation.Verify && (options.latest || options.revision !== undefined)) {
+            throw new Error('The verify command does not accept --latest or --revision');
         }
-        return options;
+        return { operation, options };
     }
 
     /**

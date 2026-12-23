@@ -5,6 +5,7 @@
  * @param {object} context Resolution context.
  * @param {string} [context.parentURL] Parent module URL.
  * @param {Function} nextResolve Next loader hook.
+ *
  * @returns {Promise<object>} Module resolution.
  */
 export async function resolve(specifier, context, nextResolve) {

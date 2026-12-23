@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 /**
- * uBO corpus suite selection.
+ * Selection of a uBO corpus suite.
  *
  * @enum {string}
  */
@@ -11,11 +11,22 @@ export const UboSuite = Object.freeze({
 });
 
 /**
+ * Operations of the sandbox child.
+ *
+ * @enum {string}
+ */
+export const UboChildMode = Object.freeze({
+    Run: 'run',
+    Evaluate: 'evaluate',
+});
+
+/**
  * NDJSON record kinds shared by the sandbox entries and the parent parser.
  *
  * @enum {string}
  */
 export const UboRecordKind = Object.freeze({
+    Ready: 'ready',
     Header: 'header',
     Line: 'line',
     Footer: 'footer',
@@ -38,10 +49,31 @@ export const UboProbeName = Object.freeze({
 });
 
 /**
+ * Preparser condition branches. The values match the `ConditionBranch` enum of the TypeScript line records.
+ *
+ * @type {Readonly<{
+ *     If: import('../lines').ConditionBranch.If,
+ *     Else: import('../lines').ConditionBranch.Else,
+ * }>}
+ */
+const ConditionBranch = Object.freeze({
+    If: /** @type {import('../lines').ConditionBranch.If} */ ('if'),
+    Else: /** @type {import('../lines').ConditionBranch.Else} */ ('else'),
+});
+
+/**
+ * Physical source record before logical line joining.
+ *
+ * @typedef {Omit<import('./provider.d.mts').UboLineRecord, 'lineEnd' | 'active'> & {offset: number}} UboPhysicalRecord
+ */
+
+/**
  * Shared uBO corpus transformations used by offline tests and the sandbox child.
  */
 export class UboProvider {
-    /** File paths in the deterministic small suite. */
+    /**
+     * File paths in the deterministic small suite.
+     */
     static smallPaths = Object.freeze([
         'filters/filters.txt',
         'filters/filters-2026.txt',
@@ -52,6 +84,7 @@ export class UboProvider {
      * Removes a leading Unicode BOM.
      *
      * @param {string} text Source text.
+     *
      * @returns {string} Text without a leading BOM.
      */
     static stripBom(text) {
@@ -62,6 +95,7 @@ export class UboProvider {
      * Splits physical lines into uBO logical lines with activity and provenance.
      *
      * @param {import('./provider.d.mts').UboLogicalLinesInput} input Source text and preparser ranges.
+     *
      * @returns {import('./provider.d.mts').UboLineRecord[]} Logical lines.
      */
     static logicalLines(input) {
@@ -92,6 +126,7 @@ export class UboProvider {
      * Records include edges without reading or expanding targets.
      *
      * @param {import('./provider.d.mts').UboSourceFile[]} files Source files.
+     *
      * @returns {import('./provider.d.mts').UboIncludeRecord[]} Include edges in source order.
      */
     static includeGraph(files) {
@@ -120,6 +155,7 @@ export class UboProvider {
      *
      * @param {string[]} paths Available repository-relative paths.
      * @param {import('./provider.d.mts').UboSuite} suite Suite selection.
+     *
      * @returns {string[]} Selected paths in deterministic order.
      */
     static selectPaths(paths, suite) {
@@ -137,7 +173,9 @@ export class UboProvider {
      *
      * @param {string} file Stable file identifier.
      * @param {string} text BOM-stripped source text.
-     * @returns {object[]} Physical source records.
+     *
+     * @returns {UboPhysicalRecord[]} Physical source records.
+     *
      * @throws If a lone CR remains after CRLF handling.
      */
     static physicalLines(file, text) {
@@ -147,8 +185,11 @@ export class UboProvider {
         if (text.length === 0) {
             return [];
         }
+        /** @type {UboPhysicalRecord[]} */
         const records = [];
+        /** @type {UboPhysicalRecord['cond']} */
         const stack = [];
+        /** @type {string|null} */
         let affinity = null;
         let offset = 0;
         let line = 0;
@@ -163,6 +204,7 @@ export class UboProvider {
             }
             const trimmed = raw.trim();
             const previous = records.length > 0 ? records[records.length - 1].text : null;
+            /** @type {UboPhysicalRecord} */
             const record = {
                 file,
                 line: line + 1,
@@ -175,10 +217,10 @@ export class UboProvider {
             records.push(record);
             line += 1;
             if (raw.startsWith('!#if')) {
-                stack.push({ expr: raw.slice(4).trim(), branch: 'if' });
+                stack.push({ expr: raw.slice(4).trim(), branch: ConditionBranch.If });
             } else if (raw.startsWith('!#else')) {
                 if (stack.length > 0) {
-                    stack[stack.length - 1].branch = 'else';
+                    stack[stack.length - 1].branch = ConditionBranch.Else;
                 }
                 record.cond = stack.slice(0, -1).map((condition) => ({ ...condition }));
             } else if (raw.startsWith('!#endif')) {
@@ -187,7 +229,7 @@ export class UboProvider {
             } else if (trimmed.startsWith('!#safari_cb_affinity')) {
                 const match = /^!#safari_cb_affinity(\((.*)\))?\s*$/.exec(trimmed);
                 if (match?.[1]) {
-                    affinity = match[2];
+                    [, , affinity] = match;
                 } else if (match) {
                     record.affinity = null;
                     affinity = null;
@@ -205,7 +247,8 @@ export class UboProvider {
      * Tests whether a character offset belongs to a kept preparser range.
      *
      * @param {number} offset Character offset.
-     * @param {number[]|undefined} keptRanges Kept start and end offsets.
+     * @param {ReadonlyArray<number>|undefined} keptRanges Kept start and end offsets.
+     *
      * @returns {boolean|null} Activity, or null without a preparser.
      */
     static isActiveAt(offset, keptRanges) {
@@ -225,6 +268,7 @@ export class UboProvider {
      *
      * @param {string} file Including file.
      * @param {string} target Include target.
+     *
      * @returns {string|null} Repository-relative target or null for an external target.
      */
     static resolveInclude(file, target) {

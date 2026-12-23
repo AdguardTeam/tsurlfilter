@@ -1,0 +1,1783 @@
+{
+    "reference": "released",
+    "baseline": "agtree-v5",
+    "lock": "corpus.lock.json",
+    "entries": [
+        {
+            "id": "V5-D001",
+            "match": {
+                "field": "released.syntax",
+                "family": "comment/preparser",
+                "signature": "common->mask3",
+                "inputPattern": "^!#(?:if|else|endif|include|safari_cb_affinity\\$)",
+                "aspect": "syntax"
+            },
+            "class": "agtree-defect",
+            "explanation": "The conditional and include directives report a combined AdGuard and uBlock Origin syntax value. The previous version reports the common syntax.",
+            "references": [
+                "AG-63806",
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#preprocessor-directives"
+            ],
+            "justification": "AG-63806 makes the syntax of these directives common again as part of the single-valued syntax contract.",
+            "regressionTest": "test/unit/released-differences.test.ts#[AG-63806] conditional and include directives have common syntax",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 82,
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 980,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 74,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 861,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 82,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 980
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "6.0.0"
+            },
+            "example": {
+                "input": "!#else",
+                "old": "common",
+                "new": "mask3"
+            },
+            "changelog": "CHANGELOG.md#The parser, generator and converter stack was rewritten around a zero-AST"
+        },
+        {
+            "id": "V5-D002",
+            "match": {
+                "field": "released.syntax",
+                "family": "comment/preparser",
+                "signature": "common->adg",
+                "inputPattern": "^!#safari_cb_affinity",
+                "aspect": "syntax"
+            },
+            "class": "adguard-specific",
+            "explanation": "The Safari affinity directive reports the AdGuard syntax. The previous version reports the common syntax.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#safari-affinity-directive"
+            ],
+            "justification": "Only AdGuard products support this directive.",
+            "regressionTest": "test/unit/released-differences.test.ts#the Safari directive has AdGuard syntax",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 44,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 27,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 44
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "!#safari_cb_affinity",
+                "old": "common",
+                "new": "adg"
+            },
+            "changelog": "CHANGELOG.md#The `syntax` of the `!#safari_cb_affinity` directive is AdGuard instead of"
+        },
+        {
+            "id": "V5-D003",
+            "match": [
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "cosmetic/elemhide",
+                    "signature": "status converted->converted forms 1->1 -+' -+-a -+\\ -a+ -a+a",
+                    "inputPattern": "#@?\\??#.*:(?:contains|-abp-contains|has-text)\\(",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "cosmetic/elemhide",
+                    "signature": "status converted->converted forms 1->1 -+' -+-a -a+ -a+a",
+                    "inputPattern": "#@?\\??#.*:(?:contains|-abp-contains|has-text)\\(",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "normalization-difference",
+            "explanation": "The uBlock Origin form of an element hiding rule uses :has-text() with a quoted argument. The previous version keeps the :contains() alias with a raw argument.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjecthas-textneedle"
+            ],
+            "justification": "uBlock Origin removes one pair of outer quotes from the argument, so both forms match the same text and the quotes protect special characters.",
+            "regressionTest": "test/converter/released-differences.test.ts#quotes the uBlock Origin text argument of element hiding rules",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 1015,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 1015,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 1015
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "decrypt.co#?#span:contains(AD)",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "decrypt.co##span:contains(AD)"
+                    ]
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "decrypt.co##span:has-text('AD')"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#ADG→uBO conversion writes the `:contains()` text of element hiding rules as a"
+        },
+        {
+            "id": "V5-D004",
+            "match": [
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->converted forms 1->1 -+a --a+ -a+a",
+                    "inputPattern": "#%#//scriptlet\\((['\"])prevent-(?:window-open|setTimeout|setInterval|requestAnimationFrame|addEventListener|xhr|bab)\\1",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->converted forms 1->1 -+a -a+a-",
+                    "inputPattern": "#%#//scriptlet\\((['\"])prevent-(?:window-open|setTimeout|setInterval|requestAnimationFrame|addEventListener|xhr|bab)\\1",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->converted forms 1->1 -+a- -a-a+",
+                    "inputPattern": "#%#//scriptlet\\((['\"])prevent-(?:window-open|setTimeout|setInterval|requestAnimationFrame|addEventListener|xhr|bab)\\1",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "normalization-difference",
+            "explanation": "The converted uBlock Origin scriptlet has its current canonical name. The previous version writes an older alias of the same scriptlet.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Resources-Library"
+            ],
+            "justification": "uBlock Origin resolves both names to the same scriptlet.",
+            "regressionTest": "test/converter/released-differences.test.ts#uses the current uBlock Origin name of the %s scriptlet",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 1293,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 949,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 1293
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "fc.lc#%#//scriptlet(\"prevent-window-open\")",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "fc.lc##+js(no-window-open-if)"
+                    ]
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "fc.lc##+js(prevent-window-open)"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#Scriptlet compatibility data uses current upstream canonical names and"
+        },
+        {
+            "id": "V5-D005",
+            "match": {
+                "field": "released.conversion.ubo",
+                "family": "cosmetic/scriptlet",
+                "signature": "status error->converted forms 0->1 error=Scriptlet '…' is not supported in uBlock Origin.",
+                "inputPattern": "#%#//scriptlet\\((['\"])(?:noeval|prevent-popads-net|prevent-navigation)\\1",
+                "aspect": "conversion"
+            },
+            "class": "reference-defect",
+            "explanation": "The previous version has no uBlock Origin counterpart for these scriptlets and rejects the conversion. The current data contains them.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Resources-Library"
+            ],
+            "justification": "The new rows map the scriptlets to equivalent uBlock Origin scriptlets.",
+            "regressionTest": "test/converter/released-differences.test.ts#converts the %s scriptlet that had no uBlock Origin counterpart",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 7,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 7,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 7
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "hitomi.la#%#//scriptlet('noeval')",
+                "old": {
+                    "status": "error",
+                    "error": "Scriptlet \"noeval\" is not supported in uBlock Origin."
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "hitomi.la##+js(noeval)"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#Scriptlet compatibility data now covers the current AdGuard Scriptlets,"
+        },
+        {
+            "id": "V5-D006",
+            "match": {
+                "field": "released.conversion.ubo",
+                "family": "cosmetic/scriptlet",
+                "signature": "status error->converted forms 0->1 error=Scriptlet '…' is not supported in uBlock Origin.",
+                "inputPattern": "#%#//scriptlet\\((['\"])amazon-apstag\\1",
+                "aspect": "conversion"
+            },
+            "class": "agtree-defect",
+            "explanation": "The conversion succeeds, but the output has a stale spelling of the uBlock Origin resource amazon_apstag. The previous version rejects the conversion.",
+            "references": [
+                "AG-63802",
+                "https://github.com/gorhill/uBlock/wiki/Resources-Library"
+            ],
+            "justification": "AG-63802 corrects the stale uBlock Origin resource names.",
+            "regressionTest": "test/converter/released-differences.test.ts#[AG-63802] uses the uBlock Origin resource name of the amazon-apstag scriptlet",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 2,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 1,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 2
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "6.0.0"
+            },
+            "example": {
+                "input": "theroot.com#%#//scriptlet('amazon-apstag')",
+                "old": {
+                    "status": "error",
+                    "error": "Scriptlet \"amazon-apstag\" is not supported in uBlock Origin."
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "theroot.com##+js(amazon-apstag)"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#Scriptlet compatibility data now covers the current AdGuard Scriptlets,"
+        },
+        {
+            "id": "V5-D007",
+            "match": [
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->converted forms 1->1 -+a --a+ -\\+ -a+a",
+                    "inputPattern": "#%#//scriptlet\\('.*\\\\'",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->converted forms 1->1 -+a- --a+ -\\+",
+                    "inputPattern": "#%#//scriptlet\\('.*\\\\'",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->converted forms 1->1 -\\+",
+                    "inputPattern": "#%#//scriptlet\\('.*\\\\'",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "The converted parameter contains a plain quote for the escaped quote \\' of the AdGuard parameter. The previous version leaves the backslash in the unquoted uBlock Origin parameter. Rules with a renamed scriptlet also show the new canonical name.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#scriptlets",
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#scriptlet-injection"
+            ],
+            "justification": "The backslash only escapes the AdGuard quote and is not part of the parameter value.",
+            "regressionTest": "test/converter/released-differences.test.ts#decodes escaped quotes of AdGuard scriptlet parameters for uBlock Origin",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 4,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 3,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 4
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "xxx18.uno#%#//scriptlet('prevent-setTimeout', 'window[a0b(\\'0x')",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "xxx18.uno##+js(no-setTimeout-if, window[a0b(\\'0x)"
+                    ]
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "xxx18.uno##+js(prevent-setTimeout, window[a0b('0x)"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#ADG→uBO conversion decodes escaped quotes in scriptlet parameters, so"
+        },
+        {
+            "id": "V5-D008",
+            "match": [
+                {
+                    "field": "released.conversion.adg",
+                    "family": "comment/comment",
+                    "signature": "status unchanged->unchanged forms 1->1 - +",
+                    "inputPattern": "^!(?!#[a-z]|\\+ ).*\\s$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "comment/comment",
+                    "signature": "status unchanged->unchanged forms 1->1 - +",
+                    "inputPattern": "^!(?!#[a-z]|\\+ ).*\\s$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.text",
+                    "family": "comment/comment",
+                    "signature": "- +",
+                    "inputPattern": "^!(?!#[a-z]|\\+ ).*\\s$",
+                    "aspect": "text"
+                }
+            ],
+            "class": "normalization-difference",
+            "explanation": "Whitespace after the comment text is not part of the generated comment. The previous version keeps it.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#comments"
+            ],
+            "justification": "The parser ignores whitespace at the end of a rule, and the comment text does not change.",
+            "regressionTest": "test/cases/upstream/released.cases.ts#cmt-trailing-whitespace-001",
+            "count": {
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 900,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 5730
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "! ",
+                "old": {
+                    "status": "unchanged",
+                    "forms": [
+                        "! "
+                    ]
+                },
+                "new": {
+                    "status": "unchanged",
+                    "forms": [
+                        "!"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#Trailing whitespace is no longer part of comments and preprocessor"
+        },
+        {
+            "id": "V5-D009",
+            "match": [
+                {
+                    "field": "accepted",
+                    "family": "\u0000not-exposed/-",
+                    "signature": "reference-rejects(err=AdblockSyntaxError: Unexpected whitespace after '…' directive name)",
+                    "inputPattern": "^!#safari_cb_affinity\\s+$",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "released.verdict",
+                    "family": "comment/preparser",
+                    "signature": "rejected->accepted",
+                    "inputPattern": "^!#safari_cb_affinity\\s+$",
+                    "aspect": "verdict"
+                }
+            ],
+            "class": "normalization-difference",
+            "explanation": "The Safari affinity directive without parameters accepts trailing whitespace. The previous version rejects it.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#safari-affinity-directive"
+            ],
+            "justification": "Whitespace at the end of a rule has no meaning, so the directive is the same as without it.",
+            "regressionTest": "test/cases/upstream/released.cases.ts#cmt-directive-trailing-whitespace-001",
+            "count": {
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 21
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "!#safari_cb_affinity ",
+                "old": "rejected",
+                "new": "accepted"
+            },
+            "changelog": "CHANGELOG.md#Trailing whitespace is no longer part of comments and preprocessor"
+        },
+        {
+            "id": "V5-D010",
+            "match": [
+                {
+                    "field": "accepted",
+                    "family": "\u0000not-exposed/-",
+                    "signature": "reference-rejects(err=AdblockSyntaxError: Missing closing parenthesis for '…' directive)",
+                    "inputPattern": "^!#safari_cb_affinity(?:\\([^)]*\\)\\s*| +)[^\\s(]+$",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "accepted",
+                    "family": "\u0000not-exposed/-",
+                    "signature": "reference-rejects(err=AdblockSyntaxError: Unexpected whitespace after '…' directive name)",
+                    "inputPattern": "^!#safari_cb_affinity(?:\\([^)]*\\)\\s*| +)[^\\s(]+$",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "released.verdict",
+                    "family": "comment/preparser",
+                    "signature": "rejected->accepted",
+                    "inputPattern": "^!#safari_cb_affinity(?:\\([^)]*\\)\\s*| +)[^\\s(]+$",
+                    "aspect": "verdict"
+                }
+            ],
+            "class": "agtree-defect",
+            "explanation": "The Safari affinity directive is accepted with text after its name or parameter list, and the text is lost. The previous version rejects the rule.",
+            "references": [
+                "AG-63802",
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#safari-affinity-directive"
+            ],
+            "justification": "AG-63802 rejects unexpected text in this directive.",
+            "regressionTest": "test/cases/upstream/released.cases.ts#cmt-directive-text-001",
+            "count": {
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 42
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "6.0.0"
+            },
+            "example": {
+                "input": "!#safari_cb_affinity d19eedd8",
+                "old": "rejected",
+                "new": "accepted"
+            },
+            "changelog": "CHANGELOG.md#The parser, generator and converter stack was rewritten around a zero-AST"
+        },
+        {
+            "id": "V5-D011",
+            "match": [
+                {
+                    "field": "accepted",
+                    "family": "\u0000not-exposed/-",
+                    "signature": "reference-rejects(err=AdblockSyntaxError: Invalid character '…' in hint name: '…')",
+                    "inputPattern": "^!\\+ .*\\$third-party$",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "accepted",
+                    "family": "\u0000not-exposed/-",
+                    "signature": "reference-rejects(err=AdblockSyntaxError: Unexpected input after closing parenthesis for hint '…': '…')",
+                    "inputPattern": "^!\\+ .*\\$third-party$",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "released.verdict",
+                    "family": "comment/hint",
+                    "signature": "rejected->accepted",
+                    "inputPattern": "^!\\+ .*\\$third-party$",
+                    "aspect": "verdict"
+                }
+            ],
+            "class": "agtree-defect",
+            "explanation": "A hint comment is accepted with invalid characters in a hint name or directly after a parameter list. The previous version rejects the rule.",
+            "references": [
+                "AG-63802",
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#hints"
+            ],
+            "justification": "AG-63802 owns the parser defects of hints, and a hint name can contain only letters, digits and underscores.",
+            "regressionTest": "test/cases/upstream/released.cases.ts#cmt-hint-name-001",
+            "count": {
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 1674
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "6.0.0"
+            },
+            "example": {
+                "input": "!+ NOT_VALIDATE$third-party",
+                "old": "rejected",
+                "new": "accepted"
+            },
+            "changelog": "CHANGELOG.md#The parser, generator and converter stack was rewritten around a zero-AST"
+        },
+        {
+            "id": "V5-D012",
+            "match": [
+                {
+                    "field": "accepted",
+                    "family": "\u0000not-exposed/-",
+                    "signature": "reference-rejects(err=AdblockSyntaxError: '…' syntax cannot be mixed with '…' syntax)",
+                    "inputPattern": "^\\[\\$[^\\]]+\\]#\\$#.*\\},domain=",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "released.verdict",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "rejected->accepted",
+                    "inputPattern": "^\\[\\$[^\\]]+\\]#\\$#.*\\},domain=",
+                    "aspect": "verdict"
+                }
+            ],
+            "class": "abp-specific",
+            "explanation": "The body has text after its declaration block, so it is an ABP snippet and not a CSS injection. The rule keeps its AdGuard modifier list. The previous version rejects the combination.",
+            "references": [
+                "https://help.adblockplus.org/hc/en-us/articles/1500002338501-Snippet-filters-tutorial",
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#non-basic-rules-modifiers"
+            ],
+            "justification": "The structure of the body decides between a snippet and a CSS injection, and modifier lists are supported on snippet rules. Conversion of this rule still fails with an error.",
+            "regressionTest": "test/unit/released-differences.test.ts#a snippet body with text after its block keeps the AdGuard modifier list",
+            "count": {
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 3
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "[$domain=facebook.com,path=/gaming]#$#body > .AdBox.Ad.advert { display: block !important; },domain=example.com",
+                "old": "rejected",
+                "new": "accepted"
+            },
+            "changelog": "CHANGELOG.md#Generating a cosmetic rule with an AdGuard `[$...]` modifier list keeps the"
+        },
+        {
+            "id": "V5-D013",
+            "match": [
+                {
+                    "field": "released.facts",
+                    "family": "comment/comment",
+                    "signature": "-!\"},\"a+ -\",\"a\":\"+  -\":\"a+a -\":[{\"+ -+a -]+ -a\":{\"a+a -a\"},\"a\":\"a+ -a+ -a+- -a+a",
+                    "inputPattern": "^! aglint",
+                    "aspect": "facts"
+                },
+                {
+                    "field": "released.facts",
+                    "family": "comment/comment",
+                    "signature": "-!\"},\"a+ -\",\"a\":\"+  -\":[{\"+ -+a -]+ -a\":\"a+-a -a\":{\"a+a -a\"},\"a\":\"a+ -a+ -a+a -a",
+                    "inputPattern": "^! aglint",
+                    "aspect": "facts"
+                },
+                {
+                    "field": "released.facts",
+                    "family": "comment/comment",
+                    "signature": "-!\"},\"a+ -\",\"a+a- -\":\"+  -\":[{\"+ -+a -]+ -a\":\"a+-a -a\":{\"a+a -a\"},\"a\":\"a+ -a+ -a",
+                    "inputPattern": "^! aglint",
+                    "aspect": "facts"
+                },
+                {
+                    "field": "released.facts",
+                    "family": "comment/comment",
+                    "signature": "-!+a-a-a-a -a+ -a+a -a-a-a-a+!",
+                    "inputPattern": "^! aglint",
+                    "aspect": "facts"
+                },
+                {
+                    "field": "released.facts",
+                    "family": "comment/comment",
+                    "signature": "-a\",\"a\":\"!\"},\"a\":\"a+ -a\":{\"+ -a+ -a+a\":\"!\"},\"a -a+a\":{\"a\":\"a\",\"a",
+                    "inputPattern": "^! aglint",
+                    "aspect": "facts"
+                },
+                {
+                    "field": "released.type",
+                    "family": "comment/comment",
+                    "signature": "ConfigCommentRule->CommentRule",
+                    "inputPattern": "^! aglint",
+                    "aspect": "type"
+                }
+            ],
+            "class": "normalization-difference",
+            "explanation": "AGLint configuration comments are plain comments. The previous version parses the command, its parameters and its configuration.",
+            "references": [
+                "https://github.com/AdguardTeam/AGLint"
+            ],
+            "justification": "AGLint owns its configuration comments and reads them from the comment text.",
+            "regressionTest": "test/cases/upstream/released.cases.ts#cmt-aglint-001",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 38,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 38,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 38
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "! aglint-disable-next-line",
+                "old": {
+                    "category": "Comment",
+                    "command": {
+                        "type": "Value",
+                        "value": "aglint-disable-next-line"
+                    },
+                    "marker": {
+                        "type": "Value",
+                        "value": "!"
+                    },
+                    "type": "ConfigCommentRule"
+                },
+                "new": {
+                    "category": "Comment",
+                    "marker": {
+                        "type": "Value",
+                        "value": "!"
+                    },
+                    "text": {
+                        "type": "Value",
+                        "value": "aglint-disable-next-line"
+                    },
+                    "type": "CommentRule"
+                }
+            },
+            "changelog": "CHANGELOG.md#**BREAKING:** AGLint configuration comments, e.g. `! aglint-disable`, are no"
+        },
+        {
+            "id": "V5-D014",
+            "match": [
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/html",
+                    "signature": "status converted->converted forms 1->1 -'+/ -'+/a",
+                    "inputPattern": "#@?#\\^.*:(?:has-text|contains)\\(",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/html",
+                    "signature": "status converted->converted forms 1->1 -+/ -+/a",
+                    "inputPattern": "#@?#\\^.*:(?:has-text|contains)\\(",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/html",
+                    "signature": "status converted->converted forms 1->1 -+/ -+/a -+\\",
+                    "inputPattern": "#@?#\\^.*:(?:has-text|contains)\\(",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/html",
+                    "signature": "status converted->converted forms 1->1 -+/ -+/a -+\\\\",
+                    "inputPattern": "#@?#\\^.*:(?:has-text|contains)\\(",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/html",
+                    "signature": "status converted->converted forms 1->1 -+/\\ -+/a -+\\",
+                    "inputPattern": "#@?#\\^.*:(?:has-text|contains)\\(",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "Plain uBlock Origin text becomes an escaped, case-insensitive regular expression without the outer quotes. The previous version copies the raw argument.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#html-filters",
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#html-filtering-rules--contains"
+            ],
+            "justification": "uBlock Origin ignores the letter case of plain text and removes one pair of outer quotes. The AdGuard plain-text form is case-sensitive and keeps the quotes.",
+            "regressionTest": "test/converter/released-differences.test.ts#converts plain uBlock Origin HTML text to a case-insensitive AdGuard pattern",
+            "count": {
+                "conversion@9a7e8ff7cd5aebafc1d04e855c38ec6377285a12f489c9ebb5aa7c77e05dd46b": 126,
+                "conversion@fee59222938a1c0129276cee0f62cd2731be49f8c9f52d70b35a24573183024a": 305,
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 28,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 22,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 28
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "##^div:has-text(example)",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "$$div:contains(example)"
+                    ]
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "$$div:contains(/example/i)"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#uBO→ADG conversion of HTML filtering `:has-text()` and `:contains()` now"
+        },
+        {
+            "id": "V5-D015",
+            "match": {
+                "field": "released.conversion.ubo",
+                "family": "cosmetic/html",
+                "signature": "status converted->error forms 1->0 error=Argument of special pseudo-class selector '…' is not valid in uBlock Origin: '…'",
+                "inputPattern": "\\$@?\\$.*(?:tag-content=|:contains\\()",
+                "aspect": "conversion"
+            },
+            "class": "reference-defect",
+            "explanation": "The conversion rejects an AdGuard text argument that uBlock Origin reads differently. The previous version emits the changed or invalid rule.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#html-filters"
+            ],
+            "justification": "An error is safer than a uBlock Origin rule that is dropped or matches other text.",
+            "regressionTest": "test/converter/released-differences.test.ts#rejects an AdGuard HTML text argument that uBlock Origin reads differently",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 18,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 15,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 18
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "expres.cz$$script:contains(\"branding\")",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "expres.cz##^script:has-text(\"branding\")"
+                    ]
+                },
+                "new": {
+                    "status": "error",
+                    "error": "Argument of special pseudo-class selector 'contains' is not valid in uBlock Origin: '\"branding\"'"
+                }
+            },
+            "changelog": "CHANGELOG.md#ADG→uBO conversion raises a conversion error for a `:contains()` argument"
+        },
+        {
+            "id": "V5-D016",
+            "match": {
+                "field": "released.conversion.ubo",
+                "family": "cosmetic/html",
+                "signature": "status error->converted forms 0->1 error=Invalid HTML filtering rule: Mixed AdGuard and uBlock syntax",
+                "inputPattern": "\\$@?\\$.*:has-text\\(",
+                "aspect": "conversion"
+            },
+            "class": "reference-defect",
+            "explanation": "An AdGuard HTML filtering rule with :has-text() converts. The previous version rejects it as mixed syntax.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#html-filtering-rules--contains"
+            ],
+            "justification": ":has-text() is a documented synonym of :contains().",
+            "regressionTest": "test/converter/released-differences.test.ts#accepts has-text in AdGuard HTML filtering rules",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 2,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 2,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 2
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "trucs-et-astuces.co,tippsundtricks.co,tipsandtricksarab.com,poradyiwskazowki.pl,consiglietrucchi.com,conselhosetruques.com,consejosytrucos.co,hechosfizzle.com,fizzlefakten.de,fizzlefacts.com,gezondnu.nl,tipsenweetjes.nl,faitsfizzle.fr$$script:has-text(await eval)",
+                "old": {
+                    "status": "error",
+                    "error": "Invalid HTML filtering rule: Mixed AdGuard and uBlock syntax"
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "trucs-et-astuces.co,tippsundtricks.co,tipsandtricksarab.com,poradyiwskazowki.pl,consiglietrucchi.com,conselhosetruques.com,consejosytrucos.co,hechosfizzle.com,fizzlefakten.de,fizzlefacts.com,gezondnu.nl,tipsenweetjes.nl,faitsfizzle.fr##^script:has-text(await eval)"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#ADG→uBO conversion keeps `:has-text()` as-is instead of throwing a"
+        },
+        {
+            "id": "V5-D017",
+            "match": [
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/html",
+                    "signature": "status converted->converted forms 1->1 -$+ -+(?: -+a -a+a}){a}.{ -a,a+})(?!(?:.{a}){a}.{a",
+                    "inputPattern": "\\$@?\\$.*\\[(?:tag-content|wildcard|min-length|max-length)=",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/html",
+                    "signature": "status converted->converted forms 1->1 -$+ -+a}.{a -+a}.{a})(?!(?:.{a}){ -a,a+a",
+                    "inputPattern": "\\$@?\\$.*\\[(?:tag-content|wildcard|min-length|max-length)=",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/html",
+                    "signature": "status converted->converted forms 1->1 -$+ -,+})(?!(?:.{a}){a}.{ -a+a",
+                    "inputPattern": "\\$@?\\$.*\\[(?:tag-content|wildcard|min-length|max-length)=",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/html",
+                    "signature": "status converted->converted forms 1->1 -$+ -,+})(?!(?:.{a}){a}.{a -a+",
+                    "inputPattern": "\\$@?\\$.*\\[(?:tag-content|wildcard|min-length|max-length)=",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/html",
+                    "signature": "status converted->converted forms 1->1 -$+ -,a+})(?!(?:.{a}){a}.{ -a+a",
+                    "inputPattern": "\\$@?\\$.*\\[(?:tag-content|wildcard|min-length|max-length)=",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/html",
+                    "signature": "status converted->converted forms 1->1 -$+ -,a+})(?!.{a}.{a",
+                    "inputPattern": "\\$@?\\$.*\\[(?:tag-content|wildcard|min-length|max-length)=",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/html",
+                    "signature": "status converted->converted forms 1->1 -$+ -=+!.{a} -a,a+a",
+                    "inputPattern": "\\$@?\\$.*\\[(?:tag-content|wildcard|min-length|max-length)=",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "cosmetic/html",
+                    "signature": "status converted->converted forms 1->1 -$+ -a,a+a}.{a})(?!(?:.{a}){a}.{a",
+                    "inputPattern": "\\$@?\\$.*\\[(?:tag-content|wildcard|min-length|max-length)=",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "Length limits above 65535 become fixed-count lookaheads. The previous version emits a quantifier that PCRE2 rejects.",
+            "references": [
+                "https://www.pcre.org/current/doc/html/pcre2limits.html",
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#html-filtering-rules--special-attributes"
+            ],
+            "justification": "The new pattern has the same length semantics and compiles in the target engine.",
+            "regressionTest": "test/converter/released-differences.test.ts#splits HTML length limits above the PCRE2 quantifier limit",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 30,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 21,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 30
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "mail.com$$script[tag-content=\"uabp\"][min-length=\"20000\"][max-length=\"300000\"]",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "mail.com$$script:contains(uabp):contains(/^(?=.{20000,300000}$).*/s)"
+                    ]
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "mail.com$$script:contains(uabp):contains(/^(?=.{20000})(?!(?:.{65535}){4}.{37861}).*/s)"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#Length constraints above the PCRE2 quantifier limit are split into"
+        },
+        {
+            "id": "V5-D018",
+            "match": [
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "reference-rejects(err=validator: redirect-rule: Value is invalid for the modifier: '…')",
+                    "inputPattern": "[$,]redirect(?:-rule)?=(?:noopjs|nooptext|noopmp3-0\\.1s|noopmp4-1s|fuckadblock\\.js-3\\.2\\.0|popads\\.net\\.js)(?::\\d+)?(?:,|$)",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "reference-rejects(err=validator: redirect: Value is invalid for the modifier: '…')",
+                    "inputPattern": "[$,]redirect(?:-rule)?=(?:noopjs|nooptext|noopmp3-0\\.1s|noopmp4-1s|fuckadblock\\.js-3\\.2\\.0|popads\\.net\\.js)(?::\\d+)?(?:,|$)",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "network/network",
+                    "signature": "status unchanged->converted forms 1->1 -+a-a -.+- -.a+",
+                    "inputPattern": "[$,]redirect(?:-rule)?=(?:noopjs|nooptext|noopmp3-0\\.1s|noopmp4-1s|fuckadblock\\.js-3\\.2\\.0|popads\\.net\\.js)(?::\\d+)?(?:,|$)",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status unchanged->converted forms 1->1 -a.+",
+                    "inputPattern": "[$,]redirect(?:-rule)?=(?:noopjs|nooptext|noopmp3-0\\.1s|noopmp4-1s|fuckadblock\\.js-3\\.2\\.0|popads\\.net\\.js)(?::\\d+)?(?:,|$)",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "The redirect data contains current product aliases, so the validator accepts them and the converter can translate popads.net.js. The previous data does not have them.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources",
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#redirect-modifier"
+            ],
+            "justification": "The aliases come from the redirect manifests of the products.",
+            "regressionTest": "test/validator/released-differences.test.ts#accepts the uBlock Origin alias in $%s=%s",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 180,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 158,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 180
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "||popads.net/pop.js$script,redirect=popads.net.js",
+                "old": {
+                    "status": "unchanged",
+                    "forms": [
+                        "||popads.net/pop.js$script,redirect=popads.net.js"
+                    ]
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "||popads.net/pop.js$script,redirect=prevent-popads-net"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#The redirect compatibility table now matches the AdGuard Scriptlets,"
+        },
+        {
+            "id": "V5-D019",
+            "match": [
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -+,a",
+                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:,.*\\S)?$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -+,a -+- --+ -a+a",
+                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:,.*\\S)?$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -+- --+ -a+a,a",
+                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:,.*\\S)?$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -a+a -a.+",
+                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:,.*\\S)?$",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "agtree-defect",
+            "explanation": "The uBlock Origin form repeats the xhr modifier that the source rule already has as xmlhttprequest. VAST and VMAP resources also have their current uBlock Origin names.",
+            "references": [
+                "AG-63802",
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect"
+            ],
+            "justification": "AG-63802 owns converter defects. The repeated modifier does not change what the rule matches.",
+            "regressionTest": "test/converter/released-differences.test.ts#[AG-63802] does not repeat a resource type that the source rule already has",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 23,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 21,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 23
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "6.0.0"
+            },
+            "example": {
+                "input": "://www3.doubleclick.net^|$xmlhttprequest,redirect=noopjson",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "://www3.doubleclick.net^|$xhr,redirect=noop.json"
+                    ]
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "://www3.doubleclick.net^|$xhr,redirect=noop.json,xhr"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#The redirect compatibility table now matches the AdGuard Scriptlets,"
+        },
+        {
+            "id": "V5-D020",
+            "match": {
+                "field": "accepted",
+                "family": "network/network",
+                "signature": "reference-rejects(err=validator: domain: Invalid values for the modifier: '…')",
+                "inputPattern": "[$,]domain=(?:[^,]*\\|)?~?/.+/",
+                "aspect": "canonical"
+            },
+            "class": "reference-defect",
+            "explanation": "The validator accepts a regular expression in the $domain value. The previous version rejects it as an invalid domain.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#domain-modifier"
+            ],
+            "justification": "AdGuard documents regular expressions in $domain.",
+            "regressionTest": "test/validator/released-differences.test.ts#accepts a regular expression in the $domain value",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 4,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 2,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 4
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "@@.php$subdocument,stealth,domain=/dizipal\\d+.com/",
+                "old": {
+                    "accepted": false,
+                    "error": "validator: domain: Invalid values for the modifier: 'domain': '/dizipal\\d+.com/'"
+                },
+                "new": {
+                    "accepted": true
+                }
+            },
+            "changelog": "CHANGELOG.md#The modifier validator accepts regular expressions in `$domain`, e.g."
+        },
+        {
+            "id": "V5-D021",
+            "match": [
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "reference-rejects(err=validator: replace: Value is invalid for the modifier: '…')",
+                    "inputPattern": "\\$script,replace=/[^,]*\\{\\d+,\\d+\\}[^,]*//(?:,|$)",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "net.modifiers",
+                    "family": "network/network",
+                    "signature": "value replace -+,a}\\}\\}\\)\\}\\)\\}\\}//, reference-only 3}\\}\\}\\)\\}\\)\\}\\}//",
+                    "inputPattern": "\\$script,replace=/[^,]*\\{\\d+,\\d+\\}[^,]*//(?:,|$)",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "released.facts",
+                    "family": "network/network",
+                    "signature": "-\"}}+ -,\"a\":\"a\"+ -{\"a\":a,\"a\":{\"a\":\"a\",\"a\":+",
+                    "inputPattern": "\\$script,replace=/[^,]*\\{\\d+,\\d+\\}[^,]*//(?:,|$)",
+                    "aspect": "facts"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "A comma inside the $replace regular expression stays in the value. The previous version splits the value there and creates an unknown modifier.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#replace-modifier"
+            ],
+            "justification": "The comma belongs to a regular expression quantifier.",
+            "regressionTest": "test/cases/upstream/released.cases.ts#net-replace-comma-001",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 3,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 3,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 3
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "||cdn.greenvideo.io/adapter/player/$script,replace=/window\\.__gv_org_tfa.*?templateData\\:\\{embedId\\:[a-z0-9]{1,3}\\}\\}\\)\\}\\)\\}\\}//",
+                "old": {
+                    "category": "Network",
+                    "exception": false,
+                    "modifiers": {
+                        "children": [
+                            {
+                                "exception": false,
+                                "name": {
+                                    "type": "Value",
+                                    "value": "script"
+                                },
+                                "type": "Modifier"
+                            },
+                            {
+                                "exception": false,
+                                "name": {
+                                    "type": "Value",
+                                    "value": "replace"
+                                },
+                                "type": "Modifier",
+                                "value": {
+                                    "type": "Value",
+                                    "value": "/window\\.__gv_org_tfa.*?templateData\\:\\{embedId\\:[a-z0-9]{1"
+                                }
+                            },
+                            {
+                                "exception": false,
+                                "name": {
+                                    "type": "Value",
+                                    "value": "3}\\}\\}\\)\\}\\)\\}\\}//"
+                                },
+                                "type": "Modifier"
+                            }
+                        ],
+                        "type": "ModifierList"
+                    },
+                    "pattern": {
+                        "type": "Value",
+                        "value": "||cdn.greenvideo.io/adapter/player/"
+                    },
+                    "type": "NetworkRule"
+                },
+                "new": {
+                    "category": "Network",
+                    "exception": false,
+                    "modifiers": {
+                        "children": [
+                            {
+                                "exception": false,
+                                "name": {
+                                    "type": "Value",
+                                    "value": "script"
+                                },
+                                "type": "Modifier"
+                            },
+                            {
+                                "exception": false,
+                                "name": {
+                                    "type": "Value",
+                                    "value": "replace"
+                                },
+                                "type": "Modifier",
+                                "value": {
+                                    "type": "Value",
+                                    "value": "/window\\.__gv_org_tfa.*?templateData\\:\\{embedId\\:[a-z0-9]{1,3}\\}\\}\\)\\}\\)\\}\\}//"
+                                }
+                            }
+                        ],
+                        "type": "ModifierList"
+                    },
+                    "pattern": {
+                        "type": "Value",
+                        "value": "||cdn.greenvideo.io/adapter/player/"
+                    },
+                    "type": "NetworkRule"
+                }
+            },
+            "changelog": "CHANGELOG.md#An unescaped comma in the `$replace` regexp no longer splits the modifier, so"
+        },
+        {
+            "id": "V5-D022",
+            "match": [
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "reference-rejects(err=validator: document\\,replace: Non-existent modifier: '…')",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "reference-rejects(err=validator: script\\,Np\\,replace: Non-existent modifier: '…')",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "reference-rejects(err=validator: script\\,replace: Non-existent modifier: '…')",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "reference-rejects(err=validator: xhr\\,Np\\,replace: Non-existent modifier: '…')",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "net.pattern",
+                    "family": "network/network",
+                    "signature": "-+$a\\,a=/\\(a\\)/(a)/; net.modifiers: reference-only document\\,replace=/\\(a\\)/(a)/",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "net.pattern",
+                    "family": "network/network",
+                    "signature": "-+$a\\,a=/a:\\{a:\\{a:\\{a:!a/; net.modifiers: reference-only script\\,replace=/a:\\{a:\\{a:\\{a:!a/a:{a:{",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "net.pattern",
+                    "family": "network/network",
+                    "signature": "-+$a\\,a\\,a=/\"a\"/\"a\"/; net.modifiers: reference-only xhr\\,1p\\,replace=/\"a\"/\"a\"/",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "net.pattern",
+                    "family": "network/network",
+                    "signature": "-+$a\\,a\\,a=/a a = \\{.*?'a'; net.modifiers: reference-only script\\,1p\\,replace=/a a = \\{.*?'a': 'a\\.a'\\",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "net.pattern",
+                    "family": "network/network",
+                    "signature": "-+$a\\,a\\,a=/a a=\\{'a'.*?'a; net.modifiers: reference-only script\\,1p\\,replace=/a a=\\{'a'.*?'a':'a'\\};a",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "released.facts",
+                    "family": "network/network",
+                    "signature": "-\"},\"a\":\"a\",\"a\":{\"a\":\"a\",+= -\"}}],\"a\":\"a\"},\"a\":{\"a\":\"+ -+/a/*.a$a -+a -+||a.a/a/",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "facts"
+                },
+                {
+                    "field": "released.facts",
+                    "family": "network/network",
+                    "signature": "-\"},\"a\":\"a\",\"a\":{\"a\":\"a\",+= -\"}}],\"a\":\"a\"},\"a\":{\"a\":\"+ -+a -+a.a -+a/*/a$a -+||a",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "facts"
+                },
+                {
+                    "field": "released.facts",
+                    "family": "network/network",
+                    "signature": "-\"},\"a\":\"a\",\"a\":{\"a\":\"a\",+= -\"}}],\"a\":\"a\"},\"a\":{\"a\":\"+ -+a -+a/a -+a/a/a-a$a -+|",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "facts"
+                },
+                {
+                    "field": "released.facts",
+                    "family": "network/network",
+                    "signature": "-\"},\"a\":\"a\",\"a\":{\"a\":\"a\",+= -\"}}],\"a\":\"a\"},\"a\":{\"a\":\"+ -+a -+a/a/a/a/a$a -+||a.a",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "facts"
+                },
+                {
+                    "field": "released.facts",
+                    "family": "network/network",
+                    "signature": "-\"},\"a\":\"a\",\"a\":{\"a\":\"a\",+= -\"}}],\"a\":\"a\"},\"a\":{\"a\":\"+ -+a -+||a.a.a/a/a/a?$ -,\"",
+                    "inputPattern": "^\\|\\|[^$]+\\$(?:script|xhr|document)\\\\,(?:1p\\\\,)?replace=/",
+                    "aspect": "facts"
+                }
+            ],
+            "class": "normalization-difference",
+            "explanation": "A $ before a malformed modifier name stays in the pattern. The previous version creates one unknown modifier whose name contains escaped commas.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#basic-rules-syntax"
+            ],
+            "justification": "The text is not a valid modifier list, and both versions generate the same rule text.",
+            "regressionTest": "test/cases/upstream/released.cases.ts#net-pattern-dollar-001",
+            "count": {
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 12,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 6
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "||malavida.com/*/download$document\\,replace=/\\(popupOn\\)/(false)/",
+                "old": {
+                    "category": "Network",
+                    "exception": false,
+                    "modifiers": {
+                        "children": [
+                            {
+                                "exception": false,
+                                "name": {
+                                    "type": "Value",
+                                    "value": "document\\,replace"
+                                },
+                                "type": "Modifier",
+                                "value": {
+                                    "type": "Value",
+                                    "value": "/\\(popupOn\\)/(false)/"
+                                }
+                            }
+                        ],
+                        "type": "ModifierList"
+                    },
+                    "pattern": {
+                        "type": "Value",
+                        "value": "||malavida.com/*/download"
+                    },
+                    "type": "NetworkRule"
+                },
+                "new": {
+                    "category": "Network",
+                    "exception": false,
+                    "pattern": {
+                        "type": "Value",
+                        "value": "||malavida.com/*/download$document\\,replace=/\\(popupOn\\)/(false)/"
+                    },
+                    "type": "NetworkRule"
+                }
+            },
+            "changelog": "CHANGELOG.md#A `$` that does not start a valid modifier list stays in the network rule"
+        },
+        {
+            "id": "V5-D023",
+            "match": [
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "candidate-rejects: validator: replace: Value is invalid for the modifier: '…'",
+                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d\\{1\\\\\\\\,3\\}",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "net.modifiers",
+                    "family": "network/network",
+                    "signature": "value replace -,a}\\.\\a{a\\\\,a}\\.\\a{a\\\\,a+, candidate-only 3, candidate-only 3, candidate-only 3, candidate-only 3",
+                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d\\{1\\\\\\\\,3\\}",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "network/network",
+                    "signature": "status unchanged->unchanged forms 1->1 -}\\$/+ -}\\.\\a{a\\\\+",
+                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d\\{1\\\\\\\\,3\\}",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status unchanged->unchanged forms 1->1 -}\\$/+ -}\\.\\a{a\\\\+",
+                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d\\{1\\\\\\\\,3\\}",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.facts",
+                    "family": "network/network",
+                    "signature": "-+\" -+\"a\":\" -+\"}} -+a\"}, -+{\"a\":a,\"a\":{\"a\":\"a\",\"a\": -\\\\$/+,\"a\":\"a -\\\\.\\\\+,\"a\":\"a",
+                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d\\{1\\\\\\\\,3\\}",
+                    "aspect": "facts"
+                },
+                {
+                    "field": "released.text",
+                    "family": "network/network",
+                    "signature": "-}\\$/+ -}\\.\\a{a\\\\+",
+                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d\\{1\\\\\\\\,3\\}",
+                    "aspect": "text"
+                }
+            ],
+            "class": "agtree-defect",
+            "explanation": "Text after a modifier name is dropped without an error when a comma after two backslashes splits a malformed value. The previous version keeps the complete value.",
+            "references": [
+                "AG-63802",
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#basic-rules-syntax"
+            ],
+            "justification": "AG-63802 reports the unexpected text as a syntax error.",
+            "regressionTest": "test/cases/upstream/released.cases.ts#net-modifier-text-001",
+            "count": {
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 6
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "6.0.0"
+            },
+            "example": {
+                "input": "/^https?:\\/\\/\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\/.*(\\?|&)__cpo=aHR0c/$replace=/__Cpn.prototype.showAds = true;/__Cpn.prototype.showAds = false;/\\,document\\,domain=/^\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\$/",
+                "old": {
+                    "status": "unchanged",
+                    "forms": [
+                        "/^https?:\\/\\/\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\/.*(\\?|&)__cpo=aHR0c/$replace=/__Cpn.prototype.showAds = true;/__Cpn.prototype.showAds = false;/\\,document\\,domain=/^\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\$/"
+                    ]
+                },
+                "new": {
+                    "status": "unchanged",
+                    "forms": [
+                        "/^https?:\\/\\/\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\/.*(\\?|&)__cpo=aHR0c/$replace=/__Cpn.prototype.showAds = true;/__Cpn.prototype.showAds = false;/\\,document\\,domain=/^\\d{1\\\\,3,3,3,3"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#The parser, generator and converter stack was rewritten around a zero-AST"
+        },
+        {
+            "id": "V5-D024",
+            "match": [
+                {
+                    "field": "released.facts",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "-+'",
+                    "inputPattern": "\\+js\\(aeld, , '\\\\'\\)",
+                    "aspect": "facts"
+                },
+                {
+                    "field": "scr.args",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "-+'; scr.quotes: -'+",
+                    "inputPattern": "\\+js\\(aeld, , '\\\\'\\)",
+                    "aspect": "canonical"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "The quote of the last argument is escaped, so the quoted argument has no end and keeps its raw text. The previous version drops both quotes.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#scriptlet-injection"
+            ],
+            "justification": "The raw text is what uBlock Origin passes to the scriptlet.",
+            "regressionTest": "test/cases/upstream/released.cases.ts#cos-scriptlet-quote-001",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 3,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 3,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 3
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "lnk2.cc##+js(aeld, , '\\')",
+                "old": {
+                    "body": {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "type": "Value",
+                                        "value": "aeld"
+                                    },
+                                    null,
+                                    {
+                                        "type": "Value",
+                                        "value": "\\"
+                                    }
+                                ],
+                                "type": "ParameterList"
+                            }
+                        ],
+                        "type": "ScriptletInjectionRuleBody"
+                    },
+                    "category": "Cosmetic",
+                    "domains": {
+                        "children": [
+                            {
+                                "exception": false,
+                                "type": "Domain",
+                                "value": "lnk2.cc"
+                            }
+                        ],
+                        "separator": ",",
+                        "type": "DomainList"
+                    },
+                    "exception": false,
+                    "separator": {
+                        "type": "Value",
+                        "value": "##"
+                    },
+                    "type": "ScriptletInjectionRule"
+                },
+                "new": {
+                    "body": {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "type": "Value",
+                                        "value": "aeld"
+                                    },
+                                    null,
+                                    {
+                                        "type": "Value",
+                                        "value": "'\\'"
+                                    }
+                                ],
+                                "type": "ParameterList"
+                            }
+                        ],
+                        "type": "ScriptletInjectionRuleBody"
+                    },
+                    "category": "Cosmetic",
+                    "domains": {
+                        "children": [
+                            {
+                                "exception": false,
+                                "type": "Domain",
+                                "value": "lnk2.cc"
+                            }
+                        ],
+                        "separator": ",",
+                        "type": "DomainList"
+                    },
+                    "exception": false,
+                    "separator": {
+                        "type": "Value",
+                        "value": "##"
+                    },
+                    "type": "ScriptletInjectionRule"
+                }
+            },
+            "changelog": "CHANGELOG.md#A scriptlet argument ending with an escape before the closing parenthesis,"
+        },
+        {
+            "id": "V5-D025",
+            "match": [
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "candidate-rejects: validator: cookie: Value is invalid for the modifier: '…'",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "candidate-rejects: validator: redirect-rule: Value is invalid for the modifier: '…'",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "candidate-rejects: validator: redirect: Value is invalid for the modifier: '…'",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "candidate-rejects: validator: replace: Value is invalid for the modifier: '…'",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -+ ",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "network/network",
+                    "signature": "status converted->unchanged forms 1->1 -+  -+.",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "network/network",
+                    "signature": "status converted->unchanged forms 1->1 -+  --a+",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "network/network",
+                    "signature": "status converted->unchanged forms 1->1 -a+.a ",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.adg",
+                    "family": "network/network",
+                    "signature": "status unchanged->unchanged forms 1->1 -+ ",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -+ ",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -+  -+-a",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -+  -+a -.+",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -+ ,a -+- --+ -a+a",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -+a -.a,a+ ",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->unchanged forms 1->1 -+ ",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->unchanged forms 1->1 -+  -+-a",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->unchanged forms 1->1 -+  -.+",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->unchanged forms 1->1 -+-a -+a -a+a- -a+a.a ",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->unchanged forms 1->1 -+a -.a+ ",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->unchanged forms 1->1 -,a+  -.+",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->unchanged forms 1->1 -,a,a,a,a,+ -.+ -a+  -a,a+",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status unchanged->unchanged forms 1->1 -+ ",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.facts",
+                    "family": "network/network",
+                    "signature": "-+ ",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "facts"
+                },
+                {
+                    "field": "released.text",
+                    "family": "network/network",
+                    "signature": "-+ ",
+                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
+                    "aspect": "text"
+                }
+            ],
+            "class": "agtree-defect",
+            "explanation": "Whitespace at the end of a rule stays in the last modifier value. It appears in the generated text, makes the validator reject the value, and prevents redirect conversion. The previous version removes it. One converted rule also repeats the xhr modifier.",
+            "references": [
+                "AG-63802",
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#basic-rules-syntax"
+            ],
+            "justification": "AG-63802 excludes whitespace at both ends of a rule on every entry point.",
+            "regressionTest": "test/cases/upstream/released.cases.ts#net-trailing-whitespace-001",
+            "count": {
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 283,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 3851
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "6.0.0"
+            },
+            "example": {
+                "input": "@@||kfc.com^$stealth=ip ",
+                "old": {
+                    "status": "unchanged",
+                    "forms": [
+                        "@@||kfc.com^$stealth=ip"
+                    ]
+                },
+                "new": {
+                    "status": "unchanged",
+                    "forms": [
+                        "@@||kfc.com^$stealth=ip "
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#The parser, generator and converter stack was rewritten around a zero-AST"
+        },
+        {
+            "id": "V5-D026",
+            "match": {
+                "field": "released.conversion.ubo",
+                "family": "cosmetic/scriptlet",
+                "signature": "status error->converted forms 0->1 error=Scriptlet '…' is not supported in uBlock Origin.",
+                "inputPattern": "#%#//scriptlet\\((['\"])googletagservices-gpt\\1",
+                "aspect": "conversion"
+            },
+            "class": "agtree-defect",
+            "explanation": "The conversion succeeds with googletagservices_gpt, although the compatibility data marks this uBlock Origin scriptlet as removed. The previous version rejects the conversion.",
+            "references": [
+                "AG-63802",
+                "https://github.com/gorhill/uBlock/wiki/Resources-Library"
+            ],
+            "justification": "AG-63802 stops the conversion to removed entries.",
+            "regressionTest": "test/converter/released-differences.test.ts#[AG-63802] does not convert a scriptlet to a removed uBlock Origin scriptlet",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 5,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 2,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 5
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "6.0.0"
+            },
+            "example": {
+                "input": "historicaerials.com#%#//scriptlet('googletagservices-gpt')",
+                "old": {
+                    "status": "error",
+                    "error": "Scriptlet \"googletagservices-gpt\" is not supported in uBlock Origin."
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "historicaerials.com##+js(googletagservices_gpt)"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#Scriptlet compatibility data now covers the current AdGuard Scriptlets,"
+        }
+    ]
+}
