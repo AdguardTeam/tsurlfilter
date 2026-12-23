@@ -156,7 +156,7 @@ release heading. Every publishable changelog must use bracket version headings
 ### npm publish fails with a duplicate-version error
 
 For a non-deprecated stable version, npm rejects a duplicate client-side with
-`You cannot publish over the previously published versions: <version>` (no
+`You cannot publish over the previously published versions: <version>.` (no
 HTTP 409). A re-publish of a prerelease passes this check and is then rejected
 by the registry with `E403`.
 

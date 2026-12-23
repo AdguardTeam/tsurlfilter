@@ -69,10 +69,10 @@ There is no version-increment workflow. Start the next release by dispatching
 
 For a dry-run of the publish pipeline, dispatch `publish-release.yml` with
 `dry_run: true`. It does not publish, tag, or release, but `--dry-run` still
-contacts the registry and fails if a stable version is already published; a
-published prerelease or deprecated version still passes. An npm dry-run also
-still needs approval in the `npm` environment (Artifact Keeper publish is
-ungated).
+contacts the registry and fails if a non-deprecated stable version is already
+published; a published prerelease or deprecated version still passes. An npm
+dry-run also still needs approval in the `npm` environment (Artifact Keeper
+publish is ungated).
 
 ### Re-running a release manually
 
@@ -103,11 +103,13 @@ and does not resolve the release PR's failure state.
 
 - **Partial publish** (the version is already on the registry, but a later leg
   failed — e.g. tag or mirror): do **not** re-dispatch — the publish would
-  fail again (for a stable version, npm rejects it client-side with `You
-  cannot publish over the previously published versions`) and the later legs
-  are gated on a successful publish. Re-run the failed jobs of the original
-  run instead, so the tag and both GitHub Releases (private and public)
-  complete for the already-published version:
+  fail again. For a non-deprecated stable version, npm rejects it client-side
+  with `You cannot publish over the previously published versions: <version>.`;
+  a re-publish of a prerelease passes this check and is then rejected by the
+  registry with `E403`. The later legs are gated on a successful publish.
+  Re-run the failed jobs of the original run instead, so the tag and both
+  GitHub Releases (private and public) complete for the already-published
+  version:
 
   ```bash
   gh run rerun <run-id> --failed
