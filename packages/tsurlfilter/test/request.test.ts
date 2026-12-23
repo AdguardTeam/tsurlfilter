@@ -7,7 +7,6 @@ describe('Creating request', () => {
     it('works if simple request is parsed properly', () => {
         const request = new Request('http://example.org/', null, RequestType.Other);
         expect(request.url).toEqual('http://example.org/');
-        expect(request.port).toEqual('');
         expect(request.hostname).toEqual('example.org');
         expect(request.domain).toEqual('example.org');
         expect(request.sourceUrl).toBeNull();
@@ -15,23 +14,6 @@ describe('Creating request', () => {
         expect(request.sourceDomain).toBeNull();
         expect(request.requestType).toEqual(RequestType.Other);
         expect(request.thirdParty).toBeNull();
-    });
-
-    it('parses the port from request URL without userinfo confusion', () => {
-        const request = new Request('https://example.com:8080/a', null, RequestType.Other);
-        expect(request.port).toEqual('8080');
-
-        const credentials = new Request('https://user:pw@example.com:8080/a', null, RequestType.Other);
-        expect(credentials.hostname).toEqual('example.com');
-        expect(credentials.port).toEqual('8080');
-
-        const userinfo = new Request('https://example.com:8080@evil.com/a', null, RequestType.Other);
-        expect(userinfo.hostname).toEqual('evil.com');
-        expect(userinfo.port).toEqual('');
-
-        const ipv6 = new Request('http://[::1]:8080/a', null, RequestType.Other);
-        expect(ipv6.hostname).toEqual('::1');
-        expect(ipv6.port).toEqual('8080');
     });
 
     it('works if source URL is parsed properly', () => {

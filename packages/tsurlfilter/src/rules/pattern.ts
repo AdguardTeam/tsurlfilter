@@ -129,12 +129,15 @@ export class Pattern {
             if (!hostnameMatches) {
                 return false;
             }
-            if (this.port !== undefined && request.port !== this.port) {
-                return false;
-            }
-            if (this.pathRegex) {
-                return !this.regexInvalid
-                    && this.pathRegex.test(Pattern.getUrlPath(request.url));
+            if (this.port !== undefined) {
+                const { port, path } = Pattern.parseUrlAuthority(request.url);
+                if (port !== this.port) {
+                    return false;
+                }
+                if (this.pathRegex) {
+                    return !this.regexInvalid
+                        && this.pathRegex.test(path);
+                }
             }
             return true;
         }
@@ -308,15 +311,22 @@ export class Pattern {
     }
 
     /**
-     * Extracts the part of the URL after its authority.
+     * Extracts the port and the part after the authority from a URL.
      *
      * @param url Request URL.
      *
-     * @returns URL without scheme and authority.
+     * @returns Port digits, or an empty string, and the URL without scheme and
+     * authority.
      */
-    private static getUrlPath(url: string): string {
-        const authority = /^[a-z][a-z0-9+.-]*:\/\/[^/\\?#]*/i.exec(url);
-        return authority ? url.slice(authority[0].length) : url;
+    private static parseUrlAuthority(url: string): { port: string; path: string } {
+        const authority = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/\\?#]*@)?(?:\[[^\]]*\]|[^:/\\?#]*)(?::(\d+))?/i.exec(url);
+        if (!authority) {
+            return { port: '', path: url };
+        }
+        return {
+            port: authority[1] ?? '',
+            path: url.slice(authority[0].length),
+        };
     }
 
     /**
