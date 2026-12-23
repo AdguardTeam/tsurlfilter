@@ -859,9 +859,16 @@ export class MatchingResult {
             }
         );
 
+        const stealthDisablesAll = !!this.getStealthRule();
+        const thirdPartyCookiesDisabled = stealthDisablesAll
+            || !!this.getStealthRule(StealthOptionName.ThirdPartyCookies);
+        const firstPartyCookiesDisabled = stealthDisablesAll
+            || !!this.getStealthRule(StealthOptionName.FirstPartyCookies);
+
         let filtered = MatchingResult.filterAdvancedModifierRules(this.cookieRules, allowlistPredicate);
 
-        // Cookie rule may also be disabled by a stealth rule with corresponding `1p-cookie` or `3p-cookie` value
+        // Cookie rule may also be disabled by a valueless $stealth rule or a stealth rule
+        // with corresponding `1p-cookie` or `3p-cookie` value
         // If corresponding $stealth rule is found, such cookie rule does not get into resulting array
         filtered = filtered.filter((cookieRule) => {
             if (cookieRule.getFilterListId() !== STEALTH_MODE_FILTER_ID) {
@@ -869,10 +876,10 @@ export class MatchingResult {
             }
 
             if (cookieRule.isOptionEnabled(NetworkRuleOption.ThirdParty)) {
-                return !this.getStealthRule(StealthOptionName.ThirdPartyCookies);
+                return !thirdPartyCookiesDisabled;
             }
 
-            return !this.getStealthRule(StealthOptionName.FirstPartyCookies);
+            return !firstPartyCookiesDisabled;
         });
 
         return filtered.concat([...this.cookieRules.filter((r) => r.isAllowlist())]);
@@ -1038,9 +1045,12 @@ export class MatchingResult {
      * @returns Hightest priority rule or null if the array is empty.
      */
     public static getHighestPriorityRule(rules: NetworkRule[]): NetworkRule | null {
-        if (rules.length === 0) {
-            return null;
+        let result: NetworkRule | null = null;
+
+        for (const rule of rules) {
+            result = MatchingResult.pickWithHigherPriority(result, rule);
         }
-        return rules.sort((a, b) => (b.isHigherPriority(a) ? 1 : -1))[0];
+
+        return result;
     }
 }
