@@ -9,7 +9,6 @@ import {
     CRLF,
     EMPTY,
     ESCAPE_CHARACTER,
-    FF,
     LF,
     NUMBER_0,
     NUMBER_9,
@@ -599,14 +598,14 @@ export class StringUtils {
     }
 
     /**
-     * Checks if the given character is a new line character.
+     * Checks if the given character is a new line character: LF or CR.
      *
      * @param char Character to check.
      *
      * @returns `true` if the given character is a new line character, `false` otherwise.
      */
     public static isEOL(char: string): boolean {
-        return char === CR || char === LF || char === FF;
+        return char === CR || char === LF;
     }
 
     /**

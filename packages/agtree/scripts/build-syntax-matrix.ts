@@ -142,8 +142,6 @@ const EDGE_CASE_MARKERS: Readonly<Record<string, Pick<
 Case,
 'known' | 'factsKnown' | 'listKnown' | 'roundTripKnown'
 >>> = {
-    // The list parser ends a line at a form feed.
-    'doc-list-004': { listKnown: KnownIssue.LibraryDefect },
     'doc-cosmetic-002': { known: KnownIssue.LibraryDefect },
     'doc-cosmetic-003': { known: KnownIssue.LibraryDefect },
     'doc-cosmetic-004': { known: KnownIssue.LibraryDefect },

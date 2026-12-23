@@ -36411,8 +36411,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [],
       "examples": {
@@ -36428,8 +36428,7 @@
         "doc-list-002",
         "doc-list-004",
         "doc-list-005"
-      ],
-      "releaseNote": "line endings LF / CRLF / CR; BOM does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "LIST-02",

@@ -90,7 +90,6 @@ export class RuleCategorizer {
         // Classify using the zero-allocation classifier
         const packed = RuleClassifier.classify(this.ctx, 0, tokenCount);
         const kind = RuleClassifier.ruleKind(packed);
-        return KIND_TO_CATEGORY[kind] ?? RuleCategory.Network;
         return KIND_TO_CATEGORY[kind];
     }
 }

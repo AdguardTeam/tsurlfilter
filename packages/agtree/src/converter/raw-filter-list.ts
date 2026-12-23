@@ -23,7 +23,9 @@ import {
 } from '../parser/css/selector-list/selector-list';
 import { LF } from '../utils/constants';
 import { getErrorMessage } from '../utils/error';
-import { findNextLineBreak } from '../utils/line-break';
+import { findLineEnd } from '../utils/lines/find-line-end';
+import { firstLineStart } from '../utils/lines/first-line-start';
+import { skipLineBreak } from '../utils/lines/skip-line-break';
 import { isBlankLine } from '../utils/rule-range';
 
 import { BaseConverter } from './base-interfaces/base-converter';
@@ -86,13 +88,16 @@ export class RawFilterListConverter extends BaseConverter {
         };
 
         const { length } = rawFilterList;
-        let offset = 0;
+        let offset = firstLineStart(rawFilterList);
+
+        // A byte order mark is not part of the first line
+        append(rawFilterList.slice(0, offset));
 
         while (offset < length) {
-            const [lineBreakIndex, lineBreakLen] = findNextLineBreak(rawFilterList, offset);
+            const lineBreakIndex = findLineEnd(rawFilterList, offset);
+            const nextOffset = skipLineBreak(rawFilterList, lineBreakIndex);
             const line = rawFilterList.slice(offset, lineBreakIndex);
-            const lineBreak = rawFilterList.slice(lineBreakIndex, lineBreakIndex + lineBreakLen);
-            const nextOffset = lineBreakIndex + lineBreakLen;
+            const lineBreak = rawFilterList.slice(lineBreakIndex, nextOffset);
 
             // Blank lines are copied verbatim and never parsed.
             if (isBlankLine(rawFilterList, offset, lineBreakIndex)) {

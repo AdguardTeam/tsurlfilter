@@ -7,6 +7,7 @@ import {
     corpusLocations,
     type CorpusOption,
 } from '../corpus/options';
+import { countLines } from '../helpers/line-count';
 import {
     type AstParser,
     createAstParser,
@@ -307,7 +308,7 @@ export function evaluateFuzz(
                 'a rule with a line break is accepted',
             ));
         }
-    } else if (!/[\n\f]/.test(input)) {
+    } else if (countLines(input) === 1) {
         const listParser = state.pure ? createListParser() : state.list;
         list = fuzzOutcome(() => {
             const result = parseListWithParser(listParser, input, CORPUS_OPTIONS[option], true);

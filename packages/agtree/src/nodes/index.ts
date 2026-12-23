@@ -599,9 +599,16 @@ export interface FilterList extends Node {
     type: typeof NodeType.FilterList;
 
     /**
-     * List of rules.
+     * List of rules, one for each line. A line break at the end of the text
+     * starts no new line.
      */
     children: AnyRule[];
+
+    /**
+     * Whether a line break follows the last line. Generated text ends with a
+     * line feed if it is `true`.
+     */
+    trailingLineBreak?: boolean;
 }
 
 /**

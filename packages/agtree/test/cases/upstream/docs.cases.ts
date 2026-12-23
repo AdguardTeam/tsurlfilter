@@ -1904,7 +1904,6 @@ const cases: Case[] = [
         },
         roundTrip: 'whitespace',
         roundTripOutput: '||example.com^',
-        listKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-list-005',

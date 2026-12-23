@@ -61,7 +61,7 @@ export const NODE_SIGNATURES: Readonly<Record<string, readonly (readonly string[
     ],
     ElementHidingRuleBody: [['type', 'selectorList']],
     EmptyRule: [['type', 'category', 'syntax']],
-    FilterList: [['type', 'children']],
+    FilterList: [['type', 'children', 'trailingLineBreak']],
     Hint: [
         ['type', 'name'],
         ['type', 'name', 'params'],

@@ -17,14 +17,14 @@ it.fails('[v6-architecture] raw corpus parsing preserves nodes and byte-equal li
     expect(generateList(list)).toBe(source);
 });
 
-it('separates three missing raw values from unequal list generation', () => {
+it('separates two missing raw values from unequal list generation', () => {
     const source = '! comment\r\n||example.com^\r\n';
     const violations = RawListOracle.check(source);
     const missing = violations.filter((violation) => violation.invariant === InvariantId.RawMissing);
     const generation = violations.filter((violation) => violation.invariant === InvariantId.RawGeneration);
 
     expect(missing).toHaveLength(1);
-    expect(missing[0].detail).toBe('3 nodes missing raw source');
+    expect(missing[0].detail).toBe('2 nodes missing raw source');
     expect(generation).toHaveLength(1);
     expect(generation[0].detail).toContain('\\r\\n');
 });

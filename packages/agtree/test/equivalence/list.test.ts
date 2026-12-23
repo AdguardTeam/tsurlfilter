@@ -100,7 +100,7 @@ function compareList(
     const list = new FilterListPipeline().parse(source, { ...options, tolerant: true });
     const result: ListComparison = {
         children: list.children.length,
-        expectedChildren: lines.length + (trailing ? 1 : 0),
+        expectedChildren: lines.length - (!trailing && lines.at(-1) === '' ? 1 : 0),
         mismatches: 0,
     };
     for (let index = 0; index < Math.min(lines.length, list.children.length); index += 1) {
@@ -109,12 +109,6 @@ function compareList(
             if (result.first === undefined) {
                 result.first = `${index}: ${JSON.stringify(lines[index])} -> ${list.children[index].type}`;
             }
-        }
-    }
-    if (trailing && list.children.length === result.expectedChildren) {
-        const last = list.children.at(-1);
-        if (last?.type !== NodeType.EmptyRule) {
-            result.mismatches += 1;
         }
     }
     return result;
@@ -133,7 +127,8 @@ describe('list and per-line equivalence', () => {
 
     it('keeps shifted list locations equal to per-line locations', () => {
         const lines = readFixtureLines('ubo-filters');
-        const list = new FilterListPipeline().parse(lines.join('\n'), {
+        const source = lines.join('\n');
+        const list = new FilterListPipeline().parse(source, {
             ...FULL_OPTIONS,
             tolerant: true,
         });
@@ -146,7 +141,8 @@ describe('list and per-line equivalence', () => {
             } catch {
                 expected = undefined;
             }
-            if (expected !== undefined) {
+            // The text ends with a line break, which starts no new line
+            if (expected !== undefined && offset < source.length) {
                 const lineOffset = offset;
                 const actual = JSON.stringify(list.children[index], (key, value) => (
                     (key === 'start' || key === 'end') && typeof value === 'number'
@@ -165,10 +161,10 @@ describe('list and per-line equivalence', () => {
 });
 
 describe('line-ending equivalence', () => {
-    it('keeps all 17 list variants equal to per-line parsing', () => {
+    it('keeps all 13 list variants equal to per-line parsing', () => {
         const lines = readFixtureLines('ubo-filters');
         const separators = {
-            LF: '\n', CRLF: '\r\n', CR: '\r', FF: '\f',
+            CR: '\r', CRLF: '\r\n', LF: '\n',
         };
         const failures: string[] = [];
         let runs = 0;
@@ -185,7 +181,7 @@ describe('line-ending equivalence', () => {
         }
         runs += 1;
         const separatorValues = Object.values(separators);
-        const mixedLines = lines.map((line, index) => `${line}${separatorValues[index % 4]}`);
+        const mixedLines = lines.map((line, index) => `${line}${separatorValues[index % 3]}`);
         const mixed = new FilterListPipeline().parse(mixedLines.join(''), { tolerant: true });
         let mixedMismatches = 0;
         for (const [index, line] of lines.entries()) {
@@ -193,11 +189,11 @@ describe('line-ending equivalence', () => {
                 mixedMismatches += 1;
             }
         }
-        if (mixedMismatches > 0 || mixed.children.length !== lines.length + 1) {
+        if (mixedMismatches > 0 || mixed.children.length !== lines.length) {
             failures.push('mixed');
         }
 
-        expect(runs).toBe(17);
+        expect(runs).toBe(13);
         expect(failures).toEqual([]);
     }, 300_000);
 

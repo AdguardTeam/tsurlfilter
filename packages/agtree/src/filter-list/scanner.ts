@@ -41,7 +41,9 @@ import type { RuleParserOptions } from '../parser/options';
 import type { RuleKind } from '../parser/rule';
 import { StructuralRuleParser } from '../parser/rule';
 import { Tokenizer } from '../tokenizer/tokenizer';
-import { LineBreakFinder, lineBreakLength } from '../utils/line-break';
+import { findLineEnd } from '../utils/lines/find-line-end';
+import { firstLineStart } from '../utils/lines/first-line-start';
+import { skipLineBreak } from '../utils/lines/skip-line-break';
 import { findRuleEnd, findRuleStart } from '../utils/rule-range';
 
 /**
@@ -186,6 +188,10 @@ export class FilterListScanner {
      * they propagate as exceptions. The reported ranges cover the whole line
      * without its line break.
      *
+     * LF, CRLF and a lone CR end a line, and nothing else. A leading byte order
+     * mark is not part of the first line, and a line break at the end of the
+     * source starts no new line.
+     *
      * @param source Full filter list source string.
      * @param onRule Callback for each non-empty rule.
      * @param onEmptyLine Callback for each empty line.
@@ -201,23 +207,12 @@ export class FilterListScanner {
     ): void {
         const { length } = source;
 
-        // An empty source has no lines to report.
-        if (length === 0) {
-            return;
-        }
+        let lineStart = firstLineStart(source);
 
-        const lineBreaks = new LineBreakFinder(source);
-        let lineStart = 0;
-
-        for (;;) {
-            const lineEnd = lineBreaks.find(lineStart);
+        while (lineStart < length) {
+            const lineEnd = findLineEnd(source, lineStart);
             this.scanLine(source, lineStart, lineEnd, onRule, onEmptyLine, onRuleError, options);
-
-            if (lineEnd >= length) {
-                break;
-            }
-
-            lineStart = lineEnd + lineBreakLength(source, lineEnd);
+            lineStart = skipLineBreak(source, lineEnd);
         }
     }
 

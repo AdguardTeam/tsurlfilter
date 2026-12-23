@@ -299,8 +299,8 @@ describe('String utils', () => {
         // carriage return
         expect(StringUtils.isEOL('\r')).toBeTruthy();
 
-        // form feed
-        expect(StringUtils.isEOL('\f')).toBeTruthy();
+        // form feed is a character of the line
+        expect(StringUtils.isEOL('\f')).toBeFalsy();
     });
 
     test('skipWS', () => {

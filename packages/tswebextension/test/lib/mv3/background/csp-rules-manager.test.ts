@@ -35,11 +35,11 @@ describe('CspRulesManager', () => {
     });
 
     it('finds the rule source without splitting the filter text into lines', async () => {
-        // The parser also breaks lines on `\f`, while a text-based lookup
+        // The parser also breaks lines on a lone `\r`, while a text-based lookup
         // splits on `\n` only, so reading the text would fail to find the
         // source of the rule and fail the whole configuration.
         const dynamicFilter = createFilter([
-            "! comment\f||example.com^$csp=script-src 'none'",
+            "! comment\r||example.com^$csp=script-src 'none'",
         ], 10_000);
 
         const result = await CspRulesManager.build([], [dynamicFilter]);

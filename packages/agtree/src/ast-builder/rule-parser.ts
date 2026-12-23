@@ -60,7 +60,7 @@ import {
 import { isHostRuleCandidate } from '../parser/host-candidate';
 import { RuleKind, StructuralRuleParser } from '../parser/rule';
 import { Tokenizer } from '../tokenizer/tokenizer';
-import { lineBreakLength } from '../utils/line-break';
+import { skipLineBreak } from '../utils/lines/skip-line-break';
 import { findRuleEnd, findRuleStart, isBlankLine } from '../utils/rule-range';
 import { SYNTAX_ALL, SYNTAX_UNKNOWN } from '../utils/syntax-flags';
 
@@ -383,7 +383,7 @@ export class RuleParserPipeline {
             throw new AdblockSyntaxError(
                 'A rule cannot contain a line break',
                 lineBreakOffset,
-                lineBreakOffset + lineBreakLength(source, lineBreakOffset),
+                skipLineBreak(source, lineBreakOffset),
             );
         }
 

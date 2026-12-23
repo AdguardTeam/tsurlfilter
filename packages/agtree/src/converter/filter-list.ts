@@ -69,6 +69,7 @@ export class FilterListConverter extends BaseConverter {
         const convertedFilterList: FilterList = {
             type: 'FilterList',
             children: [],
+            trailingLineBreak: filterListNode.trailingLineBreak,
         };
 
         // Iterate over the original rules again and add them to the converted filter list, replacing the converted

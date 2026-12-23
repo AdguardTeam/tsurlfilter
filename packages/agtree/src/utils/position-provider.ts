@@ -2,7 +2,7 @@
  * @file Position provider class.
  */
 
-import { CR, FF, LF } from './constants';
+import { CR, LF } from './constants';
 
 /**
  * Represents a position in the source code.
@@ -50,8 +50,8 @@ export class PositionProvider {
         for (let i = 0; i < sourceCode.length; i += 1) {
             this.offsetToLine[i] = currentLine;
 
-            // Handle different types of line breaks: LF, FF, and CR
-            if (sourceCode[i] === LF || sourceCode[i] === FF || sourceCode[i] === CR) {
+            // Handle different types of line breaks: LF, CRLF and CR
+            if (sourceCode[i] === LF || sourceCode[i] === CR) {
                 currentLine += 1;
                 this.lineStartOffsets[currentLine] = (sourceCode[i] === CR && sourceCode[i + 1] === LF)
                     ? i + 2

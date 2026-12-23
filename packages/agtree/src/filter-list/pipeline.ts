@@ -42,6 +42,7 @@ import {
 } from '../parser/cosmetic/constants';
 import { isHostRuleCandidate } from '../parser/host-candidate';
 import { RuleKind } from '../parser/rule';
+import { CR, LF } from '../utils/constants';
 import { asError } from '../utils/error';
 import { SYNTAX_ALL, SYNTAX_UNKNOWN } from '../utils/syntax-flags';
 
@@ -85,6 +86,10 @@ export class FilterListPipeline {
     /**
      * Parse a filter list source string into a `FilterList` AST node.
      *
+     * Every line is a child, also an empty or an invalid one. LF, CRLF and a
+     * lone CR end a line. A line break at the end of the source starts no new
+     * line, and an empty source has no lines.
+     *
      * @param source Full filter list source string.
      * @param options Parse options (location, tolerant mode, etc.).
      *
@@ -95,12 +100,6 @@ export class FilterListPipeline {
     public parse(source: string, options?: FilterListParseOptions): FilterList {
         const tolerant = options?.tolerant ?? DEFAULT_TOLERANT;
         const children: AnyRule[] = [];
-
-        // Handle empty source — produce a single EmptyRule.
-        if (source.length === 0) {
-            children.push(FilterListPipeline.createEmptyRule(0, 0, options));
-            return FilterListPipeline.createFilterList(children, source, options);
-        }
 
         this.scanner.scan(
             source,
@@ -413,6 +412,7 @@ export class FilterListPipeline {
         const result: FilterList = {
             type: NodeType.FilterList,
             children,
+            trailingLineBreak: source.endsWith(LF) || source.endsWith(CR),
         };
         if (options?.isLocIncluded) {
             result.start = 0;

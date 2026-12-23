@@ -1352,8 +1352,7 @@ export const CONSTRUCTS: readonly Construct[] = [
         src: [],
         d: 'adg ubo abp',
         resp: 'syntax',
-        gap: 'a form feed splits a line',
-        disp: 'supported-defective',
+        disp: 'supported-and-tested',
     },
     {
         id: 'LIST-02',

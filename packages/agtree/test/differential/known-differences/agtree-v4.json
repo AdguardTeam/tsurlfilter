@@ -899,7 +899,7 @@
                     "field": "accepted",
                     "family": "network/network",
                     "signature": "reference-rejects(err=validator: redirect: Value is invalid for the modifier: '…')",
-                    "inputPattern": "[$,]redirect(?:-rule)?=(?:noopjs|nooptext|noopmp3-0\\.1s|noopmp4-1s|fuckadblock\\.js-3\\.2\\.0|popads\\.net\\.js)(?::\\d+)?(?:,|$)",
+                    "inputPattern": "[$,]redirect(?:-rule)?=(?:noopjs|nooptext|noopmp3-0\\.1s|noopmp4-1s|fuckadblock\\.js-3\\.2\\.0|popads\\.net\\.js)(?::\\d+)?(?:,|\\s*$)",
                     "aspect": "canonical"
                 },
                 {
@@ -927,7 +927,7 @@
             "regressionTest": "test/validator/released-differences.test.ts#accepts the uBlock Origin alias in $%s=%s",
             "count": {
                 "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 180,
-                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 158,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 160,
                 "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 180
             },
             "owner": "agtree",
@@ -958,28 +958,28 @@
                     "field": "released.conversion.ubo",
                     "family": "network/network",
                     "signature": "status converted->converted forms 1->1 -+,a",
-                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:,.*\\S)?$",
+                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:[,\\s].*)?$",
                     "aspect": "conversion"
                 },
                 {
                     "field": "released.conversion.ubo",
                     "family": "network/network",
                     "signature": "status converted->converted forms 1->1 -+,a -+- --+ -a+a",
-                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:,.*\\S)?$",
+                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:[,\\s].*)?$",
                     "aspect": "conversion"
                 },
                 {
                     "field": "released.conversion.ubo",
                     "family": "network/network",
                     "signature": "status converted->converted forms 1->1 -+- --+ -a+a,a",
-                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:,.*\\S)?$",
+                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:[,\\s].*)?$",
                     "aspect": "conversion"
                 },
                 {
                     "field": "released.conversion.ubo",
                     "family": "network/network",
                     "signature": "status converted->converted forms 1->1 -a+a -a.+",
-                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:,.*\\S)?$",
+                    "inputPattern": "^(?=.*[$,](?:xmlhttprequest|xhr)(?:,|$)).*[$,]redirect(?:-rule)?=noop(?:json|vast-[234]\\.0|vmap-1\\.0)(?:[,\\s].*)?$",
                     "aspect": "conversion"
                 }
             ],
@@ -993,7 +993,7 @@
             "regressionTest": "test/converter/released-differences.test.ts#[library-defect] does not repeat a resource type that the source rule already has",
             "count": {
                 "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 23,
-                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 21,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 23,
                 "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 23
             },
             "owner": "agtree",
@@ -1527,211 +1527,6 @@
                 }
             },
             "changelog": "CHANGELOG.md#A scriptlet argument ending with an escape before the closing parenthesis,"
-        },
-        {
-            "id": "V4-D025",
-            "match": [
-                {
-                    "field": "accepted",
-                    "family": "network/network",
-                    "signature": "candidate-rejects: validator: cookie: Value is invalid for the modifier: '…'",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "canonical"
-                },
-                {
-                    "field": "accepted",
-                    "family": "network/network",
-                    "signature": "candidate-rejects: validator: redirect-rule: Value is invalid for the modifier: '…'",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "canonical"
-                },
-                {
-                    "field": "accepted",
-                    "family": "network/network",
-                    "signature": "candidate-rejects: validator: redirect: Value is invalid for the modifier: '…'",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "canonical"
-                },
-                {
-                    "field": "accepted",
-                    "family": "network/network",
-                    "signature": "candidate-rejects: validator: replace: Value is invalid for the modifier: '…'",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "canonical"
-                },
-                {
-                    "field": "released.conversion.adg",
-                    "family": "network/network",
-                    "signature": "status converted->converted forms 1->1 -+ ",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.adg",
-                    "family": "network/network",
-                    "signature": "status converted->unchanged forms 1->1 -+  -+.",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.adg",
-                    "family": "network/network",
-                    "signature": "status converted->unchanged forms 1->1 -+  --a+",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.adg",
-                    "family": "network/network",
-                    "signature": "status converted->unchanged forms 1->1 -a+.a ",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.adg",
-                    "family": "network/network",
-                    "signature": "status unchanged->unchanged forms 1->1 -+ ",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->converted forms 1->1 -+ ",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->converted forms 1->1 -+  -+-a",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->converted forms 1->1 -+  -+a -.+",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->converted forms 1->1 -+ ,a -+- --+ -a+a",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->converted forms 1->1 -+a -.a,a+ ",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->unchanged forms 1->1 -+ ",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->unchanged forms 1->1 -+  -+-a",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->unchanged forms 1->1 -+  -.+",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->unchanged forms 1->1 -+-a -+a -a+a- -a+a.a ",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->unchanged forms 1->1 -+a -.a+ ",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->unchanged forms 1->1 -,a+  -.+",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status converted->unchanged forms 1->1 -,a,a,a,a,+ -.+ -a+  -a,a+",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status unchanged->unchanged forms 1->1 -+ ",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.facts",
-                    "family": "network/network",
-                    "signature": "-+ ",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "facts"
-                },
-                {
-                    "field": "released.text",
-                    "family": "network/network",
-                    "signature": "-+ ",
-                    "inputPattern": "^(?![!#]).*\\$.*\\S\\s+$",
-                    "aspect": "text"
-                }
-            ],
-            "class": "agtree-defect",
-            "explanation": "Whitespace at the end of a rule stays in the last modifier value. It appears in the generated text, makes the validator reject the value, and prevents redirect conversion. The previous version removes it. One converted rule also repeats the xhr modifier.",
-            "references": [
-                "library-defect",
-                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#basic-rules-syntax"
-            ],
-            "justification": "AG-63802 excludes whitespace at both ends of a rule on every entry point.",
-            "regressionTest": "test/cases/upstream/released.cases.ts#net-trailing-whitespace-001",
-            "count": {
-                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 283,
-                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 3851
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "6.0.0"
-            },
-            "example": {
-                "input": "@@||kfc.com^$stealth=ip ",
-                "old": {
-                    "status": "unchanged",
-                    "forms": [
-                        "@@||kfc.com^$stealth=ip"
-                    ]
-                },
-                "new": {
-                    "status": "unchanged",
-                    "forms": [
-                        "@@||kfc.com^$stealth=ip "
-                    ]
-                }
-            },
-            "changelog": "CHANGELOG.md#The parser, generator and converter stack was rewritten around a zero-AST"
         },
         {
             "id": "V4-D026",

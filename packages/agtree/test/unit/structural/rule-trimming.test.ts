@@ -79,7 +79,6 @@ describe('padding in a filter list', () => {
             'AgentCommentRule',
             'MetadataCommentRule',
             'EmptyRule',
-            'EmptyRule',
         ]);
     });
 

@@ -35,9 +35,9 @@ export class FilterListGenerator extends BaseGenerator {
                 }
             }
 
-            // Separate rules with a line feed, but do not append a trailing
-            // newline after the last rule.
-            if (i !== ast.children.length - 1) {
+            // Separate rules with a line feed. The last rule has one only if the
+            // list has it.
+            if (i !== ast.children.length - 1 || ast.trailingLineBreak) {
                 result += LF;
             }
         }

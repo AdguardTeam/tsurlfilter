@@ -15804,7 +15804,6 @@ const cases: Case[] = [
         },
         roundTrip: 'whitespace',
         roundTripOutput: '[Adblock Plus 2.0]',
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-607',

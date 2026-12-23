@@ -219,8 +219,7 @@
                     "createFilterList",
                     "createIgnoredRule",
                     "createInvalidRule",
-                    "dispatchCosmetic",
-                    "tokenIndexAt"
+                    "dispatchCosmetic"
                 ],
                 "instance": [
                     "parse",
@@ -234,9 +233,9 @@
                     "hardCapForRegion"
                 ],
                 "instance": [
-                    "isEmptyRange",
                     "reset",
-                    "scan"
+                    "scan",
+                    "scanLine"
                 ]
             },
             "GenericPlatform": {
@@ -636,13 +635,13 @@
                 ],
                 "instance": [
                     "buildAst",
+                    "loadRule",
                     "parse",
                     "parseFromCurrentCtx",
                     "parseRange",
                     "parseStructural",
                     "reset",
-                    "surfaceStructuralOverflow",
-                    "tokenize"
+                    "surfaceStructuralOverflow"
                 ]
             },
             "SAFARI_CB_AFFINITY": {

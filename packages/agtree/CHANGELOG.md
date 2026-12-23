@@ -87,6 +87,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Changed
 
+- Only LF, CRLF and a lone CR end a line of a filter list. A form feed is a
+  character of the rule, also in `StringUtils.isEOL()` and `PositionProvider`.
+- A line break at the end of a filter list no longer adds an `EmptyRule`, and an
+  empty filter list has no rules. The new `FilterList.trailingLineBreak` flag
+  keeps the last line break when the list is generated.
 - The redirect compatibility table now matches the AdGuard Scriptlets,
   uBlock Origin, and Adblock Plus redirect manifests: aliases, product
   mappings, `docs`, `version_added`, and `resource_types` are corrected.
@@ -479,7 +484,6 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   are rejected instead of silently dropping the trailing content.
 - Media queries in `@media`-wrapped CSS injection rules are not corrupted when
   `parseCssSelectorList: true` is combined with small parser capacities.
-- The scanner's capacity-overflow fallback treats `\f` as a line break.
 - If `FilterListParseOptions.onParseError` throws, the exception propagates
   out of `FilterListPipeline.parse()` instead of being passed to the callback
   a second time.
