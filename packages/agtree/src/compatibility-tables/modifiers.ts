@@ -62,7 +62,8 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
      * @param ctx Validation context to collect issues into.
      * @param platform Platform to validate against.
      * @param isExceptionRule Whether the modifier is used in an exception rule (default: false).
-     * @param ruleModifierNames Set of modifier names in the current rule (for conflict detection).
+     * @param ruleModifierNames Names of all modifiers in the current rule. Conflicts are checked only
+     * if it is specified.
      */
     public validate(
         data: Modifier | string,
@@ -154,6 +155,15 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
             );
         }
 
+        if (ruleModifierNames) {
+            for (const conflict of this.findConflicts(normalizedName, ruleModifierNames, platform)) {
+                ctx.addErrorFromNode(
+                    `${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: '${conflict}'`,
+                    modifier,
+                );
+            }
+        }
+
         if (specificBlockerData.assignable) {
             if (!modifier.value) {
                 // Some assignable modifiers may omit the value only in
@@ -192,18 +202,54 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
                 modifier.value,
             );
         }
+    }
 
-        if (specificBlockerData.conflicts) {
-            for (const conflict of specificBlockerData.conflicts) {
-                const hasConflict = ruleModifierNames?.has(conflict);
-                if (specificBlockerData.inverseConflicts ? !hasConflict : hasConflict) {
-                    ctx.addErrorFromNode(
-                        `${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: '${conflict}'`,
-                        modifier,
-                    );
-                }
+    /**
+     * Finds the modifiers of a rule that cannot be used together with the
+     * given modifier. Names and aliases of a modifier are equivalent, and noop
+     * modifiers never conflict.
+     *
+     * @param name Name of the modifier whose compatibility data is checked.
+     * @param ruleModifierNames Names of all modifiers in the rule.
+     * @param platform Platform to validate against.
+     *
+     * @returns Names of the conflicting modifiers, as they are written in the rule.
+     */
+    public findConflicts(name: string, ruleModifierNames: Iterable<string>, platform: Platform): string[] {
+        const data = this.query(name, platform);
+
+        if (!data?.conflicts) {
+            return [];
+        }
+
+        const listed = new Set(data.conflicts.map((conflict) => this.getCanonicalName(conflict, platform)));
+        const conflicts: string[] = [];
+
+        for (const other of new Set(ruleModifierNames)) {
+            const otherName = this.getCanonicalName(other, platform);
+
+            if (
+                otherName !== data.name
+                && otherName !== UNDERSCORE
+                && listed.has(otherName) !== data.inverseConflicts
+            ) {
+                conflicts.push(other);
             }
         }
+
+        return conflicts;
+    }
+
+    /**
+     * Gets the main name of a modifier on a platform.
+     *
+     * @param name Name or alias of the modifier.
+     * @param platform Platform.
+     *
+     * @returns Main name, or the given name if the platform does not know the modifier.
+     */
+    private getCanonicalName(name: string, platform: Platform): string {
+        return this.query(name, platform)?.name ?? noopModifierNameNormalizer(name);
     }
 
     /**

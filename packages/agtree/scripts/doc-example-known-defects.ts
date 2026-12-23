@@ -7,12 +7,9 @@ import { ExampleCheck } from './doc-example-types';
  */
 export const DOCUMENTATION_DEFECTS: Readonly<Record<string, readonly ExampleCheck[]>> = {
     '#@#+js(no-floc)': [ExampleCheck.Validator],
-    '$app=/com\\..*\\.music/': [ExampleCheck.Validator],
-    '$domain=example.org|example.com,permissions=storage-access=()|camera=()': [ExampleCheck.Validator],
     '$header=x-http-header': [ExampleCheck.Validator],
     '$header=x-http-header=some text': [ExampleCheck.Validator],
     '*##+js(no-floc)': [ExampleCheck.Validator],
-    '*$all,ipaddress=::,domain=~0.0.0.0|~127.0.0.1|~[::1]|~[::]|~local|~localhost': [ExampleCheck.Validator],
     '*$permissions=oversized-images=()|unsized-media=()': [ExampleCheck.Validator],
     '/^https?:\\/\\/(?:[a-z0-9-]+\\.)*?aff\\.example\\.com\\/visit\\?url=/$urltransform=/^https?:\\/\\/(?:[a-z0-9-]+\\.)*?aff\\.example\\.com\\/visit\\?url=([^&]*).*/\\$1/|pct':
         [ExampleCheck.Validator],
@@ -38,15 +35,11 @@ export const DOCUMENTATION_DEFECTS: Readonly<Record<string, readonly ExampleChec
     'there.to##+js(disable-newtab-links)': [ExampleCheck.Validator],
     '||ads.example.com^$document,reason="This site contains tracking scripts"': [ExampleCheck.Validator],
     '||analytics.example.com^$document,reason=tracker': [ExampleCheck.Validator],
-    '||baddomain.com^$app=/^org\\.example\\.app\\$\\|^org\\.example\\.[ab].*/': [ExampleCheck.Validator],
-    '||baddomain.com^$app=/org\\.example\\.[a-z0-9_]+/': [ExampleCheck.Validator],
-    '||baddomain.com^$app=org.example.*': [ExampleCheck.Validator],
     '||domain.com^$strict-third-party': [ExampleCheck.Validator],
     '||example.com##.advert': [ExampleCheck.Parse],
     '||example.com/path/to/tracker$urlskip=?url': [ExampleCheck.Validator],
     '||example.com/path/to/tracker$urlskip=?url ?to': [ExampleCheck.Validator],
     '||example.com^$addheader=response:x-some-header:some text': [ExampleCheck.Validator],
-    '||example.com^$app=org.example.app|org.example.*|/org\\.example\\.[a-z]+/': [ExampleCheck.Validator],
     '||example.com^$document,reason="Malicious site blocked by security filter"': [ExampleCheck.Validator],
     '||example.com^$document,reason="Tracker"': [ExampleCheck.Validator],
     '||example.com^$header=x-http-header=some text\\\\x2c and more': [ExampleCheck.Validator],

@@ -7242,8 +7242,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -7271,14 +7271,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-001",
-        "KB:02395f2acc",
-        "KB:8f0582c392",
-        "KB:c1ff5b8d96",
-        "KB:c20e9776b9",
-        "KB:f2573d3bc2"
-      ],
-      "releaseNote": "modifier `app` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-001"
+      ]
     },
     {
       "id": "MOD-adg-denyallow",
@@ -9472,8 +9466,7 @@
         ]
       },
       "tests": [
-        "doc-matrix-046",
-        "KB:f2336e59f4"
+        "doc-matrix-046"
       ],
       "releaseNote": "modifier `permissions` does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },
@@ -10295,10 +10288,10 @@
         "nodeType": "NetworkRule"
       },
       "missingCoverage": null,
-      "intentionalLimitation": "The documentation explicitly excludes this construct.",
+      "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -10316,8 +10309,7 @@
       },
       "tests": [
         "doc-matrix-062"
-      ],
-      "releaseNote": "modifier `document` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-ubo-genericblock-not-supported",
@@ -11264,8 +11256,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -11288,10 +11280,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-084",
-        "UBO:7659d354b5"
-      ],
-      "releaseNote": "modifier `ipaddress` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-084"
+      ]
     },
     {
       "id": "MOD-ubo-match-case",
@@ -14326,8 +14316,8 @@
       "missingCoverage": null,
       "intentionalLimitation": "AGTree does not evaluate pseudo-class semantics.",
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -14348,8 +14338,7 @@
       },
       "tests": [
         "doc-matrix-151"
-      ],
-      "releaseNote": "pseudo-class `matches-path` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "PSEUDO-ubo-matches-prop",
@@ -29249,8 +29238,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": null,
-      "disposition": "supported-and-tested",
+      "gap": "library-defect",
+      "disposition": "supported-defective",
       "notes": null,
       "sources": [
         {
@@ -29272,7 +29261,8 @@
       },
       "tests": [
         "doc-matrix-484"
-      ]
+      ],
+      "releaseNote": "scriptlet `amazon-apstag`; aliases: amazon-apstag does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },
     {
       "id": "SCRIPTLET-ubo-fingerprintjs3",
@@ -29295,8 +29285,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": null,
-      "disposition": "supported-and-tested",
+      "gap": "library-defect",
+      "disposition": "supported-defective",
       "notes": null,
       "sources": [
         {
@@ -29318,7 +29308,8 @@
       },
       "tests": [
         "doc-matrix-485"
-      ]
+      ],
+      "releaseNote": "scriptlet `fingerprintjs3`; aliases: fingerprintjs3 does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },
     {
       "id": "SCRIPTLET-ubo-google-analytics_analytics",
@@ -29387,8 +29378,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": null,
-      "disposition": "supported-and-tested",
+      "gap": "library-defect",
+      "disposition": "supported-defective",
       "notes": null,
       "sources": [
         {
@@ -29410,7 +29401,8 @@
       },
       "tests": [
         "doc-matrix-487"
-      ]
+      ],
+      "releaseNote": "scriptlet `google-analytics-ga`; aliases: google-analytics-ga does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },
     {
       "id": "SCRIPTLET-ubo-googletagservices_gpt",
@@ -31385,8 +31377,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -31431,12 +31423,10 @@
       },
       "tests": [
         "doc-matrix-528",
-        "KB:f2336e59f4",
         "doc-network-007",
         "doc-network-008",
         "doc-network-040"
-      ],
-      "releaseNote": "empty pattern with modifiers (`$…` only) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "NET-10",
@@ -31607,8 +31597,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -31637,8 +31627,7 @@
         "doc-network-034",
         "doc-network-035",
         "doc-validation-083"
-      ],
-      "releaseNote": "`$` inside the pattern that is not the separator does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "NET-14",
@@ -31743,8 +31732,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -31786,7 +31775,6 @@
       },
       "tests": [
         "doc-matrix-534",
-        "UBO:7659d354b5",
         "doc-validation-049",
         "doc-validation-075",
         "doc-validation-076",
@@ -31795,8 +31783,7 @@
         "doc-validation-079",
         "doc-validation-080",
         "doc-validation-081"
-      ],
-      "releaseNote": "IPv6 literal patterns (`[::1]`, `[2001:db8::1]:443^`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MODG-01",
@@ -32233,11 +32220,6 @@
       },
       "tests": [
         "doc-matrix-539",
-        "KB:02395f2acc",
-        "KB:8f0582c392",
-        "KB:c1ff5b8d96",
-        "KB:c20e9776b9",
-        "KB:f2573d3bc2",
         "doc-validation-016",
         "doc-validation-020",
         "doc-validation-021",
@@ -32415,7 +32397,6 @@
       },
       "tests": [
         "doc-matrix-541",
-        "KB:f2336e59f4",
         "UBO:11dc023b48",
         "doc-validation-043",
         "doc-validation-044",
@@ -32492,8 +32473,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": "The validator owns modifier-name case policy.",
       "sources": [],
       "examples": {
@@ -32507,8 +32488,7 @@
         "doc-matrix-542",
         "doc-validation-028",
         "doc-validation-082"
-      ],
-      "releaseNote": "modifier name case (`$SCRIPT`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MODG-10",
@@ -34795,11 +34775,11 @@
         "validation": null,
         "nodeType": "ScriptletInjectionRule"
       },
-      "missingCoverage": null,
+      "missingCoverage": "No linked case checks that the invalid form is rejected.",
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-missing-test",
       "notes": null,
       "sources": [
         {
@@ -34839,8 +34819,7 @@
         "doc-cosmetic-010",
         "doc-cosmetic-036",
         "doc-conversion-004"
-      ],
-      "releaseNote": "uBO `##+js(name, args)`; `.js` suffix optional; aliases does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "SCRG-07",
@@ -36450,8 +36429,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -36486,8 +36465,7 @@
         "doc-validation-032",
         "doc-validation-033",
         "doc-validation-090"
-      ],
-      "releaseNote": "`$denyallow` cannot be combined with `$to`; no `~`, no TLD wildcard, no regex in `$denyallow` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "RES-02",
@@ -37969,7 +37947,6 @@
       },
       "tests": [
         "doc-matrix-616",
-        "KB:f2336e59f4",
         "UBO:35b782bfc7",
         "UBO:68ac86e574"
       ],

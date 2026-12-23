@@ -1741,10 +1741,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $app example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:023c448f93",
@@ -7019,10 +7016,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $app example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:8f5431196d",
@@ -8834,10 +8828,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $app example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:c20e9776b9",
@@ -8852,10 +8843,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $app example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:c22e44376f",
@@ -10388,10 +10376,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $permissions example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:f246b9c26d",
@@ -10421,10 +10406,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $app example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:f2f32c03f8",
@@ -23633,10 +23615,7 @@
         "validator": "ok"
       },
       "reason": "Concrete ipaddress example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "UBO:77155f66ff",

@@ -18,11 +18,14 @@ export const VALIDATION_ERROR_PREFIX = {
     NO_UNESCAPED_PERMISSION_COMMA: 'Unescaped comma in the value is not allowed for the modifier',
     // TODO: implement later for $scp and $permissions
     // NO_VALUE_ONLY_FOR_EXCEPTION: 'Modifier without value can be used only in exception rules',
+    NAME_CASE_SENSITIVE: 'Modifier names are case-sensitive',
+    NAME_NOT_LOWER_CASE: 'Modifier names are written in lower case',
     NOT_EXISTENT: 'Non-existent modifier',
     NOT_NEGATABLE_MODIFIER: 'Non-negatable modifier',
     NOT_NEGATABLE_VALUE: 'Values cannot be negated for the modifier',
     NOT_SUPPORTED: '%s does not support the modifier',
     REMOVED: 'Removed and no longer supported modifier',
+    UNESCAPED_COMMA: 'AdGuard apps drop this rule: escape `,` as `\\,` in the value of the modifier',
     VALUE_FORBIDDEN: 'Value is not allowed for the modifier',
     VALUE_INVALID: 'Value is invalid for the modifier',
     VALUE_REQUIRED: 'Value is required for the modifier',
@@ -35,4 +38,23 @@ export const SOURCE_DATA_ERROR_PREFIX = {
     INVALID_VALUE_FORMAT_REGEXP: "Invalid regular expression in 'value_format' for the modifier",
     NO_DEPRECATION_MESSAGE: "Property 'deprecation_message' is required for the 'deprecated' modifier",
     NO_VALUE_FORMAT_FOR_ASSIGNABLE: "Property 'value_format' should be specified for the assignable modifier",
+};
+
+/**
+ * Messages of the checks that need the whole rule.
+ */
+export const RULE_VALIDATION_MESSAGE = {
+    CONTENT_BEFORE_CHILD: 'Text and length conditions are not supported before the `>` combinator',
+    DENYALLOW_PATTERN: 'The pattern of a `$denyallow` rule must not target a domain',
+    DENYALLOW_WITHOUT_DOMAIN: 'A `$denyallow` rule must have a `$domain` modifier',
+    HEADER_WITH_REQUEST_HEADER: 'A `$header` rule can remove only response headers',
+    INVALID_DOMAIN: 'Invalid domain',
+    INVALID_NETWORK_PATTERN: 'The pattern of a `$network` rule must be an IP address or a regular expression',
+    INVALID_REMOVEPARAM_FLAGS: 'The only flag of a `$removeparam` regular expression is `i`',
+    MATCH_CASE_WITHOUT_REGEXP: 'A `$match-case` rule must have a regular expression pattern',
+    MODIFIER_IN_PATTERN: 'The pattern contains a modifier name after `$`',
+    PATTERN_WHITESPACE: 'The pattern contains whitespace',
+    REPEATED_MODIFIER: 'The modifier must not be repeated',
+    SCRIPTLET_SUFFIX_NOT_APPLIED: 'uBlock Origin does not apply operators after a scriptlet',
+    UNKNOWN_SCRIPTLET: 'Unknown scriptlet',
 };

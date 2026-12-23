@@ -1,6 +1,7 @@
 import { type Platform } from '../compatibility-tables/platform';
 import { redirectResourceTable } from '../compatibility-tables/redirect-resource-bridge';
 import { isRegisteredValidator, REDIRECT_RESOURCE_VALIDATOR_NAME, validate } from '../compatibility-tables/validators';
+import { PERMISSIONS_SEPARATOR } from '../compatibility-tables/validators/permissions-value';
 import { ValidationContext, type ValidationIssue } from '../compatibility-tables/validators/types';
 import { type Modifier } from '../nodes';
 import { isString } from '../utils/type-guards';
@@ -50,7 +51,7 @@ const isValidUrl = (s: string): boolean => {
 
 const formatPermissionsOriginError = (prefix: string, modifierName: string, modifierValue: string): string => {
     // Split by escaped commas to get individual permissions
-    const permissions = modifierValue.split('\\,');
+    const permissions = modifierValue.split(PERMISSIONS_SEPARATOR);
     const isQuoteError = prefix === VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES;
 
     for (const perm of permissions) {
@@ -115,7 +116,7 @@ const formatPermissionsOriginError = (prefix: string, modifierName: string, modi
 const formatPermissionsError = (message: string, modifierName: string, modifierValue: string): string => {
     if (message === 'Invalid permission directive') {
         // Extract the directive name from the value (before '=')
-        const directive = modifierValue.split('\\,').pop()?.trim().split('=')[0] ?? '';
+        const directive = modifierValue.split(PERMISSIONS_SEPARATOR).pop()?.trim().split('=')[0] ?? '';
         return `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_DIRECTIVE}: '${modifierName}': '${directive}'`;
     }
     if (message === 'Double quotes should be used for origins') {
@@ -247,7 +248,7 @@ export const validateValue = (
 
     if (isRegisteredValidator(valueFormat)) {
         const ctx = new ValidationContext();
-        validate(valueFormat, modifierValue ?? '', ctx);
+        validate(valueFormat, modifierValue ?? '', ctx, platform);
 
         if (!ctx.valid && ctx.issues) {
             const error = formatIssueAsError(ctx.issues[0], modifierName, modifierValue ?? '');

@@ -338,6 +338,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/legacy-platform-mapper.ts",
+            "target": "src/compatibility-tables/legacy-platform-mapper.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/platform-compat.ts",
             "target": "src/compatibility-tables/platform-compat.ts",
             "action": "keep",
@@ -452,6 +458,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/validators/bracketed-ipv6.ts",
+            "target": "src/validator/values/bracketed-ipv6.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/validators/csp-value.ts",
             "target": "src/validator/values/csp-value.ts",
             "action": "move",
@@ -488,6 +500,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/validators/pipe-separated-extensions.ts",
+            "target": "src/validator/values/pipe-separated-extensions.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/validators/pipe-separated-methods.ts",
             "target": "src/validator/values/pipe-separated-methods.ts",
             "action": "move",
@@ -520,6 +538,12 @@
         {
             "current": "src/compatibility-tables/validators/url.ts",
             "target": "src/validator/values/url.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/compatibility-tables/validators/urlskip-value.ts",
+            "target": "src/validator/values/urlskip-value.ts",
             "action": "move",
             "issue": "v6-architecture"
         },
@@ -1648,6 +1672,18 @@
         {
             "current": "src/validator/index.ts",
             "target": "src/validator/index.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/validator/modifier.ts",
+            "target": "src/validator/modifier.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/validator/rule.ts",
+            "target": "src/validator/rule.ts",
             "action": "keep",
             "issue": "v6-architecture"
         },

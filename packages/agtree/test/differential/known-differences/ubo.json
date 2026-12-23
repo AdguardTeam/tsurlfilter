@@ -77,33 +77,6 @@
             }
         },
         {
-            "id": "UBO-D004",
-            "match": {
-                "field": "accepted",
-                "family": "network/network",
-                "signature": "candidate-rejects: validator: csp: No CSP value for the modifier and the directive: '…'",
-                "inputPattern": "[$,]csp=frame-src(?:,|$)"
-            },
-            "class": "agtree-defect",
-            "explanation": "The AGTree validator data rejects a $csp directive without a value for uBlock Origin. uBlock Origin accepts the rule.",
-            "references": [
-                "library-defect",
-                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#csp"
-            ],
-            "justification": "AG-63802 corrects the uBlock Origin validator data.",
-            "regressionTest": "test/validator/released-differences.test.ts#[library-defect] accepts a $csp directive without a value",
-            "count": {
-                "ubo:35137f316b45:small": 2,
-                "ubo-fixture@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 2,
-                "ubo-mutants@8047a67e3f6f35a507323b285c401921f13413e99e86542e0b002e452af97224": 2,
-                "ubo-mutants@a181f1fdf0700410c0ec606ea29a7f53cce85072cc1e538ba3eaeccfc84c8110": 2
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "6.0.0"
-            }
-        },
-        {
             "id": "UBO-D005",
             "match": [
                 {

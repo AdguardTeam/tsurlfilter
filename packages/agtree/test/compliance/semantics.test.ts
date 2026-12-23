@@ -4,9 +4,9 @@ import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modi
 import { Platform } from '../../src/compatibility-tables/platform';
 import { redirectsCompatibilityTable } from '../../src/compatibility-tables/redirects';
 import { scriptletsCompatibilityTable } from '../../src/compatibility-tables/scriptlets';
+import { ValidationContext } from '../../src/compatibility-tables/validators/types';
 import { RawRuleConverter } from '../../src/converter/raw-rule';
-import { CosmeticRuleType, NetworkRuleType } from '../../src/nodes';
-import { modifierValidator } from '../../src/validator';
+import { RuleValidator } from '../../src/validator';
 import { allCases } from '../cases';
 import {
     type Case,
@@ -57,37 +57,19 @@ function checkValidation(testCase: Case, expectation: ValidationExpectation): vo
         return;
     }
     const ast = parseAst(testCase.input, testCase.options, configurationFor(expectation));
-    const invalid: string[] = [];
-    const warnings: string[] = [];
-    const diagnostics: string[] = [];
-    if (ast.type === NetworkRuleType.NetworkRule) {
-        for (const modifier of ast.modifiers?.children ?? []) {
-            const result = modifierValidator.validate([platform], modifier, ast.exception);
-            if (!result.valid) {
-                invalid.push(modifier.name.value);
-            }
-            if (result.warn) {
-                warnings.push(modifier.name.value);
-            }
-            if (result.error || result.warn) {
-                diagnostics.push(result.error ?? result.warn!);
-            }
-        }
-    } else if (ast.type === CosmeticRuleType.ScriptletInjectionRule) {
-        invalid.push(...ast.body.children.map((call) => call.children[0]?.value ?? '').filter((name) => (
-            name && scriptletsCompatibilityTable.query(name, platform) === null
-        )));
-    } else {
-        throw new Error(`No rule-level semantic check exists for ${ast.type}`);
-    }
-    expect(invalid).toEqual(supported ? [] : expect.arrayContaining([expect.any(String)]));
+    const context = new ValidationContext();
+    RuleValidator.validate(ast, platform, context);
+    const issues = context.issues ?? [];
+    const errors = issues.filter(({ type }) => type === 'error').map(({ messageId }) => messageId);
+    const warnings = issues.filter(({ type }) => type === 'warn').map(({ messageId }) => messageId);
+    expect(errors).toEqual(supported ? [] : expect.arrayContaining([expect.any(String)]));
     if (expectation.verdict === ValidationVerdict.Warning) {
         expect(warnings).toEqual(expect.arrayContaining([expect.any(String)]));
     } else if (expectation.verdict === ValidationVerdict.Ok) {
         expect(warnings).toEqual([]);
     }
     if (expectation.message) {
-        expect(diagnostics.join('\n')).toContain(expectation.message);
+        expect([...errors, ...warnings].join('\n')).toContain(expectation.message);
     }
 }
 

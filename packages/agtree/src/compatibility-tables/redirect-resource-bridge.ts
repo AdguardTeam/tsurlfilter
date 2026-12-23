@@ -17,7 +17,7 @@ import { COLON, NEWLINE, SPACE } from '../utils/constants';
 import { SOURCE_DATA_ERROR_PREFIX, VALIDATION_ERROR_PREFIX } from '../validator/constants';
 
 import { CompatibilityTableBase } from './base';
-import { type Platform } from './platform';
+import { type Platform, ProductCode } from './platform';
 import { redirectsCompatibilityTableData } from './redirects-compatibility-table-data';
 import { type RedirectDataSchema } from './schemas';
 import { type ValidationContext } from './validators/types';
@@ -26,9 +26,14 @@ const ABP_RESOURCE_PREFIX = 'abp-resource:';
 const ABP_RESOURCE_PREFIX_LENGTH = ABP_RESOURCE_PREFIX.length;
 
 /**
+ * Prefix of a resource name with which uBlock Origin redirects to a `data:` URL.
+ */
+const UBO_DATA_URL_PREFIX = '%';
+
+/**
  * Normalizes the redirect name.
  *
- * Strips the ABP resource prefix and the `:[integer]` priority suffix.
+ * Strips the ABP resource prefix, the `data:` URL prefix of uBlock Origin and the `:[integer]` priority suffix.
  * Shared by {@link RedirectsCompatibilityTable} and the modifier table's
  * redirect resource validation.
  *
@@ -39,11 +44,16 @@ const ABP_RESOURCE_PREFIX_LENGTH = ABP_RESOURCE_PREFIX.length;
  * @example
  * redirectNameNormalizer('abp-resource:my-resource') // => 'my-resource'
  * redirectNameNormalizer('noop.js:99') // => 'noop.js'
+ * redirectNameNormalizer('%noop.js') // => 'noop.js'
  */
 export const redirectNameNormalizer = (name: string): string => {
     // Remove ABP resource prefix, if present
     if (name.startsWith(ABP_RESOURCE_PREFIX)) {
         return name.slice(ABP_RESOURCE_PREFIX_LENGTH);
+    }
+
+    if (name.startsWith(UBO_DATA_URL_PREFIX)) {
+        return redirectNameNormalizer(name.slice(UBO_DATA_URL_PREFIX.length));
     }
 
     /**
@@ -91,7 +101,10 @@ class RedirectResourceTable extends CompatibilityTableBase<RedirectDataSchema> {
         const redirectName = typeof data === 'string' ? data : '';
 
         // Get platform-specific data (product-level wildcards are supported by `query`)
-        const specificRedirectData = this.query(redirectName, platform);
+        const specificRedirectData = redirectName.startsWith(UBO_DATA_URL_PREFIX)
+            && platform.product !== ProductCode.Ubo
+            ? null
+            : this.query(redirectName, platform);
 
         if (!specificRedirectData) {
             ctx.addError(

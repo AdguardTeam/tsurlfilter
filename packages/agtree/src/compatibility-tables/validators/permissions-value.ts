@@ -3,7 +3,6 @@
  */
 
 import {
-    BACKSLASH,
     CLOSE_PARENTHESIS,
     COMMA,
     EQUALS,
@@ -30,47 +29,14 @@ const PERMISSIONS_TOKEN_SELF = 'self';
 const EMPTY_PERMISSIONS_ALLOWLIST = `${OPEN_PARENTHESIS}${CLOSE_PARENTHESIS}`;
 
 /**
- * Allowed directives for $permissions modifier.
- *
- * @see {@link https://adguard.app/kb/general/ad-filtering/create-own-filters/#permissions-modifier}
+ * Matches the separator of permissions: `|` or an escaped comma.
  */
-const ALLOWED_PERMISSION_DIRECTIVES = new Set([
-    'accelerometer',
-    'ambient-light-sensor',
-    'autoplay',
-    'battery',
-    'browsing-topics',
-    'camera',
-    'display-capture',
-    'document-domain',
-    'encrypted-media',
-    'execution-while-not-rendered',
-    'execution-while-out-of-viewport',
-    'fullscreen',
-    'gamepad',
-    'geolocation',
-    'gyroscope',
-    'hid',
-    'identity-credentials-get',
-    'idle-detection',
-    'join-ad-interest-group',
-    'local-fonts',
-    'magnetometer',
-    'microphone',
-    'midi',
-    'payment',
-    'picture-in-picture',
-    'publickey-credentials-create',
-    'publickey-credentials-get',
-    'run-ad-auction',
-    'screen-wake-lock',
-    'serial',
-    'speaker-selection',
-    'storage-access',
-    'usb',
-    'web-share',
-    'xr-spatial-tracking',
-]);
+export const PERMISSIONS_SEPARATOR = /\||\\,/;
+
+/**
+ * Matches a directive name. The names are not checked against a list, because the adblockers accept any of them.
+ */
+const DIRECTIVE_NAME = /^[a-z][a-z\d-]*$/;
 
 /**
  * Checks whether the given origin is valid for Permissions allowlist.
@@ -160,7 +126,8 @@ const validateSinglePermission = (permission: string): string | null => {
     }
 
     const [directive, allowlist] = permission.split(EQUALS);
-    if (!ALLOWED_PERMISSION_DIRECTIVES.has(directive)) {
+
+    if (!DIRECTIVE_NAME.test(directive) || allowlist === undefined) {
         return 'Invalid permission directive';
     }
 
@@ -180,7 +147,7 @@ const validatePermissionsValue = (value: string, ctx: ValidationContext): void =
         return;
     }
 
-    const permissions = value.split(`${BACKSLASH}${COMMA}`);
+    const permissions = value.split(PERMISSIONS_SEPARATOR);
 
     for (let i = 0; i < permissions.length; i += 1) {
         const permission = permissions[i].trim();

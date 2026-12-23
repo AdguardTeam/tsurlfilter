@@ -616,6 +616,23 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   uBlock Origin modifiers no longer overwrite the domains of a rule when
   `itemCapacity` is 1, and a configured capacity no longer lowers the documented
   limits of long lists.
+- The modifier validator accepts any name in `$app`, a wildcard at the end of
+  the name and regular expressions, and IPv6 addresses in domain lists of
+  AdGuard and uBlock Origin.
+- The modifier validator accepts every directive name in `$permissions`, `|`
+  between the policies, and `=` in an origin.
+- For AdGuard and uBlock Origin, the modifier validator accepts `$csp`
+  directives without a value, e.g. `$csp=upgrade-insecure-requests`.
+- For AdGuard browser extensions, the modifier validator accepts `$method`
+  values in upper case.
+- The modifier validator reports an unescaped comma in a modifier value, which
+  makes AdGuard apps drop the rule, and a modifier name that is not in lower
+  case, e.g. `$SCRIPT`.
+- The modifier validator accepts a legacy `GenericPlatform` instead of throwing
+  a `TypeError`.
+- `modifiersCompatibilityTable.validate()` checks conflicts of modifiers with a
+  value too, and `$genericblock` and similar modifiers conflict only with the
+  modifiers that they do not support.
 - Conversion of `$redirect` rules to uBlock Origin does not repeat a resource
   type, e.g. `$xhr`.
 

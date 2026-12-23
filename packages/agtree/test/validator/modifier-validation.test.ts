@@ -220,6 +220,29 @@ const GROUPS: ModifierGroup[] = [
         ],
     },
     {
+        name: 'AdGuard, permissions separators',
+        platform: Platform.AdgOsWindows,
+        valid: [
+            'permissions=storage-access=()|camera=()',
+            // the adblockers do not check the directive names
+            'permissions=private-state-token-issuance=()',
+            String.raw`permissions=camera=()\, geolocation=()`,
+        ],
+        invalid: [
+            { raw: 'permissions=camera=self', error: 'Value is invalid for the modifier' },
+            { raw: 'permissions=camera', error: 'Invalid Permissions-Policy directive for the modifier' },
+        ],
+    },
+    {
+        name: 'uBlock Origin, IPv6 addresses in domain lists',
+        platform: Platform.UboExtFirefox,
+        valid: ['domain=~[::1]|~[::]', 'to=[2001:db8::1]', 'denyallow=[::1]'],
+        invalid: [
+            { raw: 'domain=[::zz]', error: 'Invalid values for the modifier' },
+            { raw: 'domain=::1', error: 'Invalid values for the modifier' },
+        ],
+    },
+    {
         name: 'AdGuard, value required in blocking rules only',
         platform: Platform.AdgOsWindows,
         exceptions: [undefined, false],
@@ -478,6 +501,9 @@ const GROUPS: ModifierGroup[] = [
             'app=Example.exe',
             'app=Example2.exe',
             'app=com.test_example.app',
+            'app=com.example.*',
+            'app=com.ad*',
+            'app=org.example.app|org.example.*|/org\\.example\\.[a-z]+/',
             'app=~com.test_example.app',
             'app=Example.exe|com.example.app',
             'app=Example.exe|~com.example.app|com.example.osx',
@@ -537,19 +563,13 @@ const GROUPS: ModifierGroup[] = [
                 issue: 'INVALID_APP_LIST_VALUES',
                 data: { values: ['Exam[le.exe', 'Example,exe', 'Example exe'] },
             },
-            // due to $app restrictions: no wildcard tld
-            {
-                raw: 'app=Example.*',
-                error: "Invalid values for the modifier: 'app': 'Example.*'",
+            // a wildcard is allowed only at the end
+            ...['*', '*.example', 'com.*.music'].map((name) => ({
+                raw: `app=Example.exe|${name}`,
+                error: `Invalid values for the modifier: 'app': '${name}'`,
                 issue: 'INVALID_APP_LIST_VALUES',
-                data: { values: ['Example.*'] },
-            },
-            {
-                raw: 'app=Example.exe|com.example.*',
-                error: "Invalid values for the modifier: 'app': 'com.example.*'",
-                issue: 'INVALID_APP_LIST_VALUES',
-                data: { values: ['com.example.*'] },
-            },
+                data: { values: [name] },
+            })),
         ],
     },
     {
@@ -818,8 +838,8 @@ const GROUPS: ModifierGroup[] = [
         exactError: true,
         invalid: [
             {
-                raw: 'permissions=wi-fi=()',
-                error: "Invalid Permissions-Policy directive for the modifier: 'permissions': 'wi-fi'",
+                raw: 'permissions=Wi Fi=()',
+                error: "Invalid Permissions-Policy directive for the modifier: 'permissions': 'Wi Fi'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid permission directive' },
             },

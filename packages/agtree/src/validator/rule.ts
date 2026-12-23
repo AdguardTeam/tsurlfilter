@@ -1,0 +1,376 @@
+/**
+ * @file Rule validator.
+ */
+
+import isIp from 'is-ip';
+
+import { modifiersCompatibilityTable } from '../compatibility-tables/modifiers';
+import { type Platform, PlatformType, ProductCode } from '../compatibility-tables/platform';
+import { scriptletsCompatibilityTable } from '../compatibility-tables/scriptlets';
+import { type ValidationContext } from '../compatibility-tables/validators/types';
+import {
+    type AnyCosmeticRule,
+    type AnyRule,
+    CosmeticRuleType,
+    type HtmlFilteringRule,
+    type NetworkRule,
+    NetworkRuleType,
+    NodeType,
+    RuleCategory,
+    type ScriptletInjectionRule,
+} from '../nodes';
+import { QuoteType, QuoteUtils } from '../utils/quotes';
+import { RegExpUtils } from '../utils/regexp';
+import { SYNTAX_UBO } from '../utils/syntax-flags';
+
+import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from './constants';
+import { modifierValidator } from './modifier';
+
+/**
+ * Name of the modifier that blocks a remote address.
+ */
+const NETWORK_MODIFIER = 'network';
+
+/**
+ * Modifiers that can be in a rule only once, in AdGuard apps and in uBlock
+ * Origin. The modifiers of a group are aliases of each other. The browser
+ * extension of AdGuard uses the last one.
+ */
+const SINGLE_USE_MODIFIERS: readonly ReadonlySet<string>[] = [
+    new Set(['domain', 'from']),
+    new Set(['to']),
+    new Set(['denyallow']),
+];
+
+/**
+ * Names of the modifier that removes query parameters.
+ */
+const REMOVEPARAM_MODIFIERS: ReadonlySet<string> = new Set(['removeparam', 'queryprune']);
+
+/**
+ * Matches a regular expression in the value of `$removeparam` with other flags
+ * than a single `i`.
+ */
+const INVALID_REMOVEPARAM_FLAGS = /^\/.+\/(?!i?$)[a-z]*$/;
+
+/**
+ * Prefix of a `$removeheader` value that removes a request header.
+ */
+const REQUEST_HEADER_PREFIX = 'request:';
+
+/**
+ * Matches the patterns that start with `|`, but match any domain, e.g. `|https://`.
+ */
+const ANY_DOMAIN_PATTERN = /^\|{1,2}(?:[a-z]+:\/\/)?[*^]?$/i;
+
+/**
+ * Child combinator of CSS selectors.
+ */
+const CHILD_COMBINATOR = '>';
+
+/**
+ * Pseudo-class and attribute names that AdGuard apps read only at the end of an
+ * HTML filtering selector.
+ */
+const HTML_CONTENT_PSEUDO_CLASSES: ReadonlySet<string> = new Set(['contains', '-abp-contains', 'has-text']);
+const HTML_CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set([
+    'tag-content',
+    'wildcard',
+    'min-length',
+    'max-length',
+]);
+
+/**
+ * Matches the pattern of a `$network` rule: an optional `|`, an IPv4 address or
+ * an IPv6 address in brackets, an optional port, and an optional `^`.
+ */
+const NETWORK_ADDRESS_PATTERN = /^\|?(?:([\d.]+)|\[([\da-f:.]+)\])(?::\d{1,5})?\^?$/i;
+
+/**
+ * Matches a possible modifier name after the last `$` of a pattern, and the
+ * character after the name.
+ */
+const MISTYPED_MODIFIER_PATTERN = /\$~?([a-z\d][a-z\d-]*)([^$=,])[^$]*$/i;
+
+/**
+ * Matches the characters that cannot be in a domain of a cosmetic rule.
+ */
+const INVALID_DOMAIN_CHARACTERS = /[|^/]/;
+
+/**
+ * Same as {@link INVALID_DOMAIN_CHARACTERS} for uBlock Origin, where a domain
+ * can be followed by a path, e.g. `example.com/path##.ad`.
+ */
+const INVALID_UBO_DOMAIN_CHARACTERS = /[|^]|^\//;
+
+/**
+ * Checks a whole rule, including the parts that need more than one modifier.
+ */
+export class RuleValidator {
+    /**
+     * Validates a rule for a platform.
+     *
+     * @param rule Rule node.
+     * @param platform Platform to validate against.
+     * @param ctx Validation context to collect issues into.
+     */
+    public static validate(rule: AnyRule, platform: Platform, ctx: ValidationContext): void {
+        if (rule.category === RuleCategory.Cosmetic) {
+            RuleValidator.validateCosmeticRule(rule, platform, ctx);
+        } else if (rule.type === NetworkRuleType.NetworkRule) {
+            RuleValidator.validateNetworkRule(rule, platform, ctx);
+        }
+    }
+
+    /**
+     * Validates a network rule.
+     *
+     * @param rule Network rule node.
+     * @param platform Platform to validate against.
+     * @param ctx Validation context to collect issues into.
+     */
+    private static validateNetworkRule(rule: NetworkRule, platform: Platform, ctx: ValidationContext): void {
+        const modifiers = rule.modifiers?.children ?? [];
+        const names = modifiers.map((modifier) => modifier.name.value.toLowerCase());
+
+        modifiers.forEach((modifier, index) => {
+            const result = modifierValidator.validate([platform], modifier, rule.exception);
+
+            if (result.error) {
+                ctx.addErrorFromNode(result.error, modifier);
+            }
+
+            if (result.warn) {
+                ctx.addWarningFromNode(result.warn, modifier);
+            }
+
+            for (const conflict of modifiersCompatibilityTable.findConflicts(names[index], names, platform)) {
+                ctx.addErrorFromNode(
+                    `${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: '${names[index]}', '${conflict}'`,
+                    modifier,
+                );
+            }
+        });
+
+        const pattern = rule.pattern.value;
+
+        if (
+            names.includes(NETWORK_MODIFIER)
+            && modifiersCompatibilityTable.supports(NETWORK_MODIFIER, platform)
+            && !RuleValidator.isNetworkAddress(pattern)
+        ) {
+            ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_NETWORK_PATTERN, rule.pattern);
+        }
+
+        RuleValidator.validateModifierCombinations(rule, names, platform, ctx);
+
+        if (RegExpUtils.isRegexPattern(pattern)) {
+            return;
+        }
+
+        if (/\s/.test(pattern)) {
+            ctx.addWarningFromNode(RULE_VALIDATION_MESSAGE.PATTERN_WHITESPACE, rule.pattern);
+        }
+
+        const mistypedName = rule.modifiers ? undefined : MISTYPED_MODIFIER_PATTERN.exec(pattern)?.[1];
+
+        if (mistypedName && modifiersCompatibilityTable.has(mistypedName)) {
+            ctx.addWarningFromNode(
+                `${RULE_VALIDATION_MESSAGE.MODIFIER_IN_PATTERN}: '${mistypedName}'`,
+                rule.pattern,
+            );
+        }
+    }
+
+    /**
+     * Validates the restrictions that depend on several modifiers, or on a
+     * modifier and the pattern. Pairs of modifiers that cannot be used together
+     * are in the `conflicts` lists of the compatibility tables.
+     *
+     * @param rule Network rule node.
+     * @param names Lower-case modifier names.
+     * @param platform Platform to validate against.
+     * @param ctx Validation context to collect issues into.
+     */
+    private static validateModifierCombinations(
+        rule: NetworkRule,
+        names: string[],
+        platform: Platform,
+        ctx: ValidationContext,
+    ): void {
+        const modifiers = rule.modifiers?.children ?? [];
+        const isApp = platform.product === ProductCode.Adg && platform.type === PlatformType.Os;
+        const isExtension = platform.product === ProductCode.Adg && platform.type === PlatformType.Ext;
+        const isUbo = platform.product === ProductCode.Ubo;
+
+        // https://adguard.com/kb/general/ad-filtering/create-own-filters/#domain-modifier
+        if (isApp || isUbo) {
+            for (const group of SINGLE_USE_MODIFIERS) {
+                for (const modifier of modifiers.filter((_, index) => group.has(names[index])).slice(1)) {
+                    ctx.addErrorFromNode(
+                        `${RULE_VALIDATION_MESSAGE.REPEATED_MODIFIER}: '${modifier.name.value}'`,
+                        modifier,
+                    );
+                }
+            }
+        }
+
+        // https://adguard.com/kb/general/ad-filtering/create-own-filters/#denyallow-modifier
+        if (isApp && names.includes('denyallow') && RuleValidator.isDomainPattern(rule.pattern.value)) {
+            ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.DENYALLOW_PATTERN, rule.pattern);
+        }
+
+        // https://adguard.com/kb/general/ad-filtering/create-own-filters/#removeparam-modifier
+        if (isApp) {
+            modifiers.forEach((modifier, index) => {
+                if (
+                    REMOVEPARAM_MODIFIERS.has(names[index])
+                    && INVALID_REMOVEPARAM_FLAGS.test(modifier.value?.value ?? '')
+                ) {
+                    ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_REMOVEPARAM_FLAGS, modifier);
+                }
+            });
+        }
+
+        // https://adguard.com/kb/general/ad-filtering/create-own-filters/#header-modifier
+        if (isExtension && names.includes('header')) {
+            const removeHeader = modifiers[names.indexOf('removeheader')];
+
+            if (removeHeader?.value?.value.includes(REQUEST_HEADER_PREFIX)) {
+                ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.HEADER_WITH_REQUEST_HEADER, removeHeader);
+            }
+        }
+
+        if (isUbo) {
+            // https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#denyallow
+            if (names.includes('denyallow') && !names.some((name) => name === 'domain' || name === 'from')) {
+                ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.DENYALLOW_WITHOUT_DOMAIN, rule);
+            }
+
+            // https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#match-case
+            if (names.includes('match-case') && !RegExpUtils.isRegexPattern(rule.pattern.value)) {
+                ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.MATCH_CASE_WITHOUT_REGEXP, rule.pattern);
+            }
+        }
+    }
+
+    /**
+     * Checks whether a pattern can match only some domains.
+     *
+     * @param pattern Pattern of the rule.
+     *
+     * @returns Whether the pattern is a regular expression, or starts with `|`
+     * and does not match every address.
+     */
+    private static isDomainPattern(pattern: string): boolean {
+        return RegExpUtils.isRegexPattern(pattern)
+            || (pattern.startsWith('|') && !ANY_DOMAIN_PATTERN.test(pattern));
+    }
+
+    /**
+     * Checks whether a pattern can be used with the `$network` modifier.
+     *
+     * @param pattern Pattern of the rule.
+     *
+     * @returns Whether the pattern is an IP address or a regular expression.
+     */
+    private static isNetworkAddress(pattern: string): boolean {
+        if (RegExpUtils.isRegexPattern(pattern)) {
+            return true;
+        }
+
+        const match = NETWORK_ADDRESS_PATTERN.exec(pattern);
+
+        return match !== null && isIp(match[1] ?? match[2]);
+    }
+
+    /**
+     * Validates a cosmetic rule.
+     *
+     * @param rule Cosmetic rule node.
+     * @param platform Platform to validate against.
+     * @param ctx Validation context to collect issues into.
+     */
+    private static validateCosmeticRule(rule: AnyCosmeticRule, platform: Platform, ctx: ValidationContext): void {
+        const invalidCharacters = platform.product === ProductCode.Ubo
+            ? INVALID_UBO_DOMAIN_CHARACTERS
+            : INVALID_DOMAIN_CHARACTERS;
+
+        for (const domain of rule.domains.children) {
+            if (!RegExpUtils.isRegexPattern(domain.value) && invalidCharacters.test(domain.value)) {
+                ctx.addErrorFromNode(`${RULE_VALIDATION_MESSAGE.INVALID_DOMAIN}: '${domain.value}'`, domain);
+            }
+        }
+
+        if (rule.type === CosmeticRuleType.ScriptletInjectionRule) {
+            RuleValidator.validateScriptletRule(rule, platform, ctx);
+        } else if (rule.type === CosmeticRuleType.HtmlFilteringRule) {
+            RuleValidator.validateHtmlRule(rule, platform, ctx);
+        }
+    }
+
+    /**
+     * Validates the scriptlet names of a rule.
+     *
+     * @param rule Scriptlet injection rule node.
+     * @param platform Platform to validate against.
+     * @param ctx Validation context to collect issues into.
+     */
+    private static validateScriptletRule(
+        rule: ScriptletInjectionRule,
+        platform: Platform,
+        ctx: ValidationContext,
+    ): void {
+        for (const call of rule.body.children) {
+            const [nameNode] = call.children;
+            const name = QuoteUtils.setStringQuoteType(nameNode?.value ?? '', QuoteType.None);
+
+            if (nameNode && name && !scriptletsCompatibilityTable.supports(name, platform)) {
+                ctx.addErrorFromNode(`${RULE_VALIDATION_MESSAGE.UNKNOWN_SCRIPTLET}: '${name}'`, nameNode);
+            }
+        }
+
+        // uBlock Origin ignores `:matches-path()` after `##+js(…)`
+        if (platform.product === ProductCode.Ubo && rule.syntax === SYNTAX_UBO && rule.modifiers) {
+            ctx.addWarningFromNode(RULE_VALIDATION_MESSAGE.SCRIPTLET_SUFFIX_NOT_APPLIED, rule.modifiers);
+        }
+    }
+
+    /**
+     * Validates the selectors of an HTML filtering rule. A raw body is not
+     * checked.
+     *
+     * @param rule HTML filtering rule node.
+     * @param platform Platform to validate against.
+     * @param ctx Validation context to collect issues into.
+     */
+    private static validateHtmlRule(rule: HtmlFilteringRule, platform: Platform, ctx: ValidationContext): void {
+        if (
+            platform.product !== ProductCode.Adg
+            || platform.type === undefined
+            || platform.type === PlatformType.Ext
+            || rule.body.type === NodeType.Raw
+        ) {
+            return;
+        }
+
+        for (const selector of rule.body.selectorList.children) {
+            let hasContentSelector = false;
+
+            for (const part of selector.children) {
+                if (part.type === NodeType.PseudoClassSelector) {
+                    hasContentSelector ||= HTML_CONTENT_PSEUDO_CLASSES.has(part.name.value);
+                } else if (part.type === NodeType.AttributeSelector) {
+                    hasContentSelector ||= HTML_CONTENT_ATTRIBUTES.has(part.name.value);
+                } else if (
+                    part.type === NodeType.SelectorCombinator
+                    && part.value === CHILD_COMBINATOR
+                    && hasContentSelector
+                ) {
+                    ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.CONTENT_BEFORE_CHILD, part);
+                    break;
+                }
+            }
+        }
+    }
+}

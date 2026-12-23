@@ -2,7 +2,7 @@
     "misuseThrows": {
         "invariant": "misuse-table-current-throw-count",
         "family": "twenty-two-lifetime-and-misuse-cases",
-        "count": 10,
+        "count": 9,
         "issue": "v6-architecture"
     }
 }

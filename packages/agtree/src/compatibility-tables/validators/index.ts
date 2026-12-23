@@ -9,12 +9,14 @@ import { PermissionsValueValidator } from './permissions-value';
 import { PipeSeparatedAppsValidator } from './pipe-separated-apps';
 import { PipeSeparatedDenyAllowDomainsValidator } from './pipe-separated-denyallow-domains';
 import { PipeSeparatedDomainsValidator } from './pipe-separated-domains';
+import { PipeSeparatedExtensionsValidator } from './pipe-separated-extensions';
 import { PipeSeparatedMethodsValidator } from './pipe-separated-methods';
 import { PipeSeparatedStealthOptionsValidator } from './pipe-separated-stealth-options';
 import { ReferrerPolicyValueValidator } from './referrerpolicy-value';
 import { RegexpValidator } from './regexp';
 import { type ValidationContext, type Validator, type ValidatorFn } from './types';
 import { UrlValidator } from './url';
+import { UrlskipValueValidator } from './urlskip-value';
 
 /**
  * All available validators.
@@ -24,12 +26,14 @@ const VALIDATORS: Validator[] = [
     CspValueValidator,
     PipeSeparatedDenyAllowDomainsValidator,
     PipeSeparatedDomainsValidator,
+    PipeSeparatedExtensionsValidator,
     PipeSeparatedMethodsValidator,
     PermissionsValueValidator,
     ReferrerPolicyValueValidator,
     PipeSeparatedStealthOptionsValidator,
     RegexpValidator,
     UrlValidator,
+    UrlskipValueValidator,
 ];
 
 /**

@@ -803,7 +803,7 @@
                     "field": "accepted",
                     "family": "network/network",
                     "signature": "reference-rejects(err=validator: redirect-rule: Value is invalid for the modifier: '…')",
-                    "inputPattern": "[$,]redirect(?:-rule)?=(?:noopjs|nooptext|noopmp3-0\\.1s|noopmp4-1s|fuckadblock\\.js-3\\.2\\.0|popads\\.net\\.js)(?::\\d+)?(?:,|$)",
+                    "inputPattern": "[$,]redirect(?:-rule)?=(?:noopjs|nooptext|noopmp3-0\\.1s|noopmp4-1s|fuckadblock\\.js-3\\.2\\.0|popads\\.net\\.js)(?::\\d+)?(?:,|\\s*$)",
                     "aspect": "canonical"
                 },
                 {
@@ -817,14 +817,14 @@
                     "field": "released.conversion.adg",
                     "family": "network/network",
                     "signature": "status unchanged->converted forms 1->1 -+a-a -.+- -.a+",
-                    "inputPattern": "[$,]redirect(?:-rule)?=(?:noopjs|nooptext|noopmp3-0\\.1s|noopmp4-1s|fuckadblock\\.js-3\\.2\\.0|popads\\.net\\.js)(?::\\d+)?(?:,|$)",
+                    "inputPattern": "[$,]redirect(?:-rule)?=(?:noopjs|nooptext|noopmp3-0\\.1s|noopmp4-1s|fuckadblock\\.js-3\\.2\\.0|popads\\.net\\.js)(?::\\d+)?(?:,|\\s*$)",
                     "aspect": "conversion"
                 },
                 {
                     "field": "released.conversion.ubo",
                     "family": "network/network",
                     "signature": "status unchanged->converted forms 1->1 -a.+",
-                    "inputPattern": "[$,]redirect(?:-rule)?=(?:noopjs|nooptext|noopmp3-0\\.1s|noopmp4-1s|fuckadblock\\.js-3\\.2\\.0|popads\\.net\\.js)(?::\\d+)?(?:,|$)",
+                    "inputPattern": "[$,]redirect(?:-rule)?=(?:noopjs|nooptext|noopmp3-0\\.1s|noopmp4-1s|fuckadblock\\.js-3\\.2\\.0|popads\\.net\\.js)(?::\\d+)?(?:,|\\s*$)",
                     "aspect": "conversion"
                 }
             ],
@@ -1182,18 +1182,18 @@
             "id": "V5-D024",
             "match": [
                 {
-                    "field": "scr.args",
-                    "family": "cosmetic/scriptlet",
-                    "signature": "-+'; scr.quotes: -'+",
-                    "inputPattern": "\\+js\\(aeld, , '\\\\'\\)",
-                    "aspect": "canonical"
-                },
-                {
                     "field": "released.facts",
                     "family": "cosmetic/scriptlet",
                     "signature": "-+' -+,\"a\":a",
                     "inputPattern": "\\+js\\(aeld, , '\\\\'\\)",
                     "aspect": "facts"
+                },
+                {
+                    "field": "scr.args",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "-+'; scr.quotes: -'+",
+                    "inputPattern": "\\+js\\(aeld, , '\\\\'\\)",
+                    "aspect": "canonical"
                 }
             ],
             "class": "reference-defect",
@@ -1271,7 +1271,8 @@
                                 "type": "ParameterList"
                             }
                         ],
-                        "type": "ScriptletInjectionRuleBody"
+                        "type": "ScriptletInjectionRuleBody",
+                        "trailingSemicolon": false
                     },
                     "category": "Cosmetic",
                     "domains": {
@@ -1934,6 +1935,43 @@
                 "new": "rejected"
             },
             "changelog": "CHANGELOG.md#An `#$#` rule with an unclosed or empty block, e.g. `#$#.ad { color: red` or"
+        },
+        {
+            "id": "V5-D041",
+            "match": {
+                "field": "accepted",
+                "family": "network/network",
+                "signature": "reference-rejects(err=validator: csp: No CSP value for the modifier and the directive: '…')",
+                "inputPattern": "\\$csp=frame-src$|csp=frame-src\\s*$",
+                "aspect": "canonical"
+            },
+            "class": "reference-defect",
+            "explanation": "The validator accepts a $csp directive without a value for uBlock Origin. The previous version rejects it.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#csp"
+            ],
+            "justification": "The browser accepts the directive, and uBlock Origin passes it on.",
+            "regressionTest": "test/validator/released-differences.test.ts#accepts a $csp directive without a value",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 2,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 2,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 2
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "||pornid.*$csp=frame-src",
+                "old": {
+                    "verdict": "accepted",
+                    "type": "NetworkRule"
+                },
+                "new": {
+                    "accepted": true
+                }
+            },
+            "changelog": "CHANGELOG.md#For uBlock Origin, the modifier validator accepts `$csp` directives without a"
         },
         {
             "id": "V5-D045",

@@ -5,6 +5,7 @@
 import { parseAppList } from '../../ast-utils/parsing';
 import { type AppList } from '../../nodes';
 import { DOT, WILDCARD } from '../../utils/constants';
+import { RegExpUtils } from '../../utils/regexp';
 
 import { type ValidationContext, type Validator } from './types';
 
@@ -67,25 +68,38 @@ const isValidAppNameChunk = (chunk: string): boolean => {
 };
 
 /**
- * Checks whether the given value is a valid app name.
+ * Checks whether the given value is a valid app name, app name prefix with a
+ * wildcard, or regular expression.
  *
  * @param value App name to check.
  *
  * @returns True if valid app name, false otherwise.
  */
 const isValidAppModifierValue = (value: string): boolean => {
-    if (value.includes(WILDCARD)) {
+    if (RegExpUtils.isRegexPattern(value)) {
+        try {
+            new RegExp(value.slice(1, -1));
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    // A wildcard can be only at the end, e.g. `org.example.*` or `com.ad*`
+    const name = value.endsWith(WILDCARD) ? value.slice(0, -WILDCARD.length) : value;
+
+    if (name.length === 0) {
         return false;
     }
 
-    return value
+    return (name !== value && name.endsWith(DOT) ? name.slice(0, -DOT.length) : name)
         .split(DOT)
         .every((chunk) => isValidAppNameChunk(chunk));
 };
 
 /**
  * Validates pipe_separated_apps format.
- * Used for $app modifier. Does not allow wildcards.
+ * Used for $app modifier. A wildcard is allowed only at the end of a name.
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.

@@ -4,6 +4,7 @@
 
 import { SEMICOLON, SPACE } from '../../utils/constants';
 import { QuoteUtils } from '../../utils/quotes';
+import { type Platform, ProductCode } from '../platform';
 
 import { type ValidationContext, type Validator } from './types';
 
@@ -51,8 +52,9 @@ const ALLOWED_CSP_DIRECTIVES = new Set([
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
+ * @param platform Platform to validate against. Directives without a value are valid for uBlock Origin.
  */
-const validateCspValue = (value: string, ctx: ValidationContext): void => {
+const validateCspValue = (value: string, ctx: ValidationContext, platform?: Platform): void => {
     if (!value) {
         ctx.addError('EMPTY_CSP_VALUE');
         return;
@@ -94,7 +96,7 @@ const validateCspValue = (value: string, ctx: ValidationContext): void => {
                     return;
                 }
                 invalidDirectives.push(directive);
-            } else if (!directiveValue) {
+            } else if (!directiveValue && platform?.product !== ProductCode.Ubo) {
                 // Directive must have a value
                 ctx.addError('CSP_DIRECTIVE_NO_VALUE', { directive });
                 return;

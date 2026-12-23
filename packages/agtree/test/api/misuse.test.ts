@@ -8,6 +8,7 @@ import { RuleGenerator } from '../../src/generator/rule-generator';
 import type { NetworkRule } from '../../src/nodes';
 import { CosmeticRuleDataReader, NetworkRuleDataReader, RuleKind } from '../../src/parser';
 import { modifierValidator } from '../../src/validator';
+import { type ValidationResult } from '../../src/validator/helpers';
 import { KnownIssue, KnownIssues } from '../known-issues';
 
 import knownViolations from './known-violations.json';
@@ -271,11 +272,12 @@ const MISUSE_CASES: MisuseCase[] = [
     },
     {
         name: 'validator with a legacy platform group',
-        contract: MisuseContract.MustThrow,
+        contract: MisuseContract.MustReturn,
         run: () => modifierValidator.validate(
             [GenericPlatform.AdgAny] as never,
             (new RuleParserPipeline().parse('||a^$script') as NetworkRule).modifiers?.children[0] as never,
         ),
+        verify: (value) => (value as ValidationResult).valid,
     },
 ];
 
@@ -300,7 +302,7 @@ function attempt(run: () => unknown): Attempt {
 const outcomes = MISUSE_CASES.map((testCase) => attempt(testCase.run));
 
 describe('lifetime and misuse contract', () => {
-    it('contains all 22 cases and records ten current throws', () => {
+    it('contains all 22 cases and records the current throws', () => {
         expect(MISUSE_CASES).toHaveLength(22);
         expect(
             outcomes.filter((outcome) => outcome.threw).length,

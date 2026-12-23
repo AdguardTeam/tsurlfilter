@@ -7,7 +7,9 @@ import { type DomainList } from '../../nodes';
 import { RegExpUtils } from '../../utils';
 import { PIPE } from '../../utils/constants';
 import { DomainUtils } from '../../utils/domain';
+import { type Platform, ProductCode } from '../platform';
 
+import { isBracketedIpv6 } from './bracketed-ipv6';
 import { type ValidationContext, type Validator } from './types';
 
 /**
@@ -16,8 +18,9 @@ import { type ValidationContext, type Validator } from './types';
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
+ * @param platform Platform to validate against. IPv6 addresses in brackets are valid for uBlock Origin.
  */
-const validatePipeSeparatedDomains = (value: string, ctx: ValidationContext): void => {
+const validatePipeSeparatedDomains = (value: string, ctx: ValidationContext, platform?: Platform): void => {
     if (!value) {
         ctx.addError('EMPTY_DOMAIN_LIST');
         return;
@@ -46,7 +49,10 @@ const validatePipeSeparatedDomains = (value: string, ctx: ValidationContext): vo
             } catch {
                 invalidItems.push(item.value);
             }
-        } else if (!DomainUtils.isValidDomainOrHostname(item.value)) {
+        } else if (
+            !DomainUtils.isValidDomainOrHostname(item.value)
+            && !(platform?.product === ProductCode.Ubo && isBracketedIpv6(item.value))
+        ) {
             invalidItems.push(item.value);
         }
     }
