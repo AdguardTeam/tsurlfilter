@@ -78,26 +78,21 @@ Validates app names for the `$app` modifier.
 
 **Supports:**
 
-- Alphanumeric characters (a-z, A-Z, 0-9)
-- Underscore (`_`)
-- Dot (`.`) as separator between chunks
-
-**Does not support:**
-
-- Wildcards (`*`)
-- Wildcard TLD (e.g., `example.*`)
+- Any name without a comma, because AdGuard uses the text as it is
+- Wildcard (`*`) at the end of a name
 - Regex patterns
 
 **Valid examples:**
 
 - `Example.exe`
+- `Example App (x64).exe`
+- `com.example.*`
 - `com.example.app`
 - `Example.exe|com.example.app`
 
 **Invalid examples:**
 
-- `Example.*` (wildcard not allowed)
-- `com.example..app` (empty chunk between dots)
+- `*.example` (wildcard not at the end)
 
 ---
 
@@ -218,7 +213,7 @@ Validates Content Security Policy directives for the `$csp` modifier.
 **Requirements:**
 
 - Each directive must be from the allowed CSP directives list
-- Each directive must have a non-empty value
+- Each directive must have a non-empty value, except for AdGuard and uBlock Origin
 - Directives should not be quoted
 - See `csp-value.ts` for the complete list of allowed CSP directives
 
@@ -229,7 +224,7 @@ Validates Content Security Policy directives for the `$csp` modifier.
 
 **Invalid examples:**
 
-- `script-src` (missing value)
+- `script-src` (missing value, not for AdGuard and uBlock Origin)
 - `'script-src' 'self'` (directive should not be quoted)
 - `unknown-directive 'self'` (invalid directive)
 

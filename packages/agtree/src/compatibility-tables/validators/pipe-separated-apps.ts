@@ -4,68 +4,10 @@
 
 import { parseAppList } from '../../ast-utils/parsing';
 import { type AppList } from '../../nodes';
-import { DOT, WILDCARD } from '../../utils/constants';
+import { COMMA, WILDCARD } from '../../utils/constants';
 import { RegExpUtils } from '../../utils/regexp';
 
 import { type ValidationContext, type Validator } from './types';
-
-const UNDERSCORE_CODE = '_'.charCodeAt(0);
-const LATIN_SMALL_A_CODE = 'a'.charCodeAt(0);
-const LATIN_SMALL_Z_CODE = 'z'.charCodeAt(0);
-const LATIN_CAPITAL_A_CODE = 'A'.charCodeAt(0);
-const LATIN_CAPITAL_Z_CODE = 'Z'.charCodeAt(0);
-const NUMBER_0_CODE = '0'.charCodeAt(0);
-const NUMBER_9_CODE = '9'.charCodeAt(0);
-
-let LOOKUP_TABLE: Uint8Array | null = null;
-
-const getAppNameAllowedCharsLookupTable = (): Uint8Array => {
-    if (LOOKUP_TABLE) {
-        return LOOKUP_TABLE;
-    }
-
-    LOOKUP_TABLE = new Uint8Array(128);
-
-    for (let i = LATIN_SMALL_A_CODE; i <= LATIN_SMALL_Z_CODE; i += 1) {
-        LOOKUP_TABLE[i] = 1;
-    }
-
-    for (let i = LATIN_CAPITAL_A_CODE; i <= LATIN_CAPITAL_Z_CODE; i += 1) {
-        LOOKUP_TABLE[i] = 1;
-    }
-
-    for (let i = NUMBER_0_CODE; i <= NUMBER_9_CODE; i += 1) {
-        LOOKUP_TABLE[i] = 1;
-    }
-
-    LOOKUP_TABLE[UNDERSCORE_CODE] = 1;
-
-    return LOOKUP_TABLE;
-};
-
-/**
- * Checks whether a chunk of app name is valid.
- *
- * @param chunk Chunk of app name.
- *
- * @returns True if valid, false otherwise.
- */
-const isValidAppNameChunk = (chunk: string): boolean => {
-    if (chunk.length === 0) {
-        return false;
-    }
-
-    const lookupTable = getAppNameAllowedCharsLookupTable();
-
-    for (let i = 0; i < chunk.length; i += 1) {
-        const charCode = chunk.charCodeAt(i);
-        if (lookupTable[charCode] !== 1) {
-            return false;
-        }
-    }
-
-    return true;
-};
 
 /**
  * Checks whether the given value is a valid app name, app name prefix with a
@@ -85,16 +27,10 @@ const isValidAppModifierValue = (value: string): boolean => {
         }
     }
 
-    // A wildcard can be only at the end, e.g. `org.example.*` or `com.ad*`
+    // The products use any other text as a name, e.g. `Example App (x64).exe`. A wildcard works only at the end.
     const name = value.endsWith(WILDCARD) ? value.slice(0, -WILDCARD.length) : value;
 
-    if (name.length === 0) {
-        return false;
-    }
-
-    return (name !== value && name.endsWith(DOT) ? name.slice(0, -DOT.length) : name)
-        .split(DOT)
-        .every((chunk) => isValidAppNameChunk(chunk));
+    return name.length > 0 && !name.includes(WILDCARD) && !name.includes(COMMA);
 };
 
 /**

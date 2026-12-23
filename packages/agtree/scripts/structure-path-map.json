@@ -500,12 +500,6 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/compatibility-tables/validators/pipe-separated-extensions.ts",
-            "target": "src/validator/values/pipe-separated-extensions.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
             "current": "src/compatibility-tables/validators/pipe-separated-methods.ts",
             "target": "src/validator/values/pipe-separated-methods.ts",
             "action": "move",
@@ -538,12 +532,6 @@
         {
             "current": "src/compatibility-tables/validators/url.ts",
             "target": "src/validator/values/url.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/compatibility-tables/validators/urlskip-value.ts",
-            "target": "src/validator/values/urlskip-value.ts",
             "action": "move",
             "issue": "v6-architecture"
         },

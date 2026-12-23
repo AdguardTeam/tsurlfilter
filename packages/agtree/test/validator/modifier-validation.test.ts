@@ -227,6 +227,7 @@ const GROUPS: ModifierGroup[] = [
             // the adblockers do not check the directive names
             'permissions=private-state-token-issuance=()',
             String.raw`permissions=camera=()\, geolocation=()`,
+            'permissions=geolocation=("https://example.com/?a=b")',
         ],
         invalid: [
             { raw: 'permissions=camera=self', error: 'Value is invalid for the modifier' },
@@ -507,6 +508,9 @@ const GROUPS: ModifierGroup[] = [
             'app=~com.test_example.app',
             'app=Example.exe|com.example.app',
             'app=Example.exe|~com.example.app|com.example.osx',
+            // the products use the text as it is
+            'app=Example App (x64).exe|~example-helper+.exe',
+            'app=com.example..app|Exam[le.exe',
         ],
         invalid: [
             {
@@ -552,16 +556,10 @@ const GROUPS: ModifierGroup[] = [
                 data: { message: 'Exception marker cannot be followed by whitespace' },
             },
             {
-                raw: 'app=Example.exe|com.example..app',
-                error: "Invalid values for the modifier: 'app': 'com.example..app'",
+                raw: 'app=com.example.app|Example,exe',
+                error: "Invalid values for the modifier: 'app': 'Example,exe'",
                 issue: 'INVALID_APP_LIST_VALUES',
-                data: { values: ['com.example..app'] },
-            },
-            {
-                raw: 'app=Exam[le.exe|com.example.app|Example,exe|Example exe',
-                error: "Invalid values for the modifier: 'app': 'Exam[le.exe', 'Example,exe', 'Example exe'",
-                issue: 'INVALID_APP_LIST_VALUES',
-                data: { values: ['Exam[le.exe', 'Example,exe', 'Example exe'] },
+                data: { values: ['Example,exe'] },
             },
             // a wildcard is allowed only at the end
             ...['*', '*.example', 'com.*.music'].map((name) => ({
@@ -630,7 +628,7 @@ const GROUPS: ModifierGroup[] = [
                 issue: 'INVALID_METHOD_LIST_VALUES',
                 data: { values: ['disconnect'] },
             },
-            // despite the method is matched case-insensitively, the value should be lowercased
+            // the apps accept only lower case
             {
                 raw: 'method=GET',
                 error: "Invalid values for the modifier: 'method': 'GET'",
@@ -801,6 +799,13 @@ const GROUPS: ModifierGroup[] = [
                 error: 'Value is invalid for the modifier: \'csp\': "child-src \'none\'; ; worker-src \'none\'"',
                 issue: 'EMPTY_CSP_DIRECTIVE',
             },
+        ],
+    },
+    {
+        name: 'Adblock Plus, CSP directives without a value',
+        platform: Platform.AbpExtChrome,
+        exactError: true,
+        invalid: [
             {
                 raw: 'csp=script-src',
                 error: "No CSP value for the modifier and the directive: 'csp': 'script-src'",
@@ -814,6 +819,32 @@ const GROUPS: ModifierGroup[] = [
                 data: { directive: 'frame-src' },
             },
         ],
+    },
+    {
+        name: 'AdGuard apps, values that the products accept',
+        platform: Platform.AdgOsWindows,
+        valid: [
+            'csp=script-src',
+            'csp=upgrade-insecure-requests',
+            "csp=child-src 'none'; frame-src; worker-src 'none'",
+            'domain=~[::1]|~[::]',
+        ],
+        invalid: [{ raw: 'domain=[::zz]', error: 'Invalid values for the modifier' }],
+    },
+    {
+        name: 'AdGuard browser extension, values that the product accepts',
+        platform: Platform.AdgExtChrome,
+        valid: [
+            'csp=upgrade-insecure-requests',
+            'domain=[::1]',
+            'method=POST|Get',
+        ],
+        invalid: [{ raw: 'method=DISCONNECT', error: 'Invalid values for the modifier' }],
+    },
+    {
+        name: 'uBlock Origin, method in upper case',
+        platform: Platform.UboExtChrome,
+        invalid: [{ raw: 'method=POST', error: 'Invalid values for the modifier' }],
     },
     {
         name: 'AdGuard, valid permissions',

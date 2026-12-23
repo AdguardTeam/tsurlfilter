@@ -125,13 +125,14 @@ const validateSinglePermission = (permission: string): string | null => {
         return 'Unescaped comma in permission';
     }
 
-    const [directive, allowlist] = permission.split(EQUALS);
+    // Only the first `=` is a separator, an origin can contain others
+    const separatorIndex = permission.indexOf(EQUALS);
 
-    if (!DIRECTIVE_NAME.test(directive) || allowlist === undefined) {
+    if (separatorIndex === -1 || !DIRECTIVE_NAME.test(permission.slice(0, separatorIndex))) {
         return 'Invalid permission directive';
     }
 
-    return validatePermissionAllowlist(allowlist);
+    return validatePermissionAllowlist(permission.slice(separatorIndex + EQUALS.length));
 };
 
 /**

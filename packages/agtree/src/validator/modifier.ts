@@ -217,7 +217,6 @@ const validateNameInOtherCase = (
     return { valid: true, warn: result.warn ? `${result.warn}; ${message}` : message };
 };
 
-// TODO: move to modifier.ts and use index.ts only for exporting
 /**
  * Modifier validator class.
  */

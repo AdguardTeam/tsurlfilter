@@ -445,7 +445,37 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         'doc-validation-057',
         '||example.com^$csp=script-src',
         ['MODG-07'],
-        rules([ValidationPlatform.UboAny], ValidationVerdict.Ok),
+        [
+            ...rules([ValidationPlatform.UboAny, ValidationPlatform.AdgAny], ValidationVerdict.Ok),
+            ...rules([ValidationPlatform.AbpAny], ValidationVerdict.Error),
+        ],
+    ),
+    network(
+        'doc-validation-098',
+        '||example.com^$csp=upgrade-insecure-requests',
+        ['MODG-07'],
+        rules([ValidationPlatform.UboAny, ValidationPlatform.AdgAny], ValidationVerdict.Ok),
+    ),
+    network(
+        'doc-validation-099',
+        '||example.com^$app=Example App (x64).exe',
+        ['MODG-05'],
+        rules([ValidationPlatform.AdgOsWindows], ValidationVerdict.Ok),
+    ),
+    network(
+        'doc-validation-100',
+        '||example.com^$method=POST',
+        ['MODG-05'],
+        [
+            ...rules([ValidationPlatform.AdgExtChrome], ValidationVerdict.Ok),
+            ...rules([ValidationPlatform.AdgOsWindows, ValidationPlatform.UboAny], ValidationVerdict.Error),
+        ],
+    ),
+    network(
+        'doc-validation-101',
+        '||example.com^$third-party,domain=~[::1]',
+        ['MODG-05'],
+        rules([ValidationPlatform.UboAny, ValidationPlatform.AdgAny], ValidationVerdict.Ok),
     ),
     network(
         'doc-validation-059',

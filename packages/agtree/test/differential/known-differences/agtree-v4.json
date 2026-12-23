@@ -2424,7 +2424,7 @@
                     "accepted": true
                 }
             },
-            "changelog": "CHANGELOG.md#For uBlock Origin, the modifier validator accepts `$csp` directives without a"
+            "changelog": "CHANGELOG.md#For AdGuard and uBlock Origin, the modifier validator accepts `$csp`"
         },
         {
             "id": "V4-D051",

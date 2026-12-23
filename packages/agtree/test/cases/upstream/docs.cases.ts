@@ -3358,6 +3358,104 @@ const cases: Case[] = [
                 platform: ValidationPlatform.UboAny,
                 verdict: ValidationVerdict.Ok,
             },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgAny,
+                verdict: ValidationVerdict.Ok,
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AbpAny,
+                verdict: ValidationVerdict.Error,
+            },
+        ],
+    },
+    {
+        id: 'doc-validation-098',
+        input: '||example.com^$csp=upgrade-insecure-requests',
+        spec: ['MODG-07'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.UboAny,
+                verdict: ValidationVerdict.Ok,
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgAny,
+                verdict: ValidationVerdict.Ok,
+            },
+        ],
+    },
+    {
+        id: 'doc-validation-099',
+        input: '||example.com^$app=Example App (x64).exe',
+        spec: ['MODG-05'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgOsWindows,
+                verdict: ValidationVerdict.Ok,
+            },
+        ],
+    },
+    {
+        id: 'doc-validation-100',
+        input: '||example.com^$method=POST',
+        spec: ['MODG-05'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgExtChrome,
+                verdict: ValidationVerdict.Ok,
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgOsWindows,
+                verdict: ValidationVerdict.Error,
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.UboAny,
+                verdict: ValidationVerdict.Error,
+            },
+        ],
+    },
+    {
+        id: 'doc-validation-101',
+        input: '||example.com^$third-party,domain=~[::1]',
+        spec: ['MODG-05'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.UboAny,
+                verdict: ValidationVerdict.Ok,
+            },
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgAny,
+                verdict: ValidationVerdict.Ok,
+            },
         ],
     },
     {

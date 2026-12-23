@@ -4,6 +4,7 @@
 
 import { parseMethodList } from '../../ast-utils/parsing';
 import { type MethodList } from '../../nodes';
+import { type Platform, PlatformType, ProductCode } from '../platform';
 
 import { type ValidationContext, type Validator } from './types';
 
@@ -30,8 +31,9 @@ const ALLOWED_METHODS = new Set([
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
+ * @param platform Platform to validate against. Only the AdGuard browser extensions ignore the letter case.
  */
-const validatePipeSeparatedMethods = (value: string, ctx: ValidationContext): void => {
+const validatePipeSeparatedMethods = (value: string, ctx: ValidationContext, platform?: Platform): void => {
     if (!value) {
         ctx.addError('EMPTY_METHOD_LIST');
         return;
@@ -49,12 +51,13 @@ const validatePipeSeparatedMethods = (value: string, ctx: ValidationContext): vo
         return;
     }
 
+    const isCaseIgnored = platform?.product === ProductCode.Adg && platform.type === PlatformType.Ext;
     const firstException = methodList.children[0].exception;
     const invalidItems: string[] = [];
     const inconsistentItems: string[] = [];
 
     for (const method of methodList.children) {
-        if (!ALLOWED_METHODS.has(method.value)) {
+        if (!ALLOWED_METHODS.has(isCaseIgnored ? method.value.toLowerCase() : method.value)) {
             invalidItems.push(method.value);
         }
 

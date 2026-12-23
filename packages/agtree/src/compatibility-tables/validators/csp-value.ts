@@ -52,13 +52,15 @@ const ALLOWED_CSP_DIRECTIVES = new Set([
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
- * @param platform Platform to validate against. Directives without a value are valid for uBlock Origin.
+ * @param platform Platform to validate against. AdGuard and uBlock Origin accept directives without a value.
  */
 const validateCspValue = (value: string, ctx: ValidationContext, platform?: Platform): void => {
     if (!value) {
         ctx.addError('EMPTY_CSP_VALUE');
         return;
     }
+
+    const isValueOptional = platform?.product === ProductCode.Adg || platform?.product === ProductCode.Ubo;
 
     // Manually iterate through the value to find directives separated by semicolons
     let currentPos = 0;
@@ -96,7 +98,7 @@ const validateCspValue = (value: string, ctx: ValidationContext, platform?: Plat
                     return;
                 }
                 invalidDirectives.push(directive);
-            } else if (!directiveValue && platform?.product !== ProductCode.Ubo) {
+            } else if (!directiveValue && !isValueOptional) {
                 // Directive must have a value
                 ctx.addError('CSP_DIRECTIVE_NO_VALUE', { directive });
                 return;

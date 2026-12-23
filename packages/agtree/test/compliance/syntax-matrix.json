@@ -32224,6 +32224,9 @@
         "doc-validation-020",
         "doc-validation-021",
         "doc-validation-027",
+        "doc-validation-099",
+        "doc-validation-100",
+        "doc-validation-101",
         "doc-validation-086"
       ],
       "releaseNote": "pipe-separated value lists (`a|~b`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
@@ -32402,6 +32405,7 @@
         "doc-validation-044",
         "doc-validation-048",
         "doc-validation-057",
+        "doc-validation-098",
         "doc-validation-062",
         "doc-conversion-026"
       ],
