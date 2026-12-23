@@ -199,7 +199,6 @@ describe('syntax traceability matrix', () => {
                     const testCase = caseById.get(id);
                     return testCase?.known
                         || testCase?.factsKnown
-                        || testCase?.listKnown
                         || testCase?.roundTripKnown
                         || testCase?.validation?.some((expectation) => expectation.known)
                         || testCase?.conversion?.known

@@ -131,7 +131,7 @@ export function mergeEdgeCase(generated: Case, edge: EdgeCase): void {
         edge.conversion ? { conversion: edge.conversion } : {},
         edge.dialects ? { dialects: { ...generated.dialects, ...edge.dialects } } : {},
     );
-    for (const key of ['known', 'factsKnown', 'listKnown', 'roundTripKnown'] as const) {
+    for (const key of ['known', 'factsKnown', 'roundTripKnown'] as const) {
         if (edge[key] && !generated[key]) {
             Object.assign(generated, { [key]: edge[key] });
         }

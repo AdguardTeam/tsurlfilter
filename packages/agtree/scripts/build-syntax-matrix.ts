@@ -140,7 +140,7 @@ const SEED_CASES = new Map(
 );
 const EDGE_CASE_MARKERS: Readonly<Record<string, Pick<
 Case,
-'known' | 'factsKnown' | 'listKnown' | 'roundTripKnown'
+'known' | 'factsKnown' | 'roundTripKnown'
 >>> = {
     'doc-cosmetic-002': { known: KnownIssue.LibraryDefect },
     'doc-cosmetic-003': { known: KnownIssue.LibraryDefect },
@@ -1091,7 +1091,6 @@ function hasBehaviorDefect(testCase: Partial<Case> | CaseDraft | undefined): boo
     }
     return Boolean(
         [testCase.known, testCase.factsKnown, testCase.roundTripKnown].includes(KnownIssue.LibraryDefect)
-            || ('listKnown' in testCase && testCase.listKnown === KnownIssue.LibraryDefect)
             || testCase.validation?.some((expectation) => expectation.known === KnownIssue.LibraryDefect)
             || testCase.conversion?.known === KnownIssue.LibraryDefect
             || Object.values(testCase.dialects ?? {}).some((dialect) => (
@@ -1680,7 +1679,7 @@ async function writeCases(
             (_match, verdict) => `"verdict": ValidationVerdict.${verdict[0].toUpperCase()}${verdict.slice(1)}`,
         )
         .replace(/"target": "adg"/g, '"target": ConversionTarget.AdGuard')
-        .replace(/"(?:known|factsKnown|listKnown|roundTripKnown)": "[^"]+"|"refs": \[[^\]]*\]/g, withKnownIssueMembers);
+        .replace(/"(?:known|factsKnown|roundTripKnown)": "[^"]+"|"refs": \[[^\]]*\]/g, withKnownIssueMembers);
     const formatted = await format(
         `${banner}${serialized};\n\nexport default defineCases('${group}', cases);\n`,
         {

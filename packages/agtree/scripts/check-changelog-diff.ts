@@ -124,7 +124,7 @@ function expectationOnly(value: Literal): Literal {
     if (value && typeof value === 'object') {
         const result: { [key: string]: Literal } = {};
         for (const [key, item] of Object.entries(value)) {
-            if (!['id', 'spec', 'known', 'factsKnown', 'listKnown', 'roundTripKnown', 'refs', 'origin'].includes(key)) {
+            if (!['id', 'spec', 'known', 'factsKnown', 'roundTripKnown', 'refs', 'origin'].includes(key)) {
                 result[key] = expectationOnly(item);
             }
         }

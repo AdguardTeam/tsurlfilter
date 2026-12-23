@@ -134,10 +134,9 @@ To add a marker:
 
 1. Choose the name that describes the reason.
 2. Add it where the failing check reads it:
-   - `known`, `factsKnown`, `listKnown`, or `roundTripKnown` of the case for a
-     parser or generator check. These mark every configuration. `listKnown`
-     marks only the list layer.
-   - The same fields, except `listKnown`, of the entry in `dialects` for a parser or generator check
+   - `known`, `factsKnown`, or `roundTripKnown` of the case for a parser or
+     generator check. These mark every configuration.
+   - The same fields of the entry in `dialects` for a parser or generator check
      that fails only in some configurations. A marker of the case would also mark
      the configurations that pass, and those would fail.
    - `known` of the entry in `validation` for a validation check.
