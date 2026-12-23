@@ -10077,11 +10077,11 @@
         "validation": "No cosmetic-modifier name table exists.",
         "nodeType": null
       },
-      "missingCoverage": null,
+      "missingCoverage": "No check reports an unknown cosmetic modifier name or an invalid value, because AGTree has no validator for cosmetic modifiers.",
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": null,
-      "disposition": "supported-and-tested",
+      "gap": "AG-63802",
+      "disposition": "supported-missing-test",
       "notes": null,
       "sources": [
         {
@@ -10124,11 +10124,11 @@
         "validation": "No cosmetic-modifier name table exists.",
         "nodeType": null
       },
-      "missingCoverage": null,
+      "missingCoverage": "No check reports an unknown cosmetic modifier name or an invalid value, because AGTree has no validator for cosmetic modifiers.",
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": null,
-      "disposition": "supported-and-tested",
+      "gap": "AG-63802",
+      "disposition": "supported-missing-test",
       "notes": null,
       "sources": [
         {
@@ -10179,11 +10179,11 @@
         "validation": "No cosmetic-modifier name table exists.",
         "nodeType": null
       },
-      "missingCoverage": null,
+      "missingCoverage": "No check reports an unknown cosmetic modifier name or an invalid value, because AGTree has no validator for cosmetic modifiers.",
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": null,
-      "disposition": "supported-and-tested",
+      "gap": "AG-63802",
+      "disposition": "supported-missing-test",
       "notes": null,
       "sources": [
         {
@@ -10239,11 +10239,11 @@
         "validation": "No cosmetic-modifier name table exists.",
         "nodeType": null
       },
-      "missingCoverage": null,
+      "missingCoverage": "No check reports an unknown cosmetic modifier name or an invalid value, because AGTree has no validator for cosmetic modifiers.",
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": null,
-      "disposition": "supported-and-tested",
+      "gap": "AG-63802",
+      "disposition": "supported-missing-test",
       "notes": null,
       "sources": [
         {
@@ -32576,7 +32576,8 @@
       },
       "tests": [
         "doc-matrix-543",
-        "doc-validation-094"
+        "doc-validation-094",
+        "doc-validation-095"
       ]
     },
     {
