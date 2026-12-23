@@ -39,7 +39,7 @@ import type { ParserContext } from '../parser/context';
 import { CR_DOMAIN_COUNT } from '../parser/cosmetic/constants';
 import { DomainListParser } from '../parser/misc/domain-list';
 import { ModifierParser } from '../parser/misc/modifier';
-import { NR_MODIFIER_RECORDS_OFFSET } from '../parser/network/constants';
+import { MODIFIER_FIELD_VALUE_END, NR_MODIFIER_RECORDS_OFFSET } from '../parser/network/constants';
 import { TokenType } from '../tokenizer/token-types';
 import { Tokenizer } from '../tokenizer/tokenizer';
 import { PIPE_MODIFIER_SEPARATOR, UNCLOSED_REGEXP_LITERAL_ERROR } from '../utils/constants';
@@ -483,6 +483,12 @@ export const parseModifier = (value: string, isLocIncluded = false): Modifier =>
         // This matches the legacy parser behavior of not throwing for unknown
         // patterns, allowing validators to decide what is valid.
         return createFallbackModifier(value);
+    }
+
+    // One modifier has no next modifier, so a `,` in its value is text. The
+    // validator reports it.
+    if (next < ctx.tokenCount) {
+        ctx.data[NR_MODIFIER_RECORDS_OFFSET + MODIFIER_FIELD_VALUE_END] = value.length;
     }
 
     return ModifierAstBuilder.parse(value, ctx.data, 0, isLocIncluded, NR_MODIFIER_RECORDS_OFFSET);

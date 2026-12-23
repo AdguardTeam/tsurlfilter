@@ -1,3 +1,4 @@
+import { KnownIssue } from '../../known-issues';
 /* eslint-disable max-len */
 import { defineCases } from '../_schema';
 
@@ -203,56 +204,20 @@ export default defineCases('network/separator', [{
     id: 'net-separator-013',
     input: '||example.com^$ replace=/a$b/',
     spec: ['NET-14', 'MODG-04'],
-    facts: {
-        kind: 'Network',
-        type: 'NetworkRule',
-        syntax: 'Common',
-        exception: false,
-        pattern: '||example.com^',
-        modifiers: ['replace=/a$b/'],
-    },
-    loc: {
-        pattern: ['||example.com^', 1],
-        'modifiers[0]': ['replace=/a$b/', 1],
-    },
-    roundTrip: 'whitespace',
-    roundTripOutput: '||example.com^$replace=/a$b/',
+    error: { code: 'AdblockSyntaxError', at: ' ' },
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'net-separator-014',
     input: '||example.com^$replace =/a$b/',
     spec: ['NET-14', 'MODG-04'],
-    facts: {
-        kind: 'Network',
-        type: 'NetworkRule',
-        syntax: 'Common',
-        exception: false,
-        pattern: '||example.com^',
-        modifiers: ['replace=/a$b/'],
-    },
-    loc: {
-        pattern: ['||example.com^', 1],
-        'modifiers[0]': ['replace =/a$b/', 1],
-    },
-    roundTrip: 'whitespace',
-    roundTripOutput: '||example.com^$replace=/a$b/',
+    error: { code: 'AdblockSyntaxError', at: ' ' },
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'net-separator-015',
     input: '||example.com^$replace= /(a)/$1/',
     spec: ['NET-14', 'MODG-04'],
-    facts: {
-        kind: 'Network',
-        type: 'NetworkRule',
-        syntax: 'Common',
-        exception: false,
-        pattern: '||example.com^',
-        modifiers: ['replace=/(a)/$1/'],
-    },
-    loc: {
-        pattern: ['||example.com^', 1],
-        'modifiers[0]': ['replace= /(a)/$1/', 1],
-    },
-    roundTrip: 'whitespace',
-    roundTripOutput: '||example.com^$replace=/(a)/$1/',
+    error: { code: 'AdblockSyntaxError', at: ' ' },
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'net-separator-016',
     input: '||example.com/a,b=/c$removeparam=/x/',

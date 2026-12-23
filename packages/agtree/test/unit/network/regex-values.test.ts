@@ -1,0 +1,71 @@
+/**
+ * @file Special characters in the regexp values of network rule modifiers.
+ */
+
+import { describe, expect, test } from 'vitest';
+
+import type { NetworkRule } from '../../../src/nodes';
+import { parseAst } from '../../helpers/parse';
+
+const parseNetworkRule = (rule: string): NetworkRule => parseAst(rule) as NetworkRule;
+
+const CHARACTERS = [',', '$', '|', String.raw`\/`, '##', '$$', '#$#', '[/]', '[,]', '{1,3}'];
+const POSITIONS = [
+    (text: string): string => `/${text}b/`,
+    (text: string): string => `/a${text}b/`,
+    (text: string): string => `/a${text}/`,
+    (text: string): string => `/a${text}b${text}c/`,
+];
+const MODIFIERS: [string, (regexp: string) => string][] = [
+    ['removeparam', (regexp) => `removeparam=${regexp}`],
+    ['removeparam with a flag', (regexp) => `removeparam=${regexp}i`],
+    ['cookie', (regexp) => `cookie=${regexp}`],
+    ['cookie with an option', (regexp) => `cookie=${regexp};maxAge=3600`],
+    ['domain', (regexp) => `domain=${regexp}`],
+    ['domain list', (regexp) => `domain=example.org|${regexp}|~${regexp}`],
+    ['header', (regexp) => `header=set-cookie:${regexp}`],
+    ['permissions', (regexp) => `permissions=${regexp}`],
+    ['replace', (regexp) => `replace=${regexp}x,y$1/g`],
+    ['urltransform', (regexp) => `urltransform=${regexp}x,y$1/`],
+    ['uritransform', (regexp) => `uritransform=${regexp}x,y$1/`],
+];
+
+describe('regexp values of network rule modifiers', () => {
+    describe.each(MODIFIERS)('%s', (_name, createModifier) => {
+        test.each(CHARACTERS)('keeps %s in every position', (text) => {
+            for (const place of POSITIONS) {
+                const modifier = createModifier(place(text));
+
+                for (const [list, count] of [
+                    [modifier, 1],
+                    [`${modifier},script`, 2],
+                    [`script,${modifier}`, 2],
+                    [`script,${modifier},third-party`, 3],
+                ] as const) {
+                    const rule = parseNetworkRule(`||example.com^$${list}`);
+                    const actual = rule.modifiers!.children.map(({ name, value }) => (
+                        value ? `${name.value}=${value.value}` : name.value
+                    ));
+
+                    expect(rule.pattern.value).toBe('||example.com^');
+                    expect(actual).toHaveLength(count);
+                    expect(actual.join(',')).toBe(list);
+                }
+            }
+        });
+    });
+
+    test('splits a value that only looks like a regexp', () => {
+        const rule = parseNetworkRule('||example.com^$redirect=/a.js,script');
+
+        expect(rule.modifiers!.children.map(({ name }) => name.value)).toEqual(['redirect', 'script']);
+    });
+
+    test('does not end the replacement at a bracket', () => {
+        const rule = parseNetworkRule(
+            String.raw`||example.com^$script,replace=/\[/[/,domain=example.org|example.net`,
+        );
+
+        expect(rule.modifiers!.children.map(({ name }) => name.value)).toEqual(['script', 'replace', 'domain']);
+    });
+});

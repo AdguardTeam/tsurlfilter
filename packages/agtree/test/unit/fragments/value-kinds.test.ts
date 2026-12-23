@@ -91,13 +91,19 @@ describe('modifier node types', () => {
 describe('network pattern kinds', () => {
     test.each<[string, string, ValueKind]>([
         [String.raw`/ads\.js/`, String.raw`/ads\.js/`, ValueKind.Regex],
-        [String.raw`/ads\.js/i`, String.raw`/ads\.js/i`, ValueKind.Regex],
+        [String.raw`/ads\.js/i`, String.raw`/ads\.js/i`, ValueKind.Pattern],
         [String.raw`/ads\.js/$third-party`, String.raw`/ads\.js/`, ValueKind.Regex],
         [String.raw`/banner\d+/`, String.raw`/banner\d+/`, ValueKind.Regex],
         ['||example.com^', '||example.com^', ValueKind.Pattern],
         ['/ads/banner.js', '/ads/banner.js', ValueKind.Pattern],
-        // Slashes inside the pattern make it a path, not a regular expression.
-        ['/ads/banner/', '/ads/banner/', ValueKind.Pattern],
+        // Only the first and the last `/` decide.
+        ['/ads/banner/', '/ads/banner/', ValueKind.Regex],
+        ['/ads/banner$script', '/ads/banner', ValueKind.Pattern],
+        ['///', '///', ValueKind.Regex],
+        ['//', '//', ValueKind.Pattern],
+        [String.raw`/a\/`, String.raw`/a\/`, ValueKind.Pattern],
+        [String.raw`/a\\/`, String.raw`/a\\/`, ValueKind.Regex],
+        ['/banner/ $script', '/banner/ ', ValueKind.Pattern],
     ])('%s', (input, value, kind) => {
         expect(parseNetworkRule(input).pattern).toMatchObject({ value, kind });
     });

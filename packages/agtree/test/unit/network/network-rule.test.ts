@@ -26,7 +26,6 @@ describe('network rule nodes', () => {
         ['/foo$bar,baz/', '/foo$bar,baz/'],
         ['/foo$bar=baz/', '/foo$bar=baz/'],
         ['/banner/ ', '/banner/'],
-        ['/banner/ $script', '/banner/'],
     ])('marks the pattern of %j as a regular expression', (input, pattern) => {
         expect(parseRule(input).pattern).toMatchObject({ value: pattern, kind: ValueKind.Regex });
     });

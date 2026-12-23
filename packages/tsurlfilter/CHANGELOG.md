@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Rules with white space around the `$`, `,`, `~` or `=` of a modifier list,
+  e.g. `||example.org^ $third-party`, are not loaded.
+- A line that is not a valid hostname, e.g. `_prebid._`, is not a host rule.
+
 ### Deprecated
 
 ### Removed

@@ -25,6 +25,7 @@ import {
     SINGLE_QUOTE,
     SLASH,
 } from './constants';
+import { isRegexPattern } from './regex-pattern';
 import { StringUtils } from './string';
 
 // Special RegExp constants
@@ -144,24 +145,7 @@ export class RegExpUtils {
      * @returns `true` if the string is a RegExp pattern, `false` otherwise.
      */
     public static isRegexPattern(pattern: string): boolean {
-        const trimmedPattern = pattern.trim();
-
-        // Avoid false positives
-        if (trimmedPattern.length <= REGEX_MARKER.length * 2
-            || !trimmedPattern.startsWith(REGEX_MARKER)
-            || !trimmedPattern.endsWith(REGEX_MARKER)) {
-            return false;
-        }
-
-        const closingMarkerIndex = trimmedPattern.length - REGEX_MARKER.length;
-
-        // Count the consecutive backslashes before the closing slash
-        let backslashes = 0;
-        for (let i = closingMarkerIndex - 1; i >= 0 && trimmedPattern[i] === ESCAPE_CHARACTER; i -= 1) {
-            backslashes += 1;
-        }
-
-        return backslashes % 2 === 0;
+        return isRegexPattern(pattern.trim());
     }
 
     /**

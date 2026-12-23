@@ -111,16 +111,17 @@ const CURATED_ERROR_DEFECTS = new Set([
     'JS-02',
     'SCRG-17',
     'NET-11',
-    'NET-14',
 ]);
+
+/**
+ * Rejected rows whose error has no code yet.
+ */
+const CURATED_UNCODED_ERRORS = new Set(['NET-14']);
 const CURATED_FACT_DEFECTS = new Set([
-    'NET-07',
-    'NET-12',
     'COS-13',
     'CMT-03',
     'PRE-04',
     'PRE-07',
-    'MODG-04',
     'SCRG-14',
 ]);
 const CURATED_ROUNDTRIP_DEFECTS = new Set([
@@ -131,7 +132,6 @@ const CURATED_ROUNDTRIP_DEFECTS = new Set([
     'HINT-02',
     'PRE-04',
     'SCRG-14',
-    'MODG-04',
 ]);
 const SEED_CASES = new Map(
     [commentBasic, cosmeticBasic, modifierErrors, networkBasic, whitespace]
@@ -159,7 +159,6 @@ Case,
     'doc-cosmetic-022': { known: KnownIssue.LibraryDefect },
     'doc-cosmetic-023': { known: KnownIssue.LibraryDefect },
     'doc-cosmetic-024': { known: KnownIssue.LibraryDefect },
-    'doc-cosmetic-025': { factsKnown: KnownIssue.LibraryDefect },
     'doc-cosmetic-026': { factsKnown: KnownIssue.LibraryDefect },
     'doc-cosmetic-027': { known: KnownIssue.LibraryDefect },
     'doc-cosmetic-028': { known: KnownIssue.V6Architecture },
@@ -189,6 +188,7 @@ Case,
 };
 const CURATED_CASE_OVERRIDES: Readonly<Record<string, CuratedCaseOverride>> = {
     'NET-07': { input: 'ads.example.com', type: 'HostRule', options: { hostRules: true } },
+    'NET-14': { input: '||example.com^$script, third-party', error: true, at: ' ' },
     'MODG-04': {
         input: '||a.com^$removeparam=/^(a|b),c,d$/',
         modifiers: ['removeparam=/^(a|b),c,d$/'],
@@ -1035,6 +1035,8 @@ function curatedCase(row: Construct): CaseDraft | null {
     };
     if (CURATED_ERROR_DEFECTS.has(row.id)) {
         result.known = KnownIssue.LibraryDefect;
+    } else if (CURATED_UNCODED_ERRORS.has(row.id)) {
+        result.known = KnownIssue.V6Architecture;
     }
     if (CURATED_FACT_DEFECTS.has(row.id)) {
         result.factsKnown = KnownIssue.LibraryDefect;

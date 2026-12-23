@@ -1191,9 +1191,9 @@
                 "kind": "class",
                 "static": [
                     "isReplaceName",
+                    "parseHeader",
                     "parseReplace",
-                    "parseStandard",
-                    "skipUntilSlashRespectingBrackets"
+                    "parseStandard"
                 ],
                 "instance": []
             },

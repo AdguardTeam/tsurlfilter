@@ -243,40 +243,6 @@
             }
         },
         {
-            "id": "UBO-D010",
-            "match": [
-                {
-                    "field": "net.isRegex",
-                    "family": "network/network",
-                    "signature": "false->true",
-                    "inputPattern": "^(?:@@)?/(?:api/(?:events|monkey)|\\\\/uploads\\\\/2025/\\\\d\\{2\\})"
-                },
-                {
-                    "field": "net.isRegex",
-                    "family": "network/network",
-                    "signature": "true->false",
-                    "inputPattern": "^(?:@@)?/(?:api/(?:events|monkey)|\\\\/uploads\\\\/2025/\\\\d\\{2\\})"
-                }
-            ],
-            "class": "agtree-defect",
-            "explanation": "AGTree classifies a pattern without a closing slash as a regular expression, and a regular expression with an unescaped inner slash as plain text. uBlock Origin decides by the first and the last slash.",
-            "references": [
-                "library-defect",
-                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
-            ],
-            "justification": "AG-63802 corrects the regular expression classification of patterns.",
-            "regressionTest": "test/unit/released-differences.test.ts#[library-defect] a pattern without a closing slash has kind Pattern",
-            "count": {
-                "ubo:35137f316b45:small": 6,
-                "ubo-fixture@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 2,
-                "ubo-mutants@a181f1fdf0700410c0ec606ea29a7f53cce85072cc1e538ba3eaeccfc84c8110": 2
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "6.0.0"
-            }
-        },
-        {
             "id": "UBO-D011",
             "match": [
                 {

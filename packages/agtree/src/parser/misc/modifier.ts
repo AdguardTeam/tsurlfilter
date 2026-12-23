@@ -58,6 +58,25 @@ type ModifierBounds = {
 };
 
 /**
+ * Rejects white space next to a separator of the modifier list.
+ *
+ * @param ctx Parser context.
+ * @param ti Token index to check.
+ * @param endTi Exclusive end of the modifier list.
+ *
+ * @throws AdblockSyntaxError if the token is white space.
+ */
+function rejectWhitespace(ctx: ParserContext, ti: number, endTi: number): void {
+    if (ti < endTi && ctx.types[ti] === TokenType.Whitespace) {
+        throw new AdblockSyntaxError(
+            'White space is not allowed next to a separator of the modifier list',
+            tokenStart(ctx, ti),
+            ctx.ends[ti],
+        );
+    }
+}
+
+/**
  * Parser for a single modifier.
  *
  * Delegates value parsing to {@link ValueParser}.
@@ -187,8 +206,7 @@ export class ModifierParser implements RecordParser {
         const modBase = recordsOffset + modIndex * MODIFIER_RECORD_STRIDE;
         let modFlags = 0;
 
-        // Skip whitespace before modifier
-        ti = skipWs(ctx, ti, tokenCount);
+        rejectWhitespace(ctx, ti, tokenCount);
         if (ti >= tokenCount) {
             return -1;
         }
@@ -197,7 +215,7 @@ export class ModifierParser implements RecordParser {
         if (types[ti] === TokenType.Tilde) {
             modFlags |= MODIFIER_FLAG_NEGATED;
             ti += 1;
-            ti = skipWs(ctx, ti, tokenCount);
+            rejectWhitespace(ctx, ti, tokenCount);
         }
 
         // Modifier name — expect identifier starting with Letter, Digit or Underscore.
@@ -218,8 +236,17 @@ export class ModifierParser implements RecordParser {
         }
         const nameEndIdx = ctx.ends[ti - 1];
 
-        // Skip whitespace after name
-        ti = skipWs(ctx, ti, tokenCount);
+        // White space before `,`, `=` or the end of the list is next to a
+        // separator. Other text after it is reported below.
+        const afterWsTi = skipWs(ctx, ti, tokenCount);
+        if (
+            afterWsTi >= tokenCount
+            || types[afterWsTi] === TokenType.Comma
+            || types[afterWsTi] === TokenType.EqualsSign
+        ) {
+            rejectWhitespace(ctx, ti, tokenCount);
+        }
+        ti = afterWsTi;
 
         // Check what follows the name
         let valStart = NO_VALUE;
@@ -231,7 +258,7 @@ export class ModifierParser implements RecordParser {
         } else if (types[ti] === TokenType.EqualsSign) {
             const equalsTi = ti;
             ti += 1; // consume =
-            ti = skipWs(ctx, ti, tokenCount);
+            rejectWhitespace(ctx, ti, tokenCount);
 
             // Value starts here
             valTokenStartTi = ti;
@@ -247,6 +274,8 @@ export class ModifierParser implements RecordParser {
                 valEndTi = ti;
             } else if (ValueParser.isReplaceName(ctx.source, nameStartIdx, nameEndIdx)) {
                 valEndTi = ValueParser.parseReplace(ctx, ti, tokenCount);
+            } else if (regionEquals(ctx.source, nameStartIdx, nameEndIdx, 'header')) {
+                valEndTi = ValueParser.parseHeader(ctx, ti, tokenCount);
             } else {
                 valEndTi = ValueParser.parseStandard(ctx, ti, tokenCount);
             }
@@ -261,11 +290,18 @@ export class ModifierParser implements RecordParser {
                 );
             }
 
+            if (valEndTi < tokenCount) {
+                rejectWhitespace(ctx, valEndTi - 1, valEndTi);
+            }
+
             valEnd = ctx.ends[valEndTi - 1];
             ti = valEndTi;
         } else {
-            // Unexpected token after name — skip to next comma for robustness
-            ti = skipUntil(ctx, ti, tokenCount, TokenType.Comma);
+            throw new AdblockSyntaxError(
+                'Unexpected text after the modifier name',
+                tokenStart(ctx, ti),
+                ctx.ends[skipUntil(ctx, ti, tokenCount, TokenType.Comma) - 1],
+            );
         }
 
         // Determine value kind from modifier name and value format

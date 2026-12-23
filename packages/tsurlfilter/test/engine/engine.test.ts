@@ -159,9 +159,8 @@ describe('Engine Tests', () => {
         expect(engine.getRulesCount()).toBe(1);
     });
 
-    it('matches a rule with whitespace before the modifier separator', () => {
-        // Regression: `getRuleParts` kept the space in the pattern, so the
-        // engine loaded the rule but never matched it.
+    it('does not match a URL without the whitespace before the modifier separator', () => {
+        // The space is a part of the pattern.
         const ruleText = '/ads/banner.js $script';
         const engine = Engine.createSync({
             filters: [
@@ -177,7 +176,7 @@ describe('Engine Tests', () => {
         const request = new Request('https://example.com/ads/banner.js', '', RequestType.Script);
         const result = engine.matchRequest(request);
 
-        expect(result.basicRule).not.toBeNull();
+        expect(result.basicRule).toBeNull();
     });
 
     it('matches a regex rule ending in $/', () => {

@@ -3,8 +3,17 @@
  */
 
 import { CosmeticRuleSeparator } from '../nodes';
+import {
+    createParserContext,
+    initParserContext,
+    skipWs,
+    tokenStart,
+} from '../parser/context';
+import { cosmeticSepStartIndex, cosmeticSepTokenCount } from '../parser/cosmetic-separator';
+import { findRuleSeparator } from '../parser/rule-separator';
+import { Tokenizer } from '../tokenizer/tokenizer';
 
-import { AT_SIGN, SPACE } from './constants';
+import { AT_SIGN } from './constants';
 
 export interface CosmeticRuleSeparatorFinderResult {
     /**
@@ -56,104 +65,37 @@ export class CosmeticRuleSeparatorUtils {
     }
 
     /**
-     * Looks for the cosmetic rule separator in the rule. This is a simplified version that
-     * masks the recursive function.
+     * Finds the cosmetic separator of a rule.
      *
-     * @param rule Raw rule.
+     * The parser uses the same search. Separator characters in an AdGuard
+     * modifier list, in a regexp domain or in the regexp value of a network
+     * rule modifier do not count, e.g. in `||example.com^$removeparam=/a##b/`.
      *
-     * @returns Separator result or null if no separator was found.
+     * @param rule Rule text.
+     *
+     * @returns The separator and its position, or `null` if the rule has none.
      */
     public static find(rule: string): CosmeticRuleSeparatorFinderResult | null {
-        /**
-         * Helper function to create results of the `find` method.
-         *
-         * @param start Start position.
-         * @param separator Separator type.
-         *
-         * @returns Cosmetic rule separator node.
-         */
-        // eslint-disable-next-line max-len
-        function createResult(start: number, separator: CosmeticRuleSeparator): CosmeticRuleSeparatorFinderResult {
-            return {
-                separator,
-                start,
-                end: start + separator.length,
-            };
+        // A rule never has more tokens than characters.
+        const capacity = rule.length + 1;
+        const tokenizer = new Tokenizer(capacity);
+        const ctx = createParserContext(capacity, 0, 0);
+        const tokenCount = tokenizer.tokenizeRange(rule);
+        initParserContext(ctx, rule, tokenizer);
+
+        const packed = findRuleSeparator(ctx, skipWs(ctx, 0, tokenCount), tokenCount);
+        if (packed === -1) {
+            return null;
         }
 
-        for (let i = 0; i < rule.length; i += 1) {
-            if (rule[i] === '#') {
-                if (rule[i + 1] === '#' && rule[i - 1] !== SPACE) {
-                    // ##
-                    return createResult(i, CosmeticRuleSeparator.ElementHiding);
-                }
+        const startTi = cosmeticSepStartIndex(packed);
+        const start = tokenStart(ctx, startTi);
+        const end = ctx.ends[startTi + cosmeticSepTokenCount(packed) - 1];
 
-                if (rule[i + 1] === '?' && rule[i + 2] === '#') {
-                    // #?#
-                    return createResult(i, CosmeticRuleSeparator.ExtendedElementHiding);
-                }
-
-                if (rule[i + 1] === '%' && rule[i + 2] === '#') {
-                    // #%#
-                    return createResult(i, CosmeticRuleSeparator.AdgJsInjection);
-                }
-
-                if (rule[i + 1] === '$') {
-                    if (rule[i + 2] === '#') {
-                        // #$#
-                        return createResult(i, CosmeticRuleSeparator.AdgCssInjection);
-                    }
-
-                    if (rule[i + 2] === '?' && rule[i + 3] === '#') {
-                        // #$?#
-                        return createResult(i, CosmeticRuleSeparator.AdgExtendedCssInjection);
-                    }
-                }
-
-                // Exceptions
-                if (rule[i + 1] === '@') {
-                    if (rule[i + 2] === '#' && rule[i - 1] !== SPACE) {
-                        // #@#
-                        return createResult(i, CosmeticRuleSeparator.ElementHidingException);
-                    }
-
-                    if (rule[i + 2] === '?' && rule[i + 3] === '#') {
-                        // #@?#
-                        return createResult(i, CosmeticRuleSeparator.ExtendedElementHidingException);
-                    }
-
-                    if (rule[i + 2] === '%' && rule[i + 3] === '#') {
-                        // #@%#
-                        return createResult(i, CosmeticRuleSeparator.AdgJsInjectionException);
-                    }
-
-                    if (rule[i + 2] === '$') {
-                        if (rule[i + 3] === '#') {
-                            // #@$#
-                            return createResult(i, CosmeticRuleSeparator.AdgCssInjectionException);
-                        }
-
-                        if (rule[i + 3] === '?' && rule[i + 4] === '#') {
-                            // #@$?#
-                            return createResult(i, CosmeticRuleSeparator.AdgExtendedCssInjectionException);
-                        }
-                    }
-                }
-            }
-
-            if (rule[i] === '$') {
-                if (rule[i + 1] === '$') {
-                    // $$
-                    return createResult(i, CosmeticRuleSeparator.AdgHtmlFiltering);
-                }
-
-                if (rule[i + 1] === '@' && rule[i + 2] === '$') {
-                    // $@$
-                    return createResult(i, CosmeticRuleSeparator.AdgHtmlFilteringException);
-                }
-            }
-        }
-
-        return null;
+        return {
+            separator: rule.slice(start, end) as CosmeticRuleSeparator,
+            start,
+            end,
+        };
     }
 }

@@ -6,14 +6,18 @@
  * this predicate instead, preserving the parser → AST dependency direction.
  */
 
+import isIp from 'is-ip';
+
 import { TokenType } from '../tokenizer/token-types';
+import { isHostname } from '../utils/hostname';
 
 import type { ParserContext } from './context';
+import { skipUntil, skipWs, tokenStart } from './context';
 
 /**
  * Token-type lookup: `1` for token types that can legally appear in an
  * `/etc/hosts` line (letters, digits, `-`, `_`, non-ASCII, whitespace, line
- * breaks, `.`, `:`, and `#` for the trailing comment). Any other token type
+ * breaks, `.`, `:`, `%`, and `#` for the trailing comment). Any other token type
  * (e.g. `|`, `^`, `$`, `/`, `@`, `*`) means the rule is definitely NOT a host
  * rule, so the candidate scan bails immediately. Indexed by `TokenType`.
  */
@@ -31,6 +35,8 @@ const HOST_LEGAL_TOKEN = ((): Uint8Array => {
         TokenType.HashMark,
         TokenType.Dot,
         TokenType.Colon,
+        // Zone index of an IPv6 address, e.g. `fe80::1%lo0`.
+        TokenType.Percent,
     ]) {
         table[type] = 1;
     }
@@ -69,4 +75,49 @@ export function isHostRuleCandidate(ctx: ParserContext, startTi = 0, endTi = ctx
     }
 
     return true;
+}
+
+/**
+ * Finds the `#` that starts the comment of a host rule.
+ *
+ * The comment can contain any text, e.g. a cosmetic separator or a `$`, so the
+ * rule parser needs its position before it classifies the rule.
+ *
+ * @param ctx Parser context whose tokenizer output is loaded.
+ * @param startTi First token index of the rule.
+ * @param endTi Exclusive end of the rule.
+ *
+ * @returns Token index of the `#`, or `-1` if the rule is not a host rule or
+ * has no comment.
+ */
+export function findHostRuleComment(ctx: ParserContext, startTi: number, endTi: number): number {
+    const { types, source, ends } = ctx;
+
+    const firstTi = skipWs(ctx, startTi, endTi);
+    if (firstTi >= endTi || !isHostRuleCandidate(ctx, firstTi, endTi)) {
+        return -1;
+    }
+
+    const commentTi = skipUntil(ctx, firstTi, endTi, TokenType.HashMark);
+    if (commentTi === firstTi || commentTi >= endTi) {
+        return -1;
+    }
+
+    const spaceTi = skipUntil(ctx, firstTi, commentTi, TokenType.Whitespace);
+    const firstWord = source.slice(tokenStart(ctx, firstTi), ends[spaceTi - 1]);
+
+    // `0.0.0.0 example.com # comment`
+    if (isIp(firstWord)) {
+        return skipWs(ctx, spaceTi, commentTi) < commentTi ? commentTi : -1;
+    }
+
+    // `example.com # comment`, but not `example.com ##.ad`, which has a
+    // cosmetic separator.
+    return spaceTi < commentTi
+        && skipWs(ctx, spaceTi, commentTi) === commentTi
+        && commentTi + 1 < endTi
+        && types[commentTi + 1] === TokenType.Whitespace
+        && isHostname(firstWord)
+        ? commentTi
+        : -1;
 }

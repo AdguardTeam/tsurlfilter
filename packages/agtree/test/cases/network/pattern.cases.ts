@@ -235,15 +235,13 @@ export default defineCases('network/pattern', [{
         type: 'NetworkRule',
         syntax: 'Common',
         exception: false,
-        pattern: '||example.org^',
+        pattern: '||example.org^ ',
         modifiers: ['script'],
     },
     loc: {
-        pattern: ['||example.org^', 1],
+        pattern: ['||example.org^ ', 1],
         'modifiers[0]': ['script', 1],
     },
-    roundTrip: 'whitespace',
-    roundTripOutput: '||example.org^$script',
 }, {
     id: 'net-trim-005',
     input: '/banner/ ',
@@ -269,13 +267,11 @@ export default defineCases('network/pattern', [{
         type: 'NetworkRule',
         syntax: 'Common',
         exception: false,
-        pattern: '/banner/',
+        pattern: '/banner/ ',
         modifiers: ['script'],
     },
     loc: {
-        pattern: ['/banner/', 1],
+        pattern: ['/banner/ ', 1],
         'modifiers[0]': ['script', 1],
     },
-    roundTrip: 'whitespace',
-    roundTripOutput: '/banner/$script',
 }]);

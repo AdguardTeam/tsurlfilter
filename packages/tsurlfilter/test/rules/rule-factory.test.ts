@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CompatibilityTypes, setConfiguration } from '../../src/configuration';
 import { CosmeticRule } from '../../src/rules/cosmetic-rule';
 import { HostRule } from '../../src/rules/host-rule';
-import { NetworkRule, NetworkRuleOption } from '../../src/rules/network-rule';
+import { NetworkRule } from '../../src/rules/network-rule';
 import { RULE_INDEX_NONE } from '../../src/rules/rule';
 import { RuleFactory } from '../../src/rules/rule-factory';
 import { createRule } from '../helpers/rule-creator';
@@ -114,12 +114,9 @@ describe('RuleFactory whitespace handling', () => {
         expect((rule as NetworkRule).getPattern()).toBe('||example.org^');
     });
 
-    it('trims whitespace before the modifier separator', () => {
-        const rule = RuleFactory.createRule('||example.org^ $third-party', 0) as NetworkRule;
-
-        expect(rule).toBeInstanceOf(NetworkRule);
-        expect(rule.getPattern()).toBe('||example.org^');
-        expect(rule.isOptionEnabled(NetworkRuleOption.ThirdParty)).toBe(true);
+    it('rejects a rule with whitespace before the modifier separator', () => {
+        // The space is a part of the pattern, and a URL pattern has no spaces.
+        expect(RuleFactory.createRule('||example.org^ $third-party', 0)).toBeNull();
     });
 });
 
@@ -192,22 +189,11 @@ describe('RuleFactory regex value handling', () => {
         expect(rule.getAdvancedModifierValue()).toBe('a\\$b');
     });
 
-    it('parses a regex value with whitespace after the assignment', () => {
-        const text = '||example.com^$replace= /(a)/$1/';
-        const rule = RuleFactory.createRule(text, 0) as NetworkRule;
-
-        expect(rule).toBeInstanceOf(NetworkRule);
-        expect(rule.getPattern()).toBe('||example.com^');
-        expect(rule.getAdvancedModifierValue()).toBe('/(a)/$1/');
-    });
-
-    it('parses a removeparam regex value with whitespace after the assignment', () => {
-        const text = '||example.com^$removeparam= /x$y/';
-        const rule = RuleFactory.createRule(text, 0) as NetworkRule;
-
-        expect(rule).toBeInstanceOf(NetworkRule);
-        expect(rule.getPattern()).toBe('||example.com^');
-        expect(rule.getAdvancedModifierValue()).toBe('/x$y/');
+    it.each([
+        '||example.com^$replace= /(a)/$1/',
+        '||example.com^$removeparam= /x$y/',
+    ])('rejects whitespace after the assignment: %s', (text) => {
+        expect(RuleFactory.createRule(text, 0)).toBeNull();
     });
 
     it.each([

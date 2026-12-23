@@ -747,10 +747,8 @@ const GROUPS: ModifierGroup[] = [
         platform: Platform.AdgOsWindows,
         exactError: true,
         invalid: [
-            // no space in error message
-            // because modifier value is trimmed during parsing into Modifier AST node
             {
-                raw: 'csp= ;',
+                raw: 'csp=;',
                 error: 'Value is invalid for the modifier: \'csp\': ";"',
                 issue: 'NO_CSP_DIRECTIVES',
             },

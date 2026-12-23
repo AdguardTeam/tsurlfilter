@@ -31262,7 +31262,7 @@
       ],
       "expected": {
         "tokenizer": "generic",
-        "structure": "NetworkRuleParser: optional `@@`, pattern range, last `$` followed by a modifier-shaped token is the separator, ModifierListParser records name / `~` / value ranges; with parseHostRules a registrable domain becomes a HostRule",
+        "structure": "NetworkRuleParser: optional `@@`, pattern range, last `$` followed by a modifier-shaped token is the separator, ModifierListParser records name / `~` / value ranges; with parseHostRules a valid hostname becomes a HostRule",
         "ast": "NetworkRule (default) | HostRule (parseHostRules)",
         "validation": "none",
         "nodeType": "NetworkRule"
@@ -31270,9 +31270,9 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": "uBO reads a valid hostname as `||hostname^`; ADG/ABP read it as a substring. AGTree keeps the text and lets the consumer decide (parseHostRules opt-in)",
-      "gap": "library-defect",
-      "disposition": "supported-defective",
-      "notes": null,
+      "gap": null,
+      "disposition": "supported-and-tested",
+      "notes": "A HostRule without an IP address gets the address 0.0.0.0.",
       "sources": [
         {
           "doc": "UBO",
@@ -31310,8 +31310,7 @@
         "doc-network-037",
         "doc-network-039",
         "doc-comment-022"
-      ],
-      "releaseNote": "bare hostname / plain substring pattern does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "NET-08",
@@ -31333,8 +31332,8 @@
       "missingCoverage": null,
       "intentionalLimitation": "off by default",
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -31365,8 +31364,7 @@
         "doc-network-037",
         "doc-network-038",
         "doc-network-039"
-      ],
-      "releaseNote": "hosts-file line does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "NET-09",
@@ -31537,7 +31535,7 @@
     {
       "id": "NET-12",
       "category": "network",
-      "construct": "cosmetic separator inside a network rule (`$replace=/x/$$5/`, `#` in path)",
+      "construct": "cosmetic separator inside a network rule (`$replace=/x/$$5/`)",
       "dialects": [
         "adg",
         "ubo"
@@ -31547,7 +31545,7 @@
       ],
       "expected": {
         "tokenizer": null,
-        "structure": "separator search must skip `=/…/` value regions and require a domain-shaped left side",
+        "structure": "separator search skips `=/…/` value regions and regexp domains",
         "ast": null,
         "validation": null,
         "nodeType": "NetworkRule"
@@ -31570,8 +31568,7 @@
       "examples": {
         "input": [
           "||example.org^$replace=/price/$$5/",
-          "||example.org^$removeparam=/^a$$/",
-          "||example.org/page##anchor"
+          "||example.org^$removeparam=/^a$$/"
         ],
         "mustReject": [],
         "fixtureIds": [
@@ -31589,7 +31586,7 @@
         "doc-network-011",
         "doc-cosmetic-026"
       ],
-      "releaseNote": "cosmetic separator inside a network rule (`$replace=/x/$$5/`, `#` in path) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      "releaseNote": "cosmetic separator inside a network rule (`$replace=/x/$$5/`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },
     {
       "id": "NET-13",
@@ -31827,8 +31824,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -31865,8 +31862,7 @@
         "doc-network-006",
         "doc-network-017",
         "doc-network-018"
-      ],
-      "releaseNote": "modifier list `$a,b=c` (comma separated, order free) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MODG-02",
@@ -32456,8 +32452,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": "not documented; malformed-input.test.ts pins it",
       "sources": [],
       "examples": {
@@ -32476,8 +32472,7 @@
         "doc-network-029",
         "doc-network-031",
         "doc-network-032"
-      ],
-      "releaseNote": "empty modifier slot / empty value / `$` alone does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MODG-09",
@@ -33140,8 +33135,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -33188,8 +33183,7 @@
         "doc-matrix-552",
         "doc-cosmetic-025",
         "doc-cosmetic-046"
-      ],
-      "releaseNote": "regex domain `/…/` in cosmetic domain lists (`,` inside allowed) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "COS-10",

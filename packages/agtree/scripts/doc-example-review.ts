@@ -244,6 +244,11 @@ string,
 }
 >
 > = {
+    // A host rule without an IP address gets the address 0.0.0.0.
+    'ads.example.com': {
+        mode: RoundTripMode.Normalized,
+        output: '0.0.0.0 ads.example.com',
+    },
     'example.org#@#body{remove:true;}': {
         mode: RoundTripMode.Whitespace,
         output: 'example.org#@#body { remove: true; }',

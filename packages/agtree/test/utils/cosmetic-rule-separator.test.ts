@@ -237,7 +237,5 @@ describe('CosmeticRuleSeparator', () => {
         expect(CosmeticRuleSeparatorUtils.find('example.com#.ad')).toBeNull();
 
         expect(CosmeticRuleSeparatorUtils.find('example.com#{}#.ad')).toBeNull();
-
-        expect(CosmeticRuleSeparatorUtils.find('127.0.0.1 localhost ## comment')).toBeNull();
     });
 });

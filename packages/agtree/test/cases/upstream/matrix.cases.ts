@@ -14443,11 +14443,11 @@ const cases: Case[] = [
             type: 'HostRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        roundTrip: 'normalized',
+        roundTripOutput: '0.0.0.0 ads.example.com',
         options: {
             hostRules: true,
         },
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-528',
@@ -14491,8 +14491,6 @@ const cases: Case[] = [
             pattern: '||example.org^',
             modifiers: ['replace=/price/$$5/'],
         },
-        factsKnown: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-532',
@@ -14510,10 +14508,9 @@ const cases: Case[] = [
         spec: ['NET-14'],
         error: {
             code: 'AdblockSyntaxError',
-            at: '|',
+            at: ' ',
         },
-        known: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-matrix-534',
@@ -14582,9 +14579,6 @@ const cases: Case[] = [
             syntax: 'Common',
             modifiers: ['removeparam=/^(a|b),c,d$/'],
         },
-        factsKnown: KnownIssue.LibraryDefect,
-        roundTripKnown: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-539',

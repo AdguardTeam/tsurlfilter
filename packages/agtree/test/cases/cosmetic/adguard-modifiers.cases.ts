@@ -286,7 +286,6 @@ const cases = [{
         exception: false,
         domains: ['example.com'],
     },
-    factsKnown: KnownIssue.LibraryDefect,
 }] satisfies Case[];
 
 export default defineCases('cosmetic/adguard-modifiers', cases);

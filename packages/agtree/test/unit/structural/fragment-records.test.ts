@@ -185,7 +185,8 @@ describe('network rule records', () => {
     test.each<[string, boolean, number | undefined]>([
         [String.raw`/ads\.js/$third-party`, true, MOD_KIND_UNKNOWN],
         ['||example.com^$domain=bad.com', false, MOD_KIND_DOMAIN_LIST],
-        ['/ads/banner/', false, undefined],
+        ['/ads/banner/', true, undefined],
+        ['/ads/banner', false, undefined],
     ])('flag the pattern and modifier kinds of %s', (source, isRegexPattern, modifierKind) => {
         const ctx = createTokenizedContext(source);
         NetworkRuleParser.parse(ctx);

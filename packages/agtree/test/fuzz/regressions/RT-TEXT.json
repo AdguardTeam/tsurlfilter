@@ -5,7 +5,7 @@
     "invariant": "RT-TEXT",
     "signature": "RT-TEXT | NetworkRule | \"…\" -> \"…\" [trailing-deletion@modifier-name]",
     "issue": "library-defect",
-    "status": "known",
+    "status": "fixed",
     "origin": "semantic:required-rediscovery/modifier-text-loss"
   }
 ]

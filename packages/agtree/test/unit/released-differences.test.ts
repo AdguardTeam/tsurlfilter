@@ -42,13 +42,13 @@ describe('parsing differences from released versions', () => {
         expect(rule.modifiers?.children.map((modifier) => modifier.name.value)).toEqual(['matches-path']);
     });
 
-    test.fails('[library-defect] a pattern without a closing slash has kind Pattern', () => {
+    test('a pattern without a closing slash has kind Pattern', () => {
         const rule = parser.parse('/api/events$xhr') as NetworkRule;
 
         expect(rule.pattern.kind).toBe(ValueKind.Pattern);
     });
 
-    test.fails('[library-defect] a regex pattern with an unescaped inner slash has kind Regex', () => {
+    test('a regex pattern with an unescaped inner slash has kind Regex', () => {
         const rule = parser.parse(String.raw`/\/ads\/2025/\d{2}\.jpg$/$image`) as NetworkRule;
 
         expect(rule.pattern.kind).toBe(ValueKind.Regex);

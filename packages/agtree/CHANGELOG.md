@@ -200,6 +200,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   pattern, e.g. `||example.com^$script\,image`.
 - Scriptlet entries keep nested metadata in camelCase, so parameters,
   variadic arguments and uBO tokens expose the documented fields.
+- The modifier list of a network or cosmetic rule is stricter. Text after a
+  modifier name, e.g. `$script,third-party.x`, and white space next to the `$`,
+  `,`, `~` or `=` of the list, e.g. `$script, image`, are an
+  `AdblockSyntaxError`.
+- White space before the `$` of a modifier list belongs to the pattern, e.g. in
+  `||example.com^ $script`.
+- `CosmeticRuleSeparatorUtils.find()` finds the same separator as the parser,
+  also after a space.
 - A single rule that contains a line feed or a carriage return is an
   `AdblockSyntaxError`. Parse text with several lines with
   `FilterListPipeline`.
@@ -231,6 +239,21 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- Commas in a regular expression no longer split a modifier, e.g. in
+  `$removeparam=/x,y,z/` or `$domain=/a,b/|example.com`.
+- A rule with a cosmetic separator inside a regular expression is parsed
+  correctly, e.g. `||example.com^$removeparam=/a##b/` or `/a##b/##.ad`.
+- `$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,
+  so the modifiers after them are no longer lost.
+- A network rule pattern is a regular expression only if it starts and ends with
+  an unescaped `/`, so `/cdn-cgi/trace$xhr` is a plain pattern and
+  `/^https://example\.com\//` is a regular expression.
+- With `parseHostRules`, every valid hostname is a `HostRule`, e.g. `localhost`,
+  and names such as `_200x250.png` are not. Host names match in any letter case,
+  an IPv6 address can have a zone index, e.g. `fe80::1%lo0`, and the comment can
+  contain any text.
+- Two commas after a modifier value, e.g. `$domain=example.com,,script`, are a
+  syntax error.
 - A filter list that starts with a byte order mark keeps its agent comment, and
   a line with only white space of any kind is an `EmptyRule`.
 - White space after the last modifier of a network rule is not part of the

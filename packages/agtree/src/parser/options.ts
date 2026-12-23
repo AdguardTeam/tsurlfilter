@@ -41,6 +41,13 @@ export interface RuleParserOptions {
      * is zeroed). Defaults to `false`.
      */
     ignoreNetwork?: boolean;
+
+    /**
+     * Whether a line that starts with an IP address and a hostname is a host
+     * rule. In a host rule, the text after the first `#` is a comment. Defaults
+     * to `false`.
+     */
+    parseHostRules?: boolean;
 }
 
 /**
@@ -52,6 +59,7 @@ const DEFAULT_RULE_PARSER_OPTIONS: Required<RuleParserOptions> = {
     parseHtmlFilteringRuleBodies: false,
     ignoreCosmetic: false,
     ignoreNetwork: false,
+    parseHostRules: false,
 };
 
 /**
@@ -80,5 +88,7 @@ export function resolveRuleParserOptions(
             options.ignoreCosmetic ?? DEFAULT_RULE_PARSER_OPTIONS.ignoreCosmetic,
         ignoreNetwork:
             options.ignoreNetwork ?? DEFAULT_RULE_PARSER_OPTIONS.ignoreNetwork,
+        parseHostRules:
+            options.parseHostRules ?? DEFAULT_RULE_PARSER_OPTIONS.parseHostRules,
     };
 }

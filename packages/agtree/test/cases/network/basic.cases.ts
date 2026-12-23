@@ -1,4 +1,3 @@
-import { KnownIssue } from '../../known-issues';
 import { type Case, defineCases } from '../_schema';
 
 const cases = [{
@@ -49,7 +48,6 @@ const cases = [{
         modifiers: ['removeparam=/x,y,z/'],
     },
     loc: { 'modifiers[0]': ['removeparam=/x,y,z/', 1] } as Case['loc'],
-    known: KnownIssue.LibraryDefect,
     origin: 'fuzz:seed=1,case=0',
 }] satisfies Case[];
 

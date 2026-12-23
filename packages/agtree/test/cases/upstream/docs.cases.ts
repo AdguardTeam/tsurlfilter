@@ -84,7 +84,6 @@ const cases: Case[] = [
             pattern: '||example.com^',
             modifiers: ['script', 'replace=/\\[/[/', 'domain=example.org|example.net'],
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-007',
@@ -97,8 +96,6 @@ const cases: Case[] = [
             pattern: '',
             modifiers: ['removeparam=/^(a|b),c,d$/'],
         },
-        factsKnown: KnownIssue.LibraryDefect,
-        roundTripKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-008',
@@ -136,7 +133,6 @@ const cases: Case[] = [
             pattern: '||example.org^',
             modifiers: ['removeparam=/^a$$/'],
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-012',
@@ -226,7 +222,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: ' ',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-network-021',
@@ -236,7 +232,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: ' ',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-network-022',
@@ -246,7 +242,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: ' ',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-network-023',
@@ -256,7 +252,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: ' ',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-network-024',
@@ -269,8 +265,6 @@ const cases: Case[] = [
             pattern: '||example.com^ ',
             modifiers: ['script'],
         },
-        factsKnown: KnownIssue.LibraryDefect,
-        roundTripKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-025',
@@ -326,7 +320,7 @@ const cases: Case[] = [
             at: ',',
             occurrence: 2,
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-network-028',
@@ -414,7 +408,8 @@ const cases: Case[] = [
         options: {
             hostRules: true,
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        roundTrip: 'normalized',
+        roundTripOutput: '0.0.0.0 localhost',
     },
     {
         id: 'doc-network-038',
@@ -428,7 +423,6 @@ const cases: Case[] = [
         options: {
             hostRules: true,
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-039',
@@ -443,8 +437,6 @@ const cases: Case[] = [
         options: {
             hostRules: true,
         },
-        factsKnown: KnownIssue.LibraryDefect,
-        roundTripKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-network-040',
@@ -822,7 +814,6 @@ const cases: Case[] = [
             syntax: 'Common',
             domains: ['/a##b/'],
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-cosmetic-026',
@@ -3426,48 +3417,6 @@ const cases: Case[] = [
         ],
     },
     {
-        id: 'doc-validation-070',
-        input: '$csp=frame-src a, b',
-        spec: ['RES-03'],
-        facts: {
-            kind: 'Network',
-            type: 'NetworkRule',
-            syntax: 'Common',
-        },
-        validation: [
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgOsWindows,
-                verdict: ValidationVerdict.Error,
-                known: KnownIssue.LibraryDefect,
-                message: 'escape',
-            },
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgOsMac,
-                verdict: ValidationVerdict.Error,
-                known: KnownIssue.LibraryDefect,
-                message: 'escape',
-            },
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgOsAndroid,
-                verdict: ValidationVerdict.Error,
-                known: KnownIssue.LibraryDefect,
-                message: 'escape',
-            },
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgExtChrome,
-                verdict: ValidationVerdict.Warning,
-                known: KnownIssue.LibraryDefect,
-                message: 'escape',
-            },
-        ],
-        roundTrip: 'whitespace',
-        roundTripOutput: '$csp=frame-src a,b',
-    },
-    {
         id: 'doc-validation-071',
         input: '||1.2.3.4^$network',
         spec: ['RES-02'],
@@ -3894,22 +3843,26 @@ const cases: Case[] = [
         ],
     },
     {
+        id: 'doc-validation-070',
+        input: '$csp=frame-src a, b',
+        spec: ['RES-03'],
+        error: {
+            code: 'AdblockSyntaxError',
+            at: ' ',
+            occurrence: 2,
+        },
+        known: KnownIssue.V6Architecture,
+    },
+    {
         id: 'doc-validation-088',
         input: '||example.com^$csp=report-uri /csp,report-to /csp',
         spec: ['RES-03'],
-        facts: {
-            kind: 'Network',
-            type: 'NetworkRule',
-            syntax: 'Common',
+        error: {
+            code: 'UnexpectedText',
+            at: '/csp',
+            occurrence: 2,
         },
-        validation: [
-            {
-                kind: ValidationKind.Rule,
-                platform: ValidationPlatform.AdgAny,
-                verdict: ValidationVerdict.Error,
-                known: KnownIssue.LibraryDefect,
-            },
-        ],
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-validation-089',
@@ -4819,19 +4772,11 @@ const cases: Case[] = [
         id: 'doc-conversion-028',
         input: '||example.com^$redirect=noop.js , 3p',
         spec: ['ALIAS-01', 'ALIAS-03'],
-        facts: {
-            kind: 'Network',
-            type: 'NetworkRule',
-            syntax: 'Common',
+        error: {
+            code: 'AdblockSyntaxError',
+            at: ' ',
         },
-        conversion: {
-            target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
-            output: ['||example.com^$redirect=noopjs,third-party'],
-            isConverted: true,
-        },
-        roundTrip: 'whitespace',
-        roundTripOutput: '||example.com^$redirect=noop.js ,3p',
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-conversion-029',

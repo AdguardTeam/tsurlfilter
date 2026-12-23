@@ -4,22 +4,22 @@
         "network-plain": {
             "rules": 10000,
             "digest": "ddddab59d6e1fd8b6569a3bfb64a1473a97fa91b71327fe8c0a0d8f0f1bbc8e9",
-            "steps": 814825
+            "steps": 804825
         },
         "network-modifiers": {
             "rules": 10000,
             "digest": "570011755bd005e5e941f7fd60e342c9dd75bf2c5debbf8932268e0891a73ed8",
-            "steps": 2311050
+            "steps": 2343508
         },
         "element-hiding": {
             "rules": 10000,
             "digest": "4e21c03e7c25c773341cacdc69d1637c8df2dac89bc907b5b6812898b4d75696",
-            "steps": 1628946
+            "steps": 1669034
         },
         "scriptlets": {
             "rules": 10000,
             "digest": "98bc15f2659f6dba483ffc25abee3424b7b45f1aa5200283913aadfec233c679",
-            "steps": 3854073
+            "steps": 3895182
         },
         "comments": {
             "rules": 10000,

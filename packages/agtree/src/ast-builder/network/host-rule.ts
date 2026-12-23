@@ -5,10 +5,11 @@
  */
 
 import isIp from 'is-ip';
-import { getDomain, getHostname } from 'tldts';
+import { getHostname } from 'tldts';
 
 import type { HostRule, Value } from '../../nodes';
 import { NetworkRuleType, NodeType, RuleCategory } from '../../nodes';
+import { isHostname } from '../../utils/hostname';
 import { findRuleEnd, findRuleStart } from '../../utils/rule-range';
 import { StringUtils } from '../../utils/string';
 import { SYNTAX_ALL } from '../../utils/syntax-flags';
@@ -117,7 +118,7 @@ export class HostRuleAstBuilder {
 
         if (parts.length === 1) {
             // "Just domain" syntax, e.g. `example.org`.
-            if (getDomain(parts[0].value) !== parts[0].value) {
+            if (!isHostname(parts[0].value)) {
                 return null;
             }
             ip = { type: NodeType.Value, value: NULL_IP };
@@ -129,7 +130,7 @@ export class HostRuleAstBuilder {
                 return null;
             }
             for (const hostname of rest) {
-                if (getHostname(hostname.value) !== hostname.value) {
+                if (getHostname(hostname.value) !== hostname.value.toLowerCase()) {
                     return null;
                 }
             }

@@ -1346,6 +1346,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/parser/misc/modifier-list-end.ts",
+            "target": "src/structural/misc/modifier-list-end.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/parser/misc/modifier-list.ts",
             "target": "src/structural/misc/modifier-list.ts",
             "action": "rename",
@@ -1403,6 +1409,12 @@
             "current": "src/parser/options.ts",
             "target": "src/options/resolve.ts",
             "action": "merge",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/parser/rule-separator.ts",
+            "target": "src/structural/rule-separator.ts",
+            "action": "move",
             "issue": "v6-architecture"
         },
         {
@@ -1514,6 +1526,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/utils/hostname.ts",
+            "target": "src/shared/hostname.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/utils/index.ts",
             "target": "src/utils/index.ts",
             "action": "keep",
@@ -1564,6 +1582,12 @@
         {
             "current": "src/utils/quotes.ts",
             "target": "src/shared/quotes.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/utils/regex-pattern.ts",
+            "target": "src/shared/regex-pattern.ts",
             "action": "move",
             "issue": "v6-architecture"
         },
