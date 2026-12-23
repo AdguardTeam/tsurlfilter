@@ -103,11 +103,14 @@ reusing build layers. Per-package `test:ci` scripts produce JUnit XML output.
 ### GitHub Actions
 
 - `build.yml` — PR/push/nightly CI: finds affected packages (workspace
-  dependency closure; benign root paths such as root `*.md`, `LICENSE` and
-  self-contained `.github/workflows/*` produce an empty matrix on purpose,
-  while `build.yml` and `devex-bridge.yml` themselves always force the full
-  matrix because they shape the jobs — the rules live
-  in `scripts/ci/affected-classifier.mjs`; a PR limited to package-root
+  dependency closure; benign paths such as root `*.md`, `LICENSE`,
+  `.github/docs/` and self-contained `.github/workflows/*` produce an empty
+  matrix on purpose, while `build.yml` and `devex-bridge.yml` themselves always
+  force the full matrix because they shape the jobs; a change limited to the
+  tests, Markdown, ESLint config or Vitest config of a package selects that
+  package without its dependents, so a package MUST NOT use these files of
+  another package — the rules live in
+  `scripts/ci/affected-classifier.mjs`; a PR limited to package-root
   `CHANGELOG.md` files also produces an empty matrix — release PRs carry no
   code, the version is injected at publish time), stamps workspace dev
   versions via the shared `set-dev-version` action, and runs the Docker
