@@ -100,7 +100,11 @@ describe('documentation drift command', () => {
 
         expect(mixed.status).toBe(1);
         expect(mixed.stdout).toContain('added=2');
-        expect(mixed.stderr).toContain('Unreviewed additions: 1');
+        // The error names the blocking example, because both additions print an `ADDED` line.
+        const blocking = mixed.stdout.match(/^ADDED (\S+) .*unreviewed\.example\.com/m)?.[1];
+
+        expect(blocking).toBeDefined();
+        expect(mixed.stderr).toContain(`Unreviewed additions: 1 (${blocking})`);
 
         const [reviewedDirectory, reviewedArgs] = await driftInputs('```adblock\n@@||example.com$document\n```\n');
         const reviewed = spawnSync(TSX, [COMMAND, ...reviewedArgs], { cwd: reviewedDirectory, encoding: 'utf8' });

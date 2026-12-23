@@ -80,9 +80,19 @@ const RESOLVED_SUPPORT_NAMES = new Map([
     ['SCRIPTLET-ubo-googletagservices_gpt', new Set(['ubo-googletagservices_gpt.js'])],
 ]);
 /**
+ * Reason shared by the cosmetic modifier rows without a semantic check.
+ */
+const COSMETIC_MODIFIER_GAP = 'No check reports an unknown cosmetic modifier name or an invalid value, '
+    + 'because AGTree has no validator for cosmetic modifiers.';
+
+/**
  * Rows whose documented behavior has no test, with the reason.
  */
 const MISSING_COVERAGE: Readonly<Record<string, string>> = {
+    'CMOD-adg-app': COSMETIC_MODIFIER_GAP,
+    'CMOD-adg-domain': COSMETIC_MODIFIER_GAP,
+    'CMOD-adg-path': COSMETIC_MODIFIER_GAP,
+    'CMOD-adg-url': COSMETIC_MODIFIER_GAP,
     'PSEUDO-adg-if-not':
         'No check reports the removed name, because AGTree has no validator for element hiding rules.',
 };
