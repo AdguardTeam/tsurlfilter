@@ -448,15 +448,6 @@ export interface LocationRange {
 }
 
 /**
- * Default location for AST nodes.
- */
-export const defaultLocation: Location = {
-    offset: 0,
-    line: 1,
-    column: 1,
-};
-
-/**
  * Represents a terminal string value that will not be further parsed within
  * the AST pipeline. The `kind` field provides an optional semantic hint
  * about the content type.
@@ -823,7 +814,7 @@ export interface MetadataCommentRule extends CommentBase {
  * !        ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑
  * ```
  */
-export interface ConfigNode extends Node {
+interface ConfigNode extends Node {
     /**
      * Type discriminator.
      */
@@ -1106,7 +1097,7 @@ export interface Modifier extends Node {
  * @example
  * `||example.com^$app=com.test1.app|TestApp.exe`
  */
-export type PipeSeparator = typeof PIPE_MODIFIER_SEPARATOR;
+type PipeSeparator = typeof PIPE_MODIFIER_SEPARATOR;
 
 /**
  * Represents the separator used for basic rules domain list.
@@ -1114,7 +1105,7 @@ export type PipeSeparator = typeof PIPE_MODIFIER_SEPARATOR;
  * @example
  * `example.com,example.org###banner`
  */
-export type CommaSeparator = typeof COMMA_DOMAIN_LIST_SEPARATOR;
+type CommaSeparator = typeof COMMA_DOMAIN_LIST_SEPARATOR;
 
 /**
  * Represents the separator used in a domain list.
@@ -1168,11 +1159,6 @@ export type Method = ListItem<typeof ListItemNodeType.Method>;
  * Represents an element of the stealth option list — $stealth.
  */
 export type StealthOption = ListItem<typeof ListItemNodeType.StealthOption>;
-
-/**
- * Represents any list item.
- */
-export type AnyListItem = App | Domain | Method | StealthOption;
 
 /**
  * Represents a list of domains.
@@ -2089,7 +2075,7 @@ export type NetworkRuleType = typeof NetworkRuleType[keyof typeof NetworkRuleTyp
 /**
  * Represents the common properties of network rules.
  */
-export interface NetworkRuleBase extends RuleBase {
+interface NetworkRuleBase extends RuleBase {
     /**
      * Category of the adblock rule.
      */

@@ -10,7 +10,7 @@ import { AdblockSyntaxError } from './adblock-syntax-error';
  * instead of surfacing the error, because `{}` is common snippet argument
  * text.
  */
-export const EMPTY_DECLARATION_LIST_MESSAGE = 'CSS injection declaration list is empty';
+const EMPTY_DECLARATION_LIST_MESSAGE = 'CSS injection declaration list is empty';
 
 /**
  * Syntax error used to distinguish an empty CSS declaration block from other

@@ -49,7 +49,20 @@ function parse(input: string, listStart = 0, listEnd = input.length): Int32Array
  *
  * @returns `{ start, end, value }` or `null` for a null param.
  */
-function getParam(data: Int32Array, source: string, i: number): { start: number; end: number; value: string } | null {
+function getParam(data: Int32Array, source: string, i: number): {
+    /**
+     * Start offset.
+     */
+    start: number;
+    /**
+     * End offset.
+     */
+    end: number;
+    /**
+     * Stored value.
+     */
+    value: string;
+} | null {
     const start = data[PL_HEADER + i * PL_STRIDE + PL_PARAM_START];
     const end = data[PL_HEADER + i * PL_STRIDE + PL_PARAM_END];
 

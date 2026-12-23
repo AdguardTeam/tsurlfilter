@@ -9,7 +9,7 @@ import { type ValidationContext, type Validator } from './types';
  *
  * @see {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy}
  */
-export const REFERRER_POLICY_DIRECTIVES = new Set([
+const REFERRER_POLICY_DIRECTIVES = new Set([
     'no-referrer',
     'no-referrer-when-downgrade',
     'origin',

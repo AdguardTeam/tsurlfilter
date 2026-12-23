@@ -12,7 +12,7 @@ import { DOT, WILDCARD } from './constants';
  * @example
  * `example.*` — matches with any TLD, e.g. `example.org`, `example.com`, etc.
  */
-export const WILDCARD_TLD = DOT + WILDCARD;
+const WILDCARD_TLD = DOT + WILDCARD;
 
 /**
  * Marker for a wildcard subdomain — `*.`.
@@ -20,7 +20,7 @@ export const WILDCARD_TLD = DOT + WILDCARD;
  * @example
  * `*.example.org` — matches with any subdomain, e.g. `foo.example.org` or `bar.example.org`
  */
-export const WILDCARD_SUBDOMAIN = WILDCARD + DOT;
+const WILDCARD_SUBDOMAIN = WILDCARD + DOT;
 
 /**
  * Utility functions for domain and hostname validation.

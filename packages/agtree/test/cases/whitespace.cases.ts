@@ -3,7 +3,7 @@ import { type Case, defineCases } from './_schema';
 const cases = [{
     id: 'net-whitespace-001',
     input: '  ||example.com^  ',
-    spec: ['LIST-1'],
+    spec: ['LIST-01'],
     facts: {
         kind: 'Network',
         type: 'NetworkRule',

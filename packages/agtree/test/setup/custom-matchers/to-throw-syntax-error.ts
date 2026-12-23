@@ -65,7 +65,7 @@ function toThrowSyntaxError(
     input: string,
     expected: ErrorExpectation,
 ): SyncExpectationResult {
-    const expectedRange = rangeForSubstring(input, expected.at);
+    const expectedRange = rangeForSubstring(input, expected.at, expected.occurrence ?? 1);
     let thrown: unknown;
     try {
         received();

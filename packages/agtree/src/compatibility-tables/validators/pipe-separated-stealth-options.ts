@@ -12,7 +12,7 @@ import { type ValidationContext, type Validator } from './types';
  *
  * @see {@link https://adguard.app/kb/general/ad-filtering/create-own-filters/#stealth-modifier}
  */
-export const ALLOWED_STEALTH_OPTIONS = new Set([
+const ALLOWED_STEALTH_OPTIONS = new Set([
     'searchqueries',
     'donottrack',
     '3p-cookie',

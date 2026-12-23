@@ -20,11 +20,6 @@ import { scriptletsCompatibilityTableData } from './scriptlets-compatibility-tab
 import { ValidationContext } from './validators/types';
 
 /**
- * Scriptlet syntax type.
- */
-export type ScriptletSyntax = 'adg' | 'ubo' | 'abp';
-
-/**
  * Parses a scriptlet call body string into a ScriptletInjectionRuleBody node.
  *
  * @param data Scriptlet call body string or full cosmetic rule.

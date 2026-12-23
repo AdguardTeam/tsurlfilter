@@ -234,7 +234,13 @@ export const ${varName} = wrapper;
  * Mapping of compatibility data file names to their data source and export variable name.
  */
 const COMPATIBILITY_DATA_FILES: Record<string, {
+    /**
+     * The get data value.
+     */
     getData: () => CompatibilityTable<unknown>;
+    /**
+     * The var name value.
+     */
     varName: string;
 }> = {
     'modifiers-compatibility-table-data.ts': {

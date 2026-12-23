@@ -24,6 +24,11 @@ describe('isExtendedCssPseudoClass', () => {
         'matches-property',
         'matches-css-after',
         'matches-css-before',
+        'remove-attr',
+        'remove-class',
+        'Contains',
+        'XPATH',
+        '-ABP-Contains',
     ])('%s is an Extended CSS pseudo-class with a raw argument', (name) => {
         expect(isExtended(name)).toBe(true);
     });
@@ -39,8 +44,7 @@ describe('isExtendedCssPseudoClass', () => {
         'has',
         'containsx',
         'has-text-extra',
-        'Contains',
-        'XPATH',
+        'c\rntains',
         '',
     ])('%s is not an Extended CSS pseudo-class with a raw argument', (name) => {
         expect(isExtended(name)).toBe(false);
