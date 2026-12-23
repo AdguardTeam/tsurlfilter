@@ -78,6 +78,13 @@ function readLiteral(expression: ts.Expression): Literal {
     if (value.kind === ts.SyntaxKind.FalseKeyword) {
         return false;
     }
+    if (
+        ts.isTaggedTemplateExpression(value)
+        && value.tag.getText() === 'String.raw'
+        && ts.isNoSubstitutionTemplateLiteral(value.template)
+    ) {
+        return value.template.getText().slice(1, -1);
+    }
     if (value.kind === ts.SyntaxKind.NullKeyword) {
         return null;
     }
