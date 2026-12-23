@@ -1430,7 +1430,7 @@
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies-locations/NetworkRule",
-    "count": 21662,
+    "count": 21661,
     "issue": "AG-63802"
   },
   {
@@ -1472,7 +1472,7 @@
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies/NetworkRule",
-    "count": 21662,
+    "count": 21661,
     "issue": "AG-63802"
   },
   {
@@ -1514,7 +1514,7 @@
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:default/NetworkRule",
-    "count": 21662,
+    "count": 21661,
     "issue": "AG-63802"
   },
   {
@@ -1556,7 +1556,7 @@
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:locations/NetworkRule",
-    "count": 21662,
+    "count": 21661,
     "issue": "AG-63802"
   },
   {
@@ -1820,19 +1820,19 @@
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/Modifier",
-    "count": 81,
+    "count": 80,
     "issue": "AG-63802"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/ModifierList",
-    "count": 81,
+    "count": 80,
     "issue": "AG-63802"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies/NetworkRule",
-    "count": 1187,
+    "count": 1186,
     "issue": "AG-63802"
   },
   {
@@ -1928,19 +1928,19 @@
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/Modifier",
-    "count": 86,
+    "count": 85,
     "issue": "AG-63802"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/ModifierList",
-    "count": 86,
+    "count": 85,
     "issue": "AG-63802"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:locations/NetworkRule",
-    "count": 1177,
+    "count": 1176,
     "issue": "AG-63802"
   },
   {
@@ -3224,7 +3224,7 @@
   {
     "invariant": "META-PAD",
     "family": "fuzz:random:bodies/NetworkRule",
-    "count": 1184,
+    "count": 1183,
     "issue": "AG-63802"
   },
   {
