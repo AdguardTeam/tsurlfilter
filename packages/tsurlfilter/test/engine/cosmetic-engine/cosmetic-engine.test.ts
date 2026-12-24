@@ -560,9 +560,9 @@ describe('Test cosmetic engine - JS rules', () => {
         });
 
         it('does not apply an exception to an argument with other quotes', () => {
-            const rule = `example.org#%#//scriptlet('remove-node-text', 'script', '"a"')`;
+            const rule = 'example.org#%#//scriptlet(\'remove-node-text\', \'script\', \'"a"\')';
             const exception = "example.org#@%#//scriptlet('remove-node-text', 'script', 'a')";
-            const exceptionWithQuotes = `example.org#@%#//scriptlet("remove-node-text", "script", "\\"a\\"")`;
+            const exceptionWithQuotes = 'example.org#@%#//scriptlet("remove-node-text", "script", "\\"a\\"")';
 
             const getRules = (rules: string[]) => createCosmeticEngine([new StringRuleList(1, rules.join('\n'))])
                 .match(createRequest('https://example.org'), CosmeticOption.CosmeticOptionAll).JS.specific;
