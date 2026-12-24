@@ -62,6 +62,25 @@ export function isRegexPattern(source: string, start = 0, end = source.length): 
 }
 
 /**
+ * Tells whether a range is a regexp pattern with optional flags, e.g. `/a/i`.
+ *
+ * @param source Source text.
+ * @param start Inclusive start of the pattern.
+ * @param end Exclusive end of the flags.
+ *
+ * @returns Whether the range without the flags is a regexp pattern, see
+ * {@link isRegexPattern}.
+ */
+export function isRegexPatternWithFlags(source: string, start: number, end: number): boolean {
+    let patternEnd = end;
+    while (patternEnd > start && REGEXP_FLAGS.has(source[patternEnd - 1])) {
+        patternEnd -= 1;
+    }
+
+    return isRegexPattern(source, start, patternEnd);
+}
+
+/**
  * Finds the first unescaped `/`.
  *
  * @param source Source text.
@@ -328,16 +347,7 @@ function hasNextItem(source: string, start: number, end: number): boolean {
  * @returns Whether the value is one regexp.
  */
 export function isRegexValue(source: string, start: number, end: number): boolean {
-    if (source.charCodeAt(start) !== CHAR_SLASH) {
-        return false;
-    }
-
-    let patternEnd = end;
-    while (patternEnd > start && REGEXP_FLAGS.has(source[patternEnd - 1])) {
-        patternEnd -= 1;
-    }
-
-    if (!isRegexPattern(source, start, patternEnd)) {
+    if (source.charCodeAt(start) !== CHAR_SLASH || !isRegexPatternWithFlags(source, start, end)) {
         return false;
     }
 

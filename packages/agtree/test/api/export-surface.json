@@ -907,7 +907,7 @@
                     "1",
                     "2",
                     "3",
-                    "4",
+                    "5",
                     "Agent",
                     "Hint",
                     "Metadata",
@@ -981,8 +981,7 @@
                     "MIN_DATA_SLOTS",
                     "checkExceptionMarker",
                     "error",
-                    "parse",
-                    "skipFlagsAndWhitespace"
+                    "parse"
                 ],
                 "instance": []
             },
