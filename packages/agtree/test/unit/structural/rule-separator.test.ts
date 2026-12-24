@@ -26,6 +26,12 @@ describe('rule separator', () => {
         ['/a##b/,example.com##.ad', '##', 18],
         ['~/a##b/##.ad', '##', 7],
         ['example.com,/a#$#b/#@#.ad', '#@#', 19],
+        ['example.com,/a##b/i##.ad', '##', 19],
+        ['/a##b/ ##.ad', '##', 7],
+        ['/a##b/iu ,example.com##.ad', '##', 21],
+        ['/a#$#b/i#@#.ad', '#@#', 8],
+        // Other letters are not flags
+        ['/a##b/x##.ad', '##', 2],
         ['example.com/a/##.ad', '##', 14],
         ['/a[/,##b]/##.ad', '##', 10],
         ['example.com,/a[/##]b/,/c##[d]/##.ad', '##', 30],
