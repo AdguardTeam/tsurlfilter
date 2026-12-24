@@ -26,7 +26,7 @@ import {
     PIPE_MODIFIER_SEPARATOR,
     SPACE,
 } from '../../utils/constants';
-import { QuoteType, QuoteUtils } from '../../utils/quotes';
+import { QUOTE_SET, QuoteType, QuoteUtils } from '../../utils/quotes';
 import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
 import { isNull, isUndefined } from '../../utils/type-guards';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
@@ -80,6 +80,11 @@ const REMOVE_ATTR_CLASS_APPLYING = new Set<string>([
     'stay',
     'complete',
 ]);
+
+/**
+ * Quotes of a uBO scriptlet argument in the order of preference.
+ */
+const UBO_QUOTE_TYPES: readonly QuoteType[] = [QuoteType.Single, QuoteType.Double, QuoteType.Backtick];
 
 /**
  * Matches an odd number of backslashes at the end of a text.
@@ -405,6 +410,17 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             setScriptletName(scriptletClone, uboScriptletName);
             setScriptletQuoteType(scriptletClone, QuoteType.None);
 
+            // Unescape spaces in parameters, because uBlock Origin doesn't treat them as separators.
+            if (rule.syntax === SYNTAX_ABP) {
+                transformAllScriptletArguments(scriptletClone, (value) => {
+                    if (!isNull(value)) {
+                        return QuoteUtils.unescapeSingleEscapedOccurrences(value, SPACE);
+                    }
+
+                    return value;
+                });
+            }
+
             // Escape unescaped commas in parameters, because uBlock Origin uses them as separators.
             // For example, the following AdGuard rule:
             //
@@ -418,23 +434,12 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             //
             // and we need to escape the comma in the second argument to prevent it from being treated
             // as two separate arguments.
-            transformAllScriptletArguments(scriptletClone, (value) => {
-                if (!isNull(value)) {
-                    return QuoteUtils.escapeUnescapedOccurrences(value, COMMA_SEPARATOR);
+            // This is not needed in quotes.
+            ScriptletRuleConverter.quoteUboArguments(scriptletClone);
+            for (const param of scriptletClone.children) {
+                if (param?.quoteType === QuoteType.None) {
+                    param.value = QuoteUtils.escapeUnescapedOccurrences(param.value, COMMA_SEPARATOR);
                 }
-
-                return value;
-            });
-
-            // Unescape spaces in parameters, because uBlock Origin doesn't treat them as separators.
-            if (rule.syntax === SYNTAX_ABP) {
-                transformAllScriptletArguments(scriptletClone, (value) => {
-                    if (!isNull(value)) {
-                        return QuoteUtils.unescapeSingleEscapedOccurrences(value, SPACE);
-                    }
-
-                    return value;
-                });
             }
 
             // Some scriptlets have special values that need to be converted
@@ -514,6 +519,35 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             }),
             true,
         );
+    }
+
+    /**
+     * Encloses the arguments in quotes that uBlock Origin would change without them:
+     * it removes white space at the ends of an argument, and a quote at the start can open
+     * a string.
+     *
+     * @param scriptletClone Cloned scriptlet node without quotes, changed in place.
+     *
+     * @throws If an argument needs quotes, but cannot stand in quotes.
+     */
+    private static quoteUboArguments(scriptletClone: ParameterList): void {
+        for (const param of scriptletClone.children) {
+            const value = param?.value ?? EMPTY;
+            if (!param || (value === value.trim() && !QUOTE_SET.has(value.charAt(0)))) {
+                continue;
+            }
+
+            // Take quotes that give the same value again
+            const quoteType = UBO_QUOTE_TYPES.find((type) => (
+                QuoteUtils.removeQuotesAndUnescape(QuoteUtils.quoteAndEscape(value, type)) === value
+            ));
+            // A backslash at the end would escape the closing quote
+            if (!quoteType || TRAILING_BACKSLASH_REGEX.test(value)) {
+                throw new RuleConversionError(`Scriptlet parameter cannot be enclosed in quotes: ${value}`);
+            }
+
+            param.quoteType = quoteType;
+        }
     }
 
     /**
@@ -628,8 +662,8 @@ export class ScriptletRuleConverter extends RuleConverterBase {
      */
     private static remapAdgToUboPruneResponseArgs(scriptletClone: ParameterList): void {
         // Read the positional propsToMatch/stack before truncating children.
-        const propsToMatchVal = scriptletClone.children[3]?.value;
-        const stackVal = scriptletClone.children[4]?.value;
+        const propsToMatch = scriptletClone.children[3];
+        const stack = scriptletClone.children[4];
 
         // Keep the name and the two positional args; drop the positional
         // propsToMatch/stack slots — they are re-emitted as uBO key/value pairs.
@@ -639,22 +673,22 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             Math.min(3, scriptletClone.children.length),
         );
 
-        if (propsToMatchVal && propsToMatchVal !== EMPTY) {
+        if (propsToMatch?.value) {
             scriptletClone.children.push({
                 type: 'Parameter',
                 value: UBO_PRUNE_RESPONSE_PROPS_TO_MATCH_KEY,
                 quoteType: QuoteType.None,
             });
-            scriptletClone.children.push({ type: 'Parameter', value: propsToMatchVal, quoteType: QuoteType.None });
+            scriptletClone.children.push(propsToMatch);
         }
 
-        if (stackVal && stackVal !== EMPTY) {
+        if (stack?.value) {
             scriptletClone.children.push({
                 type: 'Parameter',
                 value: UBO_PRUNE_RESPONSE_STACK_TO_MATCH_KEY,
                 quoteType: QuoteType.None,
             });
-            scriptletClone.children.push({ type: 'Parameter', value: stackVal, quoteType: QuoteType.None });
+            scriptletClone.children.push(stack);
         }
     }
 }
