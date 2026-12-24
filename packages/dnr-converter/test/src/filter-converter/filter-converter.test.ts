@@ -912,4 +912,19 @@ describe('FilterConverter', () => {
             await expect(convert).rejects.toThrow(new NegativeNumberOfRulesError(msg));
         });
     });
+
+    describe('filter trust', () => {
+        it('skips trusted-only rules of an untrusted filter', async () => {
+            const filter: IFilter = {
+                ...createFilter(['||example.com^$removeparam=foo', '||example.org^'], 1),
+                isTrusted: () => false,
+            };
+
+            const [{ ruleset }] = await new FilterConverter().convert([filter]);
+            const declarativeRules = await ruleset.getDeclarativeRules();
+
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.urlFilter).toBe('||example.org^');
+        });
+    });
 });

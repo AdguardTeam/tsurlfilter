@@ -668,3 +668,39 @@ describe('text roundtrip parity', () => {
         expect(dnrRule.getText()).toBe(ruleText);
     });
 });
+
+// ---------------------------------------------------------------------------
+// Trusted-only rules parity
+// ---------------------------------------------------------------------------
+describe('trusted-only rules parity', () => {
+    /**
+     * Modifiers and their combinations which the corpus does not cover.
+     */
+    const EXTRA_RULES = [
+        '||example.com^$replace=/a/b/',
+        '||example.com^$urltransform=/a/b/',
+        '||example.com^$redirect-rule=noopjs',
+        '@@||example.com^$csp',
+        '@@||example.com^$urltransform',
+        '||example.com^$removeparam=foo,badfilter',
+        "||example.com^$csp=script-src 'none',redirect=noopjs",
+        '||example.com^$referrerpolicy=origin',
+        '||example.com^$hls=/a/',
+        '||example.com^$jsonprune=\\$.a',
+        '@@||example.com^$stealth',
+        '||example.com^$popup',
+        '||example.com^$all',
+    ];
+
+    it('both engines restrict the same rules to trusted filters', () => {
+        const rules = [...corpusRules, ...EXTRA_RULES];
+
+        const restrictedByConverter = rules.filter((ruleText) => {
+            return Rule.createFromText(1, 0, ruleText).some((rule) => rule.isTrustedOnly());
+        });
+        const restrictedByEngine = rules.filter((ruleText) => new NetworkRule(ruleText, 1).isUnsafe());
+
+        expect(restrictedByConverter.length).toBeGreaterThan(0);
+        expect(restrictedByConverter).toEqual(restrictedByEngine);
+    });
+});

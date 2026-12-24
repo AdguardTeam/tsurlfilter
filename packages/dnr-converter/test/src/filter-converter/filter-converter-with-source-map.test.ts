@@ -1,4 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 
 import { ResourceType, RuleActionType } from '../../../src/declarative-rule';
 import { UnsupportedRegexpError } from '../../../src/errors/conversion-errors';
@@ -9,6 +16,8 @@ import {
 } from '../../../src/errors/converter-options-errors';
 import { type IFilter } from '../../../src/filter/types';
 import { FilterConverter } from '../../../src/filter-converter/filter-converter';
+import { re2Validator } from '../../../src/re2-regexp/re2-validator';
+import { regexValidatorNode } from '../../../src/re2-regexp/regex-validator-node';
 import { Rule } from '../../../src/rule/rule';
 
 /**
@@ -39,6 +48,20 @@ const createFilter = (rules: string[], filterId = 0): IFilter => {
         unloadContent: () => {},
     };
 };
+
+/**
+ * Creates a test IFilter which reports whether the user trusts it.
+ *
+ * @param rules Array of rule text strings.
+ * @param filterId Filter list ID.
+ * @param trusted Whether the filter is trusted.
+ *
+ * @returns IFilter mock.
+ */
+const createFilterWithTrust = (rules: string[], filterId: number, trusted: boolean): IFilter => ({
+    ...createFilter(rules, filterId),
+    isTrusted: () => trusted,
+});
 
 describe('FilterConverter (withSourceMap: true)', () => {
     const converter = new FilterConverter();
@@ -709,6 +732,156 @@ describe('FilterConverter (withSourceMap: true)', () => {
             expect(result).toHaveLength(1);
             expect(result[0].rulesetId).toBe(staticRuleset.getId());
             expect(result[0].disableRuleIds).toHaveLength(2);
+        });
+    });
+
+    describe('filter trust', () => {
+        /**
+         * Rules which only trusted filters may apply, in forms that are
+         * convertible to DNR, including aliases.
+         */
+        const TRUSTED_ONLY_RULES = [
+            '||example.com^$urltransform=/a/b/',
+            '||example.com^$removeparam=foo',
+            '||example.com^$queryprune=foo',
+            '||example.com^$removeheader=x-custom',
+            '||example.com^$redirect=noopjs',
+            '||example.com^$rewrite=abp-resource:blank-js',
+            '||example.com^$empty',
+            '||example.com^$mp4',
+            '||example.com^$cookie',
+            '||example.com^$permissions=camera=()',
+            "||example.com^$csp=script-src 'none'",
+            '||example.com^$inline-script',
+            '||example.com^$inline-font',
+        ];
+
+        const BLOCKING_RULE = '||ads.example.org^';
+
+        const options = { withSourceMap: true, resourcesPath: '/resources' } as const;
+
+        beforeEach(() => {
+            vi.spyOn(re2Validator, 'isRegexSupported').mockImplementation(regexValidatorNode);
+        });
+
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        it('converts trusted-only rules of a trusted filter', async () => {
+            for (const rule of TRUSTED_ONLY_RULES) {
+                const filter = createFilterWithTrust([rule], 1, true);
+                // eslint-disable-next-line no-await-in-loop
+                const [{ ruleset, errors }] = await converter.convert([filter], options);
+
+                expect(errors, rule).toHaveLength(0);
+                // eslint-disable-next-line no-await-in-loop
+                expect(await ruleset.getDeclarativeRules(), rule).toHaveLength(1);
+            }
+        });
+
+        it('converts trusted-only rules of a filter which does not report its trust', async () => {
+            const filter = createFilter(['||example.com^$removeparam=foo'], 1);
+
+            const [{ ruleset }] = await converter.convert([filter], options);
+
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(1);
+        });
+
+        it('skips trusted-only rules of an untrusted filter without errors', async () => {
+            const filter = createFilterWithTrust([...TRUSTED_ONLY_RULES, BLOCKING_RULE], 1, false);
+
+            const [{ ruleset, errors }] = await converter.convert([filter], options);
+            const declarativeRules = await ruleset.getDeclarativeRules();
+
+            expect(errors).toHaveLength(0);
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].action.type).toBe(RuleActionType.Block);
+            expect(declarativeRules[0].condition.urlFilter).toBe(BLOCKING_RULE);
+        });
+
+        it('skips a rule of an untrusted filter when any of its modifiers is trusted-only', async () => {
+            const filter = createFilterWithTrust([
+                "||example.com^$csp=script-src 'none',redirect=noopjs",
+            ], 1, false);
+
+            const [{ ruleset }] = await converter.convert([filter], options);
+
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it('keeps other modifiers available to an untrusted filter', async () => {
+            const filter = createFilterWithTrust([
+                '||example.com^$script,third-party',
+                '||example.net^$method=post',
+                '@@||example.org^$document',
+            ], 1, false);
+
+            const [{ ruleset }] = await converter.convert([filter], options);
+
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(3);
+        });
+
+        it('applies trust to each filter separately in the combine mode', async () => {
+            const trustedFilter = createFilterWithTrust(['||example.com^$removeparam=trusted'], 1, true);
+            const untrustedFilter = createFilterWithTrust(['||example.com^$removeparam=untrusted'], 2, false);
+
+            const [{ ruleset }] = await converter.convert(
+                [trustedFilter, untrustedFilter],
+                { ...options, combine: true },
+            );
+            const declarativeRules = await ruleset.getDeclarativeRules();
+
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].action.redirect).toEqual({
+                transform: { queryTransform: { removeParams: ['trusted'] } },
+            });
+        });
+
+        it('does not let an untrusted filter cancel trusted-only rules', async () => {
+            const trustedFilter = createFilterWithTrust(['||example.com^$removeparam=foo'], 1, true);
+            const untrustedFilter = createFilterWithTrust([
+                '||example.com^$removeparam=foo,badfilter',
+                '@@||example.com^$removeparam=foo',
+            ], 2, false);
+
+            const [{ ruleset }] = await converter.convert(
+                [trustedFilter, untrustedFilter],
+                { ...options, combine: true },
+            );
+            const declarativeRules = await ruleset.getDeclarativeRules();
+
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].action.type).toBe(RuleActionType.Redirect);
+            expect(ruleset.getBadFilterRules()).toHaveLength(0);
+        });
+
+        it('does not count skipped rules towards the limit of scanned rules', async () => {
+            const filter = createFilterWithTrust([
+                '||example.com^$removeparam=foo',
+                BLOCKING_RULE,
+            ], 1, false);
+
+            const [{ ruleset }] = await converter.convert([filter], { ...options, maxNumberOfRules: 1 });
+            const declarativeRules = await ruleset.getDeclarativeRules();
+
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.urlFilter).toBe(BLOCKING_RULE);
+        });
+
+        it('skips CSP rules of an untrusted filter in the CSP pass', async () => {
+            const trustedFilter = createFilterWithTrust(["||example.com^$csp=script-src 'none'"], 1, true);
+            const untrustedFilter = createFilterWithTrust([
+                "||example.net^$csp=script-src 'none'",
+                '@@||example.com^$csp',
+            ], 2, false);
+
+            const { ruleset, errors } = await converter.convertCspRules([trustedFilter, untrustedFilter]);
+            const declarativeRules = await ruleset.getDeclarativeRules();
+
+            expect(errors).toHaveLength(0);
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.urlFilter).toBe('||example.com^');
         });
     });
 

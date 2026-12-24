@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Custom filters that are not trusted now support the same rule modifiers in MV3
+  as in MV2: `$cookie`, `$csp`, `$permissions`, `$redirect`, `$removeheader`,
+  `$removeparam`, `$replace` and `$urltransform` require a trusted filter.
+
 ### Deprecated
 
 ### Removed

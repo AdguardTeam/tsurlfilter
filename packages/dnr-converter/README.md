@@ -158,6 +158,7 @@ Single interface used by both conversion flows:
 | `getId()` | `number` | Unique filter identifier |
 | `getContent()` | `Promise<string>` | Returns the full text of the filter list |
 | `getRuleByIndex(index)` | `Promise<string>` | Returns original rule text by character offset |
+| `isTrusted()` | `boolean` | Optional. If it returns `false`, rules that only trusted filters may apply are skipped; a filter without this method is trusted |
 | `unloadContent()` | `void` | Releases loaded content from memory |
 
 ### `Filter`

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { type IFilter, isUnavailableFilterSourceError } from '@adguard/dnr-converter';
 
 import { CspRulesManager } from '../../../../src/lib/mv3/background/csp-rules-manager';
+import { TrustedFilter } from '../../../../src/lib/mv3/background/trusted-filter';
 import { createFilter } from '../helpers';
 
 describe('CspRulesManager', () => {
@@ -160,5 +161,26 @@ describe('CspRulesManager', () => {
         expect(result.dynamicErrors).toHaveLength(1);
         expect(result.staticErrors).toHaveLength(0);
         expect(result.unreadableStaticFilterIds).toEqual([]);
+    });
+
+    it('applies CSP rules of trusted custom filters only', async () => {
+        const trustedFilter = new TrustedFilter(10_000, "||example.com^$csp=script-src 'none'", true);
+        const untrustedFilter = new TrustedFilter(10_001, "||example.net^$csp=script-src 'none'", false);
+
+        const result = await CspRulesManager.build([], [trustedFilter, untrustedFilter]);
+
+        expect(result.errors).toHaveLength(0);
+        expect(result.dynamicRules).toHaveLength(1);
+        expect(result.dynamicRules[0].condition.urlFilter).toBe('||example.com^');
+    });
+
+    it('does not let an untrusted custom filter cancel a static CSP rule', async () => {
+        const staticFilter = createFilter(["||example.com^$csp=script-src 'none'"], 1);
+        const untrustedFilter = new TrustedFilter(10_000, '@@||example.com^$csp', false);
+
+        const result = await CspRulesManager.build([staticFilter], [untrustedFilter]);
+
+        expect(result.errors).toHaveLength(0);
+        expect(result.staticRules).toHaveLength(1);
     });
 });

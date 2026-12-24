@@ -193,6 +193,7 @@ export class RulesScanner {
         const filterId = filter.getId();
         const content = await filter.getContent();
         const segments = RulesScanner.getSegments(content, options.lineSelector);
+        const filterFn = RulesScanner.getRuleSelector(filter, options.filterFn);
 
         const result: ScannedRulesWithErrors = {
             errors: [],
@@ -204,7 +205,7 @@ export class RulesScanner {
                 result,
                 filterId,
                 segment,
-                options.filterFn,
+                filterFn,
                 options.maxScannedRules,
                 options.skipErrorLineSelector,
             );
@@ -215,6 +216,33 @@ export class RulesScanner {
         }
 
         return result;
+    }
+
+    /**
+     * Extends the rule predicate with the trust check of the filter.
+     *
+     * Rules that only trusted filters may apply are dropped silently: this is a
+     * restriction of the filter, not an error in the rule. Their exceptions and
+     * `$badfilter` rules are dropped as well, so an untrusted filter cannot
+     * cancel such rules of other filters.
+     *
+     * @param filter Filter the rules belong to.
+     * @param filterFn Predicate requested by the caller.
+     *
+     * @returns Predicate to apply to each rule, `undefined` if all rules are
+     * accepted.
+     */
+    private static getRuleSelector(
+        filter: IFilter,
+        filterFn?: (rule: Rule) => boolean,
+    ): ((rule: Rule) => boolean) | undefined {
+        const isTrusted = filter.isTrusted?.() ?? true;
+
+        if (isTrusted) {
+            return filterFn;
+        }
+
+        return (rule) => !rule.isTrustedOnly() && (filterFn === undefined || filterFn(rule));
     }
 
     /**

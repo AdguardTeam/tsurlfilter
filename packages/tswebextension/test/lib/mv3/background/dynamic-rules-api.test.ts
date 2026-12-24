@@ -20,6 +20,7 @@ import DynamicRulesApi, {
     type DynamicConversionResult,
     type DynamicRulesSnapshot,
 } from '../../../../src/lib/mv3/background/dynamic-rules-api';
+import { TrustedFilter } from '../../../../src/lib/mv3/background/trusted-filter';
 import { createFilter } from '../helpers';
 
 /**
@@ -158,6 +159,48 @@ const updateDynamicFiltering = async (
 };
 
 describe('DynamicRulesApi', () => {
+    describe('prepareDynamicFiltering', () => {
+        it('converts trusted-only rules of user rules and trusted custom filters only', async () => {
+            const mockDeclarativeNetRequest = {
+                MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES: 10,
+                MAX_NUMBER_OF_DYNAMIC_RULES: 10,
+                MAX_NUMBER_OF_REGEX_RULES: 10,
+            };
+
+            // @ts-expect-error(2540)
+            browser.declarativeNetRequest = mockDeclarativeNetRequest;
+            // @ts-expect-error(2740)
+            chrome.declarativeNetRequest = mockDeclarativeNetRequest;
+
+            const { ruleset, errors } = await DynamicRulesApi.prepareDynamicFiltering(
+                createFilter([], ALLOWLIST_FILTER_ID),
+                createFilter([], BLOCKING_TRUSTED_FILTER_ID),
+                createFilter(['||example.com^$removeparam=user'], USER_FILTER_ID),
+                [
+                    new TrustedFilter(CUSTOM_FILTERS_START_ID, '||example.com^$removeparam=trusted', true),
+                    new TrustedFilter(
+                        CUSTOM_FILTERS_START_ID + 1,
+                        '||example.com^$removeparam=untrusted\n||example.org^',
+                        false,
+                    ),
+                ],
+                [],
+                undefined,
+            );
+            const declarativeRules = await ruleset.getDeclarativeRules();
+            const removedParams = declarativeRules.flatMap(({ action }) => {
+                return action.redirect?.transform?.queryTransform?.removeParams ?? [];
+            });
+
+            expect(errors).toHaveLength(0);
+            expect(removedParams.sort()).toEqual(['trusted', 'user']);
+            expect(declarativeRules.some(({ condition }) => condition.urlFilter === '||example.org^')).toBe(true);
+
+            // @ts-ignore
+            delete browser.declarativeNetRequest;
+        });
+    });
+
     describe('updateDynamicFiltering', () => {
         // eslint-disable-next-line max-len
         it('prioritizes rules in next order: allowlist -> trusted domains exceptions -> userrules -> custom filters', async () => {

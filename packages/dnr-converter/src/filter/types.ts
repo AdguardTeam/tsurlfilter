@@ -40,6 +40,16 @@ export interface IFilter {
     getRuleByIndex?(index: number): Promise<string>;
 
     /**
+     * Returns whether the filter is trusted.
+     *
+     * Rules that only trusted filters may apply are ignored in an untrusted
+     * filter. Optional: a filter without this method is trusted.
+     *
+     * @returns `true` if the filter is trusted.
+     */
+    isTrusted?(): boolean;
+
+    /**
      * Unload filter content.
      * This method can be used to free memory until the content is needed again.
      */

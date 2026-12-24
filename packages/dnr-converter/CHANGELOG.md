@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Optional `isTrusted()` method in `IFilter`. If it returns `false`, rules with
+  modifiers that require a trusted filter, such as `$removeparam` or `$csp`,
+  are not converted.
+
 ### Changed
 
 ### Deprecated
