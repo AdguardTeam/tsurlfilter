@@ -11,32 +11,9 @@ import { isRegexValueEnd, isStepEnd, skipRegexFlags } from '../utils/regex-patte
 import { collectRegexValueRegions, type RegexValueRegion } from '../utils/regex-value-regions';
 
 import type { ParserContext } from './context';
-import { skipRegexFlagsAndWs, skipWs, tokenStart } from './context';
-import { cosmeticSepStartIndex, findCosmeticSeparator, MAX_SEP_TOKEN_COUNT } from './cosmetic-separator';
+import { endsRegexDomain, skipWs, tokenStart } from './context';
+import { cosmeticSepStartIndex, findCosmeticSeparator } from './cosmetic-separator';
 import { findAdgModifierListEnd, hasAdgModifierList } from './misc/modifier-list-end';
-
-/**
- * Checks whether a `/` closes a regexp domain: a `,` or a cosmetic separator
- * follows it, optionally after flags and white space, e.g. in `/a##b/i ##.ad`.
- *
- * @param ctx Parser context.
- * @param slashTi Token index of the `/`.
- * @param endTi Exclusive end of the rule.
- *
- * @returns Whether the token closes a regexp domain.
- */
-function endsRegexDomain(ctx: ParserContext, slashTi: number, endTi: number): boolean {
-    const { types } = ctx;
-    const ti = skipRegexFlagsAndWs(ctx, slashTi, endTi);
-    if (ti >= endTi) {
-        return false;
-    }
-    if (types[ti] === TokenType.Comma) {
-        return true;
-    }
-    const sep = findCosmeticSeparator(types, Math.min(ti + MAX_SEP_TOKEN_COUNT, endTi), ti);
-    return sep !== -1 && cosmeticSepStartIndex(sep) === ti;
-}
 
 /**
  * Position in the domain list. The separators of a rule are checked in order,

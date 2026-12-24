@@ -53,15 +53,16 @@ export function measureNativeSearches(run: () => void): number {
         target: SearchTarget,
         name: string,
         getCount: (length: number, from: unknown, result: unknown) => number,
+        // `includes` does not tell the position, so the count needs another search
+        getResult = target[name],
     ): void => {
         const original = target[name];
         Object.defineProperty(target, name, {
             configurable: true,
             writable: true,
             value(this: ArrayLike<unknown>, ...args: unknown[]): unknown {
-                const result = original.apply(this, args);
-                count += getCount(this.length, args[1], result);
-                return result;
+                count += getCount(this.length, args[1], getResult.apply(this, args));
+                return original.apply(this, args);
             },
         });
         restore.push(() => {
@@ -71,7 +72,7 @@ export function measureNativeSearches(run: () => void): number {
 
     const countForward = (length: number, from: unknown, result: unknown): number => {
         const start = Math.min(Math.max(Number(from ?? 0), 0), length);
-        return (typeof result === 'number' && result !== -1 ? result : length) - start;
+        return (result === -1 ? length : Number(result)) - start;
     };
     const countBackward = (length: number, from: unknown, result: unknown): number => {
         const start = Math.max(Math.min(Number(from ?? length), length), 0);
@@ -79,12 +80,9 @@ export function measureNativeSearches(run: () => void): number {
     };
 
     for (const target of [STRING_PROTOTYPE, TYPED_ARRAY_PROTOTYPE]) {
+        replace(target, 'includes', countForward, target.indexOf);
         replace(target, 'indexOf', countForward);
         replace(target, 'lastIndexOf', countBackward);
-        replace(target, 'includes', (length, from, result) => (
-            // The position is not known, so only a search without a result counts
-            result === true ? 0 : countForward(length, from, -1)
-        ));
     }
 
     try {
