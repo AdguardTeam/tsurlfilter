@@ -542,6 +542,7 @@
                 "static": [
                     "ensureSlashes",
                     "escapeRegexSpecials",
+                    "findNegation",
                     "getCoreLibsRegexEnd",
                     "getExactLengthPattern",
                     "getLengthLookahead",
@@ -1511,6 +1512,7 @@
                 "static": [
                     "ensureSlashes",
                     "escapeRegexSpecials",
+                    "findNegation",
                     "getCoreLibsRegexEnd",
                     "getExactLengthPattern",
                     "getLengthLookahead",
