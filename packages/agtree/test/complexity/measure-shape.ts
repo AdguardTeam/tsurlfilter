@@ -4,7 +4,7 @@ import { expect } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
-import { growthExponents, measureOperations } from '../setup/measure-operations';
+import { growthExponents, measureNativeSearches, measureOperations } from '../setup/measure-operations';
 
 import { COMPLEXITY_SHAPES, type ComplexityShape } from './shapes';
 
@@ -46,8 +46,37 @@ export function runShape(shape: ComplexityShape, n: number, entry: ParserEntry):
     if (entry === ParserEntry.Rule) {
         new RuleParserPipeline().parse(input);
     } else {
-        new FilterListPipeline().parse(`||a.com^\n${input}\n||b.com^`, { tolerant: true });
+        new FilterListPipeline().parse(`||a.com^\n${input}\n||b.com^`, {
+            tolerant: true,
+            parseHostRules: shape.isList,
+        });
     }
+}
+
+/**
+ * Returns the parser entry points that can read a shape.
+ *
+ * @param shape Input shape.
+ *
+ * @returns Entry points.
+ */
+export function getParserEntries(shape: ComplexityShape): ParserEntry[] {
+    return shape.isList ? [ParserEntry.List] : Object.values(ParserEntry);
+}
+
+/**
+ * Counts the source steps and the items read by native searches.
+ *
+ * @param run Operation to measure.
+ *
+ * @returns Number of operations.
+ */
+function countOperations(run: () => void): number {
+    let steps = 0;
+    const searched = measureNativeSearches(() => {
+        steps = measureOperations(run);
+    });
+    return steps + searched;
 }
 
 /**
@@ -59,7 +88,7 @@ export function runShape(shape: ComplexityShape, n: number, entry: ParserEntry):
  * @returns Counts and growth exponents.
  */
 function measureShape(shape: ComplexityShape, entry: ParserEntry): ShapeMeasurement {
-    const counts = SIZES.map((n) => measureOperations(() => runShape(shape, n, entry))) as [
+    const counts = SIZES.map((n) => countOperations(() => runShape(shape, n, entry))) as [
         number,
         number,
         number,
@@ -74,7 +103,7 @@ function measureShape(shape: ComplexityShape, entry: ParserEntry): ShapeMeasurem
  * @param entry Parser entry point.
  */
 export function expectDeterministic(shape: ComplexityShape, entry: ParserEntry): void {
-    const counts = Array.from({ length: 10 }, () => measureOperations(() => {
+    const counts = Array.from({ length: 10 }, () => countOperations(() => {
         runShape(shape, SIZES[0], entry);
     }));
     expect({ shape: shape.id, entry, counts }).toMatchObject({

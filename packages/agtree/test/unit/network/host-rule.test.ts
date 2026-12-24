@@ -10,6 +10,11 @@ import {
 } from '../../helpers/parse';
 import { createTokenizedContext } from '../structural/tokenized-context';
 
+/**
+ * Matches the separators of rules whose body is a CSS declaration block.
+ */
+const CSS_INJECTION_SEPARATOR = /^#@?\$\??#$/;
+
 describe('host rule', () => {
     it.each<[string, string, string[], string | undefined]>([
         ['127.0.0.1 example.com example.org', '127.0.0.1', ['example.com', 'example.org'], undefined],
@@ -90,10 +95,12 @@ describe('host rule', () => {
         '##.ad',
         'example.com##.ad',
         'example.com#@#.ad',
-        ...Object.values(CosmeticRuleSeparator).map((separator) => `example.com ${separator}div`),
+        ...Object.values(CosmeticRuleSeparator).map((separator) => (
+            `example.com ${separator}${CSS_INJECTION_SEPARATOR.test(separator) ? 'div { color: red }' : 'div'}`
+        )),
         '# comment',
         '! comment',
-    ].filter((input) => !/#@?\$\??#/.test(input)))(
+    ])(
         'reads %s in the same way with and without host rules',
         (input) => {
             expect(parseAst(input, { hostRules: true })).toEqual(parseAst(input));
