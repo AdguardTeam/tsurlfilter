@@ -529,6 +529,7 @@
             "RawRuleConverter": {
                 "kind": "class",
                 "static": [
+                    "convert",
                     "convertToAbp",
                     "convertToAdg",
                     "convertToUbo"
@@ -1314,6 +1315,7 @@
             "RawRuleConverter": {
                 "kind": "class",
                 "static": [
+                    "convert",
                     "convertToAbp",
                     "convertToAdg",
                     "convertToUbo"
