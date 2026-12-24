@@ -78,6 +78,7 @@ describe('rule separator', () => {
     test.each<Row>([
         ['/a##b/ ##.ad', '##', 7],
         ['/a##b/iu ,example.com##.ad', '##', 21],
+        ['[$path=/p]b]/a##b/ ,example.com##.ad', '##', 31],
     ])('finds the separator of %s, which has white space in the domain list', (rule, separator, start) => {
         expect(CosmeticRuleSeparatorUtils.find(rule)).toEqual({ separator, start, end: start + separator.length });
         expect(() => parseAst(rule)).toThrow('White space is not allowed in the domain list');
@@ -148,7 +149,6 @@ describe('rule separator', () => {
         ['[$path=/page]/[/,]a/##.ad', ['/page'], ['/[/,]a/']],
         ['[$path=/p]b]/a,b/i##.ad', ['/p]b'], ['/a,b/i']],
         ['[$path=/p]b]example.com,/a##b/iu,example.org##.ad', ['/p]b'], ['example.com', '/a##b/iu', 'example.org']],
-        ['[$path=/p]b]/a##b/ ,example.com##.ad', ['/p]b'], ['/a##b/', 'example.com']],
     ])('ends the list at the first complete reading of %s', expectList);
 
     test('does not depend on the previous calls', () => {
