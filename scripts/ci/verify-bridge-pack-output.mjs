@@ -24,11 +24,11 @@
  * with readdirSync.
  */
 
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { readPackedManifest } from './packed-manifest.mjs';
 import { fail, usageError } from './std-errors.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -46,26 +46,6 @@ const readBridgedPackages = () => {
         fail(`${file}: expected a non-empty JSON array of package names`);
     }
     return parsed;
-};
-
-/**
- * Extract and parse `package/package.json` from a packed npm tarball.
- *
- * @param {string} tarball Path to the `.tgz` file.
- * @returns {{ name: string, version: string }} The packed manifest.
- */
-const readPackedManifest = (tarball) => {
-    let raw;
-    try {
-        raw = execFileSync('tar', ['-xOf', tarball, 'package/package.json'], { encoding: 'utf8' });
-    } catch (error) {
-        fail(`${tarball}: cannot extract package/package.json (${error.message})`);
-    }
-    try {
-        return JSON.parse(raw);
-    } catch (error) {
-        fail(`${tarball}: package/package.json is not valid JSON (${error.message})`);
-    }
 };
 
 /**
@@ -97,11 +77,7 @@ const main = () => {
     const stamp = `-dev.${expectedSuffix}`;
 
     for (const tarball of tarballs) {
-        const manifest = readPackedManifest(tarball);
-        if (manifest === null || typeof manifest !== 'object') {
-            fail(`${tarball}: package/package.json is not a JSON object`);
-        }
-        const { name, version } = manifest;
+        const { name, version } = readPackedManifest(tarball);
 
         if (typeof name !== 'string' || !expectedByName.has(name)) {
             fail(`${tarball}: package name '${name}' is not one of the bridged packages (${[...expectedByName.keys()].join(', ')})`);
