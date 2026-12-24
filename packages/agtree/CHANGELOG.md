@@ -297,8 +297,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A scriptlet argument can end with a backslash, e.g. `##+js(x, b\)`.
 - Only a whole `remove: true` declaration makes a removal rule, so
   `(remove: true)` does not.
-- Commas in the regular expression of a header modifier no longer split it, e.g.
-  in `$requestheader=x-name:/a{1,2}/`.
+- Commas in a regular expression no longer split a modifier list, e.g. in
+  `$requestheader=x-name:/a{1,2}/`, `$domain=example.com|/a,b/,script` or
+  `$removeparam=~/a,b/`.
 - A rule with a cosmetic separator inside a regular expression is parsed
   correctly, e.g. `||example.com^$removeparam=/a##b/` or `/a##b/##.ad`.
 - `$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,
@@ -309,7 +310,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   letters, but only ASCII characters, so `пример.рф` is not a host rule.
 - In a `HostRule`, a comment can contain any text and can start directly after the
   hostname, e.g. `0.0.0.0 example.com#comment`.
-- A filter list that starts with a byte order mark keeps its agent comment.
+- An agent or metadata comment after a byte order mark is parsed correctly, e.g.
+  `\uFEFF[Adblock Plus 2.0]` or `\uFEFF! Title: Example`.
 - `PositionProvider` returns the correct position for the line feed of a CRLF.
 - An agent comment accepts one semver-like version as the last word of an agent,
   e.g. `[uBlock Origin 1.0.15.0]`. Other text stays in the agent name, so

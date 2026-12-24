@@ -39,9 +39,8 @@ describe('rule separator', () => {
         ['[$path=/page]##.ad[href="/a]"]', '##', 13],
         ['[$path=/[[]/]example.com##.ad', '##', 24],
         // `\\\[` is a plain bracket, `\\\\\[` is a backslash and the start of a class
-        [String.raw`[$path=/a\\\[/]example.com##.ad:contains(/]/)`, '##', 26],
-        [String.raw`[$path=/\[a\\\]/##\]/]example.com##.ad`, '##', 33],
-        [String.raw`[$path=/a\\\\\[/]##\]/]example.com##.ad`, '##', 34],
+        [String.raw`[$domain=/a\\\[/]##.ad:contains(/]/)`, '##', 17],
+        [String.raw`[$domain=/a\\\\\[/]##\]/]##.ad`, '##', 25],
         // A failed search does not change how the later values are read
         ['[$path=/[/],domain=/[/]]example.com##.ad', '##', 35],
         ['[$path=/a[/]x|/a[/]x/]example.com##.ad', '##', 33],
@@ -58,9 +57,9 @@ describe('rule separator', () => {
         // A separator in a value does not end the value
         ['[$replace=/a/x##y]/]example.com##.ad', '##', 31],
         ['[$header=x:/a]b##c/]example.com##.ad', '##', 31],
-        ['[$path=/a]b##c/]example.com,~*.example.org##.ad', '##', 42],
-        ['[$path=/a]b##c/,domain=/d]e$$f/]##.ad', '##', 32],
-        ['[$path=/a]b##c]d##e/]example.com#$#a { b: c }', '#$#', 32],
+        ['[$header=x:/a]b##c/]example.com,~*.example.org##.ad', '##', 46],
+        ['[$domain=/a]b##c/,app=/d]e$$f/]##.ad', '##', 31],
+        ['[$header=x:/a]b##c]d##e/]example.com#$#a { b: c }', '#$#', 36],
         // But a `/` in the body does not belong to a value
         ['[$path=/a]example.com##a[href=/b/]', '##', 21],
         ['[$path=/a]example.com##a[href=/b/],c', '##', 21],
@@ -74,37 +73,70 @@ describe('rule separator', () => {
         });
     });
 
-    test.each<[rule: string, values: Record<string, string>, domains: string[]]>([
-        ['[$path=/[[]/]example.com##.ad', { path: '/[[]/' }, ['example.com']],
-        ['[$path=/[/],domain=/[/]]example.com##.ad', { path: '/[/]', domain: '/[/]' }, ['example.com']],
-        ['[$path=/a[/]x|/a[/]x/]example.com##.ad', { path: '/a[/]x|/a[/]x/' }, ['example.com']],
+    /**
+     * Rule, the values of its modifiers, and its domains.
+     */
+    type ListRow = [rule: string, values: string[], domains: string[]];
+
+    /**
+     * Checks the modifier list and the domains of a cosmetic rule.
+     *
+     * @param rule Rule text.
+     * @param values Expected modifier values.
+     * @param domains Expected domains.
+     */
+    const expectList = (rule: string, values: string[], domains: string[]): void => {
+        const node = parseAst(rule);
+        expect(node).toMatchObject({ category: RuleCategory.Cosmetic });
+        if (node.category !== RuleCategory.Cosmetic) {
+            return;
+        }
+        expect(node.modifiers?.children.map(({ value }) => value?.value)).toEqual(values);
+        expect(node.domains.children.map(({ value }) => value)).toEqual(domains);
+    };
+
+    test.each<ListRow>([
+        ['[$path=/[/],domain=/[/]]example.com##.ad', ['/[/]', '/[/]'], ['example.com']],
+        ['[$path=/[/],url=/a[/]b/]example.com##.ad', ['/[/]', '/a[/]b/'], ['example.com']],
+        ['[$path=/a[/]x|/a[/]x/]example.com##.ad', ['/a[/]x|/a[/]x/'], ['example.com']],
+        ['[$path=/[/|/[/]/,header=x:/[/]/]example.com##.ad', ['/[/|/[/]/', 'x:/[/]/'], ['example.com']],
+        ['[$path=/[##]/|/a]/]example.com##.ad', ['/[##]/|/a]/'], ['example.com']],
+        ['[$path=/[[]/]example.com##.ad', ['/[[]/'], ['example.com']],
+        ['[$path=/a]b/]example.com##.ad', ['/a]b/'], ['example.com']],
+        ['[$path=/a|b##c/]example.com##.ad', ['/a|b##c/'], ['example.com']],
+        ['[$domain=/a]/ | /b]c/]##.ad', ['/a]/ | /b]c/'], []],
+        ['[$domain=/a]b##c/]##.ad', ['/a]b##c/'], []],
+        ['[$header=x:/a]b##c/]example.com##.ad', ['x:/a]b##c/'], ['example.com']],
+        ['[$replace=/a/x##y]/]example.com##.ad', ['/a/x##y]/'], ['example.com']],
+        ['[$requestheader=x:/a]b/,path=/p]example.com##.ad', ['x:/a]b/', '/p'], ['example.com']],
+    ])('reads the modifier values and the domains of %s', expectList);
+
+    test.each<ListRow>([
+        ['[$path=/a]b##c/]example.com##.ad', ['/a'], ['b']],
+        ['[$path=/a]b]example.com##c/]##.ad', ['/a]b'], ['example.com']],
+        ['[$url=/a]b##c/]example.com##.ad', ['/a'], ['b']],
+        ['[$path=/a]b/c]d/]example.com##.ad', ['/a]b/c]d/'], ['example.com']],
+        [String.raw`[$path=/\[a]/b]example.com##.ad`, [String.raw`/\[a]/b`], ['example.com']],
+        ['[$path=/page]example.com/a##.b[c]##d', ['/page'], ['example.com/a']],
+        ['[$path=/a]##c/]example.com##.ad', ['/a'], []],
+        ['[$path=/a[b]c]example.com,~*.example.org##d/,', ['/a[b]c'], ['example.com', '*.example.org']],
+        ['[$path=/page]example.com#%#var a = b.split(/,/)[0], $$ = 1;', ['/page'], ['example.com']],
+        ['[$path=/page]example.com#%#a.split(/,/); b[0], $$(".x");', ['/page'], ['example.com']],
+        ['[$path=/page]example.com#%#a.split(/ |/); x = b[0],$$("a");', ['/page'], ['example.com']],
         [
-            '[$path=/[/|/[/]/,header=x:/[/]/]example.com##.ad',
-            { path: '/[/|/[/]/', header: 'x:/[/]/' },
-            ['example.com'],
-        ],
-        ['[$path=/[##]/|/a]/]example.com##.ad', { path: '/[##]/|/a]/' }, ['example.com']],
-        ['[$domain=/a]/ | /b]c/]##.ad', { domain: '/a]/ | /b]c/' }, []],
-        ['[$replace=/a/x##y]/]example.com##.ad', { replace: '/a/x##y]/' }, ['example.com']],
-        ['[$header=x:/a]b##c/]example.com##.ad', { header: 'x:/a]b##c/' }, ['example.com']],
-        ['[$path=/a]b##c/]example.com,~*.example.org##.ad', { path: '/a]b##c/' }, ['example.com', '*.example.org']],
-        [
-            '[$path=/a]b##c/,domain=/d]e$$f/]##.ad',
-            { path: '/a]b##c/', domain: '/d]e$$f/' },
+            '[$domain=example.com|example.org,path=/page]#%#a.split(/,/); b[0], $$(".x");',
+            ['example.com|example.org', '/page'],
             [],
         ],
-        ['[$path=/a]example.com##a[href=/b/],c', { path: '/a' }, ['example.com']],
-    ])('reads the modifiers and the domains of %s', (rule, values, domains) => {
-        const node = parseAst(rule);
-        if (node.category !== RuleCategory.Cosmetic) {
-            throw new Error('Not a cosmetic rule');
-        }
-
-        expect(Object.fromEntries(node.modifiers?.children.map(
-            ({ name, value }) => [name.value, value?.value],
-        ) ?? [])).toEqual(values);
-        expect(node.domains.children.map(({ value }) => value)).toEqual(domains);
-    });
+        ['[$path=/page]example.com##.a:contains(/,)[b="c"] .d##e', ['/page'], ['example.com']],
+        ['[$path=/page]example.com##.a[href=/]##.b', ['/page'], ['example.com']],
+        ['[$path=/page]example.com#$?#.a[b=/] .c[d] $$ { color: red }', ['/page'], ['example.com']],
+        ['[$path=/page]example.com#$#.a[b=/] .c { content: "[]$$" }', ['/page'], ['example.com']],
+        [String.raw`[$path=/page]/s,b\.com/,example.org##.ad`, ['/page'], [String.raw`/s,b\.com/`, 'example.org']],
+        ['[$path=/page]/i|m/##.ad', ['/page'], ['/i|m/']],
+        ['[$path=/page][::1],example.com##.ad', ['/page'], ['[::1]', 'example.com']],
+        ['[$path=/page]/[/,]a/##.ad', ['/page'], ['/[/,]a/']],
+    ])('ends the list at the first complete reading of %s', expectList);
 
     test('does not depend on the previous calls', () => {
         const long = `${'a.'.repeat(5000)}com##.ad`;

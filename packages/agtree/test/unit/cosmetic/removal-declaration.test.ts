@@ -1,9 +1,26 @@
 import { describe, expect, test } from 'vitest';
 
 import { RuleGenerator } from '../../../src/generator';
+import { CosmeticRuleType } from '../../../src/nodes';
+import { type CssInjectionMarkers, getCssInjectionMarkers } from '../../../src/utils/css-injection-markers';
 import { parseAst } from '../../helpers/parse';
 
 const PREFIX = 'example.com#$?#.ad { ';
+
+/**
+ * Reads the markers of a CSS-injection rule.
+ *
+ * @param text Rule text.
+ *
+ * @returns Markers of the rule.
+ */
+const getMarkers = (text: string): CssInjectionMarkers => {
+    const rule = parseAst(text);
+    if (rule.type !== CosmeticRuleType.CssInjectionRule) {
+        throw new Error(`Expected a CSS-injection rule, received ${rule.type}`);
+    }
+    return getCssInjectionMarkers(rule.body);
+};
 
 describe('removal declaration', () => {
     test.each([
@@ -28,6 +45,10 @@ describe('removal declaration', () => {
         ],
         ['background: url(a;b!c); remove: true;', 'background: url(a;b!c); remove: true;'],
         ['remove:true;padding:0', 'remove:true;padding:0'],
+        // With a comment in its value, `debug` is not on, so the comment stays
+        ['remove: true; debug: true/**/', 'remove: true; debug: true/**/'],
+        ['remove: true /* a */; debug:/* b */global;', 'remove: true; debug:/* b */global;'],
+        ['remove: true; /* a */ debug/* b */: true;', 'remove: true; debug : true;'],
     ])('is written for Extended CSS: %s', (declarations, expected) => {
         const rule = parseAst(`${PREFIX}${declarations} }`);
 
@@ -37,6 +58,7 @@ describe('removal declaration', () => {
 
         expect(text).toBe(`${PREFIX}${expected} }`);
         expect(RuleGenerator.generate(parseAst(text))).toBe(text);
+        expect(getMarkers(text)).toEqual(getMarkers(`${PREFIX}${declarations} }`));
     });
 
     test('is the same after the declarations are parsed', () => {

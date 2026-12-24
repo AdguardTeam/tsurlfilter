@@ -16,8 +16,13 @@ import { TokenType } from '../../tokenizer/token-types';
 import { getModifierValueForm, ModifierValueForm } from '../../utils/modifier-value-form';
 import { isHorizontalWhitespace, skipRegexFlags } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
-import { tokenStart } from '../context';
+import { skipWs, tokenStart } from '../context';
 import { findCosmeticSeparator, MAX_SEP_TOKEN_COUNT } from '../cosmetic-separator';
+
+/**
+ * Modifiers whose value can be a plain path, e.g. `$path=/page`.
+ */
+const PATH_MODIFIERS = ['path', 'url'];
 
 /**
  * Result of a search that found no regexp value.
@@ -309,6 +314,181 @@ function findRegexValueEnd(
 }
 
 /**
+ * Finds the `/` that ends a regexp domain after a modifier list, e.g. the last
+ * one in `[$path=/page]/a,b/##.ad`.
+ *
+ * @param types Token types.
+ * @param startTi Token index after the opening `/`.
+ * @param endTi Exclusive end of the rule.
+ *
+ * @returns Token index of the `/`, or `-1` if there is none before a `]` that
+ * no character class contains.
+ */
+function findRegexDomainEnd(types: Uint8Array, startTi: number, endTi: number): number {
+    let isInClass = false;
+
+    for (let ti = startTi; ti < endTi; ti += 1) {
+        const type = types[ti];
+        if (type === TokenType.OpenSquare) {
+            isInClass = true;
+        } else if (type === TokenType.CloseSquare) {
+            if (!isInClass) {
+                return -1;
+            }
+            isInClass = false;
+        } else if (
+            type === TokenType.Slash
+            && !isInClass
+            && (types[ti + 1] === TokenType.Comma || isSeparatorStart(types, ti + 1, endTi))
+        ) {
+            return ti;
+        }
+    }
+
+    return -1;
+}
+
+/**
+ * Finds the `]` that ends an IPv6 address, e.g. `[::1]`.
+ *
+ * @param types Token types.
+ * @param startTi Token index after the `[`.
+ * @param endTi Exclusive end of the rule.
+ *
+ * @returns Token index of the `]`, or `-1` if the text is not an address.
+ */
+function findIpv6End(types: Uint8Array, startTi: number, endTi: number): number {
+    let hasColon = false;
+
+    for (let ti = startTi; ti < endTi; ti += 1) {
+        const type = types[ti];
+        if (type === TokenType.CloseSquare) {
+            return hasColon ? ti : -1;
+        }
+        if (type === TokenType.Colon) {
+            hasColon = true;
+        } else if (type !== TokenType.Letter && type !== TokenType.Digit && type !== TokenType.Dot) {
+            return -1;
+        }
+    }
+
+    return -1;
+}
+
+/**
+ * Checks whether the rule is complete if a modifier list ends at a `]`: only a
+ * valid domain list can stand between the `]` and a cosmetic separator.
+ *
+ * @param ctx Parser context.
+ * @param closeTi Token index of the `]`.
+ * @param endTi Exclusive end of the rule.
+ *
+ * @returns Whether the list can end at the `]`.
+ */
+function isCompleteListEnd(ctx: ParserContext, closeTi: number, endTi: number): boolean {
+    const { types } = ctx;
+    const domainsTi = skipWs(ctx, closeTi + 1, endTi);
+    let isDomainStart = true;
+
+    for (let ti = domainsTi; ti < endTi; ti += 1) {
+        const type = types[ti];
+
+        if (isSeparatorStart(types, ti, endTi)) {
+            return ti === domainsTi || !isDomainStart;
+        }
+
+        if (isDomainStart && (type === TokenType.Slash || type === TokenType.OpenSquare)) {
+            ti = type === TokenType.Slash
+                ? findRegexDomainEnd(types, ti + 1, endTi)
+                : findIpv6End(types, ti + 1, endTi);
+            if (ti === -1) {
+                return false;
+            }
+            isDomainStart = false;
+        } else if (type === TokenType.Comma) {
+            if (isDomainStart) {
+                return false;
+            }
+            isDomainStart = true;
+        } else if (!isDomainListToken(type)) {
+            return false;
+        } else if (type !== TokenType.Tilde && type !== TokenType.Whitespace) {
+            isDomainStart = false;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Finds the first `]` that can end the list, e.g. the second one in
+ * `[$path=/a]/b]example.com##.ad`.
+ *
+ * @param ctx Parser context.
+ * @param closeTi Token index of the first unescaped `]`.
+ * @param endTi Exclusive end of the rule.
+ *
+ * @returns Token index of the `]`. If the rule is not complete after any `]`
+ * before the cosmetic separator, this is the first one.
+ */
+function findCompleteListEnd(ctx: ParserContext, closeTi: number, endTi: number): number {
+    const { types } = ctx;
+
+    for (let ti = closeTi; ti < endTi && !isSeparatorStart(types, ti, endTi); ti += 1) {
+        if (types[ti] === TokenType.CloseSquare && isCompleteListEnd(ctx, ti, endTi)) {
+            return ti;
+        }
+    }
+
+    return closeTi;
+}
+
+/**
+ * Finds the first `]` in a value that can end the list, if the value is a plain
+ * path and not a regexp, e.g. the first one in
+ * `[$path=/page]example.com#%#a.split(/,/)[0], $$(".b")`.
+ *
+ * @param ctx Parser context.
+ * @param slashTi Token index of the `/` that starts the value.
+ * @param closingTi Token index of the `/` that ends the value as a regexp.
+ * @param endTi Exclusive end of the rule.
+ *
+ * @returns Token index of the `]`, or `-1` if there is none.
+ */
+function findPlainPathListEnd(ctx: ParserContext, slashTi: number, closingTi: number, endTi: number): number {
+    const { types } = ctx;
+    let depth = 0;
+
+    for (let ti = slashTi + 1; ti < closingTi; ti += 1) {
+        if (types[ti] === TokenType.OpenSquare) {
+            depth += 1;
+        } else if (types[ti] === TokenType.CloseSquare) {
+            if (depth > 0) {
+                depth -= 1;
+            } else if (isCompleteListEnd(ctx, ti, endTi)) {
+                return ti;
+            }
+        }
+    }
+
+    return -1;
+}
+
+/**
+ * Checks whether a modifier can have a plain value that starts with a `/`. For
+ * other modifiers, this `/` always starts a regexp.
+ *
+ * @param source Source text.
+ * @param start Start of the modifier name.
+ * @param end Exclusive end of the modifier name.
+ *
+ * @returns Whether the modifier is `$path` or `$url`.
+ */
+function canHavePlainPath(source: string, start: number, end: number): boolean {
+    return PATH_MODIFIERS.some((name) => name.length === end - start && source.startsWith(name, start));
+}
+
+/**
  * Checks whether a rule starts with an AdGuard modifier list.
  *
  * @param ctx Parser context.
@@ -346,6 +526,10 @@ function isBeforeItem(type: TokenType, form: ModifierValueForm): boolean {
 /**
  * Finds the `]` that closes an AdGuard modifier list.
  *
+ * AdGuard modifier lists escape the `]` of a value. An unescaped one belongs to
+ * the value only if the rule is not complete without it. So the path is `/a` in
+ * `[$path=/a]b##c/]example.com##.ad`, and a regexp in `[$path=/a]b/]##.ad`.
+ *
  * @param ctx Parser context.
  * @param startTi Token index after the opening `[$`.
  * @param endTi Exclusive end of the rule.
@@ -358,6 +542,7 @@ export function findAdgModifierListEnd(ctx: ParserContext, startTi: number, endT
     // Token index of the current modifier name, or `-1` in a value
     let nameTi = startTi;
     let form = ModifierValueForm.Standard;
+    let isPath = false;
     let isItemStart = false;
     const search: ListSearch = { passed: {}, lastListEndTi: null };
 
@@ -367,6 +552,10 @@ export function findAdgModifierListEnd(ctx: ParserContext, startTi: number, endT
         if (type === TokenType.Slash) {
             const closingTi = isItemStart ? findRegexValueEnd(ctx, ti, endTi, form, search) : NOT_REGEX;
             if (closingTi !== NOT_REGEX) {
+                const listEndTi = isPath ? findPlainPathListEnd(ctx, ti, closingTi, endTi) : -1;
+                if (listEndTi !== -1) {
+                    return listEndTi;
+                }
                 ti = closingTi;
             }
             isItemStart = false;
@@ -376,7 +565,7 @@ export function findAdgModifierListEnd(ctx: ParserContext, startTi: number, endT
         } else if (type === TokenType.CloseSquare) {
             depth -= 1;
             if (depth === 0) {
-                return ti;
+                return findCompleteListEnd(ctx, ti, endTi);
             }
             isItemStart = false;
         } else if (type === TokenType.Comma) {
@@ -384,7 +573,9 @@ export function findAdgModifierListEnd(ctx: ParserContext, startTi: number, endT
             isItemStart = false;
         } else if (type === TokenType.EqualsSign && nameTi !== -1) {
             const nameStartTi = types[nameTi] === TokenType.Tilde ? nameTi + 1 : nameTi;
-            form = getModifierValueForm(source, tokenStart(ctx, nameStartTi), tokenStart(ctx, ti));
+            const nameStart = tokenStart(ctx, nameStartTi);
+            form = getModifierValueForm(source, nameStart, tokenStart(ctx, ti));
+            isPath = canHavePlainPath(source, nameStart, tokenStart(ctx, ti));
             nameTi = -1;
             isItemStart = true;
         } else if (nameTi === -1) {

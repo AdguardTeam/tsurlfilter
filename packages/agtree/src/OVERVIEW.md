@@ -320,12 +320,12 @@ callers only see a single `parse(source)` method.
 These invariants apply to every parser in this package. AI agents and new
 contributors **must** follow all of them when adding or modifying parsers.
 
-1. **Zero heap allocation in stages 1 and 2.**
-   The tokenizer and structural parser stages MUST NOT call `new`, allocate
-   arrays, or produce strings. All output goes into the pre-allocated
-   `ctx.data` buffer. Only a small helper value for a rare form of a rule is an
-   exception, e.g. the region array of `collectRegexValueRegions()` for a network
-   rule with a `=/…/` value.
+1. **No copies of the text in stages 1 and 2.**
+   The tokenizer and structural parser stages MUST NOT copy text or allocate for
+   every token. All output goes into the pre-allocated `ctx.data` buffer. A few
+   functions create a small helper value for a rule, e.g. the scanner of a CSS
+   block, or the array of `collectRegexValueRegions()` for a network rule with a
+   `=/…/` value.
 
 2. **Buffers grow on demand up to a hard cap.**
    Buffers are allocated at construction with a caller-chosen capacity. If a

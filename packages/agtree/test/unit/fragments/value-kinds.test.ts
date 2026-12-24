@@ -39,6 +39,12 @@ describe('modifier value kinds', () => {
         // As in a network rule pattern, only the first and the last `/` decide.
         ['app=/foo/bar/', 'app', '/foo/bar/', ValueKind.Regex],
         ['app=/foo/bar', 'app', '/foo/bar', undefined],
+        // Several items are not one regexp
+        ['path=/a/|/b/', 'path', '/a/|/b/', undefined],
+        ['path=/foo/bar|/baz/', 'path', '/foo/bar|/baz/', undefined],
+        ['path=/a/ /b/', 'path', '/a/ /b/', undefined],
+        ['path=/a/b|c/', 'path', '/a/b|c/', ValueKind.Regex],
+        [String.raw`path=/a/b\|/c/`, 'path', String.raw`/a/b\|/c/`, ValueKind.Regex],
     ])('%s', (input, name, value, kind) => {
         const modifier = parseModifierComponent(input);
 
