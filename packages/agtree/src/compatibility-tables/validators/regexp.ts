@@ -3,6 +3,7 @@
  */
 
 import { RegExpUtils } from '../../utils';
+import { RegExpSyntax } from '../../utils/regexp-syntax';
 
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
@@ -19,13 +20,7 @@ const validateRegexp = (value: string, ctx: ValidationContext): void => {
         return;
     }
 
-    try {
-        if (RegExpUtils.isRegexPattern(value)) {
-            new RegExp(value.slice(1, -1));
-        } else {
-            new RegExp(value);
-        }
-    } catch (e) {
+    if (!RegExpSyntax.isValid(RegExpUtils.isRegexPattern(value) ? value.slice(1, -1) : value)) {
         ctx.addError(ValueIssueId.InvalidRegexp);
     }
 };

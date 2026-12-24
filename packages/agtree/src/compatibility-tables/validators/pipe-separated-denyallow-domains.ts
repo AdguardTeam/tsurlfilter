@@ -7,9 +7,8 @@ import { type DomainList } from '../../nodes';
 import { PIPE, WILDCARD } from '../../utils/constants';
 import { DomainUtils } from '../../utils/domain';
 import { getErrorMessage } from '../../utils/error';
-import { type Platform } from '../platform';
 
-import { isSupportedIpv6 } from './bracketed-ipv6';
+import { DomainChecks } from './domain-checks';
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
@@ -19,9 +18,8 @@ import { type ValidationContext, type Validator } from './types';
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
- * @param platform Platform to validate against. IPv6 addresses in brackets are valid for AdGuard and uBlock Origin.
  */
-const validatePipeSeparatedDenyAllowDomains = (value: string, ctx: ValidationContext, platform?: Platform): void => {
+const validatePipeSeparatedDenyAllowDomains = (value: string, ctx: ValidationContext): void => {
     if (!value) {
         ctx.addError(ValueIssueId.EmptyDomainList);
         return;
@@ -46,7 +44,7 @@ const validatePipeSeparatedDenyAllowDomains = (value: string, ctx: ValidationCon
             continue;
         }
 
-        if (isSupportedIpv6(item.value, platform)) {
+        if (DomainChecks.isBracketedIpv6(item.value)) {
             continue;
         }
 

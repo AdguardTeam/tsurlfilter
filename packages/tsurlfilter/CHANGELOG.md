@@ -79,6 +79,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `example.com##.ad:matches-path(/a,b)`, apply to the pages with this path.
 - A cosmetic rule with a path in a regular expression of its domain list, e.g.
   `/example\.org\/x/##.ad`, does not apply to `example.org.example.com`.
+- A cosmetic rule with a slash in a group of a regular expression of its domain
+  list, e.g. `/^example\.(org|com)(\/|$)/##.ad`, applies.
 - Rules with the path `/`, e.g. `example.org/##.ad`, are loaded.
 - A rule whose pattern is one capital letter, e.g. `[$path=A]##.ad`, applies.
 - `RuleSyntaxUtils.isRuleForUrl()` and `RuleSyntaxUtils.isRuleForDomain()` return

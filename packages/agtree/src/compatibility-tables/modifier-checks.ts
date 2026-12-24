@@ -1,6 +1,6 @@
 /**
  * @file Modifier checks shared by the modifier validator and the compatibility table of modifiers, so that both give
- * the same verdict.
+ * the same verdict for a modifier.
  */
 
 import { type Modifier } from '../nodes';
@@ -10,8 +10,8 @@ import { VALIDATION_ERROR_PREFIX } from '../validator/constants';
 import { type Platform, PlatformType, ProductCode } from './platform';
 
 /**
- * Matches a value whose last unescaped `$` is before a letter, before `~` or at the end. AdGuard apps read such a `$`
- * as the start of the modifiers.
+ * Matches a text whose last unescaped `$` is before a letter, before `~` or at the end. AdGuard apps read such a `$` as
+ * the start of the modifiers.
  */
 const MODIFIER_LIST_START = /(?:^|[^\\])\$(?:[a-z~](?:[^$\\]|\\\$?)*)?$/i;
 
@@ -71,6 +71,17 @@ export class ModifierChecks {
     }
 
     /**
+     * Checks whether the last unescaped `$` of a text is the start of the modifiers for AdGuard apps.
+     *
+     * @param text Text to check.
+     *
+     * @returns `true` if the modifiers start at the last unescaped `$`.
+     */
+    public static hasModifierListStart(text: string): boolean {
+        return MODIFIER_LIST_START.test(text);
+    }
+
+    /**
      * Checks a modifier value for characters that AdGuard apps read as a part of the modifier list, also inside a
      * regular expression: every unescaped comma, and the last unescaped `$` in some positions.
      *
@@ -99,7 +110,7 @@ export class ModifierChecks {
             messages.push(VALIDATION_ERROR_PREFIX.UNESCAPED_COMMA);
         }
 
-        if (!hasLaterDollarSign && MODIFIER_LIST_START.test(value)) {
+        if (!hasLaterDollarSign && ModifierChecks.hasModifierListStart(value)) {
             messages.push(VALIDATION_ERROR_PREFIX.DOLLAR_SIGN);
         }
 

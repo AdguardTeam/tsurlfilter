@@ -3,10 +3,17 @@
  */
 
 /**
- * Matches syntax that the regular expressions of the AdGuard apps have and JavaScript does not, e.g. `(?i)`, `a++` or
- * `\Q...\E`. JavaScript cannot tell if such a pattern is valid.
+ * Matches a character code in braces, e.g. `\x{41}`.
  */
-const APP_REGEXP_SYNTAX = /\(\?(?![:=!])|\(\*|[*+?}]\+|\\[Qx]/;
+const CODE_IN_BRACES = /\\x\{\w+\}/g;
+
+/**
+ * Matches the other syntax that only the regular expressions of the AdGuard apps have: the text in `\Q...\E`, the start
+ * of a special group, e.g. `(?i)`, `(?>` or `(*UTF8)`, and the `+` after a quantifier, e.g. `a++`. An escaped character
+ * and a character class are matched too, because they can contain the same characters. The groups of this regular
+ * expression are the parts that JavaScript can read.
+ */
+const APP_REGEXP_SYNTAX = /(\\Q).*?(?:\\E|$)|(\\.|\[(?:\\.|[^\]])*)|(\()[?*]|([*+?}])\+/g;
 
 /**
  * Checks the syntax of regular expressions.
@@ -30,14 +37,17 @@ export class RegExpSyntax {
     }
 
     /**
-     * Checks whether a pattern can be valid for the AdGuard apps. A pattern with syntax that only the apps have is
-     * always accepted.
+     * Checks whether a pattern can be valid for the AdGuard apps. The syntax that only the apps have is removed before
+     * the check, e.g. `(?i)a++` is checked as `(i)a+`.
      *
      * @param pattern Pattern without the slashes.
      *
      * @returns `false` if the pattern is not valid.
      */
     public static isValidForApps(pattern: string): boolean {
-        return APP_REGEXP_SYNTAX.test(pattern) || RegExpSyntax.isValid(pattern);
+        // `\d` can be repeated, and it can be the start or the end of a range
+        const readable = pattern.replace(CODE_IN_BRACES, String.raw`\d`).replace(APP_REGEXP_SYNTAX, '$1$2$3$4');
+
+        return RegExpSyntax.isValid(readable);
     }
 }

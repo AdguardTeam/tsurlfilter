@@ -883,14 +883,36 @@ const GROUPS: ModifierGroup[] = [
         valid: [
             'csp=upgrade-insecure-requests',
             'domain=[::1]',
-            'method=POST|Get',
+            'method=POST|Get|Trace',
         ],
         invalid: [{ raw: 'method=DISCONNECT', error: 'Invalid values for the modifier' }],
     },
     {
-        name: 'uBlock Origin, method in upper case',
+        name: 'uBlock Origin, methods',
         platform: Platform.UboExtChrome,
-        invalid: [{ raw: 'method=POST', error: 'Invalid values for the modifier' }],
+        valid: [
+            'method=connect|delete|get|head|options|patch|post|put',
+            'method=~CONNECT|~get',
+        ],
+        invalid: [
+            { raw: 'method=Post', error: 'Invalid values for the modifier' },
+            { raw: 'method=trace', error: 'Invalid values for the modifier' },
+        ],
+    },
+    {
+        name: 'AdGuard apps, methods',
+        platform: Platform.AdgOsWindows,
+        valid: ['method=connect|delete|get|head|options|patch|post|put|trace'],
+        invalid: [
+            { raw: 'method=TRACE', error: 'Invalid values for the modifier' },
+            { raw: 'method=GET', error: 'Invalid values for the modifier' },
+        ],
+    },
+    {
+        name: 'Adblock Plus, IPv6 address in a domain list',
+        platform: Platform.AbpExtChrome,
+        valid: ['domain=~[::1]|~[::]'],
+        invalid: [{ raw: 'domain=[::zz]', error: 'Invalid values for the modifier' }],
     },
     {
         name: 'AdGuard, valid permissions',
@@ -1921,9 +1943,9 @@ describe('agreement of the modifier validator and the compatibility table', () =
 test.each([
     ['csp_value', 'script-src'],
     ['csp_value', String.raw`script-src 'self'\, report-uri /x`],
-    ['pipe_separated_domains', '[::1]'],
-    ['pipe_separated_denyallow_domains', '[::1]'],
+    ['pipe_separated_domains', '/(?i)a/'],
     ['pipe_separated_methods', 'GET'],
+    ['pipe_separated_methods', 'trace'],
 ])('%s is as strict for any product as without a platform: %s', (name, value) => {
     for (const platform of [undefined, Platform.Any]) {
         const context = new ValidationContext();
@@ -1958,7 +1980,7 @@ describe('value validators', () => {
         ['regexp', 'a', []],
         ['regexp', '/a/', []],
         ['regexp', '[', ['INVALID_REGEXP']],
-        ['regexp', '/[/', ['INVALID_REGEXP']],
+        ['regexp', '/+/', ['INVALID_REGEXP']],
         ['url', 'https://example.com', []],
         ['url', 'example', ['INVALID_URL']],
     ])('%s checks %s: %j', (name, value, issues) => {

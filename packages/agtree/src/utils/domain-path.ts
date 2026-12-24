@@ -54,7 +54,8 @@ export class DomainPath {
      *
      * AdGuard apps and uBlock Origin divide a regular expression at the first `\/`, also in a group or in a character
      * class. The parts are two regular expressions, and the end of the first one is the end of the domain, e.g.
-     * `/example\.org\/path/` is `/example\.org$/` and `/\/path/`. The parts can be invalid regular expressions.
+     * `/example\.org\/path/` is `/example\.org$/` and `/\/path/`. The parts can be invalid regular expressions. AdGuard
+     * apps find the path expression anywhere in the path, uBlock Origin only at its start.
      *
      * @param domain Domain of the rule, which can be a regular expression.
      *

@@ -8,7 +8,9 @@ import { ModifierChecks } from '../compatibility-tables/modifier-checks';
 import { modifiersCompatibilityTable } from '../compatibility-tables/modifiers';
 import { type Platform, PlatformType, ProductCode } from '../compatibility-tables/platform';
 import { scriptletsCompatibilityTable } from '../compatibility-tables/scriptlets';
+import { DomainChecks } from '../compatibility-tables/validators/domain-checks';
 import { type ValidationContext } from '../compatibility-tables/validators/types';
+import { ModifierListGenerator } from '../generator/misc/modifier-list-generator';
 import {
     type AnyCosmeticRule,
     type AnyRule,
@@ -24,6 +26,7 @@ import {
 import {
     ADG_DOMAINS_MODIFIER,
     ADG_PATH_MODIFIER,
+    DOLLAR_SIGN,
     ESCAPE_CHARACTER,
     NEGATION_MARKER,
     NETWORK_RULE_SEPARATOR,
@@ -40,6 +43,7 @@ import { RegExpSyntax } from '../utils/regexp-syntax';
 import { AdgAttributeSelectors } from '../utils/special-attributes';
 import { SPECIAL_PSEUDO_CLASS_NAMES } from '../utils/special-pseudo-classes';
 import { SYNTAX_UBO } from '../utils/syntax-flags';
+import { UNESCAPED_COMMA } from '../utils/unescaped-comma';
 
 import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from './constants';
 import { modifierValidator } from './modifier';
@@ -113,15 +117,36 @@ const HTML_CONTENT_PSEUDO_CLASSES: ReadonlySet<string> = new Set(SPECIAL_PSEUDO_
 const HTML_CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set(Object.values(AdgAttributeSelectors));
 
 /**
- * Matches the pattern of a `$network` rule: an optional `|`, an IPv4 address or
- * an IPv6 address in brackets, an optional port, and an optional `^`.
+ * Matches the pattern of a `$network` rule: an optional `|`, an IPv4 address or an IPv6 address in brackets, an
+ * optional port, and an optional `^`. The last part of the address can be `*`, e.g. `1.2.*`.
  */
-const NETWORK_ADDRESS_PATTERN = /^\|?(?:([\d.]+)|\[([\da-f:.]+)\])(?::\d{1,5})?\^?$/i;
+const NETWORK_ADDRESS = /^\|?(?:((?:\d+\.)*(?:\d+|\*))|\[((?:[\da-f]*:)*(?:[\da-f]*|\*))\])(?::(\d+))?\^?$/i;
+
+/**
+ * Texts that the `*` at the end of an IP address stands for, to check the rest of the address.
+ */
+const IP_WILDCARD_VALUES = ['0', '0.0', '0.0.0', ':', '::'];
+
+/**
+ * Largest port number.
+ */
+const MAX_PORT = 65535;
 
 /**
  * Matches the characters that cannot be in a domain of a cosmetic rule. The path after the domain can contain them.
  */
 const INVALID_DOMAIN_CHARACTERS = /[|^]/;
+
+/**
+ * Matches a host that uBlock Origin accepts, except for an IPv6 address. `*` can only be the whole host or its last
+ * part.
+ */
+const UBO_HOST = /^(?:\*|(?!\.)[^!-,:-@[-^`{-~]+(?<!\.)(?:\.\*)?)$/;
+
+/**
+ * Matches a regular expression domain that uBlock Origin accepts: it ends at the first unescaped `/`.
+ */
+const UBO_REGEXP_DOMAIN = /^\/(?:\\.|[^\\/])+\/$/;
 
 /**
  * Suffix of a domain that also applies the rule to its frames, e.g. `example.com>>##.ad`.
@@ -166,6 +191,7 @@ export class RuleValidator {
         const writtenNames = modifiers.map(({ exception, name }) => (
             exception ? `${NEGATION_MARKER}${name.value}` : name.value
         ));
+        const uncheckedNames = new Set(names);
         const reportedConflicts = new Set<string>();
         const validModifiers = new Set<Modifier>();
         const lastDollarSign = ModifierChecks.findLastDollarSign(modifiers);
@@ -188,7 +214,12 @@ export class RuleValidator {
                 ctx.addWarningFromNode(result.warn, modifier);
             }
 
-            for (const conflict of modifiersCompatibilityTable.findConflicts(names[index], writtenNames, platform)) {
+            // A repeated modifier has the same conflicts
+            const conflicts = uncheckedNames.delete(names[index])
+                ? modifiersCompatibilityTable.findConflicts(names[index], writtenNames, platform)
+                : [];
+
+            for (const conflict of conflicts) {
                 // Both modifiers of a pair can declare the conflict
                 const pair = [writtenNames[index], conflict].sort().join();
 
@@ -210,6 +241,14 @@ export class RuleValidator {
             && !RuleValidator.isNetworkAddress(pattern)
         ) {
             ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_NETWORK_PATTERN, rule.pattern);
+        }
+
+        if (platform.product === ProductCode.Adg && RuleValidator.isReadAsRegexp(rule)) {
+            if (platform.type === PlatformType.Os) {
+                ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.READ_AS_REGEXP, rule);
+            } else {
+                ctx.addWarningFromNode(RULE_VALIDATION_MESSAGE.READ_AS_REGEXP, rule);
+            }
         }
 
         RuleValidator.validateModifierCombinations(rule, names, platform, ctx);
@@ -356,6 +395,27 @@ export class RuleValidator {
     }
 
     /**
+     * Checks whether AdGuard apps read a rule with modifiers as a regular expression without modifiers. They do it if
+     * the rule starts and ends with `/`, and its last unescaped `$` is not the start of the modifiers, e.g. in
+     * `/ads/$domain=/example\.org$/`.
+     *
+     * @param rule Network rule node.
+     *
+     * @returns Whether the apps do not find the modifiers of the rule.
+     */
+    private static isReadAsRegexp(rule: NetworkRule): boolean {
+        const pattern = rule.pattern.value;
+
+        if (!rule.modifiers || !pattern.startsWith(SLASH)) {
+            return false;
+        }
+
+        const text = `${pattern}${NETWORK_RULE_SEPARATOR}${ModifierListGenerator.generate(rule.modifiers)}`;
+
+        return text.endsWith(SLASH) && !ModifierChecks.hasModifierListStart(text);
+    }
+
+    /**
      * Reads a possible modifier name after the last `$` of a pattern. The parser reads `$` with a name before `=`, `,`
      * or the end as the modifiers of the rule, so it is not in the pattern.
      *
@@ -398,9 +458,12 @@ export class RuleValidator {
             return true;
         }
 
-        const match = NETWORK_ADDRESS_PATTERN.exec(pattern);
+        const [, ipv4, ipv6, port] = NETWORK_ADDRESS.exec(pattern) ?? [];
+        const address = ipv4 ?? ipv6;
 
-        return match !== null && isIp(match[1] ?? match[2]);
+        return address !== undefined
+            && IP_WILDCARD_VALUES.some((value) => isIp(address.replace(WILDCARD, value)))
+            && (port === undefined || (Number(port) > 0 && Number(port) <= MAX_PORT));
     }
 
     /**
@@ -450,11 +513,16 @@ export class RuleValidator {
 
         if (DomainPath.isRegex(domain)) {
             return RegExpUtils.isRegexPattern(domain)
-                && RuleValidator.isValidRegex(host, platform)
-                && (path === undefined || RuleValidator.isValidRegex(path, platform));
+                && RuleValidator.isOneRegexp(domain, platform)
+                && DomainChecks.isValidRegexp(host, platform)
+                && (path === undefined || DomainChecks.isValidRegexp(path, platform));
         }
 
         if (INVALID_DOMAIN_CHARACTERS.test(host)) {
+            return false;
+        }
+
+        if (platform.product === ProductCode.Ubo && !RuleValidator.isUboHost(host)) {
             return false;
         }
 
@@ -477,19 +545,37 @@ export class RuleValidator {
     }
 
     /**
-     * Checks the syntax of a regular expression in a domain.
+     * Checks whether uBlock Origin accepts a domain without a path.
      *
-     * @param regex Regular expression between slashes.
+     * @param domain Domain, which is not a regular expression. It can end with `>>`.
+     *
+     * @returns Whether uBlock Origin accepts the domain.
+     */
+    private static isUboHost(domain: string): boolean {
+        const host = domain.endsWith(ANCESTOR_SUFFIX) ? domain.slice(0, -ANCESTOR_SUFFIX.length) : domain;
+
+        return UBO_HOST.test(host) || DomainChecks.isBracketedIpv6(host);
+    }
+
+    /**
+     * Checks whether a platform reads a domain between slashes as one regular expression.
+     *
+     * AdGuard apps divide the list of domains at every unescaped comma, and drop a rule whose domain has a `$` before
+     * its path.
+     *
+     * @param domain Domain between slashes.
      * @param platform Platform to validate against.
      *
-     * @returns Whether the platform can use the regular expression.
+     * @returns Whether the whole domain is one regular expression.
      */
-    private static isValidRegex(regex: string, platform: Platform): boolean {
-        const pattern = regex.slice(1, -1);
+    private static isOneRegexp(domain: string, platform: Platform): boolean {
+        if (platform.type === PlatformType.Os) {
+            const [host] = domain.split(ESCAPE_CHARACTER + SLASH);
 
-        return platform.type === PlatformType.Os
-            ? RegExpSyntax.isValidForApps(pattern)
-            : RegExpSyntax.isValid(pattern);
+            return !UNESCAPED_COMMA.test(domain) && !host.endsWith(DOLLAR_SIGN);
+        }
+
+        return platform.product !== ProductCode.Ubo || UBO_REGEXP_DOMAIN.test(domain);
     }
 
     /**

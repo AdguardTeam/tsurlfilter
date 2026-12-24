@@ -8,10 +8,9 @@ import { RegExpUtils } from '../../utils';
 import { PIPE } from '../../utils/constants';
 import { DomainUtils } from '../../utils/domain';
 import { getErrorMessage } from '../../utils/error';
-import { RegExpSyntax } from '../../utils/regexp-syntax';
-import { type Platform, PlatformType } from '../platform';
+import { type Platform } from '../platform';
 
-import { isSupportedIpv6 } from './bracketed-ipv6';
+import { DomainChecks } from './domain-checks';
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
@@ -21,7 +20,7 @@ import { type ValidationContext, type Validator } from './types';
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
- * @param platform Platform to validate against. IPv6 addresses in brackets are valid for AdGuard and uBlock Origin.
+ * @param platform Platform to validate against. The AdGuard apps have their own syntax of regular expressions.
  */
 const validatePipeSeparatedDomains = (value: string, ctx: ValidationContext, platform?: Platform): void => {
     if (!value) {
@@ -37,21 +36,17 @@ const validatePipeSeparatedDomains = (value: string, ctx: ValidationContext, pla
         return;
     }
 
-    // Only AdGuard has apps
-    const isApp = platform?.type === PlatformType.Os;
     const invalidItems: string[] = [];
     for (let i = 0; i < domainList.children.length; i += 1) {
         const item = domainList.children[i];
 
         if (RegExpUtils.isRegexPattern(item.value)) {
-            const pattern = item.value.slice(1, -1);
-
-            if (!(isApp ? RegExpSyntax.isValidForApps(pattern) : RegExpSyntax.isValid(pattern))) {
+            if (!DomainChecks.isValidRegexp(item.value, platform)) {
                 invalidItems.push(item.value);
             }
         } else if (
             !DomainUtils.isValidDomainOrHostname(item.value)
-            && !isSupportedIpv6(item.value, platform)
+            && !DomainChecks.isBracketedIpv6(item.value)
         ) {
             invalidItems.push(item.value);
         }

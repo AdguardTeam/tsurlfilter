@@ -2,6 +2,8 @@
  * @file Validators for URL values, transformations and query parameter removal.
  */
 
+import { RegExpSyntax } from '../../utils/regexp-syntax';
+
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
@@ -52,15 +54,17 @@ const validatePipeline = (value: string, ctx: ValidationContext, extension: bool
 
         const [, pattern, flags] = match;
         if (pattern !== undefined) {
-            if (extension) {
-                try {
-                    new RegExp(pattern.replace(/\\\$/g, '$'), flags);
-                } catch {
-                    ctx.addError(ValueIssueId.InvalidRegexp);
-                    return;
-                }
-            } else if (!/^(?:i?s?|si)$/.test(flags)) {
+            if (!extension && !/^(?:i?s?|si)$/.test(flags)) {
                 ctx.addError(ValueIssueId.InvalidUrlTransformFlags);
+                return;
+            }
+
+            // The products read `\$` as `$`
+            const source = pattern.replace(/\\\$/g, '$');
+            const isValid = extension ? RegExpSyntax.isValid(source, flags) : RegExpSyntax.isValidForApps(source);
+
+            if (!isValid) {
+                ctx.addError(ValueIssueId.InvalidRegexp);
                 return;
             }
         }
@@ -74,7 +78,7 @@ const validatePipeline = (value: string, ctx: ValidationContext, extension: bool
 };
 
 /**
- * CoreLibs substitutions support the i and s flags.
+ * CoreLibs substitutions support the i and s flags, and their own syntax of regular expressions.
  */
 export const AppUrlTransformValidator: Validator = {
     name: 'app_url_transform',
