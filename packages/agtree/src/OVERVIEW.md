@@ -533,7 +533,6 @@ and `STRIDE` is the number of slots per record.
 A structural parser class exposes this constant. The parsers of the single
 kinds of comments share `CM_COMMENT_MIN_DATA_SLOTS` instead.
 
-
 ```typescript
 public static readonly MIN_DATA_SLOTS: number;
 // = HEADER_SIZE + DEFAULT_MAX_RECORDS * STRIDE

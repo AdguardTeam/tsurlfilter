@@ -5,6 +5,7 @@ import {
     vi,
 } from 'vitest';
 
+import { RuleConversionError } from '../../../src/errors/rule-conversion-error';
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import { ScriptletRuleConverter } from '../../../src/converter/cosmetic/scriptlet';
 import { RuleConverter } from '../../../src/converter/rule';
@@ -672,6 +673,14 @@ describe('ScriptletRuleConverter', () => {
 
         expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('unknownKey'));
         warnSpy.mockRestore();
+    });
+
+    test.each([
+        String.raw`##+js(set, a\)`,
+        String.raw`##+js(set, a\ , b)`,
+        String.raw`##+js(set, a\\\)`,
+    ])('does not convert %s, because AdGuard quotes cannot enclose the argument', (actual) => {
+        expect(() => RuleConverter.convertToAdg(parser.parse(actual))).toThrow(RuleConversionError);
     });
 
     test('convertToAbp is not implemented', () => {

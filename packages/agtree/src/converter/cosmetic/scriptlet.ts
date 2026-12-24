@@ -82,6 +82,11 @@ const REMOVE_ATTR_CLASS_APPLYING = new Set<string>([
 ]);
 
 /**
+ * Matches an odd number of backslashes at the end of a text.
+ */
+const TRAILING_BACKSLASH_REGEX = /(?<!\\)\\(?:\\\\)*$/;
+
+/**
  * Scriptlet injection rule converter class.
  *
  * @todo Implement `convertToUbo` and `convertToAbp`.
@@ -228,6 +233,11 @@ export class ScriptletRuleConverter extends RuleConverterBase {
                 if (scriptletData) {
                     ScriptletRuleConverter.remapUboPruneResponseArgs(scriptletClone, scriptletData);
                 }
+            }
+
+            // The backslash would escape the closing quote
+            if (scriptletClone.children.some((param) => param && TRAILING_BACKSLASH_REGEX.test(param.value))) {
+                throw new RuleConversionError('Scriptlet parameters in quotes cannot end with a single backslash');
             }
 
             // ADG scriptlet parameters should be quoted, and single quoted are preferred

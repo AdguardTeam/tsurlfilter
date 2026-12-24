@@ -32,6 +32,7 @@ import {
     ADG_SCRIPTLET_MASK,
     CLOSE_PARENTHESIS,
     OPEN_PARENTHESIS,
+    REGEXP_FLAGS,
     UBO_SCRIPTLET_MASK,
     UBO_SCRIPTLET_MASK_LEGACY,
 } from '../../utils/constants';
@@ -624,7 +625,11 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
         valueEnd: number,
     ): void {
         const { types, source, ends } = ctx;
-        const isRegex = isRegexPattern(source, tokenStart(ctx, startTi), valueEnd);
+        let patternEnd = valueEnd;
+        while (REGEXP_FLAGS.has(source[patternEnd - 1])) {
+            patternEnd -= 1;
+        }
+        const isRegex = isRegexPattern(source, tokenStart(ctx, startTi), patternEnd);
         let isInClass = false;
         let depth = 0;
 

@@ -24,11 +24,6 @@ export class ParameterGenerator extends BaseGenerator {
      * @returns String representation of the parameter.
      */
     public static generate(node: Parameter): string {
-        // No bounding quote: emit the clean value verbatim.
-        if (node.quoteType === QuoteType.None) {
-            return node.value;
-        }
-
         // `Parameter.value` is already unquoted and unescaped, so escape the
         // selected delimiter and wrap unconditionally instead of letting
         // `setStringQuoteType` guess whether the content is already quoted —
