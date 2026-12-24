@@ -13,6 +13,7 @@ import { Platform, scriptletsCompatibilityTable } from '../../src/compatibility-
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
 import { type ModifierDataSchema } from '../../src/compatibility-tables/schemas';
 import { ValidationContext } from '../../src/compatibility-tables/validators/types';
+import { RuleConverter } from '../../src/converter';
 import { type ScriptletInjectionRule } from '../../src/nodes';
 import { RuleValidator } from '../../src/validator';
 import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
@@ -204,7 +205,14 @@ describe('modifier combinations', () => {
         ['$removeparam=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         ['$removeparam=~/[/i', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         // The browser extension ends the regular expression at the first unescaped slash
-        ['$removeparam=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION]],
+        ['$removeparam=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
+        ['$removeparam=//a/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
+        ['$removeparam=/a//', messages.INVALID_REMOVEPARAM_REGEXP, []],
+        // uBlock Origin uses it as a parameter name
+        ['$removeparam=/foo', messages.INVALID_REMOVEPARAM_REGEXP, [APP]],
+        ['$removeparam=/foo', messages.INVALID_REMOVEPARAM_FLAGS, []],
+        // The error of the value is enough
+        ['$removeparam=/[,/', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
         [String.raw`$removeparam=/a\/b/`, messages.INVALID_REMOVEPARAM_REGEXP, []],
         ['$removeparam=/x/i', messages.INVALID_REMOVEPARAM_FLAGS, []],
         ['$removeparam=/x/', messages.INVALID_REMOVEPARAM_FLAGS, []],
@@ -240,9 +248,18 @@ describe('rule validator', () => {
         ['example.com/path##.ad', Platform.AdgExtChrome, 0],
         ['example.com/path##.ad', Platform.UboAny, 0],
         ['example.com/path##.ad', Platform.AbpAny, 1],
-        // Only AdGuard accepts a path without a domain
+        // Only the browser extension of AdGuard accepts a path without a domain
         ['/path##.ad', Platform.AdgAny, 0],
+        ['/path##.ad', Platform.AdgExtChrome, 0],
+        ['/path##.ad', Platform.AdgOsWindows, 1],
+        ['example.org,/path##.ad', Platform.AdgOsWindows, 1],
+        ['/path$$div', Platform.AdgOsWindows, 1],
         ['/path##.ad', Platform.UboAny, 1],
+        // `>>` cannot be used together with a path
+        ['example.org>>/x##.ad', Platform.UboAny, 1],
+        ['example.org>>/x##.ad', Platform.AdgOsWindows, 1],
+        ['example.org>>##.ad', Platform.UboAny, 0],
+        ['example.org/x>>##.ad', Platform.UboAny, 0],
         // A path can contain any character
         ['example.org/x|##.ad', Platform.AdgAny, 0],
         ['example.org/x^##.ad', Platform.UboAny, 0],
@@ -255,6 +272,19 @@ describe('rule validator', () => {
         ['~example.com,example.org##.ad', Platform.AdgAny, 0],
         ['~example.org/x,example.com##.ad', Platform.UboAny, 0],
         [String.raw`/example\.(com|org)/##.ad`, Platform.AdgAny, 0],
+        [String.raw`/example\.(com|org)/##.ad`, Platform.AdgOsWindows, 0],
+        [String.raw`/^example\.(com|org)$/##.ad`, Platform.UboAny, 0],
+        [String.raw`/example\.org\/x/##.ad`, Platform.AdgOsWindows, 0],
+        [String.raw`/example\.org\/##.ad`, Platform.AdgAny, 1],
+        [String.raw`~example.com,/example\.org\/x/##.ad`, Platform.AdgAny, 1],
+        [String.raw`~example.com,/example\.org\/x/##.ad`, Platform.UboAny, 0],
+        // AdGuard does not accept two paths
+        ['[$path=/a]example.org/x##.ad', Platform.AdgAny, 1],
+        ['[$path=/a]example.org##.ad', Platform.AdgAny, 0],
+        ['[$domain=a.com]example.org/x##.ad', Platform.AdgAny, 0],
+        ['example.org/x##.ad:matches-path(/a)', Platform.AdgAny, 1],
+        ['example.org/x##.ad:matches-path(/a)', Platform.UboAny, 0],
+        ['example.org##.ad', Platform.AbpAny, 0],
         ['example.org#$#ul:has(li)', Platform.AbpAny, 1],
         ['example.org#$#log a', Platform.AbpAny, 0],
         ['||example.com/path$file.js', Platform.AdgAny, 0],
@@ -266,6 +296,8 @@ describe('rule validator', () => {
         [String.raw`$cookie=/a\,b/`, Platform.AdgOsWindows, 0],
         ['$cookie=/a,b/', Platform.AdgOsWindows, 1],
         ['$cookie=/a,b/', Platform.AdgExtChrome, 1],
+        ['||example.com^$removeparam=/xx$y/', Platform.AdgOsWindows, 1],
+        ['||example.com^$removeparam=/xx$y/', Platform.UboExtFirefox, 0],
     ])('%s for %s has %i issue(s)', (text, platform, count) => {
         expect(validate(text, platform)).toHaveLength(count);
     });
@@ -273,6 +305,9 @@ describe('rule validator', () => {
     it.each([
         ['||example.com/ad$script.js', true],
         ['||example.com/a$b$image/c', true],
+        ['||example.com/ad$SCRIPT.js', false],
+        [String.raw`||example.com/ad\$script/a`, false],
+        ['script.js', false],
         ['||example.com/ad$scripts.js', false],
         ['||example.com/ad$.js', false],
     ])('modifier name in the pattern of %s: %s', (text, isReported) => {
@@ -287,6 +322,54 @@ describe('rule validator', () => {
         expect(validate('||example.com^$SCRIPT', Platform.AdgOsMac)).toEqual([
             "warn: Modifier names are written in lower case: 'SCRIPT'",
         ]);
+    });
+});
+
+describe('agreement of the validator and the converter on paths', () => {
+    const DOMAINS = [
+        'example.org',
+        'example.org/x',
+        '/x',
+        '~example.com',
+        String.raw`/example\.org\/x/`,
+        String.raw`/a[\/]b/`,
+    ];
+    const RULES = ['', '[$path=/a]', '[$domain=example.net]'].flatMap((modifiers) => (
+        ['##.ad', '##.ad:matches-path(/a)', '$$div', '#%#a()'].flatMap((body) => (
+            [...DOMAINS, ...DOMAINS.flatMap((first) => DOMAINS.map((second) => `${first},${second}`))]
+                .map((domains) => `${modifiers}${domains}${body}`)
+        ))
+    ));
+
+    it('every rule for the browser extension', () => {
+        const differences: string[] = [];
+        let rejected = 0;
+
+        for (const text of RULES) {
+            let rule;
+            try {
+                rule = parser.parse(text);
+            } catch {
+                continue;
+            }
+
+            let isConverted = true;
+            try {
+                RuleConverter.convertToAdg(rule);
+            } catch {
+                isConverted = false;
+                rejected += 1;
+            }
+
+            const isValid = !validate(text, EXTENSION)
+                .some((issue) => issue.includes(RULE_VALIDATION_MESSAGE.INVALID_DOMAIN));
+            if (isConverted !== isValid) {
+                differences.push(text);
+            }
+        }
+
+        expect(rejected).toBeGreaterThan(0);
+        expect(differences).toEqual([]);
     });
 });
 

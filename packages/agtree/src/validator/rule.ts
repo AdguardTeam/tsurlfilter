@@ -21,12 +21,14 @@ import {
     type ScriptletInjectionRule,
 } from '../nodes';
 import {
-    COMMA,
-    EQUALS,
+    ADG_PATH_MODIFIER,
+    ESCAPE_CHARACTER,
     NEGATION_MARKER,
     NETWORK_RULE_SEPARATOR,
     SLASH,
+    UBO_MATCHES_PATH_OPERATOR,
 } from '../utils/constants';
+import { DomainPath } from '../utils/domain-path';
 import { QuoteType, QuoteUtils } from '../utils/quotes';
 import { RegExpUtils } from '../utils/regexp';
 import { AdgAttributeSelectors } from '../utils/special-attributes';
@@ -59,9 +61,9 @@ const SINGLE_USE_MODIFIERS: readonly ReadonlySet<string>[] = [
 ];
 
 /**
- * Names of the modifier that removes query parameters.
+ * Main name of the modifier that removes query parameters.
  */
-const REMOVEPARAM_MODIFIERS: ReadonlySet<string> = new Set(['removeparam', 'queryprune']);
+const REMOVEPARAM_MODIFIER = 'removeparam';
 
 /**
  * The only flag of a regular expression in `$removeparam` for AdGuard apps and uBlock Origin.
@@ -73,6 +75,11 @@ const REMOVEPARAM_REGEXP_FLAG = 'i';
  * extension reads it: the text up to the first unescaped `/`, and the flags.
  */
 const EXTENSION_REMOVEPARAM_REGEXP = /^\/((?:\\\/|[^/])*)(?:\/([^/]*))?/;
+
+/**
+ * Matches a `/` that ends the regular expression of `$removeparam` for AdGuard apps before its last `/`.
+ */
+const REMOVEPARAM_UNESCAPED_SLASH = /(?:^|[^\\])\/./;
 
 /**
  * Matches one character of a modifier name.
@@ -95,10 +102,13 @@ const ANY_DOMAIN_PATTERN = /^\|{1,2}(?:[a-z]+:\/\/)?[*^]?$/i;
 const CHILD_COMBINATOR = '>';
 
 /**
- * Pseudo-class and attribute names that AdGuard apps read only at the end of an
- * HTML filtering selector.
+ * Pseudo-classes that AdGuard apps read only at the end of an HTML filtering selector.
  */
 const HTML_CONTENT_PSEUDO_CLASSES: ReadonlySet<string> = new Set(SPECIAL_PSEUDO_CLASS_NAMES);
+
+/**
+ * Attributes that AdGuard apps read only at the end of an HTML filtering selector.
+ */
 const HTML_CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set(Object.values(AdgAttributeSelectors));
 
 /**
@@ -108,20 +118,19 @@ const HTML_CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set(Object.values(AdgAt
 const NETWORK_ADDRESS_PATTERN = /^\|?(?:([\d.]+)|\[([\da-f:.]+)\])(?::\d{1,5})?\^?$/i;
 
 /**
- * Matches the characters that cannot be in a domain of a cosmetic rule.
+ * Matches the characters that cannot be in a domain of a cosmetic rule. The path after the domain can contain them.
  */
-const INVALID_DOMAIN_CHARACTERS = /[|^/]/;
+const INVALID_DOMAIN_CHARACTERS = /[|^]/;
 
 /**
- * Same as {@link INVALID_DOMAIN_CHARACTERS} for AdGuard, where a path can follow the domain or stand alone, e.g.
- * `example.com/path##.ad` or `/path##.ad`. The path can contain any character.
+ * Suffix of a domain that also applies the rule to its frames, e.g. `example.com>>##.ad`.
  */
-const INVALID_ADG_DOMAIN_CHARACTERS = /^[^/]*[|^]/;
+const ANCESTOR_SUFFIX = '>>';
 
 /**
- * Same as {@link INVALID_ADG_DOMAIN_CHARACTERS} for uBlock Origin, where a path needs a domain.
+ * Names of the modifiers that limit a cosmetic rule to a path, in the syntax of AdGuard and of uBlock Origin.
  */
-const INVALID_UBO_DOMAIN_CHARACTERS = /^(?:\/|[^/]*[|^])/;
+const PATH_MODIFIERS: ReadonlySet<string> = new Set([ADG_PATH_MODIFIER, UBO_MATCHES_PATH_OPERATOR]);
 
 /**
  * Checks a whole rule, including the parts that need more than one modifier.
@@ -200,7 +209,10 @@ export class RuleValidator {
 
         modifiers.forEach((modifier, index) => {
             // A modifier with an error is already reported
-            if (validModifiers.has(modifier) && REMOVEPARAM_MODIFIERS.has(names[index])) {
+            if (
+                validModifiers.has(modifier)
+                && modifiersCompatibilityTable.query(names[index], platform)?.name === REMOVEPARAM_MODIFIER
+            ) {
                 RuleValidator.validateRemoveparamRegexp(modifier, platform, ctx);
             }
         });
@@ -310,16 +322,20 @@ export class RuleValidator {
             return;
         }
 
+        const isApp = platform.product === ProductCode.Adg && platform.type === PlatformType.Os;
         const end = value.lastIndexOf(SLASH);
         let source = value.slice(SLASH.length, end);
         let flags = value.slice(end + SLASH.length);
 
-        if (platform.product === ProductCode.Adg && platform.type !== PlatformType.Os) {
+        if (platform.product === ProductCode.Adg && !isApp) {
             // The browser extension ends the regular expression at the first unescaped `/`
             [, source = '', flags = ''] = EXTENSION_REMOVEPARAM_REGEXP.exec(value) ?? [];
+        } else if (isApp && (end === 0 || REMOVEPARAM_UNESCAPED_SLASH.test(source))) {
+            ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_REMOVEPARAM_REGEXP, modifier);
+            return;
         } else if (flags !== '' && flags !== REMOVEPARAM_REGEXP_FLAG) {
             // uBlock Origin uses such a value as a parameter name
-            if (platform.product === ProductCode.Adg) {
+            if (isApp) {
                 ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_REMOVEPARAM_FLAGS, modifier);
             }
             return;
@@ -333,31 +349,29 @@ export class RuleValidator {
     }
 
     /**
-     * Reads a possible modifier name after the last `$` of a pattern.
+     * Reads a possible modifier name after the last `$` of a pattern. The parser reads `$` with a name before `=`, `,`
+     * or the end as the modifiers of the rule, so it is not in the pattern. A loop reads the name, because a regular
+     * expression for it can be slow, and the complexity tests do not see that.
      *
      * @param pattern Pattern of a rule without modifiers.
      *
-     * @returns Name, or `undefined` if there is no name, or nothing, `=` or `,` follows it.
+     * @returns Name, or `undefined` if there is no `$`, or it is escaped.
      */
     private static readMistypedName(pattern: string): string | undefined {
         const separator = pattern.lastIndexOf(NETWORK_RULE_SEPARATOR);
 
-        if (separator === -1) {
+        if (separator === -1 || pattern[separator - 1] === ESCAPE_CHARACTER) {
             return undefined;
         }
 
-        const start = separator + (pattern[separator + 1] === NEGATION_MARKER ? 2 : 1);
+        const start = separator + 1;
         let end = start;
 
         while (end < pattern.length && MODIFIER_NAME_CHARACTER.test(pattern[end])) {
             end += 1;
         }
 
-        const next = pattern[end];
-
-        return end === start || next === undefined || next === EQUALS || next === COMMA
-            ? undefined
-            : pattern.slice(start, end);
+        return pattern.slice(start, end);
     }
 
     /**
@@ -398,17 +412,14 @@ export class RuleValidator {
      * @param ctx Validation context to collect issues into.
      */
     private static validateCosmeticRule(rule: AnyCosmeticRule, platform: Platform, ctx: ValidationContext): void {
-        let invalidCharacters = INVALID_DOMAIN_CHARACTERS;
-
-        // AdGuard does not accept a path if a domain of the rule is negated
-        if (platform.product === ProductCode.Adg && !rule.domains.children.some(({ exception }) => exception)) {
-            invalidCharacters = INVALID_ADG_DOMAIN_CHARACTERS;
-        } else if (platform.product === ProductCode.Ubo) {
-            invalidCharacters = INVALID_UBO_DOMAIN_CHARACTERS;
-        }
+        // The converter to AdGuard rejects these combinations with a path too
+        const isPathInvalid = platform.product === ProductCode.Adg && (
+            rule.domains.children.some(({ exception }) => exception)
+            || (rule.modifiers?.children ?? []).some(({ name }) => PATH_MODIFIERS.has(name.value))
+        );
 
         for (const domain of rule.domains.children) {
-            if (!RegExpUtils.isRegexPattern(domain.value) && invalidCharacters.test(domain.value)) {
+            if (!RuleValidator.isValidDomain(domain.value, platform, isPathInvalid)) {
                 ctx.addErrorFromNode(`${RULE_VALIDATION_MESSAGE.INVALID_DOMAIN}: '${domain.value}'`, domain);
             }
         }
@@ -418,6 +429,43 @@ export class RuleValidator {
         } else if (rule.type === CosmeticRuleType.HtmlFilteringRule) {
             RuleValidator.validateHtmlRule(rule, platform, ctx);
         }
+    }
+
+    /**
+     * Checks a domain of a cosmetic rule, which can have a path, e.g. `example.com/path##.ad`.
+     *
+     * @param domain Domain with the path.
+     * @param platform Platform to validate against.
+     * @param isPathInvalid Whether the rest of the rule does not allow a path.
+     *
+     * @returns Whether the platform accepts the domain.
+     */
+    private static isValidDomain(domain: string, platform: Platform, isPathInvalid: boolean): boolean {
+        const pathStart = DomainPath.findStart(domain);
+        const hasPath = pathStart !== -1;
+
+        if (hasPath && isPathInvalid) {
+            return false;
+        }
+
+        if (DomainPath.isRegex(domain)) {
+            return RegExpUtils.isRegexPattern(domain);
+        }
+
+        const host = hasPath ? domain.slice(0, pathStart) : domain;
+
+        if (INVALID_DOMAIN_CHARACTERS.test(host)) {
+            return false;
+        }
+
+        if (!hasPath || (platform.product === ProductCode.Adg && platform.type !== PlatformType.Os)) {
+            return true;
+        }
+
+        // AdGuard apps and uBlock Origin need a domain before the path
+        return (platform.product === ProductCode.Adg || platform.product === ProductCode.Ubo)
+            && host !== ''
+            && !host.endsWith(ANCESTOR_SUFFIX);
     }
 
     /**

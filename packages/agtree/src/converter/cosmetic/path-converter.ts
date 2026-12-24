@@ -11,45 +11,10 @@ import {
     ListNodeType,
 } from '../../nodes';
 import { clone } from '../../utils/clone';
-import {
-    ADG_PATH_MODIFIER,
-    CLOSE_SQUARE_BRACKET,
-    ESCAPE_CHARACTER,
-    OPEN_SQUARE_BRACKET,
-    REGEX_MARKER,
-    SLASH,
-} from '../../utils/constants';
+import { ADG_PATH_MODIFIER, REGEX_MARKER } from '../../utils/constants';
+import { DomainPath } from '../../utils/domain-path';
 import { SYNTAX_ADG } from '../../utils/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
-
-/**
- * Finds the index of the first escaped forward slash (`\/`) in a regex string,
- * skipping character classes (`[...]`).
- *
- * @param str Regex content without outer `/` delimiters.
- *
- * @returns Index of the backslash in the first `\/` sequence, or -1 if not found.
- */
-function findFirstEscapedSlash(str: string): number {
-    let insideCharacterClass = false;
-
-    for (let i = 0; i < str.length; i += 1) {
-        if (str[i] === OPEN_SQUARE_BRACKET && !insideCharacterClass) {
-            insideCharacterClass = true;
-        } else if (str[i] === CLOSE_SQUARE_BRACKET && insideCharacterClass) {
-            insideCharacterClass = false;
-        } else if (
-            !insideCharacterClass
-            && str[i] === ESCAPE_CHARACTER
-            && i + 1 < str.length
-            && str[i + 1] === SLASH
-        ) {
-            return i;
-        }
-    }
-
-    return -1;
-}
 
 /**
  * Converts path-in-domain syntax to $path modifier.
@@ -70,18 +35,9 @@ export function convertPathInDomainToModifier(
         return undefined;
     }
 
-    // Quick check: return early if no domain contains a path indicator.
-    // For non-regex domains, a path requires '/'.
-    // For regex domains, a path requires '\/' (escaped slash).
-    const hasAnyPath = rule.domains.children.some((domainItem) => {
-        const { value } = domainItem;
-        if (value.startsWith(REGEX_MARKER) && value.endsWith(REGEX_MARKER) && value.length > 1) {
-            return value.includes(ESCAPE_CHARACTER + SLASH);
-        }
-        return value.includes(SLASH);
-    });
+    const pathStarts = rule.domains.children.map(({ value }) => DomainPath.findStart(value));
 
-    if (!hasAnyPath) {
+    if (pathStarts.every((pathStart) => pathStart === -1)) {
         return undefined;
     }
 
@@ -110,58 +66,24 @@ export function convertPathInDomainToModifier(
         exception: boolean;
     }> = [];
 
-    rule.domains.children.forEach((domainItem) => {
-        const domainValue = domainItem.value;
+    rule.domains.children.forEach(({ value, exception }, index) => {
+        const pathStart = pathStarts[index];
 
-        // Check if domain is a regex pattern (starts and ends with /)
-        if (domainValue.startsWith(REGEX_MARKER) && domainValue.endsWith(REGEX_MARKER) && domainValue.length > 1) {
-            const inner = domainValue.slice(1, -1);
-            const splitIndex = findFirstEscapedSlash(inner);
-
-            if (splitIndex !== -1) {
-                // splitIndex points to the backslash in `\/`
-                // Domain part: everything before the backslash, wrapped in /
-                // Path part: from the slash onward (keeping the slash), wrapped in /
-                const domain = `${REGEX_MARKER}${inner.substring(0, splitIndex)}${REGEX_MARKER}`;
-                const path = `${REGEX_MARKER}${inner.substring(splitIndex)}${REGEX_MARKER}`;
-
-                domainsWithPaths.push({
-                    domain,
-                    path,
-                    exception: domainItem.exception,
-                });
-            } else {
-                domainsWithoutPaths.push({
-                    domain: domainValue,
-                    exception: domainItem.exception,
-                });
-            }
-        } else {
-            // Non-regex domain
-            const slashIndex = domainValue.indexOf(SLASH);
-
-            if (slashIndex !== -1) {
-                const domain = domainValue.substring(0, slashIndex);
-                const path = domainValue.substring(slashIndex); // includes leading /
-
-                // The path `/` is a part of every path, so the rule applies to all pages
-                domainsWithPaths.push({
-                    domain,
-                    path,
-                    exception: domainItem.exception,
-                });
-            } else {
-                domainsWithoutPaths.push({
-                    domain: domainValue,
-                    exception: domainItem.exception,
-                });
-            }
+        if (pathStart === -1) {
+            domainsWithoutPaths.push({ domain: value, exception });
+            return;
         }
-    });
 
-    if (domainsWithPaths.length === 0) {
-        return undefined;
-    }
+        // Both parts of a regular expression are regular expressions
+        const marker = DomainPath.isRegex(value) ? REGEX_MARKER : '';
+
+        // The path `/` is a part of every path, so the rule applies to all pages
+        domainsWithPaths.push({
+            domain: value.slice(0, pathStart) + marker,
+            path: marker + value.slice(pathStart),
+            exception,
+        });
+    });
 
     /*
      * Exception domains cannot be combined with path-in-domain syntax.
@@ -266,10 +188,14 @@ export function convertPathInDomainToModifier(
     }>>();
 
     domainsWithPaths.forEach(({ domain, path, exception }) => {
-        if (!pathGroups.has(path)) {
-            pathGroups.set(path, []);
+        const group = pathGroups.get(path);
+
+        if (!group || domain === '') {
+            // A path without a domain applies to every domain
+            pathGroups.set(path, [{ domain, exception }]);
+        } else {
+            group.push({ domain, exception });
         }
-        pathGroups.get(path)!.push({ domain, exception });
     });
 
     // If all domains have the same path and there are no domains without paths,
