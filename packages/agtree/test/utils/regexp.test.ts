@@ -231,6 +231,11 @@ describe('RegExpUtils', () => {
             '^((?!a).)*x((?!b).)*$',
             String.raw`^(?!.*(?:a\))`,
             '^(?!.*(?:[a))',
+            '^((?!a',
+            'a).)*$',
+            '^((?!(a).)*$',
+            '/^((?!a).)*$',
+            '^((?!a).)*$/',
         ])('%s is not the negation of another pattern', (pattern) => {
             expect(RegExpUtils.isNegatedRegexPattern(pattern)).toBe(false);
             expect(RegExpUtils.removeNegationFromRegexPattern(pattern)).toBe(pattern);
@@ -329,6 +334,10 @@ describe('RegExpUtils', () => {
             {
                 pattern: '/example.com/',
                 expected: '/example.com/',
+            },
+            {
+                pattern: ' /^((?!a).)*$/ ',
+                expected: '/a/',
             },
         ])('should return "$expected" for domain pattern "$pattern"', ({ pattern, expected }) => {
             expect(RegExpUtils.removeNegationFromRegexPattern(pattern)).toBe(expected);

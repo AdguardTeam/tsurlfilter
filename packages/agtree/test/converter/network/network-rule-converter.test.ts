@@ -1,6 +1,15 @@
-import { describe, expect, test } from 'vitest';
+import {
+    afterEach,
+    describe,
+    expect,
+    test,
+    vi,
+} from 'vitest';
 
+import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
+import { modifiersCompatibilityTable } from '../../../src/compatibility-tables';
 import { RuleConverter } from '../../../src/converter/rule';
+import { RuleGenerator } from '../../../src/generator';
 import { type ConversionErrorRow, type ConversionRow, expectConversionError } from '../conversion-table';
 
 const TO_ADG_ROWS: ConversionRow[] = [
@@ -683,6 +692,37 @@ describe('network rule conversion', () => {
 
         test.each(TO_ADG_ERRORS)("should throw '$error' on '$actual'", (row) => {
             expectConversionError(row, RuleConverter.convertToAdg);
+        });
+    });
+
+    describe('aliases that come only from the compatibility data', () => {
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        test('are converted to the main AdGuard name', () => {
+            // The data has no such name, so another alias answers for it
+            const { supports, translate } = modifiersCompatibilityTable;
+            const getName = (name: string) => (name === 'new-alias' ? 'ghide' : name);
+            vi.spyOn(modifiersCompatibilityTable, 'supports')
+                .mockImplementation((name, platform) => supports.call(
+                    modifiersCompatibilityTable,
+                    getName(name),
+                    platform,
+                ));
+            vi.spyOn(modifiersCompatibilityTable, 'translate')
+                .mockImplementation((name, platform) => translate.call(
+                    modifiersCompatibilityTable,
+                    getName(name),
+                    platform,
+                ));
+
+            const parser = new RuleParserPipeline();
+            const { result } = RuleConverter.convertToAdg(parser.parse('@@||example.com^$new-alias,script'));
+
+            expect(result.map((rule) => RuleGenerator.generate(rule))).toEqual(['@@||example.com^$generichide,script']);
+            expect(() => RuleConverter.convertToAdg(parser.parse('@@||example.com^$~new-alias')))
+                .toThrow("Negated modifier 'new-alias' has no AdGuard equivalent");
         });
     });
 
