@@ -139,6 +139,9 @@ describe('rule separator', () => {
         ['[$path=/page]/i|m/##.ad', ['/page'], ['/i|m/']],
         ['[$path=/page][::1],example.com##.ad', ['/page'], ['[::1]', 'example.com']],
         ['[$path=/page]/[/,]a/##.ad', ['/page'], ['/[/,]a/']],
+        ['[$path=/p]b]/a,b/i##.ad', ['/p]b'], ['/a,b/i']],
+        ['[$path=/p]b]example.com,/a##b/iu,example.org##.ad', ['/p]b'], ['example.com', '/a##b/iu', 'example.org']],
+        ['[$path=/p]b]/a##b/ ,example.com##.ad', ['/p]b'], ['/a##b/', 'example.com']],
     ])('ends the list at the first complete reading of %s', expectList);
 
     test('does not depend on the previous calls', () => {
