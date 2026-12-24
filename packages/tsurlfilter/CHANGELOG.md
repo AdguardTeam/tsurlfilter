@@ -19,9 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** a line that is only a hostname, e.g. `file-ad`, is a host rule, so
   `DnsEngine` blocks only this host.
 - **BREAKING:** `HostRule.getHostnames()` returns the hostnames in lower case.
-- **BREAKING:** a CSS injection rule with an empty block, e.g. `#$#body { ; }`, or
-  with an at-rule other than `@media`, `##+js` without parentheses, and
-  `:remove()` with an argument, e.g. `##.ad:remove(1)`, are not loaded.
+- **BREAKING:** a CSS injection rule with an empty block, e.g. `#$#body { ; }`, is
+  not loaded.
+- **BREAKING:** a CSS injection rule with an at-rule other than `@media` is not
+  loaded.
+- **BREAKING:** a rule with `##+js` without parentheses is not loaded.
+- **BREAKING:** a rule with an argument in `:remove()`, e.g. `##.ad:remove(1)`, is
+  not loaded.
 - A CSS injection rule that has `remove: true` next to other declarations, e.g.
   `#$#.ad { remove: true; padding: 0; }`, removes the element.
 - An empty `#%#//scriptlet()` is loaded only as an exception rule.
