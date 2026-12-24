@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Engine` finds rules without a pattern whose `$domain` has a regular expression
   with a `,` or `|`, white space around the `|`, or capital letters, e.g.
   `$script,domain=/^[a-z]{1,2}\.com$/` or `$script,domain=example.org | example.com`.
+- `Engine` loads rules with a cosmetic separator in a regular expression, e.g.
+  `||example.com^$removeparam=/^id$$/` or `[$path=/a|b##c/]example.com##.ad`.
 
 ### Security
 
