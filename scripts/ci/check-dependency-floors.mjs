@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * @file Release-time check that a packed package works with the oldest
- * versions of its `@adguard/*` dependencies it declares, not with the
+ * versions of the `@adguard/*` dependencies it declares, not with the
  * workspace copies it was built and tested against.
  *
  * Why: `workspace:^` is rewritten at pack time to `^<latest changelog version
@@ -10,65 +10,59 @@
  * test, and the "version exists on npm" check, yet fails for the first user
  * whose resolver picks the floor (a tsurlfilter that imports
  * `collectRegexValueRegions` from an `@adguard/agtree` release that predates
- * it, F-085). The dependency must be released first, and the consumer's floor
- * must be at or above that release.
+ * it). The dependency must be released first, and the consumer must be
+ * published from a commit that contains that release.
  *
- * How: install the packed tarball into an empty project with every
- * `@adguard/*` dependency pinned to its exact floor, then import each public
- * entry point of the package in Node. An import fails to link when the floor
- * does not export a name the consumer imports; that, a missing module or
- * subpath, an invalid `exports` target, and a directory import all fail the
- * check as module-resolution errors. A package that cannot be loaded in Node
- * for another reason (a browser-only global at load time, say) only draws a
- * warning, so a runtime difference cannot block a release.
+ * How: install the packed tarball into an empty project with the `@adguard/*`
+ * packages of its `dependencies` and `peerDependencies` at their exact floors,
+ * then bundle every JavaScript file of the package with esbuild and throw the
+ * result away. esbuild fails when a file imports a name, a subpath or a module
+ * that the installed `@adguard/*` packages do not have. It never runs the files,
+ * so it does not matter whether they need a browser.
+ *
+ * "Publishing order" in DEPLOYMENT.md lists the known limits of this check.
  *
  * Usage: check-dependency-floors.mjs <tarball> [--source <name>=<spec>]...
  *   <tarball>  Packed package (`pnpm pack`), entries under a `package/` prefix.
- *   --source   Install `<name>` from `<spec>` (a tarball path or any npm spec)
- *              instead of `<name>@<floor>` from the registry. Used by the
- *              regression tests to stay off the network.
+ *   --source   Install `<name>` from `<spec>` (a tarball path or an npm spec
+ *              without `=`) instead of `<name>@<floor>` from the registry. Used
+ *              by the regression tests.
  *
  * Exit codes:
- *   0  every entry point loads against the floors (or there is nothing to check).
- *   1  an entry point does not load against the floors, or the install failed.
+ *   0  the package can be bundled with its dependency floors, or it has none.
+ *   1  it cannot be bundled with them, or the check itself failed.
  *   2  usage error.
  */
 
-import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire, isBuiltin } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
-import { getEnvironmentNumber, getFloors, runNpmWithRetry } from './dependency-floors-lib.mjs';
+import {
+    getEnvironmentNumber,
+    getFloors,
+    getNpmFailure,
+    INSTALLED_GROUPS,
+    runNpmWithRetry,
+    SCOPE,
+} from './dependency-floors-lib.mjs';
+import { readPackedManifest } from './packed-manifest.mjs';
 import { fail, usageError } from './std-errors.mjs';
 
-const USAGE = 'Usage: check-dependency-floors.mjs <tarball> [--source <name>=<spec>]...';
+const USAGE = 'check-dependency-floors.mjs <tarball> [--source <name>=<spec>]...';
 
 /**
- * Node module-resolution error codes that indicate the entry point cannot be
- * loaded from the installed floor package. These fail the check: a missing
- * module or subpath, an invalid `exports` target, a directory import, an
- * invalid specifier or package config, or a file Node cannot load.
+ * Bundler. The version is pinned, so a new release cannot change the result. Any
+ * version works that knows the syntax of the packages.
  */
-const MODULE_RESOLUTION_ERROR_CODES = new Set([
-    'ERR_INVALID_MODULE_SPECIFIER',
-    'ERR_INVALID_PACKAGE_CONFIG',
-    'ERR_INVALID_PACKAGE_TARGET',
-    'ERR_MODULE_NOT_FOUND',
-    'MODULE_NOT_FOUND',
-    'ERR_PACKAGE_IMPORT_NOT_DEFINED',
-    'ERR_PACKAGE_PATH_NOT_EXPORTED',
-    'ERR_UNKNOWN_FILE_EXTENSION',
-    'ERR_UNKNOWN_MODULE_FORMAT',
-    'ERR_UNSUPPORTED_DIR_IMPORT',
-    'ERR_UNSUPPORTED_ESM_URL_SCHEME',
-]);
+const ESBUILD = 'esbuild@0.25.2';
 
 /**
- * Timeout for loading one entry point.
+ * Parser that finds the export names of a CommonJS file. Node 22 uses it, too. Newer
+ * versions of Node have another parser, which almost always finds the same names.
  */
-const ENTRY_TIMEOUT_MS = getEnvironmentNumber('DEPENDENCY_FLOORS_ENTRY_TIMEOUT_MS', 30_000);
+const CJS_LEXER = 'cjs-module-lexer@2.3.0';
 
 /**
  * Total timeout for installing the tarball and all of its dependency floors,
@@ -77,12 +71,20 @@ const ENTRY_TIMEOUT_MS = getEnvironmentNumber('DEPENDENCY_FLOORS_ENTRY_TIMEOUT_M
 const INSTALL_TIMEOUT_MS = getEnvironmentNumber('DEPENDENCY_FLOORS_INSTALL_TIMEOUT_MS', 15 * 60_000);
 
 /**
- * Source of the structured entry-point runner.
+ * esbuild plugin that does not follow packages of another scope. This check is
+ * not about them, so a problem in one of them must not stop our release.
+ *
+ * @type {import('esbuild').Plugin}
  */
-const ENTRY_RUNNER_SOURCE = fs.readFileSync(
-    fileURLToPath(new URL('./check-dependency-floor-entry.mjs', import.meta.url)),
-    'utf8',
-);
+const onlyScopedPackages = {
+    name: 'only-scoped-packages',
+    setup: ({ onResolve }) => {
+        // A package or a Node module, not a relative path, an absolute path or an `#internal` import
+        onResolve({ filter: /^[^./#]/ }, ({ path: specifier }) => (
+            specifier.startsWith(SCOPE) ? undefined : { external: true }
+        ));
+    },
+};
 
 /**
  * Parses the command line.
@@ -97,11 +99,11 @@ const parseArgs = (args) => {
 
     for (let i = 0; i < args.length; i += 1) {
         if (args[i] === '--source') {
-            const [name, ...rest] = (args[i + 1] ?? '').split('=');
-            if (!name || rest.length === 0) {
+            const [name, spec] = (args[i + 1] ?? '').split('=');
+            if (!name || !spec) {
                 usageError(USAGE);
             }
-            sources.set(name, rest.join('='));
+            sources.set(name, spec);
             i += 1;
         } else if (!tarball) {
             tarball = args[i];
@@ -117,88 +119,14 @@ const parseArgs = (args) => {
     return { tarball, sources };
 };
 
-/**
- * Resolves the file an `exports` target points to for the `import` condition.
- *
- * @param {unknown} target Value of an `exports` entry: a path, or a conditions object.
- *
- * @returns {string | null} Path the target resolves to, or `null` when there is none.
- */
-const resolveImportTarget = (target) => {
-    if (typeof target === 'string') {
-        return target;
-    }
-
-    if (target === null || typeof target !== 'object') {
-        return null;
-    }
-
-    for (const condition of ['import', 'node', 'default']) {
-        if (condition in target) {
-            return resolveImportTarget(target[condition]);
-        }
-    }
-
-    return null;
-};
-
-/**
- * Lists the module specifiers of the public JavaScript entry points of a package.
- *
- * @param {Record<string, any>} manifest Packed `package.json`.
- *
- * @returns {string[]} Specifiers such as `@adguard/tsurlfilter` or `@adguard/tsurlfilter/utils`.
- */
-const getEntryPoints = (manifest) => {
-    const { exports: exportsMap, main, name } = manifest;
-
-    if (exportsMap === undefined) {
-        return main ? [name] : [];
-    }
-
-    // A string or conditions object without subpath keys is the root export
-    const entries = typeof exportsMap === 'string' || !Object.keys(exportsMap).some((key) => key.startsWith('.'))
-        ? { '.': exportsMap }
-        : exportsMap;
-
-    const specifiers = [];
-    for (const [subpath, target] of Object.entries(entries)) {
-        const file = resolveImportTarget(target);
-
-        // Only ES modules can be loaded with `import()`: wildcard subpaths, type and JSON
-        // files, and UMD or CommonJS bundles are not entry points to check here
-        if (!file || subpath.includes('*') || !/\.m?js$/.test(file) || /umd|cjs/i.test(file)) {
-            continue;
-        }
-
-        specifiers.push(subpath === '.' ? name : `${name}${subpath.slice(1)}`);
-    }
-
-    return specifiers;
-};
-
 const { tarball, sources } = parseArgs(process.argv.slice(2));
 
-if (!fs.existsSync(tarball)) {
-    fail(`Tarball not found: ${tarball}`);
-}
-
-const manifest = JSON.parse(execFileSync('tar', ['-xOf', tarball, 'package/package.json'], { encoding: 'utf8' }));
-let floors;
-try {
-    floors = getFloors(manifest);
-} catch (error) {
-    fail(error.message);
-}
+const manifest = readPackedManifest(tarball);
+const floors = getFloors(manifest, INSTALLED_GROUPS);
 
 if (floors.length === 0) {
     console.log(`${manifest.name} has no @adguard/* dependencies; nothing to check`);
     process.exit(0);
-}
-
-const entryPoints = getEntryPoints(manifest);
-if (entryPoints.length === 0) {
-    fail(`${manifest.name} declares no JavaScript entry point to load`);
 }
 
 const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dependency-floors-'));
@@ -206,12 +134,11 @@ const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dependency-floors-'));
 // `fail()` exits the process, which skips `finally` blocks, so clean up on exit
 process.on('exit', () => fs.rmSync(projectDir, { recursive: true, force: true }));
 
-fs.writeFileSync(
-    path.join(projectDir, 'package.json'),
-    JSON.stringify({ name: 'dependency-floors-check', private: true, type: 'module' }),
-);
+// Without a manifest here, npm would install into a parent folder that has a `node_modules`
+const projectManifest = path.join(projectDir, 'package.json');
+fs.writeFileSync(projectManifest, '{}');
 
-// Floors go first and exact, so npm keeps them for the tarball's own `^floor` ranges
+// An exact version here also satisfies the `^floor` range of the tarball, so npm installs no other copy
 const specs = floors.map(([name, floor]) => sources.get(name) ?? `${name}@${floor}`);
 
 console.log(`Installing ${manifest.name}@${manifest.version} with its dependency floors: ${specs.join(', ')}`);
@@ -222,69 +149,109 @@ const install = runNpmWithRetry(
         '--no-audit',
         '--no-fund',
         '--ignore-scripts',
-        '--omit=dev',
         '--loglevel=error',
         ...specs,
         path.resolve(tarball),
+        ESBUILD,
+        CJS_LEXER,
     ],
     { cwd: projectDir, timeoutMs: INSTALL_TIMEOUT_MS },
 );
 
 if (install.status !== 0) {
-    const detail = install.stderr || install.stdout || install.error?.message || 'unknown npm error';
-    fail(`npm install failed for ${manifest.name} with its dependency floors:\n${detail}`);
+    fail(`npm install failed for ${manifest.name} with its dependency floors:\n${getNpmFailure(install)}`);
 }
 
-const failures = [];
+const packageDir = path.join(projectDir, 'node_modules', manifest.name);
+const files = fs.readdirSync(packageDir, { recursive: true })
+    .filter((file) => /\.[cm]?js$/.test(file) && !file.startsWith(`node_modules${path.sep}`))
+    // The name of a directory can end with `.js`, too
+    .filter((file) => fs.statSync(path.join(packageDir, file)).isFile());
 
-for (const [index, specifier] of entryPoints.entries()) {
-    const resultPath = path.join(projectDir, `entry-result-${index}.json`);
-    const result = spawnSync(
-        process.env.DEPENDENCY_FLOORS_NODE ?? process.execPath,
-        ['--input-type=module', '-e', ENTRY_RUNNER_SOURCE, specifier],
-        {
-            cwd: projectDir,
-            encoding: 'utf8',
-            env: { ...process.env, DEPENDENCY_FLOORS_RESULT_PATH: resultPath },
-            timeout: ENTRY_TIMEOUT_MS,
-        },
-    );
-
-    if (result.status === 0) {
-        console.log(`ok       ${specifier}`);
-        continue;
-    }
-
-    if (result.error || !fs.existsSync(resultPath)) {
-        const detail = result.error?.message || result.stderr || result.stdout || 'runner produced no structured error';
-        fail(`Entry-point check failed for ${specifier}: ${detail}`);
-    }
-
-    let error;
-    try {
-        error = JSON.parse(fs.readFileSync(resultPath, 'utf8'));
-    } catch (parseError) {
-        fail(`Entry-point check returned an invalid result for ${specifier}: ${parseError.message}`);
-    }
-
-    const detail = error.stack || error.message || 'unknown entry-point error';
-    if (error.name === 'SyntaxError' || MODULE_RESOLUTION_ERROR_CODES.has(error.code)) {
-        console.log(`FAILED   ${specifier}`);
-        failures.push({ specifier, stderr: detail.trim() });
-    } else {
-        console.log(`::warning::${specifier} could not be loaded in Node for a reason unrelated to the floors:`);
-        console.log(detail.trim().split('\n').slice(0, 3).join('\n'));
-    }
+if (files.length === 0) {
+    fail(`${manifest.name} has no JavaScript file to check`);
 }
 
-if (failures.length > 0) {
+const require = createRequire(projectManifest);
+const { build } = require('esbuild');
+const { parse } = require('cjs-module-lexer');
+
+/**
+ * esbuild plugin that checks the names imported from a `.cjs` file, which
+ * esbuild itself does not do. Such a file is made for Node, which finds its names
+ * in the same way. The file is replaced by an ES module that has these names.
+ *
+ * A CommonJS file with the extension `.js` is not replaced. It can be made for
+ * bundlers, which let a module import more names than this parser finds.
+ *
+ * @type {import('esbuild').Plugin}
+ */
+const commonJsNames = {
+    name: 'commonjs-names',
+    setup: ({ onLoad }) => {
+        onLoad({ filter: /\.cjs$/ }, ({ path: file, suffix }) => {
+            // The original, which the replacement below requires
+            if (suffix) {
+                return undefined;
+            }
+
+            let names = [];
+            let reexports = [];
+            try {
+                ({ exports: names, reexports } = parse(fs.readFileSync(file, 'utf8')));
+            } catch {
+                // Node ignores this error, too, and finds no names then
+            }
+
+            // The names of another file are not known here. Node adds no names for its built-in modules.
+            if (!reexports.every(isBuiltin)) {
+                return undefined;
+            }
+
+            const exported = [...new Set(['default', ...names])].map((name) => `value as ${JSON.stringify(name)}`);
+            return {
+                contents: [
+                    // Keeps the original in the bundle, so the modules that it requires are checked, too
+                    `require(${JSON.stringify(`./${path.basename(file)}?original`)});`,
+                    'const value = undefined;',
+                    `export { ${exported.join(', ')} };`,
+                ].join('\n'),
+            };
+        });
+    },
+};
+
+// One entry that reaches every file. With one entry per file, esbuild would print
+// the errors of a module again for every entry that reaches it. It is `export *`,
+// because a plain `import` of a file without side effects draws a warning.
+const entry = files.map((file) => `export * from ${JSON.stringify(`./${file}`)};`).join('\n');
+
+// If the process of esbuild stops, Node could exit before esbuild reports it
+const keepAlive = setInterval(() => {}, 1000);
+
+try {
+    // esbuild prints the errors itself, with the file and the line of each import
+    await build({
+        stdin: { contents: entry, resolveDir: packageDir },
+        absWorkingDir: projectDir,
+        write: false,
+        bundle: true,
+        format: 'esm',
+        plugins: [onlyScopedPackages, commonJsNames],
+        // A missing name that is read from `import * as` is only a warning by default
+        logOverride: { 'import-is-undefined': 'error' },
+    });
+} catch (error) {
+    if (!error.errors) {
+        fail(`esbuild itself did not work: ${error.message}`);
+    }
+
     const floorList = floors.map(([name, floor]) => `${name}@${floor}`).join(', ');
-    const detail = failures.map(({ specifier, stderr }) => `${specifier}:\n${stderr}`).join('\n\n');
     fail(
-        `${manifest.name}@${manifest.version} does not load against its dependency floors (${floorList}).\n`
-        + 'Release the dependency first and raise the floor to that release.\n\n'
-        + detail,
+        `${manifest.name}@${manifest.version} cannot be bundled with its dependency floors (${floorList}), `
+        + 'see the errors above. "Publishing order" in DEPLOYMENT.md describes what to do.',
     );
 }
 
-console.log(`${manifest.name} loads against its dependency floors`);
+clearInterval(keepAlive);
+console.log(`All ${files.length} JavaScript files of ${manifest.name} can be bundled with its dependency floors`);

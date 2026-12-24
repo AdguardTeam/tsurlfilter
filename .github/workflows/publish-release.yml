@@ -6,11 +6,11 @@ name: Publish release
 # release PR title ("Release <package> v<version>").
 run-name: ${{ github.event_name == 'workflow_dispatch' && format('Publish {0}', inputs.package) || github.event.pull_request.title }}
 
-# Publishes one monorepo package to npm: Docker test/build -> npm publish ->
-# tag (created only after a successful publish) -> private GitHub Release in
-# parallel with mirror + public GitHub Release -> Slack. Fires automatically
-# when a release-bump/<package>-v<version> PR is merged; can be re-run
-# manually.
+# Publishes one monorepo package to npm: Docker test/build -> check of the
+# dependency floors -> npm publish -> tag (created only after a successful
+# publish) -> private GitHub Release in parallel with mirror + public GitHub
+# Release -> Slack. Fires automatically when a release-bump/<package>-v<version>
+# PR is merged; can be re-run manually.
 #
 # dnr-rulesets is the exception: its releases skip npm and publish to the
 # internal Artifact Keeper instead — the same arrangement as the stable
@@ -39,11 +39,11 @@ on:
           - adguard-api-mv3
           - eslint-plugin-logger-context
       ref:
-        description: 'Ref to publish manually — pin to the merge commit SHA of the release PR; do not leave empty (the master tip changelog may already describe a newer version)'
+        description: 'Ref to publish manually — pin to the merge commit SHA of the release PR; do not leave empty (that takes the tip of the branch selected for the run, and its changelog may already describe a newer version)'
         required: false
         type: string
       dry_run:
-        description: 'Run npm publish with --dry-run (no registry contact)'
+        description: 'Run npm publish with --dry-run: nothing is published, but npm still contacts the registry and fails if a non-deprecated stable version is already published; a published prerelease or deprecated version still passes. For CI testing.'
         required: false
         type: boolean
         default: false

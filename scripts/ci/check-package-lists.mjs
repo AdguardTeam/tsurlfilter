@@ -5,7 +5,8 @@
  * packages/ with a CHANGELOG.md is a publishable package. Every other place
  * that lists packages (Dockerfile COPY stanzas, CI targets, dispatch choice
  * options) must agree, or adding/removing a package currently loses coverage
- * silently.
+ * silently. It also makes sure that the release checks of the dependency floors
+ * stay in the workflows.
  *
  * Not a parser — targeted regexes tied to the current formatting. Cheap and
  * good enough to catch an added package before it ships untested.
@@ -355,3 +356,29 @@ assertLatestLine('DEPLOYMENT.md', deployment, /^\s*\| ([0-9]+\.[0-9]+) \|[^|\n]*
 assertLatestLine('AGENTS.md', agents, /([0-9]+\.[0-9]+) publishes under\s+`latest`/g);
 
 console.log('stable-lines drift check passed');
+
+// 7. The checks of the dependency floors must stay in the workflows. A merge once
+//    removed them from the publish workflow, together with their tests in
+//    build.yml, and nothing noticed it. This only looks for their lines, so it
+//    does not notice a step that never runs, for example because of `if: false`.
+const floorCheckLines = {
+    '_publish-release-monorepo.yml': [
+        ['check-dependencies', 'run: node scripts/ci/check-dependency-floor-versions.mjs '],
+        ['check-dependencies', 'run: node scripts/ci/check-dependency-floors.mjs '],
+        ['publish', 'needs: \\[[^\\]]*check-dependencies'],
+        ['publish-ak', 'needs: \\[[^\\]]*check-dependencies'],
+    ],
+    'build.yml': [
+        ['workflows', 'run: bash tests/check-dependency-floors.test.sh$'],
+    ],
+};
+for (const [file, lines] of Object.entries(floorCheckLines)) {
+    const workflow = fs.readFileSync(path.join(repoRoot, '.github/workflows', file), 'utf8');
+    for (const [job, line] of lines) {
+        // The name of a job is indented by two spaces, and everything that belongs to it by four or more
+        if (!new RegExp(`^ {2}${job}:\\n(?: {4}.*\\n|\\n)*? {4,}${line}`, 'm').test(workflow)) {
+            fail(`${file}: the job '${job}' has no line that matches /${line}/, which is a part of the dependency floor checks`);
+        }
+    }
+}
+console.log('dependency floor checks: OK (no workflow lost the lines that run them)');
