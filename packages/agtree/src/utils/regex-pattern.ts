@@ -54,7 +54,7 @@ export function isRegexPattern(source: string, start = 0, end = source.length): 
     }
 
     let firstBackslash = end - 1;
-    while (firstBackslash > start && source.charCodeAt(firstBackslash - 1) === CHAR_BACKSLASH) {
+    while (source.charCodeAt(firstBackslash - 1) === CHAR_BACKSLASH) {
         firstBackslash -= 1;
     }
 
@@ -238,15 +238,15 @@ export class RegexLiteralFinder {
      * Many literals can share the same closing `/`, so the last result is kept.
      *
      * @param source Source text.
-     * @param closing Offset of the closing `/`.
-     * @param end Exclusive end of the search.
+     * @param closing Offset of the closing `/`, found by {@link findClosingSlash}.
+     * @param end Exclusive end of that search.
      * @param isStep Whether the literal is a step, as in {@link isStepEnd}.
      *
      * @returns Offset after the flags, or `-1` if other text follows them, so
      * the text only looks like a regexp.
      */
     public findLiteralEnd(source: string, closing: number, end: number, isStep: boolean): number {
-        if (closing !== this.checkedClosing || isStep !== this.isCheckedStep || end !== this.searchEnd) {
+        if (closing !== this.checkedClosing || isStep !== this.isCheckedStep) {
             const flagsEnd = skipRegexFlags(source, closing + 1, end);
             const isEnd = isStep ? isStepEnd(source, flagsEnd, end) : isRegexValueEnd(source, flagsEnd, end);
             this.checkedClosing = closing;
@@ -303,7 +303,6 @@ function hasNextItem(source: string, start: number, end: number): boolean {
             i += 1;
         } else if (
             (code === CHAR_PIPE || isHorizontalWhitespace(code))
-            && i + 1 < end
             && source.charCodeAt(i + 1) === CHAR_SLASH
         ) {
             return true;
@@ -328,10 +327,6 @@ function hasNextItem(source: string, start: number, end: number): boolean {
  * @returns Whether the value is one regexp.
  */
 export function isRegexValue(source: string, start: number, end: number): boolean {
-    if (source.charCodeAt(start) !== CHAR_SLASH) {
-        return false;
-    }
-
     let patternEnd = end;
     while (patternEnd > start && REGEXP_FLAGS.has(source[patternEnd - 1])) {
         patternEnd -= 1;

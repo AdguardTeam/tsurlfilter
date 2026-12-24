@@ -4,6 +4,9 @@ import type { NetworkRule } from '../../src/nodes';
 import {
     findUnescapedSlash,
     isRegexPattern,
+    isRegexValue,
+    isRegexValueEnd,
+    isStepEnd,
     RegexLiteralFinder,
     skipRegexFlags,
 } from '../../src/utils/regex-pattern';
@@ -46,6 +49,7 @@ describe('regexp literal search', () => {
         ['/a[/]b/c', 6],
         [String.raw`/a\/b/c`, 5],
         [String.raw`/a\[/b/c`, 4],
+        [String.raw`/[\]/]/`, 6],
         // The class is not closed, so the first `/` closes the literal.
         ['/a[/b/c', 3],
         ['/abc', -1],
@@ -83,5 +87,46 @@ describe('regexp literal search', () => {
         finder.reset();
         expect(finder.findClosingSlash('/[/]/', 1, 5)).toBe(4);
         expect(finder.findClosingSlash('/[/]/', 1, 4)).toBe(2);
+    });
+
+    test('forgets the end of the literal together with the text', () => {
+        const finder = new RegexLiteralFinder();
+
+        expect(finder.findLiteralEnd('/a/b', finder.findClosingSlash('/a/b', 1, 4), 4, false)).toBe(-1);
+        finder.reset();
+        expect(finder.findLiteralEnd('/a/i', finder.findClosingSlash('/a/i', 1, 4), 4, false)).toBe(4);
+        expect(finder.findLiteralEnd('/a/ b', finder.findClosingSlash('/a/ b', 1, 5), 5, true)).toBe(3);
+        expect(finder.findLiteralEnd('/a/ b', finder.findClosingSlash('/a/ b', 1, 5), 5, false)).toBe(-1);
+        expect(finder.findLiteralEnd('/a/ b', finder.findClosingSlash('/a/ b', 1, 4), 4, false)).toBe(3);
+    });
+
+    test('reads the text after a literal only up to the end of the range', () => {
+        expect(isRegexValueEnd('/a/ b', 3, 4)).toBe(true);
+        expect(isRegexValueEnd('/a/b', 3, 3)).toBe(true);
+        expect(isRegexValueEnd('/a/ b', 3, 5)).toBe(false);
+        expect(isStepEnd('/a/b', 3, 3)).toBe(true);
+        expect(isStepEnd('/a/b', 3, 4)).toBe(false);
+    });
+
+    test.each([
+        ['/a/', true],
+        ['/a/i', true],
+        ['/a/gimsuyvd', true],
+        ['/a/b/', true],
+        ['/a/|/b/', false],
+        ['/a/b|/c/', false],
+        ['/a/b /c/', false],
+        [String.raw`/a/b\\|/c/`, false],
+        [String.raw`/a/b\|/c/`, true],
+        ['/a/z', false],
+        ['a/b/', false],
+        ['', false],
+        ['i', false],
+        ['/', false],
+        ['//', false],
+        ['/i', false],
+    ])('tells whether %j is one regexp', (text, expected) => {
+        expect(isRegexValue(text, 0, text.length)).toBe(expected);
+        expect(isRegexValue(`/${text}/`, 1, text.length + 1)).toBe(expected);
     });
 });
