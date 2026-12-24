@@ -163,11 +163,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `$~inline-script` for AdGuard apps and browser extensions.
 - **BREAKING:** for AdGuard Browser Extension MV2 and uBlock Origin, the modifier
   validator rejects lists in `$removeparam`, e.g. `$removeparam=a|b`.
-- For AdGuard Browser Extension and uBlock Origin, the modifier validator accepts
-  `$removeparam=~`.
+- For uBlock Origin, the modifier validator accepts `$removeparam=~`.
 - **BREAKING:** for AdGuard apps and browser extensions, the modifier validator
-  rejects `$removeparam=/foo`, a regular expression without an end. For AdGuard
-  apps, it also rejects `$removeparam=~/foo`.
+  rejects a `$removeparam` regular expression without an end, e.g.
+  `$removeparam=/foo` or `$removeparam=~/foo`.
+- **BREAKING:** for AdGuard apps and browser extensions, the modifier validator
+  rejects two `~` in `$removeparam`, e.g. `$removeparam=~~foo`.
 - **BREAKING:** for AdGuard apps, the modifier validator accepts only the flag `i`
   in `$removeparam`, e.g. `$removeparam=/x/g` is not valid.
 - **BREAKING:** for AdGuard apps, the modifier validator accepts only the flags
@@ -730,12 +731,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - **BREAKING:** for AdGuard apps, the modifier validator rejects a value if its
   last unescaped `$` is before a letter or `~`, or at the end of the value, e.g.
   `$removeparam=/a$b/`, because the apps read it as the start of the modifiers.
-  For AdGuard browser extensions, it is only a warning.
+  For the other AdGuard products, it is only a warning.
 - For AdGuard browser extensions, the modifier validator accepts `$method`
   values in upper case.
 - **BREAKING:** for AdGuard apps, the modifier validator rejects an unescaped comma
   in a modifier value, e.g. `$cookie=/a,b/`, because the apps drop such a rule. For
-  AdGuard browser extensions, it is only a warning.
+  the other AdGuard products, it is only a warning.
 - The modifier validator names the problem of a modifier name that is not in lower
   case, e.g. `$SCRIPT`. For AdGuard apps, it is only a warning.
 - Conversion of `$redirect` rules to uBlock Origin does not repeat a resource

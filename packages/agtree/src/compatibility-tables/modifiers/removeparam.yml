@@ -83,7 +83,7 @@ adg_ext_chrome|adg_ext_opera|adg_ext_edge|adg_ext_firefox:
           \/.+\/[dgimsuvy]*
           |
           # parameter name
-          (?!\/)[^|]+
+          (?![~/])[^|]+
         )
       $
 

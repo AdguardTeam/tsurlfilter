@@ -16,6 +16,11 @@ import { type Platform, PlatformType, ProductCode } from './platform';
 const MODIFIER_LIST_START = /(?:^|[^\\])\$(?:[a-z~](?:[^$\\]|\\\$?)*)?$/i;
 
 /**
+ * Matches an unescaped `$`.
+ */
+const UNESCAPED_DOLLAR_SIGN = /(?:^|[^\\])\$/;
+
+/**
  * Problem of a modifier.
  */
 export interface ModifierProblem {
@@ -55,18 +60,40 @@ export class ModifierChecks {
     }
 
     /**
+     * Finds the last modifier whose value has an unescaped `$`.
+     *
+     * @param modifiers Modifiers of a rule.
+     *
+     * @returns Index of the modifier, or `-1` if there is none.
+     */
+    public static findLastDollarSign(modifiers: readonly Modifier[]): number {
+        let index = modifiers.length - 1;
+
+        while (index >= 0 && !UNESCAPED_DOLLAR_SIGN.test(modifiers[index].value?.value ?? '')) {
+            index -= 1;
+        }
+
+        return index;
+    }
+
+    /**
      * Checks a modifier value for characters that AdGuard apps read as a part of the modifier list, also inside a
      * regular expression: every unescaped comma, and the last unescaped `$` in some positions.
      *
-     * It does not know the other modifiers of the rule. So it also reports the value of `$cookie` in
-     * `$cookie=/[a$b]/,domain=/example\.org$/`, where the apps find the right `$`, because the last one is before `/`.
+     * The apps look for the last `$` of the whole rule. So the `$` in the value is not checked if a later modifier has
+     * one too, e.g. in `$cookie=/[a$b]/,domain=/example\.org$/`, where the apps find the right `$`.
      *
      * @param modifier Modifier node.
      * @param platform Platform to validate against.
+     * @param hasLaterDollarSign Whether a later modifier of the rule has an unescaped `$`.
      *
      * @returns Problems of the value. They are errors for AdGuard apps, and warnings for the other AdGuard platforms.
      */
-    public static checkListCharacters(modifier: Modifier, platform: Platform): ModifierProblem[] {
+    public static checkListCharacters(
+        modifier: Modifier,
+        platform: Platform,
+        hasLaterDollarSign = false,
+    ): ModifierProblem[] {
         if (platform.product !== ProductCode.Adg) {
             return [];
         }
@@ -78,7 +105,7 @@ export class ModifierChecks {
             messages.push(VALIDATION_ERROR_PREFIX.UNESCAPED_COMMA);
         }
 
-        if (MODIFIER_LIST_START.test(value)) {
+        if (!hasLaterDollarSign && MODIFIER_LIST_START.test(value)) {
             messages.push(VALIDATION_ERROR_PREFIX.DOLLAR_SIGN);
         }
 

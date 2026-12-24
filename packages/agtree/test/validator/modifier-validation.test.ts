@@ -1928,6 +1928,14 @@ test('an invalid value has no other warning', () => {
     });
 });
 
+test('the letter case of a name is reported before another error', () => {
+    const { error } = modifierValidator.validate([Platform.UboExtFirefox], parseModifier('SCRIPT=1'));
+    const { issues } = validateWithTable('SCRIPT=1', Platform.UboExtFirefox);
+
+    expect(error).toBe("Modifier names are case-sensitive: 'SCRIPT', use 'script'");
+    expect(issues?.map(({ messageId }) => messageId)).toEqual([error]);
+});
+
 test('a wrong platform is an error, and a legacy one is not', () => {
     const modifier = parseModifier('strict1p');
 

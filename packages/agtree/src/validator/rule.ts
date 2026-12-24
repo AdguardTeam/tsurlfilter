@@ -4,6 +4,7 @@
 
 import isIp from 'is-ip';
 
+import { ModifierChecks } from '../compatibility-tables/modifier-checks';
 import { modifiersCompatibilityTable } from '../compatibility-tables/modifiers';
 import { type Platform, PlatformType, ProductCode } from '../compatibility-tables/platform';
 import { scriptletsCompatibilityTable } from '../compatibility-tables/scriptlets';
@@ -167,9 +168,15 @@ export class RuleValidator {
         ));
         const reportedConflicts = new Set<string>();
         const validModifiers = new Set<Modifier>();
+        const lastDollarSign = ModifierChecks.findLastDollarSign(modifiers);
 
         modifiers.forEach((modifier, index) => {
-            const result = modifierValidator.validate([platform], modifier, rule.exception);
+            const result = modifierValidator.validate(
+                [platform],
+                modifier,
+                rule.exception,
+                index < lastDollarSign,
+            );
 
             if (result.error) {
                 ctx.addErrorFromNode(result.error, modifier);
