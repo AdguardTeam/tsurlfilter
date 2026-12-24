@@ -511,6 +511,7 @@ const GROUPS: ModifierGroup[] = [
             // the products use the text as it is
             'app=Example App (x64).exe|~example-helper+.exe',
             'app=com.example..app|Exam[le.exe',
+            String.raw`app=Example\,App.exe|com.example.app`,
         ],
         invalid: [
             {
@@ -784,7 +785,7 @@ const GROUPS: ModifierGroup[] = [
             },
             {
                 raw: "csp='child-src' 'none'",
-                error: "CSP directives should no be quoted for the modifier: 'csp': 'child-src'",
+                error: "CSP directives should not be quoted for the modifier: 'csp': 'child-src'",
                 issue: 'CSP_DIRECTIVE_QUOTED',
                 data: { directive: 'child-src' },
             },
@@ -801,6 +802,20 @@ const GROUPS: ModifierGroup[] = [
             },
         ],
     },
+    ...[Platform.AdgOsWindows, Platform.AdgExtChrome, Platform.UboExtChrome, Platform.AbpExtChrome].map((platform) => ({
+        name: `${platform.toHumanReadable()}, CSP directives that send reports`,
+        platform,
+        exactError: true,
+        invalid: ['report-uri', 'report-to', 'report-uri /csp', 'Report-To /csp'].map((value) => {
+            const [directive] = value.split(' ');
+            return {
+                raw: `csp=${value}`,
+                error: `CSP directive that sends reports is forbidden for the modifier: 'csp': '${directive}'`,
+                issue: 'FORBIDDEN_CSP_DIRECTIVE',
+                data: { directive },
+            };
+        }),
+    })),
     {
         name: 'Adblock Plus, CSP directives without a value',
         platform: Platform.AbpExtChrome,
@@ -861,6 +876,8 @@ const GROUPS: ModifierGroup[] = [
             // multiple permissions
             'permissions=storage-access=()\\, camera=()',
             'permissions=join-ad-interest-group=()\\, run-ad-auction=()\\, browsing-topics=()',
+            // AdGuard apps do not read this `$` as the start of the modifiers
+            'permissions=camera=("https://example.com/$")',
         ],
     },
     {
@@ -898,7 +915,7 @@ const GROUPS: ModifierGroup[] = [
             {
                 raw: 'permissions=autoplay=("*")',
                 // eslint-disable-next-line max-len
-                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': '*'",
+                error: "Origins in the value are invalid for the modifier and the directive: 'permissions': 'autoplay': '*'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
@@ -952,14 +969,14 @@ const GROUPS: ModifierGroup[] = [
             {
                 raw: 'permissions=autoplay=("hello" "https://example.com")',
                 // eslint-disable-next-line max-len
-                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello'",
+                error: "Origins in the value are invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
             {
                 raw: 'permissions=autoplay=("hello" "world")',
                 // eslint-disable-next-line max-len
-                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello', 'world'",
+                error: "Origins in the value are invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello', 'world'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
@@ -992,7 +1009,7 @@ const GROUPS: ModifierGroup[] = [
             {
                 raw: 'permissions=autoplay=("()" self)',
                 // eslint-disable-next-line max-len
-                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': '()'",
+                error: "Origins in the value are invalid for the modifier and the directive: 'permissions': 'autoplay': '()'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
@@ -1001,6 +1018,26 @@ const GROUPS: ModifierGroup[] = [
                 error: 'Unescaped comma in the value is not allowed for the modifier: \'permissions\': \'geolocation=("https://example.com", "https://*.example.com")\'',
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Unescaped comma in permission' },
+            },
+            // the wrong policy is reported, not the last one
+            {
+                raw: 'permissions=Autoplay=*|camera=()',
+                error: "Invalid Permissions-Policy directive for the modifier: 'permissions': 'Autoplay'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid permission directive', permission: 'Autoplay=*' },
+            },
+            {
+                raw: 'permissions=usb=()|midi=(),x|hid=()',
+                error: "Unescaped comma in the value is not allowed for the modifier: 'permissions': 'midi=(),x'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Unescaped comma in permission', permission: 'midi=(),x' },
+            },
+            {
+                raw: 'permissions=camera=("https://example.com/$a")',
+                // eslint-disable-next-line max-len
+                error: 'AdGuard apps read `$` as the start of the modifiers in the value of the modifier: \'permissions\': \'camera=("https://example.com/$a")\'',
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Dollar sign in permission' },
             },
             {
                 raw: 'permissions=storage-access=()\\, \\, camera=()',
@@ -1691,5 +1728,51 @@ describe('ModifierValidator.exists', () => {
         'third-party,important',
     ])('%s does not exist', (raw) => {
         expect(modifierValidator.exists(parseModifier(raw))).toBe(false);
+    });
+});
+
+describe('agreement of the modifier validator and the compatibility table', () => {
+    const VALUES = [
+        '',
+        '=a',
+        '=/a,b/',
+        String.raw`=a\,b`,
+        '=example.com',
+        '=%noop.js',
+        "=frame-src 'none'",
+        '=report-uri',
+        '=camera=()',
+        '=GET',
+    ];
+
+    test.each([
+        Platform.AdgOsWindows,
+        Platform.AdgExtChrome,
+        Platform.AdgAny,
+        Platform.UboExtFirefox,
+        Platform.AbpExtChrome,
+    ])('every modifier for %s', (platform) => {
+        const names = [...modifiersCompatibilityTable.getAll(platform).keys()];
+        const differences: string[] = [];
+
+        for (const name of names.flatMap((known) => [known, known.toUpperCase(), `~${known}`])) {
+            for (const text of VALUES.map((value) => `${name}${value}`)) {
+                const modifier = parseModifier(text);
+
+                for (const isException of [false, true]) {
+                    const result = modifierValidator.validate([platform], modifier, isException);
+                    const context = new ValidationContext();
+                    modifiersCompatibilityTable.validate(modifier, context, platform, isException);
+                    const hasWarning = context.issues?.some(({ type }) => type !== 'error') ?? false;
+
+                    if (context.valid !== result.valid || (result.valid && hasWarning !== Boolean(result.warn))) {
+                        differences.push(text);
+                    }
+                }
+            }
+        }
+
+        expect(names.length).toBeGreaterThan(0);
+        expect(differences).toEqual([]);
     });
 });

@@ -6,8 +6,9 @@ import { sprintf } from 'sprintf-js';
 
 import { Platform, ProductCode } from '../compatibility-tables';
 import { LegacyPlatformMapper } from '../compatibility-tables/legacy-platform-mapper';
+import { ModifierChecks, type ModifierProblem } from '../compatibility-tables/modifier-checks';
 import { modifiersCompatibilityTable } from '../compatibility-tables/modifiers';
-import { PlatformType } from '../compatibility-tables/platform';
+import { type ModifierDataSchema } from '../compatibility-tables/schemas';
 import { type Modifier } from '../nodes';
 import { NEWLINE, SPACE, UNDERSCORE } from '../utils/constants';
 import { isValidNoopModifier } from '../utils/noop-modifier';
@@ -17,35 +18,104 @@ import { getInvalidValidationResult, getValueRequiredValidationResult, type Vali
 import { validateValue } from './value';
 
 /**
- * Matches a comma that is not directly after a backslash.
- */
-const UNESCAPED_COMMA = /(?:^|[^\\]),/;
-
-/**
- * Checks the commas of a valid modifier value. AdGuard apps split the modifier
- * list at every unescaped comma, also inside a regular expression.
+ * Adds a problem to the result of a valid modifier.
  *
- * @param platform Platform to validate against.
- * @param modifier Parsed modifier AST node.
  * @param result Validation result of the modifier.
+ * @param problem Problem to add.
  *
- * @returns The given result, or a result that reports the comma.
+ * @returns The given result if the modifier is not valid or has no problem, otherwise a result with the problem.
  */
-const checkUnescapedComma = (platform: Platform, modifier: Modifier, result: ValidationResult): ValidationResult => {
-    if (
-        !result.valid
-        || platform.product !== ProductCode.Adg
-        || !modifier.value
-        || !UNESCAPED_COMMA.test(modifier.value.value)
-    ) {
+const addProblem = (result: ValidationResult, problem: ModifierProblem | null): ValidationResult => {
+    if (!result.valid || !problem) {
         return result;
     }
 
-    const message = `${VALIDATION_ERROR_PREFIX.UNESCAPED_COMMA}: '${modifier.name.value}'`;
+    return problem.isWarning
+        ? { valid: true, warn: result.warn ? `${result.warn}; ${problem.message}` : problem.message }
+        : getInvalidValidationResult(problem.message);
+};
 
-    return platform.type === PlatformType.Os
-        ? getInvalidValidationResult(message)
-        : { valid: true, warn: result.warn ? `${result.warn}; ${message}` : message };
+/**
+ * Checks a modifier against its compatibility data: is it assignable, negatable, etc.
+ *
+ * @param data Compatibility data of the modifier.
+ * @param platform Platform to validate against.
+ * @param modifier Parsed modifier AST node.
+ * @param isException Whether the modifier is used in exception rule.
+ *
+ * @returns Result of modifier validation.
+ */
+const validateAgainstData = (
+    data: ModifierDataSchema,
+    platform: Platform,
+    modifier: Modifier,
+    isException: boolean,
+): ValidationResult => {
+    const modifierName = modifier.name.value;
+
+    if (data.blockOnly && isException) {
+        return getInvalidValidationResult(`${VALIDATION_ERROR_PREFIX.BLOCK_ONLY}: '${modifierName}'`);
+    }
+
+    if (data.exceptionOnly && !isException) {
+        return getInvalidValidationResult(`${VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY}: '${modifierName}'`);
+    }
+
+    // e.g. '~domain=example.com'
+    if (!data.negatable && modifier.exception) {
+        return getInvalidValidationResult(`${VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER}: '${modifierName}'`);
+    }
+
+    // e.g. 'domain'
+    if (data.assignable) {
+        if (!modifier.value) {
+            // TODO: ditch value_optional after custom validators are implemented for value_format for all modifiers.
+            // This checking should be done in each separate custom validator.
+            // Whether the value may be omitted only in exception rules is expressed
+            // via the 'value_optional_exception_only' compatibility table flag
+            // (e.g. $csp, $permissions, $urltransform), while some modifiers can be used
+            // without a value in both blocking and exception rules (e.g. $cookie).
+            /**
+             * Some assignable modifiers can be used without a value,
+             * e.g. '@@||example.com^$cookie'.
+             */
+            if (data.valueOptional) {
+                /**
+                 * Some modifiers may omit the value only in exception rules,
+                 * e.g. '@@||example.com^$urltransform' is valid,
+                 * but '||example.com^$urltransform' is not.
+                 */
+                if (!data.valueOptionalExceptionOnly || isException) {
+                    return { valid: true };
+                }
+            }
+            // for other assignable modifiers the value is required
+            return getValueRequiredValidationResult(modifierName);
+        }
+
+        /**
+         * TODO: consider to return `{ valid: true, warn: 'Modifier value may be specified' }` (???)
+         * for $stealth modifier without a value
+         * but only after the extension will support value for $stealth:
+         * https://github.com/AdguardTeam/AdguardBrowserExtension/issues/2107.
+         */
+
+        if (!data.valueFormat) {
+            throw new Error(`${SOURCE_DATA_ERROR_PREFIX.NO_VALUE_FORMAT_FOR_ASSIGNABLE}: '${modifierName}'`);
+        }
+
+        return addProblem(
+            validateValue(modifier, data.valueFormat, data.valueFormatFlags, platform),
+            ModifierChecks.checkUnescapedComma(modifier, platform),
+        );
+    }
+
+    if (modifier?.value) {
+        // e.g. 'third-party=true'
+        return getInvalidValidationResult(`${VALIDATION_ERROR_PREFIX.VALUE_FORBIDDEN}: '${modifierName}'`);
+    }
+
+    return { valid: true };
 };
 
 /**
@@ -97,87 +167,22 @@ const validateForSpecificProduct = (
         return getInvalidValidationResult(`${VALIDATION_ERROR_PREFIX.REMOVED}: '${modifierName}'`);
     }
 
+    const result = validateAgainstData(specificBlockerData, platform, modifier, isException);
+
     if (specificBlockerData.deprecated) {
         if (!specificBlockerData.deprecationMessage) {
             throw new Error(`${SOURCE_DATA_ERROR_PREFIX.NO_DEPRECATION_MESSAGE}: '${modifierName}'`);
         }
         // prepare the message which is multiline in the yaml file
-        const warn = specificBlockerData.deprecationMessage.replace(NEWLINE, SPACE);
-        return {
-            valid: true,
-            warn,
-        };
+        const message = specificBlockerData.deprecationMessage.replace(NEWLINE, SPACE);
+        return addProblem(result, { message, isWarning: true });
     }
 
-    if (specificBlockerData.blockOnly && isException) {
-        return getInvalidValidationResult(`${VALIDATION_ERROR_PREFIX.BLOCK_ONLY}: '${modifierName}'`);
-    }
-
-    if (specificBlockerData.exceptionOnly && !isException) {
-        return getInvalidValidationResult(`${VALIDATION_ERROR_PREFIX.EXCEPTION_ONLY}: '${modifierName}'`);
-    }
-
-    // e.g. '~domain=example.com'
-    if (!specificBlockerData.negatable && modifier.exception) {
-        return getInvalidValidationResult(`${VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER}: '${modifierName}'`);
-    }
-
-    // e.g. 'domain'
-    if (specificBlockerData.assignable) {
-        if (!modifier.value) {
-            // TODO: ditch value_optional after custom validators are implemented for value_format for all modifiers.
-            // This checking should be done in each separate custom validator.
-            // Whether the value may be omitted only in exception rules is expressed
-            // via the 'value_optional_exception_only' compatibility table flag
-            // (e.g. $csp, $permissions, $urltransform), while some modifiers can be used
-            // without a value in both blocking and exception rules (e.g. $cookie).
-            /**
-             * Some assignable modifiers can be used without a value,
-             * e.g. '@@||example.com^$cookie'.
-             */
-            if (specificBlockerData.valueOptional) {
-                /**
-                 * Some modifiers may omit the value only in exception rules,
-                 * e.g. '@@||example.com^$urltransform' is valid,
-                 * but '||example.com^$urltransform' is not.
-                 */
-                if (!specificBlockerData.valueOptionalExceptionOnly || isException) {
-                    return { valid: true };
-                }
-            }
-            // for other assignable modifiers the value is required
-            return getValueRequiredValidationResult(modifierName);
-        }
-
-        /**
-         * TODO: consider to return `{ valid: true, warn: 'Modifier value may be specified' }` (???)
-         * for $stealth modifier without a value
-         * but only after the extension will support value for $stealth:
-         * https://github.com/AdguardTeam/AdguardBrowserExtension/issues/2107.
-         */
-
-        if (!specificBlockerData.valueFormat) {
-            throw new Error(`${SOURCE_DATA_ERROR_PREFIX.NO_VALUE_FORMAT_FOR_ASSIGNABLE}: '${modifierName}'`);
-        }
-
-        return checkUnescapedComma(
-            platform,
-            modifier,
-            validateValue(modifier, specificBlockerData.valueFormat, specificBlockerData.valueFormatFlags, platform),
-        );
-    }
-
-    if (modifier?.value) {
-        // e.g. 'third-party=true'
-        return getInvalidValidationResult(`${VALIDATION_ERROR_PREFIX.VALUE_FORBIDDEN}: '${modifierName}'`);
-    }
-
-    return { valid: true };
+    return result;
 };
 
 /**
  * Validates a modifier whose name is known only in lower case, e.g. `$SCRIPT`.
- * AdGuard apps ignore the letter case of modifier names, other products do not.
  *
  * @param platforms Platforms to validate against.
  * @param modifier Parsed modifier AST node.
@@ -192,29 +197,20 @@ const validateNameInOtherCase = (
     name: string,
     isException: boolean,
 ): ValidationResult => {
-    const isAdgOs = platforms.length > 0 && platforms.every(({ product, type }) => (
-        product === ProductCode.Adg && type === PlatformType.Os
-    ));
+    const problem = ModifierChecks.checkNameCase(modifier.name.value, platforms);
 
-    if (!isAdgOs) {
-        return getInvalidValidationResult(
-            `${VALIDATION_ERROR_PREFIX.NAME_CASE_SENSITIVE}: '${modifier.name.value}', use '${name}'`,
-        );
+    if (!problem.isWarning) {
+        return getInvalidValidationResult(problem.message);
     }
 
-    const result = validateForSpecificProduct(
-        platforms,
-        { ...modifier, name: { ...modifier.name, value: name } },
-        isException,
+    return addProblem(
+        validateForSpecificProduct(
+            platforms,
+            { ...modifier, name: { ...modifier.name, value: name } },
+            isException,
+        ),
+        problem,
     );
-
-    if (!result.valid) {
-        return result;
-    }
-
-    const message = `${VALIDATION_ERROR_PREFIX.NAME_NOT_LOWER_CASE}: '${modifier.name.value}'`;
-
-    return { valid: true, warn: result.warn ? `${result.warn}; ${message}` : message };
 };
 
 /**

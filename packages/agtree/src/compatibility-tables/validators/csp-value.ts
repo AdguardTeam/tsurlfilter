@@ -31,8 +31,6 @@ const ALLOWED_CSP_DIRECTIVES = new Set([
     'plugin-types',
     'prefetch-src',
     'referrer',
-    'report-to',
-    'report-uri',
     'require-trusted-types-for',
     'sandbox',
     'script-src',
@@ -45,6 +43,12 @@ const ALLOWED_CSP_DIRECTIVES = new Set([
     'upgrade-insecure-requests',
     'worker-src',
 ]);
+
+/**
+ * Directives that send reports to an address. The products drop a rule that contains one of them, because it would
+ * tell the address which pages the user visits.
+ */
+const FORBIDDEN_CSP_DIRECTIVES = new Set(['report-to', 'report-uri']);
 
 /**
  * Validates csp_value format.
@@ -87,6 +91,11 @@ const validateCspValue = (value: string, ctx: ValidationContext, platform?: Plat
 
             if (!directive) {
                 ctx.addError('EMPTY_CSP_DIRECTIVE');
+                return;
+            }
+
+            if (FORBIDDEN_CSP_DIRECTIVES.has(directive.toLowerCase())) {
+                ctx.addError('FORBIDDEN_CSP_DIRECTIVE', { directive });
                 return;
             }
 

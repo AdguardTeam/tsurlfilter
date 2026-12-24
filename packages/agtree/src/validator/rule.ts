@@ -13,14 +13,24 @@ import {
     type AnyRule,
     CosmeticRuleType,
     type HtmlFilteringRule,
+    type Modifier,
     type NetworkRule,
     NetworkRuleType,
     NodeType,
     RuleCategory,
     type ScriptletInjectionRule,
 } from '../nodes';
+import {
+    COMMA,
+    EQUALS,
+    NEGATION_MARKER,
+    NETWORK_RULE_SEPARATOR,
+    SLASH,
+} from '../utils/constants';
 import { QuoteType, QuoteUtils } from '../utils/quotes';
 import { RegExpUtils } from '../utils/regexp';
+import { AdgAttributeSelectors } from '../utils/special-attributes';
+import { SPECIAL_PSEUDO_CLASS_NAMES } from '../utils/special-pseudo-classes';
 import { SYNTAX_UBO } from '../utils/syntax-flags';
 
 import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from './constants';
@@ -48,10 +58,20 @@ const SINGLE_USE_MODIFIERS: readonly ReadonlySet<string>[] = [
 const REMOVEPARAM_MODIFIERS: ReadonlySet<string> = new Set(['removeparam', 'queryprune']);
 
 /**
- * Matches a regular expression in the value of `$removeparam` with other flags
- * than a single `i`.
+ * The only flag of a regular expression in `$removeparam` for AdGuard apps and uBlock Origin.
  */
-const INVALID_REMOVEPARAM_FLAGS = /^\/.+\/(?!i?$)[a-z]*$/;
+const REMOVEPARAM_REGEXP_FLAG = 'i';
+
+/**
+ * Matches a regular expression of `$removeparam` as the AdGuard browser
+ * extension reads it: the text up to the first unescaped `/`, and the flags.
+ */
+const EXTENSION_REMOVEPARAM_REGEXP = /^\/((?:\\\/|[^/])*)(?:\/([^/]*))?/;
+
+/**
+ * Matches one character of a modifier name.
+ */
+const MODIFIER_NAME_CHARACTER = /[a-z\d-]/i;
 
 /**
  * Prefix of a `$removeheader` value that removes a request header.
@@ -72,13 +92,8 @@ const CHILD_COMBINATOR = '>';
  * Pseudo-class and attribute names that AdGuard apps read only at the end of an
  * HTML filtering selector.
  */
-const HTML_CONTENT_PSEUDO_CLASSES: ReadonlySet<string> = new Set(['contains', '-abp-contains', 'has-text']);
-const HTML_CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set([
-    'tag-content',
-    'wildcard',
-    'min-length',
-    'max-length',
-]);
+const HTML_CONTENT_PSEUDO_CLASSES: ReadonlySet<string> = new Set(SPECIAL_PSEUDO_CLASS_NAMES);
+const HTML_CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set(Object.values(AdgAttributeSelectors));
 
 /**
  * Matches the pattern of a `$network` rule: an optional `|`, an IPv4 address or
@@ -87,21 +102,15 @@ const HTML_CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set([
 const NETWORK_ADDRESS_PATTERN = /^\|?(?:([\d.]+)|\[([\da-f:.]+)\])(?::\d{1,5})?\^?$/i;
 
 /**
- * Matches a possible modifier name after the last `$` of a pattern, and the
- * character after the name.
- */
-const MISTYPED_MODIFIER_PATTERN = /\$~?([a-z\d][a-z\d-]*)([^$=,])[^$]*$/i;
-
-/**
  * Matches the characters that cannot be in a domain of a cosmetic rule.
  */
 const INVALID_DOMAIN_CHARACTERS = /[|^/]/;
 
 /**
- * Same as {@link INVALID_DOMAIN_CHARACTERS} for uBlock Origin, where a domain
- * can be followed by a path, e.g. `example.com/path##.ad`.
+ * Same as {@link INVALID_DOMAIN_CHARACTERS} for AdGuard and uBlock Origin, where a domain can be followed by a path,
+ * e.g. `example.com/path##.ad`.
  */
-const INVALID_UBO_DOMAIN_CHARACTERS = /[|^]|^\//;
+const INVALID_DOMAIN_WITH_PATH_CHARACTERS = /[|^]|^\//;
 
 /**
  * Checks a whole rule, including the parts that need more than one modifier.
@@ -132,23 +141,37 @@ export class RuleValidator {
     private static validateNetworkRule(rule: NetworkRule, platform: Platform, ctx: ValidationContext): void {
         const modifiers = rule.modifiers?.children ?? [];
         const names = modifiers.map((modifier) => modifier.name.value.toLowerCase());
+        // As they are written in the rule, with the `~` of negated modifiers
+        const writtenNames = modifiers.map(({ exception, name }) => (
+            exception ? `${NEGATION_MARKER}${name.value}` : name.value
+        ));
+        const reportedConflicts = new Set<string>();
+        const validModifiers = new Set<Modifier>();
 
         modifiers.forEach((modifier, index) => {
             const result = modifierValidator.validate([platform], modifier, rule.exception);
 
             if (result.error) {
                 ctx.addErrorFromNode(result.error, modifier);
+            } else {
+                validModifiers.add(modifier);
             }
 
             if (result.warn) {
                 ctx.addWarningFromNode(result.warn, modifier);
             }
 
-            for (const conflict of modifiersCompatibilityTable.findConflicts(names[index], names, platform)) {
-                ctx.addErrorFromNode(
-                    `${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: '${names[index]}', '${conflict}'`,
-                    modifier,
-                );
+            for (const conflict of modifiersCompatibilityTable.findConflicts(names[index], writtenNames, platform)) {
+                // Both modifiers of a pair can declare the conflict
+                const pair = [writtenNames[index], conflict].sort().join();
+
+                if (!reportedConflicts.has(pair)) {
+                    reportedConflicts.add(pair);
+                    ctx.addErrorFromNode(
+                        `${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: '${writtenNames[index]}', '${conflict}'`,
+                        modifier,
+                    );
+                }
             }
         });
 
@@ -164,6 +187,13 @@ export class RuleValidator {
 
         RuleValidator.validateModifierCombinations(rule, names, platform, ctx);
 
+        modifiers.forEach((modifier, index) => {
+            // A modifier with an error is already reported
+            if (validModifiers.has(modifier) && REMOVEPARAM_MODIFIERS.has(names[index])) {
+                RuleValidator.validateRemoveparamRegexp(modifier, platform, ctx);
+            }
+        });
+
         if (RegExpUtils.isRegexPattern(pattern)) {
             return;
         }
@@ -172,7 +202,7 @@ export class RuleValidator {
             ctx.addWarningFromNode(RULE_VALIDATION_MESSAGE.PATTERN_WHITESPACE, rule.pattern);
         }
 
-        const mistypedName = rule.modifiers ? undefined : MISTYPED_MODIFIER_PATTERN.exec(pattern)?.[1];
+        const mistypedName = rule.modifiers ? undefined : RuleValidator.readMistypedName(pattern);
 
         if (mistypedName && modifiersCompatibilityTable.has(mistypedName)) {
             ctx.addWarningFromNode(
@@ -220,23 +250,11 @@ export class RuleValidator {
             ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.DENYALLOW_PATTERN, rule.pattern);
         }
 
-        // https://adguard.com/kb/general/ad-filtering/create-own-filters/#removeparam-modifier
-        if (isApp) {
-            modifiers.forEach((modifier, index) => {
-                if (
-                    REMOVEPARAM_MODIFIERS.has(names[index])
-                    && INVALID_REMOVEPARAM_FLAGS.test(modifier.value?.value ?? '')
-                ) {
-                    ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_REMOVEPARAM_FLAGS, modifier);
-                }
-            });
-        }
-
         // https://adguard.com/kb/general/ad-filtering/create-own-filters/#header-modifier
         if (isExtension && names.includes('header')) {
             const removeHeader = modifiers[names.indexOf('removeheader')];
 
-            if (removeHeader?.value?.value.includes(REQUEST_HEADER_PREFIX)) {
+            if (removeHeader?.value?.value.toLowerCase().includes(REQUEST_HEADER_PREFIX)) {
                 ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.HEADER_WITH_REQUEST_HEADER, removeHeader);
             }
         }
@@ -252,6 +270,73 @@ export class RuleValidator {
                 ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.MATCH_CASE_WITHOUT_REGEXP, rule.pattern);
             }
         }
+    }
+
+    /**
+     * Validates the regular expression in the value of `$removeparam`. Another value is not checked.
+     *
+     * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#removeparam-modifier}
+     *
+     * @param modifier `$removeparam` modifier.
+     * @param platform Platform to validate against.
+     * @param ctx Validation context to collect issues into.
+     */
+    private static validateRemoveparamRegexp(modifier: Modifier, platform: Platform, ctx: ValidationContext): void {
+        const written = modifier.value?.value ?? '';
+        const value = written.startsWith(NEGATION_MARKER) ? written.slice(NEGATION_MARKER.length) : written;
+
+        if (!value.startsWith(SLASH)) {
+            return;
+        }
+
+        const end = value.lastIndexOf(SLASH);
+        let source = value.slice(SLASH.length, end);
+        let flags = value.slice(end + SLASH.length);
+
+        if (platform.product === ProductCode.Adg && platform.type !== PlatformType.Os) {
+            // The browser extension ends the regular expression at the first unescaped `/`
+            [, source = '', flags = ''] = EXTENSION_REMOVEPARAM_REGEXP.exec(value) ?? [];
+        } else if (flags !== '' && flags !== REMOVEPARAM_REGEXP_FLAG) {
+            // uBlock Origin uses such a value as a parameter name
+            if (platform.product === ProductCode.Adg) {
+                ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_REMOVEPARAM_FLAGS, modifier);
+            }
+            return;
+        }
+
+        try {
+            new RegExp(source, flags);
+        } catch {
+            ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_REMOVEPARAM_REGEXP, modifier);
+        }
+    }
+
+    /**
+     * Reads a possible modifier name after the last `$` of a pattern.
+     *
+     * @param pattern Pattern of a rule without modifiers.
+     *
+     * @returns Name, or `undefined` if there is no name, or nothing, `=` or `,` follows it.
+     */
+    private static readMistypedName(pattern: string): string | undefined {
+        const separator = pattern.lastIndexOf(NETWORK_RULE_SEPARATOR);
+
+        if (separator === -1) {
+            return undefined;
+        }
+
+        const start = separator + (pattern[separator + 1] === NEGATION_MARKER ? 2 : 1);
+        let end = start;
+
+        while (end < pattern.length && MODIFIER_NAME_CHARACTER.test(pattern[end])) {
+            end += 1;
+        }
+
+        const next = pattern[end];
+
+        return end === start || next === undefined || next === EQUALS || next === COMMA
+            ? undefined
+            : pattern.slice(start, end);
     }
 
     /**
@@ -292,8 +377,8 @@ export class RuleValidator {
      * @param ctx Validation context to collect issues into.
      */
     private static validateCosmeticRule(rule: AnyCosmeticRule, platform: Platform, ctx: ValidationContext): void {
-        const invalidCharacters = platform.product === ProductCode.Ubo
-            ? INVALID_UBO_DOMAIN_CHARACTERS
+        const invalidCharacters = platform.product === ProductCode.Ubo || platform.product === ProductCode.Adg
+            ? INVALID_DOMAIN_WITH_PATH_CHARACTERS
             : INVALID_DOMAIN_CHARACTERS;
 
         for (const domain of rule.domains.children) {
@@ -359,7 +444,7 @@ export class RuleValidator {
 
             for (const part of selector.children) {
                 if (part.type === NodeType.PseudoClassSelector) {
-                    hasContentSelector ||= HTML_CONTENT_PSEUDO_CLASSES.has(part.name.value);
+                    hasContentSelector ||= HTML_CONTENT_PSEUDO_CLASSES.has(part.name.value.toLowerCase());
                 } else if (part.type === NodeType.AttributeSelector) {
                     hasContentSelector ||= HTML_CONTENT_ATTRIBUTES.has(part.name.value);
                 } else if (

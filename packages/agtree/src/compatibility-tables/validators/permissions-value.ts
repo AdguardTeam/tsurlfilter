@@ -31,12 +31,18 @@ const EMPTY_PERMISSIONS_ALLOWLIST = `${OPEN_PARENTHESIS}${CLOSE_PARENTHESIS}`;
 /**
  * Matches the separator of permissions: `|` or an escaped comma.
  */
-export const PERMISSIONS_SEPARATOR = /\||\\,/;
+const PERMISSIONS_SEPARATOR = /\||\\,/;
 
 /**
  * Matches a directive name. The names are not checked against a list, because the adblockers accept any of them.
  */
 const DIRECTIVE_NAME = /^[a-z][a-z\d-]*$/;
+
+/**
+ * Matches a `$` that starts the modifier list for the adblockers, so it cuts the value: an unescaped `$` before a
+ * letter, before `~` or at the end.
+ */
+const MODIFIER_LIST_START = /(?:^|[^\\])\$(?:[a-z~]|$)/i;
 
 /**
  * Checks whether the given origin is valid for Permissions allowlist.
@@ -125,6 +131,10 @@ const validateSinglePermission = (permission: string): string | null => {
         return 'Unescaped comma in permission';
     }
 
+    if (MODIFIER_LIST_START.test(permission)) {
+        return 'Dollar sign in permission';
+    }
+
     // Only the first `=` is a separator, an origin can contain others
     const separatorIndex = permission.indexOf(EQUALS);
 
@@ -155,7 +165,7 @@ const validatePermissionsValue = (value: string, ctx: ValidationContext): void =
 
         const error = validateSinglePermission(permission);
         if (error) {
-            ctx.addError('INVALID_PERMISSIONS_VALUE', { message: error });
+            ctx.addError('INVALID_PERMISSIONS_VALUE', { message: error, permission });
             return;
         }
     }

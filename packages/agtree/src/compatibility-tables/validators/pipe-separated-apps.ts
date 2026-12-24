@@ -4,10 +4,11 @@
 
 import { parseAppList } from '../../ast-utils/parsing';
 import { type AppList } from '../../nodes';
-import { COMMA, WILDCARD } from '../../utils/constants';
+import { WILDCARD } from '../../utils/constants';
 import { RegExpUtils } from '../../utils/regexp';
 
 import { type ValidationContext, type Validator } from './types';
+import { UNESCAPED_COMMA } from './unescaped-comma';
 
 /**
  * Checks whether the given value is a valid app name, app name prefix with a
@@ -27,10 +28,11 @@ const isValidAppModifierValue = (value: string): boolean => {
         }
     }
 
-    // The products use any other text as a name, e.g. `Example App (x64).exe`. A wildcard works only at the end.
+    // The products use any other text as a name, e.g. `Example App (x64).exe`. A comma
+    // must be escaped, and a wildcard works only at the end.
     const name = value.endsWith(WILDCARD) ? value.slice(0, -WILDCARD.length) : value;
 
-    return name.length > 0 && !name.includes(WILDCARD) && !name.includes(COMMA);
+    return name.length > 0 && !name.includes(WILDCARD) && !UNESCAPED_COMMA.test(name);
 };
 
 /**

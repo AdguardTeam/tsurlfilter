@@ -563,6 +563,10 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
         error: "Modifier 'rewrite' cannot be negated",
     },
     {
+        actual: '||example.com^$redirect=%%noopjs',
+        error: "Redirect resource '%%noopjs' has no AdGuard equivalent",
+    },
+    {
         actual: '||example.com/resource$redirect=this-redirect-name-does-not-exist',
         error: "Redirect resource 'this-redirect-name-does-not-exist' has no AdGuard equivalent",
     },
@@ -574,6 +578,17 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
 
 // Based on https://github.com/AdguardTeam/Scriptlets/blob/673d48442bb43c7e32caeaeee13a33f94985a9a2/tests/api/index.spec.js#L685-L781
 const TO_UBO_ROWS: ConversionRow[] = [
+    // `%` is a prefix of uBlock Origin, so the rule stays as it is
+    {
+        actual: '||example.com^$redirect=%noopjs',
+        expected: ['||example.com^$redirect=%noopjs'],
+        shouldConvert: false,
+    },
+    {
+        actual: '||example.com^$script,redirect-rule=%noop.js:100',
+        expected: ['||example.com^$script,redirect-rule=%noop.js:100'],
+        shouldConvert: false,
+    },
     {
         actual: '||example.com^$script,redirect=noopjs:99',
         expected: ['||example.com^$script,redirect=noop.js'],
