@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 /**
- * @file Shared error/usage reporting for the DevEx bridge CLI helpers
- * (check-pr-open.mjs, check-package-lists.mjs). Each of these used to inline
- * its own `fail`/`usageError` — the same console.error + process.exit with the
- * same `::error::` annotation prefix. This module is the single source for
- * those helpers so the annotation format and the exit-code contract cannot
- * drift between scripts.
+ * @file Shared error/usage reporting for the CLI helpers in this directory.
+ * Some of them used to inline their own `fail`/`usageError` — the same
+ * console.error + process.exit with the same `::error::` annotation prefix.
+ * This module is the single source for those helpers so the annotation format
+ * and the exit-code contract cannot drift between scripts.
  *
- * Annotation policy: `::error::` / `::warning::` are written to stderr, which
- * GitHub renders as step annotations. The prefix + exit-code contract is
- * carried over from the inlined helpers this module replaces (it does not keep
- * their output byte-for-byte — e.g. a developer running the local CLI also sees
- * the `::error::` prefix in their terminal).
+ * Annotation policy: `::error::` is written to stderr, which GitHub renders as
+ * a step annotation. The prefix + exit-code contract is carried over from the
+ * inlined helpers this module replaces (it does not keep their output
+ * byte-for-byte — e.g. a developer running the local CLI also sees the
+ * `::error::` prefix in their terminal).
  * Keeping one shared format means CI annotation rendering and local
  * diagnostics cannot drift apart.
  */

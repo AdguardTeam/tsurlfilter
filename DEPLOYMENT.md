@@ -43,7 +43,8 @@ derived from the package changelog and injected temporarily by
    `Prepare release tsurlfilter v4.2.0`.
 2. **Merge**: review and merge the release PR into `master`.
 3. **Publish**: `publish-release.yml` auto-fires on the merged
-   `release-bump/<package>-v<version>` PR — Docker test + build → npm publish
+   `release-bump/<package>-v<version>` PR — Docker test + build → check of the
+   dependency floors (see [Publishing order](#publishing-order)) → npm publish
    (`@adguard/dnr-rulesets` releases publish to the internal Artifact Keeper
    instead of npm; its npm package is fed by the weekly `latest`-line snapshot
    of `publish-stable-dnr-rulesets.yml`, see AG-59859) → tag
@@ -54,8 +55,12 @@ derived from the package changelog and injected temporarily by
 There is no version-increment workflow. Start the next release by dispatching
 `prepare-release.yml` with the next version.
 
-For a dry-run of the publish pipeline without touching the registry, dispatch
-`publish-release.yml` with `dry_run: true`.
+For a dry-run of the publish pipeline, dispatch `publish-release.yml` with
+`dry_run: true`. It does not publish, tag, or release, but `--dry-run` still
+contacts the registry and fails if a non-deprecated stable version is already
+published; a published prerelease or deprecated version still passes. An npm
+dry-run also still needs approval in the `npm` environment (Artifact Keeper
+publish is ungated).
 
 ### Re-running a release manually
 
@@ -205,14 +210,65 @@ logger, css-tokenizer, agtree, eslint-plugin-logger-context
 
 The order is enforced at release time. A packed `workspace:^` dependency is
 rewritten to `^<its latest changelog version>`, the *floor* of the range, and
-the workspace tests never run against that floor. After the "versions exist on
-npm" check, the publish workflow therefore runs
-`scripts/ci/check-dependency-floors.mjs`: it installs the tarball with each
-`@adguard/*` dependency at its exact floor and imports every importable ES
-module entry point, so a package that imports an API its dependency's last
-release does not have fails before it is published. Release the dependency
-first, then give the consumer a floor at or above that release (its
-changelog's latest released version).
+the workspace tests never run against that floor. Before it publishes, the
+workflow therefore runs two checks on the packed tarball. They cover the
+`@adguard/*` packages in its manifest, also the ones from other repositories:
+
+1. `scripts/ci/check-dependency-floor-versions.mjs` checks that each floor
+   version of `dependencies`, `peerDependencies` and `devDependencies` exists on
+   npm.
+2. `scripts/ci/check-dependency-floors.mjs` installs the tarball with
+   `dependencies` and `peerDependencies` at their exact floors and bundles every
+   JavaScript file of the package with esbuild. A package that imports a name, a
+   subpath or a module that the floor of a dependency does not have fails here. No
+   code of the packages runs, so files that need a browser are checked as well.
+
+The second check only finds what a bundler can know without running the code.
+These problems are known to pass:
+
+- a missing name of a CommonJS file with the extension `.js`, such as the one of
+  `@adguard/assistant`, or of a `.cjs` file that re-exports another file. The
+  names of other `.cjs` files, such as `@adguard/dnr-converter/cli`, are checked
+- a missing name of a dependency that has `export *` from such a file, or from a
+  package of another scope
+- a name that is missing only in the file for Node. When a package has several files
+  for the same import, esbuild takes the one for browsers or bundlers
+- a missing property of a value, such as a default import or the result of
+  `import()` or `require()`. The value of `import * as dep` is only checked where
+  the code reads `dep.name`, not in `const { name } = dep`
+- a missing file that the code looks up itself, such as the redirects that the
+  CLI of `@adguard/tswebextension` copies from `@adguard/scriptlets`
+- an import that Node cannot resolve but a bundler can, such as a file without
+  its extension
+- an import of an `@adguard/*` package that is not declared, if a dependency
+  brings it along
+- an entry point of the package itself that is not in the tarball
+- a missing type, because `.d.ts` files are not checked
+
+It can also fail when no floor is too low:
+
+- the code reads a name from `import * as` only to find out if the dependency has
+  it, or a CommonJS file has code that an ES module does not allow, such as a
+  `with` statement or `delete name`. Both work in Node
+- a new release of a package breaks one of the dependencies. The packages that
+  only a dependency declares are installed in their newest allowed version, as for
+  a user
+
+When the first check prints `Not on npm`, release that dependency, then start the
+publishing again for the same commit. When it prints `Could not be checked on
+npm`, npm itself failed, for example because the registry did not answer. Then run
+the job again.
+
+When the second check fails because a floor does not have what is imported, the
+floor must be raised:
+
+1. Look for a release of that dependency that has it. If there is none, release a
+   new version of the dependency first.
+2. Raise the floor to that release, in the `package.json` of the package or in the
+   catalog of `pnpm-workspace.yaml`. Only the floor of a `workspace:^` dependency
+   cannot be raised by hand, because it is the latest version in the changelog of
+   the dependency.
+3. Publish the package from a later commit that has the new floor (`ref`).
 
 `@adguard/dnr-converter` also has a peer dependency on the external
 `@adguard/re2-wasm` (published from `ext-re2-wasm`, Wave 4A/4B) — consumed from

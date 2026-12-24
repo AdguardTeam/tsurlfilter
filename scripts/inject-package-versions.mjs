@@ -1,19 +1,17 @@
 #!/usr/bin/env node
 /**
- * @file Injects temporary package versions into workspace manifests, in two
- * modes:
+ * @file Injects temporary package versions into workspace manifests, so
+ * `workspace:^` dependencies resolve to real released semver at pack time.
  *
- *   Release mode (--package <name> --version <ver>, used by the publish
- *   pipeline): stamps the selected package with the given release version and
- *   every other publishable package with the latest released version from its
- *   own CHANGELOG.md, so `workspace:^` dependencies resolve to real released
- *   semver at pack time.
+ * Every publishable package gets the latest released version from its own
+ * CHANGELOG.md. With `--package <name> --version <ver>`, which the publish
+ * pipeline uses, the selected package gets the given release version instead.
  *
  * The repository root is resolved from the script's own location (scripts/),
  * not the process CWD, so the script works from any directory and can never
  * scan the wrong/empty packages/ folder.
  *
- * Usage: node scripts/inject-package-versions.mjs --package <name> --version <ver>
+ * Usage: node scripts/inject-package-versions.mjs [--package <name> --version <ver>]
  */
 
 import fs from 'node:fs';
@@ -81,7 +79,8 @@ if (releasePackage && !packageDirs.includes(releasePackage)) {
 for (const packageDir of packageDirs) {
     const packagePath = path.join(packagesDir, packageDir, 'package.json');
     const changelogPath = path.join(packagesDir, packageDir, 'CHANGELOG.md');
-    const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
+    const manifestSource = fs.readFileSync(packagePath, 'utf8');
+    const packageJson = JSON.parse(manifestSource);
     const changelog = fs.readFileSync(changelogPath, 'utf8');
     const latestRelease = changelog.match(RELEASE_HEADING_PATTERN)?.[1];
 
@@ -98,7 +97,6 @@ for (const packageDir of packageDirs) {
     // '{\n  ' prefix also matches 4-space files and rewrites them with
     // 2-space indentation, polluting diffs. Tolerate CRLF line endings and
     // keep single-line/minified manifests single-line.
-    const manifestSource = fs.readFileSync(packagePath, 'utf8');
     const indentMatch = manifestSource.match(/^{\r?\n([ \t]+)/);
     const indentation = indentMatch ? indentMatch[1] : manifestSource.includes('\n') ? '    ' : '';
     // Preserve the manifest's original line endings (CRLF vs LF) so a rewrite
