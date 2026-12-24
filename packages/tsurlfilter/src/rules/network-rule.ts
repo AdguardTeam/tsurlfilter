@@ -480,25 +480,6 @@ const stripWrittenModifiers = (text: string, shouldStrip: (name: string) => bool
 const isBadfilterModifier = (name: string): boolean => name === NETWORK_RULE_OPTIONS.BADFILTER;
 
 /**
- * Name of the `$domain` alias of other syntaxes, as it appears in the written
- * rule text.
- */
-const DOMAIN_ALIAS_OPTION_NAME = 'from';
-
-/**
- * Checks whether the modifier name restricts a rule by domain.
- *
- * `$domain` has the `$from` alias in other syntaxes, and both are dropped when a
- * rule with `$domain` disables the target rule only partially.
- *
- * @param name Modifier name.
- *
- * @returns True for `$domain` and its alias.
- */
-export const isDomainModifier = (name: string): boolean => name === NETWORK_RULE_OPTIONS.DOMAIN
-    || name === DOMAIN_ALIAS_OPTION_NAME;
-
-/**
  * Basic network filtering rule.
  *
  * @see {@link https://kb.adguard.com/en/general/how-to-create-your-own-ad-filters#basic-rules}
@@ -1822,8 +1803,8 @@ export class NetworkRule implements IRule {
             return withoutBadfilter === targetText;
         }
 
-        return stripWrittenModifiers(withoutBadfilter, isDomainModifier)
-                === stripWrittenModifiers(targetText, isDomainModifier)
+        return stripWrittenModifiers(withoutBadfilter, DomainModifier.isDomainModifierName)
+                === stripWrittenModifiers(targetText, DomainModifier.isDomainModifierName)
             && DomainModifier.haveIntersection(
                 this.getPermittedDomains(),
                 specifiedRule.getPermittedDomains(),
