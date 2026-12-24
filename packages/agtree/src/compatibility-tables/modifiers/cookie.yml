@@ -1,4 +1,4 @@
-adg_os_any|adg_ext_any:
+common:
   name: cookie
   description: |-
     The `$cookie` modifier completely changes rule behavior.
@@ -7,4 +7,68 @@ adg_os_any|adg_ext_any:
   assignable: true
   negatable: false
   value_optional: true
-  value_format: ^([^;=\s]*?)((?:;(maxAge=\d+;?)?|(sameSite=(lax|none|strict);?)?){1,3})(?<!;)$
+
+adg_os_any:
+  conflicts:
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+    - csp
+    - jsonprune
+    - xmlprune
+    - elemhide
+    - generichide
+    - specifichide
+    - content
+    - jsinject
+    - extension
+    - urlblock
+    - genericblock
+    - script
+    - image
+    - xmlhttprequest
+    - ping
+    - subdocument
+    - object
+    - stylesheet
+    - other
+    - media
+    - websocket
+    - font
+  value_format: |-
+    (?xi)
+      ^
+        (?:
+          # regexp pattern without flags
+          \/.+\/
+          |
+          # cookie name
+          [^;=\s]*
+        )
+        # attributes, `sameSite=none` is not supported
+        (?:;(?:maxAge=\d+|sameSite=(?:lax|strict))){0,2}
+      $
+
+adg_ext_any:
+  value_format: |-
+    (?xi)
+      ^
+        (?:
+          # regexp pattern without flags
+          \/.+\/
+          |
+          # cookie name
+          [^;=\s]*
+        )
+        # attributes
+        (?:;(?:maxAge=\d+|sameSite=(?:lax|none|strict))){0,2}
+      $

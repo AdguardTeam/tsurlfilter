@@ -3,7 +3,7 @@
         "target": {
             "invariant": "converted-output-valid-for-target",
             "family": "adguard-dialect-and-validator",
-            "count": 8,
+            "count": 3,
             "issue": "v6-architecture"
         }
     }

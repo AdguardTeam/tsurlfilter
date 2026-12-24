@@ -6,36 +6,9 @@ import { ValidationPlatform, ValidationVerdict } from '../test/cases/_schema';
 export const GENERATED_DEFECTIVE_ROWS = new Set([
     'SCRIPTLET-ubo-close-window',
     'MOD-adg-app',
-    'MOD-adg-denyallow',
-    'MOD-adg-important',
-    'MOD-adg-method',
-    'MOD-adg-popup',
-    'MOD-adg-strict-first-party',
-    'MOD-adg-strict-third-party',
-    'MOD-adg-object',
-    'MOD-adg-other',
-    'MOD-adg-subdocument',
-    'MOD-adg-content',
-    'MOD-adg-extension',
-    'MOD-adg-stealth',
-    'MOD-adg-urlblock',
-    'MOD-adg-specifichide',
-    'MOD-adg-xmlprune',
     'MOD-adg-permissions',
-    'MOD-adg-redirect-rule',
-    'MOD-adg-urltransform',
-    'MOD-adg-reason',
     'MOD-ubo-ipaddress',
     'MOD-ubo-permissions',
-    'MOD-ubo-top',
-    'MOD-ubo-redirect',
-    'MOD-ubo-removeparam',
-    'MOD-ubo-uritransform',
-    'MOD-ubo-urlskip',
-    'MOD-abp-webbundle',
-    'MOD-abp-sitekey',
-    'MOD-abp-header',
-    'MOD-abp-addheader',
     'SCRIPTLET-ubo-addEventListener-logger',
     'SCRIPTLET-ubo-trusted-create-HTML',
     'SCRIPTLET-ubo-trusted-replace-node-text',
@@ -61,17 +34,6 @@ export const GENERATED_DEFECTIVE_ROWS = new Set([
  */
 export const SUPPORT_DEFECT_ROWS = new Set([
     'SCRIPTLET-ubo-close-window',
-    'MOD-adg-strict-first-party',
-    'MOD-adg-strict-third-party',
-    'MOD-adg-xmlprune',
-    'MOD-adg-reason',
-    'MOD-ubo-permissions',
-    'MOD-ubo-top',
-    'MOD-ubo-uritransform',
-    'MOD-abp-webbundle',
-    'MOD-abp-sitekey',
-    'MOD-abp-header',
-    'MOD-abp-addheader',
     'SCRIPTLET-ubo-addEventListener-logger',
     'SCRIPTLET-ubo-trusted-create-HTML',
     'SCRIPTLET-ubo-trusted-replace-node-text',
@@ -93,9 +55,10 @@ export const SUPPORT_DEFECT_ROWS = new Set([
 ]);
 
 /**
- * Product cells whose documented support differs from current product data.
+ * Product cells of the modifier table that need their own expectation.
+ * The verdict follows the behavior of the product where the documentation differs.
  */
-export const PRODUCT_MISMATCHES: Readonly<
+export const PRODUCT_EXPECTATIONS: Readonly<
 Record<
 string,
 readonly {
@@ -104,7 +67,12 @@ readonly {
 }[]
 >
 > = {
-    'MOD-adg-denyallow': [{ platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Error }],
+    // The documentation excludes AdGuard for iOS, but the app supports the modifier.
+    'MOD-adg-denyallow': [{ platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Ok }],
+    // The KB overview excludes Android Content Blocker, which accepts $document in exceptions.
+    'MOD-adg-document': [{ platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Ok }],
+    // The KB overview lists MV3, but the modifier section and the extension both exclude it.
+    'MOD-adg-genericblock': [{ platform: ValidationPlatform.AdgExtChromeMv3, verdict: ValidationVerdict.Error }],
     'MOD-adg-important': [{ platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error }],
     'MOD-adg-method': [
         { platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Ok },
@@ -145,9 +113,10 @@ readonly {
         { platform: ValidationPlatform.AdgExtChromeMv3, verdict: ValidationVerdict.Error },
         { platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error },
     ],
+    // The documentation excludes the two Safari-based products, but they support the modifier.
     'MOD-adg-specifichide': [
-        { platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Error },
-        { platform: ValidationPlatform.AdgCbSafari, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgCbSafari, verdict: ValidationVerdict.Ok },
         { platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error },
     ],
     'MOD-adg-xmlprune': [
@@ -167,13 +136,14 @@ readonly {
         { platform: ValidationPlatform.AdgExtFirefox, verdict: ValidationVerdict.Ok },
     ],
     'MOD-adg-redirect-rule': [{ platform: ValidationPlatform.AdgExtChromeMv3, verdict: ValidationVerdict.Error }],
+    // The documentation includes AdGuard Browser Extension, but the extension does not know the modifier.
     'MOD-adg-reason': [
         { platform: ValidationPlatform.AdgOsWindows, verdict: ValidationVerdict.Ok },
         { platform: ValidationPlatform.AdgOsMac, verdict: ValidationVerdict.Ok },
         { platform: ValidationPlatform.AdgOsAndroid, verdict: ValidationVerdict.Ok },
-        { platform: ValidationPlatform.AdgExtChrome, verdict: ValidationVerdict.Ok },
-        { platform: ValidationPlatform.AdgExtChromeMv3, verdict: ValidationVerdict.Ok },
-        { platform: ValidationPlatform.AdgExtFirefox, verdict: ValidationVerdict.Ok },
+        { platform: ValidationPlatform.AdgExtChrome, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgExtChromeMv3, verdict: ValidationVerdict.Error },
+        { platform: ValidationPlatform.AdgExtFirefox, verdict: ValidationVerdict.Error },
         { platform: ValidationPlatform.AdgCbIos, verdict: ValidationVerdict.Error },
         { platform: ValidationPlatform.AdgCbSafari, verdict: ValidationVerdict.Error },
         { platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error },

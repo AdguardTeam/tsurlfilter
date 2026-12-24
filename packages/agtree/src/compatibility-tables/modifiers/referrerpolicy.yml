@@ -3,10 +3,41 @@ adg_os_any:
   description: This modifier allows overriding of a page's referrer policy.
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#referrerpolicy-modifier
   conflicts:
-    - document
-    - subdocument
-  inverse_conflicts: true
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - popup
+    - popunder
+    - csp
+    - jsonprune
+    - xmlprune
+    - elemhide
+    - generichide
+    - specifichide
+    - content
+    - jsinject
+    - extension
+    - urlblock
+    - genericblock
+    - script
+    - image
+    - xmlhttprequest
+    - ping
+    - object
+    - stylesheet
+    - other
+    - media
+    - websocket
+    - font
   assignable: true
   negatable: false
   value_optional: true
+  value_optional_exception_only: true
   value_format: referrerpolicy_value

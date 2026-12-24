@@ -1,56 +1,38 @@
 common:
   name: jsinject
   description: Forbids adding of javascript code to the page.
-  inverse_conflicts: true
   negatable: false
   exception_only: true
 
 adg_os_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#jsinject-modifier
+  # Apps accept $jsinject with script, document, subdocument and xmlhttprequest.
   conflicts:
-    - domain
-    - specifichide
-    - generichide
-    - elemhide
-    - genericblock
-    - urlblock
-    - extension
-    - content
-    - xmlhttprequest
-    - badfilter
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+    - third-party
+    - first-party
+    - strict-third-party
+    - strict-first-party
+    - image
+    - ping
+    - object
+    - stylesheet
+    - other
+    - media
+    - websocket
+    - font
 
-adg_ext_any:
+adg_ext_any|adg_cb_ios|adg_cb_safari:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#jsinject-modifier
-  conflicts:
-    - domain
-    - specifichide
-    - generichide
-    - elemhide
-    - genericblock
-    - urlblock
-    - xmlhttprequest
-    - badfilter
-
-adg_cb_ios:
-  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#jsinject-modifier
-  conflicts:
-    - domain
-    - specifichide
-    - generichide
-    - elemhide
-    - genericblock
-    - urlblock
-    - xmlhttprequest
-    - badfilter
-
-adg_cb_safari:
-  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#jsinject-modifier
-  conflicts:
-    - domain
-    - specifichide
-    - generichide
-    - elemhide
-    - genericblock
-    - urlblock
-    - xmlhttprequest
-    - badfilter

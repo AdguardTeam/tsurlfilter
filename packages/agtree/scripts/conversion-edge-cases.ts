@@ -294,29 +294,19 @@ export const CONVERSION_CASES: readonly EdgeCase[] = [
         cosmeticFacts('CssInjectionRule', 'UblockOrigin'),
         { output: ['example.com#$#::selection { color: red }'], isConverted: true, pin: true },
     ),
-    // The compatibility data does not know these aliases yet
     ...([
         ['doc-conversion-031', 'beacon', 'ping'],
         ['doc-conversion-032', 'responseheader=x:y', 'header=x:y'],
         ['doc-conversion-033', 'background', 'image'],
         ['doc-conversion-034', 'xbl', 'other'],
         ['doc-conversion-035', 'dtd', 'other'],
+        ['doc-conversion-036', 'strict1p', 'strict-first-party'],
+        ['doc-conversion-037', 'strict3p', 'strict-third-party'],
     ].map(([id, source, target]) => convert(
         id,
         `||example.com^$${source}`,
         ['ALIAS-01'],
         networkFacts(),
-        { output: [`||example.com^$${target}`], isConverted: true },
-    ))),
-    // The apps know these aliases
-    ...([
-        ['doc-conversion-036', 'strict1p'],
-        ['doc-conversion-037', 'strict3p'],
-    ].map(([id, source]) => convert(
-        id,
-        `||example.com^$${source}`,
-        ['ALIAS-01'],
-        networkFacts(),
-        { output: [`||example.com^$${source}`], isConverted: false, pin: true },
+        { output: [`||example.com^$${target}`], isConverted: true, pin: true },
     ))),
 ];

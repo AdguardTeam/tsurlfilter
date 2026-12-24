@@ -4815,7 +4815,7 @@
     }
   ],
   "dispositionDefinitions": {
-    "supported-and-tested": "AGTree matches the documented behavior and at least one real case covers the row.",
+    "supported-and-tested": "A real case verifies AGTree against the documentation or, when they differ, product behavior.",
     "supported-missing-test": "No case checks the documented behavior yet. `missingCoverage` names what is missing.",
     "supported-defective": "A known case and a release-note entry record a documented AGTree defect.",
     "intentionally-unsupported": "AGTree deliberately does not replicate the documented behavior for a written reason.",
@@ -7301,8 +7301,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -7330,8 +7330,7 @@
       },
       "tests": [
         "doc-matrix-002"
-      ],
-      "releaseNote": "modifier `denyallow` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-adg-domain",
@@ -7473,8 +7472,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -7498,8 +7497,7 @@
       },
       "tests": [
         "doc-matrix-005"
-      ],
-      "releaseNote": "modifier `important` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-adg-match-case",
@@ -7566,8 +7564,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -7592,8 +7590,7 @@
       },
       "tests": [
         "doc-matrix-007"
-      ],
-      "releaseNote": "modifier `method` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-adg-popup",
@@ -7616,8 +7613,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -7644,8 +7641,7 @@
       },
       "tests": [
         "doc-matrix-008"
-      ],
-      "releaseNote": "modifier `popup` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-adg-strict-first-party",
@@ -7668,8 +7664,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -7687,8 +7683,7 @@
       },
       "tests": [
         "doc-matrix-009"
-      ],
-      "releaseNote": "modifier `strict-first-party` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-adg-strict-third-party",
@@ -7711,8 +7706,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -7731,10 +7726,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-010",
-        "KB:2978866ab1"
-      ],
-      "releaseNote": "modifier `strict-third-party` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-010"
+      ]
     },
     {
       "id": "MOD-adg-third-party",
@@ -8022,8 +8015,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -8041,8 +8034,7 @@
       },
       "tests": [
         "doc-matrix-017"
-      ],
-      "releaseNote": "modifier `object` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-adg-other",
@@ -8065,8 +8057,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -8084,8 +8076,7 @@
       },
       "tests": [
         "doc-matrix-018"
-      ],
-      "releaseNote": "modifier `other` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-adg-ping",
@@ -8241,8 +8232,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -8270,8 +8261,7 @@
       },
       "tests": [
         "doc-matrix-022"
-      ],
-      "releaseNote": "modifier `subdocument` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-adg-websocket",
@@ -8472,8 +8462,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -8493,8 +8483,7 @@
       },
       "tests": [
         "doc-matrix-027"
-      ],
-      "releaseNote": "modifier `content` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-adg-elemhide",
@@ -8561,8 +8550,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -8587,15 +8576,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-029",
-        "KB:431fc86cc7",
-        "KB:6798e5d53b",
-        "KB:6a37c9eb77",
-        "KB:6d686f287a",
-        "KB:76a8bb9407",
-        "KB:93161b2d39"
-      ],
-      "releaseNote": "modifier `extension` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-029"
+      ]
     },
     {
       "id": "MOD-adg-jsinject",
@@ -8667,8 +8649,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -8706,8 +8688,7 @@
       },
       "tests": [
         "doc-matrix-031"
-      ],
-      "releaseNote": "modifier `stealth` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-adg-urlblock",
@@ -8730,8 +8711,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -8758,8 +8739,7 @@
       },
       "tests": [
         "doc-matrix-032"
-      ],
-      "releaseNote": "modifier `urlblock` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-adg-genericblock",
@@ -8877,8 +8857,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -8898,8 +8878,7 @@
       },
       "tests": [
         "doc-matrix-035"
-      ],
-      "releaseNote": "modifier `specifichide` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-adg-all",
@@ -9163,7 +9142,6 @@
         "input": [],
         "mustReject": [],
         "fixtureIds": [
-          "KB:01168e3f6d",
           "KB:0467afd0de",
           "KB:1ede6b3743",
           "KB:5488f87263",
@@ -9337,8 +9315,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -9360,13 +9338,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-044",
-        "KB:8bf52bdcb2",
-        "KB:a8be51255f",
-        "KB:b0d46f9c11",
-        "KB:dcf64b7f9f"
-      ],
-      "releaseNote": "modifier `xmlprune` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-044"
+      ]
     },
     {
       "id": "MOD-adg-network",
@@ -9549,8 +9522,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -9571,8 +9544,7 @@
       },
       "tests": [
         "doc-matrix-048"
-      ],
-      "releaseNote": "modifier `redirect-rule` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-adg-referrerpolicy",
@@ -9739,7 +9711,6 @@
           "KB:c46ac8bb28",
           "KB:c4e568969e",
           "KB:d25dcae3e1",
-          "KB:d99fa324c3",
           "KB:dc860d0191",
           "KB:f71e3f91ec",
           "KB:f8695239aa",
@@ -9821,8 +9792,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -9863,10 +9834,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-053",
-        "KB:056c5bfac1"
-      ],
-      "releaseNote": "modifier `urltransform` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-053"
+      ]
     },
     {
       "id": "MOD-adg-reason",
@@ -9889,8 +9858,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -9914,15 +9883,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-054",
-        "KB:073cdb30aa",
-        "KB:0ac2c2ae2a",
-        "KB:a4de54450d",
-        "KB:c1c6dafd1f",
-        "KB:d420aca40e",
-        "KB:dacd8f20da"
-      ],
-      "releaseNote": "modifier `reason` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-054"
+      ]
     },
     {
       "id": "MOD-adg-_",
@@ -11424,7 +11386,6 @@
       },
       "tests": [
         "doc-matrix-087",
-        "UBO:35b782bfc7",
         "UBO:68ac86e574"
       ],
       "releaseNote": "modifier `permissions` does not yet match the pinned documentation. The correction is planned for AGTree v6."
@@ -11708,8 +11669,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -11727,8 +11688,7 @@
       },
       "tests": [
         "doc-matrix-094"
-      ],
-      "releaseNote": "modifier `top` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-ubo-xhr",
@@ -11924,8 +11884,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -11946,10 +11906,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-099",
-        "UBO:11dc023b48"
-      ],
-      "releaseNote": "modifier `redirect` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-099"
+      ]
     },
     {
       "id": "MOD-ubo-redirect-rule",
@@ -12018,8 +11976,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -12040,10 +11998,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-101",
-        "UBO:c22e44376f"
-      ],
-      "releaseNote": "modifier `removeparam` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-101"
+      ]
     },
     {
       "id": "MOD-ubo-replace",
@@ -12108,8 +12064,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -12127,8 +12083,7 @@
       },
       "tests": [
         "doc-matrix-103"
-      ],
-      "releaseNote": "modifier `uritransform` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-ubo-urlskip",
@@ -12151,8 +12106,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -12177,13 +12132,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-104",
-        "UBO:49a14db5f6",
-        "UBO:7d1cc4874d",
-        "UBO:be23001a0f",
-        "UBO:c97219d39a"
-      ],
-      "releaseNote": "modifier `urlskip` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-104"
+      ]
     },
     {
       "id": "MOD-abp-script",
@@ -12804,8 +12754,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -12828,8 +12778,7 @@
       "tests": [
         "doc-matrix-118",
         "doc-validation-064"
-      ],
-      "releaseNote": "modifier `webbundle` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-abp-document",
@@ -13163,8 +13112,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -13185,8 +13134,7 @@
       },
       "tests": [
         "doc-matrix-126"
-      ],
-      "releaseNote": "modifier `sitekey` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-abp-csp",
@@ -13299,8 +13247,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -13321,8 +13269,7 @@
       },
       "tests": [
         "doc-matrix-129"
-      ],
-      "releaseNote": "modifier `header` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MOD-abp-addheader",
@@ -13345,8 +13292,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -13367,8 +13314,7 @@
       },
       "tests": [
         "doc-matrix-130"
-      ],
-      "releaseNote": "modifier `addheader` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "PSEUDO-adg-has",
@@ -26868,8 +26814,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -26888,10 +26834,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-428",
-        "RED:38cf9ce82a"
-      ],
-      "releaseNote": "redirect `click2load.html` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-428"
+      ]
     },
     {
       "id": "REDIRECT-abp-blank-text",
@@ -31943,8 +31887,8 @@
       "missingCoverage": null,
       "intentionalLimitation": "values are raw; unescaping is the consumer's job",
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -32025,10 +31969,8 @@
       },
       "tests": [
         "doc-matrix-537",
-        "KB:056c5bfac1",
         "doc-validation-017"
-      ],
-      "releaseNote": "escaped comma `\\,` and escaped `$` inside values does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MODG-04",
@@ -32051,8 +31993,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -32113,7 +32055,6 @@
           "KB:c46ac8bb28",
           "KB:c4e568969e",
           "KB:d25dcae3e1",
-          "KB:d99fa324c3",
           "KB:dc860d0191",
           "KB:f71e3f91ec",
           "KB:f8695239aa",
@@ -32141,8 +32082,7 @@
         "doc-validation-060",
         "doc-validation-061",
         "doc-validation-089"
-      ],
-      "releaseNote": "regex values `=/…/` (commas, `$`, `|` inside) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MODG-05",
@@ -32261,14 +32201,14 @@
         "tokenizer": null,
         "structure": null,
         "ast": "raw value with quotes",
-        "validation": "extension: \"Value is not allowed\"; reason: unknown modifier",
+        "validation": "extension and reason accept quoted values",
         "nodeType": "NetworkRule"
       },
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -32311,18 +32251,6 @@
       },
       "tests": [
         "doc-matrix-540",
-        "KB:431fc86cc7",
-        "KB:6798e5d53b",
-        "KB:6a37c9eb77",
-        "KB:6d686f287a",
-        "KB:76a8bb9407",
-        "KB:93161b2d39",
-        "KB:073cdb30aa",
-        "KB:0ac2c2ae2a",
-        "KB:a4de54450d",
-        "KB:c1c6dafd1f",
-        "KB:d420aca40e",
-        "KB:dacd8f20da",
         "doc-validation-001",
         "doc-validation-003",
         "doc-validation-004",
@@ -32331,8 +32259,7 @@
         "doc-validation-007",
         "doc-validation-008",
         "doc-validation-019"
-      ],
-      "releaseNote": "quoted values (`$extension=\"…\"`, `$reason=\"…\"`, `$client='…'`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "MODG-07",
@@ -32416,7 +32343,6 @@
       "tests": [
         "doc-matrix-541",
         "KB:f2336e59f4",
-        "UBO:11dc023b48",
         "doc-validation-043",
         "doc-validation-044",
         "doc-validation-048",
@@ -36581,7 +36507,6 @@
         "input": [],
         "mustReject": [],
         "fixtureIds": [
-          "KB:01168e3f6d",
           "KB:0467afd0de",
           "KB:1ede6b3743",
           "KB:5488f87263",
@@ -36610,10 +36535,6 @@
         ]
       },
       "tests": [
-        "KB:8bf52bdcb2",
-        "KB:a8be51255f",
-        "KB:b0d46f9c11",
-        "KB:dcf64b7f9f",
         "doc-validation-010",
         "doc-validation-011",
         "doc-validation-012",
@@ -36885,12 +36806,14 @@
         "doc-matrix-008",
         "doc-matrix-009",
         "doc-matrix-010",
+        "doc-matrix-013",
         "doc-matrix-017",
         "doc-matrix-018",
         "doc-matrix-022",
         "doc-matrix-027",
         "doc-matrix-031",
         "doc-matrix-032",
+        "doc-matrix-033",
         "doc-matrix-035",
         "doc-matrix-044",
         "doc-matrix-046",
@@ -37002,8 +36925,7 @@
         ]
       },
       "tests": [
-        "doc-matrix-611",
-        "ABP:338aa762a5"
+        "doc-matrix-611"
       ]
     },
     {
@@ -37060,14 +36982,14 @@
         "tokenizer": null,
         "structure": null,
         "ast": null,
-        "validation": "table: ABP does not support `header`",
+        "validation": "ABP values use `=`",
         "nodeType": "NetworkRule"
       },
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": "ABP `=` separator and `\\x2c`; ADG/uBO `:` and `\\,`",
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -37094,13 +37016,8 @@
       },
       "tests": [
         "doc-matrix-612",
-        "ABP:5ff15bc6a4",
-        "ABP:9f1fc17da6",
-        "ABP:a3a99f74da",
-        "ABP:f96b0a4a28",
         "doc-validation-067"
-      ],
-      "releaseNote": "ABP `$header=name=value` (vs ADG/uBO `name:value`), `\\x2c` comma escape does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "DIA-02",
@@ -37123,8 +37040,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -37147,8 +37064,7 @@
       },
       "tests": [
         "doc-matrix-613"
-      ],
-      "releaseNote": "ABP `$sitekey=` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "ALIAS-01",
@@ -37164,7 +37080,7 @@
         "tokenizer": null,
         "structure": null,
         "ast": null,
-        "validation": "alias resolves to the same table row for AdgAny",
+        "validation": "aliases resolve for AdgAny, with strict1p and strict3p limited to AdGuard apps",
         "nodeType": "NetworkRule"
       },
       "missingCoverage": null,
@@ -37277,7 +37193,6 @@
       },
       "tests": [
         "doc-matrix-614",
-        "KB:2978866ab1",
         "doc-network-004",
         "doc-validation-029",
         "doc-validation-030",
@@ -37355,7 +37270,6 @@
           "KB:c46ac8bb28",
           "KB:c4e568969e",
           "KB:d25dcae3e1",
-          "KB:d99fa324c3",
           "KB:dc860d0191",
           "KB:f71e3f91ec",
           "KB:f8695239aa",
@@ -37366,8 +37280,7 @@
         ]
       },
       "tests": [
-        "doc-matrix-615",
-        "UBO:c22e44376f"
+        "doc-matrix-615"
       ],
       "releaseNote": "deprecated alias `$queryprune` (of `$removeparam`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },
@@ -37827,8 +37740,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": "KB: \"compatible with ABP `$rewrite=abp-resource`\"",
       "sources": [
         {
@@ -37858,8 +37771,7 @@
       "tests": [
         "doc-matrix-610",
         "doc-validation-056"
-      ],
-      "releaseNote": "ABP `$rewrite=abp-resource:name` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "DIA-04",
@@ -37882,8 +37794,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -37904,10 +37816,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-611",
-        "ABP:338aa762a5"
-      ],
-      "releaseNote": "ABP `$addheader=type:name:value` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-611"
+      ]
     },
     {
       "id": "DIA-05",
@@ -37970,7 +37880,6 @@
       "tests": [
         "doc-matrix-616",
         "KB:f2336e59f4",
-        "UBO:35b782bfc7",
         "UBO:68ac86e574"
       ],
       "releaseNote": "`$permissions` list separator: ADG `\\,` or `|`; uBO `|` does not yet match the pinned documentation. The correction is planned for AGTree v6."
@@ -37996,8 +37905,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -38021,9 +37930,8 @@
       },
       "tests": [
         "doc-matrix-617",
-        "UBO:11dc023b48"
-      ],
-      "releaseNote": "uBO `redirect=name:priority` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-validation-040"
+      ]
     },
     {
       "id": "DIA-07",
@@ -38046,8 +37954,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -38077,13 +37985,8 @@
       },
       "tests": [
         "doc-matrix-618",
-        "UBO:49a14db5f6",
-        "UBO:7d1cc4874d",
-        "UBO:be23001a0f",
-        "UBO:c97219d39a",
         "doc-network-042"
-      ],
-      "releaseNote": "uBO `urlskip=` steps (`?param`, `&N`, `-base64`, `-uricomponent`, `+https`, `/regex/`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "DIA-08",
@@ -38105,8 +38008,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -38142,10 +38045,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-619",
-        "KB:056c5bfac1"
-      ],
-      "releaseNote": "ADG `$urltransform` pipeline (`|pct`, `|b64`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-619"
+      ]
     }
   ],
   "documentationErrors": [

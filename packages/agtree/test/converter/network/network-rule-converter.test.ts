@@ -97,6 +97,10 @@ const TO_ADG_ROWS: ConversionRow[] = [
 
     // queryprune
     {
+        actual: 'example.com$queryprune=utm_source',
+        expected: ['example.com$removeparam=utm_source'],
+    },
+    {
         actual: 'example.com$queryprune',
         expected: ['example.com$removeparam'],
     },
@@ -583,6 +587,18 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
 
 // Based on https://github.com/AdguardTeam/Scriptlets/blob/673d48442bb43c7e32caeaeee13a33f94985a9a2/tests/api/index.spec.js#L685-L781
 const TO_UBO_ROWS: ConversionRow[] = [
+    {
+        actual: 'example.com$responseheader=set-cookie:foo',
+        expected: ['example.com$header=set-cookie:foo'],
+    },
+    {
+        actual: 'example.com$beacon',
+        expected: ['example.com$ping'],
+    },
+    {
+        actual: 'example.com$strict-third-party,queryprune=utm_source',
+        expected: ['example.com$strict3p,removeparam=utm_source'],
+    },
     {
         actual: '||example.com^$script,redirect=noopjs:99',
         expected: ['||example.com^$script,redirect=noop.js'],

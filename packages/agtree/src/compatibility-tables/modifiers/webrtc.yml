@@ -19,5 +19,7 @@ ubo_any:
     the [nowebrtc scriptlet](https://github.com/gorhill/uBlock/wiki/Resources-Library#nowebrtcjs-).
 
 abp_any:
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options
   version_added: 1.13.3
+  deprecated: true
+  deprecation_message: Adblock Plus still accepts the `webrtc` option, but it has no effect.
