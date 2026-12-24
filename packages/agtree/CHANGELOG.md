@@ -245,8 +245,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
-- Commas in the regular expression of a header modifier no longer split it, e.g.
-  in `$requestheader=x-name:/a{1,2}/`.
+- Commas in a regular expression no longer split a modifier list, e.g. in
+  `$requestheader=x-name:/a{1,2}/`, `$domain=example.com|/a,b/,script` or
+  `$removeparam=~/a,b/`.
 - A rule with a cosmetic separator inside a regular expression is parsed
   correctly, e.g. `||example.com^$removeparam=/a##b/` or `/a##b/##.ad`.
 - `$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,
