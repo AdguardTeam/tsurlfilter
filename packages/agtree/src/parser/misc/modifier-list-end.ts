@@ -12,20 +12,61 @@
  * - A `]` in a domain does not end the list, e.g. in `[$path=/page]/[ab]/##.ad` and
  *   `[$path=/page][::1]##.ad`.
  * - A regexp value contains every `]` and separator before its closing `/`, e.g.
- *   `/a]b##c/` in `[$domain=/a]b##c/]##.ad`. This does not hold for `$path` and
- *   `$url`, because a plain path starts with a `/` too.
+ *   `/a]b##c/` in `[$domain=/a]b##c/]##.ad`. The `/` closes the regexp only if the
+ *   value or its item ends there, so `/page` is a plain value in
+ *   `[$app=/page]/[ab]/##.ad`.
+ * - This does not hold for `$path` and `$url`, because a plain path starts with a
+ *   `/` too. So a separator after a `]` in their regexp ends the list, e.g. at the
+ *   first `]` in `[$path=/[a]##b/]example.com##.ad`. The `]` must be escaped there.
  */
 
 import { TokenType } from '../../tokenizer/token-types';
-import { RegexLiteralFinder } from '../../utils/regex-pattern';
+import { getModifierValueForm, ModifierValueForm } from '../../utils/modifier-value-form';
+import { RegexLiteralFinder, skipRegexFlags } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
-import { endsRegexDomain, tokenStart } from '../context';
+import {
+    endsRegexDomain,
+    lastNonWs,
+    skipWs,
+    tokenStart,
+} from '../context';
 import { isSeparatorStart } from '../cosmetic-separator';
 
 /**
  * Modifiers whose value can be a plain path, e.g. `$path=/page`.
  */
 const PATH_MODIFIERS = ['path', 'url'];
+
+/**
+ * Characters that can follow a regexp value and its flags.
+ */
+const AFTER_REGEX_VALUE = '],| \t';
+
+/**
+ * Largest number of flags that are read after a regexp. JavaScript has fewer flags,
+ * and the limit keeps the search linear.
+ */
+const MAX_FLAGS = 10;
+
+/**
+ * How a `]` can end the list.
+ */
+enum ListEnd {
+    /**
+     * It cannot.
+     */
+    None = 0,
+
+    /**
+     * Domains and a separator follow.
+     */
+    Valid = 1,
+
+    /**
+     * The same, but one of the domains is a regexp without a closing `/`.
+     */
+    UnclosedRegex = 2,
+}
 
 /**
  * Finds the end of a regexp. Reused, so the search does not allocate.
@@ -62,6 +103,19 @@ function isBeforeItem(type: TokenType): boolean {
 }
 
 /**
+ * Checks whether a value or its item ends after a regexp.
+ *
+ * @param source Source text.
+ * @param closing Offset of the `/` that closes the regexp.
+ *
+ * @returns Whether the item ends after the regexp and its flags.
+ */
+function isRegexItemEnd(source: string, closing: number): boolean {
+    const flagsEnd = skipRegexFlags(source, closing + 1, Math.min(closing + 1 + MAX_FLAGS, source.length));
+    return flagsEnd < source.length && AFTER_REGEX_VALUE.includes(source[flagsEnd]);
+}
+
+/**
  * Checks whether an IPv6 address can contain a token.
  *
  * @param type Token type.
@@ -73,6 +127,19 @@ function isInAddress(type: TokenType): boolean {
         || type === TokenType.Digit
         || type === TokenType.Dot
         || type === TokenType.Colon;
+}
+
+/**
+ * Checks whether a `=` belongs to a modifier that is not the first one of a list.
+ *
+ * @param types Token types.
+ * @param ti Token index of the `=`.
+ *
+ * @returns Whether `,name=` or `,~name=` ends at the token.
+ */
+function isNextModifier(types: Uint8Array, ti: number): boolean {
+    return types[ti - 1] === TokenType.Letter
+        && types[types[ti - 2] === TokenType.Tilde ? ti - 3 : ti - 2] === TokenType.Comma;
 }
 
 /**
@@ -102,7 +169,16 @@ function markListEnds(ctx: ParserContext, startTi: number, endTi: number): numbe
     // token is in one
     let isInRegex = false;
     let isInRegexClass = false;
+    // Whether a separator stands in that regexp. The regexp can also be a part of
+    // the body, e.g. `/]b.com#%#a.split(/` in
+    // `[$path=/a[0-9]/]b.com#%#a.split(/,/); $$('b')`. So it must not have a `]`
+    // outside of a character class.
+    let hasSeparator = false;
     let isAddress = false;
+    // Whether a domain starts with a `/` and has no closing `/`
+    let hasUnclosedRegex = false;
+    // The same for the text after the regexp that the current token is in
+    let hasUnclosedRegexAfter = false;
 
     for (let ti = endTi - 1; ti >= startTi; ti -= 1) {
         const type = types[ti];
@@ -110,26 +186,53 @@ function markListEnds(ctx: ParserContext, startTi: number, endTi: number): numbe
         switch (type) {
             case TokenType.HashMark:
             case TokenType.DollarSign:
-                isInDomains ||= isSeparatorStart(types, ti, endTi);
-                break;
-            case TokenType.Slash:
-                isInDomains ||= isInRegex && isBeforeDomain(types[ti - 1]);
-                if (endsRegexDomain(ctx, ti, endTi)) {
-                    isInRegex = isInDomains;
+                if (isSeparatorStart(types, ti, endTi)) {
+                    isInDomains = true;
+                    hasSeparator = true;
+                    hasUnclosedRegex = false;
                 }
+                break;
+            case TokenType.Slash: {
+                const isClosing = isInDomains && endsRegexDomain(ctx, ti, endTi);
+                const wasUnclosed: boolean = hasUnclosedRegex;
+                if (isBeforeDomain(types[ti - 1])) {
+                    if (isInRegex) {
+                        // The regexp starts here
+                        isInDomains = true;
+                        isInRegex = false;
+                        hasUnclosedRegex = hasUnclosedRegexAfter;
+                    } else {
+                        hasUnclosedRegex = true;
+                    }
+                }
+                if (isClosing) {
+                    isInRegex = true;
+                    hasSeparator = false;
+                    hasUnclosedRegexAfter = wasUnclosed;
+                }
+                break;
+            }
+            case TokenType.EqualsSign:
+                // The text is still in the list, e.g. in `[$path=/[a],domain=/b##c/]##.ad`
+                isInDomains &&= !isNextModifier(types, ti);
                 break;
             case TokenType.OpenSquare:
                 isInDomains ||= isAddress && isBeforeDomain(types[ti - 1]);
                 isInRegex = isInRegexClass;
                 break;
             case TokenType.CloseSquare:
-                listEnds[ti] = Number(isInDomains);
+                if (isInDomains) {
+                    listEnds[ti] = hasUnclosedRegex ? ListEnd.UnclosedRegex : ListEnd.Valid;
+                } else {
+                    listEnds[ti] = ListEnd.None;
+                }
                 if (isInDomains && lastTi === -1) {
                     lastTi = ti;
                 }
                 isAddress = isInDomains;
                 isInDomains = false;
                 isInRegexClass = isInRegex;
+                isInRegex &&= !hasSeparator;
                 break;
             default:
         }
@@ -172,28 +275,61 @@ export function findAdgModifierListEnd(ctx: ParserContext, startTi: number, endT
     const { listEnds } = ctx;
 
     finder.reset();
-    // Token index of the current modifier
-    let modifierTi = startTi;
+    // Token index of the name of the current modifier
+    let nameTi = startTi;
     // Whether the current token is in a value that can be a plain path
     let isPath = false;
+    // Whether text can follow the regexp of the value, e.g. in `$replace=/a/b/`
+    let isReplace = false;
+    // Position of the last `/` that did not close a regexp. Many values can have the
+    // same one, so the text before it is read only once.
+    let refused = -1;
 
     for (let ti = startTi; ti < lastTi; ti += 1) {
         const type = types[ti];
 
-        if (type === TokenType.CloseSquare && listEnds[ti] === 1) {
+        if (type === TokenType.CloseSquare && listEnds[ti] !== ListEnd.None) {
             return ti;
         }
 
         if (type === TokenType.Comma) {
-            modifierTi = ti + 1;
+            nameTi = ti + 1;
             isPath = false;
-        } else if (type === TokenType.EqualsSign && !isPath) {
-            isPath = PATH_MODIFIERS.includes(source.slice(tokenStart(ctx, modifierTi), tokenStart(ctx, ti)));
+        } else if (type === TokenType.EqualsSign && nameTi !== -1) {
+            nameTi = skipWs(ctx, nameTi, ti);
+            if (types[nameTi] === TokenType.Tilde) {
+                nameTi = skipWs(ctx, nameTi + 1, ti);
+            }
+            const nameStart = tokenStart(ctx, nameTi);
+            const lastNameTi = lastNonWs(ctx, nameTi, ti);
+            const nameEnd = lastNameTi === -1 ? nameStart : ends[lastNameTi];
+            isPath = PATH_MODIFIERS.includes(source.slice(nameStart, nameEnd));
+            isReplace = getModifierValueForm(source, nameStart, nameEnd) === ModifierValueForm.Replace;
+            nameTi = -1;
         } else if (type === TokenType.Slash && !isPath && isBeforeItem(types[ti - 1])) {
             // A `/` after the last possible end belongs to the body
             const closing = finder.findClosingSlash(source, ends[ti], tokenStart(ctx, lastTi));
-            while (ends[ti] <= closing) {
-                ti += 1;
+            if (closing !== -1 && closing !== refused && (isReplace || isRegexItemEnd(source, closing))) {
+                let nextTi = ti + 1;
+                let isInClass = false;
+                while (ends[nextTi] <= closing) {
+                    if (types[nextTi] === TokenType.OpenSquare) {
+                        isInClass = true;
+                    } else if (types[nextTi] === TokenType.CloseSquare) {
+                        isInClass = false;
+                    }
+                    nextTi += 1;
+                }
+                // The value is not a regexp if a class is not closed, or if the text after it
+                // cannot be the domains. So `/p` is a plain value in
+                // `[$app=/p]a.com#%#f(a[1], /]/ , '##')`.
+                const afterTi = skipWs(ctx, types[nextTi + 1] === TokenType.Letter ? nextTi + 2 : nextTi + 1, lastTi);
+                if (!isInClass && !(types[afterTi] === TokenType.CloseSquare
+                    && listEnds[afterTi] === ListEnd.UnclosedRegex)) {
+                    ti = nextTi;
+                } else {
+                    refused = closing;
+                }
             }
         }
     }

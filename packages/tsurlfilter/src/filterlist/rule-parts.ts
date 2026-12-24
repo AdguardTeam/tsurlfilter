@@ -7,7 +7,13 @@ import {
     type RegexValueRegion,
 } from '@adguard/agtree/utils';
 
-import { COMMA, ESCAPE, OPEN_SQUARE } from '../common/constants';
+import {
+    COMMA,
+    ESCAPE,
+    OPEN_SQUARE,
+    SPACE,
+    TAB,
+} from '../common/constants';
 import { SimpleRegex } from '../rules/simple-regex';
 import { findNextNonWhitespace, findPrevNonWhitespace } from '../utils/string-utils';
 
@@ -252,6 +258,7 @@ const MIN_RULE_LENGTH = 4;
 
 const ADBLOCK_COMMENT_MARKER = '!';
 const HOST_COMMENT_MARKER = '#';
+const HASH_LINE_MARKER = '####';
 
 const NETWORK_RULE_ALLOWLIST_MARKER = '@@';
 const NETWORK_RULE_ALLOWLIST_MARKER_LENGTH = NETWORK_RULE_ALLOWLIST_MARKER.length;
@@ -614,8 +621,12 @@ export function getRuleParts(rule: string, ignoreCosmetics = false, ignoreHosts 
     const realStart = findNextNonWhitespace(rule, 0, ruleLength);
     const realEnd = findPrevNonWhitespace(rule, ruleLength);
 
-    // Ignore comments
-    if (rule[realStart] === ADBLOCK_COMMENT_MARKER) {
+    // Ignore comments. As in the parser, `# …` and `####…` are comments even if they
+    // have a cosmetic separator, e.g. `# comment ## b`.
+    if (rule[realStart] === ADBLOCK_COMMENT_MARKER
+        || rule.startsWith(HASH_LINE_MARKER, realStart)
+        || (rule[realStart] === HOST_COMMENT_MARKER && [SPACE, TAB].includes(rule[realStart + 1]))
+    ) {
         return null;
     }
 
