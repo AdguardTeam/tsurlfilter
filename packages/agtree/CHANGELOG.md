@@ -635,13 +635,24 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   uBlock Origin modifiers no longer overwrite the domains of a rule when
   `itemCapacity` is 1, and a configured capacity no longer lowers the documented
   limits of long lists.
-- The modifier validator accepts any name in `$app`, a wildcard at the end of
-  the name and regular expressions, and IPv6 addresses in domain lists of
-  AdGuard and uBlock Origin.
+- The modifier validator accepts any name in `$app` in which commas are escaped,
+  e.g. `$app=Example\,App.exe`, a wildcard at the end of the name, and regular
+  expressions.
+- For AdGuard and uBlock Origin, the modifier validator accepts IPv6 addresses
+  in domain lists, e.g. `$domain=[::1]`.
+- The `%` prefix of uBlock Origin is supported in `$redirect` and
+  `$redirect-rule`: `$redirect=%noopjs` is valid for uBlock Origin, and converts
+  to `$redirect=noopjs` for AdGuard.
 - The modifier validator accepts every directive name in `$permissions`, `|`
   between the policies, and `=` in an origin.
 - For AdGuard and uBlock Origin, the modifier validator accepts `$csp`
   directives without a value, e.g. `$csp=upgrade-insecure-requests`.
+- **BREAKING:** the modifier validator rejects `report-uri` and `report-to` in
+  `$csp`, because the products drop such rules.
+- **BREAKING:** the modifier validator reports every problem of a deprecated
+  modifier, e.g. the value in `$empty=a`, not only that it is deprecated.
+- The modifier validator names the wrong policy of a `$permissions` value, and
+  rejects a `$` in it that starts the modifiers for AdGuard apps, e.g. `$a`.
 - For AdGuard browser extensions, the modifier validator accepts `$method`
   values in upper case.
 - **BREAKING:** the modifier validator reports an unescaped comma in a modifier
@@ -649,9 +660,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   in lower case, e.g. `$SCRIPT`.
 - The modifier validator accepts a legacy `GenericPlatform` instead of throwing
   a `TypeError`.
+- `modifiersCompatibilityTable.validate()` gives the same verdict as the modifier
+  validator for unescaped commas and for modifier names in upper case.
 - `modifiersCompatibilityTable.validate()` checks conflicts of modifiers with a
   value too, and `$genericblock` and similar modifiers conflict only with the
-  modifiers that they do not support.
+  modifiers that they do not support. In `ruleModifierNames`, write a negated
+  modifier with `~`: `~script` conflicts only for uBlock Origin.
 - Conversion of `$redirect` rules to uBlock Origin does not repeat a resource
   type, e.g. `$xhr`.
 

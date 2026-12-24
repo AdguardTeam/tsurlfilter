@@ -6,7 +6,7 @@ validation fails.
 
 ## API
 
-### `validate(validatorName, value, ctx)`
+### `validate(validatorName, value, ctx, platform?)`
 
 Validates a value using the specified validator. Issues are written into the
 provided `ValidationContext`.
@@ -16,6 +16,10 @@ provided `ValidationContext`.
 - `validatorName` - Name of the validator to use (see available validators below)
 - `value` - String value to validate
 - `ctx` - `ValidationContext` instance to collect issues into
+- `platform` - Optional `Platform` to validate against. `csp_value`,
+  `pipe_separated_domains`, `pipe_separated_denyallow_domains` and
+  `pipe_separated_methods` accept more values for some products. Without a
+  platform, only the values that every product accepts are valid.
 
 **Throws:** Error if the validator name is not recognized.
 
@@ -78,7 +82,7 @@ Validates app names for the `$app` modifier.
 
 **Supports:**
 
-- Any name without a comma, because AdGuard uses the text as it is
+- Any name, because AdGuard uses the text as it is. A comma must be escaped
 - Wildcard (`*`) at the end of a name
 - Regex patterns
 
@@ -86,6 +90,7 @@ Validates app names for the `$app` modifier.
 
 - `Example.exe`
 - `Example App (x64).exe`
+- `Example\,App.exe` (escaped comma)
 - `com.example.*`
 - `com.example.app`
 - `Example.exe|com.example.app`
@@ -93,6 +98,7 @@ Validates app names for the `$app` modifier.
 **Invalid examples:**
 
 - `*.example` (wildcard not at the end)
+- `Example,App.exe` (unescaped comma)
 
 ---
 
@@ -130,7 +136,8 @@ Validates domain names for the `$denyallow` modifier.
 
 **Supports:**
 
-- Valid domain names and hostnames only
+- Valid domain names and hostnames
+- IPv6 addresses in brackets, for AdGuard and uBlock Origin only
 
 **Does not support:**
 
@@ -143,6 +150,7 @@ Validates domain names for the `$denyallow` modifier.
 
 - `example.com`
 - `example.com|example.org`
+- `[::1]` (for AdGuard and uBlock Origin)
 
 **Invalid examples:**
 
@@ -157,7 +165,7 @@ Validates HTTP methods for the `$method` modifier.
 
 **Supports:**
 
-- Standard HTTP methods (lowercase only)
+- Standard HTTP methods. Upper case is valid only for AdGuard browser extensions
 - See `pipe-separated-methods.ts` for the complete list of allowed methods
 - Negation with `~` prefix
 - Consistent negation (all methods must be either negated or not negated)
@@ -170,7 +178,7 @@ Validates HTTP methods for the `$method` modifier.
 
 **Invalid examples:**
 
-- `GET` (must be lowercase)
+- `GET` (must be lowercase, except for AdGuard browser extensions)
 - `get|~post` (mixed negation not allowed)
 - `disconnect` (not an allowed method)
 
@@ -215,6 +223,7 @@ Validates Content Security Policy directives for the `$csp` modifier.
 - Each directive must be from the allowed CSP directives list
 - Each directive must have a non-empty value, except for AdGuard and uBlock Origin
 - Directives should not be quoted
+- `report-uri` and `report-to` are forbidden, because the products drop a rule that contains them
 - See `csp-value.ts` for the complete list of allowed CSP directives
 
 **Valid examples:**
@@ -227,6 +236,7 @@ Validates Content Security Policy directives for the `$csp` modifier.
 - `script-src` (missing value, not for AdGuard and uBlock Origin)
 - `'script-src' 'self'` (directive should not be quoted)
 - `unknown-directive 'self'` (invalid directive)
+- `report-uri /csp` (forbidden directive)
 
 ---
 
@@ -234,12 +244,15 @@ Validates Content Security Policy directives for the `$csp` modifier.
 
 Validates Permissions Policy directives for the `$permissions` modifier.
 
-**Format:** `directive=allowlist\, directive=allowlist\, ...`
+**Format:** `directive=allowlist|directive=allowlist|...`. An escaped comma (`\,`) is a separator too.
 
 **Requirements:**
 
-- Directives must be from the allowed Permissions Policy directives list
-- See `permissions-value.ts` for the complete list of allowed directives
+- A directive name consists of lowercase letters, digits and `-`. The names are
+  not checked against a list, because the products accept any of them
+- An unescaped comma is not allowed
+- `$` before a letter, before `~` or at the end is not allowed, because AdGuard
+  apps read it as the start of the modifiers
 
 **Allowlist format:**
 
@@ -255,13 +268,15 @@ Validates Permissions Policy directives for the `$permissions` modifier.
 **Valid examples:**
 
 - `autoplay=*`
+- `autoplay=*|camera=()`
+- `wi-fi=()` (any directive name)
 - `geolocation=()`
 - `camera=(self)`
 - `autoplay=("https://example.com" "https://example.org")`
 
 **Invalid examples:**
 
-- `wi-fi=()` (invalid directive)
+- `Wi Fi=()` (invalid directive)
 - `autoplay=('*')` (use `*` without quotes or parentheses)
 - `autoplay=(*)` (use `*` without parentheses)
 - `geolocation=(https://example.com)` (origins must be quoted)
@@ -336,8 +351,8 @@ a `messageId` and optional `data`:
 - **Invalid list values**: e.g. `INVALID_DOMAIN_LIST_VALUES` with `{ values }`
 - **Negated values**: e.g. `NEGATED_DOMAIN_VALUES` with `{ values }`
 - **Mixed negations**: e.g. `MIXED_METHOD_NEGATIONS` with `{ values }`
-- **CSP errors**: `INVALID_CSP_DIRECTIVES`, `CSP_DIRECTIVE_QUOTED`, etc.
-- **Permissions errors**: `INVALID_PERMISSIONS_VALUE` with `{ message }`
+- **CSP errors**: `INVALID_CSP_DIRECTIVES`, `FORBIDDEN_CSP_DIRECTIVE`, `CSP_DIRECTIVE_QUOTED`, etc.
+- **Permissions errors**: `INVALID_PERMISSIONS_VALUE` with `{ message, permission }`
 - **Referrer-Policy errors**: `INVALID_REFERRER_POLICY_DIRECTIVE` with `{ value }`
 
 ## Implementation Details
@@ -345,7 +360,7 @@ a `messageId` and optional `data`:
 Each validator is implemented as a `Validator` object with:
 
 - `name`: The validator name (string)
-- `validate`: A `ValidatorFn` — `(value: string, ctx: ValidationContext) => void`
+- `validate`: A `ValidatorFn` — `(value: string, ctx: ValidationContext, platform?: Platform) => void`
 
 Validators are exported individually and collected in a map for the
 `validate()` function to use.
