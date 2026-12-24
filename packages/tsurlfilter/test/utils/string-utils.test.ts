@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+    copyString,
     fastHash,
     fastHash31,
     findNextNonWhitespace,
@@ -255,5 +256,11 @@ describe('findNextWhitespace', () => {
 
     it('starts search from the given index', () => {
         expect(findNextWhitespace('abc def ghi', 4)).toBe(7);
+    });
+});
+
+describe('copyString', () => {
+    it.each(['', '||a.com^', 'ő \uD83D\uDE00 \uD83D'])('keeps the characters of %j', (str) => {
+        expect(copyString(str)).toBe(str);
     });
 });

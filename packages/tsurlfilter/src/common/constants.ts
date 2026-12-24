@@ -15,9 +15,6 @@ export const DOUBLE_QUOTE = '"';
 
 export const COMMA = ',';
 
-export const LF = '\n';
-export const CR = '\r';
-
 export const TAB = '\t';
 
 export const ESCAPE = '\\';

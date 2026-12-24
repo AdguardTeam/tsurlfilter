@@ -3,6 +3,7 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 
 import { StringLineReader } from '../../../src/filterlist/reader/string-line-reader';
@@ -80,6 +81,33 @@ describe('StringLineReader', () => {
             expect(reader.getCurrentPos()).toBe(-1);
             expect(reader.getDataLength()).toBe(0);
         });
+    });
+
+    it.each([
+        // One search for each line, and one for the line break that is not in the list
+        ['\r', 1_001],
+        ['\n', 1_001],
+        // Both line breaks are searched for in each line
+        ['\r\n', 2_000],
+    ])('searches for the line break %j in linear time', (lineBreak, searches) => {
+        const text = `a${lineBreak}`.repeat(1_000);
+        const indexOf = vi.spyOn(String.prototype, 'indexOf');
+
+        try {
+            reader = new StringLineReader(text);
+            let count = 0;
+            while (reader.readLine() === 'a') {
+                count += 1;
+            }
+
+            // The reader is not the only code that uses this method
+            const calls = indexOf.mock.contexts.filter((context) => String(context) === text).length;
+
+            expect(count).toBe(1_000);
+            expect(calls).toBe(searches);
+        } finally {
+            indexOf.mockRestore();
+        }
     });
 
     describe('getDataLength()', () => {

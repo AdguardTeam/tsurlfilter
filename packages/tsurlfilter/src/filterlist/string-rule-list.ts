@@ -1,4 +1,4 @@
-import { findNextLineBreakIndex } from '../utils/string-utils';
+import { copyString, findNextLineBreakIndex } from '../utils/string-utils';
 
 import { StringLineReader } from './reader/string-line-reader';
 import { type IRuleList, LIST_ID_MAX_VALUE } from './rule-list';
@@ -89,12 +89,13 @@ export class StringRuleList implements IRuleList {
     }
 
     /**
-     * Finds rule text by its index.
-     * If there's no rule by that index or rule is invalid, it will return null.
+     * Finds the text of a line by its index, without the white space around it.
+     * It does not check whether the line is a valid rule.
      *
-     * @param ruleIdx Rule index.
+     * @param ruleIdx Rule index. It has to be the start of a line.
      *
-     * @returns Rule text or null.
+     * @returns Text of the line, or `null` if it is empty or has only white
+     * space, or if the index is outside of the list.
      */
     public retrieveRuleText(ruleIdx: number): string | null {
         if (ruleIdx < 0 || ruleIdx >= this.rulesText.length) {
@@ -103,11 +104,6 @@ export class StringRuleList implements IRuleList {
 
         const [endOfLine] = findNextLineBreakIndex(this.rulesText, ruleIdx);
 
-        // Prevent memory leaks by splitting the string into an array and then joining it back.
-        // This ensures the returned string is a completely new copy, rather than a slice referencing the original,
-        // which could prevent the original string from being garbage collected.
-        const line = this.rulesText.slice(ruleIdx, endOfLine).trim().split('').join('');
-
-        return line || null;
+        return copyString(this.rulesText.slice(ruleIdx, endOfLine).trim()) || null;
     }
 }

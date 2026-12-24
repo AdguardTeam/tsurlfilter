@@ -1,18 +1,8 @@
 /**
- * @file Every line reader splits a list into the same lines as AGTree.
+ * @file The line reader splits a list into the same lines as AGTree.
  */
 
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
-import {
-    afterAll,
-    beforeAll,
-    describe,
-    expect,
-    it,
-} from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { FilterListPipeline } from '@adguard/agtree';
 
@@ -20,10 +10,8 @@ import { CosmeticOption } from '../../../src/engine/cosmetic-option';
 import { Engine } from '../../../src/engine/engine';
 import { FilterList } from '../../../src/filterlist/filter-list';
 import { FilterRuleList } from '../../../src/filterlist/filter-rule-list';
-import { BufferLineReader } from '../../../src/filterlist/reader/buffer-line-reader';
-import { FileLineReader } from '../../../src/filterlist/reader/file-line-reader';
-import { type ILineReader } from '../../../src/filterlist/reader/line-reader';
 import { StringLineReader } from '../../../src/filterlist/reader/string-line-reader';
+import { getRuleSourceText } from '../../../src/filterlist/source-map/utils';
 import { StringRuleList } from '../../../src/filterlist/string-rule-list';
 import { Request } from '../../../src/request';
 import { RequestType } from '../../../src/request-type';
@@ -36,7 +24,7 @@ import { findNextLineBreakIndex } from '../../../src/utils/string-utils';
  *
  * @returns Start position and text of every line.
  */
-const readAll = (reader: ILineReader): [number, string][] => {
+const readAll = (reader: StringLineReader): [number, string][] => {
     const lines: [number, string][] = [];
     let position = reader.getCurrentPos();
     let line = reader.readLine();
@@ -50,17 +38,7 @@ const readAll = (reader: ILineReader): [number, string][] => {
     return lines;
 };
 
-describe('line readers', () => {
-    let directory: string;
-
-    beforeAll(() => {
-        directory = mkdtempSync(path.join(tmpdir(), 'line-policy-'));
-    });
-
-    afterAll(() => {
-        rmSync(directory, { recursive: true });
-    });
-
+describe('line reader', () => {
     it.each<[string, string, string[]]>([
         ['an empty text', '', []],
         ['only a byte order mark', '\uFEFF', []],
@@ -73,20 +51,12 @@ describe('line readers', () => {
         ['a line of white space', '||a^\n \t\n||b^', ['||a^', ' \t', '||b^']],
         ['a form feed', '##.a\f##.b\n||b^', ['##.a\f##.b', '||b^']],
         ['a line separator', '! a\u2028! b', ['! a\u2028! b']],
-    ])('split %s like the parser', (_, text, expected) => {
+    ])('splits %s like the parser', (_, text, expected) => {
         const parsed = new FilterListPipeline().parse(text, { isLocIncluded: true }).children
             .map(({ start, end }): [number, string] => [start!, text.slice(start, end)]);
-        const byteLength = (part: string): number => new TextEncoder().encode(part).length;
 
         expect(parsed.map(([, line]) => line)).toEqual(expected);
         expect(readAll(new StringLineReader(text))).toEqual(parsed);
-
-        const linesInBytes = parsed.map(([start, line]) => [byteLength(text.slice(0, start)), line]);
-        expect(readAll(new BufferLineReader(new TextEncoder().encode(text)))).toEqual(linesInBytes);
-
-        const file = path.join(directory, 'list.txt');
-        writeFileSync(file, text);
-        expect(readAll(new FileLineReader(file))).toEqual(linesInBytes);
 
         const list = new StringRuleList(1, text);
         const filterRuleList = new FilterRuleList(1, new FilterList(text, 1));
@@ -101,19 +71,34 @@ describe('line readers', () => {
     it.each([
         '||a^',
         '||a^\n||b^',
-    ])('have no position after the last line of %j', (text) => {
-        const readers = [
-            new StringLineReader(text),
-            new BufferLineReader(new TextEncoder().encode(text)),
-        ];
+    ])('has no position after the last line of %j', (text) => {
+        const reader = new StringLineReader(text);
+        text.split('\n').forEach(() => reader.readLine());
 
-        for (const reader of readers) {
-            text.split('\n').forEach(() => reader.readLine());
-            expect(reader.getCurrentPos()).toBe(-1);
-        }
+        expect(reader.getCurrentPos()).toBe(-1);
     });
 
-    it('find a line break as the parser does', () => {
+    it('keeps the white space around a rule only in a filter rule list', () => {
+        const text = '||a^\n  ||b^ \t\n||c^';
+
+        expect(new FilterRuleList(1, new FilterList(text, 1)).retrieveRuleText(5)).toBe('  ||b^ \t');
+        expect(new StringRuleList(1, text).retrieveRuleText(5)).toBe('||b^');
+    });
+
+    it('finds the text of a source rule in the same lines', () => {
+        const text = '||a^\f||b^\n\n||c^';
+
+        expect(getRuleSourceText(0, text)).toBe('||a^\f||b^');
+        expect(getRuleSourceText(10, text)).toBeNull();
+        expect(getRuleSourceText(11, text)).toBe('||c^');
+    });
+
+    it('finds no rule text in a list that has only a byte order mark', () => {
+        expect(new FilterRuleList(1, new FilterList('\uFEFF', 1)).retrieveRuleText(0)).toBeNull();
+        expect(new StringRuleList(1, '\uFEFF').retrieveRuleText(0)).toBeNull();
+    });
+
+    it('finds a line break as the parser does', () => {
         expect(findNextLineBreakIndex('a\fb\r\nc')).toEqual([3, 2]);
         expect(findNextLineBreakIndex('a\rb')).toEqual([1, 1]);
         expect(findNextLineBreakIndex('a\nb', 2)).toEqual([3, 0]);

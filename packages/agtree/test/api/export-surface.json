@@ -1421,6 +1421,9 @@
             "COMMA_DOMAIN_LIST_SEPARATOR": {
                 "kind": "string"
             },
+            "CR": {
+                "kind": "string"
+            },
             "CosmeticRuleSeparatorUtils": {
                 "kind": "class",
                 "static": [
@@ -2010,6 +2013,7 @@
             "BOM": "const",
             "COMMA": "const",
             "COMMA_DOMAIN_LIST_SEPARATOR": "const",
+            "CR": "const",
             "CosmeticRuleSeparatorFinderResult": "interface",
             "CosmeticRuleSeparatorUtils": "class",
             "CssInjectionMarkers": "interface",

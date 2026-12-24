@@ -1,6 +1,9 @@
-import { firstLineStart, skipLineBreak } from '@adguard/agtree/utils';
-
-import { CR, LF } from '../../common/constants';
+import {
+    CR,
+    firstLineStart,
+    LF,
+    skipLineBreak,
+} from '@adguard/agtree/utils';
 
 import { type ILineReader } from './line-reader';
 
@@ -21,14 +24,16 @@ export class StringLineReader implements ILineReader {
     private currentIndex: number;
 
     /**
-     * Offset of the next CR at or after the current position, or the length of
-     * the text. It is kept because most lists have no CR, and a search for it
-     * reads the whole text then.
+     * Offset of the last CR that was found, or the length of the text if there
+     * is no other CR. It is `-1` before the first search, and it can be before
+     * the current position until the next search. It is kept because most lists
+     * have no CR, and a search for it reads the whole text then.
      */
     private nextCrIndex = -1;
 
     /**
-     * Offset of the next LF, kept in the same way for lists that have only CR.
+     * Offset of the last LF that was found, kept in the same way for lists that
+     * have only CR.
      */
     private nextLfIndex = -1;
 

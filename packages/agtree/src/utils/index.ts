@@ -17,6 +17,7 @@ export {
     SLASH,
     PIPE,
     BOM,
+    CR,
     LF,
 } from './constants';
 export { AdblockSyntax } from './adblockers';
