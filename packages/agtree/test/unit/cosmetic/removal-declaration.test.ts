@@ -15,6 +15,11 @@ describe('removal declaration', () => {
             'color: red; remove: true; top: 0 !important',
         ],
         ['remove: true /* a */;', 'remove: true;'],
+        ['remove: true; margin: 0/**/1px;', 'remove: true; margin: 0 1px;'],
+        ['remove: true; color: rgb(0/* ( */,0,0) /**/ ;', 'remove: true; color: rgb(0 ,0,0);'],
+        ['remove: true; a: url(b/*c) /* d */;', 'remove: true; a: url(b/*c);'],
+        [String.raw`remove: true; /* \*/ a: b;`, 'remove: true; a: b;'],
+        ['remove: true; a: b); /* c */ remove: true !important;', 'remove: true; a: b); remove: true;'],
         ['remove: true /* a */ /* b */ ; top: 0 /* c */', 'remove: true; top: 0'],
         ['/* a */ /* b */ remove: true; margin: 0/* c */ 1px;', 'remove: true; margin: 0 1px;'],
         [

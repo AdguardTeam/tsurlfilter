@@ -746,6 +746,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/css/css-text.ts",
+            "target": "src/tokenizer/css/css-text.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/css/tokenizer/css-token-utils.ts",
             "target": "src/tokenizer/css/css-token-utils.ts",
             "action": "move",
