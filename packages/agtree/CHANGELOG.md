@@ -279,7 +279,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   longer parsed into `ConfigCommentRule`. They are plain `CommentRule` nodes
   that keep the original text.
 - **BREAKING:** `ConfigCommentRule`, `ConfigCommentParser`,
-  `AGLINT_COMMAND_PREFIX` and `CommentRuleType.ConfigCommentRule` are removed.
+  `AGLINT_COMMAND_PREFIX`, `CommentRuleType.ConfigCommentRule` and
+  `CommentKind.Config` are removed.
 - **BREAKING:** the legacy `converter`, `generator`, `nodes` and `ast-utils`
   implementations are replaced by the pipeline stack.
 - **BREAKING:** the `platform-helpers` utilities, replaced by `Platform`
