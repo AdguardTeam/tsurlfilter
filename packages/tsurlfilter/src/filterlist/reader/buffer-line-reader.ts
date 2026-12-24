@@ -42,6 +42,11 @@ export class BufferLineReader implements ILineReader {
     private nextCrIndex = -1;
 
     /**
+     * Offset of the next LF, kept in the same way for lists that have only CR.
+     */
+    private nextLfIndex = -1;
+
+    /**
      * Current line number (1-based).
      */
     private currentLineNumber = 1;
@@ -96,16 +101,27 @@ export class BufferLineReader implements ILineReader {
      * buffer.
      */
     private findLineEnd(startIndex: number): number {
-        const { length } = this.buffer;
-
         if (this.nextCrIndex < startIndex) {
-            const crIndex = this.buffer.indexOf(BufferLineReader.CR, startIndex);
-            this.nextCrIndex = crIndex === -1 ? length : crIndex;
+            this.nextCrIndex = this.findByte(BufferLineReader.CR, startIndex);
+        }
+        if (this.nextLfIndex < startIndex) {
+            this.nextLfIndex = this.findByte(BufferLineReader.LF, startIndex);
         }
 
-        const lfIndex = this.buffer.indexOf(BufferLineReader.LF, startIndex);
+        return Math.min(this.nextLfIndex, this.nextCrIndex);
+    }
 
-        return Math.min(lfIndex === -1 ? length : lfIndex, this.nextCrIndex);
+    /**
+     * Finds a byte.
+     *
+     * @param byte Byte to find.
+     * @param startIndex Start of the search.
+     *
+     * @returns Offset of the byte, or the length of the buffer.
+     */
+    private findByte(byte: number, startIndex: number): number {
+        const index = this.buffer.indexOf(byte, startIndex);
+        return index === -1 ? this.buffer.length : index;
     }
 
     /** @inheritdoc */

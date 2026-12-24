@@ -3,6 +3,7 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 
 import { BufferLineReader } from '../../../src/filterlist/reader/buffer-line-reader';
@@ -91,6 +92,19 @@ describe('BufferLineReader', () => {
             expect(reader.getCurrentPos()).toBe(-1);
             expect(reader.getDataLength()).toBe(0);
         });
+    });
+
+    it.each(['\r', '\n'])('searches for each line break %j only once', (lineBreak) => {
+        const data = encode(`a${lineBreak}`.repeat(1_000));
+        const indexOf = vi.spyOn(data, 'indexOf');
+        reader = new BufferLineReader(data);
+        for (let i = 0; i < 1_000; i += 1) {
+            expect(reader.readLine()).toBe('a');
+        }
+
+        expect(reader.readLine()).toBeNull();
+        // One search for each line, and one for the line break that is not in the list
+        expect(indexOf).toHaveBeenCalledTimes(1_001);
     });
 
     describe('getDataLength()', () => {
