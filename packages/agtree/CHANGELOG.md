@@ -84,14 +84,17 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `sensors-analytics.js`, `noop-vast2.xml`, `noop-vast3.xml`,
   `noop-vast4.xml`, and `noeval-silent.js`, together with their aliases and
   resource types.
+- `FilterList.byteOrderMark` tells whether a filter list starts with a byte order
+  mark. The mark is kept when the list is generated.
 
 ### Changed
 
-- Only LF, CRLF and a lone CR end a line of a filter list. A form feed is a
-  character of the rule, also in `StringUtils.isEOL()` and `PositionProvider`.
-- A line break at the end of a filter list no longer adds an `EmptyRule`, and an
-  empty filter list has no rules. The new `FilterList.trailingLineBreak` flag
-  keeps the last line break when the list is generated.
+- **BREAKING:** only LF, CRLF and a lone CR end a line of a filter list. A form
+  feed is a character of the rule, also in `PositionProvider`.
+- **BREAKING:** a line break at the end of a filter list no longer adds an
+  `EmptyRule`, and an empty filter list has no rules. The new
+  `FilterList.trailingLineBreak` flag keeps the last line break when the list is
+  generated.
 - The redirect compatibility table now matches the AdGuard Scriptlets,
   uBlock Origin, and Adblock Plus redirect manifests: aliases, product
   mappings, `docs`, `version_added`, and `resource_types` are corrected.
@@ -200,7 +203,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   pattern, e.g. `||example.com^$script\,image`.
 - Scriptlet entries keep nested metadata in camelCase, so parameters,
   variadic arguments and uBO tokens expose the documented fields.
-- A single rule that contains a line feed or a carriage return is an
+- **BREAKING:** a line feed or a carriage return inside a single rule is an
   `AdblockSyntaxError`. Parse text with several lines with
   `FilterListPipeline`.
 - White space around a rule never changes how the rule is parsed. This includes
@@ -237,7 +240,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   modifier value.
 - A rule is parsed the same way whether it is parsed alone, in a filter list, or
   with a reused parser.
-- Long hint parameter lists are no longer cut.
+- Long hint parameter lists, and long selectors and declarations in `:style()`
+  rules, are no longer cut.
+- `PositionProvider` returns the correct position for the line feed of a CRLF.
 - An agent comment accepts one semver-like version as the last word of an agent,
   e.g. `[uBlock Origin 1.0.15.0]`. Other text stays in the agent name, so
   `[Adblock Plus 1.2 beta]` is generated without changes.
