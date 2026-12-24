@@ -37,9 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** `RuleFactory.createRule()` returns `null` for uBlock Origin and
   Adblock Plus scriptlet, HTML filtering and CSS rules, e.g. `##^div`. Convert
   such a rule to AdGuard syntax first.
-- A rule with different `$domain` lists, e.g.
-  `||example.com^$domain=example.org,domain=example.net`, is listed in the
-  conversion errors of the filter list.
+- **BREAKING:** a rule with different `$domain` lists, e.g.
+  `||example.com^$domain=example.org,domain=example.net`, is not loaded and is
+  listed in the conversion errors of the filter list.
 - An empty hint `!+`, a wrong directive, e.g. `!#ifx`, and an agent with two
   versions, e.g. `[AdGuard 1.0 2.0]`, are listed in the conversion errors of the
   filter list.
