@@ -242,7 +242,8 @@ export class UboCanon {
                 : rest;
             return;
         }
-        if (/^!\+\s/.test(trimmed)) {
+        // The white space after `!+` is optional
+        if (trimmed.startsWith('!+')) {
             record.subtype = UboCanonSubtype.Hint;
             return;
         }
