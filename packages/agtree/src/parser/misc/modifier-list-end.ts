@@ -15,7 +15,7 @@ import { TokenType } from '../../tokenizer/token-types';
 import { getModifierValueForm, ModifierValueForm } from '../../utils/modifier-value-form';
 import { isHorizontalWhitespace, skipRegexFlags } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
-import { skipWs, tokenStart } from '../context';
+import { skipRegexFlagsAndWs, skipWs, tokenStart } from '../context';
 import { findCosmeticSeparator, MAX_SEP_TOKEN_COUNT } from '../cosmetic-separator';
 
 /**
@@ -306,16 +306,17 @@ function findRegexValueEnd(
 
 /**
  * Finds the `/` that ends a regexp domain after a modifier list, e.g. the last
- * one in `[$path=/page]/a,b/##.ad`.
+ * one in `[$path=/page]/a,b/##.ad`. Flags and white space can follow it.
  *
- * @param types Token types.
+ * @param ctx Parser context.
  * @param startTi Token index after the opening `/`.
  * @param endTi Exclusive end of the rule.
  *
  * @returns Token index of the `/`, or `-1` if there is none before a `]` that
  * no character class contains.
  */
-function findRegexDomainEnd(types: Uint8Array, startTi: number, endTi: number): number {
+function findRegexDomainEnd(ctx: ParserContext, startTi: number, endTi: number): number {
+    const { types } = ctx;
     let isInClass = false;
 
     for (let ti = startTi; ti < endTi; ti += 1) {
@@ -327,12 +328,11 @@ function findRegexDomainEnd(types: Uint8Array, startTi: number, endTi: number): 
                 return -1;
             }
             isInClass = false;
-        } else if (
-            type === TokenType.Slash
-            && !isInClass
-            && (types[ti + 1] === TokenType.Comma || isSeparatorStart(types, ti + 1, endTi))
-        ) {
-            return ti;
+        } else if (type === TokenType.Slash && !isInClass) {
+            const nextTi = skipRegexFlagsAndWs(ctx, ti, endTi);
+            if (nextTi < endTi && (types[nextTi] === TokenType.Comma || isSeparatorStart(types, nextTi, endTi))) {
+                return ti;
+            }
         }
     }
 
@@ -390,7 +390,7 @@ function isCompleteListEnd(ctx: ParserContext, closeTi: number, endTi: number): 
 
         if (isDomainStart && (type === TokenType.Slash || type === TokenType.OpenSquare)) {
             ti = type === TokenType.Slash
-                ? findRegexDomainEnd(types, ti + 1, endTi)
+                ? findRegexDomainEnd(ctx, ti + 1, endTi)
                 : findIpv6End(types, ti + 1, endTi);
             if (ti === -1) {
                 return false;
