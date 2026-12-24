@@ -28,12 +28,6 @@ import { isSeparatorStart } from '../cosmetic-separator';
 const PATH_MODIFIERS = ['path', 'url'];
 
 /**
- * Tells for each `]` of the rule whether the list can end there, see
- * {@link markListEnds}. Reused, so the search does not allocate.
- */
-let canEndList = new Uint8Array(256);
-
-/**
  * Finds the end of a regexp. Reused, so the search does not allocate.
  */
 const finder = new RegexLiteralFinder();
@@ -96,9 +90,10 @@ function isInAddress(type: TokenType): boolean {
  */
 function markListEnds(ctx: ParserContext, startTi: number, endTi: number): number {
     const { types } = ctx;
-    if (canEndList.length < endTi) {
-        canEndList = new Uint8Array(endTi * 2);
+    if (ctx.listEnds.length < endTi) {
+        ctx.listEnds = new Uint8Array(endTi * 2);
     }
+    const { listEnds } = ctx;
 
     let lastTi = -1;
     // Whether only domains stand between the current token and a separator
@@ -128,7 +123,7 @@ function markListEnds(ctx: ParserContext, startTi: number, endTi: number): numbe
                 isInRegex = isInRegexClass;
                 break;
             case TokenType.CloseSquare:
-                canEndList[ti] = Number(isInDomains);
+                listEnds[ti] = Number(isInDomains);
                 if (isInDomains && lastTi === -1) {
                     lastTi = ti;
                 }
@@ -174,6 +169,7 @@ export function hasAdgModifierList(ctx: ParserContext, startTi: number, endTi: n
 export function findAdgModifierListEnd(ctx: ParserContext, startTi: number, endTi: number): number {
     const { types, source, ends } = ctx;
     const lastTi = markListEnds(ctx, startTi, endTi);
+    const { listEnds } = ctx;
 
     finder.reset();
     // Token index of the current modifier
@@ -184,7 +180,7 @@ export function findAdgModifierListEnd(ctx: ParserContext, startTi: number, endT
     for (let ti = startTi; ti < lastTi; ti += 1) {
         const type = types[ti];
 
-        if (type === TokenType.CloseSquare && canEndList[ti] === 1) {
+        if (type === TokenType.CloseSquare && listEnds[ti] === 1) {
             return ti;
         }
 
