@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `#$#.ad { remove: true; padding: 0; }`, removes the element.
 - An empty `#%#//scriptlet()` is loaded only as an exception rule.
 - A line such as `## .ad` is loaded as an element hiding rule, not as a comment.
+- An empty hint `!+`, a wrong directive, e.g. `!#ifx`, and an agent with two
+  versions, e.g. `[AdGuard 1.0 2.0]`, are listed in the conversion errors of the
+  filter list.
 
 ### Deprecated
 

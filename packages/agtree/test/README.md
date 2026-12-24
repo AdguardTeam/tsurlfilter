@@ -381,8 +381,8 @@ The command uses only the local pnpm store. It does not use the network.
 
 ## Complexity and allocation checks
 
-The complexity project checks eighteen linear shapes and three known quadratic
-defects at 3,000, 6,000, and 12,000 repetitions. Every shape runs through the
+The complexity project checks linear shapes at 3,000, 6,000, and 12,000
+repetitions. Every shape runs through the
 rule and list parsers. Two consecutive `log2` ratios must stay below `1.3`.
 Each shape and parser entry also requires ten identical counts at 3,000
 repetitions. No check reads a clock.
@@ -396,9 +396,8 @@ AGTREE_COMPLEXITY_REPORT_FILE=/tmp/agtree-complexity.jsonl \
 pnpm vitest run --no-cache --project complexity test/complexity/
 ```
 
-The escaped-quote defect occurs in native string copies. Its source step count
-is linear, so `test/perf/allocation/native-*.test.ts` tracks its quadratic heap
-growth instead. Its two known failures use `library-defect`. Cursor read-path
+Scriptlet arguments with many escaped quotes are copied in native string code,
+so `test/perf/allocation/native-*.test.ts` checks their heap growth. Cursor read-path
 allocation checks use `cursor-allocations` until cursor reads stop allocating.
 
 The cursor workloads cover every string or array reader. They include present
