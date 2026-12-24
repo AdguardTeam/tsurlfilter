@@ -6,7 +6,6 @@ import { getErrorMessage } from '@adguard/logger';
 
 import { COMMA_SEPARATOR, DomainModifier, PIPE_SEPARATOR } from '../modifiers/domain-modifier';
 import { CosmeticRule } from '../rules/cosmetic-rule';
-import { isDomainModifier } from '../rules/network-rule';
 import { RuleFactory } from '../rules/rule-factory';
 import { sharedRuleParser } from '../rules/shared-parser';
 
@@ -65,7 +64,7 @@ export class RuleSyntaxUtils {
         const isCosmetic = rule.category === RuleCategory.Cosmetic;
         const lists = 'modifiers' in rule
             ? (rule.modifiers?.children ?? [])
-                .filter(({ name, value }) => isDomainModifier(name.value) && value)
+                .filter(({ name, value }) => DomainModifier.isDomainModifierName(name.value) && value)
                 .map(({ value }) => new DomainModifier(value!.value, PIPE_SEPARATOR, isCosmetic))
             : [];
 

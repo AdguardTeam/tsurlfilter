@@ -350,8 +350,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `:matches-media()` converts to an AdGuard CSS injection rule with a media
   query, e.g. `##.ad:matches-media(print)` to
   `#$#@media print { .ad { display: none !important; } }`. The negated operator
-  converts to `@media not`, except for a query with a comma, with `only`, or with
-  `not` before a media type.
+  converts to `@media not`, except for a query with a comma, with `only`, with
+  `not` before a media type, or with a media type other than `all`, `print`,
+  `screen` and `speech`.
 - **BREAKING:** conversion to AdGuard syntax reports an error instead of
   returning a rule that does not work or has another meaning. This includes
   redirect resources without an AdGuard equivalent, e.g. `$redirect=unknown`,

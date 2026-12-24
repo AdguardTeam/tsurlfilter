@@ -61,6 +61,8 @@ describe('MediaQueryConverter', () => {
         'or',
         'prints',
         'fingerprint',
+        // Browsers do not have this media type any more
+        'tv',
         'screen or (hover)',
         // Without white space after the operator
         'not(hover)',
