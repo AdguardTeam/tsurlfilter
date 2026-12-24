@@ -237,10 +237,8 @@ export { SPECIAL_PSEUDO_CLASS_NAMES } from './utils/special-pseudo-classes';
 export { hasNativeCssPseudoClass } from './utils/css';
 
 // Constants
-export {
-    NATIVE_CSS_PSEUDO_CLASSES,
-    REMOVE_PROPERTY,
-} from './converter/data/css';
+export { NATIVE_CSS_PSEUDO_CLASSES } from './converter/data/css';
+export { REMOVE_PROPERTY } from './utils/css-text';
 
 // Compatibility tables
 
