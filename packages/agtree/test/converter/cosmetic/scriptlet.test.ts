@@ -5,11 +5,11 @@ import {
     vi,
 } from 'vitest';
 
-import { RuleConversionError } from '../../../src/errors/rule-conversion-error';
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import { ScriptletRuleConverter } from '../../../src/converter/cosmetic/scriptlet';
 import { RuleConverter } from '../../../src/converter/rule';
 import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
+import { RuleConversionError } from '../../../src/errors/rule-conversion-error';
 import { type ScriptletInjectionRule } from '../../../src/nodes';
 import { type ConversionErrorRow, type ConversionRow, expectConversionError } from '../conversion-table';
 
