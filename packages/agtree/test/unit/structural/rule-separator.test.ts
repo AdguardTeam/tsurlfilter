@@ -27,8 +27,7 @@ describe('rule separator', () => {
         ['~/a##b/##.ad', '##', 7],
         ['example.com,/a#$#b/#@#.ad', '#@#', 19],
         ['example.com,/a##b/i##.ad', '##', 19],
-        ['/a##b/ ##.ad', '##', 7],
-        ['/a##b/iu ,example.com##.ad', '##', 21],
+        ['/a##b/iu,example.com##.ad', '##', 20],
         ['/a#$#b/i#@#.ad', '#@#', 8],
         // Other letters are not flags
         ['/a##b/x##.ad', '##', 2],
@@ -74,6 +73,14 @@ describe('rule separator', () => {
             category: RuleCategory.Cosmetic,
             separator: { value: separator },
         });
+    });
+
+    test.each<Row>([
+        ['/a##b/ ##.ad', '##', 7],
+        ['/a##b/iu ,example.com##.ad', '##', 21],
+    ])('finds the separator of %s, which has white space in the domain list', (rule, separator, start) => {
+        expect(CosmeticRuleSeparatorUtils.find(rule)).toEqual({ separator, start, end: start + separator.length });
+        expect(() => parseAst(rule)).toThrow('White space is not allowed in the domain list');
     });
 
     /**

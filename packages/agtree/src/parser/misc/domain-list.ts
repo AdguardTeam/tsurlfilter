@@ -13,13 +13,13 @@ import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { REGION_DOMAINS } from '../../errors/capacity-overflow-error';
 import { TokenType } from '../../tokenizer/token-types';
 import { LIST_PARSE_ERROR_PREFIX } from '../../utils/constants';
-import { skipRegexFlags } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
 import {
     CTX_STATUS_HARD_CAP,
     CTX_STATUS_OVERFLOW,
     domainRecordsOffset,
     growCtxRegion,
+    skipRegexFlagsAndWs,
     skipWs,
     skipWsBack,
     tokenStart,
@@ -108,6 +108,8 @@ export class DomainListParser implements StructuralParser {
             let hasUnescapedSeparator = false;
             let whitespaceTi = -1;
             let doubleSeparatorTi = -1;
+            // The same in a class or a group, until this is closed
+            let nestedDoubleSeparatorTi = -1;
 
             // Check if this item is a regex domain. A negated regex domain
             // starts with `~`, so skip the exception marker and whitespace
@@ -134,9 +136,18 @@ export class DomainListParser implements StructuralParser {
                 }
 
                 if (inRegex) {
-                    // An empty item is an error even if the literal is unclosed.
-                    if (t === separatorType && types[itemEndTi + 1] === separatorType && itemEndTi + 1 < endTi) {
-                        doubleSeparatorTi = itemEndTi;
+                    // An empty item is an error even if the literal is unclosed,
+                    // but the separators in `/a(,,)` belong to the literal.
+                    const isNested = isInClass || parenDepth > 0 || braceDepth > 0;
+                    if (!isNested) {
+                        nestedDoubleSeparatorTi = -1;
+                    }
+                    if (t === separatorType && itemEndTi + 1 < endTi && types[itemEndTi + 1] === separatorType) {
+                        if (isNested) {
+                            nestedDoubleSeparatorTi = itemEndTi;
+                        } else {
+                            doubleSeparatorTi = itemEndTi;
+                        }
                     }
 
                     // In a character class, only a `]` has a special meaning
@@ -162,7 +173,7 @@ export class DomainListParser implements StructuralParser {
                         // separator or the end of the value follows it,
                         // optionally after a regexp flag suffix, e.g. the `i`
                         // in `/example/i`.
-                        const afterFlagsTi = DomainListParser.skipFlagsAndWhitespace(ctx, itemEndTi, endTi);
+                        const afterFlagsTi = skipRegexFlagsAndWs(ctx, itemEndTi, endTi);
 
                         if (afterFlagsTi >= endTi || types[afterFlagsTi] === separatorType) {
                             itemEndTi = afterFlagsTi;
@@ -194,6 +205,10 @@ export class DomainListParser implements StructuralParser {
             }
 
             if (inRegex) {
+                if (isInClass || parenDepth > 0 || braceDepth > 0) {
+                    doubleSeparatorTi = Math.max(doubleSeparatorTi, nestedDoubleSeparatorTi);
+                }
+
                 if (doubleSeparatorTi !== -1) {
                     throw DomainListParser.error(
                         ctx,
@@ -370,28 +385,5 @@ export class DomainListParser implements StructuralParser {
         lastTi: number,
     ): AdblockSyntaxError {
         return new AdblockSyntaxError(message, tokenStart(ctx, firstTi), ctx.ends[lastTi]);
-    }
-
-    /**
-     * Skips the flags directly after the closing delimiter of a regexp literal,
-     * e.g. the `i` in `/example/i`, and the white space after them.
-     *
-     * @param ctx Parser context.
-     * @param slashTi Token index of the closing delimiter.
-     * @param endTi End token index (exclusive).
-     *
-     * @returns Token index of the first token after the literal.
-     */
-    private static skipFlagsAndWhitespace(ctx: ParserContext, slashTi: number, endTi: number): number {
-        const { source, ends } = ctx;
-        const flagsEnd = skipRegexFlags(source, ends[slashTi], ends[endTi - 1]);
-        let ti = slashTi + 1;
-
-        // Flags and other letters, e.g. `gz`, are one token
-        while (ti < endTi && ends[ti] <= flagsEnd) {
-            ti += 1;
-        }
-
-        return skipWs(ctx, ti, endTi);
     }
 }
