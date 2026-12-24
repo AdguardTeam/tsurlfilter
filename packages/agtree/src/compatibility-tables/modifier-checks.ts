@@ -67,13 +67,7 @@ export class ModifierChecks {
      * @returns Index of the modifier, or `-1` if there is none.
      */
     public static findLastDollarSign(modifiers: readonly Modifier[]): number {
-        let index = modifiers.length - 1;
-
-        while (index >= 0 && !UNESCAPED_DOLLAR_SIGN.test(modifiers[index].value?.value ?? '')) {
-            index -= 1;
-        }
-
-        return index;
+        return modifiers.map(({ value }) => UNESCAPED_DOLLAR_SIGN.test(value?.value ?? '')).lastIndexOf(true);
     }
 
     /**
