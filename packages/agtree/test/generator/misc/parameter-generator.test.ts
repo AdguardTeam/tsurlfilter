@@ -31,6 +31,24 @@ describe('ParameterGenerator', () => {
         expect(ParameterGenerator.generate(makeParam("'abc'", QuoteType.Single))).toBe("'\\'abc\\''");
     });
 
+    test.each([
+        'a',
+        "'a'",
+        '"a"',
+        "'it\\'s'",
+        "'a'b'",
+        String.raw`'a\\'b'`,
+        String.raw`'\'`,
+    ])('generates the raw parameter %s like its node', (raw) => {
+        const rule = parseAst(`##+js(set, ${raw})`);
+        if (rule.type !== CosmeticRuleType.ScriptletInjectionRule) {
+            throw new Error('Not a scriptlet rule');
+        }
+
+        expect(ParameterGenerator.generateFromRaw(raw)).toBe(raw);
+        expect(ParameterGenerator.generate(rule.body.children[0].children[1]!)).toBe(raw);
+    });
+
     test('escapes only unescaped occurrences of the selected delimiter', () => {
         expect(ParameterGenerator.generate(makeParam('a"b"c', QuoteType.Double))).toBe('"a\\"b\\"c"');
     });

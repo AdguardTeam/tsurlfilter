@@ -242,6 +242,11 @@ describe('Quote utils', () => {
                 expected: 'a',
                 quote: QuoteType.None,
             },
+            {
+                actual: '"a"b\\"c"',
+                expected: 'a\\"b\\"c',
+                quote: QuoteType.None,
+            },
 
             {
                 actual: '',
@@ -580,8 +585,24 @@ describe('Quote utils', () => {
                 expected: String.raw`:contains(it's)[b="y\"z"]`,
             },
             {
+                actual: String.raw`:contains(об'єкт)[b="y""z"]`,
+                expected: String.raw`:contains(об'єкт)[b="y\"z"]`,
+            },
+            {
+                actual: String.raw`:contains(a 'b)[b="y""z"]`,
+                expected: String.raw`:contains(a 'b)[b="y\"z"]`,
+            },
+            {
+                actual: String.raw`:contains(a\\")[b="y""z"]`,
+                expected: String.raw`:contains(a\\")[b="y\"z"]`,
+            },
+            {
                 actual: String.raw`:contains('a)[b')[b="y""z"]`,
                 expected: String.raw`:contains('a)[b')[b="y\"z"]`,
+            },
+            {
+                actual: String.raw`:contains( 'a)[b')[b="y""z"]`,
+                expected: String.raw`:contains( 'a)[b')[b="y\"z"]`,
             },
             {
                 actual: String.raw`:contains('x\\')[b="y""z"]`,

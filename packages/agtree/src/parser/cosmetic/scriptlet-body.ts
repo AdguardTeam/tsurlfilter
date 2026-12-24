@@ -32,11 +32,10 @@ import {
     ADG_SCRIPTLET_MASK,
     CLOSE_PARENTHESIS,
     OPEN_PARENTHESIS,
-    REGEXP_FLAGS,
     UBO_SCRIPTLET_MASK,
     UBO_SCRIPTLET_MASK_LEGACY,
 } from '../../utils/constants';
-import { isRegexPattern } from '../../utils/regex-pattern';
+import { isRegexPatternWithFlags } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
 import {
     CTX_STATUS_HARD_CAP,
@@ -625,11 +624,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
         valueEnd: number,
     ): void {
         const { types, source, ends } = ctx;
-        let patternEnd = valueEnd;
-        while (REGEXP_FLAGS.has(source[patternEnd - 1])) {
-            patternEnd -= 1;
-        }
-        const isRegex = isRegexPattern(source, tokenStart(ctx, startTi), patternEnd);
+        const isRegex = isRegexPatternWithFlags(source, tokenStart(ctx, startTi), valueEnd);
         let isInClass = false;
         let depth = 0;
 

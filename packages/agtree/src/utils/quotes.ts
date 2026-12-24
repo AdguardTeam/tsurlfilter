@@ -73,7 +73,7 @@ const QUOTE_BY_TYPE: Readonly<Record<QuoteType, string>> = {
  *
  * @returns Number of the backslashes.
  */
-const countBackslashesBefore = (string: string, position: number, start: number): number => {
+export const countBackslashesBefore = (string: string, position: number, start: number): number => {
     let i = position;
     while (i > start && string[i - 1] === ESCAPE_CHARACTER) {
         i -= 1;
@@ -201,8 +201,9 @@ export class QuoteUtils {
      * @returns String in quotes, or the same string if the quote type is unknown.
      *
      * @note `removeQuotesAndUnescape()` gives the same string again, unless an odd
-     * number of backslashes stands before a quote of this type or at the end.
-     * Quotes cannot enclose such a string without changing it.
+     * number of backslashes stands before a quote of this type. With an odd number
+     * of backslashes at the end, the parser takes the closing quote for an escaped
+     * one. So quotes cannot enclose such strings.
      */
     public static quoteAndEscape(string: string, quoteType: QuoteType): string {
         const quote = QUOTE_BY_TYPE[quoteType] ?? EMPTY;
@@ -346,6 +347,8 @@ export class QuoteUtils {
         ]);
         const nestingBlockStack: string[] = [];
         const buffer: string[] = [];
+        // Whether only white space stands between the last opening character and the current one
+        let isArgumentStart = false;
 
         for (let i = 0; i < selector.length; i += 1) {
             const char = selector[i];
@@ -408,19 +411,22 @@ export class QuoteUtils {
 
             const closingChar = nestingBlockStack[nestingBlockStack.length - 1];
             const isClosing = char === closingChar;
-            // An apostrophe in a raw argument, e.g. in `:contains(it's)`
-            const isInWord = closingChar === CLOSE_PARENTHESIS && QUOTE_SET.has(char) && /\w/.test(selector[i - 1]);
+            // In parentheses, a quote opens a string only at the start of the argument,
+            // so the one in `:contains(it's)` is a plain character
+            const isPlainQuote = closingChar === CLOSE_PARENTHESIS && QUOTE_SET.has(char) && !isArgumentStart;
+            isArgumentStart &&= char.trim() === EMPTY;
 
             // The closing character comes first, because a quote is also an
             // opening character. In quotes, no other character opens anything
             if (
-                (isClosing || (nestingBlockPairs.has(char) && !QUOTE_SET.has(closingChar) && !isInWord))
+                (isClosing || (nestingBlockPairs.has(char) && !QUOTE_SET.has(closingChar) && !isPlainQuote))
                 && countBackslashesBefore(selector, i, 0) % 2 === 0
             ) {
                 if (isClosing) {
                     nestingBlockStack.pop();
                 } else {
                     nestingBlockStack.push(nestingBlockPairs.get(char)!);
+                    isArgumentStart = true;
                 }
             }
 
@@ -430,4 +436,31 @@ export class QuoteUtils {
 
         return buffer.join(EMPTY);
     }
+}
+
+/**
+ * Determines the quote type of a raw scriptlet parameter.
+ *
+ * The products read a parameter as quoted only if the closing quote is its last
+ * character. So `'\'`, where the closing quote is escaped, and `'a'b'` are texts
+ * without quotes, and their quotes belong to the value.
+ *
+ * @param raw Raw parameter text.
+ *
+ * @returns Quote type, or `QuoteType.None` if the parameter is not quoted.
+ */
+export function getParameterQuoteType(raw: string): QuoteType {
+    const quoteType = QuoteUtils.getStringQuoteType(raw);
+    if (quoteType === QuoteType.None) {
+        return QuoteType.None;
+    }
+
+    // Find the first quote that is not escaped. The search goes from quote to
+    // quote, because this function runs for every parameter
+    let end = raw.indexOf(raw[0], 1);
+    while (countBackslashesBefore(raw, end, 1) % 2 !== 0) {
+        end = raw.indexOf(raw[0], end + 1);
+    }
+
+    return end === raw.length - 1 ? quoteType : QuoteType.None;
 }
