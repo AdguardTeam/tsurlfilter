@@ -16,6 +16,7 @@ import type { ParserContext } from '../context';
 import { lastNonWs, skipWs, tokenStart } from '../context';
 import type { StructuralParser } from '../types';
 
+import { countVersionWords } from './agent-version';
 import { CM_KIND, CommentKind } from './types';
 
 /**
@@ -52,30 +53,6 @@ export const AGENT_FIELD_END = 1;
  * a misleading "Agent name cannot be empty" error (F-013).
  */
 export const MAX_AGENT_COUNT = 480;
-
-/**
- * Matches a complete agent version.
- *
- * This is the pattern that https://semver.org suggests, except that the patch
- * number is optional (`Adblock Plus 2.0`) and a fourth number is allowed
- * (`uBlock Origin 1.0.15.0`).
- */
-export const AGENT_VERSION_PATTERN = new RegExp([
-    /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){0,2}/,
-    /(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?/,
-    /(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/,
-].map((part) => part.source).join(''));
-
-/**
- * Matches a word that contains a version, such as `2.0,`. Used only to reject
- * a header with two versions.
- */
-const AGENT_VERSION_LIKE_PATTERN = /\b\d+\.\d+(\.\d+)?\b/;
-
-/**
- * Tokens considered whitespace between an agent name and its versions.
- */
-const AGENT_TOKEN_SEPARATOR_PATTERN = /[ \t]+/;
 
 /**
  * Parser for adblock agent comment rules (`[Agent1; Agent2]`).
@@ -162,12 +139,7 @@ export class AgentCommentParser implements StructuralParser {
             }
 
             // An agent has at most one version, e.g. not `Adblock Plus 1.0 2.0`
-            const versionCount = ctx.source.slice(agentStart, agentEnd)
-                .split(AGENT_TOKEN_SEPARATOR_PATTERN)
-                .filter((word) => AGENT_VERSION_LIKE_PATTERN.test(word))
-                .length;
-
-            if (versionCount > 1) {
+            if (countVersionWords(ctx.source, agentStart, agentEnd) > 1) {
                 throw new AdblockSyntaxError('Duplicated versions are not allowed', ruleStart, ruleEnd);
             }
 
