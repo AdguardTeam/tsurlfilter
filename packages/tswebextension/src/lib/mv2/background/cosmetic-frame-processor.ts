@@ -78,6 +78,35 @@ export class CosmeticFrameProcessor {
     }
 
     /**
+     * Resets injection flags if the reused frame context may belong to a new document.
+     *
+     * If both document ids are known and match, the frame context belongs to the same
+     * document, so the flags stay unchanged. Otherwise, the flags are reset to let the
+     * new document receive cosmetic rules.
+     *
+     * @param tabId Tab id.
+     * @param frameId Frame id.
+     * @param documentId Document id of the current event, if available.
+     */
+    public resetInjectionFlagsIfDocumentChanged(
+        tabId: number,
+        frameId: number,
+        documentId?: string,
+    ): void {
+        const frameContext = this.tabsApi.getFrameContext(tabId, frameId);
+        if (!frameContext) {
+            return;
+        }
+
+        if (frameContext.documentId && documentId && frameContext.documentId === documentId) {
+            return;
+        }
+
+        frameContext.isCssInjected = false;
+        frameContext.isJsInjected = false;
+    }
+
+    /**
      * Handle sub frame without url.
      *
      * @param props Handle sub frame without url props.

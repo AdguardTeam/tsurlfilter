@@ -7,7 +7,7 @@ for contributing to the `tsurlfilter` monorepo.
 
 - **Node.js**: `^22.23.5 || ^24.22.1 || >=26.12.1` (the root `engines.node`
   range; use [nvm](https://github.com/nvm-sh/nvm) to manage versions)
-- **pnpm**: v10.33.4 (see [pnpm installation](https://pnpm.io/installation))
+- **pnpm**: v12.26.0 (see [pnpm installation](https://pnpm.io/installation))
 - **Git**: latest stable version
 - **OS**: macOS or Linux (some commands may not work on Windows without WSL)
 
@@ -73,13 +73,28 @@ pnpm build
 
 ## Testing Unmerged Changes in the Browser Extension
 
-Every **same-repository** PR that touches one of the six
+Publishing is opt-in. A `release-wip/*` bridge run reports failures and
+recoveries to `#adguard-extension-vcs`, mentioning the run starter (or the duty
+group when the actor is a bot); other PR runs and skipped bridge runs stay
+silent.
+
+A **same-repository** PR that touches one of the six
 browser-extension-consumed packages (the same `BRIDGED_PACKAGES` set the bridge
-workflows publish, see `devex-bridge.yml`) is automatically published to the
-internal Artifact Keeper npm registry by the `devex-bridge.yml` workflow, with
-run-scoped versions `<next-patch>-dev.pr<N>.<run_number>`. Fork PRs get no
-builds (the publish job is gated to same-repo PRs). The PR gets a comment
-with the exact versions once publishing finishes.
+workflows publish, see `devex-bridge.yml`) is published to the internal
+Artifact Keeper npm registry by the `devex-bridge.yml` workflow only when the PR
+carries the `dev-builds` label, with run-scoped versions
+`<next-patch>-dev.pr<N>.<run_number>`. The label is read when a run is created:
+without it the workflow starts no jobs. Add the label to start a run without a
+push:
+
+```bash
+gh pr edit <N> --add-label dev-builds
+```
+
+Fork PRs get no builds (the publish job is gated to same-repo PRs). A labeled
+PR gets a comment with the exact versions once publishing finishes. Removing
+the label stops later runs; a run that is already queued or in flight is not
+interrupted.
 
 To build the browser extension against them:
 
@@ -102,9 +117,10 @@ To build the browser extension against them:
    builds the branch — installable builds are in the CI run's Artifacts
    (`dev-builds`, `chrome-dev-crx`).
 
-After every push to the tsurlfilter PR the dev builds are republished under a
-new run-scoped version, so re-run the same command with the new run number
-from the comment and commit the refreshed `package.json` / `pnpm-lock.yaml`.
+After every push to a labeled tsurlfilter PR, and after a run triggered by the
+`dev-builds` label, the dev builds are republished under a new run-scoped
+version, so re-run the same command with the new run number from the comment
+and commit the refreshed `package.json` / `pnpm-lock.yaml`.
 The tool selects the highest published run number across all six packages and
 requires the complete set for that run: if any package's build for the selected
 run is missing on AK (the publish run failed), it fails loudly instead of falling
@@ -124,8 +140,10 @@ Dev builds are published to the dedicated `npm-internal-dev` AK registry and
 expire automatically 7 days after publish (AK lifecycle policy
 `max_age_days=7`). There is no CI-side cleanup: a pinned branch stops resolving
 once its dev versions expire (or are otherwise removed from AK). A PR left idle
-for more than 7 days therefore loses its dev builds — re-push (a trivial
-commit) or re-run the workflow to republish them.
+for more than 7 days therefore loses its dev builds — with the label in place,
+re-push (a trivial commit) or remove and re-add the `dev-builds` label to
+republish them. A workflow re-run keeps the run number, so it does not publish
+a different set.
 
 ### Requirements
 
@@ -147,16 +165,21 @@ acceptable to AK. A cold run against an unroutable host fails with
 ### If Something Goes Wrong
 
 The recovery paths below are the documented ways to converge after a bridge
-failure — the same commands the Slack failure alert points at:
+failure. The Slack failure alert names the failed job and step and links the
+run; these are the documented commands (the alert message no longer carries
+the retry hint):
 
-- **A bridge run failed** (no dev builds for the last push): push again, or
-  *Re-run all jobs* on the failing run. Re-running only the failed jobs more
+- **A bridge run failed** (the dev-build set may be incomplete, or only the
+  usage comment may be missing): with the label in place, push again, or
+  *Re-run all jobs* on the failing run. Re-running only
+  the failed jobs more
   than a day later trips the `retention-days: 1` artifact expiry (the
   version-record / tarball artifacts the `publish`/`comment` jobs download are
   gone), so
   prefer **Re-run all jobs** or a new push.
 - **Dev pins stop resolving in the extension** (e.g. the PR was idle past the
-  7-day TTL and the builds expired on AK): re-push to the tsurlfilter PR to
+  7-day TTL and the builds expired on AK): with the `dev-builds` label in
+  place, re-push to the tsurlfilter PR or remove and re-add the label to
   publish fresh run-scoped versions, then re-pin in the browser-extension
   checkout with `pnpm tsx tools/ci/use-dev-builds.ts --run <run-number> --extension .`.
   There is nothing to unpublish by hand — AK's lifecycle policy reclaims
@@ -250,6 +273,14 @@ Each package's Docker test stage invokes `pnpm test:prod`. The
 matrix computes affected packages through a **transitive** walk of `workspace:`
 dependencies, so a change in `@adguard/agtree` automatically triggers the
 `test-tsurlfilter` job without extra workflow conditions.
+
+A change limited to the tests, Markdown, ESLint config or Vitest config of a
+package triggers only the job of that package. A change limited to the root
+`CHANGELOG.md` of a package triggers none. Do not use these files in another
+package: when only they change, neither the pull request nor the push to
+`master` runs the job of that other package. A failure would show up only in a
+later run that includes this job, such as the nightly run on `master` or an
+unrelated pull request.
 
 ## Common Tasks
 

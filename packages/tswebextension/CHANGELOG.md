@@ -18,14 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the `--adguard-hit` custom property that encode CSS hits.
 - `TsWebExtension.syncContentScripts()` static method (MV3-only) for dynamic
   content script synchronization via `chrome.scripting` API.
-- Optional `preregisteredScripts` MV3 configuration for synchronizing
-  persistent content-script registrations and excluding covered local rules from
-  dynamic injection. Rules that are not covered remain on the dynamic path.
-- Public utilities for hashing preregistered rules and resolving stable
-  script filenames. They are exported from
-  `@adguard/tswebextension/mv3/preregistered-scripts/build-contract`.
-  The `manifest.json` format and filename contract are shared by the build and
-  runtime.
+- Added optional MV3 `preregisteredScripts` configuration to run scriptlets
+  and JavaScript rules earlier on selected sites, including restored tabs.
+- Rule sets built without their source map and rules hash map are supported
+  in MV3: the tables are rebuilt from the filter text when the filtering log,
+  a user `$badfilter` rule or a limit report needs them, and cached in
+  IndexedDB until the rule set file or the converter changes.
 
 ### Changed
 
@@ -64,10 +62,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the declaration contains other attributes or spans multiple response chunks.
 - In MV2, HTML filtering preserves carriage returns from character references
   in UTF-8 page text and attributes.
+- In MV3, the WebRTC policy requested while another extension controls it is
+  now applied as soon as that extension releases the policy, and
+  `setBlockWebRTC()` no longer reports the option as disabled in this case.
+- In Firefox MV2, ExtendedCss rules now apply in iframes after a redirect and
+  in `srcdoc` iframes.
 - `$removeparam` rules with an upper-case hostname, such as
   `||EXAMPLE.COM^$removeparam=x`, now match (via [@adguard/tsurlfilter]).
 - Rules with an upper-case `$domain` value, such as
   `$domain=EXAMPLE.COM`, now apply (via [@adguard/tsurlfilter]).
+- Fixed Firefox HTML filtering altering page attributes, fallback content
+  and literal character references on pages with `noscript` elements.
 - In MV2, a `$to` rule that lists both permitted and excluded domains, e.g.
   `$to=example.com|~sub.example.com`, now applies only to the permitted
   domains except the excluded ones, as in AdGuard for Windows, Mac, Android
@@ -89,6 +94,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   set and the applied record so a later request applies or disposes again
   instead of taking the equal-rules no-op, and a cleanup failure after a
   partial apply is reported together with the apply error.
+- Fixed matching of `$domain` lists containing regular expressions, escaped
+  separators or uppercase names (via [@adguard/tsurlfilter]).
+- Fixed case-sensitive matching for `$match-case` rules with wildcard patterns
+  (via [@adguard/tsurlfilter]).
 - In MV3, ad slots could stay hidden forever on pages that Chrome loaded via
   prerendering while the site was disabled from filtering. Cosmetic and cookie
   rules for such documents are now matched by the document's own URL instead
@@ -319,8 +328,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   removed too.
 - In MV3, the filtering log no longer shows the open page's script rules for a
   page that Chrome prefetched.
+- Fixed the `Cookie sameSite is invalid` error in MV2: `$cookie` rules now
+  apply to a cookie whose `SameSite` value is surrounded by spaces or tabs, and
+  an unrecognized `SameSite` value is ignored, as in browsers
+  [AdguardBrowserExtension#2791].
+- Fixed `$cookie` rules dropping a cookie attribute, e.g. `Secure` or
+  `HttpOnly`, whose name is followed by a space or a tab.
+- Fixed the loss of the other response header changes in MV2 when a `$cookie`
+  rule cannot rewrite a cookie in the `Set-Cookie` header, e.g. a cookie with
+  a non-Latin value.
+- Fixed `$replace` and `$urltransform` rules with an escaped comma: `\,` is now
+  a literal comma in the regexp and in the replacement, e.g.
+  `||example.org^$replace=/Example Domain/Example\, Domain/` inserts
+  `Example, Domain` [AdguardBrowserExtension#3019] (via [@adguard/tsurlfilter]
+  in MV2 and [@adguard/dnr-converter] in MV3).
 
 ### Security
+
+[AdguardBrowserExtension#2791]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/2791
+[AdguardBrowserExtension#3019]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3019
+
+## [8.0.3] - 2026-12-22
+
+### Fixed
+
+- Fixed cosmetic, script and scriptlet rules sometimes not being applied to a
+  newly opened page in Firefox MV2.
+
+[8.0.3]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tswebextension-v8.0.3
+
+## [8.0.2] - 2026-12-21
+
+### Fixed
+
+- Fixed repeated cosmetic injection on completed requests in Firefox MV2,
+  which caused high CPU load on pages with dynamic frames.
+- Removed redundant subframe cosmetic injection on completed requests in
+  Chromium MV2; subframe cosmetics are now injected by webNavigation events.
+
+[8.0.2]: https://github.com/AdguardTeam/tsurlfilter/releases/tag/tswebextension-v8.0.2
 
 ## [8.0.1] - 2026-12-11
 

@@ -7,6 +7,15 @@ import { ParsedCookie } from './parsed-cookie';
 import HttpHeadersItemType = browser.WebRequest.HttpHeadersItemType;
 
 /**
+ * Values of the `SameSite` attribute of the `Set-Cookie` header, in lower case.
+ */
+enum SameSite {
+    Lax = 'lax',
+    Strict = 'strict',
+    None = 'none',
+}
+
+/**
  * Splits multiline set-cookie headers into separate headers.
  *
  * @param responseHeaders HTTP response headers.
@@ -44,6 +53,12 @@ export class CookieUtils {
      */
     // eslint-disable-next-line no-control-regex
     static FIELD_CONTENT_REGEX = /^[\u0009\u0020-\u007e\u0080-\u00ff]+$/;
+
+    /**
+     * Characters that are trimmed around a name or a value of a cookie
+     * attribute: a space and a tab.
+     */
+    private static SPACE_AND_TAB = ' \t';
 
     /**
      * Parses set-cookie header from http response header.
@@ -161,10 +176,7 @@ export class CookieUtils {
 
         parts.forEach((part) => {
             const sides = part.split('=');
-            const key = sides
-                .shift()!
-                .trimStart()
-                .toLowerCase();
+            const key = CookieUtils.trimSpacesAndTabs(sides.shift()!).toLowerCase();
             const optionValue = sides.join('=');
             if (key === 'expires') {
                 cookie.expires = new Date(optionValue);
@@ -175,7 +187,7 @@ export class CookieUtils {
             } else if (key === 'httponly') {
                 cookie.httpOnly = true;
             } else if (key === 'samesite') {
-                cookie.sameSite = optionValue;
+                cookie.sameSite = CookieUtils.parseSameSite(optionValue);
             } else if (key === 'path') {
                 cookie.path = optionValue;
             } else if (key === 'domain') {
@@ -184,6 +196,45 @@ export class CookieUtils {
         });
 
         return cookie;
+    }
+
+    /**
+     * Removes spaces and tabs around a name or a value of a cookie attribute.
+     * Browsers trim only these two characters there. The string comes from
+     * a server, so it is scanned from both ends in linear time.
+     *
+     * @param value Raw name or value of a cookie attribute.
+     *
+     * @returns String without surrounding spaces and tabs.
+     */
+    private static trimSpacesAndTabs(value: string): string {
+        let start = 0;
+        let end = value.length;
+
+        while (start < end && CookieUtils.SPACE_AND_TAB.includes(value[start])) {
+            start += 1;
+        }
+
+        while (end > start && CookieUtils.SPACE_AND_TAB.includes(value[end - 1])) {
+            end -= 1;
+        }
+
+        return value.slice(start, end);
+    }
+
+    /**
+     * Reads the `SameSite` attribute value the way browsers do: ignores
+     * surrounding spaces and tabs and letter case.
+     *
+     * @param value Raw attribute value.
+     *
+     * @returns Value without surrounding spaces and tabs, or undefined for
+     * a value that browsers do not recognize and handle as a missing attribute.
+     */
+    private static parseSameSite(value: string): string | undefined {
+        const sameSite = CookieUtils.trimSpacesAndTabs(value);
+
+        return Object.values<string>(SameSite).includes(sameSite.toLowerCase()) ? sameSite : undefined;
     }
 
     /**
@@ -222,7 +273,7 @@ export class CookieUtils {
      *
      * @param cookie A cookie object.
      *
-     * @returns Set-Cookie string or null if it failed to serialize object.
+     * @returns Set-Cookie string.
      *
      * @throws `TypeError` if input data is invalid.
      */
@@ -273,13 +324,13 @@ export class CookieUtils {
             const sameSite = cookie.sameSite.toLowerCase();
 
             switch (sameSite) {
-                case 'lax':
+                case SameSite.Lax:
                     setCookieValue += '; SameSite=Lax';
                     break;
-                case 'strict':
+                case SameSite.Strict:
                     setCookieValue += '; SameSite=Strict';
                     break;
-                case 'none':
+                case SameSite.None:
                     setCookieValue += '; SameSite=None';
                     break;
                 default:
@@ -301,7 +352,7 @@ export class CookieUtils {
      *
      * @param cookies Array with {@link ParsedCookie}.
      *
-     * @returns Cookie string or null if it failed to serialize object.
+     * @returns Cookie string.
      */
     static serializeCookieToRequestHeader(cookies: ParsedCookie[]): string {
         return cookies

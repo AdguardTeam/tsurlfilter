@@ -13,6 +13,7 @@ import { AGTREE_VERSION } from '@adguard/agtree';
 import { CSS_TOKENIZER_VERSION } from '@adguard/css-tokenizer';
 import {
     type CompactRulesetContent,
+    DNR_CONVERTER_VERSION,
     Filter,
     FilterConverter,
     getRulesetId,
@@ -54,7 +55,12 @@ const METADATA_RULESET = getRulesetId(METADATA_RULESET_ID);
  * Version of the libraries that prepared a cached filter list, as stored by
  * the loader.
  */
-const FILTER_LIST_VERSION = `${TSURLFILTER_VERSION}/${AGTREE_VERSION}/${CSS_TOKENIZER_VERSION}`;
+const FILTER_LIST_VERSION = [
+    TSURLFILTER_VERSION,
+    AGTREE_VERSION,
+    CSS_TOKENIZER_VERSION,
+    DNR_CONVERTER_VERSION,
+].join('/');
 
 /**
  * Prefixes of the keys the loader writes to the rulesets store. They are
@@ -66,7 +72,12 @@ type RulesetKeyPrefix =
     | 'lazyMetadata'
     | 'declarativeRules'
     | 'metadataRulesCount'
-    | 'filterListVersion';
+    | 'filterListVersion'
+    | 'sourceMapsOmitted'
+    | 'sourceMapsConverterVersion'
+    | 'sourceMapsChecksum'
+    | 'sourceMapRaw'
+    | 'rulesetHashMapRaw';
 
 /**
  * Ruleset files served by the mocked `fetchExtensionResourceText`, by their
@@ -130,6 +141,7 @@ const createSmallFilter = (): Filter => {
  * @param filterId Filter id.
  * @param rules Filter list rules.
  * @param excludeUnsafe Whether to move unsafe rules into the metadata.
+ * @param omitSourceMaps Whether to write the file without its source tables.
  *
  * @returns Content of the ruleset file.
  */
@@ -137,19 +149,18 @@ const buildRulesetFile = async (
     filterId: number,
     rules: string[],
     excludeUnsafe = false,
+    omitSourceMaps = false,
 ): Promise<string> => {
     const [{ ruleset }] = await new FilterConverter().convert(
         [new Filter(filterId, rules.join('\n'))],
         { resourcesPath: '/war/redirects', withSourceMap: true },
     );
 
-    if (!excludeUnsafe) {
-        return ruleset.serializeCompact([], false);
-    }
+    const unsafeRules = excludeUnsafe
+        ? (await ruleset.getDeclarativeRules()).filter((rule) => !isSafeRule(rule))
+        : [];
 
-    const unsafeRules = (await ruleset.getDeclarativeRules()).filter((rule) => !isSafeRule(rule));
-
-    return ruleset.serializeCompact(unsafeRules, false);
+    return ruleset.serializeCompact(unsafeRules, false, { omitSourceMaps });
 };
 
 /**
@@ -758,5 +769,221 @@ describe('TsWebExtension.loadStaticRulesets', () => {
 
         expect(maxActive).toBe(1);
         createRulesetSpy.mockRestore();
+    });
+
+    describe('rule sets written without the source tables', () => {
+        /**
+         * Serves a ruleset file of the rules without the source tables, and
+         * creates a lazy filter that counts its content reads.
+         *
+         * @param rules Rules of the filter.
+         * @param excludeUnsafe Whether to move unsafe rules into the metadata.
+         *
+         * @returns The filter and the mock of its content reads.
+         */
+        const serveMapLessRuleset = async (
+            rules = SMALL_FILTER_RULES,
+            excludeUnsafe = false,
+        ): Promise<{ filter: Filter; getContent: ReturnType<typeof vi.fn> }> => {
+            serveRulesets({
+                [RULESET_ID]: await buildRulesetFile(FILTER_ID, rules, excludeUnsafe, true),
+            });
+
+            const getContent = vi.fn(async () => rules.join('\n'));
+
+            return {
+                filter: new Filter(FILTER_ID, getContent),
+                getContent,
+            };
+        };
+
+        it('stores the marker with the cached data and no tables until a rebuild', async () => {
+            serveRulesets({
+                [RULESET_ID]: await buildRulesetFile(FILTER_ID, SMALL_FILTER_RULES, false, true),
+            });
+            const content = readServedRuleset();
+
+            await new RulesetsLoaderApi(rulesetsPath).syncRulesetWithIdb(RULESET_ID);
+
+            // The file carries placeholders and the marker instead of the tables.
+            expect(content.sourceMapsOmitted).toBe(true);
+            expect(content.lazyMetadata.sourceMapRaw).toBe('');
+            expect(content.metadata.rulesetHashMapRaw).toBe('[]');
+            expect(content.converterVersion).toBe(DNR_CONVERTER_VERSION);
+
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsOmitted'))).toBe(true);
+            // The converter version is written together with cached tables by
+            // the rebuild only, never at sync time.
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsConverterVersion')))
+                .toBeUndefined();
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapRaw'))).toBeUndefined();
+        });
+
+        it('does not rebuild the tables before a feature asks for them', async () => {
+            const { filter, getContent } = await serveMapLessRuleset();
+
+            const ruleset = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
+                .createRuleset(RULESET_ID, [filter]);
+
+            expect(ruleset.isSourceMapsOmitted()).toBe(true);
+            expect(getContent).not.toHaveBeenCalled();
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapRaw'))).toBeUndefined();
+        });
+
+        it('rebuilds the tables from the filter text on first use and caches them', async () => {
+            const { filter, getContent } = await serveMapLessRuleset();
+            const ruleset = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
+                .createRuleset(RULESET_ID, [filter]);
+
+            const [ruleId] = (await ruleset.getDeclarativeRules()).map((rule) => rule.id);
+            const sources = await ruleset.getSourceRuleIndexes(ruleId);
+
+            expect(getContent).toHaveBeenCalled();
+            expect(sources.length).toBeGreaterThan(0);
+
+            // The source text of a matched rule is available for the log.
+            const sourceRules = await ruleset.getRulesById(ruleId);
+            expect(SMALL_FILTER_RULES).toContain(sourceRules[0].sourceRule);
+
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapRaw')))
+                .toEqual(expect.any(String));
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapRaw'))).not.toBe('');
+            expect(await readIdb(RULESETS_STORE, rulesetKey('rulesetHashMapRaw'))).not.toBe('[]');
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsConverterVersion')))
+                .toBe(DNR_CONVERTER_VERSION);
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsChecksum')))
+                .toBe(await readIdb(RULESETS_STORE, rulesetKey('checksum')));
+        });
+
+        it('reads the cached tables instead of rebuilding after a restart', async () => {
+            const { filter, getContent } = await serveMapLessRuleset();
+            const first = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
+                .createRuleset(RULESET_ID, [filter]);
+            const [ruleId] = (await first.getDeclarativeRules()).map((rule) => rule.id);
+
+            await first.getSourceRuleIndexes(ruleId);
+            expect(getContent).toHaveBeenCalledTimes(1);
+
+            getContent.mockClear();
+            // A new service worker: the in-memory caches are gone, IndexedDB
+            // keeps the rebuilt tables. The filter keeps no content either, so
+            // any rebuild would read it again.
+            filter.unloadContent();
+            useNewRulesetsPath();
+
+            const second = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
+                .createRuleset(RULESET_ID, [filter]);
+            const sources = await second.getSourceRuleIndexes(ruleId);
+
+            expect(sources.length).toBeGreaterThan(0);
+            expect(getContent).not.toHaveBeenCalled();
+        });
+
+        it('rebuilds when the cached tables came from another converter version', async () => {
+            const { filter, getContent } = await serveMapLessRuleset();
+            const first = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
+                .createRuleset(RULESET_ID, [filter]);
+            const [ruleId] = (await first.getDeclarativeRules()).map((rule) => rule.id);
+
+            await first.getSourceRuleIndexes(ruleId);
+            await writeIdb(RULESETS_STORE, rulesetKey('sourceMapsConverterVersion'), 'another-converter');
+
+            getContent.mockClear();
+            filter.unloadContent();
+            useNewRulesetsPath();
+
+            const second = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
+                .createRuleset(RULESET_ID, [filter]);
+            await second.getSourceRuleIndexes(ruleId);
+
+            expect(getContent).toHaveBeenCalled();
+        });
+
+        it('rebuilds when the cached tables belong to another ruleset checksum', async () => {
+            const { filter, getContent } = await serveMapLessRuleset();
+            const first = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
+                .createRuleset(RULESET_ID, [filter]);
+            const [ruleId] = (await first.getDeclarativeRules()).map((rule) => rule.id);
+
+            await first.getSourceRuleIndexes(ruleId);
+            await writeIdb(RULESETS_STORE, rulesetKey('sourceMapsChecksum'), 'another-checksum');
+
+            getContent.mockClear();
+            filter.unloadContent();
+            useNewRulesetsPath();
+
+            const second = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
+                .createRuleset(RULESET_ID, [filter]);
+            await second.getSourceRuleIndexes(ruleId);
+
+            expect(getContent).toHaveBeenCalled();
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsChecksum')))
+                .toBe(await readIdb(RULESETS_STORE, rulesetKey('checksum')));
+        });
+
+        it('drops the cached tables when the ruleset file changes', async () => {
+            const { filter } = await serveMapLessRuleset();
+            const ruleset = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
+                .createRuleset(RULESET_ID, [filter]);
+            const [ruleId] = (await ruleset.getDeclarativeRules()).map((rule) => rule.id);
+            await ruleset.getSourceRuleIndexes(ruleId);
+
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapRaw')))
+                .toEqual(expect.any(String));
+
+            // Another version of the same filter list, with another checksum.
+            serveRulesets({
+                [RULESET_ID]: await buildRulesetFile(
+                    FILTER_ID,
+                    [...SMALL_FILTER_RULES, '||extra.example.com^'],
+                    false,
+                    true,
+                ),
+            });
+            useNewRulesetsPath();
+
+            await new RulesetsLoaderApi(rulesetsPath).syncRulesetWithIdb(RULESET_ID);
+
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapRaw'))).toBeUndefined();
+            expect(await readIdb(RULESETS_STORE, rulesetKey('rulesetHashMapRaw'))).toBeUndefined();
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsChecksum'))).toBeUndefined();
+            expect(await readIdb(RULESETS_STORE, rulesetKey('sourceMapsConverterVersion')))
+                .toBeUndefined();
+        });
+
+        it('returns the source text of an unsafe rule stored in the metadata', async () => {
+            const rules = ['||example.org^', '||unsafe.example.com^$redirect=noopjs'];
+            const { filter } = await serveMapLessRuleset(rules, true);
+            const ruleset = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
+                .createRuleset(RULESET_ID, [filter]);
+
+            const unsafeRules = await ruleset.getUnsafeRules();
+            expect(unsafeRules.length).toBeGreaterThan(0);
+
+            const sourceRules = (await Promise.all(
+                unsafeRules.map((rule) => ruleset.getRulesById(rule.id)),
+            )).flat();
+
+            expect(sourceRules.some(({ sourceRule }) => sourceRule.includes('unsafe.example.com')))
+                .toBe(true);
+        });
+
+        it('lets a user $badfilter rule cancel a rule of a map-less ruleset', async () => {
+            const rules = ['||target.example.com^', '||other.example.org^'];
+            const { filter } = await serveMapLessRuleset(rules);
+            const staticRuleset = await new RulesetsLoaderApi(rulesetsPath, '/war/redirects')
+                .createRuleset(RULESET_ID, [filter]);
+
+            const [dynamicResult] = await new FilterConverter().convert(
+                [new Filter(2, '||target.example.com^$badfilter')],
+                { withSourceMap: true, resourcesPath: '/war/redirects' },
+            );
+            const declarativeRulesToCancel = await new FilterConverter()
+                .computeRulesToDisable([dynamicResult.ruleset], [staticRuleset]);
+
+            expect(declarativeRulesToCancel).toHaveLength(1);
+            expect(declarativeRulesToCancel[0].rulesetId).toBe(RULESET_ID);
+            expect(declarativeRulesToCancel[0].disableRuleIds).toHaveLength(1);
+        });
     });
 });

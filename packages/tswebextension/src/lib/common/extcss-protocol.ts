@@ -153,7 +153,8 @@ export type ExtCssProtocol = {
 
     /**
      * `window` key under which the applied ExtendedCss instance is retained
-     * between injections so it can be disposed before a re-apply.
+     * between injections so it can be disposed before a re-apply when the
+     * retained instance belongs to the current document.
      */
     instanceKey: typeof EXTCSS_INSTANCE_KEY;
 

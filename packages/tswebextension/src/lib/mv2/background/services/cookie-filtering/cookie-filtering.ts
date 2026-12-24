@@ -6,6 +6,7 @@ import { BrowserCookieApi } from '../../../../common/cookie-filtering/browser-co
 import CookieRulesFinder from '../../../../common/cookie-filtering/cookie-rules-finder';
 import { type CookieStoreScope, resolveCookieStoreScope } from '../../../../common/cookie-filtering/cookie-store-scope';
 import { ParsedCookie } from '../../../../common/cookie-filtering/parsed-cookie';
+import { CookieUtils } from '../../../../common/cookie-filtering/utils';
 import { FilteringEventType, type FilteringLogInterface } from '../../../../common/filtering-log';
 import { ContentType } from '../../../../common/request-type';
 import { createFrameMatchQuery } from '../../../../common/utils/create-frame-match-query';
@@ -17,8 +18,6 @@ import { type EngineApi } from '../../engine-api';
 import { type RequestContext, requestContextStorage } from '../../request/request-context-storage';
 import { type TabsApi } from '../../tabs/tabs-api';
 import { browserDetectorMV2 } from '../../utils/browser-detector';
-
-import CookieUtils from './utils';
 
 /**
  * Cookie filtering.
@@ -253,11 +252,18 @@ export class CookieFiltering {
             if (mRules.length > 0 && mRules.some((r) => !r.isAllowlist())) {
                 const appliedRules = CookieFiltering.applyRuleToBrowserCookie(cookie, mRules);
                 if (appliedRules.length > 0) {
+                    let value: string;
+                    try {
+                        value = CookieUtils.serializeCookieToResponseHeader(cookie);
+                    } catch (e) {
+                        // The header stays as the server sent it, so that
+                        // the changes to the other headers are not lost.
+                        logger.debug('[tsweb.CookieFiltering.applyRulesToResponseCookieHeaders]: cannot serialize modified cookie, its header is left unchanged: ', e);
+                        continue;
+                    }
+
                     headersModified = true;
-                    responseHeaders[i] = {
-                        name: 'set-cookie',
-                        value: CookieUtils.serializeCookieToResponseHeader(cookie),
-                    };
+                    responseHeaders[i] = { name: 'set-cookie', value };
                     appliedRules.forEach((r) => {
                         this.recordCookieEvent(tabId, cookie, requestUrl, r, true, thirdParty);
                     });

@@ -91,11 +91,20 @@ describe('Cookie filtering', () => {
         };
     });
 
+    /**
+     * Passes a request through the cookie filtering handlers.
+     *
+     * @param rules Rules matching the request.
+     * @param requestHeaders Request headers.
+     * @param responseHeaders Response headers.
+     *
+     * @returns True if the response headers were modified.
+     */
     const runCase = async (
         rules: NetworkRule[],
         requestHeaders: HttpHeaders,
         responseHeaders?: HttpHeaders,
-    ): Promise<void> => {
+    ): Promise<boolean> => {
         context.matchingResult = new MatchingResult(rules, null);
         context.requestHeaders = requestHeaders;
         context.responseHeaders = responseHeaders;
@@ -104,7 +113,7 @@ describe('Cookie filtering', () => {
 
         cookieFiltering.onBeforeSendHeaders(context);
 
-        cookieFiltering.onHeadersReceived(context);
+        const responseHeadersModified = cookieFiltering.onHeadersReceived(context);
 
         // Wait for the fire-and-forget `applyRules` promise chain to settle,
         // since it is async and is not awaited by the handlers.
@@ -113,6 +122,8 @@ describe('Cookie filtering', () => {
         });
 
         requestContextStorage.delete(requestId);
+
+        return responseHeadersModified;
     };
 
     it('checks empty', async () => {
@@ -291,6 +302,78 @@ describe('Cookie filtering', () => {
                 ...getNetworkRuleFields(cookieRule),
             }),
         });
+    });
+
+    it('applies a modifying rule to a cookie with a space after its SameSite value', async () => {
+        const rules = [
+            createNetworkRule('||example.org^$cookie=c_user;maxAge=15', 1),
+        ];
+
+        const responseHeaders = createTestHeaders([{
+            name: 'Set-Cookie',
+            value: 'c_user=new_value; Path=/; SameSite=None ; Secure',
+        }]);
+
+        const responseHeadersModified = await runCase(rules, createTestHeaders([]), responseHeaders);
+
+        expect(responseHeadersModified).toBe(true);
+        expect(responseHeaders).toHaveLength(2);
+        expect(responseHeaders[0]).toStrictEqual({ name: 'Header One', value: 'Header Value One' });
+        expect(responseHeaders[1].value!.split('; ')).toStrictEqual(expect.arrayContaining([
+            'c_user=new_value',
+            'Max-Age=15',
+            'Secure',
+            'SameSite=None',
+        ]));
+    });
+
+    it('keeps the attributes followed by a space when a rule modifies the cookie', async () => {
+        const rules = [
+            createNetworkRule('||example.org^$cookie=c_user;maxAge=15', 1),
+        ];
+
+        const responseHeaders = createTestHeaders([{
+            name: 'Set-Cookie',
+            value: 'c_user=new_value ; Path=/ ; HttpOnly ; Secure ; SameSite=None',
+        }]);
+
+        const responseHeadersModified = await runCase(rules, createTestHeaders([]), responseHeaders);
+
+        expect(responseHeadersModified).toBe(true);
+        expect(responseHeaders).toHaveLength(2);
+        expect(responseHeaders[1].value!.split('; ')).toStrictEqual(expect.arrayContaining([
+            'Max-Age=15',
+            'HttpOnly',
+            'Secure',
+            'SameSite=None',
+        ]));
+    });
+
+    it('keeps the other header changes when a modified cookie cannot be written back', async () => {
+        const rules = [
+            createNetworkRule('||example.org^$cookie=c_blocked', 1),
+            createNetworkRule('||example.org^$cookie=c_unwritable;maxAge=15', 1),
+            createNetworkRule('||example.org^$cookie=c_user;maxAge=15', 1),
+        ];
+
+        // A header value outside of Latin-1 cannot be put into a `Set-Cookie` header.
+        const unwritableHeader = { name: 'Set-Cookie', value: 'c_unwritable=10€; Path=/' };
+        const responseHeaders = createTestHeaders([
+            { name: 'Set-Cookie', value: 'c_blocked=value; Path=/' },
+            unwritableHeader,
+            { name: 'Set-Cookie', value: 'c_user=new_value; Path=/' },
+        ]);
+
+        const responseHeadersModified = await runCase(rules, createTestHeaders([]), responseHeaders);
+
+        expect(responseHeadersModified).toBe(true);
+        expect(responseHeaders).toHaveLength(3);
+        expect(responseHeaders[0]).toStrictEqual({ name: 'Header One', value: 'Header Value One' });
+        expect(responseHeaders[1]).toStrictEqual(unwritableHeader);
+        expect(responseHeaders[2].value!.split('; ')).toStrictEqual(expect.arrayContaining([
+            'c_user=new_value',
+            'Max-Age=15',
+        ]));
     });
 
     it('checks remove rule - third-party cases', async () => {

@@ -1,0 +1,182 @@
+[
+  {
+    "name": "jira",
+    "selector": "div[class=\"ad\"]",
+    "html": "<div class=\"ad\">target</div><table><noscript></table><img alt=\"marker\"></noscript>"
+  },
+  {
+    "name": "body",
+    "selector": "div[class=\"ad\"]",
+    "html": "<div class=\"ad\">target</div><noscript><i>A &amp; B</i></noscript>"
+  },
+  {
+    "name": "fallback",
+    "selector": "div[class=\"ad\"]",
+    "html": "<div class=\"ad\">target</div><noscript><div class=\"ad\">target</div></noscript>"
+  },
+  {
+    "name": "head",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!doctype html><html lang=\"en\"><head id=\"h\"><noscript><style>i{color:red}</style></noscript></head><body class=\"page\"><div class=\"ad\">target</div></body></html>"
+  },
+  {
+    "name": "mixedCase",
+    "selector": "div[class=\"ad\"]",
+    "html": "<div class=\"ad\">target</div><NOSCRIPT class=\"a\"><i>text</i></NOSCRIPT>"
+  },
+  {
+    "name": "multiple",
+    "selector": "div[class=\"ad\"]",
+    "html": "<div class=\"ad\">target</div><noscript>A</noscript><p>Text</p><noscript>B</noscript>"
+  },
+  {
+    "name": "scriptText",
+    "selector": "div[class=\"ad\"]",
+    "html": "<div class=\"ad\">target</div><script type=\"application/json\">\"<noscript>X</noscript>\"</script>"
+  },
+  {
+    "name": "attr",
+    "selector": "div[class=\"ad\"]",
+    "html": "<div class=\"ad\">target</div><span title=\"<noscript>hello</noscript>\">test</span>"
+  },
+  {
+    "name": "plain",
+    "selector": "div[class=\"ad\"]",
+    "html": "<div class=\"ad\">target</div><p>Hi</p>"
+  },
+  {
+    "name": "unclosed",
+    "selector": "div[class=\"ad\"]",
+    "html": "<div class=\"ad\">target</div><noscript>Fallback"
+  },
+  {
+    "name": "news",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript><main><h1>Новости</h1><div class=\"ad\">target</div><article>Чтение</article></main></body></html>"
+  },
+  {
+    "name": "whitespace",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html>\n<html lang=\"ru\">\n  <head>\n  <title>Title</title>\n  </head>\n  <body>\n  <div class=\"ad\">target</div>\n  <noscript><p>Please enable JavaScript.</p></noscript>\n  </body>\n</html>\n"
+  },
+  {
+    "name": "headText",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title><noscript><style>body {color: blue}</style></noscript></head><body class=\"home\"><div class=\"ad\">target</div><main>Page</main></body></html>"
+  },
+  {
+    "name": "headComment",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title><!--header--></head><body class=\"home\"><div class=\"ad\">target</div><noscript><p>Please enable JavaScript.</p></noscript></body></html>"
+  },
+  {
+    "name": "outsideComment",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!-- Site -->\n<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><div class=\"ad\">target</div><noscript><p>Please enable JavaScript.</p></noscript></body></html>"
+  },
+  {
+    "name": "trailingComment",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><div class=\"ad\">target</div><noscript><p>Please enable JavaScript.</p></noscript></body></html><!-- end -->"
+  },
+  {
+    "name": "lang",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><div class=\"ad\">target</div><noscript><p>Please enable JavaScript.</p></noscript><main lang=\"en\">English</main></body></html>"
+  },
+  {
+    "name": "textJoin",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript>Before<div class=\"ad\">target</div>after</body></html>"
+  },
+  {
+    "name": "blank",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><div class=\"ad\">target</div><noscript></noscript></body></html>"
+  },
+  {
+    "name": "entity",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><div class=\"ad\">target</div><noscript><p>Please enable JavaScript.</p></noscript><p>&#x2764; &amp; &#10084;</p></body></html>"
+  },
+  {
+    "name": "entityNS",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><div class=\"ad\">target</div><noscript>&#x2764; &amp; &#10084;</noscript></body></html>"
+  },
+  {
+    "name": "embedded",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript><article><div class=\"ad\">target<noscript><p>Please enable JavaScript.</p></noscript></div><aside>Aside</aside></article></body></html>"
+  },
+  {
+    "name": "cards",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript><section><div class=\"ad\">target</div><div>Card</div><div class=\"ad\">target</div></section></body></html>"
+  },
+  {
+    "name": "radio",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript><form><input checked type=\"radio\" name=\"a\"><div class=\"ad\">target</div><textarea>words</textarea></form></body></html>"
+  },
+  {
+    "name": "editor",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript><template><p>Heading</p></template><div class=\"ad\">target</div></body></html>"
+  },
+  {
+    "name": "responsive",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript><main><picture><img alt=\"title\"></picture><div class=\"ad\">target</div></main></body></html>"
+  },
+  {
+    "name": "table",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript><table><tr><td><div class=\"ad\">target</div></td><td>Price</td></tr></table></body></html>"
+  },
+  {
+    "name": "svg",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript><svg width=\"10\" height=\"10\"><title>Star</title><circle r=\"5\"/></svg><div class=\"ad\">target</div></body></html>"
+  },
+  {
+    "name": "paragraph",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript><p>one<div class=\"ad\">target</div>two</p></body></html>"
+  },
+  {
+    "name": "inlineData",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript><script type=\"application/json\">{\"items\":[1,2]}</script><div class=\"ad\">target</div></body></html>"
+  },
+  {
+    "name": "omitted",
+    "selector": "div[class=\"ad\"]",
+    "html": "<!doctype html><title>App</title><div class=\"ad\">target</div><noscript><p>Please enable JavaScript.</p></noscript><footer>Footer</footer>"
+  },
+  {
+    "name": "scriptHead",
+    "selector": "script:contains(promo_code_42)",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title><script type=\"application/json\">\"promo_code_42\"</script></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript><main>Page</main></body></html>"
+  },
+  {
+    "name": "scriptBody",
+    "selector": "script:contains(promo_code_42)",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript><main>Page</main><script type=\"application/json\">\"promo_code_42\"</script></body></html>"
+  },
+  {
+    "name": "scriptWhitespace",
+    "selector": "script:contains(promo_code_42)",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript>\n<script type=\"application/json\">\"promo_code_42\"</script>\n<p>Story</p></body></html>"
+  },
+  {
+    "name": "scriptNoMatch",
+    "selector": "script:contains(promo_code_42)",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><p>Please enable JavaScript.</p></noscript><script type=\"application/json\">\"other\"</script></body></html>"
+  },
+  {
+    "name": "scriptInNS",
+    "selector": "script:contains(promo_code_42)",
+    "html": "<!DOCTYPE html><html lang=\"ru\" dir=\"ltr\" class=\"theme\" data-site=\"pages\"><head id=\"top\"><meta charset=\"utf-8\"><title>Тест &amp; пример</title></head><body class=\"home\"><noscript><script type=\"application/json\">\"promo_code_42\"</script></noscript></body></html>"
+  }
+]

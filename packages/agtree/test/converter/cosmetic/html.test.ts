@@ -334,16 +334,15 @@ describe('HtmlRuleConverter', () => {
                     },
 
                     // `[tag-content]` with a leading slash but no closing slash: not a normal
-                    // CoreLibs regexp, but `/` followed only by lowercase letters makes
-                    // CoreLibs strip all letters, read the leading slash as the delimiter,
-                    // and take the regexp branch with an underflowed length. The escaped
-                    // form matches the literal text instead
+                    // CoreLibs regexp, but CoreLibs does not match `/` followed only by
+                    // lowercase letters as literal text. The escaped form matches the
+                    // literal text instead
                     {
                         actual: '$$div[tag-content="/ads"]',
                         expected: [String.raw`$$div:contains(/\/ads/)`],
                     },
 
-                    // Same underflow class with two lowercase letters
+                    // The same with two lowercase letters
                     {
                         actual: '$$div[tag-content="/ab"]',
                         expected: [String.raw`$$div:contains(/\/ab/)`],

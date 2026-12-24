@@ -21,6 +21,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with a different `$domain` list, and `Rule.originalPermittedDomains` and
   `Rule.originalRestrictedDomains` keep the `$domain` entries as written in the
   rule text.
+- `serializeCompact()` accepts an `omitSourceMaps` option that writes a rule
+  set without its source map and rules hash map, replacing them with
+  placeholders; a rule set converted with options a rebuild cannot replay is
+  rejected, also after it was read back from a file with the tables. The
+  `convert` CLI command exposes it as `--omit-source-maps`, which makes the
+  shipped rulesets about 20% smaller.
+- `IRulesetWithSourceMap` gains `loadRulesHashMap()`, `isSourceMapsOmitted()`,
+  `getFilterTexts()` and `getSerializedSourceMaps()`. A rule set that was read
+  without its source map and rules hash map rebuilds them from its own filter
+  text on first use, and accepts a cache of previously rebuilt tables.
+- `SourceMap` and `re2Validator` are now exported, so build tools can compare
+  serialized source maps and consumers can set their own regexp validator.
+  `regexValidatorNode()` is exported from `@adguard/dnr-converter/node` for
+  conversions in Node.js.
 
 - `UnrepresentableDomainsError`: reported when DNR would drop a `$to` regexp
   that restricts the rule, e.g. `$to=example.com|/foo/` or `$to=~/foo/`. A
@@ -29,7 +43,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `computeRulesToDisable()` skips the rules hash map of a rule set whose filter
+  text cannot contain a target of a user `$badfilter` rule, and loads no hash
+  map at all when there are no such rules.
+- `IRulesetWithSourceMap` gained the required `loadRulesHashMap()`,
+  `isSourceMapsOmitted()`, `getFilterTexts()` and `getSerializedSourceMaps()`
+  methods, and `getRulesHashMap()` throws `UnavailableRulesetSourceError` for
+  a rule set read without the source tables until `loadRulesHashMap()`
+  resolves.
+
 ### Deprecated
+
+- `getRulesHashMap()` is deprecated in favour of `loadRulesHashMap()`: for a
+  rule set that was read without its source tables it throws until
+  `loadRulesHashMap()` has resolved.
 
 ### Removed
 
@@ -82,6 +109,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   errors. A permitted bare `*` still means "no restriction". A negated bare
   `*` is still dropped, so such a rule can apply where MV2 does not.
 
+- A negated `$to` value combined with `$denyallow`, e.g.
+  `||ads^$to=~example.com,denyallow=example.org`, is now rejected.
+
 - Rules with an unclosed regexp literal that is followed by another list
   item in a `$domain`, `$denyallow` or `$to` value are now rejected during
   parsing instead of producing an invalid DNR domain, e.g.
@@ -96,7 +126,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   escaped closing slash, e.g. `/a\/$script`, is a basic pattern and does not
   produce an unsupported `regexFilter`.
 
+- Fixed conversion of `$urltransform` rules with an escaped comma: `\,` is now
+  a literal comma in `regexFilter` and `regexSubstitution`, e.g.
+  `$urltransform=/\/id-\d{2\,4}\//\/a\,b\//` produces the `{2,4}` quantifier
+  and the `/a,b/` replacement [AdguardBrowserExtension#3019].
+
 ### Security
+
+[AdguardBrowserExtension#3019]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3019
 
 ## [3.0.1] - 2026-12-11
 

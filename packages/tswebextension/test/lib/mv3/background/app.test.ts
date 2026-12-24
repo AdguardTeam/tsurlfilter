@@ -36,7 +36,11 @@ import {
     type SessionStorageSchema,
 } from '../../../../src/lib/mv3/background/ext-session-storage';
 import FiltersApi from '../../../../src/lib/mv3/background/filters-api';
+import {
+    PreregisteredScriptsService,
+} from '../../../../src/lib/mv3/background/preregistered-scripts/preregistered-scripts-service';
 import { CspService } from '../../../../src/lib/mv3/background/services/csp-service';
+import { documentBlockingService } from '../../../../src/lib/mv3/background/services/document-blocking-service';
 import { StealthService } from '../../../../src/lib/mv3/background/services/stealth-service';
 import { SessionRulesApi } from '../../../../src/lib/mv3/background/session-rules-api';
 import { tabsApi } from '../../../../src/lib/mv3/tabs/tabs-api';
@@ -49,6 +53,7 @@ const configureBoundaries = TsWebExtension as unknown as {
         rulesetsPath: ConfigurationMV3['rulesetsPath'],
         staticFilters: IFilter[],
         enabledRulesetsIds: string[],
+        resourcesPath?: string,
     ) => Promise<{
         enabled: IRulesetWithSourceMap[];
         loadDisabledFilter: (filterId: number) => Promise<IRulesetWithSourceMap | undefined>;
@@ -492,6 +497,107 @@ describe('TsWebExtension MV3 collect hit stats notifications', () => {
         expect(notifySpy).toHaveBeenCalledWith(false, expect.any(Function));
     });
 
+    it('notifies before rejecting when preregistration initialization fails', async () => {
+        prepareConfigure();
+        const init = vi.spyOn(PreregisteredScriptsService, 'init').mockResolvedValue();
+        const config = getConfigurationMv3Fixture();
+        await instance.configure(config);
+        const notifySpy = vi.spyOn(CollectHitStatsNotifier, 'notify').mockResolvedValue();
+        const failure = new Error('synthetic preregistration failure');
+        init.mockRejectedValueOnce(failure);
+
+        await expect(instance.configure({
+            ...config,
+            settings: { ...config.settings, collectStats: false },
+        })).rejects.toBe(failure);
+
+        expect(notifySpy).toHaveBeenCalledOnce();
+        expect(notifySpy).toHaveBeenCalledWith(false, expect.any(Function));
+    });
+
+    it('notifies with the saved setting after tabs update and before preregistration', async () => {
+        prepareConfigure();
+        const init = vi.spyOn(PreregisteredScriptsService, 'init').mockResolvedValue();
+        const config = getConfigurationMv3Fixture();
+        await instance.configure(config);
+        init.mockClear();
+
+        let tabsUpdateStarted!: () => void;
+        let finishTabsUpdate!: () => void;
+        const tabsStarted = new Promise<void>((resolve) => { tabsUpdateStarted = resolve; });
+        const tabsUpdated = new Promise<void>((resolve) => { finishTabsUpdate = resolve; });
+        const updateTabs = vi.spyOn(tabsApi, 'updateCurrentTabsMainFrameRules');
+        updateTabs.mockClear();
+        updateTabs.mockImplementationOnce(() => {
+            tabsUpdateStarted();
+            return tabsUpdated;
+        });
+        const blockingConfigure = vi.spyOn(documentBlockingService, 'configure');
+        const getTab = vi.spyOn(tabsApi, 'getTabContext').mockReturnValue({
+            mainFrameRule: { isFilteringDisabled: (): boolean => false },
+        } as never);
+        let stateAtNotification: boolean | null | undefined;
+        const notify = vi.spyOn(CollectHitStatsNotifier, 'notify').mockImplementation((_enabled, resolveForTab) => {
+            stateAtNotification = resolveForTab?.(1);
+            return new Promise<void>(() => {});
+        });
+
+        const pending = instance.configure({
+            ...config,
+            settings: { ...config.settings, collectStats: false },
+        });
+        await tabsStarted;
+        const savedSetting = instance.configuration?.settings.collectStats;
+        const callsBeforeTabsUpdate = notify.mock.calls.length;
+        finishTabsUpdate();
+        await pending;
+
+        expect(savedSetting).toBe(false);
+        expect(callsBeforeTabsUpdate).toBe(0);
+        expect(notify).toHaveBeenCalledOnce();
+        expect(notify).toHaveBeenCalledWith(false, expect.any(Function));
+        expect(init).toHaveBeenCalledOnce();
+        expect(blockingConfigure).toHaveBeenCalledOnce();
+        expect(notify.mock.invocationCallOrder[0]).toBeGreaterThan(updateTabs.mock.invocationCallOrder[0]);
+        expect(notify.mock.invocationCallOrder[0]).toBeGreaterThan(blockingConfigure.mock.invocationCallOrder[0]);
+        expect(notify.mock.invocationCallOrder[0]).toBeLessThan(init.mock.invocationCallOrder[0]);
+        expect(stateAtNotification).toBe(false);
+        expect(getTab).toHaveBeenCalledWith(1);
+    });
+
+    it('notifies after preregistration cleanup when filtering is disabled', async () => {
+        prepareConfigure();
+        const init = vi.spyOn(PreregisteredScriptsService, 'init').mockResolvedValue();
+        vi.spyOn(configureBoundaries, 'removeAllFilteringRules').mockResolvedValue(undefined);
+        let cleanupStarted!: () => void;
+        let finishCleanup!: () => void;
+        const started = new Promise<void>((resolve) => { cleanupStarted = resolve; });
+        const finished = new Promise<void>((resolve) => { finishCleanup = resolve; });
+        const stop = vi.spyOn(PreregisteredScriptsService, 'stop').mockImplementation(() => {
+            cleanupStarted();
+            return finished;
+        });
+        const config = getConfigurationMv3Fixture();
+        await instance.configure(config);
+        init.mockClear();
+        const notify = vi.spyOn(CollectHitStatsNotifier, 'notify').mockResolvedValue();
+
+        const pending = instance.configure({
+            ...config,
+            settings: { ...config.settings, filteringEnabled: false, collectStats: false },
+        });
+        await started;
+        expect(notify).not.toHaveBeenCalled();
+        finishCleanup();
+        await pending;
+
+        expect(stop).toHaveBeenCalledOnce();
+        expect(init).not.toHaveBeenCalled();
+        expect(notify).toHaveBeenCalledOnce();
+        expect(notify).toHaveBeenCalledWith(false, expect.any(Function));
+        expect(notify.mock.invocationCallOrder[0]).toBeGreaterThan(stop.mock.invocationCallOrder[0]);
+    });
+
     it('notifies setCollectHitStats only on an actual change', () => {
         instance.configuration = {
             settings: {
@@ -555,6 +661,69 @@ describe('TsWebExtension MV3 collect hit stats notifications', () => {
     });
 });
 
+describe('TsWebExtension MV3 debug scriptlets', () => {
+    let previousConfiguration: typeof appContext.configuration;
+    let previousScripts: typeof appContext.preregisteredScripts;
+
+    beforeEach(() => {
+        previousConfiguration = appContext.configuration;
+        previousScripts = appContext.preregisteredScripts;
+        instance.configuration = { ...getConfigurationMv3Fixture(), customFilters: [] };
+        appContext.preregisteredScripts = undefined;
+    });
+
+    afterEach(() => {
+        appContext.configuration = previousConfiguration;
+        appContext.preregisteredScripts = previousScripts;
+        vi.restoreAllMocks();
+    });
+
+    it('disables preregistration while debug is enabled and restores it when debug is disabled', () => {
+        const scripts = { domains: ['example.com'], path: 'scripts' };
+        appContext.preregisteredScripts = scripts;
+        const init = vi.spyOn(PreregisteredScriptsService, 'init').mockResolvedValue();
+
+        instance.setDebugScriptlets(true);
+        expect(instance.configuration?.settings.debugScriptlets).toBe(true);
+        instance.setDebugScriptlets(false);
+        expect(instance.configuration?.settings.debugScriptlets).toBe(false);
+
+        expect(init).toHaveBeenCalledTimes(2);
+        expect(init).toHaveBeenNthCalledWith(1, false, scripts);
+        expect(init).toHaveBeenNthCalledWith(2, true, scripts);
+    });
+
+    it('keeps preregistration disabled when filtering is off', () => {
+        const scripts = { domains: ['example.com'], path: 'scripts' };
+        appContext.preregisteredScripts = scripts;
+        instance.configuration = {
+            ...instance.configuration!,
+            settings: { ...instance.configuration!.settings, filteringEnabled: false },
+        };
+        const init = vi.spyOn(PreregisteredScriptsService, 'init').mockResolvedValue();
+
+        instance.setDebugScriptlets(true);
+        instance.setDebugScriptlets(false);
+
+        expect(init).toHaveBeenCalledTimes(2);
+        expect(init).toHaveBeenNthCalledWith(1, false, scripts);
+        expect(init).toHaveBeenNthCalledWith(2, false, scripts);
+    });
+
+    it('does not initialize preregistration without configured scripts', () => {
+        const init = vi.spyOn(PreregisteredScriptsService, 'init').mockResolvedValue();
+        const reapply = vi.spyOn(PreregisteredScriptsService, 'reapply');
+
+        instance.setDebugScriptlets(true);
+        instance.setDebugScriptlets(false);
+
+        expect(reapply).toHaveBeenCalledTimes(2);
+        expect(reapply).toHaveBeenNthCalledWith(1, false);
+        expect(reapply).toHaveBeenNthCalledWith(2, true);
+        expect(init).not.toHaveBeenCalled();
+    });
+});
+
 describe('TsWebExtension MV3 static rulesets', () => {
     it('creates only rulesets enabled by the browser during configuration', async () => {
         appContext.isStorageInitialized = true;
@@ -583,6 +752,7 @@ describe('TsWebExtension MV3 static rulesets', () => {
             config.rulesetsPath,
             expect.any(Array),
             ['ruleset_2'],
+            undefined,
         );
         // Disabled rulesets are created only when the caller asks for them.
         expect(loadDisabled).not.toHaveBeenCalled();

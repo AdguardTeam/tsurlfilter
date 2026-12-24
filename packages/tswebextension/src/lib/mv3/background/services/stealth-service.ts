@@ -605,9 +605,14 @@ export class StealthService {
      * If {@link isWebRTCDisabled} is true, sets the browser IP policy to `default_public_interface_only`,
      * otherwise restore default policy.
      *
+     * While another extension controls the policy, the browser keeps the requested
+     * change and applies it as soon as that extension releases the policy.
+     *
      * @param isWebRTCDisabled Flag that determines if the WebRTC should be disabled.
      *
-     * @returns Promise that resolves with current state of the referrer header.
+     * @returns Promise that resolves with the state accepted by the browser. It
+     * does not tell whether the policy is in effect: another extension may
+     * control it.
      *
      * @throws Error if the permissions are not granted, but required to set the WebRTC policy.
      */
@@ -643,12 +648,8 @@ export class StealthService {
         } catch (e) {
             logger.error('[tsweb.StealthService.setDisableWebRTC]: error on setting the WebRTC policy ($webrtc): ', e);
 
-            /**
-             * Edge case: If error occurred while applying WebRTC
-             * setting, it means that other extension might be
-             * blocking it, we should return false as a indicator
-             * of that WebRTC can not be enabled.
-             */
+            // The policy cannot be changed by extensions, e.g. it is set by an
+            // administrator, so the option is reported as not enabled.
             return false;
         }
     }
@@ -661,7 +662,7 @@ export class StealthService {
      *
      * @returns Resolves when the setting is set.
      *
-     * @throws Error if the setting is not controllable or controlled by other extensions.
+     * @throws Error if the setting is not controllable.
      */
     private static async setSetting<T>(
         setting: chrome.types.ChromeSetting<T>,
@@ -708,6 +709,9 @@ export class StealthService {
     /**
      * Checks if the setting is controllable.
      *
+     * A setting controlled by another extension passes the check: the browser
+     * keeps the change and applies it when the setting is released.
+     *
      * @param setting Webextension browser setting API.
      *
      * @throws Error, if setting is not controllable.
@@ -719,10 +723,6 @@ export class StealthService {
 
         if (levelOfControl === 'not_controllable') {
             throw new Error('Setting is not controllable');
-        }
-
-        if (levelOfControl === 'controlled_by_other_extensions') {
-            throw new Error('Setting is controlled by other extensions');
         }
     }
 

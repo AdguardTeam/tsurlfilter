@@ -3,8 +3,9 @@
 # throwaway git repository with a miniature workspace, and the script is invoked
 # with `node`, the same way the workflows call it. Covers the release-PR fast
 # path (a change limited to packages/<pkg>/CHANGELOG.md affects nothing), the
-# unchanged closure behavior for real code changes, and the fail-safe rules that
-# still force the full matrix.
+# test-only change that selects its own package, the unchanged closure behavior
+# for real code changes, and the fail-safe rules that still force the full
+# matrix.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -125,6 +126,20 @@ printf 'export const value = 1;\n' > packages/logger/src/index.ts
 commit_all 'logger code'
 run_script pull_request
 assert_case 'logger-code' 'false' 'adguard-api,adguard-api-mv3,dnr-converter,dnr-rulesets,examples,logger,tsurlfilter,tswebextension'
+
+# A test-only change selects its own package, and the log says that the
+# dependents were left out on purpose.
+reset_to_base
+mkdir -p packages/logger/tests
+printf 'export const value = 1;\n' > packages/logger/tests/index.test.ts
+commit_all 'logger tests'
+run_script pull_request
+assert_case 'logger-tests' 'false' 'logger'
+if ! grep -q 'Selected without dependents.*: logger$' "${LOG_FILE}"; then
+    echo 'FAIL logger-tests: missing explanation in the log' >&2
+    cat "${LOG_FILE}" >&2
+    exit 1
+fi
 
 # A changelog alongside a code change must not mask the code change.
 reset_to_base

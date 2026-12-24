@@ -512,6 +512,9 @@ export class TsWebExtension implements AppInterface<
                 await this.applyFilteringConfiguration(configuration, res);
             } else {
                 await TsWebExtension.removeAllFilteringRules();
+
+                // Queue preregistration cleanup after stopping the engine and
+                // await it before updating tabs and the request cache.
                 await PreregisteredScriptsService.stop();
             }
 
@@ -539,6 +542,10 @@ export class TsWebExtension implements AppInterface<
                 );
             }
 
+            // Debug needs verbose scriptlets, which only dynamic injection
+            // can build: the gate depends on the runtime debug flag. The
+            // disabled branch above dropped the stored configuration and
+            // attempted to clear the registrations.
             if (configuration.settings.filteringEnabled) {
                 const { debugScriptlets } = configuration.settings;
                 appContext.preregisteredScripts = configuration.preregisteredScripts;
@@ -596,6 +603,7 @@ export class TsWebExtension implements AppInterface<
                 configuration.rulesetsPath,
                 staticFilters,
                 enabledRulesetsIds,
+                this.webAccessibleResourcesPath,
             );
 
             // Update allowlist settings.
@@ -741,11 +749,10 @@ export class TsWebExtension implements AppInterface<
 
             // TODO (AG-53262): Measure memory impact of keeping metadata (badFilterRules,
             // rulesHashMap) in memory vs. lazy-loading it on demand. The metadata
-            // is used only during the conversion phase above, but removing it
-            // requires making getBadFilterRules()/getRulesHashMap() async with
-            // lazy reload from IDB — a non-trivial change. For now, keep metadata
-            // in memory to avoid bugs with stale cached rulesets returning empty
-            // metadata on subsequent configure() calls.
+            // is used only during the conversion phase above. The rules hash map of
+            // a rule set written without the source tables is loaded on demand by
+            // `computeRulesToDisable` and cached in IDB, so a start without dynamic
+            // `$badfilter` rules does not build it at all.
             // See: https://bit.int.agrd.dev/projects/ADGUARD-FILTERS/repos/tsurlfilter/pull-requests/1648/overview
 
             // If declarative log is disabled, also unload content
@@ -1064,6 +1071,8 @@ export class TsWebExtension implements AppInterface<
      * @param rulesetsPath Path to the rule set metadata.
      * @param staticFilters List of static {@link IFilter}.
      * @param enabledRulesetsIds Ids of rule sets enabled in the browser.
+     * @param resourcesPath Path to web-accessible resources used at build time,
+     * needed to rebuild the source tables of rule sets written without them.
      *
      * @returns Enabled static {@link IRulesetWithSourceMap|rule sets} that
      * were created successfully, a function to create the rule set of a
@@ -1073,9 +1082,10 @@ export class TsWebExtension implements AppInterface<
         rulesetsPath: ConfigurationMV3['rulesetsPath'],
         staticFilters: IFilter[],
         enabledRulesetsIds: string[],
+        resourcesPath?: string,
     ): Promise<StaticRulesets> {
         // Wrap filters into rule sets
-        const rulesetsLoaderApi = new RulesetsLoaderApi(rulesetsPath);
+        const rulesetsLoaderApi = new RulesetsLoaderApi(rulesetsPath, resourcesPath);
         const manifest = browser.runtime.getManifest();
         if (!manifest.declarative_net_request) {
             throw new Error('Cannot find declarative_net_request in manifest');
@@ -1211,8 +1221,8 @@ export class TsWebExtension implements AppInterface<
     /**
      * Sets the debug scriptlets state.
      *
-     * Preregistration is re-evaluated immediately: verbose scriptlets exist
-     * only on the dynamic injection path.
+     * Queues an asynchronous re-evaluation when preregistration is configured:
+     * verbose scriptlets exist only on the dynamic injection path.
      *
      * @param debug Debug filtering state.
      *
@@ -1225,7 +1235,7 @@ export class TsWebExtension implements AppInterface<
         this.configuration.settings.debugScriptlets = debug;
 
         const { filteringEnabled } = this.configuration.settings;
-        PreregisteredScriptsService.reapplyGate(filteringEnabled && !debug);
+        PreregisteredScriptsService.reapply(filteringEnabled && !debug);
     }
 
     /**

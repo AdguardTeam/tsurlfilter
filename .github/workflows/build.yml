@@ -19,7 +19,8 @@ name: Build
 #   target. The nightly runs daily at 03:17 UTC: a non-zero minute, because
 #   GitHub delays top-of-hour schedules, and clear of update-companiesdb.yml's
 #   Tuesday 11:00 UTC master push. Nightly failures are owned by the Extensions
-#   on-call and reported to #adguard-extension-vcs.
+#   on-call and reported to #adguard-extension-vcs through the shared alert
+#   action with an `@extensions-duty` mention.
 
 on:
   pull_request:
@@ -156,11 +157,11 @@ jobs:
     name: Check DNR converter docs
     needs: changes
     # The docs regenerate from dnr-converter examples, and compute-affected-packages
-    # already marks dnr-converter affected (via the workspace-dependency closure)
-    # whenever any of its dependencies — tsurlfilter, agtree, logger,
-    # eslint-plugin-logger-context — changed. So gating on the computed matrix's
-    # dnr-converter target (plus any non-benign root-level change) is exact and
-    # needs no
+    # already marks dnr-converter affected whenever any of its transitive
+    # workspace dependencies changed. It leaves out changes limited to their
+    # tests, Markdown, ESLint config or Vitest config, which cannot reach the
+    # generated output. So gating on the computed matrix's dnr-converter target
+    # (plus any non-benign root-level change) is enough and needs no
     # hand-maintained YAML copy of the dependency graph. This skips the ~2.5 min
     # Docker docs build for changes that cannot affect the generated output
     # (e.g. a tswebextension-only PR).
@@ -215,6 +216,7 @@ jobs:
           bash -n tests/verify-tarball.test.sh
           bash -n tests/check-pr-open.test.sh
           bash -n tests/check-npm-version.test.sh
+          bash -n tests/resolve-release-inputs.test.sh
           bash -n tests/compute-affected-packages.test.sh
           bash -n tests/publish-bridge-set.test.sh
           node --check scripts/ci/check-pr-open.mjs
@@ -241,6 +243,9 @@ jobs:
       - name: Run check-npm-version regression tests
         run: bash tests/check-npm-version.test.sh
 
+      - name: Run resolve-release-inputs regression tests
+        run: bash tests/resolve-release-inputs.test.sh
+
       - name: Run affected-packages classifier tests
         run: node --test tests/compute-affected-packages.test.mjs
 
@@ -256,29 +261,45 @@ jobs:
       - name: Run verify-bridge-pack-output regression tests
         run: node --test tests/verify-bridge-pack-output.test.mjs
 
-  notify-failure:
-    name: Notify master or nightly CI failure
-    needs: [changes, test, docs, workflows]
-    # Only unattended runs report to Slack: pushes to master and the nightly
-    # full suite (PR failures are visible on the PR itself). The deleted Bamboo
-    # test plan posted failures to Slack, so a master failure must still reach
-    # the channel. Master now also absorbs the weekly companiesdb push, so a
+  notify:
+    name: Notify
+    needs: [changes, test, docs, workflows, all-tests-passed]
+    # Reports failures of every non-PR run and recoveries of full runs. Full
+    # runs that post recovery are the nightly schedule, manual dispatches and
+    # pushes to release branches; a push to master runs only the affected
+    # closure and posts failures only, never recovery. PR failures are
+    # visible on the PR itself and stay silent. The deleted Bamboo test plan
+    # posted failures to Slack, so a master failure must still reach the
+    # channel. Master now also absorbs the weekly companiesdb push, so a
     # regression there is caught by this too. On a master push `docs` always
-    # skips by policy (AG-63602) — skipped is not a failure, and this job's
-    # `failure()` only fires on real failures.
-    if: ${{ (github.event_name == 'push' || github.event_name == 'schedule') && failure() }}
+    # skips by policy (AG-63602) — skipped is not a failure.
+    # Alert state is scoped by workflow and ref: master pushes and the
+    # nightly share the `Build`/`master` key, while a push to a release branch
+    # writes its own key. Recovery is posted only by a full run, so a master
+    # push (affected closure only) never resolves a nightly failure on
+    # `master`: only a green schedule or a `workflow_dispatch` from `master`
+    # does. A green release-branch push recovers only that branch's alerts.
+    # Failed runs always report; repeats stay in the alert thread. Schedule
+    # runs mention the duty group, push and dispatch runs mention the run
+    # starter (or the duty group when the actor is a bot).
+    if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && (contains(needs.*.result, 'failure') || (needs.test.result == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_name != 'master')))) }}
     runs-on: team-extensions
     timeout-minutes: 10
     permissions:
-      contents: read
+      actions: read
+      checks: read
       id-token: write
+      pull-requests: read
     steps:
-      - name: Send Slack notification
-        uses: AdGuardSoftwareLimited/actions/actions/slack@master
+      - name: Send alert
+        uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/alert@master
         with:
           channel: '#adguard-extension-vcs'
-          message: ':x: *build.yml* ${{ github.event_name == ''schedule'' && ''nightly full suite'' || format(''CI on {0}'', github.ref_name) }} failed (event: ${{ github.event_name }}) — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
-          color: danger
+          status: ${{ contains(needs.*.result, 'failure') && 'failed' || 'recovered' }}
+          workflow: ${{ github.workflow }}
+          run_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          mention_slack: ${{ (github.event_name == 'schedule' || endsWith(github.triggering_actor, '[bot]')) && 'extensions-duty' || '' }}
+          mention_github: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !endsWith(github.triggering_actor, '[bot]') && github.triggering_actor || '' }}
 
   # Aggregate gate required by the organization ruleset on the default branch
   # and on the release branches. This job has no `name:`, so the required

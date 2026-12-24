@@ -503,9 +503,9 @@ type: `{ domains: string[]; path: string }` (optional)
 
 Build-time preregistered script configuration. Registers persistent content
 scripts for `domains` and skips dynamic injection of both JS (`#%#`) and
-scriptlet (`#%#//scriptlet`) rules they cover. Preregistration is disabled
-while debug scriptlets are enabled; toggling via `setDebugScriptlets()`
-re-evaluates preregistration immediately.
+scriptlet (`#%#//scriptlet`) rules they cover. When preregistration is
+configured, toggling debug scriptlets via `setDebugScriptlets()` queues an
+asynchronous re-evaluation that disables or restores preregistration.
 
 ##### domains
 
@@ -519,21 +519,54 @@ is derived automatically at runtime.
 type: `string`
 
 Path to the preregistered script artifacts directory (contains
-`manifest.json`, the shared bundle, one function file per scriptlet, one
-file per rule, and the cleanup file — see
+`manifest.json`, the shared bundle, one function file per scriptlet, one file
+per rule, and the cleanup file — see
 `@adguard/tswebextension/mv3/preregistered-scripts/build-contract`).
-Coverage is reported from the registrations actually active after a sync:
-on sync failure the last published coverage is kept (the boot snapshot
-before the first sync), and rules in those sets stay excluded from dynamic
-injection; a rule that cannot be confirmed as covered remains on the
-dynamic path. Documents that loaded before the current service worker
-started are judged against the boot snapshot of the registrations that
-existed then; later documents use the last published coverage.
+If none of the configured hosts or their `www.` aliases has a surviving local
+JS or scriptlet rule, the manifest is not needed and reconciliation removes
+old preregistrations when it succeeds without errors. Hosts kept on the dynamic
+path, `$url`-modified rules and rules cancelled by runtime cosmetic exceptions
+do not count. While preregistration is enabled, if any expanded host still has
+such a rule, a missing or invalid manifest fails the entire sync, even if that
+rule would later prove to lack a generated file. Previous registrations and
+coverage are kept, including those for hosts that have switched to dynamic
+injection or have no surviving rules.
+Coverage is derived from the registration plan or, after a partial failure,
+from the active registrations. If syncing throws, the last published coverage
+is kept, or the boot snapshot if none has been published. If the active
+registrations cannot be read after a partial failure, coverage is empty even
+if old registrations remain. Outermost documents that loaded before the
+current service worker started are judged against the boot snapshot; if the
+boot read failed, that snapshot is empty. Later outermost documents use the
+last published coverage. Subframes are not part of either: their coverage is
+always the dynamic path.
+
+Coverage applies to outermost documents only, including a prerendered
+document whose frame id is not zero: a subframe's verdict depends on the
+main frame's rule and URL, and the page cannot read that URL when the
+domains differ. Subframes therefore always stay on the dynamic injection
+path, where the engine sees the main-frame rule; they trade
+`document_start` timing for the correct verdict. The runtime registers each
+hostname of the configured expansion with at least one covered rule unless
+its exceptions require the dynamic path. Rules without generated files also
+stay on the dynamic path.
 
 At runtime, each configured hostname (plus its `www.` alias) is matched
 against the engine with `$path` ignored, the matching rules are hashed, and
 a persistent content script is registered with
-`js: [shared bundle, ...scriptlet function files, ...per-rule files, cleanup]`.
+`js: [shared bundle, ...scriptlet function files, ...per-rule files, cleanup]`
+and `excludeMatches: [...supported URL exclusions]`. The
+browser then skips the script on those pages, so no page gate is needed and
+the exceptions apply before injection. The exclusions are resolved on each
+sync from the allowlist lines of the filters the engine was created with
+(`EngineApi.getExceptionSources()`), so a `$badfilter` of another filter, a
+user rule and a filter update all resolve against the rules the engine
+actually matches with when present. Remote custom filters enter the engine and
+the scan only when the userScripts API is enabled; the enabled check calls
+`getScripts()` and requires `execute` to be defined. When it is not enabled,
+custom-filter exceptions may still be converted to dynamic network rules, but
+they do not exclude preregistered scripts. A page could therefore receive a
+preregistered script even when a custom-filter network exception is applied.
 A scriptlet function file carries only the implementations the host's rules
 use; the per-rule file enforces any `$path` condition via `location`; the
 cleanup file runs last, deleting the coordination `window` property before
@@ -551,14 +584,57 @@ path applied them, and an in-page execution failure is not observable.
 
 Known limitations:
 
-- `$document`/`$jsinject` exceptions below the root path (e.g.
-  `@@||youtube.com/embed/$jsinject`) do not cancel preregistration for the
-  host: rules registered on `*://youtube.com/*` still execute on `/embed/…`.
-  Tracked in AG-54564.
-- With protection disabled on a site (or in inverted allowlist mode),
-  YouTube embeds on it still run these scriptlets: the registration covers
-  every frame of the host, while the dynamic path would inject nothing
-  there. Tracked in AG-60054.
+- Scriptlet executions are deduped by rule hash, unlike the dynamic path;
+  both paths rely on scriptlets being idempotent.
+- The scanner keeps a host on the dynamic path for some JS-disabling exceptions
+  it does not convert to exclusions, including a wildcard inside the path, a
+  query, a scheme-agnostic host-wide exception, an uppercase path without
+  `$match-case`, or an uppercase spelling of the host. A JS-keeping exception
+  ranked at least as high as a disabling exception also keeps the host dynamic.
+  Uppercase host spellings fall back conservatively because lowercasing them for
+  an exclusion may change which pages lose scriptlets. Only affected hosts fall
+  back, but a global wildcard host rule such as `@@*/ads$document` can keep all
+  configured hosts and their `www.` aliases dynamic, even when it matches only
+  some pages. Those hosts lose the earlier preregistered injection path.
+- The path of a match pattern is compared case-sensitively by the browser and
+  case-insensitively by the engine, so an uppercase spelling of an excluded
+  path (`/ADS` for `/ads`) still receives the scriptlets. A rule whose path is
+  written in uppercase without `$match-case` keeps its host on the dynamic path
+  instead.
+- An active JS-disabling bare exception with a recognized host token keeps a
+  registered host on the dynamic path when the token occurs in its hostname:
+  for example, `@@localhost/ads$document` and `@@localhost:8080/ads$document`
+  for `localhost`, and `@@example.com:8080/ads$document` for `example.com`.
+  Recognized bare single-label or port-bearing tokens that do not occur in the
+  hostname use the host-less handling described below.
+- A JS-disabling exception that names no host (`@@/ads/$document`, a regexp)
+  cannot be excluded from a registration. One that matches the host's root
+  page, or whose `$domain` list allows the host, keeps the host on the dynamic
+  path; any other is only logged at debug level, so a page it happens to match
+  still receives the scriptlets while the engine injects nothing there.
+- A November 2026 report of a Chromium probe found that a match pattern without
+  a port matches any port, while one with a port matches only that one. With
+  that behavior, an exclusion emitted for a `||host/path` exception covers a URL
+  with an explicit port (`https://youtube.com:8443/ads`) although the engine's
+  `||host/path` does not match it. Coverage ignores the port, so dynamic injection
+  also skips the covered rule: the page receives no scriptlet.
+- A bare pattern that names another site with a multi-label host and no port,
+  or a scheme substring of another site (`@@example.org/ads$document`,
+  `@@https://example.org/ads$document`, `@@://example.org/ads$document`), is
+  ignored, although the engine matches its text anywhere in a URL: a registered
+  page whose path or query happens to contain that text still receives the
+  scriptlets while the engine injects nothing there. Treating every such pattern
+  as reaching every host may keep registered hosts on the dynamic path, so the
+  fast path is kept and this divergence is stated instead.
+- Subframes never take the fast path: they are injected dynamically, on
+  `webRequest.onResponseStarted` or `webNavigation.onCommitted`, after the
+  frame's document starts. A frame whose own inline script reads a property
+  before that moment wins the race, and in the cold-start window (browser or
+  service-worker start, while the engine is still being built) the frame may
+  receive no rules at all. The top-level document is unaffected.
+- The preregistered path is shipped for the Chromium-based MV3 targets only:
+  the artifacts are generated and committed for Chromium, Opera and Edge, so
+  the Firefox MV3 package has no preregistration and stays fully dynamic.
 - `$url`-modified rules are never preregistered: the engine is queried per
   hostname root, so they stay on the dynamic injection path.
 - A page that started before a sync removed a `#%#` JS rule can execute it

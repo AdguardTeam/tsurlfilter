@@ -1,1 +1,1 @@
-export { RulesScanner, type ScannedFilter } from './rules-scanner';
+export { RulesScanner, type ScanFiltersOptions, type ScannedFilter } from './rules-scanner';

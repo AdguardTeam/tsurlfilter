@@ -386,4 +386,34 @@ describe('CookieFiltering cookie store scope, MV3 (AG-55093)', () => {
             url: requestUrl,
         });
     });
+
+    it('passes sameSite to cookies.set for a SameSite value preceded by a space', async () => {
+        const cookieRule = createNetworkRule('||example.org^$cookie=pick;maxAge=3600', 1);
+
+        await runResponseCase(
+            [cookieRule],
+            'pick=secret_value; SameSite= Lax',
+        );
+
+        expect(cookiesStub.set).toHaveBeenCalledTimes(1);
+        expect(cookiesStub.set).toHaveBeenCalledWith(expect.objectContaining({
+            name: 'pick',
+            sameSite: 'lax',
+        }));
+    });
+
+    it('passes secure to cookies.set for Secure followed by a space', async () => {
+        const cookieRule = createNetworkRule('||example.org^$cookie=pick;maxAge=3600', 1);
+
+        await runResponseCase(
+            [cookieRule],
+            'pick=secret_value; Secure ; Path=/',
+        );
+
+        expect(cookiesStub.set).toHaveBeenCalledTimes(1);
+        expect(cookiesStub.set).toHaveBeenCalledWith(expect.objectContaining({
+            name: 'pick',
+            secure: true,
+        }));
+    });
 });

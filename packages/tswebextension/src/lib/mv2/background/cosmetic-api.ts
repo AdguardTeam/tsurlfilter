@@ -1,3 +1,5 @@
+import browser from 'webextension-polyfill';
+
 import { type CosmeticResult, type CosmeticRule } from '@adguard/tsurlfilter';
 
 import { isCollectStatsEnabledForDocument } from '../../common/collect-hit-stats';
@@ -10,7 +12,6 @@ import {
 } from '../../common/cosmetic-api';
 import { ExtCssGuardError } from '../../common/extcss-guard-error';
 import { EXTCSS_PROTOCOL, type ExtCssApplyResult } from '../../common/extcss-protocol';
-import { type PreparedCosmeticResultCommon } from '../../common/tabs/frame';
 import { createFrameMatchQuery } from '../../common/utils/create-frame-match-query';
 import { CssCapabilities } from '../../common/utils/css-capabilities';
 import { logger } from '../../common/utils/logger';
@@ -144,6 +145,16 @@ export class CosmeticApi extends CosmeticApiCommon {
      * outcome from.
      */
     private static readonly extCssApplyOutcome = new WeakMap<FrameMV2, ExtCssApplyOutcome>();
+
+    /**
+     * Document id for which CSS injection was requested for each frame context.
+     */
+    private static readonly cssInjectedDocumentId = new WeakMap<FrameMV2, string | undefined>();
+
+    /**
+     * Document id for which JS injection was requested for each frame context.
+     */
+    private static readonly jsInjectedDocumentId = new WeakMap<FrameMV2, string | undefined>();
 
     /**
      * Waits for a marked CSS injection that is still in progress.
@@ -775,63 +786,55 @@ export class CosmeticApi extends CosmeticApiCommon {
     }
 
     /**
-     * Tells whether another attempt of a failed injection cannot succeed.
+     * Resets the CSS and JS injection state of the frame, so the next injection
+     * request reaches a newly committed document.
      *
-     * An engine guard failure is deterministic: the document has no engine or
-     * a stale one, so a retry repeats it. So is a failure of an injection
-     * whose frame context is gone, since the retry would apply the payload of
-     * a replaced document.
+     * A CSS injection that is still in progress is forgotten too: with a
+     * synthetic document id it cannot be told apart from an injection into the
+     * new document, and the new request would be skipped as a duplicate.
      *
-     * @param error Error thrown by the injection.
-     * @param isTargetGone Whether the frame context the injection belongs to
-     * is gone.
-     *
-     * @returns True if a retry cannot succeed.
+     * @param tabId Tab id.
+     * @param frameId Frame id.
      */
-    private static isTerminalInjectionError(error: unknown, isTargetGone: () => boolean): boolean {
-        return error instanceof ExtCssGuardError || isTargetGone();
+    public static resetInjectionState(tabId: number, frameId: number): void {
+        const frameContext = tabsApi.getFrameContext(tabId, frameId);
+        if (!frameContext) {
+            return;
+        }
+
+        frameContext.isCssInjected = false;
+        frameContext.isJsInjected = false;
+        CosmeticApi.cssInjectionInFlight.delete(frameContext);
     }
 
     /**
-     * Runs an injection, retrying it after the retry timeout while attempts
-     * remain.
+     * Tells whether injection for the current frame document was already
+     * requested.
      *
-     * A terminal failure — an engine guard error or a gone frame context —
-     * reaches {@link onFailure} right away, without spending the remaining
-     * attempts.
+     * A synthetic document id, i.e. `${tabId}-${frameId}`, means the browser
+     * does not provide a real document id, so repeated requests cannot be
+     * attributed to the same document and are not skipped.
      *
-     * @param isTargetGone Tells whether the frame context the injection
-     * belongs to is gone.
-     * @param inject Injection to run.
-     * @param retry Schedules the next attempt.
-     * @param onFailure Handles the error of the last allowed attempt.
-     * @param tries Number of the current attempt.
-     * @param maxTries Number of the last allowed attempt. Zero allows a single
-     * attempt without a retry.
+     * @param frameContext Frame context.
+     * @param documentIds Document ids recorded per frame context.
+     * @param isInjected Whether the injection flag is already set.
      *
-     * @returns True if the injection succeeded, otherwise false.
+     * @returns True when the injection was already requested for this document.
      */
-    private static async injectWithRetry(
-        isTargetGone: () => boolean,
-        inject: () => Promise<void>,
-        retry: () => void,
-        onFailure: (error: unknown) => void,
-        tries: number,
-        maxTries = CosmeticApi.INJECTION_MAX_TRIES,
-    ): Promise<boolean> {
-        try {
-            await inject();
-
-            return true;
-        } catch (e) {
-            if (!CosmeticApi.isTerminalInjectionError(e, isTargetGone) && tries < maxTries) {
-                setTimeout(retry, CosmeticApi.INJECTION_RETRY_TIMEOUT_MS);
-            } else {
-                onFailure(e);
-            }
-
+    private static isInjectionRequestedForDocument(
+        frameContext: FrameMV2,
+        documentIds: WeakMap<FrameMV2, string | undefined>,
+        isInjected: boolean,
+    ): boolean {
+        const { documentId } = frameContext;
+        if (documentId !== undefined
+            && documentId === TabsApi.generateId(frameContext.tabId, frameContext.frameId)) {
             return false;
         }
+
+        return isInjected
+            && documentIds.has(frameContext)
+            && documentIds.get(frameContext) === documentId;
     }
 
     /**
@@ -846,24 +849,51 @@ export class CosmeticApi extends CosmeticApiCommon {
      */
     public static async applyJs(tabId: number, frameId: number, tries = 0): Promise<void> {
         const frameContext = tabsApi.getFrameContext(tabId, frameId);
+        if (!frameContext) {
+            return;
+        }
 
-        const scriptText = frameContext?.preparedCosmeticResult?.scriptText;
+        const scriptText = frameContext.preparedCosmeticResult?.scriptText;
 
         if (!scriptText) {
             return;
         }
 
-        await CosmeticApi.injectWithRetry(
-            () => !tabsApi.getFrameContext(tabId, frameId),
-            () => CosmeticApi.injectScript(tabId, frameId, scriptText),
-            () => {
-                CosmeticApi.applyJs(tabId, frameId, tries + 1);
-            },
-            (e) => {
-                logger.debug('[tsweb.CosmeticApi.applyJs]: error occurred during injection', e);
-            },
-            tries,
-        );
+        if (tries === 0) {
+            if (CosmeticApi.isInjectionRequestedForDocument(
+                frameContext,
+                CosmeticApi.jsInjectedDocumentId,
+                frameContext.isJsInjected,
+            )) {
+                return;
+            }
+
+            const { documentId } = frameContext;
+            if (documentId === undefined
+                || documentId !== TabsApi.generateId(frameContext.tabId, frameContext.frameId)) {
+                frameContext.isJsInjected = true;
+                CosmeticApi.jsInjectedDocumentId.set(frameContext, documentId);
+            }
+        }
+
+        try {
+            await CosmeticApi.injectScript(tabId, frameId, scriptText);
+        } catch (e) {
+            const shouldRetry = await CosmeticApi.retryOrLogInjectionError(
+                e,
+                tabId,
+                frameId,
+                tries,
+                'applyJs',
+                CosmeticApi.guardRetryWithFrameContext(
+                    frameContext,
+                    () => CosmeticApi.applyJs(tabId, frameId, tries + 1),
+                ),
+            );
+            if (!shouldRetry) {
+                frameContext.isJsInjected = false;
+            }
+        }
     }
 
     /**
@@ -978,67 +1008,6 @@ export class CosmeticApi extends CosmeticApiCommon {
     }
 
     /**
-     * Injects prepared CSS and retries transient failures.
-     *
-     * @param tabId Tab id.
-     * @param frameId Frame id.
-     * @param frameContext Frame context that was matched for {@link cssText}.
-     * @param preparedCosmeticResult Prepared cosmetic result.
-     * @param cssText CSS text to inject.
-     * @param tries Number of tries already made.
-     *
-     * @returns A promise that resolves when the CSS is injected or the retry
-     * budget is exhausted.
-     */
-    private static async injectPreparedCssWithRetries(
-        tabId: number,
-        frameId: number,
-        frameContext: FrameMV2,
-        preparedCosmeticResult: PreparedCosmeticResultCommon,
-        cssText: string,
-        tries: number,
-    ): Promise<void> {
-        const documentVersion = frameContext.extCssDocumentVersion;
-
-        try {
-            await CosmeticApi.injectCss(tabId, frameId, cssText);
-            const { areHitsStatsCollected } = preparedCosmeticResult;
-            CosmeticApi.setNativeHitsMarkersApplied(
-                frameContext,
-                preparedCosmeticResult,
-                areHitsStatsCollected,
-            );
-            if (areHitsStatsCollected) {
-                CosmeticApi.setMarkedCssInjected(frameContext, true);
-            }
-        } catch (e) {
-            if (tries < CosmeticApi.INJECTION_MAX_TRIES) {
-                await new Promise<void>((resolve) => {
-                    setTimeout(resolve, CosmeticApi.INJECTION_RETRY_TIMEOUT_MS);
-                });
-
-                if (CosmeticApi.hasFrameDocumentChanged(tabId, frameId, frameContext, documentVersion)) {
-                    // The frame navigated while waiting. Do not inject the
-                    // old document's CSS into the new document.
-                    return;
-                }
-
-                await CosmeticApi.injectPreparedCssWithRetries(
-                    tabId,
-                    frameId,
-                    frameContext,
-                    preparedCosmeticResult,
-                    cssText,
-                    tries + 1,
-                );
-            } else {
-                CosmeticApi.setNativeHitsMarkersApplied(frameContext, preparedCosmeticResult, false);
-                logger.debug('[tsweb.CosmeticApi.injectPreparedCssWithRetries]: error occurred during injection', e);
-            }
-        }
-    }
-
-    /**
      * Injects css to specified tab id and frame id.
      *
      * @param tabId Tab id.
@@ -1056,20 +1025,78 @@ export class CosmeticApi extends CosmeticApiCommon {
             return Promise.resolve();
         }
 
+        if (tries === 0) {
+            if (CosmeticApi.isInjectionRequestedForDocument(
+                frameContext,
+                CosmeticApi.cssInjectedDocumentId,
+                frameContext.isCssInjected,
+            )) {
+                return Promise.resolve();
+            }
+
+            const { documentId } = frameContext;
+            if (documentId === undefined
+                || documentId !== TabsApi.generateId(frameContext.tabId, frameContext.frameId)) {
+                frameContext.isCssInjected = true;
+                CosmeticApi.cssInjectedDocumentId.set(frameContext, documentId);
+            }
+        }
+
+        const documentVersion = frameContext.extCssDocumentVersion;
+
         return CosmeticApiCommon.applyCssWithCache({
             frameContext,
             preparedCosmeticResult,
             cssText: preparedCosmeticResult.cssText,
             includeCosmeticResult: true,
             checkSyntheticDocumentId: true,
-            inject: () => CosmeticApi.injectPreparedCssWithRetries(
-                tabId,
-                frameId,
-                frameContext,
-                preparedCosmeticResult,
-                preparedCosmeticResult.cssText as string,
-                tries,
-            ),
+            inject: async () => {
+                try {
+                    await CosmeticApi.injectCss(
+                        tabId,
+                        frameId,
+                        preparedCosmeticResult.cssText as string,
+                    );
+                    const { areHitsStatsCollected } = preparedCosmeticResult;
+                    CosmeticApi.setNativeHitsMarkersApplied(
+                        frameContext,
+                        preparedCosmeticResult,
+                        areHitsStatsCollected,
+                    );
+                    if (areHitsStatsCollected) {
+                        CosmeticApi.setMarkedCssInjected(frameContext, true);
+                    }
+                } catch (e) {
+                    const shouldRetry = await CosmeticApi.retryOrLogInjectionError(
+                        e,
+                        tabId,
+                        frameId,
+                        tries,
+                        'applyCss',
+                        () => {
+                            if (CosmeticApi.hasFrameDocumentChanged(
+                                tabId,
+                                frameId,
+                                frameContext,
+                                documentVersion,
+                            )) {
+                                frameContext.isCssInjected = false;
+                                return Promise.resolve();
+                            }
+
+                            return CosmeticApi.applyCss(tabId, frameId, tries + 1);
+                        },
+                    );
+                    if (!shouldRetry) {
+                        frameContext.isCssInjected = false;
+                        CosmeticApi.setNativeHitsMarkersApplied(
+                            frameContext,
+                            preparedCosmeticResult,
+                            false,
+                        );
+                    }
+                }
+            },
         });
     }
 
@@ -1479,8 +1506,9 @@ export class CosmeticApi extends CosmeticApiCommon {
      *
      * Such a frame has no document state to record the applied rules on, so it
      * has no frame queue either: the operations of the tab and frame are queued
-     * here. A repeated call is a no-op in the page, because the payload returns
-     * early when the retained instance has the same rules.
+     * here. A repeated call is a no-op in the page only when the retained
+     * instance belongs to the current document and has the same rules, because
+     * the payload returns early for that case.
      *
      * Every call, retries included, runs inside one owned operation, so a retry
      * can never overtake a newer payload. A marked reapply supersedes the
@@ -1640,6 +1668,86 @@ export class CosmeticApi extends CosmeticApiCommon {
         }
 
         return extCssData;
+    }
+
+    /**
+     * Creates a retry callback that stops if the frame context was replaced.
+     *
+     * @param frameContext Frame context of the failed injection.
+     * @param retry Retry callback.
+     *
+     * @returns Guarded retry callback.
+     */
+    private static guardRetryWithFrameContext(
+        frameContext: FrameMV2,
+        retry: () => Promise<void>,
+    ): () => Promise<void> {
+        return () => {
+            if (tabsApi.getFrameContext(frameContext.tabId, frameContext.frameId) !== frameContext) {
+                return Promise.resolve();
+            }
+            return retry();
+        };
+    }
+
+    /**
+     * Retries cosmetic injection if the retry limit is not reached and the frame still exists.
+     *
+     * @param error Injection error.
+     * @param tabId Tab id.
+     * @param frameId Frame id.
+     * @param tries Number of tries already made.
+     * @param methodName Name of the calling method for logging.
+     * @param retry Retry callback.
+     *
+     * @returns True if a retry is scheduled.
+     */
+    private static async retryOrLogInjectionError(
+        error: unknown,
+        tabId: number,
+        frameId: number,
+        tries: number,
+        methodName: string,
+        retry: () => Promise<void>,
+    ): Promise<boolean> {
+        if (tries >= CosmeticApi.INJECTION_MAX_TRIES) {
+            logger.debug(`[tsweb.CosmeticApi.retryOrLogInjectionError]: ${methodName} error occurred during injection`, error);
+            return false;
+        }
+
+        if (!await CosmeticApi.isFrameAlive(tabId, frameId)) {
+            logger.debug(`[tsweb.CosmeticApi.retryOrLogInjectionError]: ${methodName} frame is no longer available, stop injection retries`, error);
+            return false;
+        }
+
+        setTimeout(() => {
+            retry();
+        }, CosmeticApi.INJECTION_RETRY_TIMEOUT_MS);
+
+        return true;
+    }
+
+    /**
+     * Checks whether the frame still exists in the tab.
+     *
+     * Returns `true` if the browser API is unavailable or fails, to preserve the retry behavior.
+     *
+     * @param tabId Tab id.
+     * @param frameId Frame id.
+     *
+     * @returns True if the frame exists or its state cannot be checked.
+     */
+    private static async isFrameAlive(tabId: number, frameId: number): Promise<boolean> {
+        try {
+            const frames = await browser.webNavigation.getAllFrames({ tabId });
+            if (!Array.isArray(frames)) {
+                return true;
+            }
+
+            return frames.some((frame) => frame.frameId === frameId);
+        } catch {
+            return true;
+        }
     }
 }
 

@@ -18,7 +18,7 @@ trap cleanup EXIT
 
 (cd ../../.. && pnpm pack --out "$curr_path/$agtree")
 
-pnpm install --ignore-scripts
+pnpm install --ignore-scripts --lockfile=false
 
 # unzip to @adguard/agtree to node_modules
 agtree_node_modules=$nm_path"/@adguard/agtree"

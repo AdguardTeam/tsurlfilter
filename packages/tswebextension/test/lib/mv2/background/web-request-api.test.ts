@@ -16,6 +16,7 @@ import { DocumentLifecycle } from '../../../../src/lib/common/interfaces';
 import { ContentType } from '../../../../src/lib/common/request-type';
 import {
     canvasInjection,
+    cosmeticFrameProcessor,
     engineApi,
     removeHeadersService,
     removeParamInjectionService,
@@ -28,6 +29,8 @@ import {
     RequestContextState,
     requestContextStorage,
 } from '../../../../src/lib/mv2/background/request/request-context-storage';
+import { FrameMV2 } from '../../../../src/lib/mv2/background/tabs/frame';
+import { browserDetectorMV2 } from '../../../../src/lib/mv2/background/utils/browser-detector';
 import { WebRequestApi } from '../../../../src/lib/mv2/background/web-request-api';
 import { createNetworkRule } from '../../../helpers/rule-creator';
 
@@ -144,6 +147,34 @@ describe('web request api', () => {
             });
         });
 
+        it('keeps the ExtendedCSS state waiting for a Firefox subframe commit', () => {
+            const isFirefoxSpy = vi.spyOn(browserDetectorMV2, 'isFirefox').mockReturnValue(true);
+            vi.mocked(tabsApi.updateFrameContext).mockClear();
+
+            try {
+                const mockDetails: WebNavigation.OnCommittedDetailsType = {
+                    tabId: 1,
+                    frameId: 5,
+                    url: 'https://example.com/frame',
+                    transitionType: 'link',
+                    transitionQualifiers: [],
+                    timeStamp: Date.now(),
+                    documentId: 'frame-document-id',
+                };
+
+                // @ts-ignore - accessing private method for testing
+                WebRequestApi.onCommitted(mockDetails);
+
+                expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(1, 5, {
+                    documentId: 'frame-document-id',
+                    extCssAwaitingCommit: true,
+                });
+            } finally {
+                isFirefoxSpy.mockRestore();
+                vi.mocked(tabsApi.updateFrameContext).mockClear();
+            }
+        });
+
         it('clears the previous document injection state before the commit injection', () => {
             const mockDetails: WebNavigation.OnCommittedDetailsType = {
                 tabId: 1,
@@ -174,6 +205,155 @@ describe('web request api', () => {
         });
     });
 
+    describe('onDomContentLoaded', () => {
+        it('commits the ExtendedCSS state of a Firefox subframe', () => {
+            const isFirefoxSpy = vi.spyOn(browserDetectorMV2, 'isFirefox').mockReturnValue(true);
+            vi.mocked(tabsApi.updateFrameContext).mockClear();
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+                extCssAppliedData: ['rule'],
+                extCssHitsMarkersApplied: true,
+                extCssInstanceMayExist: true,
+                extCssAwaitingCommit: true,
+                extCssDocumentVersion: 2,
+            } as ReturnType<typeof tabsApi.getFrameContext>);
+
+            try {
+                const mockDetails = {
+                    tabId: 1,
+                    frameId: 5,
+                    url: 'https://example.com/frame',
+                    timeStamp: Date.now(),
+                    documentId: 'frame-document-id',
+                } as WebNavigation.OnDOMContentLoadedDetailsType;
+
+                // @ts-ignore - accessing private method for testing
+                WebRequestApi.onDomContentLoaded(mockDetails);
+
+                expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(1, 5, {
+                    documentId: 'frame-document-id',
+                    extCssAppliedData: undefined,
+                    extCssHitsMarkersApplied: false,
+                    extCssInstanceMayExist: false,
+                    extCssAwaitingCommit: false,
+                    extCssDocumentVersion: 3,
+                });
+            } finally {
+                isFirefoxSpy.mockRestore();
+                vi.mocked(tabsApi.getFrameContext).mockReset();
+                vi.mocked(tabsApi.updateFrameContext).mockClear();
+            }
+        });
+
+        it('commits a Firefox subframe when the documentId changes without the waiting flag', () => {
+            const isFirefoxSpy = vi.spyOn(browserDetectorMV2, 'isFirefox').mockReturnValue(true);
+            vi.mocked(tabsApi.updateFrameContext).mockClear();
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+                documentId: 'old-document-id',
+                extCssAppliedData: ['rule'],
+                extCssHitsMarkersApplied: true,
+                extCssInstanceMayExist: true,
+                extCssAwaitingCommit: false,
+                extCssDocumentVersion: 4,
+            } as ReturnType<typeof tabsApi.getFrameContext>);
+
+            try {
+                const mockDetails = {
+                    tabId: 1,
+                    frameId: 5,
+                    url: 'https://example.com/frame',
+                    timeStamp: Date.now(),
+                    documentId: 'new-document-id',
+                } as WebNavigation.OnDOMContentLoadedDetailsType;
+
+                // @ts-ignore - accessing private method for testing
+                WebRequestApi.onDomContentLoaded(mockDetails);
+
+                expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(1, 5, {
+                    documentId: 'new-document-id',
+                    extCssAppliedData: undefined,
+                    extCssHitsMarkersApplied: false,
+                    extCssInstanceMayExist: false,
+                    extCssAwaitingCommit: false,
+                    extCssDocumentVersion: 5,
+                });
+            } finally {
+                isFirefoxSpy.mockRestore();
+                vi.mocked(tabsApi.getFrameContext).mockReset();
+                vi.mocked(tabsApi.updateFrameContext).mockClear();
+            }
+        });
+
+        it('commits a repeated Firefox subframe navigation to the same URL after skipped request events', () => {
+            const isFirefoxSpy = vi.spyOn(browserDetectorMV2, 'isFirefox').mockReturnValue(true);
+            vi.mocked(tabsApi.updateFrameContext).mockClear();
+
+            const oldContext = {
+                url: 'https://example.com/frame',
+                documentId: '1-5',
+                extCssAppliedData: ['rule'],
+                extCssHitsMarkersApplied: true,
+                extCssInstanceMayExist: true,
+                extCssAwaitingCommit: false,
+                extCssDocumentVersion: 2,
+            } as NonNullable<ReturnType<typeof tabsApi.getFrameContext>>;
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(oldContext);
+
+            try {
+                const committedDetails: WebNavigation.OnCommittedDetailsType = {
+                    tabId: 1,
+                    frameId: 5,
+                    url: oldContext.url,
+                    transitionType: 'link',
+                    transitionQualifiers: [],
+                    timeStamp: Date.now(),
+                    documentId: '1-5',
+                };
+
+                // The same-URL reload skipped onBeforeNavigate and
+                // onBeforeRequest, so the old context with its applied data
+                // survives until onCommitted marks it as awaiting the commit.
+                // @ts-ignore - accessing private method for testing
+                WebRequestApi.onCommitted(committedDetails);
+
+                expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(1, 5, {
+                    documentId: '1-5',
+                    extCssAwaitingCommit: true,
+                });
+                expect(oldContext.extCssAppliedData).toEqual(['rule']);
+
+                vi.mocked(tabsApi.updateFrameContext).mockClear();
+                vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+                    ...oldContext,
+                    extCssAwaitingCommit: true,
+                });
+
+                // Firefox below 153 generates the same documentId for both
+                // events, so the waiting flag is the only commit signal here.
+                // @ts-ignore - accessing private method for testing
+                WebRequestApi.onDomContentLoaded({
+                    tabId: 1,
+                    frameId: 5,
+                    url: oldContext.url,
+                    timeStamp: Date.now(),
+                    documentId: '1-5',
+                } as WebNavigation.OnDOMContentLoadedDetailsType);
+
+                expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(1, 5, {
+                    documentId: '1-5',
+                    extCssAppliedData: undefined,
+                    extCssHitsMarkersApplied: false,
+                    extCssInstanceMayExist: false,
+                    extCssAwaitingCommit: false,
+                    extCssDocumentVersion: 3,
+                });
+            } finally {
+                isFirefoxSpy.mockRestore();
+                vi.mocked(tabsApi.getFrameContext).mockReset();
+                vi.mocked(tabsApi.updateFrameContext).mockClear();
+            }
+        });
+    });
+
     describe('onCommittedOperaHook', () => {
         it('should return early if url is not HTTP or WS request', () => {
             const mockDetails: WebNavigation.OnCommittedDetailsType = {
@@ -191,6 +371,257 @@ describe('web request api', () => {
 
             expect(tabsApi.getTabContext).not.toHaveBeenCalled();
             expect(engineApi.matchRequest).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('onCompleted', () => {
+        it('injects cosmetics in Firefox only for subdocument requests', () => {
+            const isFirefoxSpy = vi.spyOn(browserDetectorMV2, 'isFirefox').mockReturnValue(true);
+            const injectCosmeticSpy = vi.spyOn(CosmeticApi, 'injectCosmetic').mockImplementation(() => {});
+
+            const details = {
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                url: 'https://example.org/image.png',
+            };
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onCompleted({
+                context: {
+                    requestType: RequestType.Image,
+                    tabId: 1,
+                    frameId: MAIN_FRAME_ID,
+                    requestUrl: details.url,
+                    timestamp: Date.now(),
+                    contentType: 'image',
+                    requestId: 'image-request',
+                } as unknown as RequestContext,
+                details: details as unknown as WebRequest.OnCompletedDetailsType,
+            });
+
+            expect(injectCosmeticSpy).not.toHaveBeenCalled();
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onCompleted({
+                context: {
+                    requestType: RequestType.SubDocument,
+                    tabId: 1,
+                    frameId: 2,
+                    requestUrl: 'https://example.org/frame.html',
+                    timestamp: Date.now(),
+                    contentType: 'sub_frame',
+                    requestId: 'subdocument-request',
+                } as unknown as RequestContext,
+                details: {
+                    tabId: 1,
+                    frameId: 2,
+                    url: 'https://example.org/frame.html',
+                } as unknown as WebRequest.OnCompletedDetailsType,
+            });
+
+            expect(injectCosmeticSpy).toHaveBeenCalledOnce();
+
+            injectCosmeticSpy.mockRestore();
+            isFirefoxSpy.mockRestore();
+        });
+
+        it('does not inject cosmetics for subdocument requests outside Firefox', () => {
+            const isFirefoxSpy = vi.spyOn(browserDetectorMV2, 'isFirefox').mockReturnValue(false);
+            const injectCosmeticSpy = vi.spyOn(CosmeticApi, 'injectCosmetic').mockImplementation(() => {});
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onCompleted({
+                context: {
+                    requestType: RequestType.SubDocument,
+                    tabId: 1,
+                    frameId: 2,
+                    requestUrl: 'https://example.org/frame.html',
+                    timestamp: Date.now(),
+                    contentType: 'sub_frame',
+                    requestId: 'subdocument-request',
+                } as unknown as RequestContext,
+                details: {
+                    tabId: 1,
+                    frameId: 2,
+                    url: 'https://example.org/frame.html',
+                } as unknown as WebRequest.OnCompletedDetailsType,
+            });
+
+            expect(injectCosmeticSpy).not.toHaveBeenCalled();
+
+            injectCosmeticSpy.mockRestore();
+            isFirefoxSpy.mockRestore();
+        });
+    });
+
+    describe('onBeforeRequest', () => {
+        it('resets injection flags when precalculation is skipped for a reused frame', () => {
+            vi.mocked(cosmeticFrameProcessor.shouldSkipRecalculation).mockReturnValueOnce(true);
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onBeforeRequest({
+                context: {
+                    requestType: RequestType.SubDocument,
+                    tabId: 1,
+                    frameId: 2,
+                    requestUrl: 'https://example.org/frame.html',
+                    referrerUrl: 'https://example.org/',
+                    eventId: 1,
+                    requestId: 'request-1',
+                    contentType: 'sub_frame',
+                    timestamp: 1050,
+                    thirdParty: false,
+                    method: 'GET',
+                    requestFrameId: MAIN_FRAME_ID,
+                } as unknown as RequestContext,
+                details: {
+                    parentFrameId: MAIN_FRAME_ID,
+                } as unknown as WebRequest.OnBeforeRequestDetailsType,
+            });
+
+            expect(cosmeticFrameProcessor.shouldSkipRecalculation)
+                .toHaveBeenCalledWith(1, 2, 'https://example.org/frame.html', 1050);
+            expect(cosmeticFrameProcessor.resetInjectionFlagsIfDocumentChanged)
+                .toHaveBeenCalledWith(1, 2, undefined);
+        });
+    });
+
+    describe('onBeforeNavigate', () => {
+        it('resets injection flags when recalculation is skipped for a reused frame', () => {
+            const timeStamp = 1000;
+            const frame = new FrameMV2({
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                parentFrameId: -1,
+                url: 'https://example.org/',
+                timeStamp,
+            });
+
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(frame);
+            vi.mocked(cosmeticFrameProcessor.shouldSkipRecalculation).mockReturnValueOnce(true);
+
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onBeforeNavigate({
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                parentFrameId: -1,
+                url: 'https://example.org/',
+                timeStamp: timeStamp + 50,
+            });
+
+            expect(cosmeticFrameProcessor.shouldSkipRecalculation)
+                .toHaveBeenCalledWith(1, MAIN_FRAME_ID, 'https://example.org/', timeStamp + 50);
+            expect(cosmeticFrameProcessor.resetInjectionFlagsIfDocumentChanged)
+                .toHaveBeenCalledWith(1, MAIN_FRAME_ID, undefined);
+        });
+    });
+
+    describe('cosmetic injection on document change', () => {
+        const tabId = 1;
+        const url = 'https://example.org/';
+
+        /**
+         * Emits the DOM content loaded event for the main frame.
+         *
+         * @param documentUrl URL of the loaded document.
+         * @param documentId Document id, if the browser provides it.
+         */
+        const emitDomContentLoaded = (documentUrl: string, documentId?: string): void => {
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onDomContentLoaded({
+                tabId,
+                frameId: MAIN_FRAME_ID,
+                url: documentUrl,
+                timeStamp: Date.now(),
+                ...(documentId && { documentId }),
+            });
+        };
+
+        /**
+         * Emits the committed event of the new document for the main frame.
+         *
+         * @param documentId Document id, if the browser provides it.
+         */
+        const emitCommitted = (documentId?: string): void => {
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onCommitted({
+                tabId,
+                frameId: MAIN_FRAME_ID,
+                url,
+                transitionType: 'link',
+                transitionQualifiers: [],
+                timeStamp: Date.now(),
+                ...(documentId && { documentId }),
+            });
+        };
+
+        beforeEach(() => {
+            const frame = new FrameMV2({
+                tabId,
+                frameId: MAIN_FRAME_ID,
+                parentFrameId: -1,
+                url,
+                timeStamp: Date.now(),
+            });
+            frame.preparedCosmeticResult = {
+                cssText: 'p { display: none !important; }',
+                scriptText: 'console.log("test");',
+                extCssRules: null,
+                areHitsStatsCollected: false,
+            };
+
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(frame);
+            vi.mocked(tabsApi.updateFrameContext).mockImplementation((_tabId, _frameId, partialFrameContext) => {
+                Object.assign(frame, partialFrameContext);
+            });
+            vi.spyOn(CosmeticApi, 'injectCss').mockResolvedValue(undefined);
+            vi.spyOn(CosmeticApi, 'injectScript').mockResolvedValue(undefined);
+        });
+
+        afterEach(() => {
+            vi.mocked(CosmeticApi.injectCss).mockRestore();
+            vi.mocked(CosmeticApi.injectScript).mockRestore();
+            vi.mocked(tabsApi.getFrameContext).mockReset();
+            vi.mocked(tabsApi.updateFrameContext).mockReset();
+        });
+
+        it('injects CSS and JS into the new document after a late event of the previous one', () => {
+            // The frame context already belongs to the new navigation,
+            // but the tab still shows the previous document.
+            emitDomContentLoaded('about:blank');
+            vi.mocked(CosmeticApi.injectCss).mockClear();
+            vi.mocked(CosmeticApi.injectScript).mockClear();
+
+            emitCommitted();
+
+            expect(CosmeticApi.injectCss).toHaveBeenCalledOnce();
+            expect(CosmeticApi.injectScript).toHaveBeenCalledOnce();
+        });
+
+        it('injects JS into the new document after an injection on response start', () => {
+            // @ts-ignore - accessing private method for testing
+            WebRequestApi.onResponseStarted({
+                context: {
+                    tabId,
+                    frameId: MAIN_FRAME_ID,
+                    requestType: RequestType.Document,
+                    requestUrl: url,
+                } as RequestContext,
+            });
+            vi.mocked(CosmeticApi.injectScript).mockClear();
+
+            emitCommitted();
+
+            expect(CosmeticApi.injectScript).toHaveBeenCalledOnce();
+        });
+
+        it('does not repeat the injection when the committed document is loaded', () => {
+            // Without a real document id the injection is requested again.
+            emitCommitted('document-id');
+            emitDomContentLoaded(url, 'document-id');
+
+            expect(CosmeticApi.injectCss).toHaveBeenCalledOnce();
+            expect(CosmeticApi.injectScript).toHaveBeenCalledOnce();
         });
     });
 
@@ -366,6 +797,84 @@ describe('web request api', () => {
                 timestamp: 123,
             });
             expect(requestContextStorage.has(context.requestId)).toBe(false);
+        });
+
+        it('commits the ExtendedCSS state of a Firefox subdocument when its request completes', () => {
+            const isFirefoxSpy = vi.spyOn(browserDetectorMV2, 'isFirefox').mockReturnValue(true);
+            vi.mocked(tabsApi.updateFrameContext).mockClear();
+
+            try {
+                const context = {
+                    ...createSubDocumentContext(),
+                    contentTypeHeader: 'text/html; charset=utf-8',
+                };
+                vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+                    url: context.requestUrl,
+                    extCssAppliedData: ['rule'],
+                    extCssHitsMarkersApplied: true,
+                    extCssInstanceMayExist: true,
+                    extCssAwaitingCommit: true,
+                    extCssDocumentVersion: 1,
+                } as ReturnType<typeof tabsApi.getFrameContext>);
+                requestContextStorage.set(context.requestId, context);
+
+                // @ts-ignore - accessing private method for testing
+                WebRequestApi.onCompleted({
+                    context,
+                    details: {
+                        tabId: 1,
+                        frameId: 2,
+                        statusCode: 200,
+                        documentId: 'frame-document-id',
+                    } as WebRequest.OnCompletedDetailsType,
+                });
+
+                expect(tabsApi.updateFrameContext).toHaveBeenCalledWith(1, 2, {
+                    documentId: 'frame-document-id',
+                    extCssAppliedData: undefined,
+                    extCssHitsMarkersApplied: false,
+                    extCssInstanceMayExist: false,
+                    extCssAwaitingCommit: false,
+                    extCssDocumentVersion: 2,
+                });
+            } finally {
+                isFirefoxSpy.mockRestore();
+                vi.mocked(tabsApi.getFrameContext).mockReset();
+                vi.mocked(tabsApi.updateFrameContext).mockClear();
+            }
+        });
+
+        it('keeps the ExtendedCSS state waiting for a non-HTML Firefox subdocument response', () => {
+            const isFirefoxSpy = vi.spyOn(browserDetectorMV2, 'isFirefox').mockReturnValue(true);
+            vi.mocked(tabsApi.updateFrameContext).mockClear();
+
+            try {
+                const context = {
+                    ...createSubDocumentContext(),
+                    contentTypeHeader: 'application/octet-stream',
+                };
+                vi.mocked(tabsApi.getFrameContext).mockReturnValue({
+                    url: context.requestUrl,
+                    extCssAwaitingCommit: true,
+                } as ReturnType<typeof tabsApi.getFrameContext>);
+                requestContextStorage.set(context.requestId, context);
+
+                // @ts-ignore - accessing private method for testing
+                WebRequestApi.onCompleted({
+                    context,
+                    details: {
+                        tabId: 1,
+                        frameId: 2,
+                        statusCode: 200,
+                    } as WebRequest.OnCompletedDetailsType,
+                });
+
+                expect(tabsApi.updateFrameContext).not.toHaveBeenCalled();
+            } finally {
+                isFirefoxSpy.mockRestore();
+                vi.mocked(tabsApi.getFrameContext).mockReset();
+                vi.mocked(tabsApi.updateFrameContext).mockClear();
+            }
         });
     });
 });

@@ -4,11 +4,10 @@ import { normalizeDomain } from '../../../common/utils/hostname';
 
 /**
  * Coordination key: the `window` property name shared by the shared bundle,
- * per-rule files and the cleanup file.
+ * the per-rule files and the cleanup file.
  *
  * Fixed forever: the cleanup file deletes the property before any page
- * script runs, so rotation buys no stealth. A stable key keeps the
- * generated filenames stable across build generations.
+ * script runs, so rotation buys no stealth.
  */
 export const COORDINATION_KEY = '__ag_7d8a978ba755ed70';
 

@@ -44,11 +44,14 @@ async function main() {
         .option('--prettify-json <bool>', 'Prettify JSON output', parseBool, true)
         // eslint-disable-next-line max-len
         .option('--additional-properties <json>', 'Additional properties to include in metadata ruleset as JSON string', '{}')
+        // eslint-disable-next-line max-len
+        .option('--omit-source-maps <bool>', 'Write rulesets without the source map and the rules hash map', parseBool, false)
         .action(async (filtersAndMetadataDir, resourcesDir, destRulesetsDir, options) => {
             await convertFilters(filtersAndMetadataDir, resourcesDir, destRulesetsDir, {
                 debug: options.debug,
                 prettifyJson: options.prettifyJson,
                 additionalProperties: JSON.parse(options.additionalProperties),
+                omitSourceMaps: options.omitSourceMaps,
             });
         });
 

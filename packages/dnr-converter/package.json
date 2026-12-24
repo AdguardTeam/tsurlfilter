@@ -17,6 +17,10 @@
         "./cli": {
             "types": "./dist/types/cli/index.d.ts",
             "default": "./dist/cli.cjs"
+        },
+        "./node": {
+            "import": "./dist/node.js",
+            "types": "./dist/types/src/node.d.ts"
         }
     },
     "bin": {
@@ -29,6 +33,9 @@
             ],
             "cli": [
                 "dist/types/cli/index.d.ts"
+            ],
+            "node": [
+                "dist/types/src/node.d.ts"
             ]
         }
     },

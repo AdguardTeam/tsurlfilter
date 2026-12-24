@@ -143,6 +143,11 @@ The package requires [`@adguard/re2-wasm`](https://www.npmjs.com/package/@adguar
 as a peer dependency for regex validation. The required version is listed in
 `peerDependencies` of the package.
 
+For conversions in Node.js, `@adguard/dnr-converter/node` exports
+`regexValidatorNode()` together with `re2Validator`: set it as the validator
+before converting, so regexp rules are validated with the same `@adguard/re2-wasm`
+build.
+
 ## API overview
 
 The library uses a single `FilterConverter` class with **two conversion modes**
@@ -311,11 +316,15 @@ const rulesToDisable = await converter.computeRulesToDisable(
 | `getRulesById(id)` | `Promise<SourceRuleAndFilterId[]>` | Source rules for a DNR rule |
 | `getSourceRuleIndexes(declarativeRuleId)` | `Promise<SourceRuleIdxAndFilterId[]>` | Filter id and source rule index of each source of a DNR rule |
 | `getBadFilterRules()` | `NetworkRule[]` | `$badfilter` rules in this set |
-| `getRulesHashMap()` | `IRulesHashMap` | Hash map for fast `$badfilter` matching |
+| `getRulesHashMap()` | `IRulesHashMap` | Hash map for fast `$badfilter` matching (deprecated: use `loadRulesHashMap()`; for a rule set read without the source tables it throws `UnavailableRulesetSourceError` until the tables are loaded) |
+| `loadRulesHashMap()` | `Promise<IRulesHashMap>` | Hash map, rebuilt from the filter text when the rule set was read without it |
+| `isSourceMapsOmitted()` | `boolean` | Whether the rule set was read without the source map and the hash map |
+| `getFilterTexts()` | `Promise<string[]>` | Raw text of the filters of the rule set |
+| `getSerializedSourceMaps()` | `Promise<SerializedSourceMaps>` | Serialized source map and hash map, rebuilt when they were omitted |
 | `getMetadataRulesCount()` | `number` | Metadata rules in the ruleset file the rule set was read from (0 if not read from a file) |
-| `serializeCompact(unsafeRules, prettyPrint?)` | `Promise<string>` | Ruleset file in the [compact ruleset file format](#compact-ruleset-file-format) |
+| `serializeCompact(unsafeRules, prettyPrint?, options?)` | `Promise<string>` | Ruleset file in the [compact ruleset file format](#compact-ruleset-file-format); `options.omitSourceMaps` writes it without the source tables |
 | `unloadContent()` | `void` | Release lazy-loaded content |
-| `RulesetWithSourceMap.fromCompact(id, content, filters)` | `RulesetWithSourceMap` | Build a rule set from `parseCompactRuleset()` output |
+| `RulesetWithSourceMap.fromCompact(id, content, filters, options?)` | `RulesetWithSourceMap` | Build a rule set from `parseCompactRuleset()` output |
 | `RulesetWithSourceMap.fromDeserialized(deserialized, metadataRulesCount)` | `RulesetWithSourceMap` | Build a rule set from `RulesetWithSourceMap.deserialize()` output |
 
 ```ts
@@ -429,6 +438,35 @@ parses the result once. It throws `InvalidMetadataChunksError` (with a
 `rulesetId` property) when the input is not an array, has no leading
 metadata rule, has a metadata rule without a string `chunk`, or when the
 joined fragments are not valid JSON.
+
+#### Rule sets without source tables
+
+`serializeCompact(unsafeRules, prettyPrint, { omitSourceMaps: true })` writes
+a rule set without the source map and the rules hash map: the blocking
+behavior of filtering does not read them. `@adguard/dnr-rulesets` uses this
+option, and `@adguard/tswebextension` rebuilds the tables when the
+filtering log, a user `$badfilter` rule or a limit report needs them.
+
+Such a file keeps every other part and replaces the two tables with
+placeholders, so a reader that does not know the markers still loads it:
+
+- `lazyMetadata.sourceMapRaw` is `""`;
+- `metadata.rulesetHashMapRaw` is `"[]"`;
+- the envelope carries `sourceMapsOmitted: true`.
+
+A rule set converted with options a rebuild cannot replay is written with
+`sourceMapsRebuildable: false`, and omitting its tables throws. The envelope
+records `converterVersion`, the converter that produced the rule set and whose
+tables the rebuild matches, when the tables are omitted or cannot be rebuilt,
+and preserves it when the rule set is serialized again.
+
+`parseCompactRuleset()` returns the envelope fields as `sourceMapsOmitted`,
+`sourceMapsRebuildable` and `converterVersion`, `undefined` when absent.
+Pass `{ omitted: true, resourcesPath }` to `deserialize()`, or read the
+marker from the parsed content with `fromCompact()`, to let the rule set
+rebuild its tables from the filter text on first use. A rule set read
+without the tables is always written without them, so serialization never
+triggers a rebuild.
 
 ### `MetadataRuleset`
 
@@ -570,6 +608,7 @@ dnr-converter convert \
 | `--debug` | Enable debug logging | `false` |
 | `--prettify-json <bool>` | Pretty-print JSON output files | `true` |
 | `--additional-properties <json>` | Additional properties to include in the metadata ruleset as JSON string | `{}` |
+| `--omit-source-maps <bool>` | Write rulesets without the source map and the rules hash map, see [Rule sets without source tables](#rule-sets-without-source-tables) | `false` |
 
 The `filters.json` metadata file must be an array of filter metadata objects
 each with at minimum `filterId` and `name` fields.

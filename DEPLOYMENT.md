@@ -47,20 +47,43 @@ derived from the package changelog and injected temporarily by
    (`@adguard/dnr-rulesets` releases publish to the internal Artifact Keeper
    instead of npm; its npm package is fed by the weekly `latest`-line snapshot
    of `publish-stable-dnr-rulesets.yml`, see AG-59859) → tag
-   `<package>-v<version>` (created only after the publish
-   succeeds) → private GitHub Release in this repository and, in parallel,
-   mirror to `AdguardTeam/tsurlfilter` + public GitHub Release → Slack.
+   `<package>-v<version>` (created only after the publish succeeds, through the
+   shared
+   `AdGuardSoftwareLimited/ext-shared-actions/.github/actions/create-git-tag@master`
+   action as an annotated tag; `tag after build, never move a tag`: an existing
+   tag is never deleted or moved) → private GitHub Release in this repository
+   and, in parallel, mirror to `AdguardTeam/tsurlfilter` + public GitHub Release.
+   A `notify` job on `publish-release.yml` then posts one release summary (or
+   one failure alert) per run through the shared
+   `AdGuardSoftwareLimited/ext-shared-actions/.github/actions/alert@master`
+   action. A merged release PR mentions its merger or actor, and a dispatch
+   mentions the run starter (the duty group replaces a bot login); repeats
+   post in the alert thread and a successful release summary resolves the
+   alert state. A successful `dry_run` release stays silent — no summary, no
+   alert and no state write — while a failed dry-run still posts one failure
+   alert. A cancelled run stays silent there and is reported by the
+   `publish-release-cancelled.yml` observer.
 
 There is no version-increment workflow. Start the next release by dispatching
 `prepare-release.yml` with the next version.
 
-For a dry-run of the publish pipeline without touching the registry, dispatch
-`publish-release.yml` with `dry_run: true`.
+For a dry-run of the publish pipeline, dispatch `publish-release.yml` with
+`dry_run: true`. It does not publish, tag, or release, but `--dry-run` still
+contacts the registry and fails if a non-deprecated stable version is already
+published; a published prerelease or deprecated version still passes. An npm
+dry-run also still needs approval in the `npm` environment (Artifact Keeper
+publish is ungated).
 
 ### Re-running a release manually
 
-The Slack notification intentionally carries no re-run command — see this
-section instead.
+The Slack release summary and failure alert intentionally carry no re-run
+command — see this section instead.
+
+Re-running the original failed run (`gh run rerun`) keeps the event, run id and
+state key, so the successful rerun resolves the original failure alert's state.
+A new `workflow_dispatch` from `master` has a different run id and a different
+state key (`master` vs `pr/<number>`), so it posts its own top-level summary
+and does not resolve the release PR's failure state.
 
 - **Transient failure before anything was published** (e.g. the npm 429
   throttle or a registry hiccup): re-dispatch the publish pinned to the release
@@ -73,11 +96,20 @@ section instead.
     -f ref=<merge-commit-sha-of-the-release-pr>
   ```
 
+  The workflow file comes from the git ref the run is dispatched from, not
+  from the `ref` input: dispatch from the branch that carries the fix (for
+  example `master` after the fix is merged), and pass the release commit (the
+  merge commit SHA of the release PR) in the `ref` input.
+
 - **Partial publish** (the version is already on the registry, but a later leg
-  failed — e.g. tag or mirror): do **not** re-dispatch — the publish would be
-  rejected (409) and the later legs are gated on a successful publish. Re-run
-  the failed jobs of the original run instead, so the tag and both GitHub
-  Releases (private and public) complete for the already-published version:
+  failed — e.g. tag or mirror): do **not** re-dispatch — the publish would
+  fail again. For a non-deprecated stable version, npm rejects it client-side
+  with `You cannot publish over the previously published versions: <version>.`;
+  a re-publish of a prerelease passes this check and is then rejected by the
+  registry with `E403`. The later legs are gated on a successful publish.
+  Re-run the failed jobs of the original run instead, so the tag and both
+  GitHub Releases (private and public) complete for the already-published
+  version:
 
   ```bash
   gh run rerun <run-id> --failed
@@ -89,9 +121,27 @@ section instead.
   jobs* (`gh run rerun <run-id>`), which re-runs skipped jobs too, but a
   re-run replays the original workflow revision and commit SHA — the pre-fix
   `if` conditions would skip the same jobs again — and re-running the publish
-  leg would hit the 409 anyway. Re-dispatch with the pinned `ref` above only
-  if the version is not yet on the registry, otherwise complete the
-  tag, private-release, and mirror legs manually.
+  leg would fail with the duplicate-version error anyway. Re-dispatch with the
+  pinned `ref` above only if the version is not yet on the registry, otherwise
+  complete the tag, private-release, and mirror legs manually.
+
+- **Existing tag on the same commit**: do not retry with a fresh dispatch
+  pinned to the merge commit SHA — when the version is already on the
+  registry, the dispatch fails at the publish leg with the duplicate-version
+  error and the tag job is skipped. Re-run the failed jobs of the original run
+  instead (including after a partial publish), so the tag job keeps the
+  existing `<package>-v<version>` tag without a push and the remaining release
+  legs complete.
+- **Existing tag on another commit**: if the tag already points at a different
+  commit, the tag job fails without moving it. Do not rewrite or delete the
+  tag — release a new patch (new version) instead. The publish workflow
+  releases only the prepared `<package>-v<version>` version; its dispatch
+  takes `package`, `ref` and `dry_run`.
+
+The tag is created through the shared
+`AdGuardSoftwareLimited/ext-shared-actions/.github/actions/create-git-tag@master`
+action only after the publish leg succeeds (`tag after build, never move a
+tag`).
 
 ## Scheduled automation
 
@@ -101,60 +151,107 @@ section instead.
    backstopped by the nightly: a semantic merge conflict between two
    individually-green merges, and a *pending* push run replaced by a newer
    push (GitHub keeps one pending run per concurrency group), whose range
-   waits for the nightly. Nightly failures are
-   reported to Slack (`#adguard-extension-vcs`) and are owned by the
-   Extensions on-call.
+   waits for the nightly. The `notify` job reports failures and recoveries to
+   `#adguard-extension-vcs` through the shared alert action: schedule runs
+   mention `@extensions-duty`, push and dispatch runs mention the run starter
+   (or the duty group when the actor is a bot), and recovery comes only from a
+   full run in the alert thread. Alert state is scoped by workflow and ref:
+   master pushes and the nightly share the `master` key, so a master push
+   (affected closure only) never resolves a nightly failure — only a green
+   schedule or a `workflow_dispatch` from `master` does; a green push to
+   `release/browser-extension-v5.6` recovers only that branch's alerts. PR
+   runs stay silent.
+   Nightly failures are owned by the Extensions on-call.
 - `update-companiesdb.yml` regenerates the tswebextension companies database
    every Tuesday at 11:00 UTC and pushes meaningful changes to `master` through
    Octopass `protected-push` (the commit avoids `[skip ci]` so `mirror.yml`
-   still syncs the update to the public repo). Failures are reported to Slack.
+   still syncs the update to the public repo). The `notify` job reports
+   failures and recoveries to `#adguard-extension-vcs` through the shared
+   alert action: schedule runs mention `@extensions-duty`, dispatch runs
+   mention the run starter (or the duty group when the actor is a bot), the
+   first green run recovers in the alert thread, and a non-master dispatch
+   stays silent.
 - `publish-stable-dnr-rulesets.yml` builds and publishes `@adguard/dnr-rulesets`
-   once daily (00:17 UTC) from the `stable/dnr-rulesets-5.0`,
-   `stable/dnr-rulesets-6.0`, `stable/dnr-rulesets-6.1` and
-   `stable/dnr-rulesets-7.0` branches; the older stable lines are no longer
-   published. The lines do not share a ruleset format: 5.0 is built with
-   `@adguard/dnr-converter` 1.x, while 6.0, 6.1 (2.x) and 7.0 (3.x) split the
-   metadata into `metadata.chunk` rules, so a 5.0 reader loads none of them. On
-   top of that, each line is pinned by its own dist-tag, so a consumer stays on
-   the converter major its rulesets were produced with. Each line therefore
-   has its own dist-tag:
+   once daily (00:17 UTC) for line 7.0 from the `stable/dnr-rulesets-7.0`
+   branch. The lines do not share a ruleset format: 7.0 is built with
+   `@adguard/dnr-converter` 3.x, 6.0 and 6.1 with 2.x (metadata split into
+   `metadata.chunk` rules), and 5.0 with 1.x; a 5.0 reader cannot load the
+   chunked rulesets of 6.0, 6.1 or 7.0. Lines 5.0, 6.0, and 6.1 are disabled
+   (their branches, tags, and existing versions stay unchanged). Line 7.0 is
+   pinned by its own dist-tag, so a consumer stays on the converter major its
+   rulesets were produced with:
 
-   | Line | Branch | Dist-tag |
-   | --- | --- | --- |
-   | 5.0 | `stable/dnr-rulesets-5.0` | `latest` |
-   | 6.0 | `stable/dnr-rulesets-6.0` | `stable-6.0` |
-   | 6.1 | `stable/dnr-rulesets-6.1` | `stable-6.1` |
-   | 7.0 | `stable/dnr-rulesets-7.0` | `stable-7.0` |
+   | Line | Branch | npm dist-tag | AK dist-tag |
+   | --- | --- | --- | --- |
+   | 7.0 | `stable/dnr-rulesets-7.0` | `latest` | `stable-7.0` |
 
-   `latest` stays on 5.0 until consumers read the 6.0 format; to move it,
-   change `LATEST_LINE` in the workflow, this table and `AGENTS.md`
-   (`scripts/ci/check-package-lists.mjs` fails on a mismatch). 6.0 stays in
-   the list while `stable/v5.5`, which pins a 6.0 version, is still supported.
-   Versions use `<major>.<minor>.<UTC timestamp>` and are injected only for
-   that build.
-   Each line runs `_publish-stable-dnr-rulesets-line.yml` and publishes its
+   Line 7.0 always publishes to Artifact Keeper under `stable-7.0`; npm
+   `latest` belongs to 7.0 and updates on the Monday round or on a dispatch
+   with `publish_npm=true`. To move npm `latest`, change `LATEST_LINE` in the
+   workflow, this table and `AGENTS.md` (`scripts/ci/check-package-lists.mjs`
+   fails on a mismatch). Versions use
+   `<major>.<minor>.<UTC timestamp>` and are injected only for that build.
+   Line 7.0 runs `_publish-stable-dnr-rulesets-line.yml` and publishes its
    tarball to the internal Artifact Keeper npm registry (shared
    `deploy-to-ak-npm.yml`), where the browser-extension auto-build installs
-   rulesets from. The public npm registry receives the `latest` line only,
-   once a week — on the Monday round; `resolve-lines` computes the per-line
-   `publish_npm` flag, and a manual dispatch can force it with
-   `publish_npm: true` for the `latest` line (a dispatch that asks for npm on
-   another line fails). Other lines stay Artifact-Keeper-only: their npm tags
-   never existed, so nothing can depend on them. The npm leg is an
-   idempotency check with `scripts/ci/check-npm-version.sh` followed by the
-   publish; the check fails closed, so a 429, 5xx or timeout skips the publish
-   instead of pushing blindly, and there is no automatic retry (a failed
-   publish waits for the next weekly round, AG-59859). A manual dispatch with
-   `line` set publishes one line; an empty `line` publishes all of them.
-   Failures are reported to Slack.
+   rulesets from. Artifact Keeper receives `stable-7.0` daily; the public npm
+   registry receives `latest` once a week — on the Monday round — or on a
+   manual dispatch with `publish_npm: true` for the `latest` line (a dispatch
+   that asks for npm on another line fails); `resolve-lines` computes the
+   `publish_npm` flag. The npm leg is an idempotency check with
+   `scripts/ci/check-npm-version.sh` followed by the publish; the check fails
+   closed, so a 429, 5xx or timeout skips the publish instead of pushing
+   blindly, and there is no automatic retry (a failed publish waits for the
+   next weekly round, AG-59859). A manual dispatch with `line` set publishes
+   that line; an empty `line` publishes all enabled lines (7.0). The `notify`
+   job reports failures and recoveries to `#adguard-extension-vcs` through the
+   shared alert action: schedule runs mention `@extensions-duty`, dispatch
+   runs mention the run starter (or the duty group when the actor is a bot),
+   recovery comes from the first green run of the same round type (npm and
+   AK-only rounds are separate states), and empty rounds, skipped runs and
+   cancelled runs stay silent. Alert state is also scoped by ref: scheduled
+   rounds use `master`, while a dispatch uses the ref it runs from, so a
+   recovery needs the same round type and ref — a green fix-branch dispatch
+   does not resolve the scheduled `master` state (and a failure there posts
+   under its own ref's state, not in the scheduled thread).
+  - **Release preview**: in the `build` job, after the tarball is built and
+    verified and before the artifact upload and the publish jobs, the shared
+    `AdGuardSoftwareLimited/ext-shared-actions/.github/actions/show-release-contents@master`
+    action prints the `Release contents` and `Changelog` annotations and a
+    `### Release contents` job summary. The inputs come from the `Stamp stable
+    version` output (`version` = `<line>.<timestamp>`), the exact published
+    tarball `build-output/artifacts/dnr-rulesets.tgz` (`files`), the built
+    commit (`changelog-ref`, `HEAD` of the checked out stable branch) and
+    `changelog-path: packages/dnr-rulesets/CHANGELOG.md`. `notes` is not
+    passed: the line parses no changelog section (a timestamp version has no
+    released section in that changelog). With empty notes the action emits a
+    non-failing `No release notes` warning, omits the `Release notes`
+    annotation, writes `_No changelog entries for this version._` in the
+    summary, and keeps the changelog link. This line creates no git tag, so
+    `tag` is not passed; the summary's dist-tag rows name the registry: the
+    Artifact Keeper dist-tag comes from the workflow's `tag` input
+    (`stable-<line>`), and the npm dist-tag row states `latest` only when
+    `publish_npm` is set. The summary rows also name the approval state
+    (none — the pipeline is unattended; `publish-ak` has no environment and
+    `npm-stable-dnr-rulesets` only restricts the workflow ref to `master`),
+    the ungated jobs and the coverage (this job's tarball only). The step
+    fails closed: a failed preview stops `build`, so the artifact is not
+    uploaded and neither publish job starts. To recover, merge the fix and
+    dispatch from the branch that carries it (`master`): the workflow file is
+    taken from the git ref the run is dispatched from, not from an input, and
+    the `line` input only selects which `stable/dnr-rulesets-<line>` branch
+    the build checks out; this line has no `ref` input and creates no release
+    tag.
   - **npm metadata budget**: the packument
     (`https://registry.npmjs.org/@adguard%2Fdnr-rulesets`) is ~79 MB of the
     registry's 100 MB limit, from 22 000+ versions at ~4 KB each, and it only
-    grows — published versions cannot be removed. The weekly `latest` line adds
-    ~0.2 MB a year; daily publishing of every line (four today, at the same
-    ~4 KB per version) adds ~6 MB a year and leaves under 3.5 years on the
-    remaining ~21 MB, after which npm rejects every publish with
-    `E406 ... metadata is too large`. Check the size before raising the cadence — a one-byte range request answers with the total in
+    grows — published versions cannot be removed. Only line 7.0 is enabled
+    and it publishes to npm on the weekly `latest` cadence: at ~4 KB per
+    version that adds ~0.2 MB a year. Daily publishing of the enabled line
+    would add ~1.5 MB a year and leave about 14 years on the remaining
+    ~21 MB, after which npm rejects every publish with
+    `E406 ... metadata is too large`. Check the size before raising the
+    cadence — a one-byte range request answers with the total in
     `content-range`, without downloading the 79 MB document:
 
     ```bash
@@ -170,13 +267,17 @@ section instead.
     `scripts/inject-package-versions.mjs`, `.github/actions/docker-build`
     and the `scripts/ci` helpers in the branch tip). The `resolve-lines`
     job skips a scheduled line whose branch is absent, or whose tip lacks
-    these files, so the runs neither fail nor spam Slack during a backport
+    these files, so the runs neither fail nor post an alert during a backport
     window; a manual dispatch of such a line fails. A branch that exists
     but cannot be fetched fails the round instead of being skipped.
   - **Adding a line**: create `stable/dnr-rulesets-<line>` from the
-    release commit of that version, add the line to `ALL_LINES` in the
-    workflow and to this list and `AGENTS.md`
-    (`scripts/ci/check-package-lists.mjs` fails on a mismatch).
+    release commit of that version. Add the line to `ALL_LINES` in
+    `publish-stable-dnr-rulesets.yml`, to its header comment
+    (`# supported stable/dnr-rulesets-* branches (...)`), to the
+    `workflow_dispatch` `line` input description, to the dist-tag table above,
+    and to `AGENTS.md` (`scripts/ci/check-package-lists.mjs` fails on a
+    mismatch). In the table, a line other than `LATEST_LINE` gets `—` in the
+    npm dist-tag column; only `LATEST_LINE` gets `latest`.
   - **Branch protection required**: the pipeline publishes straight from
     the tip of each stable branch, and its only environment,
     `npm-stable-dnr-rulesets`, restricts the workflow ref (limited to

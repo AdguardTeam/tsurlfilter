@@ -31,6 +31,50 @@ describe('Domains Lookup Table Tests', () => {
         expect(table.getRulesCount()).toBe(1);
     });
 
+    it('keeps a separator inside a regexp literal and rejects the rule', () => {
+        const ruleStorage = createRuleStorage([]);
+        const table = new DomainsLookupTable(ruleStorage);
+
+        // `/foo|bar/` is one pattern: a raw split would tear it into two plain
+        // domains, both accepted by `accepts()`, and the rule would be filed
+        // under keys that never match.
+        expect(table.addRule(getRuleParts('path$domain=/foo|bar/') as NetworkRuleParts, 0)).toBeFalsy();
+        expect(table.getRulesCount()).toBe(0);
+    });
+
+    it('rejects a $domain list the parser refuses instead of splitting it raw', () => {
+        const ruleStorage = createRuleStorage([]);
+        const table = new DomainsLookupTable(ruleStorage);
+
+        // `|foo.com|bar.com` starts with a separator: `NetworkRule` refuses
+        // such a rule too, so filing it under the raw pieces would only keep a
+        // dead rule in the table.
+        expect(table.addRule(getRuleParts('path$domain=|foo.com|bar.com') as NetworkRuleParts, 0)).toBeFalsy();
+        expect(table.getRulesCount()).toBe(0);
+    });
+
+    it('files a normalized $domain under the keys a request produces', () => {
+        const rules = [
+            'path$domain=FOO.COM',
+            'path$domain=foo.com | bar.com',
+        ];
+
+        const ruleStorage = createRuleStorage(rules);
+        const table = new DomainsLookupTable(ruleStorage);
+
+        fillLookupTable(table, ruleStorage);
+
+        const matches = (url: string): number => (
+            table.matchAll(new Request(url, url, RequestType.Document)).length
+        );
+
+        // The parser trims the value and lowercases a plain domain; the raw
+        // text would file `FOO.COM` and ` bar.com` under unreachable keys.
+        expect(matches('http://foo.com/path')).toBe(2);
+        expect(matches('http://bar.com/path')).toBe(1);
+        expect(matches('http://other.com/path')).toBe(0);
+    });
+
     it('matches rules from lookup table', () => {
         const rules = [
             'path',
@@ -82,6 +126,28 @@ describe('Domains Lookup Table Tests', () => {
         ).toHaveLength(1);
         expect(
             table.matchAll(new Request('http://example.org/path', 'http://example.org', RequestType.Document)),
+        ).toHaveLength(0);
+    });
+
+    it('accepts and indexes mixed-case domains with restrictions', () => {
+        const rule = 'path$domain=EXAMPLE.COM|~Blocked.Example.Com';
+        const ruleStorage = createRuleStorage([rule]);
+        const table = new DomainsLookupTable(ruleStorage);
+
+        expect(DomainsLookupTable.accepts(['EXAMPLE.COM', '~Blocked.Example.Com'])).toBe(true);
+        expect(DomainsLookupTable.accepts(['~EXAMPLE.COM'])).toBe(false);
+        expect(DomainsLookupTable.accepts(['EXAMPLE.COM', '/foo|bar/'])).toBe(false);
+        fillLookupTable(table, ruleStorage);
+        expect(table.getRulesCount()).toBe(1);
+
+        expect(
+            table.matchAll(new Request('http://other.com/path', 'http://SUB.Example.Com', RequestType.Document)),
+        ).toHaveLength(1);
+        expect(
+            table.matchAll(new Request('http://other.com/path', 'http://BLOCKED.example.com', RequestType.Document)),
+        ).toHaveLength(0);
+        expect(
+            table.matchAll(new Request('http://other.com/path', 'http://other.org', RequestType.Document)),
         ).toHaveLength(0);
     });
 

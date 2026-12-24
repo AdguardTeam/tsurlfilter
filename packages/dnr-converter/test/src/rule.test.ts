@@ -211,6 +211,15 @@ describe('Rule', () => {
         });
 
         it.each([
+            '||ads^$to=~a.com,denyallow=b.com',
+            '||ads^$to=a.com,denyallow=b.com',
+        ])('rejects $denyallow combined with $to: %s', (text) => {
+            expect(() => {
+                Rule.createFromText(1, 0, text);
+            }).toThrow('Modifiers $denyallow and $to cannot be used together');
+        });
+
+        it.each([
             [String.raw`||example.org^$domain=/a\\/`, String.raw`/a\\/`],
             [String.raw`||example.org^$domain=/^example\.org$/`, String.raw`/^example\.org$/`],
             ['||example.org^$domain=example.com', 'example.com'],

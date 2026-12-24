@@ -160,14 +160,10 @@ export class RegExpUtils {
      *   not the first unescaped slash outside a character class;
      * - the pattern between the leading `/` and the delimiter must not be
      *   empty, otherwise CoreLibs matches the argument as literal text;
-     * - CoreLibs strips the trailing lowercase letters without a length
-     *   guard. If only lowercase letters follow the leading slash, e.g.
-     *   `/ads`, CoreLibs strips every letter, reads the leading slash as the
-     *   delimiter, and `--input.len` underflows to `SIZE_MAX`. CoreLibs takes
-     *   the PCRE2 branch, but the pattern length is not real. This method
-     *   returns `null` for this underflow class because it has no
-     *   representable pattern, see
-     *   {@link RegExpUtils.isCoreLibsRegexArgument}.
+     * - if only lowercase letters follow the leading slash, e.g. `/ads`,
+     *   CoreLibs does not match the argument as literal text, but there is no
+     *   usable pattern either. This method returns `null` for such an
+     *   argument, see {@link RegExpUtils.isCoreLibsRegexArgument}.
      *
      * Consequences: `///` is the regular expression `/`, while `/a\/` and
      * `/a[b/` are regular expressions with the invalid PCRE2 patterns `a\`
@@ -184,9 +180,10 @@ export class RegExpUtils {
      * @param argument Argument of the `:contains()` pseudo-class.
      *
      * @returns Pattern and stripped flags, or `null` if the argument is not a
-     * normal CoreLibs regular expression. `null` also covers the underflow
-     * class. Use {@link RegExpUtils.isCoreLibsRegexArgument} to check whether
-     * CoreLibs reads the argument as a regular expression at all.
+     * normal CoreLibs regular expression. `null` also covers arguments without
+     * a usable pattern, e.g. `/ads`. Use
+     * {@link RegExpUtils.isCoreLibsRegexArgument} to check whether CoreLibs
+     * reads the argument as a regular expression at all.
      *
      * @example
      * // Returns `{ pattern: 'ads', flags: '' }`
@@ -204,13 +201,9 @@ export class RegExpUtils {
 
         const end = RegExpUtils.getCoreLibsRegexEnd(argument);
 
-        // CoreLibs can strip all the characters after the leading slash.
-        // Then it reads `input.ptr[input.len - 1]` before the argument, which
-        // is the leading slash because the argument pointer was advanced by
-        // one. The delimiter check passes, `--input.len` underflows to
-        // `SIZE_MAX`, and CoreLibs takes the PCRE2 branch with a bogus
-        // pattern length. There is no pattern to return, so report `null`
-        // and let `isCoreLibsRegexArgument()` detect this case.
+        // If only lowercase letters follow the leading slash, there is no
+        // pattern to return, so report `null` and let
+        // `isCoreLibsRegexArgument()` detect this case.
         if (end === 1 || argument.charAt(end - 1) !== SLASH) {
             return null;
         }
@@ -233,12 +226,10 @@ export class RegExpUtils {
      * expression.
      *
      * This predicate covers the normal CoreLibs form parsed by
-     * {@link RegExpUtils.parseCoreLibsRegexArgument} and the `end === 1`
-     * underflow class. In the underflow class only ASCII lowercase letters
-     * follow the leading slash, e.g. `/ads`. CoreLibs strips every letter,
-     * reads the leading slash as the delimiter, underflows the pattern length
-     * to `SIZE_MAX`, and takes the PCRE2 branch. The argument is a regular
-     * expression for CoreLibs, but the pattern is not representable, so
+     * {@link RegExpUtils.parseCoreLibsRegexArgument} and arguments with two or
+     * more ASCII lowercase letters and nothing else after the leading slash,
+     * e.g. `/ads`. CoreLibs does not match such an argument as literal text,
+     * but it has no usable pattern, so
      * {@link RegExpUtils.parseCoreLibsRegexArgument} returns `null` for it.
      *
      * Use this predicate when the caller only needs to know whether CoreLibs
@@ -267,9 +258,7 @@ export class RegExpUtils {
             return false;
         }
 
-        // `/` followed only by lowercase letters: CoreLibs strips every
-        // letter and reads the leading slash as the delimiter. See the method
-        // docs and `parseCoreLibsRegexArgument()`.
+        // `/` followed by two or more lowercase letters only, see the method docs.
         return RegExpUtils.getCoreLibsRegexEnd(argument) === 1;
     }
 
@@ -277,9 +266,9 @@ export class RegExpUtils {
      * Finds the index after the last character of a `:contains()` argument
      * that CoreLibs keeps before it looks for the closing delimiter.
      *
-     * CoreLibs removes every trailing ASCII lowercase letter as a flag. Its
-     * loop has no length guard, so the result can be `1`, right after the
-     * leading slash. See {@link RegExpUtils.isCoreLibsRegexArgument}.
+     * CoreLibs removes every trailing ASCII lowercase letter as a flag. The
+     * result is `1` if only such letters follow the leading slash. See
+     * {@link RegExpUtils.isCoreLibsRegexArgument}.
      *
      * @param argument Argument of the `:contains()` pseudo-class.
      *

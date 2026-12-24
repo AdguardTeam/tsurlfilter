@@ -164,6 +164,38 @@ describe('extCssInjectedApply — re-apply in the same document', () => {
         expect(ad.style.getPropertyValue('display')).toBe('none');
     });
 
+    it('applies to a new document when the retained instance belongs to another document', () => {
+        const rules = ['.ad:has(.child) { display: none !important; }'];
+
+        document.body.innerHTML = '<div class="ad"><span class="child">ad</span></div>';
+        createSerializedApply()(rules, false, EXTCSS_PROTOCOL);
+
+        const w = window as unknown as Record<string, {
+            dispose: () => void;
+            document?: Document;
+        }>;
+        const stale = w[EXTCSS_PROTOCOL.instanceKey];
+        expect(stale).toBeTruthy();
+
+        // Stop the old observer, then keep the retained object as an instance
+        // of a document that is no longer displayed — as when Firefox reuses
+        // the initial about:blank window for the first real iframe document.
+        stale.dispose();
+        stale.document = document.implementation.createHTMLDocument('old');
+        const disposeSpy = vi.spyOn(stale, 'dispose');
+
+        document.body.innerHTML = '<div class="ad"><span class="child">ad</span></div>';
+
+        expect(createSerializedApply()(rules, false, EXTCSS_PROTOCOL)).toBe(true);
+
+        expect(w[EXTCSS_PROTOCOL.instanceKey]).not.toBe(stale);
+        expect(w[EXTCSS_PROTOCOL.instanceKey].document).toBe(document);
+        expect(disposeSpy).not.toHaveBeenCalled();
+        expect((document.querySelector('.ad') as HTMLElement).style.getPropertyValue('display')).toBe('none');
+
+        disposeSpy.mockRestore();
+    });
+
     it('hands `:remove()` nodes over to the content script', () => {
         expect(EXTCSS_PROTOCOL.removedElementsKey).toBe(EXTCSS_REMOVED_ELEMENTS_KEY);
 
@@ -895,6 +927,21 @@ describe('extCssInjectedDispose', () => {
 
         expect(w[EXTCSS_PROTOCOL.instanceKey]).toBeNull();
         expect(() => extCssInjectedDispose(EXTCSS_PROTOCOL)).not.toThrow();
+    });
+
+    it('drops an instance of another document without disposing it', () => {
+        const dispose = vi.fn();
+        const w = window as unknown as Record<string, unknown>;
+        const retained = {
+            dispose,
+            document: document.implementation.createHTMLDocument('old'),
+        };
+        w[EXTCSS_PROTOCOL.instanceKey] = retained;
+
+        extCssInjectedDispose(EXTCSS_PROTOCOL);
+
+        expect(dispose).not.toHaveBeenCalled();
+        expect(w[EXTCSS_PROTOCOL.instanceKey]).toBeNull();
     });
 
     it('applies for real after a failed disposal of the same rules', () => {

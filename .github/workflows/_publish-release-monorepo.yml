@@ -8,7 +8,8 @@ name: Publish release (monorepo package)
 # snapshot of publish-stable-dnr-rulesets.yml, see publish-release.yml), and
 # only then tags <package>-v<version> (after the publish succeeds), creates
 # the private GitHub Release in parallel with mirroring to the public repo and
-# creating the public GitHub Release, and notifies Slack.
+# creating the public GitHub Release. It has no Slack steps: the caller owns
+# the single notify job and reads the release identity from the outputs below.
 
 on:
   workflow_call:
@@ -18,7 +19,7 @@ on:
         type: string
         required: true
       npm_package_name:
-        description: 'npm package name for Slack notification (e.g. @adguard/agtree)'
+        description: 'npm package name for the release summary (e.g. @adguard/agtree)'
         type: string
         required: true
       target_repo:
@@ -37,18 +38,30 @@ on:
         description: 'GitHub environment for npm publish protection rules'
         type: string
         default: npm
-      slack_channel:
-        description: 'Slack channel for release notifications'
-        type: string
-        default: '#adguard-extension-vcs'
       dry_run:
-        description: 'Run npm publish with --dry-run (no registry contact). For CI testing.'
+        description: 'Run npm publish with --dry-run: nothing is published, but npm still contacts the registry and fails if a non-deprecated stable version is already published; a published prerelease or deprecated version still passes. For CI testing.'
         type: boolean
         default: false
       publish_target:
         description: 'Registry to publish to: npm (default) or ak (internal Artifact Keeper npm registry)'
         type: string
         default: npm
+    outputs:
+      tag:
+        description: 'Release tag (<package>-v<version>)'
+        value: ${{ jobs.parse.outputs.tag }}
+      version:
+        description: 'Version parsed from the package changelog'
+        value: ${{ jobs.parse.outputs.version }}
+      dist-tag:
+        description: 'npm dist-tag the release published under'
+        value: ${{ jobs.parse.outputs.dist-tag }}
+      release-url-private:
+        description: 'URL of the private GitHub Release'
+        value: ${{ jobs.gh-release.outputs.release-url }}
+      release-url-public:
+        description: 'URL of the public GitHub Release'
+        value: ${{ jobs.mirror-and-release.outputs.release-url }}
 
 jobs:
   parse:
@@ -92,35 +105,42 @@ jobs:
           echo "dist-tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
 
   tag:
+    name: Create git tag
     needs: [parse, build, publish, publish-ak]
     # One of the publish legs is always skipped (the one not selected by
     # publish_target). Unless `if` contains one of the status-check functions
     # (success/failure/always/cancelled), GitHub applies the default
     # success() check, which is false whenever a needed job was skipped —
-    # hence the plain `!inputs.dry_run` gate silently skipped tag/mirror/notify
-    # on the first AK release (beta.1 got no tag, no mirror, no GitHub
-    # Release, no Slack message). `!cancelled()` (the docs' recommended
+    # hence the plain `!inputs.dry_run` gate silently skipped tag, mirror and
+    # GitHub Release jobs on the first AK release (beta.1 got no tag, no
+    # mirror, no GitHub Release). `!cancelled()` (the docs' recommended
     # alternative to always()) is the load-bearing term — dropping it
     # reinstates the default check and the skip. Requiring a successful
     # publish leg — not merely a non-failed one; same as
     # publish-stable-dnr-rulesets.yml — also keeps the tag away from runs
-    # whose publish legs were both skipped (e.g. a failed build): such a tag
-    # would block a re-release of the version (git-tag uses force: false).
+    # whose publish legs were both skipped (e.g. a failed build). An existing
+    # tag on the same commit is kept successfully by create-git-tag; only a
+    # tag on another commit blocks a re-release of the version. Under `dry_run`
+    # this job is skipped. The tag is created after the selected publish leg
+    # succeeded by the shared create-git-tag action, which creates an annotated
+    # tag and keeps an existing tag immutable (`tag after build, never move a
+    # tag`).
     if: ${{ !cancelled() && !inputs.dry_run && (needs.publish.result == 'success' || needs.publish-ak.result == 'success') }}
-    uses: AdGuardSoftwareLimited/actions/.github/workflows/git-tag.yml@master
-    # git-tag.yml declares `contents: write`; a reusable workflow cannot request
-    # a permission the caller withholds, so the calling job must grant it.
+    runs-on: team-${{ inputs.team }}
+    timeout-minutes: 10
     permissions:
-      contents: write
-    with:
-      team: ${{ inputs.team }}
-      tag: ${{ needs.parse.outputs.tag }}
-      # force: false (the shared workflow default) so an existing tag is never
-      # silently moved: re-releasing an already-released version must fail, not
-      # rewrite the tag out from under the mirror. A fresh tag is created only
-      # after the publish leg above (npm or Artifact Keeper) has succeeded.
-      tag-message: ${{ needs.parse.outputs.tag }}
-      ref: ${{ inputs.ref }}
+      contents: write     # push the git tag
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Create immutable tag
+        uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/create-git-tag@master
+        with:
+          tag: ${{ needs.parse.outputs.tag }}
+          tag-message: ${{ needs.parse.outputs.tag }}
 
   build:
     name: Test and build
@@ -363,9 +383,11 @@ jobs:
     # Same skip-propagation fix as `tag` — see the full explanation there.
     # `!cancelled()` must stay: without a status-check function the default
     # success() check skips this job over the always-skipped publish leg. The
-    # tag must also have succeeded — a failed tag (e.g. the tag already
-    # exists) must not be mirrored or given a GitHub Release, and a version
-    # whose publish legs were both skipped (e.g. a failed build) must not be
+    # tag must also have succeeded — an existing tag on the same commit is a
+    # success path, and `tag` fails, for example, when the tag points at
+    # another commit (checkout, push and timeout can also fail). Then the run
+    # must not be mirrored or given a GitHub Release, and a version whose
+    # publish legs were both skipped (e.g. a failed build) must not be
     # released either.
     if: ${{ !cancelled() && !inputs.dry_run && needs.tag.result == 'success' && (needs.publish.result == 'success' || needs.publish-ak.result == 'success') }}
     uses: AdGuardSoftwareLimited/actions/.github/workflows/mirror-and-release.yml@master
@@ -403,101 +425,3 @@ jobs:
     permissions:
       contents: write
       id-token: write
-
-  notify:
-    name: Notify
-    needs: [parse, gh-release, mirror-and-release]
-    # Same skip-propagation fix as `tag` and `mirror-and-release` — see the
-    # full explanation there. `!cancelled()` must stay: without a status-check
-    # function the default success() check skips this job whenever any needed
-    # job upstream was skipped, and one publish leg is always skipped (the one
-    # not selected by publish_target) — so without it `notify` never runs on a
-    # successful release.
-    if: ${{ !cancelled() && needs.gh-release.result == 'success' && needs.mirror-and-release.result == 'success' }}
-    runs-on: team-${{ inputs.team }}
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Send Slack notification (npm)
-        if: ${{ inputs.publish_target == 'npm' }}
-        uses: AdGuardSoftwareLimited/actions/actions/slack@master
-        with:
-          channel: ${{ inputs.slack_channel }}
-          message: ':white_check_mark: *${{ inputs.npm_package_name }}* *v${{ needs.parse.outputs.version }}* published to npm — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
-          color: good
-
-      # Artifact Keeper publishes serve the consumers that install from AK:
-      # the browser-extension auto-build does, and dnr-rulesets releases stay
-      # on AK. So the success message carries the install instructions. The
-      # registry redirect is project-scoped (`--location=project`) with an
-      # explicit cleanup step: a global `@adguard:registry` in ~/.npmrc would
-      # redirect every other @adguard install to the internal host, which is
-      # unreachable off the VPN.
-      - name: Send Slack notification (Artifact Keeper)
-        if: ${{ inputs.publish_target == 'ak' }}
-        uses: AdGuardSoftwareLimited/actions/actions/slack@master
-        with:
-          channel: ${{ inputs.slack_channel }}
-          message: |-
-            :white_check_mark: *${{ inputs.npm_package_name }}* *v${{ needs.parse.outputs.version }}*
-            published to Artifact Keeper (dist-tag: `${{ needs.parse.outputs.dist-tag }}`) — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>
-
-            To use it, install from the internal AK registry (VPN only). Scope the registry to the project — a global `@adguard:registry` would break every other @adguard install off the VPN:
-            `npm config set @adguard:registry ${{ vars.ARTIFACT_KEEPER_URL }}/npm/npm-internal --location=project`
-            `pnpm add ${{ inputs.npm_package_name }}@${{ needs.parse.outputs.version }}`
-            Cleanup when done: `npm config delete @adguard:registry --location=project`
-          color: good
-
-  notify-failure:
-    name: Notify on failure
-    needs: [parse, build, publish, publish-ak, tag, gh-release, mirror-and-release, notify]
-    # Once the release PR merges the publish is unattended, so a failed release
-    # (npm 409, OIDC hiccup, mirror fault) must reach the channel. A cancelled
-    # run is not a failure. The message names every leg that did not succeed.
-    if: ${{ failure() }}
-    runs-on: team-${{ inputs.team }}
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Build failure message
-        id: msg
-        shell: bash
-        env:
-          PACKAGE: ${{ inputs.npm_package_name }}
-          PARSE: ${{ needs.parse.result }}
-          BUILD: ${{ needs.build.result }}
-          PUBLISH: ${{ needs.publish.result }}
-          PUBLISH_AK: ${{ needs.publish-ak.result }}
-          TAG: ${{ needs.tag.result }}
-          GH_RELEASE: ${{ needs.gh-release.result }}
-          MIRROR: ${{ needs.mirror-and-release.result }}
-          NOTIFY: ${{ needs.notify.result }}
-        run: |
-          set -euo pipefail
-          failed=""
-          for entry in "parse:$PARSE" "build:$BUILD" "publish:$PUBLISH" "publish-ak:$PUBLISH_AK" "tag:$TAG" "gh-release:$GH_RELEASE" "mirror-and-release:$MIRROR" "notify:$NOTIFY"; do
-            name="${entry%%:*}"
-            result="${entry##*:}"
-            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
-              failed="${failed:+$failed, }${name}: ${result}"
-            fi
-          done
-          if [ -z "$failed" ]; then
-            failed="see run log"
-          fi
-          printf 'text=:x: *%s* release failed (%s) — <%s/%s/actions/runs/%s|view run>\n' \
-            "$PACKAGE" "$failed" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
-      - name: Send Slack notification
-        # `!cancelled()` so a broken message step cannot silence the alert; the
-        # `||` fallback posts static text when the message step produced no
-        # output.
-        if: ${{ !cancelled() }}
-        uses: AdGuardSoftwareLimited/actions/actions/slack@master
-        with:
-          channel: ${{ inputs.slack_channel }}
-          message: "${{ steps.msg.outputs.text || format(':x: *{0}* release failed — <{1}/{2}/actions/runs/{3}|view run>', inputs.npm_package_name, github.server_url, github.repository, github.run_id) }}"
-          color: danger

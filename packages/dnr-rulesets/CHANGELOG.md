@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** Built-in MV3 rulesets no longer include the source map and the
+  rules hash map, which makes them about 20% smaller. Reading such rulesets
+  requires `@adguard/tswebextension` 8.0.2 or later, which rebuilds the tables
+  from the filter text when the filtering log, a user `$badfilter` rule or a
+  limit report needs them.
+
 ### Deprecated
 
 ### Removed
@@ -52,8 +58,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   basic pattern instead of an unsupported regexp (via
   `@adguard/dnr-converter`).
 
+- Fixed `$urltransform` rules with an escaped comma in the built rulesets: `\,`
+  is now a literal comma in `regexFilter` and `regexSubstitution`
+  [AdguardBrowserExtension#3019] (via `@adguard/dnr-converter`).
+
 ### Security
 
+[AdguardBrowserExtension#3019]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3019
 [tsurlfilter#163]: https://github.com/AdguardTeam/tsurlfilter/issues/163
 
 ## [7.0.0] - 2026-12-10

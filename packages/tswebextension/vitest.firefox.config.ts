@@ -2,12 +2,12 @@ import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
 /**
- * Firefox-only browser-mode configuration for the MV2 ExtCSS code string.
+ * Firefox-only browser-mode configuration for MV2 ExtCSS and HTML filtering, including noscript.
  *
  * Kept separate from `vitest.config.ts` so that `pnpm test`, `pnpm test:ci`,
  * and `pnpm test:prod` do not run the `*.firefox.spec.ts` specs (the
- * `canvas-native` project, which also runs in Firefox, is unaffected). The
- * spec installs its own `chrome` stub, so no `setupFiles` are needed.
+ * `canvas-native` project, which also runs in Firefox, is unaffected). Each
+ * spec supplies its own extension API stubs, so no `setupFiles` are needed.
  */
 export default defineConfig({
     test: {

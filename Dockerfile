@@ -1,13 +1,13 @@
-FROM adguard/node-ssh:22.23--0 AS base
+FROM docker.io/adguard/node-ssh:22.23--1 AS base
 SHELL ["/bin/bash", "-lc"]
 
 WORKDIR /tsurlfilter
 
 # pnpm's store-dir config expressed as the env var pnpm actually consumes
-# (npm_config_store_dir). The per-RUN `pnpm config set store-dir /pnpm-store`
+# (pnpm_config_store_dir). The per-RUN `pnpm config set store-dir /pnpm-store`
 # below is redundant with this but kept as belt-and-suspenders so the store
 # always lands on the /pnpm-store cache mount regardless of pnpm's env parsing.
-ENV npm_config_store_dir=/pnpm-store
+ENV pnpm_config_store_dir=/pnpm-store
 # Disable Nx daemon in Docker: each RUN step is a fresh process, and the daemon
 # socket from a previous stage would cause Nx to hang for 120 s before failing.
 ENV NX_DAEMON=false
@@ -40,9 +40,10 @@ COPY packages/examples/adguard-api-mv3/package.json ./packages/examples/adguard-
 COPY packages/examples/tswebextension-mv2/package.json ./packages/examples/tswebextension-mv2/
 COPY packages/examples/tswebextension-mv3/package.json ./packages/examples/tswebextension-mv3/
 
-# --ignore-scripts is safe here: this monorepo has no native / postinstall deps.
-# The flag skips only lifecycle scripts (husky prepare, etc.) which are
-# unnecessary inside Docker and would otherwise require a full git history.
+# --ignore-scripts is safe here: the dependency build scripts are limited to
+# optional binary checks (see allowBuilds in pnpm-workspace.yaml). The flag also
+# skips lifecycle scripts (husky prepare, etc.) which are unnecessary inside
+# Docker and would otherwise require a full git history.
 RUN --mount=type=cache,target=/pnpm-store,id=tsurlfilter-pnpm \
     pnpm config set store-dir /pnpm-store && \
     pnpm install --frozen-lockfile --ignore-scripts

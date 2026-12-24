@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it describes: lower case, without the scheme, the credentials, the port, the path,
   the query or the fragment that an imported or an old entry may carry, and without
   the `www.` prefix and the root label dot the generated rule covers anyway.
+- Added APIs to support preregistration of scriptlets and JavaScript rules.
 
 ### Changed
 
@@ -29,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `$to` rule combined with `$denyallow` is now rejected even when it also
+  uses `$urltransform`, `$removeparam`, `$removeheader`, `$permissions` or
+  `$header`, e.g.
+  `||ads^$urltransform=/a/b/,to=~example.com,denyallow=example.org`.
 - Hostname patterns with upper-case letters, such as
   `||EXAMPLE.COM^$removeparam=x`, now match.
 - Rules with an upper-case `$domain` value, such as
@@ -58,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `image()`, `cross-fade()` and their `-webkit-*` variants) now match
   case-insensitively, so mixed-case function names such as `URL("...")` or
   `Image-Set("..." 1x)` can no longer be used to load external resources.
+- Fixed matching of `$domain` lists containing regular expressions, escaped
+  separators or uppercase names.
+- Fixed case-sensitive matching for `$match-case` rules with wildcard patterns.
 - `$popup` rules now follow rule priority instead of the filter list order,
   so `@@||example.com^$popup,important` overrides `||example.com^$popup`.
 - Cosmetic exceptions (`$elemhide`, `$generichide`, `$specifichide`,
@@ -160,7 +168,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rewritten on an allowlisted site. A `$urltransform` rule with `$important`
   still applies.
 
+- Fixed `$replace` and `$urltransform` rules with an escaped comma: `\,` is now
+  a literal comma in the regexp and in the replacement, e.g.
+  `||example.org^$replace=/Example Domain/Example\, Domain/` inserts
+  `Example, Domain` [AdguardBrowserExtension#3019].
+
 ### Security
+
+[AdguardBrowserExtension#3019]: https://github.com/AdguardTeam/AdguardBrowserExtension/issues/3019
 
 ## [7.0.1] - 2026-12-11
 
@@ -201,13 +216,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Support of uBlock Origin `:remove-attr()` and `:remove-class()` pseudo-classes:
   rules with them are recognized as Extended CSS and passed to the Extended CSS
   engine [AdguardBrowserExtension#3538].
-- `Engine.isCosmeticRuleAllowlisted()` — a new method checking whether a
-  JS/scriptlet cosmetic rule is cancelled by an exception, with an
-  `ignoreExceptionUrlConditions` option skipping the `$path`/`$url` checks
-  of exceptions (build-time preregistration discovery).
-- `Engine.getCosmeticResult()` accepts an `ignorePath` option, and
-  `CosmeticRule.match()` — a new `ignorePath` parameter, both skipping the
-  `$path` modifier check.
 
 ### Changed
 

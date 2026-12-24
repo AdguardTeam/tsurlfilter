@@ -8,7 +8,9 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && format('Publish {0}', 
 
 # Publishes one monorepo package to npm: Docker test/build -> npm publish ->
 # tag (created only after a successful publish) -> private GitHub Release in
-# parallel with mirror + public GitHub Release -> Slack. Fires automatically
+# parallel with mirror + public GitHub Release. One notify job on this caller
+# posts the release summary or one failure alert through the shared alert
+# action. Fires automatically
 # when a release-bump/<package>-v<version> PR is merged; can be re-run
 # manually.
 #
@@ -43,21 +45,28 @@ on:
         required: false
         type: string
       dry_run:
-        description: 'Run npm publish with --dry-run (no registry contact)'
+        description: 'Run npm publish with --dry-run: nothing is published, but npm still contacts the registry and fails if a non-deprecated stable version is already published; a published prerelease or deprecated version still passes. For CI testing.'
         required: false
         type: boolean
         default: false
 
-# Serialize all publish runs so they cannot race on tags, the npm `latest`
-# dist-tag, and the shared public mirror's actions toggle. Releases are rare
-# enough that a single repo-wide group is sound: a per-package/per-version key
-# lets two back-to-back releases of the same package run in parallel (racing
-# npm publish --tag latest — last finisher wins) and lets a manual re-dispatch
-# race an auto-fired run. GitHub keeps at most one pending run per group;
+# Serialize release runs so they cannot race on tags, the npm `latest`
+# dist-tag, and the shared public mirror's actions toggle. Only release runs
+# (workflow_dispatch or a merged release-bump PR) share the repo-wide
+# `publish-release` group: a per-package/per-version key lets two back-to-back
+# releases of the same package run in parallel (racing npm publish --tag
+# latest — last finisher wins) and lets a manual re-dispatch race an
+# auto-fired run. Every other run gets a unique
+# `publish-release-skipped-<run_id>` group, so it never joins or replaces a
+# release in this queue. GitHub keeps at most one pending run per group;
 # cancel-in-progress: false queues the new run behind the in-flight one instead
 # of cancelling a run mid-publish.
 concurrency:
-  group: publish-release
+  # The group predicate repeats jobs.resolve.if, including the same-repository
+  # check on the release-bump PR head. GitHub evaluates workflow-level
+  # concurrency.group before the job if, so non-release runs get their own
+  # group and cannot replace a pending release run.
+  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release-bump/') && github.event.pull_request.head.repo.full_name == github.repository)) && 'publish-release' || format('publish-release-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 permissions:
@@ -66,6 +75,8 @@ permissions:
 jobs:
   resolve:
     name: Resolve package and ref
+    # Keep this predicate in sync with concurrency.group, which repeats it
+    # to pick the release group.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.merged == true &&
@@ -78,6 +89,7 @@ jobs:
       npm_package_name: ${{ steps.resolve.outputs.npm_package_name }}
       ref: ${{ steps.resolve.outputs.ref }}
       dry_run: ${{ steps.resolve.outputs.dry_run }}
+      publish_target: ${{ steps.resolve.outputs.publish_target }}
     steps:
       # The resolve script lives in this repo; without a checkout on a fresh
       # runner the file is absent (and on the self-hosted runner a stale copy
@@ -110,25 +122,90 @@ jobs:
       target_repo: AdguardTeam/tsurlfilter
       ref: ${{ needs.resolve.outputs.ref }}
       dry_run: ${{ fromJSON(needs.resolve.outputs.dry_run) }}
-      # dnr-rulesets releases publish to the internal Artifact Keeper only, like
-      # the stable line; its public npm package is fed by that workflow's weekly
-      # `latest`-line snapshot instead (AG-59859). Every other package keeps
-      # publishing to npm.
-      publish_target: ${{ needs.resolve.outputs.package == 'dnr-rulesets' && 'ak' || 'npm' }}
+      # publish_target comes from resolve: dnr-rulesets releases publish to the
+      # internal Artifact Keeper only, like the stable line; its public npm
+      # package is fed by that workflow's weekly `latest`-line snapshot instead
+      # (AG-59859). Every other package keeps publishing to npm.
+      publish_target: ${{ needs.resolve.outputs.publish_target }}
     secrets: inherit
     permissions:
       # Required by the called workflow's publish (npm OIDC), gh-release
       # (contents/id-token), mirror-and-release (actions/contents/id-token),
-      # and tag (contents:write for git-tag.yml) jobs; notify/notify-failure
-      # take contents:read and id-token:write for the Slack action's OIDC
-      # token. parse/build stay scoped to contents:read inside
+      # and tag (contents:write for the create-git-tag action) jobs;
+      # parse/build stay scoped to contents:read inside
       # _publish-release-monorepo.yml.
       actions: write    # mirror workflow disables/enables actions on the target repo
       contents: write   # create tags and push to the repo
       id-token: write   # OIDC for npm trusted publishing and Octopass
       # Note: `secrets: inherit` is retained deliberately — the release chain
-      # authenticates via OIDC (npm trusted publishing, Octopass) and the Slack
-      # internal service rather than repo secrets, and the shared
-      # mirror/create-gh-release/slack workflows forward `secrets: inherit`
+      # authenticates via OIDC (npm trusted publishing, Octopass) and the
+      # shared mirror/create-gh-release workflows forward `secrets: inherit`
       # internally regardless. Scoping further here would require enumerating
       # names we don't control and would risk breaking the shared chain.
+
+  # The single notification job for the release pipeline. A closed PR that is
+  # not a release-bump PR skips `resolve`, so it must not start this job. A
+  # successful non-dry-run release posts one summary through the shared alert
+  # action and resolves the alert state; a failed `resolve` or failed reusable
+  # call posts one failure alert naming the failed jobs and steps (the action
+  # reads the whole run's jobs list through the API, which includes the called
+  # workflow's jobs). A successful dry-run stays silent: it is not a summary
+  # and no needed job failed, so the `Send alert` gate skips it. A cancelled
+  # run stays silent: the unchanged publish-release-cancelled.yml observer
+  # posts its direct message instead.
+  notify:
+    name: Notify
+    needs: [resolve, publish]
+    if: ${{ always() && !cancelled() && needs.resolve.result != 'skipped' }}
+    runs-on: team-extensions
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      checks: read
+      id-token: write
+      pull-requests: read
+    steps:
+      - name: Decide notification
+        id: decide
+        shell: bash
+        env:
+          SUMMARY: ${{ needs.resolve.result == 'success' && needs.publish.result == 'success' && needs.resolve.outputs.dry_run != 'true' }}
+          EVENT_NAME: ${{ github.event_name }}
+          MERGED_BY: ${{ github.event.pull_request.merged_by.login || '' }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          set -euo pipefail
+          echo "summary=${SUMMARY}" >> "$GITHUB_OUTPUT"
+          echo "Post release summary: ${SUMMARY}"
+          login="${TRIGGERING_ACTOR}"
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            login="${MERGED_BY:-${ACTOR}}"
+          fi
+          case "${login}" in
+            ''|*'[bot]')
+              echo "mention_github=" >> "$GITHUB_OUTPUT"
+              echo "mention_slack=extensions-duty" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "mention_github=${login}" >> "$GITHUB_OUTPUT"
+              echo "mention_slack=" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
+      - name: Send alert
+        if: ${{ steps.decide.outputs.summary == 'true' || contains(needs.*.result, 'failure') }}
+        uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/alert@master
+        with:
+          channel: '#adguard-extension-vcs'
+          status: ${{ steps.decide.outputs.summary == 'true' && 'summary' || 'failed' }}
+          workflow: ${{ github.workflow }}
+          run_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          pr: ${{ github.event.pull_request.number }}
+          mention_github: ${{ steps.decide.outputs.mention_github }}
+          mention_slack: ${{ steps.decide.outputs.mention_slack }}
+          message: |
+            Release: ${{ needs.resolve.outputs.npm_package_name }} v${{ needs.publish.outputs.version }} (${{ needs.publish.outputs.dist-tag }})
+            Registry: ${{ needs.resolve.outputs.publish_target == 'ak' && 'Artifact Keeper' || 'npm' }}
+            GitHub Releases: <${{ needs.publish.outputs.release-url-private }}|private> | <${{ needs.publish.outputs.release-url-public }}|public>
+            ${{ needs.resolve.outputs.publish_target == 'ak' && format('Install (Artifact Keeper): `npm config set @adguard:registry {0}/npm/npm-internal --location=project`, `pnpm add {1}@{2}`, cleanup `npm config delete @adguard:registry --location=project`', vars.ARTIFACT_KEEPER_URL, needs.resolve.outputs.npm_package_name, needs.publish.outputs.version) || '' }}

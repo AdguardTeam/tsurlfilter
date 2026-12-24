@@ -1,48 +1,44 @@
 name: Publish stable DNR rulesets
 
 # A scheduled round keeps the workflow name; a dispatch also shows the line it
-# asked for and whether it publishes to npm, so the run list tells the two
-# apart (`inputs` is empty when the run is not a dispatch).
+# asked for (published to AK under `stable-<line>`) and whether npm `latest` is
+# included, so the run list tells the two apart (`inputs` is empty when the run
+# is not a dispatch).
 run-name: ${{ github.event_name == 'workflow_dispatch' && format('Publish DNR rulesets {0}{1}', inputs.line || 'all lines', inputs.publish_npm && ' + npm' || '') || github.workflow }}
 
 # Once daily (00:17 UTC, ahead of the 12:00 and 17:00 UTC extension
-# auto-builds), build and publish @adguard/dnr-rulesets from each of the
-# supported stable/dnr-rulesets-* branches (5.0, 6.0, 6.1, 7.0).
-# The lines do not share a ruleset format: 5.0 is built with
-# @adguard/dnr-converter 1.x, while 6.0, 6.1 (2.x) and 7.0 (3.x) split the
-# metadata into `metadata.chunk` rules, so a 5.0 reader loads none of them.
-# On top of that, each line has its own dist-tag, so a consumer pins a line and
-# with it the converter major its rulesets were produced with: `latest` stays
-# on LATEST_LINE until consumers migrate, every other line publishes under
-# `stable-<line>` (6.0 under `stable-6.0`, 6.1 under `stable-6.1`, 7.0 under
-# `stable-7.0`).
-# 5.0 introduced the switch to the standalone @adguard/dnr-converter,
-# replacing @adguard/tsurlfilter's DNR APIs; older lines are not published.
+# auto-builds), build and publish @adguard/dnr-rulesets from the
+# supported stable/dnr-rulesets-* branches (7.0).
+# Line 7.0 is built with @adguard/dnr-converter 3.x, which splits the
+# metadata into `metadata.chunk` rules.
 #
-# Each line is built and published by _publish-stable-dnr-rulesets-line.yml:
-# the tarball goes to the internal Artifact Keeper (AK) npm registry (shared
-# deploy-to-ak-npm.yml workflow), which the extension auto-build installs
-# rulesets from. The public npm registry gets the line that owns `latest` only,
-# once a week (the Monday round): npm lifted the 429 throttle in AG-59859 but
-# asked for a lower cadence, and the packument is ~79 MB of the registry's
-# 100 MB metadata limit. Every other line stays AK-only. resolve-lines skips a
-# line whose branch is absent or lacks the probe files; a branch that exists
-# but cannot be fetched fails the round.
+# Artifact Keeper always gets `stable-7.0`, so a consumer stays on the
+# converter major its rulesets were produced with; npm `latest` is published
+# only on the Monday round or a dispatch with `publish_npm=true`
+# (LATEST_LINE, 7.0). npm lifted the 429 throttle in AG-59859 but asked for a
+# lower cadence, and the packument is ~79 MB of the registry's 100 MB metadata
+# limit.
+#
+# _publish-stable-dnr-rulesets-line.yml builds and publishes the tarball to the
+# internal Artifact Keeper (AK) npm registry (shared deploy-to-ak-npm.yml
+# workflow), which the extension auto-build installs rulesets from.
+# resolve-lines skips a line whose branch is absent or lacks the probe files; a
+# branch that exists but cannot be fetched fails the round.
 
 on:
   schedule:
     # Once a day, ahead of the 12:00 and 17:00 UTC extension auto-builds. The
     # round was cut from twice a day to one in AG-60418. The npm leg rides on
     # the Monday round only, so AK stays daily and npm weekly. The two entries
-    # fire at the same minute and exist to name the round: resolve-lines reads
-    # `github.event.schedule`, which keeps the original cron string on a
-    # re-run, while the wall clock does not.
+    # fire at the same minute and exist to name the round: the Decide round
+    # type step reads `github.event.schedule`, which keeps the original cron
+    # string on a re-run, while the wall clock does not.
     - cron: '17 0 * * 1'
     - cron: '17 0 * * 0,2-6'
   workflow_dispatch:
     inputs:
       line:
-        description: 'Stable line to publish (5.0, 6.0, 6.1 or 7.0); empty = all lines'
+        description: 'Stable line to publish (7.0); empty = all lines'
         required: false
         type: string
       publish_npm:
@@ -65,60 +61,28 @@ jobs:
     runs-on: team-extensions
     timeout-minutes: 10
     outputs:
-      # {"include":[{"line":"5.0","tag":"latest","publish_npm":true},...]}: one
+      # {"include":[{"line":"7.0","tag":"stable-7.0","publish_npm":true},...]}: one
       # entry per line whose branch is on the current CI.
       matrix: ${{ steps.lines.outputs.matrix }}
+      npm-round: ${{ steps.round-type.outputs.npm-round }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Compute lines to publish
-        id: lines
+      - name: Decide round type
+        id: round-type
         shell: bash
         env:
-          REQUESTED_LINE: ${{ inputs.line || '' }}
-          REQUESTED_PUBLISH_NPM: ${{ inputs.publish_npm || false }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_SCHEDULE: ${{ github.event.schedule || '' }}
+          REQUESTED_PUBLISH_NPM: ${{ inputs.publish_npm || false }}
         run: |
           set -euo pipefail
-
-          # Single source of truth for the published stable lines — the
-          # check-package-lists.mjs drift guard asserts this assignment.
-          ALL_LINES="5.0 6.0 6.1 7.0"
-          # The line that owns `latest`. Move it to 6.0 once consumers read
-          # the 6.0 format; every other line publishes under stable-<line>.
-          # The drift guard asserts it is in ALL_LINES and matches the
-          # `latest` line in DEPLOYMENT.md and AGENTS.md.
-          LATEST_LINE="5.0"
-
-          if [ -n "$REQUESTED_LINE" ]; then
-            case " $ALL_LINES " in
-              *" $REQUESTED_LINE "*)
-                LINES="$REQUESTED_LINE"
-                ;;
-              *)
-                echo "::error::Unknown stable line '$REQUESTED_LINE'; expected one of: $ALL_LINES"
-                exit 1
-                ;;
-            esac
-          else
-            LINES="$ALL_LINES"
-          fi
-
-          # The public npm registry receives the `latest` line only, once a week
-          # (the Monday round) or on an explicit dispatch — AG-59859. Every
-          # other line stays AK-only: four lines publishing would quadruple the
-          # packument growth, and nothing can depend on the npm tags of 6.0, 6.1
-          # and 7.0 because those never existed (`stable-5.0`, `stable-4.x` and
-          # `stable-3.3` do).
+          # Round type comes from the event and inputs, not from repo state:
+          # it runs before Checkout so a checkout or runner failure still
+          # reaches notify under its own type key (npm vs AK only, combined
+          # with the run ref). The cron string of this round, not the wall
+          # clock: a re-run keeps `github.event.schedule`. Both `cron:`
+          # entries are named here, and an unknown one fails the round
+          # instead of dropping the weekly npm publish silently.
           if [ "$EVENT_NAME" = "schedule" ]; then
-            # The cron string of this round, not the wall clock: a re-run keeps
-            # `github.event.schedule`, so a re-run of the Monday round still
-            # publishes to npm on a Tuesday, and a re-run of a midweek round on
-            # a Monday stays AK-only. Both `cron:` entries are named here, and
-            # an unknown one fails the round instead of dropping the weekly npm
-            # publish silently.
             case "$EVENT_SCHEDULE" in
               '17 0 * * 1')
                 NPM_ROUND=true
@@ -136,6 +100,50 @@ jobs:
           else
             NPM_ROUND=false
           fi
+          echo "npm-round=${NPM_ROUND}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Compute lines to publish
+        id: lines
+        shell: bash
+        env:
+          REQUESTED_LINE: ${{ inputs.line || '' }}
+          NPM_ROUND: ${{ steps.round-type.outputs.npm-round }}
+        run: |
+          set -euo pipefail
+
+          # Single source of truth for the published stable lines — the
+          # check-package-lists.mjs drift guard asserts this assignment.
+          ALL_LINES="7.0"
+          # The line that owns npm `latest`. Artifact Keeper always uses
+          # `stable-<line>`; npm `latest` belongs to LATEST_LINE only. The drift
+          # guard asserts it is in ALL_LINES and matches the `latest` line in
+          # DEPLOYMENT.md and AGENTS.md.
+          LATEST_LINE="7.0"
+
+          if [ -n "$REQUESTED_LINE" ]; then
+            case " $ALL_LINES " in
+              *" $REQUESTED_LINE "*)
+                LINES="$REQUESTED_LINE"
+                ;;
+              *)
+                echo "::error::Unknown stable line '$REQUESTED_LINE'; expected one of: $ALL_LINES"
+                exit 1
+                ;;
+            esac
+          else
+            LINES="$ALL_LINES"
+          fi
+
+          case "$NPM_ROUND" in
+            true|false) ;;
+            *)
+              echo "::error::Round type was not resolved (round-type output is '${NPM_ROUND}'); refusing to continue"
+              exit 1
+              ;;
+          esac
 
           if [ "$NPM_ROUND" = "true" ] && [ -n "$REQUESTED_LINE" ] && [ "$REQUESTED_LINE" != "$LATEST_LINE" ]; then
             echo "::error::Line ${REQUESTED_LINE} cannot be published to npm: only the latest line (${LATEST_LINE}) goes to npm; drop publish_npm to publish this line to Artifact Keeper only"
@@ -158,11 +166,7 @@ jobs:
               && git cat-file -e "FETCH_HEAD:scripts/ci/timeout-wrapper.sh" 2>/dev/null \
               && git cat-file -e "FETCH_HEAD:scripts/ci/copy-test-reports.sh" 2>/dev/null \
               && git show "FETCH_HEAD:Dockerfile" 2>/dev/null | grep -q 'dnr-rulesets-auto-build-output'; then
-              if [ "$line" = "$LATEST_LINE" ]; then
-                tag="latest"
-              else
-                tag="stable-${line}"
-              fi
+              tag="stable-${line}"
               publish_npm=false
               if [ "$NPM_ROUND" = "true" ] && [ "$line" = "$LATEST_LINE" ]; then
                 publish_npm=true
@@ -172,7 +176,7 @@ jobs:
             else
               # A failed fetch reads the same as a branch that is not on the
               # current CI: a scheduled round would skip that line, stay
-              # green, and notify-failure would not fire. Tell them apart and
+              # green, and notify would not fire. Tell them apart and
               # fail the round when the branch exists but the fetch failed.
               if [ "$FETCH_OK" = false ]; then
                 if git ls-remote --exit-code --heads origin "${ref}" >/dev/null 2>&1; then
@@ -199,6 +203,9 @@ jobs:
 
           # A schedule round with no ready line stays green: publish-line is
           # gated on include[0] != null.
+          if [ -z "$INCLUDE" ] && [ -z "$REQUESTED_LINE" ]; then
+            echo "::warning::No stable line is publishable this round (ALL_LINES='${ALL_LINES}'); nothing was published"
+          fi
           echo "matrix={\"include\":[${INCLUDE}]}" >> "$GITHUB_OUTPUT"
 
   publish-line:
@@ -224,19 +231,40 @@ jobs:
       contents: read
       id-token: write
 
-  notify-failure:
-    name: Notify on failure
+  notify:
+    name: Notify
     needs: [resolve-lines, publish-line]
-    if: ${{ failure() }}
+    # An empty scheduled round resolves no line and skips `publish-line`, so
+    # it stays silent; a failed `resolve-lines` or any non-skipped publish
+    # round reports through the shared alert action. The state key includes
+    # the round type and the run ref: a Monday npm round uses `Publish stable
+    # DNR rulesets (npm)`, AK-only rounds use the workflow name, so a green
+    # AK round does not recover a failed npm publish; schedule runs use the
+    # `master` ref, while a dispatch uses the ref it runs from, so recovery
+    # must come from the same round type on the same ref. The round type is
+    # decided before Checkout, so a failed `resolve-lines` (bad line input,
+    # checkout or runner failure) lands in its own type's key; an unknown
+    # cron or a failure before the first step falls into the base key and
+    # repeats daily until fixed. Schedule runs mention the duty group,
+    # dispatch runs mention the starter (or the duty group when the actor is
+    # a bot); a failed publish repeats in the alert thread and the first
+    # green run of the same round type on the same ref recovers there.
+    # Cancelled runs stay silent.
+    if: ${{ always() && !cancelled() && (needs.resolve-lines.result == 'failure' || needs.publish-line.result != 'skipped') }}
     runs-on: team-extensions
     timeout-minutes: 10
     permissions:
-      contents: read
+      actions: read
+      checks: read
       id-token: write
+      pull-requests: read
     steps:
-      - name: Send Slack notification
-        uses: AdGuardSoftwareLimited/actions/actions/slack@master
+      - name: Send alert
+        uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/alert@master
         with:
           channel: '#adguard-extension-vcs'
-          message: ':x: *publish-stable-dnr-rulesets* failed — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
-          color: danger
+          status: ${{ contains(needs.*.result, 'failure') && 'failed' || 'recovered' }}
+          workflow: ${{ needs.resolve-lines.outputs.npm-round == 'true' && 'Publish stable DNR rulesets (npm)' || github.workflow }}
+          run_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          mention_slack: ${{ (github.event_name == 'schedule' || endsWith(github.triggering_actor, '[bot]')) && 'extensions-duty' || '' }}
+          mention_github: ${{ github.event_name == 'workflow_dispatch' && !endsWith(github.triggering_actor, '[bot]') && github.triggering_actor || '' }}

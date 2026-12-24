@@ -2,7 +2,7 @@
 
 Real-browser tests that exercise the boundary between the cosmetic emitter,
 [`@adguard/extended-css`](https://github.com/AdguardTeam/ExtendedCss) and
-`CssHitsCounter`.
+`CssHitsCounter`. Firefox also covers MV2 HTML filtering and response encoding.
 
 ## Why this exists
 
@@ -18,6 +18,12 @@ with a stubbed `chrome`. Indirect `eval` returns the program completion value,
 matching `tabs.executeScript` semantics. The spec covers Gecko parsing and the
 resulting DOM changes. It does not cover `tabs.executeScript` itself, the
 isolated world, or the asset file injection.
+
+The Firefox HTML filtering suite loads original and filtered HTML in separate
+frames to compare the resulting DOMs with scripting enabled. It checks that
+rules remove only matched elements, preserve `noscript` fallback text and
+report accepted removals. It also checks character references through the
+response stream. Each spec supplies its own extension API stubs.
 
 ## Layout
 

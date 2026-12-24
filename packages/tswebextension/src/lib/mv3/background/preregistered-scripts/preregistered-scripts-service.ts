@@ -13,6 +13,7 @@ import {
     SHARED_BUNDLE_FILENAME,
 } from './hasher';
 import { getHostnameScriptRules } from './hostname-rule-resolver';
+import { type JsExclusions, resolveHostExclusions } from './js-exclusions';
 import { readManifest } from './manifest-reader';
 import { deriveCoverage, readActiveRegistrations, snapshotBootRegistrations } from './registrations-reader';
 
@@ -40,17 +41,45 @@ const domainToMatchPatterns = (hostname: string): string[] => {
 };
 
 /**
+ * What a sync registers for the shipped generation.
+ */
+type RegistrationPlan = {
+    /**
+     * Hostnames eligible for registration: the denominator of the coverage
+     * log. A host without rules or without committed files counts as
+     * uncovered although it cannot be registered at all.
+     */
+    registeredHostnames: readonly string[];
+
+    /**
+     * Desired content-script descriptors for this sync.
+     */
+    scripts: ContentScriptDescriptor[];
+};
+
+type ScriptRule = ReturnType<typeof getHostnameScriptRules>[number];
+
+type CancelledScriptRules = ReadonlyMap<string, ReadonlySet<ScriptRule>>;
+
+/**
  * Registers persistent (`persistAcrossSessions: true`) content scripts for
  * preregistered domains, so build-time-known scriptlet/JS rules run at
  * `document_start`, before the extension itself finishes starting up.
  *
- * `matchOriginAsFallback: true` makes the registrations cover
- * `about:blank`/srcdoc frames too: the dynamic path treats such frames as
- * covered by their nearest HTTP ancestor's hostname, so the preregistered
- * files must actually be injected there as well — otherwise the rules
- * would be suppressed on both paths.
+ * Only outermost documents are registered, including a prerender whose
+ * frame id is not zero: a subframe's verdict depends on the main frame's
+ * rule and URL (the engine passes those into the subdocument match), and
+ * the page cannot read the main-frame URL when the domains differ. Subframes
+ * therefore always keep the dynamic injection path, where the engine
+ * decides.
  *
  * Hostnames not in the list keep the standard dynamic injection path.
+ *
+ * The scan uses the engine's exception sources, including user rules and the
+ * user allowlist when present. Remote custom filters are included only when
+ * the userScripts API is enabled and the filters are loaded into the engine.
+ * The scanner sends some hosts to the dynamic path instead; uncovered rules
+ * also remain dynamic.
  *
  * Known timing windows (accepted by design, self-healing on navigation):
  * - Documents are judged against the latest reported coverage, not the
@@ -62,24 +91,8 @@ const domainToMatchPatterns = (hostname: string): string[] => {
  *   removed `#%#` JS rule is not harmless — see Known limitations.
  *   Pre-existing tabs are judged against the boot snapshot.
  *
- * Known limitations:
- * - Scriptlet executions are deduped by rule hash, unlike the dynamic
- *   path — both paths rely on scriptlets being idempotent.
- * - A page that started before a sync removed a `#%#` JS rule can execute
- *   it twice: the preregistered file already ran it, and the dynamic path
- *   runs it again because the coordination set dedupes only within one
- *   registration execution and `cleanup` deletes it before page scripts
- *   run. Arbitrary JS is not idempotent.
- * - `$url`-modified rules are never preregistered (the engine is queried
- *   per hostname root) and stay on the dynamic injection path.
- * - `$document`/`$jsinject` exceptions below the root path (e.g.
- *   `@@||youtube.com/embed/$jsinject`) do not cancel preregistration for
- *   the host: rules registered on `*://youtube.com/*` still execute on
- *   `/embed/…` — tracked in AG-54564.
- * - With protection disabled on a site (or in inverted allowlist mode),
- *   YouTube embeds on it still run these scriptlets: the registration
- *   covers every frame of the host, while the dynamic path would inject
- *   nothing there — tracked in AG-60054.
+ * Known limitations are listed in the package README together with the
+ * other preregistration constraints; this comment does not repeat them.
  */
 export class PreregisteredScriptsService {
     /**
@@ -201,7 +214,7 @@ export class PreregisteredScriptsService {
 
     /**
      * Tears down preregistration: drops the stored build-time configuration
-     * synchronously (so a concurrent `reapplyGate()` cannot capture it and
+     * synchronously (so a concurrent `reapply()` cannot capture it and
      * enqueue an init that re-registers what stop removed), clears the
      * persisted registrations through the queue (so an in-flight sync
      * settles first), then resets the published coverage and the boot
@@ -228,8 +241,8 @@ export class PreregisteredScriptsService {
     }
 
     /**
-     * Re-applies the preregistration gate at runtime, using the build-time
-     * configuration stored for the current service-worker lifetime.
+     * Re-applies the preregistration at runtime, using the configuration
+     * stored for the current service-worker lifetime.
      *
      * Does nothing until `configure()` has stored that configuration: it
      * stores it right after the engine starts, while a call without a
@@ -238,7 +251,7 @@ export class PreregisteredScriptsService {
      *
      * @param preregistrationEnabled Whether preregistration should be active.
      */
-    public static reapplyGate(preregistrationEnabled: boolean): void {
+    public static reapply(preregistrationEnabled: boolean): void {
         const { preregisteredScripts } = appContext;
         if (!preregisteredScripts) {
             return;
@@ -247,7 +260,7 @@ export class PreregisteredScriptsService {
         PreregisteredScriptsService
             .init(preregistrationEnabled, preregisteredScripts)
             .catch((e) => {
-                logger.error('[tsweb.PreregisteredScriptsService.reapplyGate]: Failed to re-evaluate preregistration', e);
+                logger.error('[tsweb.PreregisteredScriptsService.reapply]: Failed to re-evaluate preregistration', e);
             });
     }
 
@@ -286,11 +299,10 @@ export class PreregisteredScriptsService {
 
     /**
      * Returns the best-known coverage to publish when a sync or the clear
-     * of the registrations failed: the last published coverage (its
-     * registrations are still active), the boot snapshot before the first
-     * sync, or an empty map. A failed post-sync read does NOT use this — it
-     * publishes an empty map, since the registrations were already
-     * replaced.
+     * of the registrations failed: the last published coverage, the boot
+     * snapshot if none was published, or an empty map. A failed post-sync
+     * read publishes an empty map instead, because the active registrations
+     * are unknown.
      *
      * @returns Hostname to covered rule hashes map.
      */
@@ -315,9 +327,11 @@ export class PreregisteredScriptsService {
     /**
      * Synchronizes preregistered content scripts with the current engine state.
      *
-     * Unregisters everything when preregistration is disabled or no domains
-     * are given. Safe to call repeatedly — diffs against current browser
-     * registrations. Concurrent calls are serialized internally.
+     * Unregisters everything when preregistration is disabled, when no domains
+     * are given, when every configured hostname falls back to the dynamic
+     * path, or when no local script rules survive cancellation. Safe to call
+     * repeatedly — diffs against current browser registrations. Concurrent
+     * calls are serialized internally.
      *
      * @param preregistrationEnabled Whether preregistration should be active.
      * @param domains Configured preregistered domains: each is looked up
@@ -331,12 +345,10 @@ export class PreregisteredScriptsService {
      * cancelled by runtime `$path`/`$url` exceptions, missing from the
      * manifest, or whose registration failed are absent — they stay on the
      * dynamic injection path. The returned coverage is also published into
-     * {@link appContext}. On sync failure the last published coverage is
-     * republished (a failed sync leaves the previous registrations active,
-     * and this is the set that describes them). On a failed post-sync read
-     * the registrations were already replaced, so empty coverage is
-     * published to avoid suppressing dynamic injection for rules with no
-     * active registration.
+     * {@link appContext}. If syncing throws, the last published coverage or,
+     * if none was published, the boot snapshot or an empty map is returned.
+     * If a partial failure is followed by a failed registration read, empty
+     * coverage is published; old registrations may still be active.
      */
     public static async sync(
         preregistrationEnabled: boolean,
@@ -370,21 +382,19 @@ export class PreregisteredScriptsService {
     ): Promise<Map<string, Set<string>>> {
         const hostnames = expandHostnames(domains);
 
-        // A failure here leaves the previous registrations active, so the
-        // last published coverage still describes them.
-        let scripts: ContentScriptDescriptor[] = [];
+        // Defaults for a sync that registers nothing: the dynamic path covers
+        // every configured host.
+        let plan: RegistrationPlan = {
+            registeredHostnames: hostnames,
+            scripts: [],
+        };
 
         try {
             if (preregistrationEnabled && hostnames.length > 0) {
-                const manifest = await readManifest(scriptsPath);
-                scripts = await PreregisteredScriptsService.buildDomainScripts(
-                    hostnames,
-                    scriptsPath,
-                    manifest,
-                );
+                plan = await PreregisteredScriptsService.resolveRegistrationPlan(hostnames, scriptsPath);
             }
 
-            const scriptsKey = PreregisteredScriptsService.getScriptsKey(scripts);
+            const scriptsKey = PreregisteredScriptsService.getScriptsKey(plan.scripts);
 
             if (scriptsKey === appContext.preregisteredScriptsKey) {
                 logger.debug('[tsweb.PreregisteredScriptsService.doSync]: Descriptors unchanged, skipping the sync');
@@ -392,13 +402,13 @@ export class PreregisteredScriptsService {
                 appContext.preregisteredScriptsRegistered = true;
                 const { errors } = await ContentScriptManager.sync(
                     PREREGISTERED_SCRIPTS_NAMESPACE,
-                    scripts,
+                    plan.scripts,
                 );
 
                 appContext.preregisteredScriptsKey = errors.length === 0
                     ? scriptsKey
                     : undefined;
-                appContext.preregisteredScriptsRegistered = errors.length > 0 || scripts.length > 0;
+                appContext.preregisteredScriptsRegistered = errors.length > 0 || plan.scripts.length > 0;
             }
         } catch (e) {
             logger.error('[tsweb.PreregisteredScriptsService.doSync]: Sync failed, keeping the previous coverage', e);
@@ -409,20 +419,17 @@ export class PreregisteredScriptsService {
             return fallback;
         }
 
-        // Report exactly what is registered, not what the sync attempted:
-        // after a partial failure the browser still holds the previous
-        // registration, so the built descriptors may not describe the
-        // active set. A read failure means the registrations were already
-        // replaced, so fail safe to empty coverage: dynamic injection then
-        // re-runs everything instead of suppressing rules that have no
-        // registration.
+        // After a partial failure the built descriptors may not describe
+        // the active set, so read the registrations. On a failed read, report
+        // empty coverage rather than suppress dynamic injection based on an
+        // unknown registration set. Old registrations may still be active.
         try {
             const coveredRules = appContext.preregisteredScriptsKey === undefined
                 ? await readActiveRegistrations(PREREGISTERED_SCRIPTS_NAMESPACE)
-                : deriveCoverage(scripts);
+                : deriveCoverage(plan.scripts);
             appContext.preregisteredScriptRules = coveredRules;
 
-            logger.info(`[tsweb.PreregisteredScriptsService.doSync]: Synced preregistered scripts: ${coveredRules.size}/${hostnames.length} hostnames covered`);
+            logger.info(`[tsweb.PreregisteredScriptsService.doSync]: Synced preregistered scripts: ${coveredRules.size}/${plan.registeredHostnames.length} hostnames covered`);
 
             return coveredRules;
         } catch (e) {
@@ -436,6 +443,95 @@ export class PreregisteredScriptsService {
     }
 
     /**
+     * Resolves what a sync registers for the shipped generation.
+     *
+     * The URL exclusions are derived from the filters the engine was created
+     * with, including user rules when present and remote custom filters loaded
+     * when the userScripts API is enabled. A `$badfilter` of another filter
+     * resolves against the same enabled-filter set. Supported disabling
+     * exceptions become `excludeMatches`, so the browser does not inject the
+     * content script on the excluded pages.
+     *
+     * Some exceptions keep the host on the dynamic path, where the engine
+     * decides. Four accepted divergences stay: a page
+     * whose path differs from the excluded one in case only, because
+     * `excludeMatches` is matched case-sensitively by the browser; an exclusion
+     * matches every port of the host because the emitted pattern has no port;
+     * a host-less
+     * exception that matches neither the host's root page nor a `$domain` list
+     * that allows it, which is only logged and left unapplied; and a bare
+     * pattern of another site, whose text the engine matches inside the URL of
+     * a registered page.
+     *
+     * @param hostnames Configured hostnames, expanded.
+     * @param scriptsPath Extension-relative path to preregistered scripts.
+     *
+     * @returns Registered hostnames and the descriptors to register.
+     */
+    private static async resolveRegistrationPlan(
+        hostnames: readonly string[],
+        scriptsPath: string,
+    ): Promise<RegistrationPlan> {
+        // Everything that reads the engine is snapshotted before the first
+        // `await`: a `configure()` that replaces the engine while the manifest
+        // is being read would otherwise mix two rule sets within one sync.
+        const exclusions = resolveHostExclusions(engineApi.getExceptionSources(), hostnames);
+        const staticHostnames = hostnames
+            .filter((hostname) => !exclusions.dynamicHosts.has(hostname));
+        const scriptRules = new Map(
+            staticHostnames.map((hostname) => [hostname, getHostnameScriptRules(hostname)]),
+        );
+        const cancelledScriptRules = new Map(
+            [...scriptRules].map(([hostname, rules]) => [
+                hostname,
+                new Set(rules.filter((rule) => engineApi.isCosmeticRuleAllowlisted(
+                    hostname,
+                    rule,
+                    { ignoreExceptionUrlConditions: true },
+                ))),
+            ]),
+        );
+
+        // A plan with no surviving local rules needs no artifacts and must still clear old registrations.
+        const hasRulesToRegister = staticHostnames.some((hostname) => {
+            const cancelled = cancelledScriptRules.get(hostname);
+            return (scriptRules.get(hostname) ?? []).some((rule) => !cancelled?.has(rule));
+        });
+        const manifest = hasRulesToRegister ? await readManifest(scriptsPath) : null;
+
+        // Rule files are named by hash. `buildDomainScripts` drops rules
+        // missing from `manifest.hashes`, and coverage is read from the
+        // descriptors that were built, so a host the generation does not list
+        // is still registered for exactly the rules that have baked files.
+
+        if (exclusions.dynamicHosts.size > 0) {
+            logger.warn(
+                '[tsweb.PreregisteredScriptsService.resolveRegistrationPlan]: Keeping hosts on the dynamic path',
+                [...exclusions.dynamicHosts.entries()],
+            );
+        }
+
+        if (exclusions.unanchoredExceptions.length > 0) {
+            logger.debug(
+                '[tsweb.PreregisteredScriptsService.resolveRegistrationPlan]: Host-less exceptions stay unapplied',
+                exclusions.unanchoredExceptions,
+            );
+        }
+
+        return {
+            registeredHostnames: staticHostnames,
+            scripts: manifest ? await PreregisteredScriptsService.buildDomainScripts(
+                staticHostnames,
+                scriptsPath,
+                manifest,
+                exclusions,
+                scriptRules,
+                cancelledScriptRules,
+            ) : [],
+        };
+    }
+
+    /**
      * Builds MAIN-world content-script descriptors for the given hostnames,
      * each treated independently (no apex/`www.` expansion or union).
      *
@@ -444,17 +540,28 @@ export class PreregisteredScriptsService {
      * generated file for them). A hostname with no surviving rules is not
      * registered.
      *
+     * Supported network exceptions produce `excludeMatches`, so the browser
+     * does not inject the script on those excluded pages.
+     *
      * @param hostnames Preregistered hostnames (already normalized).
      * @param scriptsPath Extension-relative path to preregistered scripts.
      * @param manifest Build-time manifest.
+     * @param exclusions URL exclusions resolved from the live rule set.
+     * @param scriptRules Rules of every registered host, snapshotted with the
+     * exclusions before the first `await` so one sync reads one rule set.
+     * @param cancelledScriptRules Rules cancelled by runtime `$path`/`$url`
+     * exceptions, snapshotted with the rules.
      *
      * @returns Content-script descriptors for the covered hostnames. The
      * actual coverage is read separately from the active registrations.
      */
     private static async buildDomainScripts(
-        hostnames: string[],
+        hostnames: readonly string[],
         scriptsPath: string,
         manifest: PreregisteredScriptsManifest,
+        exclusions: JsExclusions,
+        scriptRules: ReadonlyMap<string, readonly ScriptRule[]>,
+        cancelledScriptRules: CancelledScriptRules,
     ): Promise<ContentScriptDescriptor[]> {
         const manifestHashes = new Set(manifest.hashes);
         const sharedBundlePath = `${scriptsPath}/${SHARED_BUNDLE_FILENAME}`;
@@ -472,16 +579,15 @@ export class PreregisteredScriptsService {
             logger.debug(`[tsweb.PreregisteredScriptsService.buildDomainScripts]: Rule ${hash} on "${hostname}" ${reason}, keeping dynamic injection`);
         };
 
-        // Process hostnames in bounded batches: the per-host engine match is
-        // cheap, but the fan-out of `crypto.subtle` hashing must stay
-        // bounded when the hostname list grows.
+        // Process hostnames in bounded batches so the fan-out of
+        // `crypto.subtle` hashing stays bounded as the hostname list grows.
         for (let i = 0; i < hostnames.length; i += HOST_LOOKUP_BATCH_SIZE) {
             const batch = hostnames.slice(i, i + HOST_LOOKUP_BATCH_SIZE);
 
             // eslint-disable-next-line no-await-in-loop
             const batchHashFailures = await Promise.all(
                 batch.map(async (hostname) => {
-                    const rules = getHostnameScriptRules(hostname);
+                    const rules = scriptRules.get(hostname) ?? [];
                     if (rules.length === 0) {
                         return 0;
                     }
@@ -512,11 +618,7 @@ export class PreregisteredScriptsService {
 
                         const { rule, hash } = hashResult;
 
-                        if (engineApi.isCosmeticRuleAllowlisted(
-                            hostname,
-                            rule,
-                            { ignoreExceptionUrlConditions: true },
-                        )) {
+                        if (cancelledScriptRules.get(hostname)?.has(rule)) {
                             logDegradedRule(
                                 'is cancelled by a runtime $path/$url exception',
                                 hash,
@@ -560,6 +662,7 @@ export class PreregisteredScriptsService {
                         return failedHashCount;
                     }
 
+                    const hostExclusions = exclusions.exclusions.get(hostname) ?? [];
                     const ruleFiles = [...coveredHashes]
                         .map((hash) => `${scriptsPath}/${getRuleFilename(hash)}`);
                     const js = [
@@ -573,10 +676,11 @@ export class PreregisteredScriptsService {
                         id: hostname,
                         js,
                         matches: domainToMatchPatterns(hostname),
+                        excludeMatches: hostExclusions,
                         runAt: 'document_start',
                         world: 'MAIN',
-                        allFrames: true,
-                        matchOriginAsFallback: true,
+                        allFrames: false,
+                        matchOriginAsFallback: false,
                         persistAcrossSessions: true,
                     });
 

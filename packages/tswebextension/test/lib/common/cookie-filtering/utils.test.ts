@@ -6,13 +6,14 @@ import {
     vi,
 } from 'vitest';
 
-import { ParsedCookie } from '../../../../../../src/lib/common/cookie-filtering/parsed-cookie';
-import CookieUtils from '../../../../../../src/lib/mv2/background/services/cookie-filtering/utils';
-import { getResponseHeaders } from '../../fixtures/response-headers';
+import { ParsedCookie } from '../../../../src/lib/common/cookie-filtering/parsed-cookie';
+import { CookieUtils, splitMultilineCookies } from '../../../../src/lib/common/cookie-filtering/utils';
+
+import { getResponseHeaders } from './fixtures/response-headers';
 
 const TEST_URL = 'https://test.com/url';
 
-vi.mock('../../../../../../src/lib/common/utils/logger');
+vi.mock('../../../../src/lib/common/utils/logger');
 
 describe('Cookie utils - Set-Cookie headers parsing', () => {
     it('checks parse simple', () => {
@@ -253,6 +254,140 @@ describe('Cookie utils - serialize cookie', () => {
     });
 });
 
+describe('Cookie utils - attribute names', () => {
+    /**
+     * Parses a `Set-Cookie` header value and serializes the result back.
+     *
+     * @param setCookieValue `Set-Cookie` header value.
+     *
+     * @returns Serialized header value.
+     */
+    const roundTrip = (setCookieValue: string): string => {
+        const cookie = CookieUtils.parseSetCookie(setCookieValue, TEST_URL);
+
+        return CookieUtils.serializeCookieToResponseHeader(cookie!);
+    };
+
+    it('keeps Secure followed by a space', () => {
+        expect(roundTrip('name=value; Path=/; Secure ; SameSite=None'))
+            .toBe('name=value; Path=/; Secure; SameSite=None');
+    });
+
+    it('keeps HttpOnly followed by a space', () => {
+        expect(roundTrip('name=value; Path=/; HttpOnly ; SameSite=Lax'))
+            .toBe('name=value; Path=/; HttpOnly; SameSite=Lax');
+    });
+
+    it('keeps an attribute surrounded by tabs', () => {
+        expect(roundTrip('name=value; Path=/;\tSecure\t; SameSite=None'))
+            .toBe('name=value; Path=/; Secure; SameSite=None');
+    });
+
+    it('keeps an attribute with a space before the equals sign', () => {
+        expect(roundTrip('name=value; Path=/; Secure; SameSite =None'))
+            .toBe('name=value; Path=/; Secure; SameSite=None');
+    });
+
+    it('drops an attribute followed by a non-breaking space', () => {
+        expect(roundTrip('name=value; Path=/; Secure\u00a0; SameSite=Lax'))
+            .toBe('name=value; Path=/; SameSite=Lax');
+    });
+
+    it('drops an attribute preceded by a non-breaking space', () => {
+        expect(roundTrip('name=value; Path=/;\u00a0Secure; SameSite=Lax'))
+            .toBe('name=value; Path=/; SameSite=Lax');
+    });
+});
+
+describe('Cookie utils - SameSite attribute', () => {
+    /**
+     * Parses a `Set-Cookie` header value and serializes the result back.
+     *
+     * @param setCookieValue `Set-Cookie` header value.
+     *
+     * @returns Parsed `sameSite` and the serialized header value.
+     */
+    const roundTrip = (setCookieValue: string): { sameSite: string | undefined; serialized: string } => {
+        const cookie = CookieUtils.parseSetCookie(setCookieValue, TEST_URL);
+
+        return {
+            sameSite: cookie!.sameSite,
+            serialized: CookieUtils.serializeCookieToResponseHeader(cookie!),
+        };
+    };
+
+    it('ignores a trailing space after the value', () => {
+        expect(roundTrip('name=value; Path=/; SameSite=None ; Secure')).toStrictEqual({
+            sameSite: 'None',
+            serialized: 'name=value; Path=/; Secure; SameSite=None',
+        });
+    });
+
+    it('ignores a leading space before the value', () => {
+        expect(roundTrip('name=value; Path=/; SameSite= None; Secure')).toStrictEqual({
+            sameSite: 'None',
+            serialized: 'name=value; Path=/; Secure; SameSite=None',
+        });
+    });
+
+    it('ignores several spaces and tabs on both sides of the value', () => {
+        expect(roundTrip('name=value; Path=/; SameSite= \t Lax \t ; Secure')).toStrictEqual({
+            sameSite: 'Lax',
+            serialized: 'name=value; Path=/; Secure; SameSite=Lax',
+        });
+    });
+
+    it('treats a value with a leading non-breaking space as a missing attribute', () => {
+        expect(roundTrip('name=value; Path=/; SameSite=\u00a0None; Secure')).toStrictEqual({
+            sameSite: undefined,
+            serialized: 'name=value; Path=/; Secure',
+        });
+    });
+
+    it('treats a value with a trailing non-breaking space as a missing attribute', () => {
+        expect(roundTrip('name=value; Path=/; SameSite=None\u00a0; Secure')).toStrictEqual({
+            sameSite: undefined,
+            serialized: 'name=value; Path=/; Secure',
+        });
+    });
+
+    it('ignores a leading space before a lowercase value', () => {
+        expect(roundTrip('name=value; Path=/; SameSite= lax; Secure')).toStrictEqual({
+            sameSite: 'lax',
+            serialized: 'name=value; Path=/; Secure; SameSite=Lax',
+        });
+    });
+
+    it('ignores tabs around an uppercase value', () => {
+        expect(roundTrip('name=value; Path=/; SameSite=\tSTRICT\t; Secure')).toStrictEqual({
+            sameSite: 'STRICT',
+            serialized: 'name=value; Path=/; Secure; SameSite=Strict',
+        });
+    });
+
+    it('treats an unrecognized value as a missing attribute', () => {
+        expect(roundTrip('name=value; Path=/; SameSite=Foo; Secure')).toStrictEqual({
+            sameSite: undefined,
+            serialized: 'name=value; Path=/; Secure',
+        });
+    });
+
+    it('treats a quoted value as a missing attribute', () => {
+        expect(roundTrip('name=value; Path=/; SameSite="None"; Secure')).toStrictEqual({
+            sameSite: undefined,
+            serialized: 'name=value; Path=/; Secure',
+        });
+    });
+
+    it('uses the last attribute when an unrecognized value repeats a recognized one', () => {
+        expect(roundTrip('name=value; Path=/; SameSite=None; SameSite=Foo').sameSite).toBeUndefined();
+    });
+
+    it('uses the last attribute when a recognized value repeats an unrecognized one', () => {
+        expect(roundTrip('name=value; Path=/; SameSite=Foo; SameSite=Lax').sameSite).toBe('Lax');
+    });
+});
+
 describe('Cookie utils - splitMultilineCookies', () => {
     const MULTILINE_COOKIE_HEADER = {
         name: 'set-cookie',
@@ -271,7 +406,7 @@ describe('Cookie utils - splitMultilineCookies', () => {
         let responseHeaders = [...getResponseHeaders(), MULTILINE_COOKIE_HEADER];
         const initialLength = responseHeaders.length;
 
-        CookieUtils.splitMultilineCookies(responseHeaders);
+        splitMultilineCookies(responseHeaders);
 
         // One set-cookie header should be converted into multiple
         expect(responseHeaders.length).toBe(initialLength + MULTILINE_COOKIES_COUNT - 1);
@@ -280,7 +415,7 @@ describe('Cookie utils - splitMultilineCookies', () => {
 
         // Change `set-cookie` header placement
         responseHeaders = [MULTILINE_COOKIE_HEADER, ...getResponseHeaders()];
-        CookieUtils.splitMultilineCookies(responseHeaders);
+        splitMultilineCookies(responseHeaders);
         expect(responseHeaders.length).toBe(initialLength + MULTILINE_COOKIES_COUNT - 1);
         expect(CookieUtils.parseSetCookieHeaders(responseHeaders, 'https://example.org')).toHaveLength(MULTILINE_COOKIES_COUNT);
     });
@@ -289,7 +424,7 @@ describe('Cookie utils - splitMultilineCookies', () => {
         const responseHeaders = [...getResponseHeaders(), SINGLE_LINE_COOKIE];
         const initialLength = responseHeaders.length;
 
-        CookieUtils.splitMultilineCookies(responseHeaders);
+        splitMultilineCookies(responseHeaders);
 
         expect(responseHeaders.length).toBe(initialLength);
         expect(CookieUtils.parseSetCookieHeaders(responseHeaders, 'https://example.org')).toHaveLength(1);

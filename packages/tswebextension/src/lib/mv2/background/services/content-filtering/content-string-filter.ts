@@ -9,9 +9,11 @@ import { getRuleTexts, type RuleTextProvider } from '../../../../common/utils/ru
 import { getDomain } from '../../../../common/utils/url';
 import { type RequestContext } from '../../request';
 
-import { documentParser } from './doc-parser';
+import { DocumentParser, documentParser, HtmlParseMode } from './doc-parser';
 import { HtmlSerializer } from './html-serializer';
 import { HtmlRuleSelector } from './rule/html-rule-selector';
+
+const XHTML_CONTENT_TYPE = 'application/xhtml+xml';
 
 export interface ContentStringFilterInterface {
     /**
@@ -103,7 +105,7 @@ export class ContentStringFilter implements ContentStringFilterInterface {
         }
 
         return contentTypeHeader.startsWith('text/html')
-            || contentTypeHeader.startsWith('application/xhtml+xml');
+            || contentTypeHeader.startsWith(XHTML_CONTENT_TYPE);
     }
 
     /**
@@ -115,23 +117,72 @@ export class ContentStringFilter implements ContentStringFilterInterface {
      * @param canEncode Checks whether a string can be encoded in the response charset.
      *
      * @returns Modified content string.
+     *
+     * @throws Re-throws errors from default HTML filtering.
      */
     private applyHtmlRules(content: string, canEncode?: (value: string) => boolean): string {
-        const doc = documentParser.parse(content);
+        let mode = /<noscript/i.test(content) ? HtmlParseMode.NoscriptText : HtmlParseMode.Default;
+        if (mode === HtmlParseMode.NoscriptText && this.context.contentTypeHeader?.startsWith(XHTML_CONTENT_TYPE)) {
+            if (!documentParser.canFilterXhtml(content)) {
+                return content;
+            }
+            mode = HtmlParseMode.Default;
+        }
 
-        if (!doc) {
+        let events: ApplyCosmeticRuleEvent[];
+        let html: string | null;
+        try {
+            const doc = documentParser.parse(content, mode);
+            if (!doc) {
+                return content;
+            }
+
+            events = this.removeHtmlMatches(doc);
+            if (!events.length) {
+                return content;
+            }
+
+            html = HtmlSerializer.serialize(doc, canEncode, mode === HtmlParseMode.NoscriptText
+                ? ContentStringFilter.serializeNoscript
+                : undefined);
+            if (html === null) {
+                return content;
+            }
+            if (canEncode && !canEncode(html)) {
+                logger.warn('[tsweb.ContentStringFilter.applyHtmlRules]: skipping HTML filtering because the result cannot be encoded safely');
+                return content;
+            }
+            if (mode === HtmlParseMode.NoscriptText && !ContentStringFilter.isEquivalentHtml(doc, html)) {
+                return content;
+            }
+        } catch (error) {
+            if (mode === HtmlParseMode.Default) {
+                throw error;
+            }
             return content;
         }
 
-        const deleted: Set<Element> = new Set();
+        events.forEach((event) => this.filteringLog.publishEvent(event));
+        return html;
+    }
+
+    /**
+     * Applies selectors sequentially and defers events until the response is accepted.
+     *
+     * @param doc Detached response document.
+     *
+     * @returns Deletion events in rule order.
+     */
+    private removeHtmlMatches(doc: Document): ApplyCosmeticRuleEvent[] {
         const events: ApplyCosmeticRuleEvent[] = [];
+        const deleted: Set<Element> = new Set();
 
         for (let i = 0; i < this.htmlRules!.length; i += 1) {
             const rule = this.htmlRules![i];
             const selectorList = rule.getHtmlSelectorList();
 
             if (!selectorList) {
-                logger.info(`[tsweb.ContentStringFilter.applyHtmlRules]: ignoring rule with invalid HTML selector: ${rule.getContent()}`);
+                logger.info(`[tsweb.ContentStringFilter.removeHtmlMatches]: ignoring rule with invalid HTML selector: ${rule.getContent()}`);
                 continue;
             }
 
@@ -178,17 +229,113 @@ export class ContentStringFilter implements ContentStringFilterInterface {
             }
         }
 
-        if (deleted.size > 0) {
-            const serializedHtml = HtmlSerializer.serialize(doc, canEncode);
-            if (canEncode && !canEncode(serializedHtml)) {
-                logger.warn('[tsweb.ContentStringFilter.applyHtmlRules]: skipping HTML filtering because the result cannot be encoded safely');
-                return content;
+        return events;
+    }
+
+    /**
+     * Serializes the document without escaping raw noscript text or transforming its entities.
+     *
+     * @param doc Filtered document.
+     *
+     * @returns Serialized HTML, or null if the literal text cannot be restored unambiguously.
+     */
+    private static serializeNoscript(doc: Document): string | null {
+        // Preserve the doctype so the browser uses the same compatibility mode.
+        // eslint-disable-next-line no-undef
+        const doctype = doc.doctype ? `${new XMLSerializer().serializeToString(doc.doctype)}\r\n` : '';
+        const root = doc.documentElement;
+        // Keep document comments in order, including those before the doctype.
+        const serialize = (): string => Array.from(doc.childNodes, (node) => {
+            if (node === root) {
+                return root.outerHTML;
             }
-            events.forEach((event) => this.filteringLog.publishEvent(event));
-            return serializedHtml;
+            if (node === doc.doctype) {
+                return doctype;
+            }
+            return `<!--${node.nodeValue}-->`;
+        }).join('');
+
+        const elements = DocumentParser.getHtmlNoscriptElements(doc);
+        if (!elements.length) {
+            return serialize();
         }
 
-        return content;
+        const texts = elements.map((element) => element.textContent ?? '');
+        const prefix = `adg-${nanoid()}-`;
+        let serialized: string;
+        try {
+            elements.forEach((element, index) => {
+                element.textContent = `${prefix}${index}!`;
+            });
+            serialized = serialize();
+        } finally {
+            elements.forEach((element, index) => {
+                element.textContent = texts[index];
+            });
+        }
+
+        // nanoid uses only URL-safe characters. A replacement callback keeps dollar
+        // sequences literal and never scans the inserted text for more markers.
+        const seen = new Set<number>();
+        let ambiguous = false;
+        const html = serialized.replace(new RegExp(`${prefix}([0-9]+)!`, 'g'), (_, id: string) => {
+            const index = Number(id);
+            if (seen.has(index) || index >= texts.length || String(index) !== id) {
+                ambiguous = true;
+                return '';
+            }
+            seen.add(index);
+            return texts[index];
+        });
+
+        return !ambiguous && seen.size === texts.length ? html : null;
+    }
+
+    /**
+     * Compare normalized trees, including template contents which are not child nodes.
+     *
+     * @param expected Filtered tree.
+     * @param actual Tree parsed from the final string.
+     *
+     * @returns Whether the two trees and all their template contents agree.
+     */
+    private static equalTrees(expected: Document | DocumentFragment, actual: Document | DocumentFragment): boolean {
+        expected.normalize();
+        actual.normalize();
+        if (!expected.isEqualNode(actual)) {
+            return false;
+        }
+
+        const templates = actual.querySelectorAll('template');
+        return Array.from(expected.querySelectorAll('template')).every((template, index) => (
+            !(template instanceof HTMLTemplateElement)
+                || ContentStringFilter.equalTrees(template.content, templates[index].content)
+        ));
+    }
+
+    /**
+     * Reparse in the original mode even when the last noscript element was removed.
+     *
+     * @param doc Filtered document with literal text restored.
+     * @param html Final HTML passed to subsequent rules.
+     *
+     * @returns Whether reparsing preserves the document and its compatibility mode.
+     */
+    private static isEquivalentHtml(doc: Document, html: string): boolean {
+        const parsed = documentParser.parse(html, HtmlParseMode.NoscriptText);
+        if (!parsed || doc.compatMode !== parsed.compatMode) {
+            return false;
+        }
+
+        // The HTML parser supplies missing document elements. Discard only empty
+        // replacements for elements the rules actually removed, from the inside out.
+        for (const key of ['head', 'body', 'documentElement'] as const) {
+            const element = parsed[key];
+            if (!doc[key] && element && !element.hasAttributes() && !element.hasChildNodes()) {
+                element.remove();
+            }
+        }
+        return ContentStringFilter.equalTrees(doc, parsed);
     }
 
     /**

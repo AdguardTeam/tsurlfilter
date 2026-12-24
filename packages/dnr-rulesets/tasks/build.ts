@@ -1,6 +1,7 @@
-import { convertFilters } from '@adguard/dnr-converter/cli';
+import { convertFilters, RULESET_FILE_EXT } from '@adguard/dnr-converter/cli';
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 
 import {
     BrowserFilters,
@@ -11,9 +12,11 @@ import {
     RESOURCES_DIR,
 } from '../common/constants';
 import { startDownload } from '../common/filters-downloader';
+import { findFiles } from '../src/utils/find-files';
 import { getVersion, getVersionTimestampMs } from '../src/utils/version-utils';
 import { loadAllowedFilterIds } from './helpers';
 import { createLocalScriptRulesJs, createLocalScriptRulesJson } from './local-scripts';
+import { verifySourceMapsRebuild } from './verify-source-maps';
 
 /**
  * Removes all txt files from the specified directory.
@@ -45,6 +48,35 @@ const removeFiltersMetadata = async (dir: string): Promise<void> => {
     if (fs.existsSync(filtersMetadataPath)) {
         await fs.promises.unlink(filtersMetadataPath);
     }
+};
+
+/**
+ * Logs the size of the built rulesets, raw and deflated.
+ *
+ * Deflate level 9 is the compression a store ZIP uses, so the number shows how
+ * much the rulesets add to the extension package.
+ *
+ * @param dir Directory with the built rulesets.
+ */
+const logRulesetsSize = async (dir: string): Promise<void> => {
+    const rulesetsPaths = await findFiles(
+        dir,
+        (filePath: string) => filePath.endsWith(RULESET_FILE_EXT),
+    );
+
+    let rawSize = 0;
+    let deflatedSize = 0;
+
+    for (const rulesetPath of rulesetsPaths) {
+        const content = await fs.promises.readFile(rulesetPath);
+        rawSize += content.length;
+        deflatedSize += zlib.deflateRawSync(content, { level: 9 }).length;
+    }
+
+    console.log(
+        `Rulesets size in ${dir}: ${(rawSize / 2 ** 20).toFixed(2)} MiB raw,`
+        + ` ${(deflatedSize / 2 ** 20).toFixed(2)} MiB deflated`,
+    );
 };
 
 /**
@@ -82,12 +114,19 @@ const build = async (browser: BrowserFilters): Promise<void> => {
         {
             debug: true,
             prettifyJson: false,
+            // The tables are rebuilt by the extension when a feature needs
+            // them, which makes the shipped rulesets about 20% smaller.
+            omitSourceMaps: true,
             additionalProperties: {
                 version: getVersion(),
                 versionTimestampMs: getVersionTimestampMs(),
             },
         },
     );
+
+    await verifySourceMapsRebuild(destRulesetsDir, RESOURCES_DIR);
+
+    await logRulesetsSize(destRulesetsDir);
 
     await createLocalScriptRulesJs(filtersDir);
     await createLocalScriptRulesJson(filtersDir);

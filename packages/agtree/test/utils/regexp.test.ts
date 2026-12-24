@@ -87,8 +87,8 @@ describe('RegExpUtils', () => {
         test.each([
             // Not normal CoreLibs regular expressions: too short, no leading
             // slash, no closing slash, an uppercase flag, an empty pattern, or
-            // the underflow class (only lowercase letters after the leading
-            // slash). See isCoreLibsRegexArgument for the underflow class.
+            // only lowercase letters after the leading slash (see
+            // isCoreLibsRegexArgument for the last case).
             { actual: '', expected: null },
             { actual: '/', expected: null },
             { actual: '//', expected: null },
@@ -170,8 +170,8 @@ describe('RegExpUtils', () => {
             { actual: '///', expected: true },
             { actual: String.raw`/a\/`, expected: true },
             { actual: '/a[b/', expected: true },
-            // The underflow class: `/` followed only by lowercase letters.
-            // CoreLibs strips all of them and takes the regexp branch.
+            // `/` followed only by lowercase letters: not literal text for
+            // CoreLibs, but without a usable pattern.
             { actual: '/ads', expected: true },
             { actual: '/ab', expected: true },
         ])('isCoreLibsRegexArgument should return \'$expected\' for \'$actual\'', ({ actual, expected }) => {

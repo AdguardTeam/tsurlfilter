@@ -95,8 +95,11 @@ export class FrameMV2 extends FrameCommon {
      * `getContentScriptData` recomputes it on every call, and a configuration
      * change can produce a different set. Comparing the stored rule set
      * re-injects the ExtendedCSS data when it changes. The frame context is
-     * replaced on navigation, and `onCommitted` clears the rule set when the
-     * context survives, so it always describes the current document.
+     * replaced on navigation, and a commit clears the rule set when the
+     * context survives: `onCommitted` commits regular frames, while Firefox
+     * subframes commit in `onCompleted` for a 2xx HTML/XHTML subdocument
+     * response or in `onDOMContentLoaded` through `commitExtendedCssDocument`,
+     * so it always describes the current document.
      *
      * The hits statistics flag is not part of the state: the payload keeps its
      * rule strings, and its guard compares only them, so a flag-only change
@@ -140,8 +143,12 @@ export class FrameMV2 extends FrameCommon {
      * The startup pass creates a context for a page that was already loaded,
      * so that page can hold an instance applied before the current code ran.
      * Such a document needs a dispose even though no apply is recorded for it.
-     * Only the startup pass sets the flag, and `onCommitted` clears it: a new
-     * document starts without an instance.
+     * The flag is set by the startup pass, by a failed apply, and by a failed
+     * disposal: each failure may leave an instance in the document without
+     * proof that the recorded rule set describes it. A commit clears the flag:
+     * a new document starts without an instance. `onCommitted` commits regular
+     * frames, while Firefox subframes commit in `onCompleted` or
+     * `onDOMContentLoaded` through `commitExtendedCssDocument`.
      */
     public extCssInstanceMayExist = false;
 
@@ -179,4 +186,14 @@ export class FrameMV2 extends FrameCommon {
      * displayed.
      */
     public extCssInjectionChain?: ExtCssInjectionChain;
+
+    /**
+     * Whether CSS rules were already requested to be injected for this frame document.
+     */
+    public isCssInjected = false;
+
+    /**
+     * Whether JS rules were already requested to be injected for this frame document.
+     */
+    public isJsInjected = false;
 }
