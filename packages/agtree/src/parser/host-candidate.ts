@@ -1,18 +1,31 @@
 /**
- * @file Host-rule candidate check (parser layer).
+ * @file Host rule check (parser layer).
  *
- * Owns the cheap token-stream gate so the structural parser can classify host
- * candidates without importing the AST-builder layer. The AST builder imports
- * this predicate instead, preserving the parser → AST dependency direction.
+ * Has the cheap token-stream gate and the function that splits a host rule. The
+ * structural parser and the AST builder use the same functions, so they agree on
+ * what a host rule is.
  */
 
 import isIp from 'is-ip';
 
 import { TokenType } from '../tokenizer/token-types';
 import { isHostname, isHostnameAfterIp } from '../utils/hostname';
+import { findRuleEnd, findRuleStart } from '../utils/rule-range';
+import { StringUtils } from '../utils/string';
 
 import type { ParserContext } from './context';
-import { skipUntil, skipWs, tokenStart } from './context';
+import { skipUntil, tokenStart } from './context';
+
+/**
+ * Comment marker inside a host rule.
+ */
+const HOST_COMMENT_MARKER = '#';
+
+/**
+ * Matches the cosmetic separators that start with a `#`, e.g. `##`, `#@$?#` or
+ * `#%#`.
+ */
+const HASH_SEPARATOR_REGEX = /#@?(?:\$?\??|%)#/y;
 
 /**
  * Token-type lookup: `1` for token types that can legally appear in an
@@ -75,30 +88,103 @@ export function isHostRuleCandidate(ctx: ParserContext, startTi = 0, endTi = ctx
 }
 
 /**
- * Checks whether a part of a hosts file line has at least one hostname and
- * nothing else.
- *
- * @param ctx Parser context whose tokenizer output is loaded.
- * @param startTi Token index after the IP address.
- * @param endTi Token index of the comment.
- *
- * @returns Whether every word is a hostname.
+ * Range of a text in the source.
  */
-function hasOnlyHostnames(ctx: ParserContext, startTi: number, endTi: number): boolean {
-    let ti = skipWs(ctx, startTi, endTi);
-    if (ti >= endTi) {
-        return false;
-    }
+export interface TextRange {
+    /**
+     * Inclusive start offset.
+     */
+    start: number;
 
-    while (ti < endTi) {
-        const wordEndTi = skipUntil(ctx, ti, endTi, TokenType.Whitespace);
-        if (!isHostnameAfterIp(ctx.source.slice(tokenStart(ctx, ti), ctx.ends[wordEndTi - 1]))) {
-            return false;
+    /**
+     * Exclusive end offset.
+     */
+    end: number;
+}
+
+/**
+ * Parts of a host rule.
+ */
+export interface HostRuleParts {
+    /**
+     * IP address, or `null` if the rule is only a hostname.
+     */
+    ip: TextRange | null;
+
+    /**
+     * Hostnames. There is at least one.
+     */
+    hostnames: TextRange[];
+
+    /**
+     * Comment with its `#`, or `null` if there is none.
+     */
+    comment: TextRange | null;
+}
+
+/**
+ * Checks whether a cosmetic separator starts at an offset.
+ *
+ * @param source Source text.
+ * @param offset Offset to check.
+ *
+ * @returns Whether a separator starts there.
+ */
+function startsWithCosmeticSeparator(source: string, offset: number): boolean {
+    HASH_SEPARATOR_REGEX.lastIndex = offset;
+    return HASH_SEPARATOR_REGEX.test(source);
+}
+
+/**
+ * Finds the parts of a host rule. This is the only place that decides whether a
+ * text is a host rule and where its comment starts.
+ *
+ * After an IP address and hostnames, the first `#` starts the comment, whatever
+ * follows it. After a hostname without an IP address, only a `#` after white
+ * space does, because `example.org#ad` can be a part of a URL, and it must not
+ * start a cosmetic separator, because `example.org ##.ad` is a cosmetic rule.
+ *
+ * @param source Source text.
+ * @param start Inclusive start of the rule.
+ * @param end Exclusive end of the rule.
+ *
+ * @returns Parts of the rule, or `null` if it is not a host rule.
+ */
+export function splitHostRule(source: string, start: number, end: number): HostRuleParts | null {
+    const ruleEnd = findRuleEnd(source, start, end);
+    const hashIndex = source.indexOf(HOST_COMMENT_MARKER, start);
+    const hostsEnd = hashIndex === -1 || hashIndex >= ruleEnd ? ruleEnd : hashIndex;
+
+    const words: TextRange[] = [];
+    let i = findRuleStart(source, start, hostsEnd);
+    while (i < hostsEnd) {
+        const wordStart = i;
+        while (i < hostsEnd && !StringUtils.isWhitespace(source[i])) {
+            i += 1;
         }
-        ti = skipWs(ctx, wordEndTi, endTi);
+        words.push({ start: wordStart, end: i });
+        while (i < hostsEnd && StringUtils.isWhitespace(source[i])) {
+            i += 1;
+        }
     }
 
-    return true;
+    if (words.length === 0) {
+        return null;
+    }
+
+    const comment = hostsEnd < ruleEnd ? { start: hostsEnd, end: ruleEnd } : null;
+    const [first, ...rest] = words;
+    const firstWord = source.slice(first.start, first.end);
+
+    if (rest.length === 0) {
+        const isHost = isHostname(firstWord)
+            && (comment === null || (comment.start > first.end && !startsWithCosmeticSeparator(source, comment.start)));
+        return isHost ? { ip: null, hostnames: words, comment } : null;
+    }
+
+    return isIp(firstWord) && rest.every((word) => isHostnameAfterIp(source.slice(word.start, word.end)))
+        ? { ip: first, hostnames: rest, comment }
+        : null;
 }
 
 /**
@@ -115,33 +201,14 @@ function hasOnlyHostnames(ctx: ParserContext, startTi: number, endTi: number): b
  * has no comment.
  */
 export function findHostRuleComment(ctx: ParserContext, startTi: number, endTi: number): number {
-    const { types, source, ends } = ctx;
-
-    const firstTi = skipWs(ctx, startTi, endTi);
-    if (firstTi >= endTi || !isHostRuleCandidate(ctx, firstTi, endTi)) {
+    if (!isHostRuleCandidate(ctx, startTi, endTi)) {
         return -1;
     }
 
-    const commentTi = skipUntil(ctx, firstTi, endTi, TokenType.HashMark);
-    if (commentTi === firstTi || commentTi >= endTi) {
+    const commentTi = skipUntil(ctx, startTi, endTi, TokenType.HashMark);
+    if (commentTi >= endTi) {
         return -1;
     }
 
-    const spaceTi = skipUntil(ctx, firstTi, commentTi, TokenType.Whitespace);
-    const firstWord = source.slice(tokenStart(ctx, firstTi), ends[spaceTi - 1]);
-
-    // `0.0.0.0 example.com # comment`
-    if (isIp(firstWord)) {
-        return hasOnlyHostnames(ctx, spaceTi, commentTi) ? commentTi : -1;
-    }
-
-    // `example.com # comment`, but not `example.com ##.ad`, which has a
-    // cosmetic separator.
-    return spaceTi < commentTi
-        && skipWs(ctx, spaceTi, commentTi) === commentTi
-        && commentTi + 1 < endTi
-        && types[commentTi + 1] === TokenType.Whitespace
-        && isHostname(firstWord)
-        ? commentTi
-        : -1;
+    return splitHostRule(ctx.source, tokenStart(ctx, startTi), ctx.ends[endTi - 1]) === null ? -1 : commentTi;
 }

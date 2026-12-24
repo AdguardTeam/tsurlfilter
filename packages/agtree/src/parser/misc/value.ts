@@ -1,34 +1,92 @@
 /* eslint-disable no-param-reassign */
 
 /**
- * @file Value parser — standard and replace modifier value parsing.
+ * @file Value parser — finds the end of a modifier value.
+ *
+ * There is one method for each {@link ModifierValueForm}: standard values, header
+ * values, `$urlskip` steps, and values that replace text.
  *
  * Lowest level in the parser chain. Advances through tokens to
  * determine value boundaries without allocating strings.
  */
 
 import { TokenType } from '../../tokenizer/token-types';
-import { findUnescapedSlash, isRegexValueEnd, isStepEnd } from '../../utils/regex-pattern';
+import { ModifierValueForm } from '../../utils/modifier-value-form';
+import { findUnescapedSlash } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
-import { regionEquals, skipUntil } from '../context';
+import { skipUntil, skipWs } from '../context';
 import type { CursorParser } from '../types';
 
-const CHAR_LOWER_H = 0x68;
-const CHAR_LOWER_R = 0x72;
-const CHAR_LOWER_U = 0x75;
+/**
+ * Skips a regexp literal of a modifier value.
+ *
+ * @param ctx Parser context.
+ * @param ti Token index where the literal can start.
+ * @param end Exclusive end of the modifier list.
+ * @param isStep Whether the literal is a step of `$urlskip`.
+ *
+ * @returns Token index after the literal and its flags, or `ti` if there is no
+ * regexp.
+ */
+function skipRegexLiteral(ctx: ParserContext, ti: number, end: number, isStep: boolean): number {
+    const {
+        types,
+        source,
+        ends,
+        regexFinder,
+    } = ctx;
+
+    if (ti >= end || types[ti] !== TokenType.Slash) {
+        return ti;
+    }
+
+    const sourceEnd = ends[end - 1];
+    const closing = regexFinder.findClosingSlash(source, ends[ti], sourceEnd);
+    const literalEnd = closing === -1 ? -1 : regexFinder.findLiteralEnd(source, closing, sourceEnd, isStep);
+
+    while (ti < end && ends[ti] <= literalEnd) {
+        ti += 1;
+    }
+
+    return ti;
+}
 
 /**
  * Parsers for modifier values.
  *
- * Provides static methods for standard and replace modifier value parsing.
+ * Provides a static method for each form of a value, and {@link ValueParser.parse}
+ * that selects one of them.
  */
 export class ValueParser implements CursorParser {
     /**
      * Parses a modifier value up to the next `,`.
      *
+     * @param ctx Parser context.
+     * @param ti Token index at start of value.
+     * @param end Exclusive end of the modifier list.
+     * @param form Form of the value.
+     *
+     * @returns Token index at the separator comma or `end`.
+     */
+    public static parse(ctx: ParserContext, ti: number, end: number, form: ModifierValueForm): number {
+        switch (form) {
+            case ModifierValueForm.Header:
+                return ValueParser.parseHeader(ctx, ti, end);
+            case ModifierValueForm.Steps:
+                return ValueParser.parseSteps(ctx, ti, end);
+            case ModifierValueForm.Replace:
+                return ValueParser.parseReplace(ctx, ti, end);
+            default:
+                return ValueParser.parseStandard(ctx, ti, end);
+        }
+    }
+
+    /**
+     * Parses a modifier value up to the next `,`.
+     *
      * A `,` inside a regexp does not end the value. A regexp is `/…/` with
      * optional flags at the start of the value or after a `|`, e.g. in
-     * `$domain=example.com|/a,b/`.
+     * `$domain=example.com|/a,b/`. White space can stand around the `|`.
      *
      * @param ctx Parser context.
      * @param ti Token index at start of value.
@@ -37,29 +95,14 @@ export class ValueParser implements CursorParser {
      * @returns Token index at the separator comma or `end`.
      */
     public static parseStandard(ctx: ParserContext, ti: number, end: number): number {
-        const {
-            types,
-            source,
-            ends,
-            regexFinder,
-        } = ctx;
-        const sourceEnd = ends[end - 1];
+        const { types } = ctx;
 
         while (ti < end) {
-            if (types[ti] === TokenType.Tilde && ti + 1 < end) {
+            ti = skipWs(ctx, ti, end);
+            if (ti + 1 < end && types[ti] === TokenType.Tilde) {
                 ti += 1;
             }
-
-            if (types[ti] === TokenType.Slash) {
-                const closing = regexFinder.findClosingSlash(source, ends[ti], sourceEnd);
-                const regexEnd = closing === -1 ? -1 : regexFinder.skipFlags(source, closing + 1, sourceEnd);
-
-                if (regexEnd !== -1 && isRegexValueEnd(source, regexEnd, sourceEnd)) {
-                    while (ti < end && ends[ti] <= regexEnd) {
-                        ti += 1;
-                    }
-                }
-            }
+            ti = skipRegexLiteral(ctx, ti, end, false);
 
             while (ti < end && types[ti] !== TokenType.Comma && types[ti] !== TokenType.Pipe) {
                 ti += 1;
@@ -86,25 +129,10 @@ export class ValueParser implements CursorParser {
      * @returns Token index at the separator comma or `end`.
      */
     public static parseSteps(ctx: ParserContext, ti: number, end: number): number {
-        const {
-            types,
-            source,
-            ends,
-            regexFinder,
-        } = ctx;
-        const sourceEnd = ends[end - 1];
+        const { types } = ctx;
 
         while (ti < end) {
-            if (types[ti] === TokenType.Slash) {
-                const closing = regexFinder.findClosingSlash(source, ends[ti], sourceEnd);
-                const regexEnd = closing === -1 ? -1 : regexFinder.skipFlags(source, closing + 1, sourceEnd);
-
-                if (regexEnd !== -1 && isStepEnd(source, regexEnd, sourceEnd)) {
-                    while (ti < end && ends[ti] <= regexEnd) {
-                        ti += 1;
-                    }
-                }
-            }
+            ti = skipRegexLiteral(ctx, ti, end, true);
 
             while (ti < end && types[ti] !== TokenType.Comma && types[ti] !== TokenType.Whitespace) {
                 ti += 1;
@@ -169,47 +197,5 @@ export class ValueParser implements CursorParser {
         }
 
         return skipUntil(ctx, ti, end, TokenType.Comma);
-    }
-
-    /**
-     * Checks whether a modifier takes a `name:value` value.
-     *
-     * @param source Source string.
-     * @param start Start of the modifier name.
-     * @param end Exclusive end of the modifier name.
-     *
-     * @returns Whether the modifier matches a header.
-     */
-    public static isHeaderName(source: string, start: number, end: number): boolean {
-        switch (source.charCodeAt(start)) {
-            case CHAR_LOWER_H:
-                return regionEquals(source, start, end, 'header');
-            case CHAR_LOWER_R:
-                return regionEquals(source, start, end, 'requestheader')
-                    || regionEquals(source, start, end, 'responseheader');
-            default:
-                return false;
-        }
-    }
-
-    /**
-     * Checks whether a modifier takes a `/regexp/replacement/flags` value.
-     *
-     * @param source Source string.
-     * @param start Start of the modifier name.
-     * @param end Exclusive end of the modifier name.
-     *
-     * @returns Whether the modifier replaces text.
-     */
-    public static isReplaceName(source: string, start: number, end: number): boolean {
-        switch (source.charCodeAt(start)) {
-            case CHAR_LOWER_R:
-                return regionEquals(source, start, end, 'replace');
-            case CHAR_LOWER_U:
-                return regionEquals(source, start, end, 'urltransform')
-                    || regionEquals(source, start, end, 'uritransform');
-            default:
-                return false;
-        }
     }
 }

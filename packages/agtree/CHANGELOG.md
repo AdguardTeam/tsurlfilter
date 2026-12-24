@@ -101,14 +101,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   generated.
 - **BREAKING:** a line such as `## .ad` or `#@# .ad` is an element hiding rule,
   not a comment.
-- **BREAKING:** white space in a domain list, e.g.
-  `example.com, example.org##.ad`, and more than one `~` before a domain are an
-  `AdblockSyntaxError`.
-- **BREAKING:** an `#$#` rule with an unclosed or empty block, e.g.
-  `#$#.ad { color: red` or `#$#body { ; }`, with an at-rule other than `@media`,
-  or with an `@media` in another `@media` is an `AdblockSyntaxError`. This
-  includes text that looks like a snippet call with an empty block, e.g.
-  `#$#log {}`.
+- **BREAKING:** white space in a comma-separated domain list, e.g.
+  `example.com, example.org##.ad`, two `~` in a row, and an unknown flag of a
+  regexp domain, e.g. `/a/z,example.com##.ad`, are an `AdblockSyntaxError`.
+- **BREAKING:** an `#$#` rule with an empty block, e.g. `#$#body { ; }` or
+  `#$#log {}`, with an at-rule other than `@media` in place of the selector, or
+  with an `@media` in another `@media` is an `AdblockSyntaxError`. So is a rule
+  with an unclosed block, e.g. `#$#.ad { color: red`, if it does not start with a
+  word that can be a snippet name.
 - **BREAKING:** an empty `#%#//scriptlet()` call is allowed only in an exception
   rule. `##+js` without parentheses and an empty call in an Adblock Plus snippet
   chain are an `AdblockSyntaxError`.
@@ -229,10 +229,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   variadic arguments and uBO tokens expose the documented fields.
 - **BREAKING:** the modifier list of a network or cosmetic rule is stricter.
   Text after a modifier name, e.g. `$script,third-party.x`, and white space
-  after the `$` or next to a `,`, `~` or `=` of the list, e.g. `$script, image`,
-  are an `AdblockSyntaxError`.
-- White space before the `$` of a modifier list belongs to the pattern, e.g. in
-  `||example.com^ $script`.
+  next to the `$`, `,`, `~` or `=` of the list, e.g. `$script, image` or
+  `||example.com^ $script`, are an `AdblockSyntaxError`.
 - `CosmeticRuleSeparatorUtils.find()` finds the same separator as the parser,
   also after a space.
 - **BREAKING:** a line feed or a carriage return inside a single rule is an
@@ -282,14 +280,15 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   property with an `undefined` value.
 - `:matches-media()` converts to an AdGuard CSS injection rule with a media
   query, e.g. `##.ad:matches-media(print)` to
-  `#$#@media print { .ad { display: none !important; } }`.
+  `#$#@media print { .ad { display: none !important; } }`. The negated operator
+  converts to `@media not`.
 - **BREAKING:** conversion to AdGuard syntax reports an error instead of
   returning a rule that does not work or has another meaning. This includes
   redirect resources without an AdGuard equivalent, e.g. `$redirect=unknown`,
   the `:others()` and `:watch-attr()` operators, negated aliases such as
-  `$~inline-script`, negated domains or paths before `##^responseheader()`, a
-  `[min-length]` greater than `[max-length]`, and more than one `$domain` in the
-  result, e.g. for `$domain=example.com,from=example.org`.
+  `$~inline-script` or `$~ehide`, negated domains or paths before `##^responseheader()`, a
+  `[min-length]` greater than `[max-length]`, and more than one `$domain`,
+  e.g. `$domain=example.com,from=example.org`.
 - **BREAKING:** uBlock Origin and Adblock Plus scriptlets without an AdGuard
   equivalent, e.g. `##+js(foo)`, are reported as conversion errors. This
   includes scriptlets that only have a trusted counterpart, e.g. `##+js(rpnt)`.
@@ -300,6 +299,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `$from` converts to `$domain`.
 - `[-ext-abp-has="…"]` converts to `:has()`, and
   `@@||example.com^$csp,inline-script` converts to `@@||example.com^$csp`.
+- `:matches-path()` with a `[`, `]` or `,` in a plain path converts to a valid
+  `[$path=…]`, e.g. `##.ad:matches-path(/a,b)` to `[$path=/\\/a\,b/]##.ad`.
+- Rules that AdGuard converts to a trusted scriptlet, e.g.
+  `#$#replace-argument foo 0 a`, report an error when they are converted to
+  uBlock Origin syntax.
 - Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled
   escapes.
 - `! Diff-Path:`, `! Diff-Expires:` and `! Redirect:` are parsed as
@@ -327,9 +331,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   an unescaped `/`, so `/cdn-cgi/trace$xhr` is a plain pattern and
   `/^https://example\.com\//` is a regular expression.
 - With `parseHostRules`, every valid hostname is a `HostRule`, e.g. `localhost`,
-  and names such as `_200x250.png` are not. The name can have capital letters. A
-  name without an IP address can have only ASCII characters, so `пример.рф` is
-  not a host rule.
+  and names such as `_200x250.png` are not.
+- With `parseHostRules`, a hostname without an IP address can have capital
+  letters, but only ASCII characters, so `пример.рф` is not a host rule.
 - In a `HostRule`, an IPv6 address can have a zone index, e.g. `fe80::1%lo0`, and
   a comment can contain any text and can start directly after the hostname, e.g.
   `0.0.0.0 example.com#comment`.
@@ -492,7 +496,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   left unterminated keeps its raw text.
 - uBO→ADG conversion preserves a scriptlet parameter whose closing quote is
   escaped, so `lnk2.cc##+js(aeld, , '\')` becomes
-  `lnk2.cc#%#//scriptlet('ubo-aeld', '', '\')`.
+  `lnk2.cc#%#//scriptlet("ubo-aeld", "", "'\'")`.
 - `RuleParserPipeline.parseRange` rejects a non-zero `dataOffset` for cosmetic
   rules instead of producing a rule with an empty selector and no domains.
 - A parameter list with more than 32 entries (`!#safari_cb_affinity(...)`,

@@ -53,6 +53,7 @@ import { SPECIAL_PSEUDO_CLASS_NAMES } from '../../utils/special-pseudo-classes';
 import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
+import { PseudoClasses } from '../css';
 import { UBO_ONLY_PSEUDO_CLASSES } from '../data/css';
 
 /**
@@ -89,11 +90,6 @@ const AdgPseudoClasses = {
     Contains: 'contains',
     Xpath: 'xpath',
 } as const;
-
-/**
- * Adblock Plus alias of `:contains()`, uBlock Origin accepts it too.
- */
-const ABP_CONTAINS_PSEUDO_CLASS = '-abp-contains';
 
 /**
  * Set of {@link UboPseudoClasses}.
@@ -1384,7 +1380,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
                     case 'PseudoClassSelector': {
                         // The converters below compare the name with lowercase literals
                         let name = selector.name.value.toLowerCase();
-                        if (shouldMergeUboTextSelectors && name === ABP_CONTAINS_PSEUDO_CLASS) {
+                        if (shouldMergeUboTextSelectors && name === PseudoClasses.AbpContains) {
                             name = AdgPseudoClasses.Contains;
                         }
                         if (UBO_ONLY_PSEUDO_CLASSES.has(name) || (

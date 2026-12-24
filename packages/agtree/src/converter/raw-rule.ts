@@ -36,6 +36,24 @@ export class RawRuleConverter extends BaseConverter {
      * @throws If the rule is invalid or cannot be converted.
      */
     public static convertToAdg(rawRule: string): ConversionResult<string, string[]> {
+        try {
+            return RawRuleConverter.convert(rawRule);
+        } finally {
+            // Release the rule text and the grown token buffers
+            sharedRuleParser.reset();
+        }
+    }
+
+    /**
+     * Converts a rule with the shared parser, which keeps the text of the rule.
+     *
+     * @param rawRule Raw rule text to convert.
+     *
+     * @returns Conversion result as in {@link convertToAdg}.
+     *
+     * @throws If the rule is invalid or cannot be converted.
+     */
+    private static convert(rawRule: string): ConversionResult<string, string[]> {
         let ruleNode: AnyRule;
 
         try {

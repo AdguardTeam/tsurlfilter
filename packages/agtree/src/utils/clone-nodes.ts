@@ -8,6 +8,7 @@ import {
     type AnyRule,
     type AppList,
     type CommentRule,
+    CosmeticRuleType,
     type CssAtRule,
     type CssAtRulePrelude,
     type CssBlock,
@@ -32,6 +33,8 @@ import {
     type Modifier,
     type ModifierList,
     type NetworkRule,
+    NetworkRuleType,
+    NodeType,
     type Parameter,
     type ParameterList,
     type PreProcessorCommentRule,
@@ -69,12 +72,44 @@ function cloneStructure<T>(value: T): T {
         return items as T;
     }
 
-    const result = {} as T;
-    const keys = Object.keys(value) as (keyof T)[];
-    for (let i = 0; i < keys.length; i += 1) {
-        result[keys[i]] = cloneStructure(value[keys[i]]);
+    // Copying the whole object first is several times faster than adding the
+    // properties one by one
+    const result = { ...value };
+    // eslint-disable-next-line no-restricted-syntax, guard-for-in
+    for (const key in result) {
+        const item = result[key];
+        if (item !== null && typeof item === 'object') {
+            result[key] = cloneStructure(item);
+        }
     }
     return result;
+}
+
+/**
+ * Clones a list of nodes with a known clone function.
+ *
+ * @param nodes Nodes to clone.
+ * @param clone Clone function of one node.
+ *
+ * @returns Cloned nodes.
+ */
+function cloneAll<T>(nodes: readonly T[], clone: (node: T) => T): T[] {
+    const result = new Array<T>(nodes.length);
+    for (let i = 0; i < nodes.length; i += 1) {
+        result[i] = clone(nodes[i]);
+    }
+    return result;
+}
+
+/**
+ * Clones a node that has only primitive properties.
+ *
+ * @param node Node to clone.
+ *
+ * @returns Cloned node.
+ */
+function cloneLeaf<T extends object>(node: T): T {
+    return { ...node };
 }
 
 /**
@@ -140,7 +175,15 @@ export function cloneParameterList(node: ParameterList): ParameterList {
  * @returns Cloned Modifier node.
  */
 export function cloneModifier(node: Modifier): Modifier {
-    return cloneStructure(node);
+    // Most nodes of a list are in the network and element hiding rules. The
+    // functions that name the children of these nodes are about three times
+    // faster than the general one.
+    const result = { ...node };
+    result.name = cloneLeaf(node.name);
+    if (node.value) {
+        result.value = node.value.type === NodeType.Raw ? cloneLeaf(node.value) : cloneStructure(node.value);
+    }
+    return result;
 }
 
 /**
@@ -151,7 +194,9 @@ export function cloneModifier(node: Modifier): Modifier {
  * @returns Cloned ModifierList node.
  */
 export function cloneModifierList(node: ModifierList): ModifierList {
-    return cloneStructure(node);
+    const result = { ...node };
+    result.children = cloneAll(node.children, cloneModifier);
+    return result;
 }
 
 /**
@@ -162,7 +207,9 @@ export function cloneModifierList(node: ModifierList): ModifierList {
  * @returns Cloned DomainList node.
  */
 export function cloneDomainList(node: DomainList): DomainList {
-    return cloneStructure(node);
+    const result = { ...node };
+    result.children = cloneAll(node.children, cloneLeaf);
+    return result;
 }
 
 /**
@@ -234,9 +281,6 @@ export function cloneCssAtRulePrelude(node: CssAtRulePrelude): CssAtRulePrelude 
 /**
  * Clones a `CssRule` node (a CSS qualified rule with selector prelude and block).
  *
- * Both `prelude` (`SelectorList | Raw`) and `block` (`CssBlock | Raw`) are
- * dispatched to the appropriate clone function based on their type.
- *
  * @param node CssRule to clone.
  *
  * @returns Cloned CssRule.
@@ -247,9 +291,6 @@ export function cloneCssRule(node: CssRule): CssRule {
 
 /**
  * Clones a `CssAtRule` node (e.g., `@media`, `@supports`, `@charset`).
- *
- * Handles `null` as well as `CssAtRulePrelude | Raw` for `prelude`, and
- * `null` as well as `CssBlock | Raw` for `block`.
  *
  * @param node CssAtRule to clone.
  *
@@ -278,7 +319,11 @@ export function cloneUboSelector(node: UboSelector): UboSelector {
  * @returns Cloned ElementHidingRuleBody.
  */
 export function cloneElementHidingRuleBody(node: ElementHidingRuleBody): ElementHidingRuleBody {
-    return cloneStructure(node);
+    const result = { ...node };
+    result.selectorList = node.selectorList.type === NodeType.Raw
+        ? cloneLeaf(node.selectorList)
+        : cloneStructure(node.selectorList);
+    return result;
 }
 
 /**
@@ -296,9 +341,6 @@ export function cloneScriptletInjectionRuleBody(
 
 /**
  * Clones a `CssInjectionRuleBody` node.
- *
- * Handles both `Raw` and `SelectorList` variants for `selectorList` and
- * `declarationList`.
  *
  * @param node CssInjectionRuleBody to clone.
  *
@@ -320,10 +362,7 @@ export function cloneHtmlFilteringRuleBody(node: HtmlFilteringRuleBody): HtmlFil
 }
 
 /**
- * Clones an expression node recursively.
- *
- * Handles `Variable`, `Operator` (with recursive `left`/`right`), and
- * `Parenthesis` (with recursive `expression`).
+ * Clones an expression node with its operands.
  *
  * @param node Expression node to clone.
  *
@@ -357,9 +396,6 @@ export function cloneMetadataCommentRule(node: MetadataCommentRule): MetadataCom
 
 /**
  * Clones a `PreProcessorCommentRule` node.
- *
- * The `params` field can be a `Value`, `ParameterList`, or any expression
- * node tree — each is handled accordingly.
  *
  * @param node PreProcessorCommentRule to clone.
  *
@@ -401,7 +437,14 @@ export function cloneHintCommentRule(node: HintCommentRule): HintCommentRule {
  * @returns Cloned ElementHidingRule.
  */
 export function cloneElementHidingRule(node: ElementHidingRule): ElementHidingRule {
-    return cloneStructure(node);
+    const result = { ...node };
+    result.domains = cloneDomainList(node.domains);
+    result.separator = cloneLeaf(node.separator);
+    result.body = cloneElementHidingRuleBody(node.body);
+    if (node.modifiers) {
+        result.modifiers = cloneModifierList(node.modifiers);
+    }
+    return result;
 }
 
 /**
@@ -494,7 +537,12 @@ export function cloneInvalidRule(node: InvalidRule): InvalidRule {
  * @returns Cloned NetworkRule.
  */
 export function cloneNetworkRule(node: NetworkRule): NetworkRule {
-    return cloneStructure(node);
+    const result = { ...node };
+    result.pattern = cloneLeaf(node.pattern);
+    if (node.modifiers) {
+        result.modifiers = cloneModifierList(node.modifiers);
+    }
+    return result;
 }
 
 /**
@@ -516,7 +564,14 @@ export function cloneHostRule(node: HostRule): HostRule {
  * @returns Cloned rule node.
  */
 export function cloneRule(rule: AnyRule): AnyRule {
-    return cloneStructure(rule);
+    switch (rule.type) {
+        case CosmeticRuleType.ElementHidingRule:
+            return cloneElementHidingRule(rule);
+        case NetworkRuleType.NetworkRule:
+            return cloneNetworkRule(rule);
+        default:
+            return cloneStructure(rule);
+    }
 }
 
 /**
@@ -527,5 +582,7 @@ export function cloneRule(rule: AnyRule): AnyRule {
  * @returns Cloned FilterList node.
  */
 export function cloneFilterList(node: FilterList): FilterList {
-    return cloneStructure(node);
+    const result = { ...node };
+    result.children = cloneAll(node.children, cloneRule);
+    return result;
 }

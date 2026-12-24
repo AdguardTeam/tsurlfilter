@@ -5,6 +5,7 @@ import {
     CSS_NOT_PSEUDO,
     EMPTY,
     OPEN_CURLY_BRACKET,
+    SEMICOLON,
     SPACE,
 } from '../../utils/constants';
 import { BaseGenerator } from '../base-generator';
@@ -105,11 +106,39 @@ export class AdgCssInjectionGenerator extends BaseGenerator {
         }
 
         // The strings and unquoted URLs are matched to skip the text in them
-        return declarations
-            .replace(COMMENT_OR_TEXT, (match) => (match.startsWith('/*') ? EMPTY : match))
+        return AdgCssInjectionGenerator.removeComments(declarations)
             .replace(REMOVAL_OR_TEXT, (match, start?: string) => (
                 start === undefined ? match : `${start}remove: true`
             ))
             .trim();
+    }
+
+    /**
+     * Removes the comments of a declaration list. The white space around a
+     * comment before or after a `;` is not a part of a declaration, so it goes
+     * too.
+     *
+     * @param declarations Declaration list.
+     *
+     * @returns Declaration list without comments.
+     */
+    private static removeComments(declarations: string): string {
+        const parts: string[] = [];
+        let start = 0;
+
+        for (const { 0: text, index } of declarations.matchAll(COMMENT_OR_TEXT)) {
+            if (text.startsWith('/*')) {
+                parts.push(declarations.slice(start, index));
+                start = index + text.length;
+            }
+        }
+
+        return parts.reduceRight((after, before) => {
+            const rest = after.trimStart();
+            if (rest === EMPTY || rest.startsWith(SEMICOLON)) {
+                return before.trimEnd() + rest;
+            }
+            return before.trimEnd().endsWith(SEMICOLON) ? `${before.trimEnd()}${SPACE}${rest}` : before + after;
+        }, declarations.slice(start));
     }
 }

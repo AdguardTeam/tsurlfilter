@@ -63,7 +63,7 @@ function findClosingQuote(s: string, start: number): number {
     return -1;
 }
 
-const PseudoClasses = {
+export const PseudoClasses = {
     AbpContains: '-abp-contains',
     AbpHas: '-abp-has',
     Contains: 'contains',

@@ -1,5 +1,3 @@
-/* eslint-disable no-param-reassign */
-
 /**
  * @file Finds the cosmetic separator of a rule.
  *
@@ -14,13 +12,8 @@ import { collectRegexValueRegions, type RegexValueRegion } from '../utils/regex-
 
 import type { ParserContext } from './context';
 import { skipWs, tokenStart } from './context';
-import { cosmeticSepStartIndex, findCosmeticSeparator } from './cosmetic-separator';
+import { cosmeticSepStartIndex, findCosmeticSeparator, MAX_SEP_TOKEN_COUNT } from './cosmetic-separator';
 import { findAdgModifierListEnd, hasAdgModifierList } from './misc/modifier-list-end';
-
-/**
- * Number of tokens in the longest cosmetic separator.
- */
-const MAX_SEPARATOR_TOKENS = 5;
 
 /**
  * Checks whether a token closes a regexp domain: a `/` before a `,` or a
@@ -39,7 +32,7 @@ function endsRegexDomain(types: Uint8Array, ti: number, endTi: number): boolean 
     if (types[ti + 1] === TokenType.Comma) {
         return true;
     }
-    const sep = findCosmeticSeparator(types, Math.min(ti + 1 + MAX_SEPARATOR_TOKENS, endTi), ti + 1);
+    const sep = findCosmeticSeparator(types, Math.min(ti + 1 + MAX_SEP_TOKEN_COUNT, endTi), ti + 1);
     return sep !== -1 && cosmeticSepStartIndex(sep) === ti + 1;
 }
 
@@ -56,12 +49,53 @@ interface DomainListPosition {
      * Whether a domain starts at the token.
      */
     isDomainStart: boolean;
+    /**
+     * Whether a `[` can open a character class. A class that is never closed
+     * makes the search read the whole rule, so this happens only once.
+     */
+    hasClasses: boolean;
 }
 
 /**
  * Reused for every rule, so the search does not allocate.
  */
-const position: DomainListPosition = { ti: 0, isDomainStart: true };
+const position: DomainListPosition = { ti: 0, isDomainStart: true, hasClasses: true };
+
+/**
+ * Finds the `/` that closes a regexp domain.
+ *
+ * A `/` in a character class does not close it, e.g. in `/a[/,##b]/##.ad`. If no
+ * `/` outside of a class closes it, classes do not count.
+ *
+ * @param types Token types.
+ * @param startTi Token index after the opening `/`.
+ * @param endTi Exclusive end of the rule.
+ *
+ * @returns Token index of the `/`, or `-1` if there is none.
+ */
+function findRegexDomainEnd(types: Uint8Array, startTi: number, endTi: number): number {
+    let isInClass = false;
+    let inClassTi = -1;
+
+    for (let ti = startTi; ti < endTi; ti += 1) {
+        const type = types[ti];
+        if (type === TokenType.OpenSquare) {
+            isInClass = position.hasClasses;
+        } else if (type === TokenType.CloseSquare) {
+            isInClass = false;
+        } else if (type === TokenType.Slash && !(isInClass && inClassTi !== -1) && endsRegexDomain(types, ti, endTi)) {
+            if (!isInClass) {
+                return ti;
+            }
+            inClassTi = ti;
+        }
+    }
+
+    if (inClassTi !== -1) {
+        position.hasClasses = false;
+    }
+    return inClassTi;
+}
 
 /**
  * Finds the regexp domain that contains a separator, e.g. the one in
@@ -86,11 +120,8 @@ function skipRegexDomain(
         const type = types[ti];
 
         if (type === TokenType.Slash && isDomainStart) {
-            let closingTi = ti + 1;
-            while (closingTi < endTi && !endsRegexDomain(types, closingTi, endTi)) {
-                closingTi += 1;
-            }
-            if (closingTi >= endTi) {
+            const closingTi = findRegexDomainEnd(types, ti + 1, endTi);
+            if (closingTi === -1) {
                 // No later separator is inside of a regexp domain either
                 position.ti = endTi;
                 return -1;
@@ -162,7 +193,7 @@ export function findRuleSeparator(ctx: ParserContext, startTi: number, endTi: nu
     const { types } = ctx;
     let domainsTi = startTi;
 
-    if (types[startTi] === TokenType.OpenSquare && hasAdgModifierList(ctx, startTi, endTi)) {
+    if (hasAdgModifierList(ctx, startTi, endTi)) {
         const listEndTi = findAdgModifierListEnd(ctx, startTi + 2, endTi);
         if (listEndTi !== -1) {
             domainsTi = skipWs(ctx, listEndTi + 1, endTi);
@@ -172,6 +203,7 @@ export function findRuleSeparator(ctx: ParserContext, startTi: number, endTi: nu
     let sep = findCosmeticSeparator(types, endTi, domainsTi);
     position.ti = domainsTi;
     position.isDomainStart = true;
+    position.hasClasses = true;
     let regions: readonly RegexValueRegion[] | null = null;
     let regionIndex = 0;
 

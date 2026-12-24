@@ -43,9 +43,9 @@ export interface RuleParserOptions {
     ignoreNetwork?: boolean;
 
     /**
-     * Whether a line that starts with an IP address and a hostname is a host
-     * rule. In a host rule, the text after the first `#` is a comment. Defaults
-     * to `false`.
+     * Whether a line is a host rule if it is an IP address with hostnames or
+     * only a hostname, e.g. `localhost`. The text after a `#` can be a comment.
+     * Defaults to `false`.
      */
     parseHostRules?: boolean;
 }

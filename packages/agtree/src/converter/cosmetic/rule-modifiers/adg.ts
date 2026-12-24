@@ -3,23 +3,28 @@
  */
 
 import { createModifierNode } from '../../../ast-utils/modifiers';
+import { UboPseudoName } from '../../../common/ubo-selector-common';
 import { RuleConversionError } from '../../../errors/rule-conversion-error';
 import { type Modifier, type ModifierList } from '../../../nodes';
 import { clone } from '../../../utils/clone';
 import {
+    ADG_PATH_MODIFIER,
     CLOSE_SQUARE_BRACKET,
     COMMA,
     ESCAPE_CHARACTER,
     OPEN_SQUARE_BRACKET,
-    REGEX_MARKER,
+    UBO_MATCHES_PATH_OPERATOR,
 } from '../../../utils/constants';
 import { MultiValueMap } from '../../../utils/multi-value-map';
 import { RegExpUtils } from '../../../utils/regexp';
 import { StringUtils } from '../../../utils/string';
 import { type ConversionResult, createConversionResult } from '../../base-interfaces/conversion-result';
 
-const UBO_MATCHES_PATH_OPERATOR = 'matches-path';
-const ADG_PATH_MODIFIER = 'path';
+/**
+ * Names of the uBO operators. Any other name in a modifier list is the name of an
+ * AdGuard modifier.
+ */
+const UBO_OPERATORS: ReadonlySet<string> = new Set(Object.values(UboPseudoName));
 
 /**
  * Special characters in modifier regexps that should be escaped.
@@ -32,11 +37,18 @@ const SPECIAL_MODIFIER_REGEX_CHARS = new Set([
 ]);
 
 /**
+ * Matches a plain path that cannot stand in a modifier list as it is.
+ */
+const UNSAFE_PLAIN_PATH_REGEX = /[[\],]|\\$/;
+
+/**
  * Helper class for converting cosmetic rule modifiers from uBO to ADG.
  */
 export class AdgCosmeticRuleModifierConverter {
     /**
-     * Converts a uBO cosmetic rule modifier list to ADG, if possible.
+     * Converts a uBO cosmetic rule modifier list to ADG, if possible. AdGuard
+     * modifiers stay in the list, e.g. the ones of
+     * `[$path=/x]example.com##^script:contains(x)`.
      *
      * @see {@link https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#cosmetic-filter-operators}
      *
@@ -58,23 +70,15 @@ export class AdgCosmeticRuleModifierConverter {
                     throw new RuleConversionError(`'${UBO_MATCHES_PATH_OPERATOR}' operator requires a value`);
                 }
 
-                const value = RegExpUtils.isRegexPattern(modifier.value.value)
-                    ? StringUtils.escapeCharacters(modifier.value.value, SPECIAL_MODIFIER_REGEX_CHARS)
-                    : modifier.value.value;
-
                 // Convert uBO's `:matches-path(...)` operator to ADG's `$path=...` modifier
                 conversionMap.add(
                     index,
                     createModifierNode(
                         ADG_PATH_MODIFIER,
-                        // We should negate the regexp if the modifier is an exception
-                        modifier.exception
-                            // eslint-disable-next-line max-len
-                            ? `${REGEX_MARKER}${RegExpUtils.negateRegexPattern(RegExpUtils.patternToRegexp(value))}${REGEX_MARKER}`
-                            : value,
+                        AdgCosmeticRuleModifierConverter.convertPath(modifier.value.value, modifier.exception),
                     ),
                 );
-            } else {
+            } else if (UBO_OPERATORS.has(modifier.name.value)) {
                 throw new RuleConversionError(
                     `uBO operator ':${modifier.name.value}()' has no AdGuard equivalent`,
                 );
@@ -97,5 +101,32 @@ export class AdgCosmeticRuleModifierConverter {
 
         // Otherwise, just return the original modifier list
         return createConversionResult(modifierList, false);
+    }
+
+    /**
+     * Converts the argument of `:matches-path()` to the value of `$path`.
+     *
+     * A `[`, `]` or `,` needs an escape in the modifier list, but AdGuard removes
+     * the escapes only from regexps. So a plain path with one of these characters,
+     * or with a `\\` that would escape the end of the value, is written as a regexp.
+     *
+     * @param path Argument of the operator.
+     * @param isNegated Whether the operator is negated.
+     *
+     * @returns Value of the modifier.
+     */
+    private static convertPath(path: string, isNegated = false): string {
+        const isRegex = RegExpUtils.isRegexPattern(path);
+        const needsEscape = isRegex || UNSAFE_PLAIN_PATH_REGEX.test(path);
+        let value = path;
+
+        if (needsEscape) {
+            const regex = isRegex ? path : RegExpUtils.ensureSlashes(RegExpUtils.patternToRegexp(path));
+            value = StringUtils.escapeCharacters(regex, SPECIAL_MODIFIER_REGEX_CHARS);
+        }
+
+        return isNegated
+            ? RegExpUtils.ensureSlashes(RegExpUtils.negateRegexPattern(RegExpUtils.patternToRegexp(value)))
+            : value;
     }
 }

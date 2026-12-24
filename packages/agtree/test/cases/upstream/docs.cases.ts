@@ -258,13 +258,11 @@ const cases: Case[] = [
         id: 'doc-network-024',
         input: '||example.com^ $script',
         spec: ['NET-14'],
-        facts: {
-            kind: 'Network',
-            type: 'NetworkRule',
-            syntax: 'Common',
-            pattern: '||example.com^ ',
-            modifiers: ['script'],
+        error: {
+            code: 'AdblockSyntaxError',
+            at: ' ',
         },
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-network-025',
@@ -4371,7 +4369,8 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            error: true,
+            output: ['example.com#$#@media not (min-width: 800px) { .ad { display: none !important; } }'],
+            isConverted: true,
         },
         roundTripKnown: KnownIssue.V6Architecture,
         dialects: {

@@ -11,6 +11,8 @@
 
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { TokenType } from '../../tokenizer/token-types';
+import { getModifierValueForm } from '../../utils/modifier-value-form';
+import { isRegexLiteral } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
 import {
     regionEquals,
@@ -35,7 +37,6 @@ import {
 import type { RecordParser } from '../types';
 
 import { getModifierValueKind } from './modifier-kind';
-import { isRegexLiteral } from './regex-literal';
 import { ValueParser } from './value';
 
 type ModifierBounds = {
@@ -66,7 +67,7 @@ type ModifierBounds = {
  *
  * @throws AdblockSyntaxError if the token is white space.
  */
-function rejectWhitespace(ctx: ParserContext, ti: number, endTi: number): void {
+export function rejectWhitespace(ctx: ParserContext, ti: number, endTi: number): void {
     if (ti < endTi && ctx.types[ti] === TokenType.Whitespace) {
         throw new AdblockSyntaxError(
             'White space is not allowed next to a separator of the modifier list',
@@ -267,20 +268,8 @@ export class ModifierParser implements RecordParser {
                 ? tokenStart(ctx, ti)
                 : ctx.ends[ti - 1];
 
-            // Dispatch to value parser based on modifier name
-            let valEndTi: number;
-
-            if (ti >= tokenCount) {
-                valEndTi = ti;
-            } else if (ValueParser.isReplaceName(ctx.source, nameStartIdx, nameEndIdx)) {
-                valEndTi = ValueParser.parseReplace(ctx, ti, tokenCount);
-            } else if (ValueParser.isHeaderName(ctx.source, nameStartIdx, nameEndIdx)) {
-                valEndTi = ValueParser.parseHeader(ctx, ti, tokenCount);
-            } else if (regionEquals(ctx.source, nameStartIdx, nameEndIdx, 'urlskip')) {
-                valEndTi = ValueParser.parseSteps(ctx, ti, tokenCount);
-            } else {
-                valEndTi = ValueParser.parseStandard(ctx, ti, tokenCount);
-            }
+            const form = getModifierValueForm(ctx.source, nameStartIdx, nameEndIdx);
+            const valEndTi = ti < tokenCount ? ValueParser.parse(ctx, ti, tokenCount, form) : ti;
 
             // `$name=` with an empty value: 4.x rejects every modifier this
             // way, including the ones that take no value (`$script=`).
@@ -311,10 +300,9 @@ export class ModifierParser implements RecordParser {
             ? getModifierValueKind(ctx.source, nameStartIdx, nameEndIdx)
             : MOD_KIND_UNKNOWN;
 
-        // If name-based kind is unknown but value looks like a regex literal,
-        // delegate detection to the shared isRegexLiteral helper.
+        // The name does not tell the kind, so the value does
         if (valueKind === MOD_KIND_UNKNOWN && valStart !== NO_VALUE
-            && isRegexLiteral(types, valTokenStartTi, ti)) {
+            && isRegexLiteral(ctx.source, valStart, valEnd)) {
             valueKind = MOD_KIND_REGEX;
         }
 

@@ -257,9 +257,11 @@ describe('CSS injection body', () => {
     });
 
     it.each<[string, BodyText]>([
+        ['.ad { color: red /* } */; }', { selector: '.ad', declarations: 'color: red /* } */;' }],
+        ['.ad /* { */ { color: red; }', { selector: '.ad /* { */', declarations: 'color: red;' }],
         ['div[data-x="{"] { padding: 0; }', { selector: 'div[data-x="{"]', declarations: 'padding: 0;' }],
         ["div[data-x='{'] { padding: 0; }", { selector: "div[data-x='{']", declarations: 'padding: 0;' }],
-    ])('ignores a brace inside a string: %s', (input, expected) => {
+    ])('ignores a brace inside a string or a comment: %s', (input, expected) => {
         expectBody(parseCssInjectionComponent(input), expected);
     });
 
@@ -302,6 +304,9 @@ describe('CSS injection body', () => {
         ['body { }', 'CSS injection declaration list is empty'],
         ['body { ; }', 'CSS injection declaration list is empty'],
         ['body {;;}', 'CSS injection declaration list is empty'],
+        ['body { /* x */ }', 'CSS injection declaration list is empty'],
+        ['body { ; /* x */ ; }', 'CSS injection declaration list is empty'],
+        ['.ad { color: red /* } */', 'Missing closing brace in CSS injection body'],
         ['@media print { @media screen { body { padding: 0; } } }', "A nested '@media' is not supported"],
         ['@supports (a: b) { body { padding: 0; } }', "Unsupported at-rule '@supports', only '@media' is supported"],
         ['@media { body { padding: 0; } }', 'Media query list is empty'],
@@ -312,6 +317,7 @@ describe('CSS injection body', () => {
     it.each([
         ['#$?#abp-snippet', 'Missing opening brace'],
         ['#@$?#abp-snippet', 'Missing opening brace'],
+        ['#$#.ad { color: red /* } */', 'Missing closing brace'],
         ['#$#.textad { remove: false; }', "the 'remove' property only accepts the value 'true'"],
     ])('rejects the complete rule %s', (input, message) => {
         expect(() => parseAst(input)).toThrow(message);

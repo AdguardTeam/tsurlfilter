@@ -645,7 +645,10 @@ export class RuleParserPipeline {
             }
 
             case RuleKind.Network: {
-                const result = NetworkRuleAstBuilder.parse(ctx.source, ctx.data, dataOffset, options);
+                const hostRule = options?.parseHostRules && isHostRuleCandidate(ctx, startTi, endTi)
+                    ? HostRuleAstBuilder.parse(ctx.source, options, ruleStart, ruleEnd)
+                    : null;
+                const result = hostRule ?? NetworkRuleAstBuilder.parse(ctx.source, ctx.data, dataOffset, options);
                 if (options?.isLocIncluded) {
                     result.start = ruleStart;
                     result.end = ruleEnd;

@@ -12,7 +12,8 @@
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { REGION_DOMAINS } from '../../errors/capacity-overflow-error';
 import { TokenType } from '../../tokenizer/token-types';
-import { LIST_PARSE_ERROR_PREFIX, REGEXP_FLAGS } from '../../utils/constants';
+import { LIST_PARSE_ERROR_PREFIX } from '../../utils/constants';
+import { skipRegexFlags } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
 import {
     CTX_STATUS_HARD_CAP,
@@ -96,7 +97,7 @@ export class DomainListParser implements StructuralParser {
         while (itemStartTi < endTi) {
             // Find the end of this item (next separator or endTi)
             let itemEndTi = itemStartTi;
-            let bracketDepth = 0;
+            let isInClass = false;
             let parenDepth = 0;
             let braceDepth = 0;
             let inRegex = false;
@@ -112,6 +113,7 @@ export class DomainListParser implements StructuralParser {
             // before looking for the opening slash.
             let regexStartTi = itemStartTi;
             if (types[regexStartTi] === TokenType.Tilde) {
+                DomainListParser.checkExceptionMarker(ctx, itemStartTi, endTi, separatorType);
                 regexStartTi = skipWs(ctx, regexStartTi + 1, endTi);
             }
 
@@ -136,11 +138,11 @@ export class DomainListParser implements StructuralParser {
                         doubleSeparatorTi = itemEndTi;
                     }
 
-                    // Track depth for brackets, parens, braces
-                    if (t === TokenType.OpenSquare) {
-                        bracketDepth += 1;
-                    } else if (t === TokenType.CloseSquare) {
-                        bracketDepth -= 1;
+                    // In a character class, only a `]` has a special meaning
+                    if (isInClass) {
+                        isInClass = t !== TokenType.CloseSquare;
+                    } else if (t === TokenType.OpenSquare) {
+                        isInClass = true;
                     } else if (t === TokenType.OpenParen) {
                         parenDepth += 1;
                     } else if (t === TokenType.CloseParen) {
@@ -149,17 +151,17 @@ export class DomainListParser implements StructuralParser {
                         braceDepth += 1;
                     } else if (t === TokenType.CloseBrace) {
                         braceDepth -= 1;
-                    } else if (t === separatorType && bracketDepth === 0 && parenDepth === 0 && braceDepth === 0) {
+                    } else if (t === separatorType && parenDepth === 0 && braceDepth === 0) {
                         // A real separator inside the literal. If no closing
                         // delimiter follows, the list is invalid rather than
                         // silently losing the rest of the items.
                         hasUnescapedSeparator = true;
-                    } else if (t === TokenType.Slash && bracketDepth === 0 && parenDepth === 0 && braceDepth === 0) {
+                    } else if (t === TokenType.Slash && parenDepth === 0 && braceDepth === 0) {
                         // The closing delimiter is valid only when the
                         // separator or the end of the value follows it,
                         // optionally after a regexp flag suffix, e.g. the `i`
                         // in `/example/i`.
-                        const afterFlagsTi = DomainListParser.skipRegexpFlags(ctx, itemEndTi + 1, endTi);
+                        const afterFlagsTi = DomainListParser.skipFlagsAndWhitespace(ctx, itemEndTi, endTi);
 
                         if (afterFlagsTi >= endTi || types[afterFlagsTi] === separatorType) {
                             itemEndTi = afterFlagsTi;
@@ -181,6 +183,10 @@ export class DomainListParser implements StructuralParser {
 
                 if (t === TokenType.Whitespace && whitespaceTi === -1) {
                     whitespaceTi = itemEndTi;
+                } else if (t === TokenType.Tilde && itemEndTi > itemStartTi) {
+                    // A marker in an item means a missing separator, e.g. in
+                    // `example.com~~example.org`
+                    DomainListParser.checkExceptionMarker(ctx, itemEndTi, endTi, separatorType);
                 }
 
                 itemEndTi += 1;
@@ -218,7 +224,6 @@ export class DomainListParser implements StructuralParser {
             if (types[itemStartTi] === TokenType.Tilde) {
                 isException = true;
                 valueStartTi = itemStartTi + 1;
-                DomainListParser.checkExceptionMarker(ctx, itemStartTi, endTi, separatorType);
             }
 
             if (!allowWhitespace) {
@@ -366,30 +371,25 @@ export class DomainListParser implements StructuralParser {
     }
 
     /**
-     * Skips the regular expression flags that may follow the closing delimiter
-     * of a regexp literal, e.g. the `i` in `/example/i`, together with any
-     * trailing whitespace.
-     *
-     * Only the JavaScript flags are accepted, so an arbitrary letter after the
-     * delimiter, e.g. the `x` in `/a/x`, does not close the literal.
+     * Skips the flags directly after the closing delimiter of a regexp literal,
+     * e.g. the `i` in `/example/i`, and the white space after them.
      *
      * @param ctx Parser context.
-     * @param ti Token index right after the closing delimiter.
+     * @param slashTi Token index of the closing delimiter.
      * @param endTi End token index (exclusive).
      *
-     * @returns Token index of the first token after the flag suffix.
+     * @returns Token index of the first token after the literal.
      */
-    private static skipRegexpFlags(ctx: ParserContext, ti: number, endTi: number): number {
-        let flagEndTi = skipWs(ctx, ti, endTi);
+    private static skipFlagsAndWhitespace(ctx: ParserContext, slashTi: number, endTi: number): number {
+        const { source, ends } = ctx;
+        const flagsEnd = skipRegexFlags(source, ends[slashTi], ends[endTi - 1]);
+        let ti = slashTi + 1;
 
-        while (
-            flagEndTi < endTi
-            && ctx.types[flagEndTi] === TokenType.Letter
-            && REGEXP_FLAGS.has(ctx.source[tokenStart(ctx, flagEndTi)])
-        ) {
-            flagEndTi += 1;
+        // Flags and other letters, e.g. `gz`, are one token
+        while (ti < endTi && ends[ti] <= flagsEnd) {
+            ti += 1;
         }
 
-        return skipWs(ctx, flagEndTi, endTi);
+        return skipWs(ctx, ti, endTi);
     }
 }

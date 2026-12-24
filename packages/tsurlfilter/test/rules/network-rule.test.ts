@@ -744,6 +744,14 @@ describe('NetworkRule constructor', () => {
         }
     });
 
+    it.each([
+        ['||example.com^$removeparam=/a$b/', '||example.com^$badfilter,removeparam=/a$b/', true],
+        ['||example.com^$removeparam=/a$b,c/', '||example.com^$badfilter,removeparam=/a$b,c/', true],
+        ['||example.com^$removeparam=/a$c/', '||example.com^$badfilter,removeparam=/a$b/', false],
+    ])('compares a regexp with a $ for badfilter: %s and %s', (rule, badfilter, expected) => {
+        assertBadfilterNegates(rule, badfilter, expected);
+    });
+
     // This block locks the domain-scoped exception that the written-text
     // comparison preserves. The written-text comparison itself is locked by the
     // regexp-identity table above and by the cross-package parity table.

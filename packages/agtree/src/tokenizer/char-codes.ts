@@ -118,6 +118,11 @@ export const CHAR_PIPE = '|'.charCodeAt(0);
 export const CHAR_EXCLAMATION_MARK = '!'.charCodeAt(0);
 
 /**
+ * Hyphen character (`-`).
+ */
+export const CHAR_HYPHEN = '-'.charCodeAt(0);
+
+/**
  * Plus sign character (`+`).
  */
 export const CHAR_PLUS_SIGN = '+'.charCodeAt(0);

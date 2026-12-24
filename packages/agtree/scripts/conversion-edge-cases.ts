@@ -107,7 +107,11 @@ export const CONVERSION_CASES: readonly EdgeCase[] = [
         'example.com##.ad:not(:matches-media((min-width: 800px)))',
         ['UACT-04'],
         cosmeticFacts('ElementHidingRule', 'UblockOrigin'),
-        { error: true, pin: true },
+        {
+            output: ['example.com#$#@media not (min-width: 800px) { .ad { display: none !important; } }'],
+            isConverted: true,
+            pin: true,
+        },
     ),
     convert(
         'doc-conversion-004',
