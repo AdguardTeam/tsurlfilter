@@ -457,7 +457,8 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         ['MODG-05'],
         [
             ...rules([ValidationPlatform.AdgExtChrome], ValidationVerdict.Ok),
-            ...rules([ValidationPlatform.AdgOsWindows, ValidationPlatform.UboAny], ValidationVerdict.Error),
+            ...rules([ValidationPlatform.AdgOsWindows], ValidationVerdict.Error),
+            ...rules([ValidationPlatform.UboAny], ValidationVerdict.Ok),
         ],
     ),
     network(

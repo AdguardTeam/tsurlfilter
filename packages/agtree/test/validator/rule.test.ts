@@ -249,7 +249,10 @@ describe('modifier combinations', () => {
         ['$queryprune=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
         ['$urltransform=/(a/b/', INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
         ['$urltransform=/(?i)a/b/', INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
+        ['$urltransform=/a/b/i', INVALID_URLTRANSFORM_VALUE, []],
+        ['$urltransform=/a/b/is', INVALID_URLTRANSFORM_VALUE, []],
         ['$urltransform=/a/b/si', INVALID_URLTRANSFORM_VALUE, []],
+        ['$urltransform=/a/b/g', INVALID_URLTRANSFORM_VALUE, [APP]],
         // The products read `\$` as `$`, which cannot be repeated
         [String.raw`$urltransform=/a\$|b\$+/c/`, INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
         [String.raw`$urltransform=/\(a/b/`, INVALID_URLTRANSFORM_VALUE, []],
