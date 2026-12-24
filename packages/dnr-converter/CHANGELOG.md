@@ -11,14 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** a rule with white space around the `$`, `,`, `~` or `=` of a
+  modifier list, e.g. `||example.org^ $third-party`, is reported as an error.
+
 ### Deprecated
 
 ### Removed
 
 ### Fixed
 
-- A `$badfilter` rule with a `$` in a regular expression, e.g.
-  `||example.com^$badfilter,removeparam=/a$b/`, disables the rule.
+- Rules with a `$` in the pattern are converted, e.g. `||example.com/ad$script.js`.
 - The first rule of a filter that starts with a byte order mark is converted
   correctly, and the text of its source rule has no byte order mark.
 
