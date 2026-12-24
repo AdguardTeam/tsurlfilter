@@ -56,8 +56,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- In MV2, HTML filtering preserves character references on legacy-charset pages,
-  including inside `noscript`.
+- In Firefox MV2, HTML filtering preserves text and attribute values when
+  character references decode to characters outside the page encoding.
+  References inside `noscript` no longer prevent filtering.
+- In MV2, if the combined result of `$replace` rules cannot be encoded in the
+  response charset, the content before those replacements is retained.
 - In MV2, HTML filtering respects supported page charset declarations even when
   the declaration contains other attributes or spans multiple response chunks.
 - In MV2, HTML filtering preserves carriage returns from character references

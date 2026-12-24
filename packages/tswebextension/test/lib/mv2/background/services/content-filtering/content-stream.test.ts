@@ -149,6 +149,40 @@ describe('Content stream', () => {
         expect(doc.querySelector('p')?.textContent).toBe('❤ Привет');
     });
 
+    it.each([
+        ['early declaration', '<meta charset=windows-1251>', WIN_1251],
+        ['body without a declaration', '<body>', 'utf-8'],
+    ])('scans only the prefix and decodes each chunk once for %s', (_label, head, encoding) => {
+        const first = textEncoderUtf8.encode(head + 'x'.repeat(128 * 1024));
+        const last = textEncoderUtf8.encode('<meta charset=koi8-r>');
+        const { mockFilter } = createStreamInstance({ ...context, contentTypeHeader: 'text/html' });
+        const decode = vi.spyOn(TextDecoder.prototype, 'decode');
+        try {
+            mockFilter.ondata({ data: first });
+            expect(decode.mock.contexts.at(-1)).toMatchObject({ encoding });
+            mockFilter.ondata({ data: last });
+            mockFilter.onstop();
+            expect(decode.mock.calls.map(([input]) => input?.byteLength))
+                .toEqual([1024, first.byteLength, last.byteLength, undefined]);
+        } finally {
+            decode.mockRestore();
+        }
+    });
+
+    it('finds a late head declaration across many small chunks and a large body', () => {
+        const html = `<head><!--${'x'.repeat(9000)}--><meta charset=windows-1251><body>Привет`;
+        const bytes = textEncoderWin1251.encode(html);
+        const applyRules = vi.fn((value: string) => value);
+        const { mockFilter } = createStreamInstance({ ...context }, { applyRules });
+        for (let i = 0; i < bytes.length; i += 17) {
+            mockFilter.ondata({ data: bytes.subarray(i, i + 17) });
+        }
+        const body = 'y'.repeat(128 * 1024);
+        mockFilter.ondata({ data: textEncoderUtf8.encode(body) });
+        mockFilter.onstop();
+        expect(applyRules).toHaveBeenCalledWith(html + body, expect.any(Function));
+    });
+
     it('detects a legacy charset declared later in the head', () => {
         const html = `<!doctype html><html><head><!--${'x'.repeat(1200)}-->`
             + '<meta charset="windows-1251"><script>ad</script></head>'
@@ -643,18 +677,14 @@ describe('Content stream', () => {
         expect(applyRules).not.toHaveBeenCalled();
     });
 
-    it('passes headers with trailing parameters through when the charset is not recognized', () => {
-        const applyRules = vi.fn((value: string) => value);
-        const input = textEncoderWin1251.encode('<p>Привет</p>');
+    it('uses the header charset before trailing parameters and conflicting meta', () => {
+        const html = '<meta charset=utf-8><p>Привет</p>';
         const { mockFilter } = createStreamInstance(
             { ...context, contentTypeHeader: 'text/html; charset="windows-1251"; boundary=x' },
-            { applyRules },
+            { applyRules: (value) => value.replace('Привет', 'Пока') },
         );
-        const disconnect = vi.spyOn(mockFilter, 'disconnect');
-        mockFilter.ondata({ data: input });
-        expect(mockFilter.receive()).toBe(input);
-        expect(disconnect).toHaveBeenCalledOnce();
-        expect(applyRules).not.toHaveBeenCalled();
+        mockFilter.send(textEncoderWin1251.encode(html));
+        expect(textDecoderWin1251.decode(mockFilter.receive())).toBe('<meta charset=utf-8><p>Пока</p>');
     });
 
     it('preserves a split UTF-8 BOM after filtering', () => {

@@ -20,9 +20,13 @@ export function parseCharsetFromHeader(contentType: string | undefined): string 
         return null;
     }
 
-    const match = /charset="?(.*?)"?$/.exec(contentType.toLowerCase());
-    if (match && match.length > 1) {
-        return match[1].toLowerCase();
+    // Semicolons inside quoted parameter values do not separate parameters.
+    const parameters = contentType.match(/(?:[^;"\\]|\\.|"(?:\\.|[^"\\])*")+/g) || [];
+    for (const parameter of parameters) {
+        const match = /^\s*charset\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;\s]*))\s*$/i.exec(parameter);
+        if (match) {
+            return (match[1] ?? match[2]).replace(/\\(.)/g, '$1').trim().toLowerCase();
+        }
     }
 
     return null;
@@ -51,6 +55,10 @@ class HtmlCharsetParser {
         if (/[^\p{ASCII}]/u.test(value)) {
             return null;
         }
+        // HTML maps this legacy meta label even on platforms without a decoder for it.
+        if (value.trim() === 'x-user-defined') {
+            return WIN_1252;
+        }
         try {
             const { encoding } = new TextDecoder(value);
             return encoding === 'utf-16le' || encoding === 'utf-16be' ? DEFAULT_CHARSET : encoding;
@@ -62,23 +70,24 @@ class HtmlCharsetParser {
     /**
      * Reads attributes from a tag.
      *
-     * @param text Lowercase input.
+     * @param text HTML input.
      * @param start Position after the tag name.
+     * @param attributes Collect only meta attributes.
      *
-     * @returns Attributes and position after the tag.
+     * @returns Position after the tag and whether it was complete.
      */
     private static readAttributes(
         text: string,
         start: number,
-    ): { attributes: Map<string, string>; end: number; complete: boolean } {
-        const attributes = new Map<string, string>();
+        attributes?: Map<string, string>,
+    ): { end: number; complete: boolean } {
         let position = start;
         while (position < text.length) {
             while (HtmlCharsetParser.SPACE.test(text[position] || '') || text[position] === '/') {
                 position += 1;
             }
             if (position >= text.length || text[position] === '>') {
-                return { attributes, end: position + 1, complete: position < text.length };
+                return { end: position + 1, complete: position < text.length };
             }
             const nameStart = position;
             // An equals sign before an attribute name starts that name.
@@ -89,7 +98,7 @@ class HtmlCharsetParser {
                 && !['=', '/', '>'].includes(text[position])) {
                 position += 1;
             }
-            const name = text.slice(nameStart, position);
+            const name = attributes ? text.slice(nameStart, position).toLowerCase() : '';
             while (HtmlCharsetParser.SPACE.test(text[position] || '')) {
                 position += 1;
             }
@@ -118,14 +127,14 @@ class HtmlCharsetParser {
                     }
                     value = text.slice(valueStart, position);
                 }
-            } else if (!name && text[position] !== '>') {
+            } else if (position === nameStart && text[position] !== '>') {
                 position += 1;
             }
-            if (name && !attributes.has(name)) {
-                attributes.set(name, value);
+            if (attributes && name && !attributes.has(name)) {
+                attributes.set(name, value.replace(/[A-Z]/g, (character) => character.toLowerCase()));
             }
         }
-        return { attributes, end: position, complete: false };
+        return { end: position, complete: false };
     }
 
     /**
@@ -153,7 +162,7 @@ class HtmlCharsetParser {
     /**
      * Finds the end of script data, accounting for escaped script states.
      *
-     * @param text Lowercase input.
+     * @param text HTML input.
      * @param start Position after the opening script tag.
      *
      * @returns Position after the closing script tag, or the input length.
@@ -174,7 +183,7 @@ class HtmlCharsetParser {
 
             if (text[position] === '<') {
                 dashes = 0;
-                const closingScript = text.startsWith('</script', position)
+                const closingScript = text.slice(position, position + 8).toLowerCase() === '</script'
                     && /[\t\n\f\r />]/.test(text[position + 8] || '');
                 if (closingScript) {
                     if (state === ScriptDataState.DoubleEscaped) {
@@ -186,7 +195,7 @@ class HtmlCharsetParser {
                     const result = HtmlCharsetParser.readAttributes(text, position + 8);
                     return result.complete ? result.end : text.length;
                 }
-                if (state === ScriptDataState.Escaped && text.startsWith('<script', position)
+                if (state === ScriptDataState.Escaped && text.slice(position, position + 7).toLowerCase() === '<script'
                     && /[\t\n\f\r />]/.test(text[position + 7] || '')) {
                     state = ScriptDataState.DoubleEscaped;
                     position += 8;
@@ -210,32 +219,41 @@ class HtmlCharsetParser {
     /**
      * Scans HTML for an in-document charset declaration.
      *
-     * @param input HTML content.
+     * @param text HTML content.
      * @param bodyMetaLimit Position limit after entering the body or a template;
      * positions correspond to bytes only for single-byte-decoded input.
+     * @param fallback Result once further input cannot affect detection.
      *
-     * @returns Charset label or null.
+     * @returns Charset label, fallback at the cutoff, or null for an incomplete prefix.
      */
-    static parse(input: string, bodyMetaLimit = Number.POSITIVE_INFINITY): string | null {
-        const text = input.replace(/[A-Z]/g, (character) => character.toLowerCase());
+    static parse(
+        text: string,
+        bodyMetaLimit = Number.POSITIVE_INFINITY,
+        fallback: string | null = null,
+    ): string | null {
         let position = 0;
-        let inBody = false;
-        let templateDepth = 0;
-        let templateSeen = false;
+        // Firefox stops accepting late declarations permanently once the head
+        // closes or a template starts. A meta starting before the limit may span it.
+        let limited = false;
         while (position < text.length) {
             const start = text.indexOf('<', position);
-            if (start < 0) {
+            const next = start < 0 ? text.length : start;
+            if (!limited && /[^\t\n\f\r ]/.test(text.slice(position, next))) {
+                limited = true;
+            }
+            if (limited && next >= bodyMetaLimit) {
+                return fallback;
+            }
+            if (start < 0 || start + 1 === text.length) {
                 return null;
             }
-            if (templateDepth === 0 && /[^\t\n\f\r ]/.test(text.slice(position, start))) {
-                inBody = true;
-            }
             if (text.startsWith('<!--', start)) {
-                const end = text.indexOf('-->', start + 2);
-                position = end < 0 ? text.length : end + 3;
+                const close = /--!?>/g;
+                close.lastIndex = start + 2;
+                position = close.test(text) ? close.lastIndex : text.length;
             } else if (text.startsWith('</', start)) {
                 // Only ASCII letters begin an end tag; other openers end at '>'.
-                if (!/[a-z]/.test(text[start + 2] || '')) {
+                if (!/[a-zA-Z]/.test(text[start + 2] || '')) {
                     const end = text.indexOf('>', start + 2);
                     position = end < 0 ? text.length : end + 1;
                     continue;
@@ -245,42 +263,34 @@ class HtmlCharsetParser {
                     && text[nameEnd] !== '/' && text[nameEnd] !== '>') {
                     nameEnd += 1;
                 }
-                const name = text.slice(start + 2, nameEnd);
+                const name = text.slice(start + 2, nameEnd).toLowerCase();
                 const result = HtmlCharsetParser.readAttributes(text, nameEnd);
                 if (!result.complete) {
                     return null;
                 }
-                if (name === 'template') {
-                    templateDepth = Math.max(0, templateDepth - 1);
-                } else if (templateDepth === 0 && name === 'head') {
-                    inBody = true;
+                if (name === 'head') {
+                    limited = true;
                 }
                 position = result.end;
             } else if ('!/?'.includes(text[start + 1] || ' ')) {
                 const end = text.indexOf('>', start + 2);
                 position = end < 0 ? text.length : end + 1;
-            } else if (/[a-z]/.test(text[start + 1] || '')) {
+            } else if (/[a-zA-Z]/.test(text[start + 1] || '')) {
                 let end = start + 2;
                 while (end < text.length && !HtmlCharsetParser.SPACE.test(text[end])
                     && text[end] !== '/' && text[end] !== '>') {
                     end += 1;
                 }
-                const name = text.slice(start + 1, end);
+                const name = text.slice(start + 1, end).toLowerCase();
                 if (name === 'plaintext') {
-                    return null;
+                    return fallback;
                 }
-                if (name === 'template') {
-                    templateDepth += 1;
-                    templateSeen = true;
+                if (!['html', 'head', 'base', 'basefont', 'bgsound', 'link', 'meta', 'title',
+                    'noscript', 'noframes', 'style', 'script'].includes(name)) {
+                    limited = true;
                 }
-                if (templateDepth === 0 && name !== 'html' && name !== 'head'
-                    && !['base', 'basefont', 'bgsound', 'link', 'meta', 'title', 'noscript', 'noframes',
-                        'style', 'script', 'template'].includes(name)) {
-                    inBody = true;
-                }
-                const result = text[end] === '>'
-                    ? { attributes: new Map<string, string>(), end: end + 1, complete: true }
-                    : HtmlCharsetParser.readAttributes(text, end);
+                const attributes = name === 'meta' ? new Map<string, string>() : undefined;
+                const result = HtmlCharsetParser.readAttributes(text, end, attributes);
                 if (!result.complete) {
                     return null;
                 }
@@ -289,23 +299,21 @@ class HtmlCharsetParser {
                     position = HtmlCharsetParser.skipScript(text, position);
                 } else if (['style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes',
                     'noscript'].includes(name)) {
-                    const close = new RegExp(`</${name}(?=[\\t\\n\\f\\r />])`, 'g');
+                    const close = new RegExp(`</${name}(?=[\\t\\n\\f\\r />])`, 'gi');
                     close.lastIndex = position;
                     const match = close.exec(text);
                     position = match ? match.index : text.length;
                 }
-                // Once a template has appeared, the limit remains in effect
-                // even after its closing tag.
-                if (name === 'meta' && (!(inBody || templateSeen) || start < bodyMetaLimit)) {
-                    const charset = result.attributes.get('charset');
+                if (attributes) {
+                    const charset = attributes.get('charset');
                     if (charset !== undefined) {
                         const normalized = HtmlCharsetParser.normalizeCharset(charset);
                         if (normalized) {
                             return normalized;
                         }
-                    } else if (result.attributes.get('http-equiv') === 'content-type') {
+                    } else if (attributes.get('http-equiv') === 'content-type') {
                         const contentCharset = HtmlCharsetParser.readContentCharset(
-                            result.attributes.get('content') || '',
+                            attributes.get('content') || '',
                         );
                         const normalized = contentCharset && HtmlCharsetParser.normalizeCharset(contentCharset);
                         if (normalized) {
@@ -317,7 +325,7 @@ class HtmlCharsetParser {
                 position = start + 1;
             }
         }
-        return null;
+        return limited && position >= bodyMetaLimit ? fallback : null;
     }
 }
 
@@ -327,11 +335,12 @@ class HtmlCharsetParser {
  * @param text HTML content.
  * @param bodyMetaLimit Position limit after entering the body or a template;
  * positions correspond to bytes only for single-byte-decoded input.
+ * @param fallback Result when no future declaration can be accepted.
  *
  * @returns Charset string or null.
  */
-export function parseCharsetFromHtml(text: string, bodyMetaLimit?: number): string | null {
-    return HtmlCharsetParser.parse(text, bodyMetaLimit);
+export function parseCharsetFromHtml(text: string, bodyMetaLimit?: number, fallback?: string): string | null {
+    return HtmlCharsetParser.parse(text, bodyMetaLimit, fallback);
 }
 
 /**

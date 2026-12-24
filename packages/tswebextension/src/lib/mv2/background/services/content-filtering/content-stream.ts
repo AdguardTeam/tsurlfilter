@@ -257,56 +257,55 @@ export class ContentStream {
             return;
         }
 
-        if (!this.charset) {
-            try {
-                // A parsed HTTP charset takes precedence over in-document declarations.
-                let charset = parseCharsetFromHeader(this.context.contentTypeHeader);
-                // Avoid buffering long-lived responses whose first chunk already
-                // declares an unsupported encoding. Supported declarations are
-                // still checked against the complete response on finish.
-                if (!charset && this.mayHaveHtmlCharset()) {
-                    const bytes = new Uint8Array(data);
-                    const hasBom = (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF)
-                        || (bytes[0] === 0xFF && bytes[1] === 0xFE)
-                        || (bytes[0] === 0xFE && bytes[1] === 0xFF);
-                    const detected = hasBom ? null : ContentStream.parseHtmlCharset(data);
-                    if (detected && !SUPPORTED_CHARSETS.includes(detected)) {
-                        this.flushRawAndDisconnect();
-                        return;
-                    }
-                }
-                /**
-                 * If this.charset is undefined and requestType is Stylesheet, we try to detect charset from css
-                 * directive.
-                 */
-                if (!charset && this.context.requestType === RequestType.Stylesheet) {
-                    charset = ContentStream.parseCssCharset(data);
-                }
-
-                if (!charset) {
-                    charset = DEFAULT_CHARSET;
-                }
-
-                if (charset && SUPPORTED_CHARSETS.includes(charset)) {
-                    this.charset = charset;
-                    this.initEncoders();
-                    this.content += this.decoder!.decode(data, { stream: true });
-                } else {
-                    // Charset is not supported
-                    this.flushRawAndDisconnect();
-                }
-            } catch (e) {
-                logger.warn('[tsweb.ContentStream.onResponseData]: Error during charset detection/initial decode. Disconnecting.', e);
-                this.flushRawAndDisconnect();
-            }
-        } else {
-            try {
+        try {
+            if (this.charset) {
                 this.content += this.decoder!.decode(data, { stream: true });
-            } catch (decodingError) {
-                logger.warn('[tsweb.ContentStream.onResponseData]: Error decoding subsequent chunk with charset. Disconnecting.', decodingError);
-                this.flushRawAndDisconnect();
+                return;
             }
+            // An inconclusive first chunk is buffered until the response ends.
+            // Avoid guessing UTF-8 and decoding the entire response a second time.
+            if (this.rawChunks.length > 1) {
+                return;
+            }
+            let charset = parseCharsetFromHeader(this.context.contentTypeHeader);
+            if (!charset && this.mayHaveHtmlCharset()) {
+                const bytes = new Uint8Array(data);
+                const hasBom = (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF)
+                    || (bytes[0] === 0xFF && bytes[1] === 0xFE)
+                    || (bytes[0] === 0xFE && bytes[1] === 0xFF);
+                charset = hasBom ? DEFAULT_CHARSET : this.detectHtmlCharset();
+                if (!charset) {
+                    return;
+                }
+            }
+            if (!charset && this.context.requestType === RequestType.Stylesheet) {
+                charset = ContentStream.parseCssCharset(data);
+            }
+            this.decodeBuffered(charset || DEFAULT_CHARSET);
+        } catch (error) {
+            logger.warn('[tsweb.ContentStream.onResponseData]: Error decoding response. Disconnecting.', error);
+            this.flushRawAndDisconnect();
         }
+    }
+
+    /**
+     * Select the decoder once, then catch up on any chunks held for charset detection.
+     *
+     * @param charset Selected response encoding.
+     *
+     * @returns Whether filtering can continue.
+     */
+    private decodeBuffered(charset: string): boolean {
+        if (!SUPPORTED_CHARSETS.includes(charset)) {
+            this.flushRawAndDisconnect();
+            return false;
+        }
+        this.charset = charset;
+        this.initEncoders();
+        for (const chunk of this.rawChunks) {
+            this.content += this.decoder!.decode(chunk, { stream: true });
+        }
+        return true;
     }
 
     /**
@@ -356,39 +355,20 @@ export class ContentStream {
         const utf8Bom = byteCount >= 3 && firstBytes[0] === 0xEF && firstBytes[1] === 0xBB && firstBytes[2] === 0xBF;
         const utf16Bom = byteCount >= 2 && ((firstBytes[0] === 0xFF && firstBytes[1] === 0xFE)
             || (firstBytes[0] === 0xFE && firstBytes[1] === 0xFF));
-        // A headerless HTML charset may be split across data events. Recheck
-        // the buffered response before committing the UTF-8 fallback.
-        if (!utf8Bom && !utf16Bom && !parseCharsetFromHeader(this.context.contentTypeHeader)
-            && this.mayHaveHtmlCharset()) {
-            const prefix = new Uint8Array(this.totalRawSize);
-            let offset = 0;
-            for (const chunk of this.rawChunks) {
-                const bytes = new Uint8Array(chunk);
-                const count = Math.min(bytes.length, prefix.length - offset);
-                prefix.set(bytes.subarray(0, count), offset);
-                offset += count;
-                if (offset === prefix.length) {
-                    break;
-                }
-            }
-            const charset = ContentStream.parseHtmlCharset(prefix);
-            if (charset && charset !== this.charset) {
-                if (!SUPPORTED_CHARSETS.includes(charset)) {
-                    this.flushRawAndDisconnect();
+        if (!this.charset && this.rawChunks.length) {
+            try {
+                // A single chunk has already been inspected. Only additional
+                // bytes can complete a split tag or reveal a later declaration.
+                const detected = !utf8Bom && !utf16Bom && this.rawChunks.length > 1
+                    ? this.detectHtmlCharset()
+                    : null;
+                if (!this.decodeBuffered(detected || DEFAULT_CHARSET)) {
                     return;
                 }
-                try {
-                    this.charset = charset;
-                    this.initEncoders();
-                    this.content = '';
-                    for (const chunk of this.rawChunks) {
-                        this.content += this.decoder!.decode(chunk, { stream: true });
-                    }
-                } catch (error) {
-                    logger.warn('[tsweb.ContentStream.onResponseFinish]: Error decoding buffered content with detected charset. Disconnecting.', error);
-                    this.flushRawAndDisconnect();
-                    return;
-                }
+            } catch (error) {
+                logger.warn('[tsweb.ContentStream.onResponseFinish]: Error decoding buffered content.', error);
+                this.flushRawAndDisconnect();
+                return;
             }
         }
 
@@ -507,17 +487,33 @@ export class ContentStream {
     }
 
     /**
-     * Parses charset from html.
-     * Single-byte decoding preserves byte offsets for the 1024-byte meta charset
-     * limit; page content is decoded separately.
+     * Scan a short prefix first, growing it geometrically only while a declaration
+     * is still possible. A single-byte decoder preserves byte offsets across chunks.
      *
-     * @param data Data to parse.
-     *
-     * @returns Parsed charset or null.
+     * @returns Detected charset, UTF-8 at the body cutoff, or null if more input could help.
      */
-    private static parseHtmlCharset(data: BufferSource): string | null {
-        const decoded = new TextDecoder('iso-8859-1').decode(data);
-        return parseCharsetFromHtml(decoded, 1024);
+    private detectHtmlCharset(): string | null {
+        const decoder = new TextDecoder('iso-8859-1');
+        const bodyMetaLimit = 1024;
+        let limit = bodyMetaLimit;
+        let prefix = '';
+        for (const chunk of this.rawChunks) {
+            const bytes = new Uint8Array(chunk);
+            let offset = 0;
+            while (offset < bytes.length) {
+                const count = Math.min(limit - prefix.length, bytes.length - offset);
+                prefix += decoder.decode(bytes.subarray(offset, offset + count));
+                offset += count;
+                if (prefix.length === limit || prefix.length === this.totalRawSize) {
+                    const charset = parseCharsetFromHtml(prefix, bodyMetaLimit, DEFAULT_CHARSET);
+                    if (charset) {
+                        return charset;
+                    }
+                    limit *= 2;
+                }
+            }
+        }
+        return null;
     }
 
     /**

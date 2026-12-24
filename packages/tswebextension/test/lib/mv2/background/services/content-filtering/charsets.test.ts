@@ -6,6 +6,7 @@ import {
     parseCharsetFromHeader,
     parseCharsetFromHtml,
     WIN_1251,
+    WIN_1252,
 } from '../../../../../../src/lib/mv2/background/services/content-filtering/charsets';
 
 describe('Content filtering - charsets', () => {
@@ -13,6 +14,13 @@ describe('Content filtering - charsets', () => {
         expect(parseCharsetFromHeader('text/html; charset=utf-8')).toBe(DEFAULT_CHARSET);
         expect(parseCharsetFromHeader('text/html; charset=windows-1251')).toBe(WIN_1251);
         expect(parseCharsetFromHeader('text/html; charset="windows-1251"')).toBe(WIN_1251);
+        expect(parseCharsetFromHeader('text/html; CHARSET = "Windows-1251"; foo=bar')).toBe(WIN_1251);
+        expect(parseCharsetFromHeader('text/html; xcharset=utf-8')).toBeNull();
+        expect(parseCharsetFromHeader('text/html; x="a; charset=utf-8"; charset=windows-1251')).toBe(WIN_1251);
+        expect(parseCharsetFromHeader('text/html; x="a; charset=utf-8"')).toBeNull();
+        expect(parseCharsetFromHeader('text/html; x="a\\"; charset=utf-8"; charset=windows-1251')).toBe(WIN_1251);
+        expect(parseCharsetFromHeader('text/html; charset="utf-8";')).toBe(DEFAULT_CHARSET);
+        expect(parseCharsetFromHeader('text/html; charset=windows-1251; boundary=x')).toBe(WIN_1251);
         expect(parseCharsetFromHeader('')).toBeNull();
         expect(parseCharsetFromHeader('smth else')).toBeNull();
     });
@@ -63,6 +71,8 @@ describe('Content filtering - charsets', () => {
             ['<meta charset="bogus"><meta charset="windows-1251">', WIN_1251],
             ['<meta charset="cp1251">', WIN_1251],
             ['<meta charset="utf8">', DEFAULT_CHARSET],
+            ['<meta charset="X-User-Defined">', WIN_1252],
+            ['<meta http-equiv="content-type" content="text/html; charset=x-user-defined">', WIN_1252],
             ['<head><noscript><meta charset=windows-1251></noscript></head>', null],
             ['<head><template><meta charset=windows-1251></template></head>', WIN_1251],
             ['<head><template><meta charset=windows-1251></template><meta charset=utf-8>', WIN_1251],
@@ -88,6 +98,13 @@ describe('Content filtering - charsets', () => {
             const doc = new DOMParser().parseFromString(html, 'text/html');
             expect(doc.querySelector('meta')?.getAttribute('charset') ?? null).toBe(expected);
             expect(parseCharsetFromHtml(html, 1024)).toBe(expected);
+        });
+
+        test('finds a declaration after a comment ending in --!>', () => {
+            const html = '<!-- comment --!><meta charset="windows-1251">';
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            expect(doc.querySelector('meta')?.getAttribute('charset')).toBe(WIN_1251);
+            expect(parseCharsetFromHtml(html, 1024)).toBe(WIN_1251);
         });
 
         test('treats a non-letter end-tag opener as a bogus comment', () => {

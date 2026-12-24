@@ -13,7 +13,12 @@ import { HTTPMethod, RequestType } from '@adguard/tsurlfilter';
 import { type ApplyCosmeticRuleEvent, FilteringEventType, FilteringLog } from '../../src/lib/common/filtering-log';
 import { ContentType } from '../../src/lib/common/request-type';
 import { type RequestContext, RequestContextState } from '../../src/lib/mv2/background/request/request-context-storage';
-import { DEFAULT_CHARSET, WIN_1251 } from '../../src/lib/mv2/background/services/content-filtering/charsets';
+import {
+    DEFAULT_CHARSET,
+    parseCharsetFromHtml,
+    WIN_1251,
+    WIN_1252,
+} from '../../src/lib/mv2/background/services/content-filtering/charsets';
 import { ContentStream } from '../../src/lib/mv2/background/services/content-filtering/content-stream';
 import { ContentStringFilter } from '../../src/lib/mv2/background/services/content-filtering/content-string-filter';
 import { createCosmeticRule } from '../helpers/rule-creator';
@@ -85,13 +90,14 @@ const applyRules = (
 };
 
 // A Blob navigation uses Firefox's normal document parser with scripting enabled.
-const loadHtml = async (html: BlobPart, charset = DEFAULT_CHARSET): Promise<Document> => {
+const loadHtml = async (html: BlobPart, charset: string | null = DEFAULT_CHARSET): Promise<Document> => {
     const frame = document.createElement('iframe');
     openFrames.push(frame);
     const loaded = new Promise<void>((resolve) => {
         frame.addEventListener('load', () => resolve(), { once: true });
     });
-    frame.src = URL.createObjectURL(new Blob([html], { type: `text/html;charset=${charset}` }));
+    const type = charset ? `text/html;charset=${charset}` : 'text/html';
+    frame.src = URL.createObjectURL(new Blob([html], { type }));
     document.body.append(frame);
     await loaded;
     expect(frame.contentDocument?.URL).toBe(frame.src);
@@ -110,6 +116,32 @@ const expectSameTree = (actual: Document | DocumentFragment, control: Document |
         expectSameTree(templates[index].content, template.content);
     });
 };
+
+describe('HTML charset detection in Firefox with scripting enabled', () => {
+    const meta = '<meta charset=windows-1251>';
+    const late = ' '.repeat(1100) + meta;
+
+    it.each([
+        ['whitespace in head', `<head>${late}`, WIN_1251],
+        ['text in head', `<head>text${late}`, null],
+        ['closed head', `<head></head>${late}`, null],
+        ['body', `<body>${late}`, null],
+        ['body element', `<div>${late}`, null],
+        ['template', `<template>${late}`, null],
+        ['head noscript', `<head><noscript>${meta}</noscript></head>`, null],
+        ['body noscript', `<body><noscript>${meta}</noscript></body>`, null],
+        ['comment', `<!-- comment --!>${meta}`, WIN_1251],
+        ['legacy label', `<meta charset=x-user-defined>${meta}`, WIN_1252],
+    ])('matches the browser for %s', async (_label, html, expected) => {
+        const doc = await loadHtml(html, null);
+        expect(parseCharsetFromHtml(html, 1024)).toBe(expected);
+        if (expected) {
+            expect(doc.characterSet).toBe(expected);
+        } else {
+            expect(doc.characterSet).not.toBe(WIN_1251);
+        }
+    });
+});
 
 describe('HTML filtering with noscript content in Firefox', () => {
     it.each(fixtures.map((fixture) => [fixture.name, fixture] as const))(
