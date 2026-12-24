@@ -104,12 +104,12 @@ export interface ParserContext {
     data: Int32Array;
 
     /**
-     * Maximum number of modifiers the buffer can hold.
+     * Number of modifiers that the buffer can hold now.
      */
     maxMods: number;
 
     /**
-     * Maximum number of domains the buffer can hold.
+     * Number of domains that the buffer can hold now.
      */
     maxDomains: number;
 
@@ -165,9 +165,9 @@ export interface ParserContext {
 /**
  * Compute the total `ctx.data` length needed for given capacity triple.
  *
- * @param maxMods Maximum modifier records.
- * @param maxDomains Maximum domain records.
- * @param maxScriptletBody Maximum scriptlet body slots.
+ * @param maxMods Number of modifier records.
+ * @param maxDomains Number of domain records.
+ * @param maxScriptletBody Number of scriptlet body slots.
  *
  * @returns Required `Int32Array` length.
  */

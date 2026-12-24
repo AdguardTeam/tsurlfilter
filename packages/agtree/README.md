@@ -198,7 +198,7 @@ configured, non-growable capacity is reported as a plain `Error`.
 
 `FilterListPipeline` parses in tolerant mode by default: invalid rules become
 `InvalidRule` nodes instead of aborting the list. Pass
-`onParseError(error, ruleStart, ruleEnd)` to observe them. Parsers retain
+`onParseError(error, lineStart, lineEnd)` to observe them. Parsers retain
 grown buffers, so call `reset()` on a long-lived pipeline at filter-list
 boundaries to release peak memory.
 

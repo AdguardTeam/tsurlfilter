@@ -483,7 +483,7 @@ export class RuleParserPipeline {
         }
 
         if (options?.isLocIncluded) {
-            // The same range as for the first line of a filter list
+            // The whole source without a byte order mark
             result.start = firstLineStart(source);
             result.end = source.length;
         }
