@@ -59,7 +59,8 @@ const BRACKET_END_REGEX = /\s*\)/y;
 const NESTED_START_REGEX = /\s*(?:not\s+)?\(/iy;
 
 /**
- * Matches a media type with an optional condition after it.
+ * Matches a media type that current browsers have, with an optional condition
+ * after it.
  */
 const TYPE_REGEX = /^(?:all|print|screen|speech)(?:\s+and\s+(.+))?$/i;
 
@@ -132,8 +133,8 @@ export class MediaQueryConverter {
      *
      * @returns Media query that matches if the given one does not.
      *
-     * @throws If the query is a list, or it starts with `only`, or with `not` and
-     * a media type.
+     * @throws If the query is a list, or it starts with `only`, with `not` and a
+     * media type, or with a media type that current browsers do not have.
      */
     public static negate(query: string): string {
         if (!UNSAFE_CHARACTER_REGEX.test(query)) {
