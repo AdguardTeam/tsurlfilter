@@ -199,11 +199,12 @@ describe('RegExpUtils', () => {
     });
 
     describe('negated patterns', () => {
-        const texts = ['', 'a', 'b', 'aa', 'ab', 'ba', 'aba', 'abab', 'a b'];
+        const texts = ['', 'a', 'b', 'aa', 'ab', 'ba', 'aba', 'abab', 'a b', 'a '];
 
         test.each([
             'a', '^a', 'a$', '^a$', '^', '$', 'a|b', '^a|b$', 'b*', 'b*$', String.raw`(a)b\1`, '(?<c>a)b\\k<c>',
-            '(?<!a)$', String.raw`a\b`, String.raw`\Ba`, '^((?!a).)*$', '[ab]{2}',
+            '(?<!a)$', '(?<=b)', String.raw`a\b`, String.raw`\Ba`, String.raw`\b`, String.raw`\B`,
+            '^((?!a).)*$', '[ab]{2}',
         ])('%s matches the other texts when it is negated', (pattern) => {
             const negated = new RegExp(RegExpUtils.negateRegexPattern(pattern));
 

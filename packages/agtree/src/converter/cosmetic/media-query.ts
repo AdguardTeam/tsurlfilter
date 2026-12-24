@@ -25,9 +25,14 @@ const HIDING_DECLARATION = 'display: none !important;';
 const NEGATION = 'not ';
 
 /**
+ * Operator that cannot stand after a media type.
+ */
+const OR_OPERATOR = 'or';
+
+/**
  * Matches the name of a media feature with an optional value.
  */
-const FEATURE_REGEX = /^-?[a-z][a-z-]*(?:\s*:[^:<>=]+)?$/i;
+const FEATURE_REGEX = /^-?[a-z][a-z0-9-]*(?:\s*:[^:<>=]+)?$/i;
 
 /**
  * Matches a media feature in the range syntax, e.g. `width >= 600px`.
@@ -53,6 +58,11 @@ const BRACKET_END_REGEX = /\s*\)/y;
  * Matches the start of a condition in brackets.
  */
 const NESTED_START_REGEX = /\s*(?:not\s+)?\(/iy;
+
+/**
+ * Matches a media type with an optional condition after it.
+ */
+const TYPE_REGEX = /^(?!(?:and|layer|not|only|or)\b)[a-z][a-z-]*(?:\s+and\s+(?=[(n])(.+))?$/i;
 
 /**
  * Matches a character that no media condition needs.
@@ -118,9 +128,10 @@ export class MediaQueryConverter {
     }
 
     /**
-     * Negates a media query. In CSS, `not` can stand only before a media type or
-     * before one condition in brackets, so only a query without a media type can
-     * be negated in all browsers.
+     * Negates a media query. In CSS, `not` can stand before a media type, and then
+     * it negates the whole query, e.g. `not screen and (hover)`. Without a media
+     * type, it can stand only before one condition in brackets, which needs a
+     * browser with Media Queries 4.
      *
      * If a browser does not know a media feature, both the condition and its
      * negation are false, so the converted rule does not apply there.
@@ -129,19 +140,42 @@ export class MediaQueryConverter {
      *
      * @returns Media query that matches if the given one does not.
      *
-     * @throws If the query is not one condition without a media type.
+     * @throws If the query is a list, or it starts with `only`, or with `not` and
+     * a media type.
      */
     public static negate(query: string): string {
         const condition = query.trim();
-        const operators = UNSAFE_CHARACTER_REGEX.test(condition)
-            ? null
-            : MediaQueryConverter.readCondition(condition);
 
-        if (operators === null) {
-            throw new RuleConversionError(`Negated media query '${query}' has no AdGuard equivalent`);
+        if (!UNSAFE_CHARACTER_REGEX.test(condition)) {
+            if (MediaQueryConverter.hasMediaType(condition)) {
+                return `${NEGATION}${condition}`;
+            }
+
+            const operators = MediaQueryConverter.readCondition(condition);
+            if (operators !== null) {
+                return operators === EMPTY ? `${NEGATION}${condition}` : `${NEGATION}(${condition})`;
+            }
         }
 
-        return operators === EMPTY ? `${NEGATION}${condition}` : `${NEGATION}(${condition})`;
+        throw new RuleConversionError(`Negated media query '${query}' has no AdGuard equivalent`);
+    }
+
+    /**
+     * Checks whether a query is a media type, or a media type and a condition, e.g.
+     * `screen and (hover)`. The condition cannot have an `or` outside of brackets.
+     *
+     * @param text Text without white space at its ends.
+     *
+     * @returns Whether the text is such a query.
+     */
+    private static hasMediaType(text: string): boolean {
+        const match = TYPE_REGEX.exec(text);
+        if (!match) {
+            return false;
+        }
+
+        const operator = match[1] === undefined ? EMPTY : MediaQueryConverter.readCondition(match[1]);
+        return operator !== null && operator !== OR_OPERATOR;
     }
 
     /**

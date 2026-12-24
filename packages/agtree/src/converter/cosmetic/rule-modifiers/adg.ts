@@ -41,9 +41,10 @@ const SPECIAL_MODIFIER_REGEX_CHARS = new Set([
 ]);
 
 /**
- * Matches a plain path that AdGuard would not read as a plain text.
+ * Matches a plain path that AdGuard would not read as a plain text. The apps read
+ * `//` as an empty regular expression, which matches every path.
  */
-const UNSAFE_PLAIN_PATH_REGEX = /[[\],\\*^|]|^\s|\s$|^\/.*\/$|^$/;
+const UNSAFE_PLAIN_PATH_REGEX = /[[\],\\*^|]|^\s|\s$|^\/\/$|^$/;
 
 /**
  * Slash in a regexp.
