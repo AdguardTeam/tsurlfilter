@@ -11,11 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Rules with white space around the `$`, `,`, `~` or `=` of a modifier list,
-  e.g. `||example.org^ $third-party`, are not loaded.
-- A line that is not a valid hostname, e.g. `_prebid._`, is not a host rule. A
-  line that is only a hostname, e.g. `file-ad`, is a host rule, so `DnsEngine`
-  blocks this host and not every host that contains the text.
+- **BREAKING:** rules with white space around the `$`, `,`, `~` or `=` of a
+  modifier list, e.g. `||example.org^ $third-party`, are not loaded.
+- **BREAKING:** a line that is not a valid hostname, e.g. `_prebid._`, is not a
+  host rule. A line that is only a hostname, e.g. `file-ad`, is a host rule, so
+  `DnsEngine` blocks this host and not every host that contains the text.
 
 ### Deprecated
 

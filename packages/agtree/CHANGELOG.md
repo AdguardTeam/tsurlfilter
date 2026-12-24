@@ -203,10 +203,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   pattern, e.g. `||example.com^$script\,image`.
 - Scriptlet entries keep nested metadata in camelCase, so parameters,
   variadic arguments and uBO tokens expose the documented fields.
-- The modifier list of a network or cosmetic rule is stricter. Text after a
-  modifier name, e.g. `$script,third-party.x`, and white space after the `$` or
-  next to a `,`, `~` or `=` of the list, e.g. `$script, image`, are an
-  `AdblockSyntaxError`.
+- **BREAKING:** the modifier list of a network or cosmetic rule is stricter.
+  Text after a modifier name, e.g. `$script,third-party.x`, and white space
+  after the `$` or next to a `,`, `~` or `=` of the list, e.g. `$script, image`,
+  are an `AdblockSyntaxError`.
 - White space before the `$` of a modifier list belongs to the pattern, e.g. in
   `||example.com^ $script`.
 - `CosmeticRuleSeparatorUtils.find()` finds the same separator as the parser,
