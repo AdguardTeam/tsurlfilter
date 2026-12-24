@@ -1,4 +1,3 @@
-import { splitCssDeclarations } from '../../css/css-text';
 import { type CssInjectionRuleBody, NodeType } from '../../nodes';
 import {
     CLOSE_CURLY_BRACKET,
@@ -10,7 +9,7 @@ import {
     SEMICOLON,
     SPACE,
 } from '../../utils/constants';
-import { isRemovalDeclaration } from '../../utils/css-injection-markers';
+import { isRemovalDeclaration, splitCssDeclarations } from '../../utils/css-text';
 import { BaseGenerator } from '../base-generator';
 import { SelectorListOrRawGenerator } from '../cosmetic/selector/selector-list-or-raw-generator';
 

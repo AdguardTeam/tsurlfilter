@@ -8,7 +8,6 @@
 
 import {
     CHAR_APOSTROPHE,
-    CHAR_ASTERISK,
     CHAR_BACKSLASH,
     CHAR_CARRIAGE_RETURN,
     CHAR_CLOSE_BRACE,
@@ -24,7 +23,14 @@ import {
     CHAR_SEMICOLON,
     CHAR_SLASH,
 } from '../tokenizer/char-codes';
-import { EMPTY, SPACE } from '../utils/constants';
+import { findCssCommentEnd, isCssCommentClosed } from '../tokenizer/css-comment';
+
+import {
+    COLON,
+    EMPTY,
+    EXCLAMATION_MARK,
+    SPACE,
+} from './constants';
 
 /**
  * A declaration of a declaration list.
@@ -47,49 +53,11 @@ export interface CssDeclarationText {
 const URL_NAME = 'url';
 
 /**
- * Finds the end of a CSS comment. A backslash has no special meaning in a
- * comment.
- *
- * @param text CSS text.
- * @param offset Offset where the comment can start.
- * @param end Exclusive end of the text.
- *
- * @returns Offset after the closing `*` and `/`, `end` if the comment is not
- * closed, or `offset` if no comment starts there.
+ * The declaration `remove: true`, and the word after its optional `!`.
  */
-export function findCssCommentEnd(text: string, offset: number, end: number): number {
-    if (
-        offset + 1 >= end
-        || text.charCodeAt(offset) !== CHAR_SLASH
-        || text.charCodeAt(offset + 1) !== CHAR_ASTERISK
-    ) {
-        return offset;
-    }
-
-    for (let i = offset + 3; i < end; i += 1) {
-        if (text.charCodeAt(i) === CHAR_SLASH && text.charCodeAt(i - 1) === CHAR_ASTERISK) {
-            return i + 1;
-        }
-    }
-
-    return end;
-}
-
-/**
- * Checks whether the end that {@link findCssCommentEnd} found is a closing `*`
- * and `/`, and not only the end of the text.
- *
- * @param text CSS text.
- * @param offset Offset where the comment starts.
- * @param commentEnd Offset after the comment.
- *
- * @returns Whether the comment is closed.
- */
-export function isCssCommentClosed(text: string, offset: number, commentEnd: number): boolean {
-    return commentEnd - offset >= 4
-        && text.charCodeAt(commentEnd - 1) === CHAR_SLASH
-        && text.charCodeAt(commentEnd - 2) === CHAR_ASTERISK;
-}
+const REMOVE_PROPERTY = 'remove';
+const TRUE_VALUE = 'true';
+const IMPORTANT = 'important';
 
 /**
  * Finds the end of a CSS string. As in CSS, an unescaped line break ends it too.
@@ -347,4 +315,40 @@ export function splitCssDeclarations(text: string): CssDeclarationText[] {
     parts.push(text.slice(partStart));
     declarations.push({ text: joinCommentParts(parts), hasCommentInValue });
     return declarations;
+}
+
+/**
+ * Splits a declaration into its name and value.
+ *
+ * @param declaration Text of the declaration, without comments.
+ *
+ * @returns Name and value without white space around them. The value is
+ * undefined if the text has no `:`.
+ */
+export function splitCssDeclaration(declaration: string): [name: string, value?: string] {
+    const colon = declaration.indexOf(COLON);
+    return colon === -1
+        ? [declaration.trim()]
+        : [declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim()];
+}
+
+/**
+ * Checks whether a declaration is `remove: true`. AdGuard rules can have an
+ * `!important` after it.
+ *
+ * @param declaration Text of the declaration, without comments.
+ *
+ * @returns Whether the declaration removes the element.
+ */
+export function isRemovalDeclaration(declaration: string): boolean {
+    const [name, value] = splitCssDeclaration(declaration);
+    if (name !== REMOVE_PROPERTY || value === undefined) {
+        return false;
+    }
+
+    const mark = value.indexOf(EXCLAMATION_MARK);
+    return mark === -1
+        ? value === TRUE_VALUE
+        : value.slice(0, mark).trimEnd() === TRUE_VALUE
+            && value.slice(mark + 1).trimStart().toLowerCase() === IMPORTANT;
 }
