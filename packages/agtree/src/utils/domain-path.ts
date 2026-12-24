@@ -15,9 +15,9 @@ import {
 const ESCAPED_SLASH = ESCAPE_CHARACTER + SLASH;
 
 /**
- * Matches an unescaped `$` at the end of a regular expression.
+ * Matches an unescaped `$` at the end of a regular expression, which starts with a slash.
  */
-const END_ANCHOR = /(?:^|[^\\])(?:\\\\)*\$$/;
+const END_ANCHOR = /[^\\](?:\\\\)*\$$/;
 
 /**
  * Domain of a cosmetic rule, divided at the start of its path.

@@ -908,6 +908,7 @@ const GROUPS: ModifierGroup[] = [
             // multiple permissions
             'permissions=storage-access=()\\, camera=()',
             'permissions=join-ad-interest-group=()\\, run-ad-auction=()\\, browsing-topics=()',
+            'permissions=ch-ua-wow64=()',
             // AdGuard apps do not read this `$` as the start of the modifiers
             'permissions=camera=("https://example.com/$")',
         ],
@@ -920,6 +921,12 @@ const GROUPS: ModifierGroup[] = [
             {
                 raw: 'permissions=Wi Fi=()',
                 error: "Invalid Permissions-Policy directive for the modifier: 'permissions': 'Wi Fi'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid permission directive' },
+            },
+            {
+                raw: 'permissions=wi_fi=()',
+                error: "Invalid Permissions-Policy directive for the modifier: 'permissions': 'wi_fi'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid permission directive' },
             },
@@ -1017,6 +1024,13 @@ const GROUPS: ModifierGroup[] = [
                 raw: 'permissions=autoplay=("https://example.com"\t"https://example.org")',
                 // eslint-disable-next-line max-len
                 error: 'Origins in the value are invalid for the modifier and the directive: \'permissions\': \'autoplay\': \'https://example.com"\t"https://example.org\'',
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid origin URL' },
+            },
+            {
+                raw: 'permissions=autoplay=("https://example.com\t")',
+                // eslint-disable-next-line max-len
+                error: "Origins in the value are invalid for the modifier and the directive: 'permissions': 'autoplay': 'https://example.com\t'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
@@ -1130,6 +1144,7 @@ const GROUPS: ModifierGroup[] = [
                 raw: 'referrerpolicy=no-origin',
                 error: "Invalid Referrer-Policy directive for the modifier: 'referrerpolicy': 'no-origin'",
                 issue: 'INVALID_REFERRER_POLICY_DIRECTIVE',
+                data: { value: 'no-origin' },
             },
             // non-latin "o" in "origin"
             {
@@ -1639,8 +1654,8 @@ describe('modifier validation', () => {
     });
 
     test.each([
-        ['empty', Platform.AdgOsWindows, 'support shall be removed in the future'],
-        ['mp4', Platform.AdgOsWindows, 'support shall be removed in the future'],
+        ['empty', Platform.AdgOsWindows, 'now but the support shall be removed in the future'],
+        ['mp4', Platform.AdgOsWindows, 'now but the support shall be removed in the future'],
         ['webrtc', Platform.AbpExtChrome, 'it has no effect'],
     ] as const)('deprecated modifier %s is valid with a warning', (raw, platform, warning) => {
         const result = modifierValidator.validate([platform], parseModifier(raw));
@@ -1695,16 +1710,26 @@ describe('characters of the modifier list in a value', () => {
     });
 });
 
-test('a comma that makes the format of a value invalid is reported once', () => {
-    const raw = 'app=Example,App.exe';
-
+test.each([
+    ['app=Example,App.exe', 'Example,App.exe'],
+    ['app=com.example|,App.exe', ',App.exe'],
+])('a comma that makes the format of a value invalid is reported once: %s', (raw, name) => {
     for (const platform of [Platform.AdgOsWindows, Platform.AdgOsMac]) {
         const { error, warn } = modifierValidator.validate([platform], parseModifier(raw));
 
-        expect(error).toBe(`${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'app': 'Example,App.exe'`);
+        expect(error).toBe(`${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'app': '${name}'`);
         expect(warn).toBeUndefined();
         expect(validateWithTable(raw, platform).issues).toHaveLength(1);
     }
+});
+
+test('the compatibility table checks the characters of a value also after another error', () => {
+    const { issues } = validateWithTable('~cookie=/a,b/', Platform.AdgOsWindows);
+
+    expect(issues?.map(({ messageId }) => messageId)).toEqual([
+        `${VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER}: 'cookie'`,
+        `${VALIDATION_ERROR_PREFIX.UNESCAPED_COMMA}: 'cookie'`,
+    ]);
 });
 
 test('an invalid deprecated modifier has the error and the warning', () => {

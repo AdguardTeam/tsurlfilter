@@ -253,7 +253,7 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
         }
 
         // Without a list, `inverseConflicts` allows no other modifier
-        const listed = new Set(data.conflicts?.map((conflict) => this.getCanonicalName(conflict, platform)));
+        const listed = new Set(data.conflicts);
         const conflicts: string[] = [];
 
         for (const other of new Set(ruleModifierNames)) {
