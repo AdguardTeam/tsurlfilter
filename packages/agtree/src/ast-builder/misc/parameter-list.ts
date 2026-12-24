@@ -87,7 +87,7 @@ export class ParameterListAstBuilder {
 
                 // Unescape separator characters if transform flag is set
                 if (needsTransform) {
-                    value = QuoteUtils.unescapeSeparators(value, COMMA);
+                    value = QuoteUtils.unescapeSingleEscapedOccurrences(value, COMMA);
                 }
 
                 const node: Parameter = {

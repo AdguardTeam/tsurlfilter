@@ -15,6 +15,7 @@ import {
     SINGLE_QUOTE,
     SPACE,
 } from './constants';
+import { ParameterQuotes } from './parameter-quotes';
 
 /**
  * Set of all possible quote characters supported by the library.
@@ -76,7 +77,8 @@ const countBackslashesBefore = (string: string, position: number, start: number)
  */
 export class QuoteUtils {
     /**
-     * Escape all unescaped occurrences of the character.
+     * Escape all unescaped occurrences of the character. A character is escaped if
+     * an odd number of backslashes stands before it.
      *
      * @param string String to escape.
      * @param char Character to escape.
@@ -84,21 +86,28 @@ export class QuoteUtils {
      * @returns Escaped string.
      */
     public static escapeUnescapedOccurrences(string: string, char: string): string {
-        let result = EMPTY;
-
-        for (let i = 0; i < string.length; i += 1) {
-            if (string[i] === char && (i === 0 || string[i - 1] !== ESCAPE_CHARACTER)) {
-                result += ESCAPE_CHARACTER;
-            }
-
-            result += string[i];
+        // An empty string is found everywhere, so the loop would not end
+        if (char.length === 0) {
+            return string;
         }
 
-        return result;
+        let result = EMPTY;
+        let runStart = 0;
+
+        // Copy the text between the characters, so the time is linear
+        for (let i = string.indexOf(char); i !== -1; i = string.indexOf(char, i + 1)) {
+            if (countBackslashesBefore(string, i, runStart) % 2 === 0) {
+                result += string.slice(runStart, i) + ESCAPE_CHARACTER;
+                runStart = i;
+            }
+        }
+
+        return result + string.slice(runStart);
     }
 
     /**
-     * Unescape all single escaped occurrences of the character.
+     * Unescape all escaped occurrences of the character. A character is escaped if
+     * an odd number of backslashes stands before it.
      *
      * @param string String to unescape.
      * @param char Character to unescape.
@@ -115,55 +124,7 @@ export class QuoteUtils {
         let runStart = 0;
 
         // Copy the text between the escapes, so the time is linear
-        for (let i = string.indexOf(char, 1); i !== -1; i = string.indexOf(char, i + 1)) {
-            if (string[i - 1] === ESCAPE_CHARACTER && (i === 1 || string[i - 2] !== ESCAPE_CHARACTER)) {
-                result += string.slice(runStart, i - 1);
-                runStart = i;
-            }
-        }
-
-        return result + string.slice(runStart);
-    }
-
-    /**
-     * Escape all unescaped separators. A separator is escaped if an odd number of
-     * backslashes stands before it.
-     *
-     * @param string String to escape.
-     * @param separator Separator character.
-     *
-     * @returns Escaped string.
-     */
-    public static escapeSeparators(string: string, separator: string): string {
-        let result = EMPTY;
-        let runStart = 0;
-
-        // Copy the text between the characters, so the time is linear
-        for (let i = string.indexOf(separator); i !== -1; i = string.indexOf(separator, i + 1)) {
-            if (countBackslashesBefore(string, i, runStart) % 2 === 0) {
-                result += string.slice(runStart, i) + ESCAPE_CHARACTER;
-                runStart = i;
-            }
-        }
-
-        return result + string.slice(runStart);
-    }
-
-    /**
-     * Unescape all escaped separators. A separator is escaped if an odd number of
-     * backslashes stands before it.
-     *
-     * @param string String to unescape.
-     * @param separator Separator character.
-     *
-     * @returns Unescaped string.
-     */
-    public static unescapeSeparators(string: string, separator: string): string {
-        let result = EMPTY;
-        let runStart = 0;
-
-        // Copy the text between the escapes, so the time is linear
-        for (let i = string.indexOf(separator); i !== -1; i = string.indexOf(separator, i + 1)) {
+        for (let i = string.indexOf(char); i !== -1; i = string.indexOf(char, i + 1)) {
             if (countBackslashesBefore(string, i, runStart) % 2 === 1) {
                 result += string.slice(runStart, i - 1);
                 runStart = i;
@@ -213,36 +174,36 @@ export class QuoteUtils {
         switch (quoteType) {
             case QuoteType.None:
                 if (actualQuoteType === QuoteType.Single) {
-                    return QuoteUtils.escapeUnescapedOccurrences(string.slice(1, -1), SINGLE_QUOTE);
+                    return ParameterQuotes.escape(string.slice(1, -1), SINGLE_QUOTE);
                 }
 
                 if (actualQuoteType === QuoteType.Double) {
-                    return QuoteUtils.escapeUnescapedOccurrences(string.slice(1, -1), DOUBLE_QUOTE);
+                    return ParameterQuotes.escape(string.slice(1, -1), DOUBLE_QUOTE);
                 }
 
                 if (actualQuoteType === QuoteType.Backtick) {
-                    return QuoteUtils.escapeUnescapedOccurrences(string.slice(1, -1), BACKTICK_QUOTE);
+                    return ParameterQuotes.escape(string.slice(1, -1), BACKTICK_QUOTE);
                 }
 
                 return string;
 
             case QuoteType.Single:
                 if (actualQuoteType === QuoteType.None) {
-                    return SINGLE_QUOTE + QuoteUtils.escapeUnescapedOccurrences(string, SINGLE_QUOTE) + SINGLE_QUOTE;
+                    return SINGLE_QUOTE + ParameterQuotes.escape(string, SINGLE_QUOTE) + SINGLE_QUOTE;
                 }
 
                 if (actualQuoteType === QuoteType.Double) {
                     return SINGLE_QUOTE
-                        + QuoteUtils.escapeUnescapedOccurrences(
-                            QuoteUtils.unescapeSingleEscapedOccurrences(string.slice(1, -1), DOUBLE_QUOTE),
+                        + ParameterQuotes.escape(
+                            ParameterQuotes.unescape(string.slice(1, -1), DOUBLE_QUOTE),
                             SINGLE_QUOTE,
                         ) + SINGLE_QUOTE;
                 }
 
                 if (actualQuoteType === QuoteType.Backtick) {
                     return SINGLE_QUOTE
-                        + QuoteUtils.escapeUnescapedOccurrences(
-                            QuoteUtils.unescapeSingleEscapedOccurrences(string.slice(1, -1), BACKTICK_QUOTE),
+                        + ParameterQuotes.escape(
+                            ParameterQuotes.unescape(string.slice(1, -1), BACKTICK_QUOTE),
                             SINGLE_QUOTE,
                         ) + SINGLE_QUOTE;
                 }
@@ -251,14 +212,14 @@ export class QuoteUtils {
 
             case QuoteType.Double:
                 if (actualQuoteType === QuoteType.None) {
-                    return DOUBLE_QUOTE + QuoteUtils.escapeUnescapedOccurrences(string, DOUBLE_QUOTE) + DOUBLE_QUOTE;
+                    return DOUBLE_QUOTE + ParameterQuotes.escape(string, DOUBLE_QUOTE) + DOUBLE_QUOTE;
                 }
 
                 if (actualQuoteType !== QuoteType.Double) {
                 // eslint-disable-next-line max-len
                     return DOUBLE_QUOTE
-                        + QuoteUtils.escapeUnescapedOccurrences(
-                            QuoteUtils.unescapeSingleEscapedOccurrences(string.slice(1, -1), SINGLE_QUOTE),
+                        + ParameterQuotes.escape(
+                            ParameterQuotes.unescape(string.slice(1, -1), SINGLE_QUOTE),
                             DOUBLE_QUOTE,
                         ) + DOUBLE_QUOTE;
                 }
@@ -268,14 +229,14 @@ export class QuoteUtils {
             case QuoteType.Backtick:
                 if (actualQuoteType === QuoteType.None) {
                     // eslint-disable-next-line max-len
-                    return BACKTICK_QUOTE + QuoteUtils.escapeUnescapedOccurrences(string, BACKTICK_QUOTE) + BACKTICK_QUOTE;
+                    return BACKTICK_QUOTE + ParameterQuotes.escape(string, BACKTICK_QUOTE) + BACKTICK_QUOTE;
                 }
 
                 if (actualQuoteType !== QuoteType.Backtick) {
                 // eslint-disable-next-line max-len
                     return BACKTICK_QUOTE
-                        + QuoteUtils.escapeUnescapedOccurrences(
-                            QuoteUtils.unescapeSingleEscapedOccurrences(string.slice(1, -1), SINGLE_QUOTE),
+                        + ParameterQuotes.escape(
+                            ParameterQuotes.unescape(string.slice(1, -1), SINGLE_QUOTE),
                             BACKTICK_QUOTE,
                         ) + BACKTICK_QUOTE;
                 }
@@ -320,19 +281,19 @@ export class QuoteUtils {
 
         switch (quoteType) {
             case QuoteType.Single:
-                return QuoteUtils.unescapeSingleEscapedOccurrences(
+                return ParameterQuotes.unescape(
                     string.slice(1, -1),
                     SINGLE_QUOTE,
                 );
 
             case QuoteType.Double:
-                return QuoteUtils.unescapeSingleEscapedOccurrences(
+                return ParameterQuotes.unescape(
                     string.slice(1, -1),
                     DOUBLE_QUOTE,
                 );
 
             case QuoteType.Backtick:
-                return QuoteUtils.unescapeSingleEscapedOccurrences(
+                return ParameterQuotes.unescape(
                     string.slice(1, -1),
                     BACKTICK_QUOTE,
                 );
@@ -489,6 +450,12 @@ export class QuoteUtils {
                     nestingBlockStack.pop();
                     buffer.push(char);
                     continue;
+                }
+
+                // An escaped backslash does not escape the next character
+                if (!isEscaping && char === ESCAPE_CHARACTER && selector[i + 1] === ESCAPE_CHARACTER) {
+                    buffer.push(char);
+                    i += 1;
                 }
 
                 // Normal character inside of attribute selector's value

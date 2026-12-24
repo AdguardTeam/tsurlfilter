@@ -279,6 +279,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `! Diff-Path:`, `! Diff-Name:`, `! Diff-Expires:` and `! Redirect:` are parsed
   as `MetadataCommentRule`. So are header names with a hyphen or with several
   spaces between the words, e.g. `! Last-Modified:`.
+- `QuoteUtils.escapeUnescapedOccurrences()` and
+  `QuoteUtils.unescapeSingleEscapedOccurrences()` count the backslashes before a
+  character. So the generator keeps values such as `[a="x\\"]` and `a\\\,b`.
 - `!+ PLATFORM()` and escaped commas in the parameters of a hint, e.g.
   `!+ PLATFORM(a\,b)`, are generated without changes.
 - The range of a syntax error never ends after the end of the rule.
