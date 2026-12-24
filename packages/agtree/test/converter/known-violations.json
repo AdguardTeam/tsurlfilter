@@ -24,25 +24,5 @@
             "count": 3846,
             "issue": "v6-architecture"
         }
-    },
-    "list": {
-        "raw-per-line": {
-            "invariant": "raw-list-equals-per-line",
-            "family": "form-feed-separator",
-            "count": 1,
-            "issue": "v6-architecture"
-        },
-        "ast-raw": {
-            "invariant": "ast-list-equals-raw-list",
-            "family": "form-feed-separator",
-            "count": 1,
-            "issue": "v6-architecture"
-        },
-        "source-map": {
-            "invariant": "source-map-equals-converted-inputs",
-            "family": "form-feed-separator",
-            "count": 1,
-            "issue": "v6-architecture"
-        }
     }
 }
