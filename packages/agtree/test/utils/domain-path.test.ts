@@ -15,17 +15,22 @@ describe('DomainPath', () => {
     });
 
     it.each([
-        ['example.org', -1],
-        ['example.org/a/b', 11],
-        ['/', 0],
-        [String.raw`/example\.org/`, -1],
-        [String.raw`/a\/b\/c/`, 2],
+        ['example.org', { domain: 'example.org' }],
+        ['example.org/a/b', { domain: 'example.org', path: '/a/b' }],
+        ['/', { domain: '', path: '/' }],
+        [String.raw`/example\.org/`, { domain: String.raw`/example\.org/` }],
+        [String.raw`/a\/b\/c/`, { domain: '/a/', path: String.raw`/\/b\/c/` }],
         // A character class does not contain the start of a path
-        [String.raw`/[a\/]b/`, -1],
-        [String.raw`/[a\/]b\/c/`, 7],
+        [String.raw`/[a\/]b/`, { domain: String.raw`/[a\/]b/` }],
+        [String.raw`/[a\/]b\/c/`, { domain: String.raw`/[a\/]b/`, path: String.raw`/\/c/` }],
+        // An escaped bracket does not start or end a character class
+        [String.raw`/[a\]\/b]/`, { domain: String.raw`/[a\]\/b]/` }],
+        [String.raw`/a\[\/b/`, { domain: String.raw`/a\[/`, path: String.raw`/\/b/` }],
+        // The first backslash escapes the second one
+        [String.raw`/a\\/b/`, { domain: String.raw`/a\\/b/` }],
         // The last `/` ends the regular expression
-        [String.raw`/a\/`, -1],
-    ])('findStart(%s) is %i', (domain, expected) => {
-        expect(DomainPath.findStart(domain)).toBe(expected);
+        [String.raw`/a\/`, { domain: String.raw`/a\/` }],
+    ])('split(%s)', (domain, expected) => {
+        expect(DomainPath.split(domain)).toEqual(expected);
     });
 });

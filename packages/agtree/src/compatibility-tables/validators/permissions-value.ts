@@ -7,7 +7,6 @@ import {
     COMMA,
     EQUALS,
     OPEN_PARENTHESIS,
-    SPACE,
     WILDCARD,
 } from '../../utils/constants';
 import { QuoteType, QuoteUtils } from '../../utils/quotes';
@@ -23,13 +22,6 @@ import { type ValidationContext, type Validator } from './types';
 const PERMISSIONS_TOKEN_SELF = 'self';
 
 /**
- * One of allowlist values for $permissions modifier.
- *
- * @see {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Permissions_Policy#allowlists}
- */
-const EMPTY_PERMISSIONS_ALLOWLIST = `${OPEN_PARENTHESIS}${CLOSE_PARENTHESIS}`;
-
-/**
  * Matches the separator of permissions: `|` or an escaped comma.
  */
 const PERMISSIONS_SEPARATOR = /\||\\,/;
@@ -40,21 +32,34 @@ const PERMISSIONS_SEPARATOR = /\||\\,/;
 const DIRECTIVE_NAME = /^[a-z][a-z\d-]*$/;
 
 /**
- * Checks whether the given origin is valid for Permissions allowlist.
- *
- * @param rawOrigin The raw origin.
- *
- * @returns Error message if invalid, null if valid.
+ * Problem of a policy.
  */
-const isValidPermissionsOrigin = (rawOrigin: string): PermissionsProblem | null => {
-    const actualQuoteType = QuoteUtils.getStringQuoteType(rawOrigin);
-    if (actualQuoteType !== QuoteType.Double) {
+interface PermissionIssue {
+    /**
+     * Kind of the problem.
+     */
+    message: PermissionsProblem;
+
+    /**
+     * Invalid origins without quotes, if the origins have the problem.
+     */
+    values?: string[];
+}
+
+/**
+ * Checks an origin of an allowlist.
+ *
+ * @param origin Origin with quotes.
+ *
+ * @returns Problem of the origin, or `null` if it is valid.
+ */
+const getOriginProblem = (origin: string): PermissionsProblem | null => {
+    if (QuoteUtils.getStringQuoteType(origin) !== QuoteType.Double) {
         return PermissionsProblem.OriginQuotes;
     }
 
-    const origin = QuoteUtils.removeQuotes(rawOrigin);
     try {
-        new URL(origin);
+        new URL(QuoteUtils.removeQuotes(origin));
     } catch (e) {
         return PermissionsProblem.InvalidOrigin;
     }
@@ -63,27 +68,36 @@ const isValidPermissionsOrigin = (rawOrigin: string): PermissionsProblem | null 
 };
 
 /**
- * Validates permission allowlist origins.
+ * Validates an allowlist.
  *
- * @param allowlistChunks Array of allowlist chunks.
+ * @param allowlist Allowlist value.
  *
- * @returns Error message if invalid, null if valid.
+ * @returns The first problem, or `null` if the allowlist is valid.
  */
-const validatePermissionAllowlistOrigins = (allowlistChunks: string[]): PermissionsProblem | null => {
-    for (let i = 0; i < allowlistChunks.length; i += 1) {
-        const chunk = allowlistChunks[i].trim();
-        if (chunk.length === 0) {
-            continue;
-        }
-        if (chunk.toLowerCase() === PERMISSIONS_TOKEN_SELF) {
-            continue;
-        }
-        if (QuoteUtils.getStringQuoteType(chunk) !== QuoteType.Double) {
-            return PermissionsProblem.OriginQuotes;
-        }
-        const originError = isValidPermissionsOrigin(chunk);
-        if (originError) {
-            return originError;
+const validatePermissionAllowlist = (allowlist: string): PermissionIssue | null => {
+    if (allowlist === WILDCARD) {
+        return null;
+    }
+
+    if (!(allowlist.startsWith(OPEN_PARENTHESIS) && allowlist.endsWith(CLOSE_PARENTHESIS))) {
+        return { message: PermissionsProblem.InvalidAllowlist };
+    }
+
+    const origins = allowlist
+        .slice(1, -1)
+        .split(/\s+/)
+        .filter((origin) => origin !== '' && origin.toLowerCase() !== PERMISSIONS_TOKEN_SELF);
+
+    for (const origin of origins) {
+        const message = getOriginProblem(origin);
+
+        if (message !== null) {
+            // One origin is enough to explain the quotes
+            const invalid = message === PermissionsProblem.OriginQuotes
+                ? [origin]
+                : origins.filter((item) => getOriginProblem(item) === message);
+
+            return { message, values: invalid.map((item) => QuoteUtils.removeQuotes(item)) };
         }
     }
 
@@ -91,46 +105,26 @@ const validatePermissionAllowlistOrigins = (allowlistChunks: string[]): Permissi
 };
 
 /**
- * Validates permission allowlist.
- *
- * @param allowlist Allowlist value.
- *
- * @returns Error message if invalid, null if valid.
- */
-const validatePermissionAllowlist = (allowlist: string): PermissionsProblem | null => {
-    if (allowlist === WILDCARD || allowlist === EMPTY_PERMISSIONS_ALLOWLIST) {
-        return null;
-    }
-
-    if (!(allowlist.startsWith(OPEN_PARENTHESIS) && allowlist.endsWith(CLOSE_PARENTHESIS))) {
-        return PermissionsProblem.InvalidAllowlist;
-    }
-
-    const allowlistChunks = allowlist.slice(1, -1).split(SPACE);
-    return validatePermissionAllowlistOrigins(allowlistChunks);
-};
-
-/**
  * Validates single permission.
  *
  * @param permission Single permission value.
  *
- * @returns Error message if invalid, null if valid.
+ * @returns The first problem, or `null` if the permission is valid.
  */
-const validateSinglePermission = (permission: string): PermissionsProblem | null => {
+const validateSinglePermission = (permission: string): PermissionIssue | null => {
     if (!permission) {
-        return PermissionsProblem.EmptyPermission;
+        return { message: PermissionsProblem.EmptyPermission };
     }
 
     if (permission.includes(COMMA)) {
-        return PermissionsProblem.UnescapedComma;
+        return { message: PermissionsProblem.UnescapedComma };
     }
 
     // Only the first `=` is a separator, an origin can contain others
     const separatorIndex = permission.indexOf(EQUALS);
 
     if (separatorIndex === -1 || !DIRECTIVE_NAME.test(permission.slice(0, separatorIndex))) {
-        return PermissionsProblem.InvalidDirective;
+        return { message: PermissionsProblem.InvalidDirective };
     }
 
     return validatePermissionAllowlist(permission.slice(separatorIndex + EQUALS.length));
@@ -154,9 +148,9 @@ const validatePermissionsValue = (value: string, ctx: ValidationContext): void =
     for (let i = 0; i < permissions.length; i += 1) {
         const permission = permissions[i].trim();
 
-        const error = validateSinglePermission(permission);
-        if (error) {
-            ctx.addError(ValueIssueId.InvalidPermissionsValue, { message: error, permission });
+        const issue = validateSinglePermission(permission);
+        if (issue) {
+            ctx.addError(ValueIssueId.InvalidPermissionsValue, { ...issue, permission });
             return;
         }
     }

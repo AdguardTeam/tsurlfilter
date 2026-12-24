@@ -102,10 +102,14 @@ const validateAgainstData = (
             throw new Error(`${SOURCE_DATA_ERROR_PREFIX.NO_VALUE_FORMAT_FOR_ASSIGNABLE}: '${modifierName}'`);
         }
 
-        return ModifierChecks.checkListCharacters(modifier, platform).reduce(
-            addProblem,
-            validateValue(modifier, data.valueFormat, data.valueFormatFlags, platform),
-        );
+        const result = validateValue(modifier, data.valueFormat, data.valueFormatFlags, platform);
+
+        // One error for a value is enough, e.g. a comma can make the format invalid too
+        if (!result.valid) {
+            return result;
+        }
+
+        return ModifierChecks.checkListCharacters(modifier, platform).reduce(addProblem, result);
     }
 
     if (modifier?.value) {
@@ -195,19 +199,13 @@ const validateNameInOtherCase = (
     name: string,
     isException: boolean,
 ): ValidationResult => {
-    const problem = ModifierChecks.checkNameCase(modifier.name.value, platforms);
-
-    if (!problem.isWarning) {
-        return getInvalidValidationResult(problem.message);
-    }
-
     return addProblem(
         validateForSpecificProduct(
             platforms,
             { ...modifier, name: { ...modifier.name, value: name } },
             isException,
         ),
-        problem,
+        ModifierChecks.checkNameCase(modifier.name.value, platforms),
     );
 };
 
@@ -288,7 +286,7 @@ class ModifierValidator {
     private static toPlatforms(platform: Platform | number): Platform[] {
         const platforms = typeof platform === 'number' ? LegacyPlatformMapper.map(platform) : [platform];
 
-        if (platforms.length === 0 || !(platforms[0] instanceof Platform)) {
+        if (!(platforms[0] instanceof Platform)) {
             throw new TypeError(`Unknown platform: ${platform}`);
         }
 

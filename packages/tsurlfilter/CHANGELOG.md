@@ -33,10 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** a line such as `## .ad` is loaded as an element hiding rule, not
   as a comment.
 - **BREAKING:** rules without an AdGuard equivalent, e.g.
-  `##.ad:matches-media(print):remove()` or `||example.com^$~inline-script`, are not
-  loaded.
-- Rules without an AdGuard equivalent, e.g. `example.com##+js(rpnt, …)`, and rules
-  with an unknown redirect resource are listed in the conversion errors of the
+  `##.ad:matches-media(print):remove()`, are not loaded.
+- Rules without an AdGuard equivalent, e.g. `example.com##+js(rpnt, …)` or
+  `||example.com^$redirect=unknown`, are listed in the conversion errors of the
   filter list.
 - **BREAKING:** `RuleFactory.createRule()` returns `null` for uBlock Origin and
   Adblock Plus scriptlet, HTML filtering and CSS rules, e.g. `##^div`. Convert
@@ -63,8 +62,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `DnsEngine` and `HostRule` match hostnames in any letter case, e.g.
   `0.0.0.0 EXAMPLE.com` blocks `example.com`.
-- A `$badfilter` rule with a `$` in a regular expression, e.g.
-  `||example.com^$badfilter,removeparam=/a$b/`, disables the rule.
+- `Engine` loads network rules with a `$` in the regular expression of a modifier,
+  e.g. `||example.com^$removeparam=/a$b/`.
 - `DnsEngine` loads host rules whose comment contains a cosmetic separator, e.g.
   `0.0.0.0 example.com##comment`.
 - `Engine` finds rules without a pattern whose `$domain` has a regular expression
@@ -77,9 +76,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Engine` loads network rules with a `$` in the pattern, e.g.
   `||example.com/ad$script.js`.
 - uBlock Origin rules with `$from` are loaded as rules with `$domain`.
-- uBlock Origin rules with `:matches-path()`, e.g.
-  `example.com##.ad:matches-path(/a,b)`, apply to the right pages. The letter case
-  of the path is ignored.
+- uBlock Origin rules with a comma in `:matches-path()`, e.g.
+  `example.com##.ad:matches-path(/a,b)`, apply to the pages with this path.
 - Rules with the path `/`, e.g. `example.org/##.ad`, are loaded.
 - A rule whose pattern is one capital letter, e.g. `[$path=A]##.ad`, applies.
 - `RuleSyntaxUtils.isRuleForUrl()` and `RuleSyntaxUtils.isRuleForDomain()` return
@@ -89,8 +87,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   path in the domain list, e.g. `example.com/path##.ad`.
 - Every rule of a filter list with lone CR line breaks is loaded.
 - `Engine` applies HTML filtering rules with a separator in the body, e.g.
-  `example.com$$div:contains(a$$b)`, and rules with a modifier list and a `]` in the
-  domain, e.g. `[$path=/page]/^[a-z]+\.com$/##.ad`, on the right pages.
+  `example.com$$div:contains(a$$b)`.
 - A scriptlet exception with the argument `'a'` does not disable the rule with
   `'"a"'`.
 

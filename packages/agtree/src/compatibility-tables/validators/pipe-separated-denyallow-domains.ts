@@ -6,6 +6,7 @@ import { parseDomainList } from '../../ast-utils/parsing';
 import { type DomainList } from '../../nodes';
 import { PIPE, WILDCARD } from '../../utils/constants';
 import { DomainUtils } from '../../utils/domain';
+import { getErrorMessage } from '../../utils/error';
 import { type Platform } from '../platform';
 
 import { isSupportedIpv6 } from './bracketed-ipv6';
@@ -30,11 +31,7 @@ const validatePipeSeparatedDenyAllowDomains = (value: string, ctx: ValidationCon
     try {
         domainList = parseDomainList(value, 0, PIPE);
     } catch (e: unknown) {
-        if (e instanceof Error) {
-            ctx.addError(ValueIssueId.DomainListParseError, { message: e.message });
-        } else {
-            ctx.addError(ValueIssueId.DomainListSyntaxError);
-        }
+        ctx.addError(ValueIssueId.DomainListParseError, { message: getErrorMessage(e) });
         return;
     }
 

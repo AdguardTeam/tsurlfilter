@@ -210,6 +210,16 @@ const TO_ADG_ROWS: ConversionRow[] = [
         actual: String.raw`/example\.(org|net)\/api\/v\d+/##.banner`,
         expected: [String.raw`[$path=/\/api\/v\d+/]/example\.(org|net)/##.banner`],
     },
+    // Only the regular expressions of AdGuard apps have this syntax
+    {
+        actual: String.raw`/(?i)example\.org\/a++/##.ad`,
+        expected: [String.raw`[$path=/\/a++/]/(?i)example\.org/##.ad`],
+    },
+    // The path is not in the character class
+    {
+        actual: String.raw`/[a\]\/b]\.org\/x/##.ad`,
+        expected: [String.raw`[$path=/\/x/]/[a\]\/b]\.org/##.ad`],
+    },
     // Regex and regular domains mixed
     {
         actual: String.raw`example.com,/example\.org\/api\/v\d+/##h1`,
@@ -217,6 +227,11 @@ const TO_ADG_ROWS: ConversionRow[] = [
             String.raw`[$path=/\/api\/v\d+/]/example\.org/##h1`,
             'example.com##h1',
         ],
+    },
+    // The path of a normal domain is not a regular expression
+    {
+        actual: 'example.com/a(b##.ad',
+        expected: ['[$path=/a(b]example.com##.ad'],
     },
     // Path with special characters
     {
@@ -510,6 +525,16 @@ const TO_ADG_ROWS: ConversionRow[] = [
 ];
 
 const TO_ADG_ERRORS: ConversionErrorRow[] = [
+    // The path is only a part of a group
+    {
+        actual: String.raw`/(example\.org\/x)/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/(example\.org\/x)/'`,
+    },
+    // The domain is a valid regular expression, the path is not
+    {
+        actual: String.raw`example.com,/example\.org\/x)/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/example\.org\/x)/'`,
+    },
     {
         actual: 'example.com/foo,~example.org##.ad',
         error: 'Path-in-domain syntax cannot be used with exception domains',

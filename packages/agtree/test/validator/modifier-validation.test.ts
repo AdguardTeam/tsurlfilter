@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 import { parseModifier } from '../../src/ast-utils/parsing';
 import { Platform } from '../../src/compatibility-tables';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
+import { SpecificPlatform } from '../../src/compatibility-tables/platform-compat';
 import { validate } from '../../src/compatibility-tables/validators';
 import { ValidationContext } from '../../src/compatibility-tables/validators/validation-context';
 import { modifierValidator } from '../../src/validator';
@@ -900,6 +901,7 @@ const GROUPS: ModifierGroup[] = [
             'permissions=fullscreen=*',
             'permissions=autoplay=()',
             'permissions=geolocation=(self)',
+            'permissions=geolocation=(SELF)',
             'permissions=geolocation=(self "https://example.com")',
             'permissions=geolocation=("https://example.com" "https://*.example.com")',
             'permissions=geolocation=("https://example.com"  "https://*.example.com")',
@@ -1671,6 +1673,18 @@ describe('characters of the modifier list in a value', () => {
     });
 });
 
+test('a comma that makes the format of a value invalid is reported once', () => {
+    const raw = 'app=Example,App.exe';
+
+    for (const platform of [Platform.AdgOsWindows, Platform.AdgOsMac]) {
+        const { error, warn } = modifierValidator.validate([platform], parseModifier(raw));
+
+        expect(error).toBe(`${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'app': 'Example,App.exe'`);
+        expect(warn).toBeUndefined();
+        expect(validateWithTable(raw, platform).issues).toHaveLength(1);
+    }
+});
+
 test('an invalid deprecated modifier has the error and the warning', () => {
     const modifier = parseModifier('empty=a');
     const result = modifierValidator.validate([Platform.AdgOsWindows], modifier);
@@ -1869,4 +1883,56 @@ test.each([
         validate(name, value, context, platform);
         expect(context.valid).toBe(false);
     }
+});
+
+describe('value validators', () => {
+    const getIssues = (name: string, value: string): string[] => {
+        const context = new ValidationContext();
+        validate(name, value, context);
+        return (context.issues ?? []).map(({ messageId }) => messageId);
+    };
+
+    test.each([
+        ['csp_value', 'EMPTY_CSP_VALUE'],
+        ['permissions_value', 'EMPTY_PERMISSIONS_VALUE'],
+        ['pipe_separated_apps', 'EMPTY_APP_LIST'],
+        ['pipe_separated_denyallow_domains', 'EMPTY_DOMAIN_LIST'],
+        ['pipe_separated_domains', 'EMPTY_DOMAIN_LIST'],
+        ['pipe_separated_methods', 'EMPTY_METHOD_LIST'],
+        ['pipe_separated_stealth_options', 'EMPTY_STEALTH_OPTION_LIST'],
+        ['referrerpolicy_value', 'EMPTY_REFERRER_POLICY_VALUE'],
+        ['regexp', 'EMPTY_REGEXP'],
+        ['url', 'EMPTY_URL'],
+    ])('%s reports an empty value', (name, issue) => {
+        expect(getIssues(name, '')).toEqual([issue]);
+    });
+
+    test.each([
+        ['regexp', 'a', []],
+        ['regexp', '/a/', []],
+        ['regexp', '[', ['INVALID_REGEXP']],
+        ['regexp', '/[/', ['INVALID_REGEXP']],
+        ['url', 'https://example.com', []],
+        ['url', 'example', ['INVALID_URL']],
+    ])('%s checks %s: %j', (name, value, issues) => {
+        expect(getIssues(name, value)).toEqual(issues);
+    });
+});
+
+test('an invalid value has no other warning', () => {
+    const modifier = parseModifier('domain=/[a,b/');
+
+    expect(modifierValidator.validate([Platform.AdgExtChrome], modifier)).toEqual({
+        valid: false,
+        error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'domain': '/[a,b/'`,
+    });
+});
+
+test('a wrong platform is an error, and a legacy one is not', () => {
+    const modifier = parseModifier('strict1p');
+
+    expect(modifierValidator.validate([SpecificPlatform.UboExtChrome], modifier)).toEqual({ valid: true });
+    expect(modifierValidator.validate([SpecificPlatform.AdgExtChrome], modifier).valid).toBe(false);
+    expect(() => modifierValidator.validate([0], modifier)).toThrow('Unknown platform: 0');
+    expect(() => modifierValidator.validate(['adg' as unknown as Platform], modifier)).toThrow('Unknown platform: adg');
 });

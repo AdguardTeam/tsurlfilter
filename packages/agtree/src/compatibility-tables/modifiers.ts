@@ -72,7 +72,7 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
         ctx: ValidationContext,
         platform?: Platform,
         isExceptionRule?: boolean,
-        ruleModifierNames?: Set<string>,
+        ruleModifierNames: ReadonlySet<string> = new Set(),
     ): void {
         if (platform === undefined) {
             throw new Error('Platform is required for modifier validation');
@@ -171,13 +171,11 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
             );
         }
 
-        if (ruleModifierNames) {
-            for (const conflict of this.findConflicts(normalizedName, ruleModifierNames, platform)) {
-                ctx.addErrorFromNode(
-                    `${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: '${conflict}'`,
-                    modifier,
-                );
-            }
+        for (const conflict of this.findConflicts(normalizedName, ruleModifierNames, platform)) {
+            ctx.addErrorFromNode(
+                `${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: '${conflict}'`,
+                modifier,
+            );
         }
 
         if (specificBlockerData.assignable) {
@@ -202,6 +200,7 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
                 throw new Error(`${SOURCE_DATA_ERROR_PREFIX.NO_VALUE_FORMAT_FOR_ASSIGNABLE}: '${normalizedName}'`);
             }
 
+            const issueCount = ctx.issues?.length ?? 0;
             this.validateValue(
                 modifier,
                 specificBlockerData.valueFormat,
@@ -209,6 +208,11 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
                 ctx,
                 platform,
             );
+
+            // One error for a value is enough, e.g. a comma can make the format invalid too
+            if (ctx.issues?.slice(issueCount).some(({ type }) => type === 'error')) {
+                return;
+            }
 
             for (const { message, isWarning } of ModifierChecks.checkListCharacters(modifier, platform)) {
                 if (isWarning) {
@@ -244,11 +248,11 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
     public findConflicts(name: string, ruleModifierNames: Iterable<string>, platform: Platform): string[] {
         const data = this.query(name, platform);
 
-        // Without a list, `inverseConflicts` allows no other modifier
-        if (!data || (!data.conflicts && !data.inverseConflicts)) {
+        if (!data) {
             return [];
         }
 
+        // Without a list, `inverseConflicts` allows no other modifier
         const listed = new Set(data.conflicts?.map((conflict) => this.getCanonicalName(conflict, platform)));
         const conflicts: string[] = [];
 

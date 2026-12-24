@@ -1,9 +1,31 @@
 import { describe, expect, it } from 'vitest';
 
 import { Platform } from '../../src/compatibility-tables';
+import { LegacyPlatformMapper } from '../../src/compatibility-tables/legacy-platform-mapper';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
 import { GenericPlatform, SpecificPlatform } from '../../src/compatibility-tables/platform-compat';
 import { scriptletsCompatibilityTable } from '../../src/compatibility-tables/scriptlets';
+
+describe('LegacyPlatformMapper', () => {
+    it.each(Object.entries(SpecificPlatform))('maps SpecificPlatform.%s to the same platform', (name, bitmask) => {
+        expect(LegacyPlatformMapper.map(bitmask)).toEqual([Platform[name as keyof typeof SpecificPlatform]]);
+    });
+
+    it.each([
+        ['AdgAny', [Platform.AdgAny]],
+        ['AdgOsAny', [Platform.AdgOsAny]],
+        ['AdgExtAny', [Platform.AdgExtAny]],
+        ['UboAny', [Platform.UboAny]],
+        ['AbpAny', [Platform.AbpAny]],
+        ['AdgExtChromium', [Platform.AdgExtChrome, Platform.AdgExtOpera, Platform.AdgExtEdge]],
+        ['UboExtChromium', [Platform.UboExtChrome, Platform.UboExtOpera, Platform.UboExtEdge]],
+        ['AbpExtChromium', [Platform.AbpExtChrome, Platform.AbpExtOpera, Platform.AbpExtEdge]],
+        ['AdgSafariAny', [Platform.AdgCbSafari, Platform.AdgCbIos]],
+        ['Any', [Platform.AdgAny, Platform.UboAny, Platform.AbpAny]],
+    ] as const)('maps GenericPlatform.%s', (name, expected) => {
+        expect(LegacyPlatformMapper.map(GenericPlatform[name])).toEqual(expected);
+    });
+});
 
 describe('Legacy platform bitmask compatibility (CompatibilityTableBase.exists)', () => {
     it('maps specific platform masks onto concrete platforms', () => {
@@ -78,6 +100,7 @@ describe('Legacy platform bitmask compatibility (CompatibilityTableBase.exists)'
         expect(exists(SpecificPlatform.AdgOsWindows | (1 << 30))).toThrow(unsupported);
         expect(exists(0)).toThrow(unsupported);
         expect(exists(-1)).toThrow(unsupported);
+        expect(exists(1.5)).toThrow(unsupported);
         expect(exists(1.5)).toThrow(unsupported);
         expect(() => modifiersCompatibilityTable.exists('image', 1 << 30)).toThrow(unsupported);
     });

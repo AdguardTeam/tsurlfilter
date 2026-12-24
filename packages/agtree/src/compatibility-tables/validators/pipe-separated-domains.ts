@@ -7,7 +7,9 @@ import { type DomainList } from '../../nodes';
 import { RegExpUtils } from '../../utils';
 import { PIPE } from '../../utils/constants';
 import { DomainUtils } from '../../utils/domain';
-import { type Platform } from '../platform';
+import { getErrorMessage } from '../../utils/error';
+import { RegExpSyntax } from '../../utils/regexp-syntax';
+import { type Platform, PlatformType } from '../platform';
 
 import { isSupportedIpv6 } from './bracketed-ipv6';
 import { ValueIssueId } from './messages';
@@ -31,23 +33,20 @@ const validatePipeSeparatedDomains = (value: string, ctx: ValidationContext, pla
     try {
         domainList = parseDomainList(value, 0, PIPE);
     } catch (e: unknown) {
-        if (e instanceof Error) {
-            ctx.addError(ValueIssueId.DomainListParseError, { message: e.message });
-        } else {
-            ctx.addError(ValueIssueId.DomainListSyntaxError);
-        }
+        ctx.addError(ValueIssueId.DomainListParseError, { message: getErrorMessage(e) });
         return;
     }
 
+    // Only AdGuard has apps
+    const isApp = platform?.type === PlatformType.Os;
     const invalidItems: string[] = [];
     for (let i = 0; i < domainList.children.length; i += 1) {
         const item = domainList.children[i];
 
         if (RegExpUtils.isRegexPattern(item.value)) {
-            try {
-                // Strip the leading and trailing slashes before constructing the RegExp
-                new RegExp(item.value.slice(1, -1));
-            } catch {
+            const pattern = item.value.slice(1, -1);
+
+            if (!(isApp ? RegExpSyntax.isValidForApps(pattern) : RegExpSyntax.isValid(pattern))) {
                 invalidItems.push(item.value);
             }
         } else if (

@@ -21,16 +21,21 @@ import {
     type ScriptletInjectionRule,
 } from '../nodes';
 import {
+    ADG_DOMAINS_MODIFIER,
     ADG_PATH_MODIFIER,
     ESCAPE_CHARACTER,
     NEGATION_MARKER,
     NETWORK_RULE_SEPARATOR,
+    PIPE,
     SLASH,
     UBO_MATCHES_PATH_OPERATOR,
+    WILDCARD,
 } from '../utils/constants';
+import { DomainUtils } from '../utils/domain';
 import { DomainPath } from '../utils/domain-path';
 import { QuoteType, QuoteUtils } from '../utils/quotes';
 import { RegExpUtils } from '../utils/regexp';
+import { RegExpSyntax } from '../utils/regexp-syntax';
 import { AdgAttributeSelectors } from '../utils/special-attributes';
 import { SPECIAL_PSEUDO_CLASS_NAMES } from '../utils/special-pseudo-classes';
 import { SYNTAX_UBO } from '../utils/syntax-flags';
@@ -44,18 +49,13 @@ import { modifierValidator } from './modifier';
 const NETWORK_MODIFIER = 'network';
 
 /**
- * Modifier that limits a rule to pages of some domains.
- */
-const DOMAIN_MODIFIER = 'domain';
-
-/**
  * Modifiers that can be in a rule only once, in AdGuard apps and in uBlock
  * Origin. The modifiers of a group are aliases of each other. The browser
  * extension of AdGuard uses the last one, but it does not load a rule with two
  * different `$domain` lists.
  */
 const SINGLE_USE_MODIFIERS: readonly ReadonlySet<string>[] = [
-    new Set([DOMAIN_MODIFIER, 'from']),
+    new Set([ADG_DOMAINS_MODIFIER, 'from']),
     new Set(['to']),
     new Set(['denyallow']),
 ];
@@ -82,9 +82,9 @@ const EXTENSION_REMOVEPARAM_REGEXP = /^\/((?:\\\/|[^/])*)(?:\/([^/]*))?/;
 const REMOVEPARAM_UNESCAPED_SLASH = /(?:^|[^\\])\/./;
 
 /**
- * Matches one character of a modifier name.
+ * Matches a modifier name at the start of a text.
  */
-const MODIFIER_NAME_CHARACTER = /[a-z\d-]/i;
+const MODIFIER_NAME = /^[a-z\d-]+/i;
 
 /**
  * Prefix of a `$removeheader` value that removes a request header.
@@ -252,7 +252,8 @@ export class RuleValidator {
         ctx: ValidationContext,
     ): void {
         const modifiers = rule.modifiers?.children ?? [];
-        const isApp = platform.product === ProductCode.Adg && platform.type === PlatformType.Os;
+        // Only AdGuard has apps
+        const isApp = platform.type === PlatformType.Os;
         const isExtension = platform.product === ProductCode.Adg && platform.type === PlatformType.Ext;
         const isUbo = platform.product === ProductCode.Ubo;
 
@@ -268,7 +269,7 @@ export class RuleValidator {
             }
         } else if (isExtension) {
             // The browser extension accepts the same `$domain` list twice
-            const domains = modifiers.filter((_, index) => names[index] === DOMAIN_MODIFIER);
+            const domains = modifiers.filter((_, index) => names[index] === ADG_DOMAINS_MODIFIER);
 
             for (const modifier of domains.filter(({ value }) => value?.value !== domains[0].value?.value)) {
                 ctx.addErrorFromNode(
@@ -294,7 +295,9 @@ export class RuleValidator {
 
         if (isUbo) {
             // https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#denyallow
-            if (names.includes('denyallow') && !names.some((name) => name === DOMAIN_MODIFIER || name === 'from')) {
+            const isLimited = names.includes(ADG_DOMAINS_MODIFIER) || names.includes('from');
+
+            if (names.includes('denyallow') && !isLimited) {
                 ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.DENYALLOW_WITHOUT_DOMAIN, rule);
             }
 
@@ -306,7 +309,8 @@ export class RuleValidator {
     }
 
     /**
-     * Validates the regular expression in the value of `$removeparam`. Another value is not checked.
+     * Validates the regular expression in the value of `$removeparam`. Another value is not checked. The value format
+     * of the modifier already checks the flags for AdGuard apps.
      *
      * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#removeparam-modifier}
      *
@@ -322,7 +326,7 @@ export class RuleValidator {
             return;
         }
 
-        const isApp = platform.product === ProductCode.Adg && platform.type === PlatformType.Os;
+        const isApp = platform.type === PlatformType.Os;
         const end = value.lastIndexOf(SLASH);
         let source = value.slice(SLASH.length, end);
         let flags = value.slice(end + SLASH.length);
@@ -330,32 +334,27 @@ export class RuleValidator {
         if (platform.product === ProductCode.Adg && !isApp) {
             // The browser extension ends the regular expression at the first unescaped `/`
             [, source = '', flags = ''] = EXTENSION_REMOVEPARAM_REGEXP.exec(value) ?? [];
-        } else if (isApp && (end === 0 || REMOVEPARAM_UNESCAPED_SLASH.test(source))) {
-            ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_REMOVEPARAM_REGEXP, modifier);
-            return;
         } else if (flags !== '' && flags !== REMOVEPARAM_REGEXP_FLAG) {
             // uBlock Origin uses such a value as a parameter name
-            if (isApp) {
-                ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_REMOVEPARAM_FLAGS, modifier);
-            }
             return;
         }
 
-        try {
-            new RegExp(source, flags);
-        } catch {
+        const isValid = isApp
+            ? !REMOVEPARAM_UNESCAPED_SLASH.test(source) && RegExpSyntax.isValidForApps(source)
+            : RegExpSyntax.isValid(source, flags);
+
+        if (!isValid) {
             ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_REMOVEPARAM_REGEXP, modifier);
         }
     }
 
     /**
      * Reads a possible modifier name after the last `$` of a pattern. The parser reads `$` with a name before `=`, `,`
-     * or the end as the modifiers of the rule, so it is not in the pattern. A loop reads the name, because a regular
-     * expression for it can be slow, and the complexity tests do not see that.
+     * or the end as the modifiers of the rule, so it is not in the pattern.
      *
      * @param pattern Pattern of a rule without modifiers.
      *
-     * @returns Name, or `undefined` if there is no `$`, or it is escaped.
+     * @returns Name, or `undefined` if there is no name, or the `$` is escaped.
      */
     private static readMistypedName(pattern: string): string | undefined {
         const separator = pattern.lastIndexOf(NETWORK_RULE_SEPARATOR);
@@ -364,14 +363,7 @@ export class RuleValidator {
             return undefined;
         }
 
-        const start = separator + 1;
-        let end = start;
-
-        while (end < pattern.length && MODIFIER_NAME_CHARACTER.test(pattern[end])) {
-            end += 1;
-        }
-
-        return pattern.slice(start, end);
+        return MODIFIER_NAME.exec(pattern.slice(separator + 1))?.[0];
     }
 
     /**
@@ -384,7 +376,7 @@ export class RuleValidator {
      */
     private static isDomainPattern(pattern: string): boolean {
         return RegExpUtils.isRegexPattern(pattern)
-            || (pattern.startsWith('|') && !ANY_DOMAIN_PATTERN.test(pattern));
+            || (pattern.startsWith(PIPE) && !ANY_DOMAIN_PATTERN.test(pattern));
     }
 
     /**
@@ -441,24 +433,33 @@ export class RuleValidator {
      * @returns Whether the platform accepts the domain.
      */
     private static isValidDomain(domain: string, platform: Platform, isPathInvalid: boolean): boolean {
-        const pathStart = DomainPath.findStart(domain);
-        const hasPath = pathStart !== -1;
+        const { domain: host, path } = DomainPath.split(domain);
 
-        if (hasPath && isPathInvalid) {
+        if (path !== undefined && isPathInvalid) {
             return false;
         }
 
-        if (DomainPath.isRegex(domain)) {
-            return RegExpUtils.isRegexPattern(domain);
-        }
+        const isExtension = platform.product === ProductCode.Adg && platform.type === PlatformType.Ext;
 
-        const host = hasPath ? domain.slice(0, pathStart) : domain;
+        if (DomainPath.isRegex(domain)) {
+            return RegExpUtils.isRegexPattern(domain)
+                && RuleValidator.isValidRegex(host, platform)
+                && (path === undefined || RuleValidator.isValidRegex(path, platform));
+        }
 
         if (INVALID_DOMAIN_CHARACTERS.test(host)) {
             return false;
         }
 
-        if (!hasPath || (platform.product === ProductCode.Adg && platform.type !== PlatformType.Os)) {
+        // The browser extension supports `*` only at the end of a domain
+        if (isExtension && host !== '' && !(
+            DomainUtils.isValidDomainOrHostname(host)
+            && (!host.includes(WILDCARD) || host.endsWith(WILDCARD))
+        )) {
+            return false;
+        }
+
+        if (path === undefined || (platform.product === ProductCode.Adg && platform.type !== PlatformType.Os)) {
             return true;
         }
 
@@ -466,6 +467,22 @@ export class RuleValidator {
         return (platform.product === ProductCode.Adg || platform.product === ProductCode.Ubo)
             && host !== ''
             && !host.endsWith(ANCESTOR_SUFFIX);
+    }
+
+    /**
+     * Checks the syntax of a regular expression in a domain.
+     *
+     * @param regex Regular expression between slashes.
+     * @param platform Platform to validate against.
+     *
+     * @returns Whether the platform can use the regular expression.
+     */
+    private static isValidRegex(regex: string, platform: Platform): boolean {
+        const pattern = regex.slice(1, -1);
+
+        return platform.type === PlatformType.Os
+            ? RegExpSyntax.isValidForApps(pattern)
+            : RegExpSyntax.isValid(pattern);
     }
 
     /**
@@ -484,6 +501,7 @@ export class RuleValidator {
             const [nameNode] = call.children;
             const name = QuoteUtils.setStringQuoteType(nameNode?.value ?? '', QuoteType.None);
 
+            // `#@%#//scriptlet()` has an empty name
             if (nameNode && name && !scriptletsCompatibilityTable.queryForValidation(name, platform)) {
                 ctx.addErrorFromNode(`${RULE_VALIDATION_MESSAGE.UNKNOWN_SCRIPTLET}: '${name}'`, nameNode);
             }
@@ -505,9 +523,7 @@ export class RuleValidator {
      */
     private static validateHtmlRule(rule: HtmlFilteringRule, platform: Platform, ctx: ValidationContext): void {
         if (
-            platform.product !== ProductCode.Adg
-            || platform.type === undefined
-            || platform.type === PlatformType.Ext
+            platform.type !== PlatformType.Os
             || rule.body.type === NodeType.Raw
         ) {
             return;
@@ -521,11 +537,7 @@ export class RuleValidator {
                     hasContentSelector ||= HTML_CONTENT_PSEUDO_CLASSES.has(part.name.value.toLowerCase());
                 } else if (part.type === NodeType.AttributeSelector) {
                     hasContentSelector ||= HTML_CONTENT_ATTRIBUTES.has(part.name.value);
-                } else if (
-                    part.type === NodeType.SelectorCombinator
-                    && part.value === CHILD_COMBINATOR
-                    && hasContentSelector
-                ) {
+                } else if (part.value === CHILD_COMBINATOR && hasContentSelector) {
                     ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.CONTENT_BEFORE_CHILD, part);
                     break;
                 }

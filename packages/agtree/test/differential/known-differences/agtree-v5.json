@@ -1426,7 +1426,7 @@
                     "accepted": true
                 }
             },
-            "changelog": "CHANGELOG.md#The modifier validator accepts more valid values, e.g. extension names in"
+            "changelog": "CHANGELOG.md#The modifier validator accepts extension names in `$extension`, e.g."
         },
         {
             "id": "V5-D029",
@@ -1496,7 +1496,7 @@
                     "accepted": true
                 }
             },
-            "changelog": "CHANGELOG.md#For uBlock Origin, the modifier validator accepts `$removeparam` without a"
+            "changelog": "CHANGELOG.md#For uBlock Origin, the modifier validator accepts `$popunder` in exception rules."
         },
         {
             "id": "V5-D031",
@@ -1569,7 +1569,7 @@
                     "accepted": true
                 }
             },
-            "changelog": "CHANGELOG.md#The modifier validator accepts more valid values, e.g. extension names in"
+            "changelog": "CHANGELOG.md#For uBlock Origin, the modifier validator accepts every JavaScript flag in"
         },
         {
             "id": "V5-D034",

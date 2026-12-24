@@ -9,12 +9,23 @@ import {
     type AnyRule,
     ListItemNodeType,
     ListNodeType,
+    NodeType,
 } from '../../nodes';
 import { clone } from '../../utils/clone';
-import { ADG_PATH_MODIFIER, REGEX_MARKER } from '../../utils/constants';
+import { ADG_PATH_MODIFIER } from '../../utils/constants';
 import { DomainPath } from '../../utils/domain-path';
+import { RegExpSyntax } from '../../utils/regexp-syntax';
 import { SYNTAX_ADG } from '../../utils/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
+
+/**
+ * Checks the syntax of a regular expression.
+ *
+ * @param regex Regular expression between slashes.
+ *
+ * @returns Whether an AdGuard product can use it.
+ */
+const isValidRegex = (regex: string): boolean => RegExpSyntax.isValidForApps(regex.slice(1, -1));
 
 /**
  * Converts path-in-domain syntax to $path modifier.
@@ -25,7 +36,8 @@ import { createNodeConversionResult, type NodeConversionResult } from '../base-i
  *
  * @returns Conversion result if path-in-domain syntax found, undefined otherwise.
  *
- * @throws RuleConversionError if conflicting $path modifier exists.
+ * @throws RuleConversionError if conflicting $path modifier exists, or if a regular expression cannot be divided into
+ * a domain and a path, e.g. `/(example\.org\/path)/`.
  */
 export function convertPathInDomainToModifier(
     rule: AnyCosmeticRule,
@@ -35,55 +47,11 @@ export function convertPathInDomainToModifier(
         return undefined;
     }
 
-    const pathStarts = rule.domains.children.map(({ value }) => DomainPath.findStart(value));
+    const parts = rule.domains.children.map(({ value }) => DomainPath.split(value));
 
-    if (pathStarts.every((pathStart) => pathStart === -1)) {
+    if (parts.every(({ path }) => path === undefined)) {
         return undefined;
     }
-
-    const domainsWithPaths: Array<{
-        /**
-         * The domain value.
-         */
-        domain: string;
-        /**
-         * The path value.
-         */
-        path: string;
-        /**
-         * The exception value.
-         */
-        exception: boolean;
-    }> = [];
-    const domainsWithoutPaths: Array<{
-        /**
-         * The domain value.
-         */
-        domain: string;
-        /**
-         * The exception value.
-         */
-        exception: boolean;
-    }> = [];
-
-    rule.domains.children.forEach(({ value, exception }, index) => {
-        const pathStart = pathStarts[index];
-
-        if (pathStart === -1) {
-            domainsWithoutPaths.push({ domain: value, exception });
-            return;
-        }
-
-        // Both parts of a regular expression are regular expressions
-        const marker = DomainPath.isRegex(value) ? REGEX_MARKER : '';
-
-        // The path `/` is a part of every path, so the rule applies to all pages
-        domainsWithPaths.push({
-            domain: value.slice(0, pathStart) + marker,
-            path: marker + value.slice(pathStart),
-            exception,
-        });
-    });
 
     /*
      * Exception domains cannot be combined with path-in-domain syntax.
@@ -123,22 +91,13 @@ export function convertPathInDomainToModifier(
      * domains. When `path` is provided, the rule is marked as AdGuard syntax
      * and a `$path` modifier is appended.
      *
-     * @param domainItems Domains to attach to the cloned rule.
+     * @param domains Domains to attach to the cloned rule. None of them is an exception.
      * @param path Optional path value for the `$path` modifier.
      *
      * @returns The cloned rule with the attached domains.
      */
     const buildRuleWithDomains = (
-        domainItems: Array<{
-            /**
-             * The domain value.
-             */
-            domain: string;
-            /**
-             * The exception value.
-             */
-            exception: boolean;
-        }>,
+        domains: readonly string[],
         path?: string,
     ): AnyCosmeticRule => {
         const convertedRule = clone(ruleWithoutDomains) as AnyCosmeticRule;
@@ -146,10 +105,10 @@ export function convertPathInDomainToModifier(
         convertedRule.domains = {
             type: ListNodeType.DomainList,
             separator: originalDomains.separator,
-            children: domainItems.map((d) => ({
+            children: domains.map((value) => ({
                 type: ListItemNodeType.Domain,
-                value: d.domain,
-                exception: d.exception,
+                value,
+                exception: false,
             })),
         };
 
@@ -166,7 +125,7 @@ export function convertPathInDomainToModifier(
                 };
             } else {
                 convertedRule.modifiers = {
-                    type: 'ModifierList',
+                    type: NodeType.ModifierList,
                     children: [pathModifier],
                 };
             }
@@ -176,25 +135,28 @@ export function convertPathInDomainToModifier(
     };
 
     // Group domains by path
-    const pathGroups = new Map<string, Array<{
-        /**
-         * The domain value.
-         */
-        domain: string;
-        /**
-         * The exception value.
-         */
-        exception: boolean;
-    }>>();
+    const pathGroups = new Map<string, string[]>();
+    const domainsWithoutPaths: string[] = [];
 
-    domainsWithPaths.forEach(({ domain, path, exception }) => {
+    parts.forEach(({ domain, path }, index) => {
+        if (path === undefined) {
+            domainsWithoutPaths.push(domain);
+            return;
+        }
+
+        const { value } = originalDomains.children[index];
+
+        if (DomainPath.isRegex(value) && ![domain, path].every(isValidRegex)) {
+            throw new RuleConversionError(`Path of the regular expression cannot be separated: '${value}'`);
+        }
+
         const group = pathGroups.get(path);
 
         if (!group || domain === '') {
             // A path without a domain applies to every domain
-            pathGroups.set(path, [{ domain, exception }]);
+            pathGroups.set(path, [domain]);
         } else {
-            group.push({ domain, exception });
+            group.push(domain);
         }
     });
 

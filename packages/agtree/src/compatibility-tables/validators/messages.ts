@@ -7,11 +7,9 @@
  */
 export enum ValueIssueId {
     AppListParseError = 'APP_LIST_PARSE_ERROR',
-    AppListSyntaxError = 'APP_LIST_SYNTAX_ERROR',
     CspDirectiveNoValue = 'CSP_DIRECTIVE_NO_VALUE',
     CspDirectiveQuoted = 'CSP_DIRECTIVE_QUOTED',
     DomainListParseError = 'DOMAIN_LIST_PARSE_ERROR',
-    DomainListSyntaxError = 'DOMAIN_LIST_SYNTAX_ERROR',
     EmptyAppList = 'EMPTY_APP_LIST',
     EmptyCspDirective = 'EMPTY_CSP_DIRECTIVE',
     EmptyCspValue = 'EMPTY_CSP_VALUE',
@@ -37,13 +35,11 @@ export enum ValueIssueId {
     InvalidUrlTransformFlags = 'INVALID_URL_TRANSFORM_FLAGS',
     InvalidUrlTransformStage = 'INVALID_URL_TRANSFORM_STAGE',
     MethodListParseError = 'METHOD_LIST_PARSE_ERROR',
-    MethodListSyntaxError = 'METHOD_LIST_SYNTAX_ERROR',
     MixedMethodNegations = 'MIXED_METHOD_NEGATIONS',
     NegatedDomainValues = 'NEGATED_DOMAIN_VALUES',
     NegatedStealthOptionValues = 'NEGATED_STEALTH_OPTION_VALUES',
     NoCspDirectives = 'NO_CSP_DIRECTIVES',
     StealthOptionListParseError = 'STEALTH_OPTION_LIST_PARSE_ERROR',
-    StealthOptionListSyntaxError = 'STEALTH_OPTION_LIST_SYNTAX_ERROR',
 }
 
 /**

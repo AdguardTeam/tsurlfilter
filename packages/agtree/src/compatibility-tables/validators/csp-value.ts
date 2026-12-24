@@ -105,11 +105,6 @@ const validateCspValue = (value: string, ctx: ValidationContext, platform?: Plat
             const directive = spacePos === -1 ? policyDirective : policyDirective.slice(0, spacePos);
             const directiveValue = spacePos === -1 ? '' : policyDirective.slice(spacePos + 1).trim();
 
-            if (!directive) {
-                ctx.addError(ValueIssueId.EmptyCspDirective);
-                return;
-            }
-
             if (FORBIDDEN_CSP_DIRECTIVES.has(directive.toLowerCase())) {
                 ctx.addError(ValueIssueId.ForbiddenCspDirective, { directive });
                 return;

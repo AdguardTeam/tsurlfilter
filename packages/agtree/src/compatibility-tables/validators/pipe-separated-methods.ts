@@ -4,6 +4,7 @@
 
 import { parseMethodList } from '../../ast-utils/parsing';
 import { type MethodList } from '../../nodes';
+import { getErrorMessage } from '../../utils/error';
 import { type Platform, PlatformType, ProductCode } from '../platform';
 
 import { ValueIssueId } from './messages';
@@ -44,11 +45,7 @@ const validatePipeSeparatedMethods = (value: string, ctx: ValidationContext, pla
     try {
         methodList = parseMethodList(value);
     } catch (e: unknown) {
-        if (e instanceof Error) {
-            ctx.addError(ValueIssueId.MethodListParseError, { message: e.message });
-        } else {
-            ctx.addError(ValueIssueId.MethodListSyntaxError);
-        }
+        ctx.addError(ValueIssueId.MethodListParseError, { message: getErrorMessage(e) });
         return;
     }
 

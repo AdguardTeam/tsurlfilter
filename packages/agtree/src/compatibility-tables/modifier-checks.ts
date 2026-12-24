@@ -44,7 +44,7 @@ export class ModifierChecks {
      * @returns A warning if every platform is an AdGuard app, otherwise an error.
      */
     public static checkNameCase(name: string, platforms: readonly Platform[]): ModifierProblem {
-        if (platforms.every(ModifierChecks.isAdgOs)) {
+        if (platforms.every(({ type }) => type === PlatformType.Os)) {
             return { message: `${VALIDATION_ERROR_PREFIX.NAME_NOT_LOWER_CASE}: '${name}'`, isWarning: true };
         }
 
@@ -58,17 +58,20 @@ export class ModifierChecks {
      * Checks a modifier value for characters that AdGuard apps read as a part of the modifier list, also inside a
      * regular expression: every unescaped comma, and the last unescaped `$` in some positions.
      *
+     * It does not know the other modifiers of the rule. So it also reports the value of `$cookie` in
+     * `$cookie=/[a$b]/,domain=/example\.org$/`, where the apps find the right `$`, because the last one is before `/`.
+     *
      * @param modifier Modifier node.
      * @param platform Platform to validate against.
      *
      * @returns Problems of the value. They are errors for AdGuard apps, and warnings for the other AdGuard platforms.
      */
     public static checkListCharacters(modifier: Modifier, platform: Platform): ModifierProblem[] {
-        if (platform.product !== ProductCode.Adg || !modifier.value) {
+        if (platform.product !== ProductCode.Adg) {
             return [];
         }
 
-        const { value } = modifier.value;
+        const value = modifier.value?.value ?? '';
         const messages: string[] = [];
 
         if (UNESCAPED_COMMA.test(value)) {
@@ -81,18 +84,7 @@ export class ModifierChecks {
 
         return messages.map((message) => ({
             message: `${message}: '${modifier.name.value}'`,
-            isWarning: !ModifierChecks.isAdgOs(platform),
+            isWarning: platform.type !== PlatformType.Os,
         }));
-    }
-
-    /**
-     * Checks whether a platform is an AdGuard app.
-     *
-     * @param platform Platform.
-     *
-     * @returns Whether the platform is an AdGuard app.
-     */
-    private static isAdgOs(platform: Platform): boolean {
-        return platform.product === ProductCode.Adg && platform.type === PlatformType.Os;
     }
 }

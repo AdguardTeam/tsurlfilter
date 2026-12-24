@@ -198,8 +198,6 @@ describe('modifier combinations', () => {
         ['*$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
         ['*$script,denyallow=example.com', messages.DENYALLOW_WITHOUT_DOMAIN, [UBO]],
         ['*$script,denyallow=example.com,from=a.com', messages.DENYALLOW_WITHOUT_DOMAIN, []],
-        // The value format of the compatibility data already rejects these flags, so they are not reported again
-        ['$removeparam=/x/g', messages.INVALID_REMOVEPARAM_FLAGS, []],
         ['$removeparam=/x/g', INVALID_REMOVEPARAM_VALUE, [APP]],
         ['$removeparam=/x/ii', INVALID_REMOVEPARAM_VALUE, [APP]],
         ['$removeparam=/x/II', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
@@ -207,6 +205,10 @@ describe('modifier combinations', () => {
         ['$removeparam=/x/II', messages.INVALID_REMOVEPARAM_REGEXP, []],
         ['$removeparam=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         ['$removeparam=~/[/i', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
+        // Only the regular expressions of the apps have this syntax
+        ['$removeparam=/(?i)utm/', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
+        ['$removeparam=~/a++/i', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
+        [String.raw`$removeparam=/\Q(\E/`, messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
         // The browser extension ends the regular expression at the first unescaped slash
         ['$removeparam=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
         ['$removeparam=//a/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
@@ -217,7 +219,6 @@ describe('modifier combinations', () => {
         // An alias has the same checks
         ['$queryprune=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         ['$queryprune=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
-        ['$removeparam=/foo', messages.INVALID_REMOVEPARAM_FLAGS, []],
         // The data checks the regular expression only for the browser extension
         ['$urltransform=/(a/b/', INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
         ['$urltransform=/a/b/x', INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
@@ -226,9 +227,6 @@ describe('modifier combinations', () => {
         // The error of the value is enough
         ['$removeparam=/[,/', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
         [String.raw`$removeparam=/a\/b/`, messages.INVALID_REMOVEPARAM_REGEXP, []],
-        ['$removeparam=/x/i', messages.INVALID_REMOVEPARAM_FLAGS, []],
-        ['$removeparam=/x/', messages.INVALID_REMOVEPARAM_FLAGS, []],
-        ['$removeparam=x', messages.INVALID_REMOVEPARAM_FLAGS, []],
         ['*$header=a:b,removeheader=request:c', messages.HEADER_WITH_REQUEST_HEADER, [EXTENSION]],
         ['*$header=a:b,removeheader=REQUEST:c', messages.HEADER_WITH_REQUEST_HEADER, [EXTENSION]],
         ['*$header=a:b,removeheader=c', messages.HEADER_WITH_REQUEST_HEADER, []],
@@ -242,6 +240,27 @@ describe('modifier combinations', () => {
     });
 });
 
+describe('regular expressions of AdGuard apps', () => {
+    describe.each([
+        ['removeparam', (pattern: string) => `/${pattern}/`],
+        ['app', (pattern: string) => `/${pattern}/`],
+        ['domain', (pattern: string) => `/${pattern}/`],
+    ])('$%s', (name, getValue) => {
+        // New versions of JavaScript have `(?i:a)`, so its result must not depend on the version
+        it.each(['a', '(?i)a', '(?i:a)', 'a++', String.raw`\Q(\E`])('accepts %s', (pattern) => {
+            expect(validate(`||example.com^$${name}=${getValue(pattern)}`, APP)).toEqual([]);
+        });
+
+        it.each(['[', '(a', '(?:a'])('rejects %s', (pattern) => {
+            expect(validate(`||example.com^$${name}=${getValue(pattern)}`, APP)).toHaveLength(1);
+        });
+    });
+
+    it.each([EXTENSION, UBO])('%s does not have their syntax in $domain', (platform) => {
+        expect(validate('||example.com^$domain=/(?i)a/', platform)).toHaveLength(1);
+    });
+});
+
 describe('rule validator', () => {
     it.each([
         ['$$div:contains(ad) > p', Platform.AdgOsWindows, 1],
@@ -252,6 +271,9 @@ describe('rule validator', () => {
         ['$$div[MIN-LENGTH="5"] > p', Platform.AdgOsWindows, 0],
         ['$$div > p:contains(ad)', Platform.AdgOsWindows, 0],
         ['$$div:contains(ad), body > p', Platform.AdgOsWindows, 0],
+        ['$$div:contains(ad) p', Platform.AdgOsWindows, 0],
+        // One error for a selector is enough
+        ['$$div:contains(ad) > p > a', Platform.AdgOsWindows, 1],
         ['||example.com##.ad', Platform.AdgAny, 1],
         ['||example.com##.ad', Platform.UboAny, 1],
         // AdGuard and uBlock Origin accept a path after the domain
@@ -288,6 +310,28 @@ describe('rule validator', () => {
         [String.raw`/^example\.(com|org)$/##.ad`, Platform.UboAny, 0],
         [String.raw`/example\.org\/x/##.ad`, Platform.AdgOsWindows, 0],
         [String.raw`/example\.org\/##.ad`, Platform.AdgAny, 1],
+        // The regular expressions of the domain and of the path must be valid
+        ...[APP, EXTENSION, UBO].flatMap((platform): [string, Platform, number][] => [
+            ['/[/##.ad', platform, 1],
+            ['/(/##.ad', platform, 1],
+            ['//##.ad', platform, 1],
+            ['/example.org##.ad', platform, platform === EXTENSION ? 0 : 1],
+            [String.raw`/(example\.org\/x)/##.ad`, platform, 1],
+            [String.raw`/example\.org\/x)/##.ad`, platform, 1],
+        ]),
+        ['/(?i)a/##.ad', APP, 0],
+        ['/(?i)a/##.ad', EXTENSION, 1],
+        ['/(?i)a/##.ad', UBO, 1],
+        // The browser extension does not load these domains
+        ...['*.example.org', '[::1]', 'example.org>>'].flatMap((domain): [string, Platform, number][] => [
+            [`${domain}##.ad`, EXTENSION, 1],
+            [`${domain}/x##.ad`, EXTENSION, 1],
+            [`${domain}##.ad`, APP, 0],
+            [`${domain}##.ad`, UBO, 0],
+        ]),
+        ['*##.ad', EXTENSION, 0],
+        ['example.*##.ad', EXTENSION, 0],
+        ['example.*/x##.ad', EXTENSION, 0],
         [String.raw`~example.com,/example\.org\/x/##.ad`, Platform.AdgAny, 1],
         [String.raw`~example.com,/example\.org\/x/##.ad`, Platform.UboAny, 0],
         // AdGuard does not accept two paths
@@ -305,6 +349,21 @@ describe('rule validator', () => {
         ['||ex ample.com^', Platform.AdgAny, 1],
         ['/ex ample/', Platform.AdgAny, 0],
         ['1.2.3.4.5$network', Platform.AdgOsWindows, 1],
+        // The error of the modifier is enough
+        ['1.2.3.4.5$network', UBO, 1],
+        // A negated modifier of a resource type can be used with it, others cannot
+        ['1.2.3.4$network,~third-party', APP, 1],
+        ['||example.com^$domain=[::1]', APP, 0],
+        ['||example.com^$domain=x::1]', APP, 1],
+        ['||example.com^$domain=[::1x', APP, 1],
+        ['||example.com^$domain=a.com,domain=b.com', Platform.AbpExtChrome, 0],
+        ['||example.com^$removeheader=request:c', EXTENSION, 0],
+        ['||example.com^$removeparam=a(b/', APP, 0],
+        ['||example.com^$removeparam=a(b/', UBO, 0],
+        // Names in upper case have the same checks: the warnings of the names, and the error
+        ['||example.com^$DENYALLOW=x.com,DOMAIN=a.com', APP, 3],
+        // The `$` in the pattern of a rule with modifiers is not a mistake
+        ['||example.com/a$script/b$image', APP, 0],
         [String.raw`$cookie=/a\,b/`, Platform.AdgOsWindows, 0],
         ['$cookie=/a,b/', Platform.AdgOsWindows, 1],
         ['$cookie=/a,b/', Platform.AdgExtChrome, 1],
@@ -327,6 +386,19 @@ describe('rule validator', () => {
         expect(issues.some((issue) => issue.includes(RULE_VALIDATION_MESSAGE.MODIFIER_IN_PATTERN))).toBe(isReported);
     });
 
+    it('does not check the text of an HTML filtering rule', () => {
+        const context = new ValidationContext();
+        const rule = parser.parse('$$div:contains(a) > p', { parseHtmlFilteringRuleBodies: false });
+        RuleValidator.validate(rule, APP, context);
+        expect(context.issues).toBeNull();
+    });
+
+    it('does not check host rules', () => {
+        const context = new ValidationContext();
+        RuleValidator.validate(parser.parse('0.0.0.0 example.com', { parseHostRules: true }), APP, context);
+        expect(context.issues).toBeNull();
+    });
+
     it('names the lower-case modifier', () => {
         expect(validate('||example.com^$SCRIPT', Platform.UboAny)).toEqual([
             "error: Modifier names are case-sensitive: 'SCRIPT', use 'script'",
@@ -345,6 +417,7 @@ describe('agreement of the validator and the converter on paths', () => {
         '~example.com',
         String.raw`/example\.org\/x/`,
         String.raw`/a[\/]b/`,
+        String.raw`/(a\/b)/`,
     ];
     const RULES = ['', '[$path=/a]', '[$domain=example.net]'].flatMap((modifiers) => (
         ['##.ad', '##.ad:matches-path(/a)', '$$div', '#%#a()'].flatMap((body) => (
@@ -422,6 +495,28 @@ describe('scriptlet names', () => {
         expect(validate(rule, UBO)).toEqual([]);
         expect(validate(rule, Platform.UboAny)).toEqual([]);
         expect(validate(rule, Platform.Any)).toEqual([]);
+    });
+
+    it.each(['#@%#//scriptlet()', "#@%#//scriptlet('')"])('can be omitted in %s', (rule) => {
+        expect(validate(rule, EXTENSION)).toEqual([]);
+    });
+
+    it.each([
+        [
+            'example.com##+js(aopr, a):matches-path(/b)',
+            UBO,
+            [`warn: ${RULE_VALIDATION_MESSAGE.SCRIPTLET_SUFFIX_NOT_APPLIED}`],
+        ],
+        ['example.com##+js(aopr, a)', UBO, []],
+        [
+            'example.com##+js(aopr, a):matches-path(/b)',
+            EXTENSION,
+            [`error: ${RULE_VALIDATION_MESSAGE.UNKNOWN_SCRIPTLET}: 'aopr'`],
+        ],
+        ["[$path=/b]example.com#%#//scriptlet('abort-on-property-read', 'a')", EXTENSION, []],
+        ["[$path=/b]example.com#%#//scriptlet('aopr', 'a')", UBO, []],
+    ])('%s for %s: %j', (rule, platform, expected) => {
+        expect(validate(rule, platform)).toEqual(expected);
     });
 });
 
