@@ -281,13 +281,14 @@ class ScriptletsCompatibilityTable extends CompatibilityTableBase<ScriptletDataS
      *
      * @returns Compatibility data for the scriptlet or null.
      */
-    private queryForValidation(name: string, platform: Platform): ScriptletDataSchema | null {
+    public queryForValidation(name: string, platform: Platform): ScriptletDataSchema | null {
         const data = this.query(name, platform);
-        if (data || platform.product !== ProductCode.Ubo || name.endsWith('.js')) {
+        const isAny = platform.product === ProductCode.Any;
+        if (data || (platform.product !== ProductCode.Ubo && !isAny) || name.endsWith('.js')) {
             return data;
         }
 
-        return this.query(`${name}.js`, platform);
+        return this.query(`${name}.js`, isAny ? PlatformClass.UboAny : platform);
     }
 
     /**
