@@ -1,4 +1,5 @@
-import { copyString, findNextLineBreakIndex } from '../utils/string-utils';
+import { copyString } from '../utils/copy-string';
+import { findNextLineBreakIndex } from '../utils/string-utils';
 
 import { StringLineReader } from './reader/string-line-reader';
 import { type IRuleList, LIST_ID_MAX_VALUE } from './rule-list';

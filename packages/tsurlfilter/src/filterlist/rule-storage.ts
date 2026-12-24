@@ -71,8 +71,8 @@ export class RuleStorage {
     }
 
     /**
-     * Retrieves a rule text by its filter list identifier and rule index. The text is as it is written in the filter
-     * list, also with the white space around it. It is not checked whether the line is a valid rule.
+     * Retrieves a rule text by its filter list identifier and rule index. It is not checked whether the line is a valid
+     * rule. The white space around the text is kept by {@link FilterRuleList}, but not by `StringRuleList`.
      *
      * @param filterId Filter list identifier.
      * @param ruleIndex Rule index. It has to be the start of a line.
