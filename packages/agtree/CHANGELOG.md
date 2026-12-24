@@ -34,7 +34,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   combined bitmask is accepted and a feature exists for it when it exists for
   any member.
 - The `parseHostRules` option and `HostRule` nodes for `/etc/hosts`-style
-  input, including the `isHostRuleCandidate` helper and the `DomainItem` type.
+  input, including the `isHostRuleCandidate` and `splitHostRule` helpers and the
+  `DomainItem` type.
 - New public exports: `parseDomainList`, `parseModifier`, `parseAppList`,
   `parseMethodList`, `parseStealthOptionList`; `FilterListGenerator` from the
   package root; `CosmeticRuleSeparatorKind`; a standalone
@@ -244,25 +245,18 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
-- Commas in a regular expression no longer split a modifier, e.g. in
-  `$removeparam=/x,y,z/`, `$domain=/a,b/|example.com`,
-  `$requestheader=x-name:/a{1,2}/` or `$urlskip=/^(a|b),c/ +https`.
+- Commas in the regular expression of a header modifier no longer split it, e.g.
+  in `$requestheader=x-name:/a{1,2}/`.
 - A rule with a cosmetic separator inside a regular expression is parsed
   correctly, e.g. `||example.com^$removeparam=/a##b/` or `/a##b/##.ad`.
 - `$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,
   so the modifiers after them are no longer lost.
-- A network rule pattern is a regular expression only if it starts and ends with
-  an unescaped `/`, so `/cdn-cgi/trace$xhr` is a plain pattern and
-  `/^https://example\.com\//` is a regular expression.
 - With `parseHostRules`, every valid hostname is a `HostRule`, e.g. `localhost`,
   and names such as `_200x250.png` are not.
 - With `parseHostRules`, a hostname without an IP address can have capital
   letters, but only ASCII characters, so `пример.рф` is not a host rule.
-- In a `HostRule`, an IPv6 address can have a zone index, e.g. `fe80::1%lo0`, and
-  a comment can contain any text and can start directly after the hostname, e.g.
-  `0.0.0.0 example.com#comment`.
-- Two commas after a modifier value, e.g. `$domain=example.com,,script`, are a
-  syntax error.
+- In a `HostRule`, a comment can contain any text and can start directly after the
+  hostname, e.g. `0.0.0.0 example.com#comment`.
 - A filter list that starts with a byte order mark keeps its agent comment.
 - `PositionProvider` returns the correct position for the line feed of a CRLF.
 - An agent comment accepts one semver-like version as the last word of an agent,
