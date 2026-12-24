@@ -6,6 +6,7 @@ import {
 } from 'vitest';
 
 import { defaultParserOptions, RuleParser } from '../../src/compat/rule-parser';
+import { FilterListPipeline } from '../../src/filter-list';
 import {
     type HtmlFilteringRule,
     type InvalidRule,
@@ -124,5 +125,25 @@ describe('RuleParser compat shim', () => {
         });
         expect(tolerant.category).toBe(RuleCategory.Empty);
         expect(tolerant.type).toBe(NodeType.EmptyRule);
+    });
+
+    test.each([
+        ['an empty', '\uFEFF  ', {}],
+        ['an ignored', '\uFEFF! comment', { ignoreComments: true }],
+        ['an invalid', '\uFEFF||example.com^$~', { tolerant: true }],
+        ['a network', '\uFEFF||example.com^', {}],
+    ])('%s rule with a byte order mark has the same location as in a filter list', (_, source, options) => {
+        const parserOptions = { ...defaultParserOptions, ...options };
+        const rule = RuleParser.parse(source, parserOptions);
+        const [listRule] = new FilterListPipeline().parse(source, { isLocIncluded: true }).children;
+
+        expect([rule.start, rule.end]).toEqual([listRule.start, listRule.end]);
+        expect(rule.start).toBe(1);
+        if (rule.type === NodeType.InvalidRule && listRule.type === NodeType.InvalidRule) {
+            expect(rule.raw).toBe(listRule.raw);
+        }
+
+        const moved = RuleParser.parse(source, parserOptions, 10);
+        expect([moved.start, moved.end]).toEqual([11, 10 + source.length]);
     });
 });

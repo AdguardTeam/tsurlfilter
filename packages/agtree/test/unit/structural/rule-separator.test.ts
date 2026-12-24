@@ -51,6 +51,16 @@ describe('rule separator', () => {
         ['[$replace=/a]b/c]d/]example.com##.ad', '##', 31],
         ['[$path=/a]b/c]d/]example.com##.ad', '##', 28],
         ['[$path=/page]/a##b/##.ad', '##', 19],
+        // A separator in a value does not end the value
+        ['[$replace=/a/x##y]/]example.com##.ad', '##', 31],
+        ['[$header=x:/a]b##c/]example.com##.ad', '##', 31],
+        ['[$path=/a]b##c/]example.com,~*.example.org##.ad', '##', 42],
+        ['[$path=/a]b##c/,domain=/d]e$$f/]##.ad', '##', 32],
+        ['[$path=/a]b##c]d##e/]example.com#$#a { b: c }', '#$#', 32],
+        // But a `/` in the body does not belong to a value
+        ['[$path=/a]example.com##a[href=/b/]', '##', 21],
+        ['[$path=/a]example.com##a[href=/b/],c', '##', 21],
+        ["[$path=/a]example.com#%#//scriptlet('a', '[b=/c/]', '##d')", '#%#', 21],
         ['[$domain=example.com|/a##b/]##.ad', '##', 28],
     ])('finds the separator of %s', (rule, separator, start) => {
         expect(CosmeticRuleSeparatorUtils.find(rule)).toEqual({ separator, start, end: start + separator.length });

@@ -2,6 +2,7 @@
  * @file Cosmetic rule separator finder and categorizer.
  */
 
+import { MAX_TOKEN_CAPACITY } from '../limits';
 import { CosmeticRuleSeparator } from '../nodes';
 import {
     createParserContext,
@@ -90,23 +91,29 @@ export class CosmeticRuleSeparatorUtils {
      * @returns The separator and its position, or `null` if the rule has none.
      */
     public static find(rule: string): CosmeticRuleSeparatorFinderResult | null {
-        const tokenCount = tokenizer.tokenizeRange(rule);
-        initParserContext(ctx, rule, tokenizer);
+        try {
+            // The parser rejects a rule with more tokens, but the search does not.
+            // A rule never has more tokens than characters.
+            if (rule.length > MAX_TOKEN_CAPACITY) {
+                tokenizer.growCapacity(rule.length);
+            }
 
-        const packed = findRuleSeparator(ctx, skipWs(ctx, 0, tokenCount), tokenCount);
-        let result: CosmeticRuleSeparatorFinderResult | null = null;
+            const tokenCount = tokenizer.tokenizeRange(rule);
+            initParserContext(ctx, rule, tokenizer);
 
-        if (packed !== -1) {
+            const packed = findRuleSeparator(ctx, skipWs(ctx, 0, tokenCount), tokenCount);
+            if (packed === -1) {
+                return null;
+            }
+
             const startTi = cosmeticSepStartIndex(packed);
             const start = tokenStart(ctx, startTi);
             const end = ctx.ends[startTi + cosmeticSepTokenCount(packed) - 1];
-            result = { separator: rule.slice(start, end) as CosmeticRuleSeparator, start, end };
+            return { separator: rule.slice(start, end) as CosmeticRuleSeparator, start, end };
+        } finally {
+            // Do not keep the rule or the buffers of a long rule
+            tokenizer.reset();
+            resetCtxData(ctx, 0, 0, 0, tokenizer);
         }
-
-        // Do not keep the rule or the buffers of a long rule
-        tokenizer.reset();
-        resetCtxData(ctx, 0, 0, 0, tokenizer);
-
-        return result;
     }
 }

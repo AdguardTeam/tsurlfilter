@@ -147,8 +147,8 @@ ParserContext {
   tokenCount: number
   data:       Int32Array   — output: structural indices
   status:     0 | 1 | 2    — 0 = success, 1 = capacity overflow (grow:false), 2 = hard-cap overflow
-  maxDomains: number       — maximum domain records
-  maxMods:    number       — maximum modifier records
+  maxDomains: number       — domain records that fit in `data`
+  maxMods:    number       — modifier records that fit in `data`
 }
 ```
 

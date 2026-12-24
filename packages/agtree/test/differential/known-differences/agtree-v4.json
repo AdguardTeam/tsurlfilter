@@ -2143,7 +2143,7 @@
                     "accepted": true
                 }
             },
-            "changelog": "CHANGELOG.md#A network rule pattern is a regular expression only if it starts and ends with"
+            "changelog": "CHANGELOG.md#A value whose closing slash is escaped, e.g. `/a\\/`, is no longer treated as"
         },
         {
             "id": "V4-D045",
