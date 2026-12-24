@@ -145,6 +145,7 @@ describe('rule separator', () => {
         // A `/` that does not start a regexp is a part of a plain path
         ['[$path=/[/]example.com##.ad', ['/[/'], ['example.com']],
         ['[$path=/[/,path=/[/]]#@#.ad', ['/[/', '/[/]'], []],
+        ['[$domain=x[y.org]##.ad', ['x[y.org'], []],
         // A separator ends the search, whatever stands before it
         ['[$path=/a]b]x_y##c]d##e', ['/a]b'], ['x_y']],
         ['[$path=/a]b] x , y ##c]d##e', ['/a]b'], ['x', 'y']],
