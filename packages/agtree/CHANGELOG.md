@@ -337,11 +337,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   character. So the generator keeps values such as `[a="x\\"]` and `a\\\,b`.
 - `!+ PLATFORM()` is generated without changes.
 - The range of a syntax error never ends after the end of the rule.
-- `:matches-path()` after a uBlock Origin scriptlet, e.g.
-  `##+js(aopr, a):matches-path(/page)`, is a modifier of the rule and not a part
-  of the last argument.
-- **BREAKING:** another modifier after a uBlock Origin scriptlet, e.g.
-  `##+js(aopr, a):matches-media(print)`, is an `AdblockSyntaxError`.
+- **BREAKING:** `:matches-media()`, `:style()` and `:remove()` after a uBlock
+  Origin scriptlet are a part of its last argument, as in uBlock Origin, e.g. the
+  argument is `a):matches-media(print` in `##+js(aopr, a):matches-media(print)`.
+- **BREAKING:** another modifier after the `:matches-path()` of a uBlock Origin
+  scriptlet, e.g. `##+js(aopr, a):matches-path(/page):matches-media(print)`, is
+  an `AdblockSyntaxError`.
 - A scriptlet argument can end with a backslash, e.g. `##+js(x, b\)`.
 - Scriptlet arguments keep their quotes and white space when they are converted to
   uBlock Origin, e.g. `'"a"'` or `'a '`.
@@ -652,9 +653,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   comma.
 - **BREAKING:** the modifier validator reports every problem of a deprecated
   modifier, e.g. the value in `$empty=a`, not only that it is deprecated.
-- **BREAKING:** for AdGuard apps, the modifier validator rejects a `$` before a
-  letter or `~`, or at the end of a modifier value, e.g. `$removeparam=/a$b/`,
-  because the apps read it as the start of the modifiers.
+- **BREAKING:** for AdGuard apps, the modifier validator rejects a value if its
+  last unescaped `$` is before a letter or `~`, or at the end of the value, e.g.
+  `$removeparam=/a$b/`, because the apps read it as the start of the modifiers.
 - For AdGuard browser extensions, the modifier validator accepts `$method`
   values in upper case.
 - **BREAKING:** the modifier validator reports an unescaped comma in a modifier
