@@ -953,7 +953,7 @@ pnpm build
 pnpm test:differential:engine-acceptance
 ```
 
-This offline report-only command generates 4,697 network rules from the
+This offline report-only command generates 5,323 network rules from the
 released modifier vocabulary. It compares the AGTree public validator and
 compatibility-table validator with the `NetworkRule` constructor of the
 released TSUrlFilter `7.0.1` engine with AGTree `5.0.1`, for MV2 and MV3. The

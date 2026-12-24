@@ -1,18 +1,92 @@
-adg_os_any:
+common:
   name: permissions
   description: |-
     For the requests matching a `$permissions` rule, ad blocker strengthens response's feature policy
     by adding additional feature policy equal to the `$permissions` modifier contents.
     `$permissions` rules are applied independently from any other rule type.
-  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#permissions-modifier
-  version_added: CoreLibs 1.11
-  conflicts:
-    - domain
-    - important
-    - subdocument
-  inverse_conflicts: true
+    Firefox accepts the syntax but ignores the Permissions-Policy header.
   assignable: true
   negatable: false
   value_optional: true
   value_optional_exception_only: true
   value_format: permissions_value
+
+adg_os_any:
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#permissions-modifier
+  version_added: CoreLibs 1.11
+  conflicts:
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - referrerpolicy
+    - popup
+    - popunder
+    - csp
+    - jsonprune
+    - xmlprune
+    - elemhide
+    - generichide
+    - specifichide
+    - content
+    - jsinject
+    - extension
+    - urlblock
+    - genericblock
+
+adg_ext_any:
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#permissions-modifier
+  conflicts:
+    - domain
+    - denyallow
+    - important
+    - badfilter
+    - first-party
+    - document
+    - subdocument
+    - script
+    - stylesheet
+    - object
+    - image
+    - xmlhttprequest
+    - media
+    - font
+    - websocket
+    - ping
+    - other
+    - _
+  inverse_conflicts: true
+
+ubo_ext_any:
+  docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#permissions
+  version_added: 1.51.0
+  conflicts:
+    - cname
+    - csp
+    - empty
+    - mp4
+    - redirect
+    - redirect-rule
+    - replace
+    - removeparam
+    - urlskip
+    - uritransform
+    - elemhide
+    - generichide
+    - specifichide
+    - popup
+    - popunder
+    - stylesheet
+    - font
+    - image
+    - media
+    - other
+    - script
+    - xhr
+    - ping
+    - websocket

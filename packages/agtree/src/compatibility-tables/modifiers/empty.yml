@@ -7,6 +7,29 @@ common:
 
 adg_os_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#empty-modifier
+  conflicts:
+    - cookie
+    - replace
+    - urltransform
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+    - csp
+    - jsonprune
+    - xmlprune
+    - elemhide
+    - generichide
+    - specifichide
+    - content
+    - jsinject
+    - extension
+    - urlblock
+    - genericblock
   deprecated: true
   deprecation_message: |-
     Rules with `$empty` are still supported and being converted into `$redirect=nooptext` now
@@ -21,3 +44,19 @@ adg_ext_any:
 
 ubo_ext_any:
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#empty
+  conflicts:
+    - cname
+    - csp
+    - permissions
+    - mp4
+    - redirect
+    - redirect-rule
+    - replace
+    - removeparam
+    - urlskip
+    - uritransform
+    - elemhide
+    - generichide
+    - specifichide
+    - popup
+    - popunder

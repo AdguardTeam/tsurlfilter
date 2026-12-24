@@ -5,8 +5,9 @@ common:
     over any other rule without `$important` modifier. Even over basic exception rules.
   negatable: false
 
-adg_any:
+adg_any|~adg_cb_android:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#important-modifier
 
 ubo_any:
+  block_only: true
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#important

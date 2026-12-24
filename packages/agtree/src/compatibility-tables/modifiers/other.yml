@@ -4,11 +4,14 @@ common:
     The rule applies to requests for which the type has not been determined
     or does not match the types listed above.
 
-adg_any:
+adg_any|~adg_cb_android:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#other-modifier
 
 abp_any:
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options
+  aliases:
+    - xbl
+    - dtd
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options
 
 ubo_any:
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options
+  docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax

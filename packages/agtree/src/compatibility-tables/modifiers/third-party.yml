@@ -4,10 +4,14 @@ common:
     A third-party request is a request from a different domain.
     For example, a request to `example.org` from `domain.com` is a third-party request.
 
-adg_any:
+adg_any|~adg_cb_android:
   name: third-party
   aliases:
     - 3p
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#third-party-modifier
+
+adg_cb_android:
+  name: third-party
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#third-party-modifier
 
 ubo_any:
@@ -18,4 +22,4 @@ ubo_any:
 
 abp_any:
   name: third-party
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293#party-requests
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options

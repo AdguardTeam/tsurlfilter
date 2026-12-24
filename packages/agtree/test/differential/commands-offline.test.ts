@@ -178,7 +178,10 @@ describe('offline differential command', () => {
             .filter((cluster) => cluster.field === CanonicalField.Accepted)
             .map((cluster) => cluster.signature);
 
-        expect(acceptedClusters('fixtures/adguard-filters.txt')).toEqual([]);
+        // The released table does not know that AdGuard apps support $popunder.
+        expect(acceptedClusters('fixtures/adguard-filters.txt')).toEqual([
+            'reference-rejects(err=validator: popunder: AdGuard App for Windows does not support the modifier)',
+        ]);
         // The redirect data differs between the versions for uBlock Origin, so the difference stays visible.
         expect(acceptedClusters('fixtures/ubo-filters.txt')).toEqual([
             "reference-rejects(err=validator: redirect: Value is invalid for the modifier: '…')",

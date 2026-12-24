@@ -2,11 +2,16 @@ common:
   name: stylesheet
   description: The rule corresponds to CSS files requests.
 
-adg_any:
+adg_any|~adg_cb_android:
+  aliases:
+    - css
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#stylesheet-modifier
+
+adg_cb_android:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#stylesheet-modifier
 
 abp_any:
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options
 
 ubo_any:
   aliases:

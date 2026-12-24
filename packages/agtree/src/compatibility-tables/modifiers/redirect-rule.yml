@@ -5,92 +5,58 @@ common:
     since it has the same "redirection" values and the logic is almost similar.
     The difference is that `$redirect-rule` is applied only in the case
     when the target request is blocked by a different basic rule.
-  inverse_conflicts: true
   assignable: true
   negatable: false
+  value_optional: true
+  value_optional_exception_only: true
+  value_format: redirect_resource
 
 adg_os_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#redirect-rule-modifier
   conflicts:
-    - domain
-    - to
-    - third-party
+    - cookie
+    - replace
+    - urltransform
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
     - popup
-    - match-case
-    - header
-    - first-party
-    - document
-    - image
-    - stylesheet
-    - script
-    - object
-    - font
-    - media
-    - subdocument
-    - ping
-    - xmlhttprequest
-    - websocket
-    - other
-    - webrtc
-    - important
-    - badfilter
-    - app
-  value_optional: true
-  value_optional_exception_only: true
-  value_format: redirect_resource
+    - popunder
+    - csp
+    - jsonprune
+    - xmlprune
+    - elemhide
+    - generichide
+    - specifichide
+    - content
+    - jsinject
+    - extension
+    - urlblock
+    - genericblock
 
-adg_ext_any:
+adg_ext_chrome|adg_ext_opera|adg_ext_edge|adg_ext_firefox:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#redirect-rule-modifier
-  conflicts:
-    - domain
-    - to
-    - third-party
-    - popup
-    - match-case
-    - header
-    - first-party
-    - document
-    - image
-    - stylesheet
-    - script
-    - object
-    - font
-    - media
-    - subdocument
-    - ping
-    - xmlhttprequest
-    - websocket
-    - other
-    - webrtc
-    - important
-    - badfilter
-  value_optional: true
-  value_optional_exception_only: true
-  value_format: redirect_resource
 
-ubo_ext_any:
+ubo_ext_chrome|ubo_ext_opera|ubo_ext_edge|ubo_ext_firefox:
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect-rule
   conflicts:
-    - domain
-    - to
-    - third-party
+    - cname
+    - csp
+    - permissions
+    - empty
+    - mp4
+    - redirect
+    - replace
+    - removeparam
+    - urlskip
+    - uritransform
+    - elemhide
+    - generichide
+    - specifichide
     - popup
-    - match-case
-    - header
-    - first-party
-    - document
-    - image
-    - stylesheet
-    - script
-    - object
-    - font
-    - media
-    - subdocument
+    - popunder
     - ping
-    - xmlhttprequest
     - websocket
-    - other
-    - webrtc
-    - important
-    - badfilter
-  value_format: redirect_resource

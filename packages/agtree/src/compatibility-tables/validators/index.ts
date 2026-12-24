@@ -14,7 +14,12 @@ import { PipeSeparatedStealthOptionsValidator } from './pipe-separated-stealth-o
 import { ReferrerPolicyValueValidator } from './referrerpolicy-value';
 import { RegexpValidator } from './regexp';
 import { type ValidationContext, type Validator, type ValidatorFn } from './types';
-import { UrlValidator } from './url';
+import {
+    AppUrlTransformValidator,
+    ExtensionUrlTransformValidator,
+    Mv3RemoveParamValidator,
+    UrlValidator,
+} from './url';
 
 /**
  * All available validators.
@@ -30,6 +35,9 @@ const VALIDATORS: Validator[] = [
     PipeSeparatedStealthOptionsValidator,
     RegexpValidator,
     UrlValidator,
+    AppUrlTransformValidator,
+    ExtensionUrlTransformValidator,
+    Mv3RemoveParamValidator,
 ];
 
 /**

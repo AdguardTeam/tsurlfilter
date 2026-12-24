@@ -1,0 +1,10 @@
+ubo_any|~ubo_ext_firefox_mv3:
+  name: top
+  description: |-
+    The `top` option limits the rule scope to requests made while the specified domains
+    or their subdomains are open in the tab, even if the request is made from a frame.
+  docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#top
+  version_added: 1.71.0
+  assignable: true
+  negatable: false
+  value_format: pipe_separated_domains

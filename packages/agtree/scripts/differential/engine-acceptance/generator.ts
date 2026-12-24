@@ -7,12 +7,12 @@ import { type EngineAcceptanceCase, EngineAcceptanceCaseKind } from './types';
 /**
  * Required size of the reviewed engine-acceptance input set.
  */
-export const ENGINE_ACCEPTANCE_CASE_COUNT = 4697;
+export const ENGINE_ACCEPTANCE_CASE_COUNT = 5323;
 
 /**
- * Planned count composition: 77 × 3 + 29 × 2 + 29 × 76 × 2 = 4,697.
+ * Planned count composition: 93 × 3 + 38 × 2 + 27 × 92 × 2 = 5,323.
  */
-export const ENGINE_ACCEPTANCE_COUNT_FORMULA = '77 × 3 + 29 × 2 + 29 × 76 × 2 = 4,697';
+export const ENGINE_ACCEPTANCE_COUNT_FORMULA = '93 × 3 + 38 × 2 + 27 × 92 × 2 = 5,323';
 
 /**
  * Minimal compatibility-table surface used to select restricted modifiers.
@@ -25,7 +25,7 @@ export interface EngineAcceptanceModifierTable {
 }
 
 /**
- * Plausibly valid values retained from the reviewed 4,697-case definition.
+ * Plausibly valid values retained from the reviewed definition.
  * Empty strings deliberately do not select value cases.
  */
 const SAMPLE_VALUES: Readonly<Record<string, string>> = {
@@ -67,6 +67,13 @@ const SAMPLE_VALUES: Readonly<Record<string, string>> = {
     badfilter: '',
     strict1p: '',
     strict3p: '',
+    addheader: 'x-name:value',
+    queryprune: 'utm_source',
+    reason: 'text',
+    requestheader: 'cookie:a',
+    sitekey: 'abc',
+    top: 'example.com',
+    uritransform: '/a/b/',
 };
 
 /**
@@ -105,7 +112,7 @@ export class EngineAcceptanceGenerator {
      * @param engineNames Modifier names exposed by the released engine.
      * @param table Current AGTree modifier data.
      *
-     * @returns Exactly 4,697 case identities and 4,696 unique rule texts in a stable order.
+     * @returns Exactly 5,323 case identities and 5,322 unique rule texts in a stable order.
      *
      * @throws Error if the reviewed count or uniqueness contract changes.
      */

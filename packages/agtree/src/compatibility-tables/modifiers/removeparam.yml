@@ -1,49 +1,151 @@
 common:
   name: removeparam
-  description: Rules with the `$removeparam` modifier are intended to strip query parameters from requests' URLs.
+  description: |-
+    Rules with the `$removeparam` modifier are intended to strip query parameters from requests' URLs.
+    The `$queryprune` alias is deprecated.
+  aliases:
+    - queryprune
   assignable: true
   negatable: false
+  value_optional: true
 
 adg_os_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#removeparam-modifier
-  value_optional: true
+  conflicts:
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+    - csp
+    - jsonprune
+    - xmlprune
+    - elemhide
+    - generichide
+    - specifichide
+    - content
+    - jsinject
+    - extension
+    - urlblock
+    - genericblock
   value_format: |-
-    (?xi)
-      (
-        # string pattern
-        \w+
-        # or regexp pattern
-        |
-        \/.+\/
-          # flags
-          ([gimuy]+)?
-      )
+    (?x)
+      ^
+        # `~` inverts the match
+        ~?
+        (?:
+          # regexp pattern with flags
+          \/.+\/i?
+          |
+          # Apps treat a pipe as part of one parameter name, not as a separator.
+          (?![~/])[^=]+
+        )
+      $
 
-adg_ext_any:
+adg_ext_chrome|adg_ext_opera|adg_ext_edge|adg_ext_firefox:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#removeparam-modifier
-  value_optional: true
+  conflicts:
+    - domain
+    - denyallow
+    - important
+    - badfilter
+    - third-party
+    - first-party
+    - match-case
+    - document
+    - subdocument
+    - script
+    - stylesheet
+    - object
+    - image
+    - xmlhttprequest
+    - media
+    - font
+    - websocket
+    - ping
+    - other
+    - _
+  inverse_conflicts: true
   value_format: |-
-    (?xi)
-      (
-        # string pattern
-        \w+
-        # or regexp pattern
-        |
-        \/.+\/
-          # flags
-          ([gimuy]+)?
-      )
+    (?x)
+      ^
+        # `~` inverts the match
+        ~?
+        (?:
+          # regexp pattern with flags
+          \/.+\/[dgimsuvy]*
+          |
+          # parameter name
+          (?!\/)[^|]+
+        )
+      $
+
+adg_ext_chrome_mv3|adg_ext_opera_mv3|adg_ext_edge_mv3|adg_ext_firefox_mv3:
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#removeparam-modifier
+  conflicts:
+    - domain
+    - denyallow
+    - important
+    - badfilter
+    - third-party
+    - first-party
+    - match-case
+    - subdocument
+    - script
+    - stylesheet
+    - object
+    - image
+    - xmlhttprequest
+    - media
+    - font
+    - websocket
+    - ping
+    - other
+    - _
+  inverse_conflicts: true
+  value_format: mv3_remove_param
 
 ubo_ext_any:
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#removeparam
+  conflicts:
+    - cname
+    - csp
+    - permissions
+    - empty
+    - mp4
+    - redirect
+    - redirect-rule
+    - replace
+    - urlskip
+    - uritransform
+    - elemhide
+    - generichide
+    - specifichide
+    - popup
+    - popunder
   value_format: |-
-    (?xi)
-      (
-        # string pattern
-        \w+
-        # or regexp pattern
-        |
-        \/.+\/
-          # flags
-          ([gimuy]+)?
-      )
+    (?x)
+      ^
+        # the value may be quoted
+        (["'`]?)
+          # `~` inverts the match
+          ~?
+          (?:
+            # regexp pattern
+            \/.+\/i?
+            |
+            # legacy syntax: regexp pattern for the beginning of the parameter
+            \|.*
+            |
+            # parameter name
+            [^|]+
+          )
+        \1
+      $

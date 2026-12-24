@@ -1,0 +1,14 @@
+common:
+  name: reason
+  description: The `$reason` modifier adds a custom explanation to the page that is displayed when a page is blocked.
+  assignable: true
+  negatable: false
+  value_format: .+
+
+adg_os_any:
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#reason-modifier
+  version_added: CoreLibs 1.20
+
+ubo_ext_chrome|ubo_ext_opera|ubo_ext_edge|ubo_ext_firefox:
+  docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax
+  version_added: 1.65.0

@@ -1,19 +1,50 @@
 adg_os_any:
   name: extension
-  description: Disables all userscripts on the pages matching this rule.
+  description: |-
+    Disables specific userscripts or all userscripts on the pages matching this rule.
+    Since CoreLibs 1.13 the value can be a list of userscript names separated by `|`. If the names are negated with `~`,
+    all userscripts are disabled except the listed ones.
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extension-modifier
   conflicts:
-    - domain
-    - specifichide
-    - generichide
-    - elemhide
-    - genericblock
-    - urlblock
-    - jsinject
-    - content
-    - xmlhttprequest
-    - badfilter
-  inverse_conflicts: true
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+    - third-party
+    - first-party
+    - strict-third-party
+    - strict-first-party
+    - script
+    - image
+    - ping
+    - object
+    - stylesheet
+    - other
+    - media
+    - websocket
+    - font
+  assignable: true
+  negatable: false
   exception_only: true
-  # TODO: 'value_optional' and 'value_format: pipe_separated_extensions' should be added
-  # because CoreLibs are going to support userscript name since v1.13
+  value_optional: true
+  # Names are either all plain or all negated. A name may be quoted, then `~` goes before the quote.
+  value_format: |-
+    (?x)
+      ^
+        (?:
+          (?:"(?:\\.|[^"\\])+"|'(?:\\.|[^'\\])+'|(?!["'~])(?:\\.|[^|\\])+)
+          (?:\|(?:"(?:\\.|[^"\\])+"|'(?:\\.|[^'\\])+'|(?!["'~])(?:\\.|[^|\\])+))*
+          |
+          ~(?:"(?:\\.|[^"\\])+"|'(?:\\.|[^'\\])+'|(?!["'~])(?:\\.|[^|\\])+)
+          (?:\|~(?:"(?:\\.|[^"\\])+"|'(?:\\.|[^'\\])+'|(?!["'~])(?:\\.|[^|\\])+))*
+        )
+      $

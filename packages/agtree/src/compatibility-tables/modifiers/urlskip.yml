@@ -5,6 +5,36 @@ ubo_any:
     Extracts a URL from another URL according to one or more transformation steps, thereby skipping over intermediate network request(s) to remote servers.
     The main purpose is to bypass URLs designed to track whether a user visited a specific URL, typically used in click-tracking links.
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#urlskip
+  conflicts:
+    - cname
+    - csp
+    - permissions
+    - empty
+    - mp4
+    - redirect
+    - redirect-rule
+    - replace
+    - removeparam
+    - uritransform
+    - elemhide
+    - generichide
+    - specifichide
+    - popup
+    - popunder
+    - ping
+    - websocket
   assignable: true
   negatable: false
-  value_format: regexp
+  value_optional: true
+  value_optional_exception_only: true
+  value_format: |-
+    (?x)
+      ^
+        # the value may be quoted
+        (["'`]?)
+          # `#` cannot be the only step
+          (?=..)
+          (?:\?[^ ]+|&\d+|\#|\/[^ ]+\/|\+https|-(?:base64|safebase64|uricomponent|blocked))
+          (?:[ ]+(?:\?[^ ]+|&\d+|\#|\/[^ ]+\/|\+https|-(?:base64|safebase64|uricomponent|blocked)))*
+        \1
+      $
