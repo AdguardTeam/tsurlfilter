@@ -33324,7 +33324,7 @@
           "[$url=/\\[a-z\\]+\\\\.example\\\\.com^/]##.textad"
         ],
         "mustReject": [
-          "[$path=/a[b\\]]##.ad"
+          "[$path=/a[b\\]##.ad"
         ],
         "fixtureIds": [
           "KB:3548944bb1"
