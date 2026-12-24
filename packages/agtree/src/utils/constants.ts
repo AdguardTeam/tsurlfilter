@@ -8,6 +8,7 @@ export const SPACE = ' ';
 export const TAB = '\t';
 
 export const COLON = ':';
+export const EXCLAMATION_MARK = '!';
 export const COMMA = ',';
 export const DOT = '.';
 export const SEMICOLON = ';';

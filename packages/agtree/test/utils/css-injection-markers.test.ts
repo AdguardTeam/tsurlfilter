@@ -30,6 +30,12 @@ describe('getCssInjectionMarkers', () => {
             ['#$#.ad { DEBUG: true; }', none],
             ['#$#.ad { remove: true !important; debug: true; }', { ...none, remove: true, debug: true }],
             ['#$#.ad { remove: true /* c */; }', { ...none, remove: true }],
+            ['#$#.ad { /* c */ debug/* c */: true; }', { ...none, debug: true }],
+            // A bracket without a pair changes nothing
+            ['#$#.ad { a: b); debug: true; }', { ...none, debug: true }],
+            ['#$#.ad { a: b]; remove: true; }', { ...none, remove: true }],
+            ['#$#.ad { a: rgb(0 /* ( */, 0, 0); debug: true; }', { ...none, debug: true }],
+            ['#$#.ad { a: { b: c; debug: true; } }', none],
         ])('reads %s', (input, expected) => {
             const rule = parseAst(input, { bodies: { declarations } });
             if (rule.type !== CosmeticRuleType.CssInjectionRule) {

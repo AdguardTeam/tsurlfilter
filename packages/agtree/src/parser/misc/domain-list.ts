@@ -188,9 +188,10 @@ export class DomainListParser implements StructuralParser {
 
                 if (t === TokenType.Whitespace && whitespaceTi === -1) {
                     whitespaceTi = itemEndTi;
-                } else if (t === TokenType.Tilde && itemEndTi > itemStartTi) {
-                    // A marker in an item means a missing separator, e.g. in
-                    // `example.com~~example.org`
+                } else if (allowRegex && t === TokenType.Tilde && itemEndTi > itemStartTi) {
+                    // A marker in a domain means a missing separator, e.g. in
+                    // `example.com~~example.org`. An application name can
+                    // contain a `~`.
                     DomainListParser.checkExceptionMarker(ctx, itemEndTi, endTi, separatorType);
                 }
 

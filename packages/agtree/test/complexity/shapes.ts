@@ -170,6 +170,42 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
         generate: (n) => `a.com#$#.x { ${repeat('color: red; ', n)}}`,
     },
     {
+        id: 'css-injection-spaces',
+        generate: (n) => `#$#.ad${repeat(' ', n)}{ remove: true; debug: a${repeat(' ', n)}b${repeat(' ', n)}; }`,
+    },
+    {
+        id: 'css-injection-spaces-in-removal',
+        generate: (n) => `#$#.ad { remove${repeat(' ', n)}: true${repeat(' ', n)}!${repeat(' ', n)}important; }`,
+    },
+    {
+        id: 'css-injection-comments',
+        generate: (n) => `#$#.ad { remove: true; margin: 0${repeat('/**/ ', n)}1px; }`,
+    },
+    {
+        id: 'css-injection-comments-in-selector',
+        generate: (n) => `#$#.ad:not(${repeat('/*(*/', n)}.x)${repeat('/*{*/', n)} { color: red; }`,
+    },
+    {
+        id: 'css-injection-unclosed-comments',
+        generate: (n) => `#$#.ad:not(${repeat('/*(', n)}) { remove: true; color: rgb(${repeat('/*', n)}); }`,
+    },
+    {
+        id: 'css-injection-brackets',
+        generate: (n) => `#$#.ad { remove: true; a: ${repeat('(', n)}${repeat(')', n)}; b: ${repeat(')', n)}; }`,
+    },
+    {
+        id: 'css-injection-urls',
+        generate: (n) => `#$#.ad { remove: true; a: ${repeat('url(/*) ', n)}; }`,
+    },
+    {
+        id: 'css-injection-backslashes',
+        generate: (n) => `#$#.ad { remove: true; a: /*${repeat('\\*', n)}/ ${repeat('\\', n)}b; }`,
+    },
+    {
+        id: 'css-injection-quotes',
+        generate: (n) => `#$#.ad:not(${repeat('"\'', n)}) { remove: true; a: ${repeat('"\'" ', n)}; }`,
+    },
+    {
         id: 'ubo-scriptlet-arguments',
         generate: (n) => `a.com##+js(set, ${repeat('a, ', n)}b)`,
     },

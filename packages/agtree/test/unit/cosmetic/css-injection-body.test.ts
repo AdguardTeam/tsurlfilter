@@ -404,6 +404,17 @@ describe('CSS injection with parsed declarations', () => {
         expect(generateRule(rule)).toBe(input);
     });
 
+    it('does not split a declaration at a `;` in a nested block', () => {
+        const { declarationList } = parseRule('#$#body { --a: { b: c; d: e }; f: g }', options).body;
+
+        expect(declarationList).toMatchObject({
+            children: [
+                { property: { value: '--a' }, value: { value: '{ b: c; d: e }' } },
+                { property: { value: 'f' }, value: { value: 'g' } },
+            ],
+        });
+    });
+
     it('keeps malformed declarations raw', () => {
         expectBody(parseRule('#$#body { color red }', options).body, {
             selector: 'body',
@@ -422,5 +433,31 @@ describe('CSS injection with parsed declarations', () => {
             type: 'CssDeclarationList',
             children: [{ property: { value: 'padding' } }],
         });
+    });
+});
+
+describe('comments in a CSS injection body', () => {
+    it.each([
+        ['.ad', String.raw`color: red /* \*/;`],
+        ['.ad', String.raw`color: red /* \*/; content: "}"`],
+        [String.raw`.ad /* \*/`, 'color: red'],
+        ['.ad', 'color: rgb(0 /* ( */, 0, 0);'],
+        ['.ad', 'color: rgb(0 /* )}" */, 0, 0);'],
+        ['.ad:not(/* ( */ .x)', 'color: red;'],
+        ['.ad:not(/* "{ */ .x)', 'color: red;'],
+        // Not a comment
+        ['.ad:xpath(//*[@id="a"])', 'color: red;'],
+        ['.ad:contains(/*)', 'color: red /* a */;'],
+        ['.ad', 'background: URL( https://example.com/*a); color: red /* a */;'],
+        ['.ad:not(/* .x)', 'color: rgb(0 /* , 0, 0);'],
+    ])('reads the selector %s and the declarations %s', (selector, declarations) => {
+        const input = `#$#${selector} { ${declarations} }`;
+
+        for (const parsed of [false, true]) {
+            const rule = parseRule(input, { bodies: { declarations: parsed } });
+
+            expect(rule.body.selectorList).toMatchObject({ value: selector });
+            expect(generateRule(rule)).toBe(input);
+        }
     });
 });

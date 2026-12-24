@@ -1,36 +1,20 @@
+import { splitCssDeclarations } from '../../css/css-text';
 import { type CssInjectionRuleBody, NodeType } from '../../nodes';
 import {
     CLOSE_CURLY_BRACKET,
     CSS_MEDIA_MARKER,
     CSS_NOT_PSEUDO,
     EMPTY,
+    EXCLAMATION_MARK,
     OPEN_CURLY_BRACKET,
     SEMICOLON,
     SPACE,
 } from '../../utils/constants';
+import { isRemovalDeclaration } from '../../utils/css-injection-markers';
 import { BaseGenerator } from '../base-generator';
 import { SelectorListOrRawGenerator } from '../cosmetic/selector/selector-list-or-raw-generator';
 
 import { DeclarationListGenerator } from './declaration-list-generator';
-
-/**
- * A CSS string or an unquoted URL.
- */
-const CSS_TEXT = String.raw`"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|[uU][rR][lL]\((?!\s*["'])(?:\\[^]|[^)\\])*(?:\)|$)`;
-
-/**
- * A CSS comment, or a text that can contain the same characters.
- */
-const COMMENT_OR_TEXT = new RegExp(String.raw`/\*[^]*?(?:\*/|$)|${CSS_TEXT}`, 'g');
-
-/**
- * A removal declaration with the text before it, or a text that can contain the
- * same characters.
- */
-const REMOVAL_OR_TEXT = new RegExp(
-    String.raw`((?:^|;)\s*)remove\s*:\s*true(?:\s*!\s*[A-Za-z]+)?(?=\s*(?:;|$))|${CSS_TEXT}`,
-    'g',
-);
 
 /**
  * AdGuard CSS injection generator.
@@ -39,7 +23,7 @@ export class AdgCssInjectionGenerator extends BaseGenerator {
     /**
      * CSS declaration for removing elements.
      */
-    private static REMOVE_DECLARATION = 'remove: true;';
+    private static REMOVE_DECLARATION = 'remove: true';
 
     /**
      * Serializes an AdGuard CSS injection node into a raw string.
@@ -79,7 +63,7 @@ export class AdgCssInjectionGenerator extends BaseGenerator {
                 : declarations);
         } else if (node.remove) {
             // A rule converted from the uBO `:remove()` has no block.
-            result.push(AdgCssInjectionGenerator.REMOVE_DECLARATION);
+            result.push(AdgCssInjectionGenerator.REMOVE_DECLARATION, SEMICOLON);
         }
 
         result.push(SPACE, CLOSE_CURLY_BRACKET);
@@ -101,44 +85,19 @@ export class AdgCssInjectionGenerator extends BaseGenerator {
      * @returns Declaration list without comments and with `remove: true`.
      */
     private static normalizeRemoval(declarations: string): string {
-        if (!declarations.includes('/*') && !declarations.includes('!')) {
+        if (!declarations.includes('/*') && !declarations.includes(EXCLAMATION_MARK)) {
             return declarations;
         }
 
-        // The strings and unquoted URLs are matched to skip the text in them
-        return AdgCssInjectionGenerator.removeComments(declarations)
-            .replace(REMOVAL_OR_TEXT, (match, start?: string) => (
-                start === undefined ? match : `${start}remove: true`
-            ))
+        return splitCssDeclarations(declarations)
+            .map(({ text }) => {
+                if (!isRemovalDeclaration(text)) {
+                    return text;
+                }
+                const start = text.slice(0, text.length - text.trimStart().length);
+                return `${start}${AdgCssInjectionGenerator.REMOVE_DECLARATION}`;
+            })
+            .join(SEMICOLON)
             .trim();
-    }
-
-    /**
-     * Removes the comments of a declaration list. The white space around a
-     * comment before or after a `;` is not a part of a declaration, so it goes
-     * too.
-     *
-     * @param declarations Declaration list.
-     *
-     * @returns Declaration list without comments.
-     */
-    private static removeComments(declarations: string): string {
-        const parts: string[] = [];
-        let start = 0;
-
-        for (const { 0: text, index } of declarations.matchAll(COMMENT_OR_TEXT)) {
-            if (text.startsWith('/*')) {
-                parts.push(declarations.slice(start, index));
-                start = index + text.length;
-            }
-        }
-
-        return parts.reduceRight((after, before) => {
-            const rest = after.trimStart();
-            if (rest === EMPTY || rest.startsWith(SEMICOLON)) {
-                return before.trimEnd() + rest;
-            }
-            return before.trimEnd().endsWith(SEMICOLON) ? `${before.trimEnd()}${SPACE}${rest}` : before + after;
-        }, declarations.slice(start));
     }
 }
