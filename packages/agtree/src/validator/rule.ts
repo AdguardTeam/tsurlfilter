@@ -10,7 +10,6 @@ import { type Platform, PlatformType, ProductCode } from '../compatibility-table
 import { scriptletsCompatibilityTable } from '../compatibility-tables/scriptlets';
 import { DomainChecks } from '../compatibility-tables/validators/domain-checks';
 import { type ValidationContext } from '../compatibility-tables/validators/types';
-import { ModifierListGenerator } from '../generator/misc/modifier-list-generator';
 import {
     type AnyCosmeticRule,
     type AnyRule,
@@ -194,14 +193,15 @@ export class RuleValidator {
         const uncheckedNames = new Set(names);
         const reportedConflicts = new Set<string>();
         const validModifiers = new Set<Modifier>();
-        const lastDollarSign = ModifierChecks.findLastDollarSign(modifiers);
+        const pattern = rule.pattern.value;
+        const listStart = ModifierChecks.findListStart(pattern, modifiers);
 
         modifiers.forEach((modifier, index) => {
             const result = modifierValidator.validate(
                 [platform],
                 modifier,
                 rule.exception,
-                index < lastDollarSign,
+                modifier !== listStart.modifier,
             );
 
             if (result.error) {
@@ -233,8 +233,6 @@ export class RuleValidator {
             }
         });
 
-        const pattern = rule.pattern.value;
-
         if (
             names.includes(NETWORK_MODIFIER)
             && modifiersCompatibilityTable.supports(NETWORK_MODIFIER, platform)
@@ -243,11 +241,15 @@ export class RuleValidator {
             ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_NETWORK_PATTERN, rule.pattern);
         }
 
-        if (platform.product === ProductCode.Adg && RuleValidator.isReadAsRegexp(rule)) {
+        if (platform.product === ProductCode.Adg && listStart.position < pattern.length) {
+            const message = listStart.position === -1
+                ? RULE_VALIDATION_MESSAGE.READ_AS_REGEXP
+                : RULE_VALIDATION_MESSAGE.DOLLAR_SIGN_IN_PATTERN;
+
             if (platform.type === PlatformType.Os) {
-                ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.READ_AS_REGEXP, rule);
+                ctx.addErrorFromNode(message, rule);
             } else {
-                ctx.addWarningFromNode(RULE_VALIDATION_MESSAGE.READ_AS_REGEXP, rule);
+                ctx.addWarningFromNode(message, rule);
             }
         }
 
@@ -392,27 +394,6 @@ export class RuleValidator {
         if (!isValid) {
             ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_REMOVEPARAM_REGEXP, modifier);
         }
-    }
-
-    /**
-     * Checks whether AdGuard apps read a rule with modifiers as a regular expression without modifiers. They do it if
-     * the rule starts and ends with `/`, and its last unescaped `$` is not the start of the modifiers, e.g. in
-     * `/ads/$domain=/example\.org$/`.
-     *
-     * @param rule Network rule node.
-     *
-     * @returns Whether the apps do not find the modifiers of the rule.
-     */
-    private static isReadAsRegexp(rule: NetworkRule): boolean {
-        const pattern = rule.pattern.value;
-
-        if (!rule.modifiers || !pattern.startsWith(SLASH)) {
-            return false;
-        }
-
-        const text = `${pattern}${NETWORK_RULE_SEPARATOR}${ModifierListGenerator.generate(rule.modifiers)}`;
-
-        return text.endsWith(SLASH) && !ModifierChecks.hasModifierListStart(text);
     }
 
     /**

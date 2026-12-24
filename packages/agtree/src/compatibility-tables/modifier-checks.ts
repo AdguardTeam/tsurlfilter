@@ -4,21 +4,27 @@
  */
 
 import { type Modifier } from '../nodes';
+import {
+    COMMA,
+    EQUALS,
+    NEGATION_MARKER,
+    NETWORK_RULE_SEPARATOR,
+    SLASH,
+} from '../utils/constants';
 import { UNESCAPED_COMMA } from '../utils/unescaped-comma';
 import { VALIDATION_ERROR_PREFIX } from '../validator/constants';
 
 import { type Platform, PlatformType, ProductCode } from './platform';
 
 /**
- * Matches a text whose last unescaped `$` is before a letter, before `~` or at the end. AdGuard apps read such a `$` as
- * the start of the modifiers.
- */
-const MODIFIER_LIST_START = /(?:^|[^\\])\$(?:[a-z~](?:[^$\\]|\\\$?)*)?$/i;
-
-/**
  * Matches an unescaped `$`.
  */
-const UNESCAPED_DOLLAR_SIGN = /(?:^|[^\\])\$/;
+const UNESCAPED_DOLLAR_SIGN = /(?<!\\)\$/g;
+
+/**
+ * Matches a text after the last `$` of a rule that AdGuard apps always read as the modifiers.
+ */
+const MODIFIER_LIST = /^(?:[a-z~]|$)/i;
 
 /**
  * Problem of a modifier.
@@ -33,6 +39,22 @@ export interface ModifierProblem {
      * Whether the products still use the rule.
      */
     isWarning: boolean;
+}
+
+/**
+ * `$` that AdGuard apps read as the start of the modifiers of a rule.
+ */
+export interface ModifierListStart {
+    /**
+     * Position in the rule, or `-1` if the apps read the rule as a regular expression without modifiers, because it
+     * starts and ends with `/`.
+     */
+    position: number;
+
+    /**
+     * Modifier whose value has the `$`, if there is one.
+     */
+    modifier?: Modifier;
 }
 
 /**
@@ -60,44 +82,78 @@ export class ModifierChecks {
     }
 
     /**
-     * Finds the last modifier whose value has an unescaped `$`.
+     * Finds the `$` that AdGuard apps read as the start of the modifiers of a rule.
      *
-     * @param modifiers Modifiers of a rule.
+     * @param pattern Pattern of the rule.
+     * @param modifiers Modifiers of the rule.
      *
-     * @returns Index of the modifier, or `-1` if there is none.
+     * @returns The `$`. It is the right one if its position is after the pattern, and it is not in a modifier.
      */
-    public static findLastDollarSign(modifiers: readonly Modifier[]): number {
-        return modifiers.map(({ value }) => UNESCAPED_DOLLAR_SIGN.test(value?.value ?? '')).lastIndexOf(true);
+    public static findListStart(pattern: string, modifiers: readonly Modifier[]): ModifierListStart {
+        const texts = modifiers.map(({ exception, name, value }) => (
+            `${exception ? NEGATION_MARKER : ''}${name.value}${value ? `${EQUALS}${value.value}` : ''}`
+        ));
+        const position = ModifierChecks.findListStartPosition(
+            `${pattern}${NETWORK_RULE_SEPARATOR}${texts.join(COMMA)}`,
+        );
+        let end = pattern.length;
+
+        return {
+            position,
+            modifier: position <= pattern.length ? undefined : modifiers.find((_, index) => {
+                // There is one character before each modifier, `$` or `,`
+                end += 1 + texts[index].length;
+                return position < end;
+            }),
+        };
     }
 
     /**
-     * Checks whether the last unescaped `$` of a text is the start of the modifiers for AdGuard apps.
+     * Finds the position of the `$` that AdGuard apps read as the start of the modifiers.
      *
-     * @param text Text to check.
+     * They look for it from the end of the rule. The last unescaped `$` is the start if it is before a letter, before
+     * `~` or at the end. Otherwise the apps go to the last `$` before the nearest `/`, and repeat this as long as they
+     * find one. So they find the right `$` in `||example.org^$domain=/example\.com$/`, but not in
+     * `||example.org^$cookie=a$.b`.
      *
-     * @returns `true` if the modifiers start at the last unescaped `$`.
+     * @param rule Text of the rule, with at least one unescaped `$`.
+     *
+     * @returns Position of the `$`, or `-1` if the apps do not read modifiers.
      */
-    public static hasModifierListStart(text: string): boolean {
-        return MODIFIER_LIST_START.test(text);
+    private static findListStartPosition(rule: string): number {
+        const positions = Array.from(rule.matchAll(UNESCAPED_DOLLAR_SIGN), ({ index }) => index).reverse();
+        let [start] = positions;
+
+        if (MODIFIER_LIST.test(rule.slice(start + 1))) {
+            return start;
+        }
+
+        let slash = rule.lastIndexOf(SLASH, start);
+
+        for (const position of positions) {
+            if (position < slash) {
+                start = position;
+                slash = rule.lastIndexOf(SLASH, start);
+            }
+        }
+
+        return rule.startsWith(SLASH) && rule.endsWith(SLASH) ? -1 : start;
     }
 
     /**
      * Checks a modifier value for characters that AdGuard apps read as a part of the modifier list, also inside a
-     * regular expression: every unescaped comma, and the last unescaped `$` in some positions.
-     *
-     * The apps look for the last `$` of the whole rule. So the `$` in the value is not checked if a later modifier has
-     * one too, e.g. in `$cookie=/[a$b]/,domain=/example\.org$/`, where the apps find the right `$`.
+     * regular expression: every unescaped comma, and a `$` that hides the start of the modifiers.
      *
      * @param modifier Modifier node.
      * @param platform Platform to validate against.
-     * @param hasLaterDollarSign Whether a later modifier of the rule has an unescaped `$`.
+     * @param isDollarSignAllowed Whether a `$` in the value is not a problem, because of the rest of the rule.
      *
      * @returns Problems of the value. They are errors for AdGuard apps, and warnings for the other AdGuard platforms.
      */
     public static checkListCharacters(
         modifier: Modifier,
         platform: Platform,
-        hasLaterDollarSign = false,
+        isDollarSignAllowed = false,
     ): ModifierProblem[] {
         if (platform.product !== ProductCode.Adg) {
             return [];
@@ -110,7 +166,7 @@ export class ModifierChecks {
             messages.push(VALIDATION_ERROR_PREFIX.UNESCAPED_COMMA);
         }
 
-        if (!hasLaterDollarSign && ModifierChecks.hasModifierListStart(value)) {
+        if (!isDollarSignAllowed && ModifierChecks.findListStart('', [modifier]).modifier) {
             messages.push(VALIDATION_ERROR_PREFIX.DOLLAR_SIGN);
         }
 

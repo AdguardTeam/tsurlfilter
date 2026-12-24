@@ -4,9 +4,8 @@
 
 import { parseAppList } from '../../ast-utils/parsing';
 import { type AppList } from '../../nodes';
-import { WILDCARD } from '../../utils/constants';
+import { SLASH, WILDCARD } from '../../utils/constants';
 import { getErrorMessage } from '../../utils/error';
-import { RegExpUtils } from '../../utils/regexp';
 import { RegExpSyntax } from '../../utils/regexp-syntax';
 import { UNESCAPED_COMMA } from '../../utils/unescaped-comma';
 
@@ -22,7 +21,8 @@ import { type ValidationContext, type Validator } from './types';
  * @returns True if valid app name, false otherwise.
  */
 const isValidAppModifierValue = (value: string): boolean => {
-    if (RegExpUtils.isRegexPattern(value)) {
+    // Also with an escaped `/` at the end, but then the regular expression is not valid
+    if (value.startsWith(SLASH) && value.endsWith(SLASH)) {
         return RegExpSyntax.isValidForApps(value.slice(1, -1));
     }
 

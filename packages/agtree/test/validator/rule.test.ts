@@ -326,6 +326,8 @@ describe('regular expressions of AdGuard apps', () => {
             '[*+',
             String.raw`\*+(`,
             String.raw`\Qa\E(\Qb\E`,
+            // The last `/` is always the end
+            'a\\',
         ])('rejects %s', (pattern) => {
             expect(validate(`||example.com^$${name}=${getValue(pattern)}`, APP)).toHaveLength(1);
         });
@@ -343,6 +345,8 @@ describe('rules that AdGuard apps read as a regular expression without modifiers
         [String.raw`/ads$domain=/example\.org$/`, true],
         [String.raw`/ads/$cookie=/[a$b]/,domain=/example\.org$/`, true],
         [String.raw`/ads/$_,domain=/example\.org/`, true],
+        [String.raw`/ads/$3p,domain=/example\.org/`, true],
+        [String.raw`/ads/$~3p,domain=/example\.org/`, false],
         // The rule does not start with `/`
         [String.raw`||example.com^$domain=/example\.org$/`, false],
         // The rule does not end with `/`
@@ -361,6 +365,28 @@ describe('rules that AdGuard apps read as a regular expression without modifiers
             expect(validate(text, platform).includes(`warn: ${message}`)).toBe(isReported);
         }
         expect(validate(text, UBO).some((issue) => issue.includes(message))).toBe(false);
+    });
+});
+
+describe('`$` that AdGuard apps read as the start of the modifiers', () => {
+    const IN_COOKIE = `${VALIDATION_ERROR_PREFIX.DOLLAR_SIGN}: 'cookie'`;
+    const IN_PATTERN = RULE_VALIDATION_MESSAGE.DOLLAR_SIGN_IN_PATTERN;
+
+    it.each([
+        ['/ads$/$domain=/x$/,script', IN_PATTERN],
+        ['||example.com/a$b/c^$domain=/x$/', IN_PATTERN],
+        ['||example.com^$cookie=a$.b,domain=/x$/', IN_COOKIE],
+        ['||example.com^$~third-party,cookie=/a$b/,domain=x.com', IN_COOKIE],
+        ['||example.com^$domain=/x$/,cookie=/a$b/', IN_COOKIE],
+        ['/ads$/$domain=/x/', undefined],
+        // There is no `/` between the two `$`
+        ['||example.com/a$b^$domain=/x$/', undefined],
+        // The rule has no modifiers
+        ['||example.com/a$b/c', undefined],
+    ])('%s: %s', (text, message) => {
+        expect(validate(text, APP)).toEqual(message ? [`error: ${message}`] : []);
+        expect(validate(text, EXTENSION)).toEqual(message ? [`warn: ${message}`] : []);
+        expect(validate(text, UBO).some((issue) => issue.includes('AdGuard apps'))).toBe(false);
     });
 });
 
@@ -556,14 +582,16 @@ describe('rule validator', () => {
         ['||example.com/a$script/b$image', APP, 0],
         [String.raw`$cookie=/a\,b/`, Platform.AdgOsWindows, 0],
         ['$cookie=/a,b/', Platform.AdgOsWindows, 1],
-        // Only the last `$` of the modifiers matters for the apps
+        // The apps look for the start of the modifiers from the end of the rule
         [String.raw`$cookie=/[a$b]/,domain=/example\.org$/`, APP, 0],
         ['$cookie=/[a$b]/,app=$.x', APP, 0],
         ['$cookie=/[a$b]/,third-party', APP, 1],
         ['$COOKIE=/[a$b]/,domain=/a$/', APP, 1],
         [String.raw`$cookie=/[a$b]/,domain=/a\$/`, APP, 1],
         ['$cookie=/a,b$c/,domain=/a$/', APP, 1],
+        // Only the `$` of `$removeparam` is a problem, and the modifiers cannot be used together
         ['$cookie=/[a$b]/,removeparam=/a$c/', APP, 2],
+        ['||example.com^$domain=/x/,cookie=a$.b', APP, 0],
         ['$cookie=/a,b/', Platform.AdgExtChrome, 1],
         ['||example.com^$removeparam=/xx$y/', Platform.AdgOsWindows, 1],
         ['||example.com^$removeparam=/xx$y/', Platform.UboExtFirefox, 0],
