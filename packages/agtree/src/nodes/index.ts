@@ -1491,14 +1491,14 @@ export interface CssAtRule extends Node {
     name: Value;
 
     /**
-     * The at-rule prelude (parameters/condition), or `null` if absent.
-     * When `parsePrelude` is `false`, this is a `Raw` node.
+     * The at-rule prelude (parameters/condition), or `null` if absent. A `Raw`
+     * node is generated as it is.
      */
     prelude: CssAtRulePrelude | Raw | null;
 
     /**
-     * The block body, or `null` for statement at-rules.
-     * When `parseBlock` is `false`, this is a `Raw` node.
+     * The block body, or `null` for statement at-rules. A `Raw` node is
+     * generated as it is.
      */
     block: CssBlock | Raw | null;
 }

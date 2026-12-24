@@ -101,14 +101,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   generated.
 - **BREAKING:** a line such as `## .ad` or `#@# .ad` is an element hiding rule,
   not a comment.
-- **BREAKING:** white space in a domain list, e.g.
-  `example.com, example.org##.ad`, and more than one `~` before a domain are an
-  `AdblockSyntaxError`.
-- **BREAKING:** an `#$#` rule with an unclosed or empty block, e.g.
-  `#$#.ad { color: red` or `#$#body { ; }`, with an at-rule other than `@media`,
-  or with an `@media` in another `@media` is an `AdblockSyntaxError`. This
-  includes text that looks like a snippet call with an empty block, e.g.
-  `#$#log {}`.
+- **BREAKING:** white space in a comma-separated domain list, e.g.
+  `example.com, example.org##.ad`, two `~` in a row, and an unknown flag of a
+  regexp domain, e.g. `/a/z,example.com##.ad`, are an `AdblockSyntaxError`.
+- **BREAKING:** an `#$#` rule with an empty block, e.g. `#$#body { ; }` or
+  `#$#log {}`, with an at-rule other than `@media` in place of the selector, or
+  with an `@media` in another `@media` is an `AdblockSyntaxError`. So is a rule
+  with an unclosed block, e.g. `#$#.ad { color: red`, if it does not start with a
+  word that can be a snippet name.
 - **BREAKING:** an empty `#%#//scriptlet()` call is allowed only in an exception
   rule. `##+js` without parentheses and an empty call in an Adblock Plus snippet
   chain are an `AdblockSyntaxError`.
