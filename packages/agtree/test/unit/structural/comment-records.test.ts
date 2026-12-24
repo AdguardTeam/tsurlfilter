@@ -34,7 +34,7 @@ function parse(source: string, dataSlots?: number) {
     return ctx;
 }
 
-test('the values of the comment kinds do not change', () => {
+it('the values of the comment kinds do not change', () => {
     expect(CommentKind).toMatchObject({
         Simple: 0,
         Preprocessor: 1,
