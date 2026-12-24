@@ -1,7 +1,8 @@
 name: Publish release (monorepo package)
 
 # Publishes a single monorepo package: parses packages/<package>/CHANGELOG.md,
-# runs the Docker test/build targets for the package, publishes the .tgz
+# runs the Docker test/build targets for the package, checks the .tgz against
+# the lowest allowed versions of its @adguard/* dependencies, publishes it
 # (npm trusted publishing by default; `publish_target: ak` sends it to the
 # internal Artifact Keeper npm registry instead — used by dnr-rulesets
 # releases, whose public npm package is fed by the weekly `latest`-line
@@ -26,7 +27,7 @@ on:
         type: string
         required: true
       ref:
-        description: 'Ref to publish (merge commit SHA). Pin to the release PR merge commit; an empty ref checks out the current master tip.'
+        description: 'Ref to publish (merge commit SHA). Pin to the release PR merge commit; an empty ref checks out the commit that started the run, for a manual run the tip of the selected branch.'
         type: string
         default: ''
       team:
@@ -42,7 +43,7 @@ on:
         type: string
         default: '#adguard-extension-vcs'
       dry_run:
-        description: 'Run npm publish with --dry-run (no registry contact). For CI testing.'
+        description: 'Run npm publish with --dry-run: nothing is published, but npm still contacts the registry and fails if a non-deprecated stable version is already published; a published prerelease or deprecated version still passes. For CI testing.'
         type: boolean
         default: false
       publish_target:
@@ -63,6 +64,7 @@ jobs:
       changelog: ${{ steps.parse.outputs.changelog }}
       prerelease: ${{ steps.parse.outputs.prerelease }}
       dist-tag: ${{ steps.meta.outputs.dist-tag }}
+      artifact-name: ${{ steps.meta.outputs.artifact-name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -90,6 +92,7 @@ jobs:
           fi
           echo "tag=${PACKAGE}-v${VERSION}" >> "$GITHUB_OUTPUT"
           echo "dist-tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
+          echo "artifact-name=npm-package-${PACKAGE}" >> "$GITHUB_OUTPUT"
 
   tag:
     needs: [parse, build, publish, publish-ak]
@@ -132,6 +135,8 @@ jobs:
       # No `actions: write` here: actions/upload-artifact@v4+ uploads with the
       # runner's ACTIONS_RUNTIME_TOKEN, not the repository GITHUB_TOKEN, so a
       # least-privilege `contents: read` is sufficient for this job.
+    env:
+      TARBALL: build-output/artifacts/${{ inputs.package }}.tgz
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -173,62 +178,10 @@ jobs:
       - name: Verify tarball contents
         shell: bash
         env:
-          PACKAGE: ${{ inputs.package }}
           VERSION: ${{ needs.parse.outputs.version }}
         run: |
           set -euo pipefail
-          bash scripts/ci/verify-tarball.sh "build-output/artifacts/${PACKAGE}.tgz" "$VERSION"
-
-      - name: Verify dependency versions exist on npm
-        # Fails the publish before npm even sees it if a `workspace:^`
-        # dependency's floor version (its latest changelog heading) points at a
-        # version that was never released — otherwise the packed tarball would
-        # reference a nonexistent version and npm would resolve it wrongly.
-        shell: bash
-        env:
-          PACKAGE: ${{ inputs.package }}
-        run: |
-          set -euo pipefail
-          TGZ="build-output/artifacts/${PACKAGE}.tgz"
-
-          # Extract the packed package.json once and let node read it from disk.
-          # The script arrives via stdin (heredoc), so piping the tarball into
-          # node too would be overridden by the heredoc and the script's stdin
-          # would be empty — JSON.parse would throw on the first real release.
-          tar -xOf "$TGZ" package/package.json > "$PACKAGE.package.json"
-          PACKED_JSON_PATH="$PACKAGE.package.json" node - <<'NODE'
-          const { execFileSync } = require('node:child_process');
-          const fs = require('node:fs');
-
-          // Read every @adguard/* dependency's floor version from the packed
-          // manifest and check it exists on the registry.
-          const pj = JSON.parse(fs.readFileSync(process.env.PACKED_JSON_PATH, 'utf8'));
-          const deps = { ...pj.dependencies, ...pj.devDependencies };
-          const floors = [];
-          for (const [name, range] of Object.entries(deps)) {
-            if (!name.startsWith('@adguard/') || name === pj.name) continue;
-            const m = String(range).match(/^[\^~]?(\d+\.\d+\.\d+(?:-[a-z]+\.[0-9]+)?)$/);
-            if (!m) {
-              console.error(`::error::Unexpected dependency range ${name}@${range} in packed package.json`);
-              process.exit(1);
-            }
-            floors.push([name, m[1]]);
-          }
-          const missing = [];
-          for (const [name, version] of floors) {
-            let out = '';
-            try {
-              out = execFileSync('npm', ['view', `${name}@${version}`, 'version', '--silent'], { encoding: 'utf8' }).trim();
-            } catch { /* version not found */ }
-            if (!out) missing.push(`${name}@${version}`);
-          }
-          if (missing.length > 0) {
-            console.error(`::error::Dependency version${missing.length > 1 ? 's' : ''} not on npm: ${missing.join(', ')}`);
-            console.error('::error::Release the dependency first, or fix the injected version.');
-            process.exit(1);
-          }
-          console.log(`All ${floors.length} @adguard/* dependency floors exist on npm`);
-          NODE
+          bash scripts/ci/verify-tarball.sh "$TARBALL" "$VERSION"
 
       # Show the reviewer what the release contains. The `publish` job needs
       # this one and its environment gate (the `environment` input, `npm` by
@@ -297,7 +250,7 @@ jobs:
           # https://github.com/AdGuardSoftwareLimited/ext-shared-actions/blob/master/docs/show-release-contents.md#notes-processing
           notes: ${{ needs.parse.outputs.changelog }}
           files: |
-            build-output/artifacts/${{ inputs.package }}.tgz
+            ${{ env.TARBALL }}
           changelog-path: packages/${{ inputs.package }}/CHANGELOG.md
           changelog-ref: ${{ steps.preview.outputs.commit }}
           product: ${{ steps.preview.outputs.product_label }}
@@ -311,17 +264,63 @@ jobs:
       - name: Upload npm package
         uses: actions/upload-artifact@v7
         with:
-          name: npm-package-${{ inputs.package }}
-          path: build-output/artifacts/${{ inputs.package }}.tgz
+          name: ${{ needs.parse.outputs.artifact-name }}
+          path: ${{ env.TARBALL }}
           # A missing tarball must fail the job, not pass green.
           if-no-files-found: error
 
-  publish:
+  # Runs no code of the package, but installs the uploaded tarball. Its
+  # dependencies and the tools of the check come from npm without a lockfile, so
+  # this is a separate job without secrets: nothing here can change the tarball
+  # that gets published. It runs for a dry run, too. Both publish legs need it and
+  # have no status-check function in `if`, so they are skipped when this job fails
+  # or is skipped.
+  check-dependencies:
+    name: Check dependency floors
     needs: [parse, build]
+    runs-on: team-${{ inputs.team }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      TARBALL: release-package/${{ inputs.package }}.tgz
+    steps:
+      # The scripts come from the commit of this workflow, not from `ref`: a
+      # release commit from before the scripts were added does not have them.
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+
+      - name: Download npm package
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.parse.outputs.artifact-name }}
+          path: release-package
+
+      # A `workspace:^` dependency is packed with its latest changelog version as
+      # the floor. It must be a released version.
+      - name: Verify dependency versions exist on npm
+        shell: bash
+        run: node scripts/ci/check-dependency-floor-versions.mjs "$TARBALL"
+
+      # A floor can exist on npm and still predate an API the package imports.
+      # See "Publishing order" in DEPLOYMENT.md for what is checked and what is not.
+      - name: Verify the package can be bundled with its dependency floors
+        shell: bash
+        env:
+          # The runner empties this directory after the job, also when the job
+          # is cancelled and the script cannot remove its temporary project.
+          TMPDIR: ${{ runner.temp }}
+        run: node scripts/ci/check-dependency-floors.mjs "$TARBALL"
+
+  publish:
+    needs: [parse, build, check-dependencies]
     if: ${{ inputs.publish_target == 'npm' }}
     uses: AdGuardSoftwareLimited/actions/.github/workflows/deploy-to-npm.yml@master
     with:
-      artifact-name: npm-package-${{ inputs.package }}
+      artifact-name: ${{ needs.parse.outputs.artifact-name }}
       package-file: ${{ inputs.package }}.tgz
       environment: ${{ inputs.environment }}
       tag: ${{ needs.parse.outputs.dist-tag }}
@@ -339,12 +338,12 @@ jobs:
   # carries environment protection rules.
   publish-ak:
     name: Publish to Artifact Keeper
-    needs: [parse, build]
+    needs: [parse, build, check-dependencies]
     if: ${{ inputs.publish_target == 'ak' }}
     uses: AdGuardSoftwareLimited/actions/.github/workflows/deploy-to-ak-npm.yml@master
     with:
       team: ${{ inputs.team }}
-      artifact-name: npm-package-${{ inputs.package }}
+      artifact-name: ${{ needs.parse.outputs.artifact-name }}
       tag: ${{ needs.parse.outputs.dist-tag }}
       environment: ''
       dry-run: ${{ inputs.dry_run }}
@@ -374,7 +373,7 @@ jobs:
       target_repo: ${{ inputs.target_repo }}
       tag: ${{ needs.parse.outputs.tag }}
       changelog: ${{ needs.parse.outputs.changelog }}
-      artifact_name: npm-package-${{ inputs.package }}
+      artifact_name: ${{ needs.parse.outputs.artifact-name }}
       # parse-changelog emits strings; the `== 'true'` comparison coerces to boolean
       # for the boolean workflow_call input of mirror-and-release.yml.
       prerelease: ${{ needs.parse.outputs.prerelease == 'true' }}
@@ -396,7 +395,7 @@ jobs:
       team: ${{ inputs.team }}
       tag_name: ${{ needs.parse.outputs.tag }}
       body: ${{ needs.parse.outputs.changelog }}
-      artifact_name: npm-package-${{ inputs.package }}
+      artifact_name: ${{ needs.parse.outputs.artifact-name }}
       prerelease: ${{ needs.parse.outputs.prerelease == 'true' }}
     # `contents: write` — create the release
     # `id-token: write` — create-gh-release.yml declares it for the Octopass OIDC token
@@ -452,7 +451,7 @@ jobs:
 
   notify-failure:
     name: Notify on failure
-    needs: [parse, build, publish, publish-ak, tag, gh-release, mirror-and-release, notify]
+    needs: [parse, build, check-dependencies, publish, publish-ak, tag, gh-release, mirror-and-release, notify]
     # Once the release PR merges the publish is unattended, so a failed release
     # (npm 409, OIDC hiccup, mirror fault) must reach the channel. A cancelled
     # run is not a failure. The message names every leg that did not succeed.
@@ -469,7 +468,9 @@ jobs:
         env:
           PACKAGE: ${{ inputs.npm_package_name }}
           PARSE: ${{ needs.parse.result }}
+          DRY_RUN: ${{ inputs.dry_run }}
           BUILD: ${{ needs.build.result }}
+          CHECK_DEPENDENCIES: ${{ needs.check-dependencies.result }}
           PUBLISH: ${{ needs.publish.result }}
           PUBLISH_AK: ${{ needs.publish-ak.result }}
           TAG: ${{ needs.tag.result }}
@@ -479,7 +480,7 @@ jobs:
         run: |
           set -euo pipefail
           failed=""
-          for entry in "parse:$PARSE" "build:$BUILD" "publish:$PUBLISH" "publish-ak:$PUBLISH_AK" "tag:$TAG" "gh-release:$GH_RELEASE" "mirror-and-release:$MIRROR" "notify:$NOTIFY"; do
+          for entry in "parse:$PARSE" "build:$BUILD" "check-dependencies:$CHECK_DEPENDENCIES" "publish:$PUBLISH" "publish-ak:$PUBLISH_AK" "tag:$TAG" "gh-release:$GH_RELEASE" "mirror-and-release:$MIRROR" "notify:$NOTIFY"; do
             name="${entry%%:*}"
             result="${entry##*:}"
             if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
@@ -489,8 +490,12 @@ jobs:
           if [ -z "$failed" ]; then
             failed="see run log"
           fi
-          printf 'text=:x: *%s* release failed (%s) — <%s/%s/actions/runs/%s|view run>\n' \
-            "$PACKAGE" "$failed" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+          kind="release"
+          if [ "$DRY_RUN" = 'true' ]; then
+            kind="release dry run"
+          fi
+          printf 'text=:x: *%s* %s failed (%s) — <%s/%s/actions/runs/%s|view run>\n' \
+            "$PACKAGE" "$kind" "$failed" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
       - name: Send Slack notification
         # `!cancelled()` so a broken message step cannot silence the alert; the
         # `||` fallback posts static text when the message step produced no
@@ -499,5 +504,5 @@ jobs:
         uses: AdGuardSoftwareLimited/actions/actions/slack@master
         with:
           channel: ${{ inputs.slack_channel }}
-          message: "${{ steps.msg.outputs.text || format(':x: *{0}* release failed — <{1}/{2}/actions/runs/{3}|view run>', inputs.npm_package_name, github.server_url, github.repository, github.run_id) }}"
+          message: "${{ steps.msg.outputs.text || format(':x: *{0}* release{4} failed — <{1}/{2}/actions/runs/{3}|view run>', inputs.npm_package_name, github.server_url, github.repository, github.run_id, inputs.dry_run && ' dry run' || '') }}"
           color: danger
