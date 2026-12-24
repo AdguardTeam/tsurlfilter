@@ -212,7 +212,20 @@ describe('rule validator', () => {
         ['example.com/path##.ad', Platform.AdgExtChrome, 0],
         ['example.com/path##.ad', Platform.UboAny, 0],
         ['example.com/path##.ad', Platform.AbpAny, 1],
-        ['/path##.ad', Platform.AdgAny, 1],
+        // Only AdGuard accepts a path without a domain
+        ['/path##.ad', Platform.AdgAny, 0],
+        ['/path##.ad', Platform.UboAny, 1],
+        // A path can contain any character
+        ['example.org/x|##.ad', Platform.AdgAny, 0],
+        ['example.org/x^##.ad', Platform.UboAny, 0],
+        ['example.org^/x##.ad', Platform.AdgAny, 1],
+        ['example.org|/x##.ad', Platform.UboAny, 1],
+        // AdGuard does not accept a path next to a negated domain
+        ['~example.org/x##.ad', Platform.AdgAny, 1],
+        ['~example.org/x,example.com##.ad', Platform.AdgAny, 1],
+        ['~example.com,example.org/x##.ad', Platform.AdgOsWindows, 1],
+        ['~example.com,example.org##.ad', Platform.AdgAny, 0],
+        ['~example.org/x,example.com##.ad', Platform.UboAny, 0],
         [String.raw`/example\.(com|org)/##.ad`, Platform.AdgAny, 0],
         ['example.org#$#ul:has(li)', Platform.AbpAny, 1],
         ['example.org#$#log a', Platform.AbpAny, 0],
