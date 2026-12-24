@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reported as an error.
 - The source rule of a declarative rule is found also if the filter has lone CR
   line breaks.
+- The source rule of a declarative rule is found also if its line starts with a
+  byte order mark in the middle of the filter.
 
 ### Security
 

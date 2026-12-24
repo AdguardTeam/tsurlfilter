@@ -1,5 +1,11 @@
 import { type FilterListParseOptions, FilterListPipeline, RuleCategory } from '@adguard/agtree';
-import { findLineEnd, firstLineStart, skipLineBreak } from '@adguard/agtree/utils';
+import {
+    BOM,
+    findLineEnd,
+    firstLineStart,
+    LF,
+    skipLineBreak,
+} from '@adguard/agtree/utils';
 
 import { MaxScannedRulesError } from '../errors/limitation-errors';
 import { RuleScanError } from '../errors/scan-errors';
@@ -7,16 +13,6 @@ import { type IFilter } from '../filter/types';
 import { OPTION_NAMES } from '../rule/option-names';
 import { Rule } from '../rule/rule';
 import { copyString } from '../utils/string';
-
-/**
- * Byte order mark.
- */
-const BOM = '\uFEFF';
-
-/**
- * Line feed.
- */
-const LF = '\n';
 
 /**
  * Interface that represents a scanned filter.
@@ -115,12 +111,15 @@ export interface ScanFiltersOptions {
  */
 interface LineSegment {
     /**
-     * Selected line.
+     * Selected line, or the whole content. A line that starts with a byte order
+     * mark has a line feed before it, see {@link RulesScanner.getSegments}.
      */
     text: string;
 
     /**
-     * Offset of the line in the filter content.
+     * Offset of the text in the filter content, so the offset of a rule is the
+     * sum of it and the start of the rule in the text. If a line feed was added
+     * before the line, it is one less than the start of the line.
      */
     offset: number;
 }
@@ -261,7 +260,7 @@ export class RulesScanner {
                 // The parser removes a byte order mark from the start of a text. This line is
                 // not the start of the content, so it gets a line feed before the mark.
                 segments.push(line.startsWith(BOM)
-                    ? { text: `${LF}${line}`, offset: offset - LF.length }
+                    ? { text: copyString(`${LF}${line}`), offset: offset - LF.length }
                     : { text: copyString(line), offset });
             }
 

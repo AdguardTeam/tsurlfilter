@@ -99,6 +99,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `firstLineStart()`, `findLineEnd()` and `skipLineBreak()` are exported from
   `@adguard/agtree/utils`. They find the lines of a filter list text as the
   parser does.
+- The constants `BOM` and `LF` are exported from `@adguard/agtree/utils`.
 - `FilterList.byteOrderMark` tells whether a filter list starts with a byte order
   mark. The mark is kept when the list is generated.
 

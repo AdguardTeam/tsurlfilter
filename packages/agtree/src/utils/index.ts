@@ -16,6 +16,8 @@ export {
     COMMA,
     SLASH,
     PIPE,
+    BOM,
+    LF,
 } from './constants';
 export { AdblockSyntax } from './adblockers';
 export {

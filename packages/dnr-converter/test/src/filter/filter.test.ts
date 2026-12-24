@@ -220,6 +220,12 @@ describe('Filter', () => {
             }
         });
 
+        it('finds the first rule by the index 0 of a ruleset of an earlier version', async () => {
+            const filter = new Filter(1, '\uFEFF||a.com^\n||b.com^');
+            expect(await filter.getRuleByIndex(0)).toBe('||a.com^');
+            expect(await filter.getRuleByIndex(1)).toBe('||a.com^');
+        });
+
         it('finds a scanned rule after a byte order mark in the middle of the filter', async () => {
             const filter = new Filter(1, '\uFEFF||a.com^\n\uFEFF||b.com^\n||c.com^');
 

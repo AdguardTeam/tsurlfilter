@@ -125,7 +125,9 @@ export class Filter implements IFilter {
             this.ruleByOffset = map;
         }
 
-        const rule = this.ruleByOffset.get(index);
+        // Rulesets of earlier versions have the index 0 for a rule in the first
+        // line, also if the content starts with a byte order mark.
+        const rule = this.ruleByOffset.get(index === 0 ? firstLineStart(content) : index);
         if (rule === undefined) {
             throw new Error(`Rule not found at offset ${index} in filter ${this.id}`);
         }
