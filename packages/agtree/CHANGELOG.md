@@ -322,16 +322,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `[$path=/]example.org##.ad`.
 - A rule with `:matches-path()` applies to the same pages after its conversion,
   e.g. `##.ad:matches-path(/a,b)` converts to `[$path=/\/a\,b/]##.ad`. Only the
-  letter case is different: `$path` ignores it. An invalid regular expression or
-  one with the `u` flag is a conversion error.
+  letter case is different: `$path` ignores it.
+- **BREAKING:** `:matches-path()` with an invalid regular expression or with the
+  `u` flag is a conversion error.
 - Converted scriptlet arguments keep their values, e.g. `##+js(aeld, a\'b)`
   converts to `#%#//scriptlet("ubo-aeld", "a\'b")`.
 - **BREAKING:** a scriptlet with both `\'` and `\"` in its arguments, e.g.
   `##+js(aeld, a\'b\"c)`, is a conversion error, because no AdGuard quotes keep
   these values.
-- Rules whose uBlock Origin equivalent is a trusted scriptlet, e.g.
-  `#$#replace-argument foo 0 a`, report an error when they are converted to
-  uBlock Origin syntax.
 - Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled
   escapes.
 - `! Diff-Path:`, `! Diff-Name:`, `! Diff-Expires:` and `! Redirect:` are parsed
