@@ -154,6 +154,7 @@
                 "kind": "class",
                 "static": [
                     "find",
+                    "findModifierListEnd",
                     "isException",
                     "isExtendedCssMarker"
                 ],
@@ -1422,6 +1423,7 @@
                 "kind": "class",
                 "static": [
                     "find",
+                    "findModifierListEnd",
                     "isException",
                     "isExtendedCssMarker"
                 ],
