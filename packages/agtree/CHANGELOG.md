@@ -346,7 +346,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `$requestheader=x-name:/a{1,2}/`, `$domain=example.com|/a,b/,script` or
   `$removeparam=~/a,b/`.
 - A rule with a cosmetic separator inside a regular expression is parsed
-  correctly, e.g. `||example.com^$removeparam=/a##b/` or `/a##b/##.ad`.
+  correctly, e.g. `||example.com^$removeparam=/a##b/` or `/a##b/i##.ad`.
 - `$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,
   so the modifiers after them are no longer lost.
 - With `parseHostRules`, every valid hostname is a `HostRule`, e.g. `localhost`,

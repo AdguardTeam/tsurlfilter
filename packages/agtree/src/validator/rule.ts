@@ -420,7 +420,7 @@ export class RuleValidator {
             const [nameNode] = call.children;
             const name = QuoteUtils.setStringQuoteType(nameNode?.value ?? '', QuoteType.None);
 
-            if (nameNode && name && !scriptletsCompatibilityTable.supports(name, platform)) {
+            if (nameNode && name && !scriptletsCompatibilityTable.queryForValidation(name, platform)) {
                 ctx.addErrorFromNode(`${RULE_VALIDATION_MESSAGE.UNKNOWN_SCRIPTLET}: '${name}'`, nameNode);
             }
         }

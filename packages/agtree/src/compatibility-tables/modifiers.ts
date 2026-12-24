@@ -244,11 +244,12 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
     public findConflicts(name: string, ruleModifierNames: Iterable<string>, platform: Platform): string[] {
         const data = this.query(name, platform);
 
-        if (!data?.conflicts) {
+        // Without a list, `inverseConflicts` allows no other modifier
+        if (!data || (!data.conflicts && !data.inverseConflicts)) {
             return [];
         }
 
-        const listed = new Set(data.conflicts.map((conflict) => this.getCanonicalName(conflict, platform)));
+        const listed = new Set(data.conflicts?.map((conflict) => this.getCanonicalName(conflict, platform)));
         const conflicts: string[] = [];
 
         for (const other of new Set(ruleModifierNames)) {

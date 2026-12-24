@@ -1973,6 +1973,33 @@ describe('$domain values', () => {
         expect(engine.matchRequest(request).getReplaceRules()).toHaveLength(1);
     });
 
+    it.each([
+        '||example.net^$script,domain=ab.com,domain=x.org',
+        '||example.net^$script,domain=x.org,domain=ab.com',
+        '||example.net^$script,from=ab.com,from=x.org',
+        '||example.net^$script,domain=x.org,from=ab.com',
+    ])('does not load %s, which has different $domain lists', (rule) => {
+        const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+
+        for (const source of ['https://ab.com/', 'https://x.org/']) {
+            const request = new Request('https://example.net/ads.js', source, RequestType.Script);
+            expect(engine.matchRequest(request).basicRule).toBeNull();
+        }
+        expect(engine.getConversionErrors()).toHaveLength(1);
+    });
+
+    it.each([
+        '||example.net^$script,domain=ab.com,domain=ab.com',
+        '||example.net^$script,from=ab.com,from=ab.com',
+        '||example.net^$script,domain=ab.com,from=ab.com',
+    ])('loads %s, which has the same $domain list twice', (rule) => {
+        const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+        const request = new Request('https://example.net/ads.js', 'https://ab.com/', RequestType.Script);
+
+        expect(engine.matchRequest(request).basicRule).not.toBeNull();
+        expect(engine.getConversionErrors()).toHaveLength(0);
+    });
+
     it('finds a rule with a very long $domain list', () => {
         const domains = Array.from({ length: 10_000 }, (_, i) => `a${i}.com`);
         const engine = Engine.createSync({ filters: [{ id: 1, content: `$script,domain=${domains.join('|')}` }] });

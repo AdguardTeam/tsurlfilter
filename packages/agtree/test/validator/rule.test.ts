@@ -1,12 +1,19 @@
 import { readFileSync } from 'node:fs';
 
-import { describe, expect, it } from 'vitest';
+import {
+    afterEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
-import { Platform } from '../../src/compatibility-tables';
+import { Platform, scriptletsCompatibilityTable } from '../../src/compatibility-tables';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
 import { type ModifierDataSchema } from '../../src/compatibility-tables/schemas';
 import { ValidationContext } from '../../src/compatibility-tables/validators/types';
+import { type ScriptletInjectionRule } from '../../src/nodes';
 import { RuleValidator } from '../../src/validator';
 import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
 
@@ -58,6 +65,10 @@ const getRowsWithConflicts = (platform: Platform): ModifierDataSchema[] => [
 ].filter(({ conflicts }) => conflicts);
 
 describe('modifier conflicts', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
     for (const platform of PLATFORMS) {
         for (const { name, conflicts, inverseConflicts } of getRowsWithConflicts(platform)) {
             const scope = inverseConflicts ? 'only outside' : 'inside';
@@ -82,6 +93,22 @@ describe('modifier conflicts', () => {
             });
         }
     }
+
+    it.each([
+        [true, ['generichide', 'cname']],
+        [false, []],
+    ])('without a list, inverseConflicts = %s allows only the modifier itself', (inverseConflicts, expected) => {
+        const data = {
+            ...modifiersCompatibilityTable.query('genericblock', EXTENSION)!,
+            conflicts: null,
+            inverseConflicts,
+        };
+        vi.spyOn(modifiersCompatibilityTable, 'query')
+            .mockImplementation((name) => (name === 'genericblock' ? data : null));
+        const names = ['genericblock', '_', 'generichide', 'cname'];
+
+        expect(modifiersCompatibilityTable.findConflicts('genericblock', names, EXTENSION)).toEqual(expected);
+    });
 
     it('ignores the modifier itself, its aliases and noop modifiers', () => {
         const names = ['csp', '_', '____', 'csp'];
@@ -262,6 +289,46 @@ describe('rule validator', () => {
     });
 });
 
+describe('scriptlet names', () => {
+    const PRODUCTS = [
+        ...PLATFORMS,
+        Platform.AdgAny,
+        Platform.UboAny,
+        Platform.AbpAny,
+        Platform.Any,
+    ];
+
+    it.each(PRODUCTS.map((platform) => [platform.toString(), platform] as const))(
+        'are the same for the rule and the scriptlet validator on %s',
+        (_, platform) => {
+            const names = new Set([...scriptletsCompatibilityTable.getAll(Platform.Any).keys()].flatMap(
+                (name) => [name, `${name}.js`, name.replace(/\.js$/, ''), `ubo-${name}`],
+            ));
+
+            for (const name of names) {
+                const rule = parser.parse(`example.com##+js(${name})`) as ScriptletInjectionRule;
+                const context = new ValidationContext();
+                scriptletsCompatibilityTable.validate(rule.body, context, platform);
+                const isUnknown = (context.issues ?? []).some(
+                    ({ messageId }) => messageId === 'SCRIPTLET_NOT_SUPPORTED' || messageId === 'SCRIPTLET_NOT_FOUND',
+                );
+
+                expect(validate(`example.com##+js(${name})`, platform), name)
+                    .toEqual(isUnknown ? [`error: ${RULE_VALIDATION_MESSAGE.UNKNOWN_SCRIPTLET}: '${name}'`] : []);
+            }
+        },
+    );
+
+    it.each([
+        'example.com##+js(spoof-css, .ad, display, none)',
+        'example.com##+js(spoof-css.js, .ad, display, none)',
+    ])('of uBlock Origin can omit the .js suffix: %s', (rule) => {
+        expect(validate(rule, UBO)).toEqual([]);
+        expect(validate(rule, Platform.UboAny)).toEqual([]);
+        expect(validate(rule, Platform.Any)).toEqual([]);
+    });
+});
+
 describe('false rejections', () => {
     /**
      * Counts the issues of a filter list.
@@ -314,9 +381,6 @@ describe('false rejections', () => {
         expect(countIssues('ubo-filters', Platform.UboExtFirefox)).toEqual({
             // [library-defect] waits for an update of the compatibility data
             "error: Modifier conflicts with: 'csp', 'document'": 1,
-            "error: Unknown scriptlet: 'disable-newtab-links'": 2,
-            "error: Unknown scriptlet: 'nofab'": 10,
-            "error: Unknown scriptlet: 'refresh-defuser'": 2,
             "error: Value is invalid for the modifier: 'replace'": 1,
             "error: Value is required for the modifier: 'removeparam'": 1,
         });

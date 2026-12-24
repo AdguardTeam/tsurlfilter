@@ -34,6 +34,16 @@ function parse(source: string, dataSlots?: number) {
     return ctx;
 }
 
+it('the values of the comment kinds do not change', () => {
+    expect(CommentKind).toMatchObject({
+        Simple: 0,
+        Preprocessor: 1,
+        Hint: 2,
+        Metadata: 3,
+        Agent: 5,
+    });
+});
+
 describe('comment records', () => {
     it.each([
         ['[AdBlock]', CommentKind.Agent],

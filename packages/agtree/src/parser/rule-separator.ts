@@ -11,29 +11,31 @@ import { isRegexValueEnd, isStepEnd, skipRegexFlags } from '../utils/regex-patte
 import { collectRegexValueRegions, type RegexValueRegion } from '../utils/regex-value-regions';
 
 import type { ParserContext } from './context';
-import { skipWs, tokenStart } from './context';
+import { skipRegexFlagsAndWs, skipWs, tokenStart } from './context';
 import { cosmeticSepStartIndex, findCosmeticSeparator, MAX_SEP_TOKEN_COUNT } from './cosmetic-separator';
 import { findAdgModifierListEnd, hasAdgModifierList } from './misc/modifier-list-end';
 
 /**
- * Checks whether a token closes a regexp domain: a `/` before a `,` or a
- * cosmetic separator.
+ * Checks whether a `/` closes a regexp domain: a `,` or a cosmetic separator
+ * follows it, optionally after flags and white space, e.g. in `/a##b/i ##.ad`.
  *
- * @param types Token types.
- * @param ti Token index.
+ * @param ctx Parser context.
+ * @param slashTi Token index of the `/`.
  * @param endTi Exclusive end of the rule.
  *
  * @returns Whether the token closes a regexp domain.
  */
-function endsRegexDomain(types: Uint8Array, ti: number, endTi: number): boolean {
-    if (types[ti] !== TokenType.Slash || ti + 1 >= endTi) {
+function endsRegexDomain(ctx: ParserContext, slashTi: number, endTi: number): boolean {
+    const { types } = ctx;
+    const ti = skipRegexFlagsAndWs(ctx, slashTi, endTi);
+    if (ti >= endTi) {
         return false;
     }
-    if (types[ti + 1] === TokenType.Comma) {
+    if (types[ti] === TokenType.Comma) {
         return true;
     }
-    const sep = findCosmeticSeparator(types, Math.min(ti + 1 + MAX_SEP_TOKEN_COUNT, endTi), ti + 1);
-    return sep !== -1 && cosmeticSepStartIndex(sep) === ti + 1;
+    const sep = findCosmeticSeparator(types, Math.min(ti + MAX_SEP_TOKEN_COUNT, endTi), ti);
+    return sep !== -1 && cosmeticSepStartIndex(sep) === ti;
 }
 
 /**
@@ -67,13 +69,14 @@ const position: DomainListPosition = { ti: 0, isDomainStart: true, hasClasses: t
  * A `/` in a character class does not close it, e.g. in `/a[/,##b]/##.ad`. If no
  * `/` outside of a class closes it, classes do not count.
  *
- * @param types Token types.
+ * @param ctx Parser context.
  * @param startTi Token index after the opening `/`.
  * @param endTi Exclusive end of the rule.
  *
  * @returns Token index of the `/`, or `-1` if there is none.
  */
-function findRegexDomainEnd(types: Uint8Array, startTi: number, endTi: number): number {
+function findRegexDomainEnd(ctx: ParserContext, startTi: number, endTi: number): number {
+    const { types } = ctx;
     let isInClass = false;
     let inClassTi = -1;
 
@@ -83,7 +86,7 @@ function findRegexDomainEnd(types: Uint8Array, startTi: number, endTi: number): 
             isInClass = position.hasClasses;
         } else if (type === TokenType.CloseSquare) {
             isInClass = false;
-        } else if (type === TokenType.Slash && !(isInClass && inClassTi !== -1) && endsRegexDomain(types, ti, endTi)) {
+        } else if (type === TokenType.Slash && !(isInClass && inClassTi !== -1) && endsRegexDomain(ctx, ti, endTi)) {
             if (!isInClass) {
                 return ti;
             }
@@ -120,7 +123,7 @@ function skipRegexDomain(
         const type = types[ti];
 
         if (type === TokenType.Slash && isDomainStart) {
-            const closingTi = findRegexDomainEnd(types, ti + 1, endTi);
+            const closingTi = findRegexDomainEnd(ctx, ti + 1, endTi);
             if (closingTi === -1) {
                 // No later separator is inside of a regexp domain either
                 position.ti = endTi;
