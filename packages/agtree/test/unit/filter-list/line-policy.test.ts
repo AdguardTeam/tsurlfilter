@@ -1,32 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
+import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import { FilterListConverter } from '../../../src/converter/filter-list';
 import { RawFilterListConverter } from '../../../src/converter/raw-filter-list';
 import { FilterListPipeline } from '../../../src/filter-list/pipeline';
 import { FilterListScanner } from '../../../src/filter-list/scanner';
 import { FilterListGenerator } from '../../../src/generator/filterlist-generator';
-import { findLineEnd } from '../../../src/utils/lines/find-line-end';
-import { firstLineStart } from '../../../src/utils/lines/first-line-start';
+import { cloneFilterList } from '../../../src/utils/clone-nodes';
 import { skipLineBreak } from '../../../src/utils/lines/skip-line-break';
 import { PositionProvider } from '../../../src/utils/position-provider';
-
-/**
- * Splits a text with the exported line helpers.
- *
- * @param source Source text.
- *
- * @returns Start and end offset of every line.
- */
-function linesOf(source: string): [number, number][] {
-    const lines: [number, number][] = [];
-    let start = firstLineStart(source);
-    while (start < source.length) {
-        const end = findLineEnd(source, start);
-        lines.push([start, end]);
-        start = skipLineBreak(source, end);
-    }
-    return lines;
-}
+import { linesOf } from '../../helpers/lines';
 
 /**
  * Collects the line ranges which the scanner reports.
@@ -86,6 +69,14 @@ describe('line policy', () => {
         expect(lines.map(([start]) => positions.convertOffsetToPosition(start)?.line))
             .toEqual(expected.map((__, index) => index + 1));
 
+        expect(list.byteOrderMark).toBe(source.startsWith('\uFEFF'));
+        // The generator writes a line feed for every line break and no padding
+        expect(FilterListGenerator.generate(list)).toBe([
+            source.startsWith('\uFEFF') ? '\uFEFF' : '',
+            expected.map((line) => line.trim()).join('\n'),
+            /[\r\n]$/.test(source) ? '\n' : '',
+        ].join(''));
+
         const raw = RawFilterListConverter.convertToAdg(source);
         expect(raw.converted).toBe(source);
         expect(raw.getOriginalContent()).toBe(source);
@@ -107,9 +98,11 @@ describe('line policy', () => {
     });
 
     it.each([
-        ['with', 'a.com##+js(nowoif)\n||b.com^\n'],
-        ['without', 'a.com##+js(nowoif)\n||b.com^'],
-    ])('gives the same text from both converters %s a line break at the end', (_, source) => {
+        ['with a line break at the end', 'a.com##+js(nowoif)\n||b.com^\n'],
+        ['without a line break at the end', 'a.com##+js(nowoif)\n||b.com^'],
+        ['with a byte order mark', '\uFEFFa.com##+js(nowoif)\n||b.com^'],
+        ['with only a byte order mark', '\uFEFF'],
+    ])('gives the same text from both converters %s', (_, source) => {
         const converted = FilterListConverter.convertToAdg(new FilterListPipeline().parse(source)).result;
 
         expect(FilterListGenerator.generate(converted)).toBe(RawFilterListConverter.convertToAdg(source).converted);
@@ -122,6 +115,35 @@ describe('line policy', () => {
         expect(list.children).toHaveLength(1);
         expect(linesOf(RawFilterListConverter.convertToAdg(source).converted)).toHaveLength(1);
         expect(FilterListConverter.convertToAdg(list).result.children).toHaveLength(1);
+    });
+
+    it('writes the byte order mark only if the list has it', () => {
+        const list = new FilterListPipeline().parse(NETWORK);
+
+        expect(FilterListGenerator.generate({ ...list, byteOrderMark: undefined })).toBe(NETWORK);
+        expect(FilterListGenerator.generate({ ...list, byteOrderMark: true })).toBe(`\uFEFF${NETWORK}`);
+        expect(cloneFilterList({ ...list, byteOrderMark: true }).byteOrderMark).toBe(true);
+    });
+
+    it('writes no line break for a list without rules', () => {
+        const list = new FilterListPipeline().parse(`${NETWORK}\n`);
+
+        expect(FilterListGenerator.generate({ ...list, children: [] })).toBe('');
+    });
+
+    it.each([
+        ['network', `\uFEFF${NETWORK}`, {}],
+        ['host', '\uFEFF127.0.0.1 example.com', { parseHostRules: true }],
+        ['cosmetic', '\uFEFFexample.com##.ad ', {}],
+        ['comment', '\uFEFF! comment', {}],
+        ['ignored', `\uFEFF ${NETWORK}`, { ignoreNetwork: true }],
+        ['blank', '\uFEFF ', {}],
+    ])('gives a %s rule with a byte order mark the same node alone and in a list', (_, source, options) => {
+        const parseOptions = { ...options, isLocIncluded: true };
+        const [rule] = new FilterListPipeline().parse(source, parseOptions).children;
+
+        expect(rule.start).toBe(1);
+        expect(new RuleParserPipeline().parse(source, parseOptions)).toEqual(rule);
     });
 
     it('stays at an offset where no line break starts', () => {

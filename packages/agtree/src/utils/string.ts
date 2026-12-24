@@ -5,11 +5,8 @@
 import {
     CAPITAL_LETTER_A,
     CAPITAL_LETTER_Z,
-    CR,
-    CRLF,
     EMPTY,
     ESCAPE_CHARACTER,
-    LF,
     NUMBER_0,
     NUMBER_9,
     REGEX_MARKER,
@@ -21,9 +18,6 @@ import {
 
 const SINGLE_QUOTE_MARKER = "'";
 const DOUBLE_QUOTE_MARKER = '"';
-
-type NewLineType = 'lf' | 'crlf' | 'cr';
-type NewLineSplit = [string, NewLineType | null][];
 
 /**
  * Utility functions for string manipulation.
@@ -595,105 +589,6 @@ export class StringUtils {
         }
 
         return Math.max(i, -1);
-    }
-
-    /**
-     * Checks if the given character is a new line character: LF or CR.
-     *
-     * @param char Character to check.
-     *
-     * @returns `true` if the given character is a new line character, `false` otherwise.
-     */
-    public static isEOL(char: string): boolean {
-        return char === CR || char === LF;
-    }
-
-    /**
-     * Splits a string along newline characters.
-     *
-     * @param input Input string.
-     *
-     * @returns Splitted string.
-     */
-    public static splitStringByNewLines(input: string): string[] {
-        return input.split(/\r?\n/);
-    }
-
-    /**
-     * Splits a string by new lines and stores the new line type for each line.
-     *
-     * @param input The input string to be split.
-     *
-     * @returns An array of tuples, where each tuple contains a line of the input string and its
-     * corresponding new line type ("lf", "crlf", or "cr").
-     */
-    public static splitStringByNewLinesEx(input: string): NewLineSplit {
-        // Array to store the tuples of line and new line type
-        const result: NewLineSplit = [];
-        let currentLine = EMPTY;
-        let newLineType: NewLineType | null = null;
-
-        // Iterate over each character in the input string
-        for (let i = 0; i < input.length; i += 1) {
-            const char = input[i];
-
-            if (char === CR) {
-                if (input[i + 1] === LF) {
-                    newLineType = 'crlf';
-                    i += 1;
-                } else {
-                    newLineType = 'cr';
-                }
-
-                result.push([currentLine, newLineType]);
-                currentLine = EMPTY;
-                newLineType = null;
-            } else if (char === LF) {
-                newLineType = 'lf';
-                result.push([currentLine, newLineType]);
-                currentLine = EMPTY;
-                newLineType = null;
-            } else {
-                currentLine += char;
-            }
-        }
-
-        if (result.length === 0 || currentLine !== EMPTY) {
-            result.push([currentLine, newLineType]);
-        }
-
-        return result;
-    }
-
-    /**
-     * Merges an array of tuples (line, newLineType) into a single string.
-     *
-     * @param input The array of tuples to be merged.
-     *
-     * @returns A single string containing the lines and new line characters from the input array.
-     */
-    public static mergeStringByNewLines(input: NewLineSplit): string {
-        let result = EMPTY;
-
-        // Iterate over each tuple in the input array
-        for (let i = 0; i < input.length; i += 1) {
-            const [line, newLineType] = input[i];
-            // Add the line to the result string
-            result += line;
-
-            // Add the appropriate new line character based on the newLineType
-            if (newLineType !== null) {
-                if (newLineType === 'crlf') {
-                    result += CRLF;
-                } else if (newLineType === 'cr') {
-                    result += CR;
-                } else {
-                    result += LF;
-                }
-            }
-        }
-
-        return result;
     }
 
     /**

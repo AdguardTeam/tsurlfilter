@@ -79,14 +79,8 @@ function registerRuleViolation(violation: RuleViolation): void {
  * @param violation Violation category.
  */
 function registerListViolation(violation: ListViolation): void {
-    const registration = known.list[violation as keyof typeof known.list];
-    it(registration ? `tracks ${violation} violations` : `has no ${violation} violations`, () => {
-        const expected = registration?.count ?? 0;
-        const issue = registration?.issue ?? 'no known issue';
-        expect(
-            listReport.violations[violation],
-            `${issue}\n${listReport.examples.join('\n')}`,
-        ).toBe(expected);
+    it(`has no ${violation} violations`, () => {
+        expect(listReport.violations[violation], listReport.examples.join('\n')).toBe(0);
     });
 }
 

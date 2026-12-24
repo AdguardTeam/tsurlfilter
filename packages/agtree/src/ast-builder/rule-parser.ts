@@ -60,6 +60,8 @@ import {
 import { isHostRuleCandidate } from '../parser/host-candidate';
 import { RuleKind, StructuralRuleParser } from '../parser/rule';
 import { Tokenizer } from '../tokenizer/tokenizer';
+import { findLineEnd } from '../utils/lines/find-line-end';
+import { firstLineStart } from '../utils/lines/first-line-start';
 import { skipLineBreak } from '../utils/lines/skip-line-break';
 import { findRuleEnd, findRuleStart, isBlankLine } from '../utils/rule-range';
 import { SYNTAX_ALL, SYNTAX_UNKNOWN } from '../utils/syntax-flags';
@@ -77,8 +79,7 @@ import { NetworkRuleAstBuilder } from './network/network-rule';
 import type { ParseOptions } from './options';
 
 /**
- * Default maximum number of tokens per rule.
- * Handles both network and comment rules with varying complexity.
+ * Initial number of tokens that the buffers hold. They grow for a longer rule.
  */
 const DEFAULT_TOKEN_CAPACITY = 1024;
 
@@ -106,6 +107,18 @@ function hardCapForRegion(region: CapacityRegion): number {
             throw new Error(`Unhandled capacity region: ${unhandled}`);
         }
     }
+}
+
+/**
+ * Creates the error for a rule with a line break in it.
+ *
+ * @param source Rule source text.
+ * @param offset Offset of the line break.
+ *
+ * @returns Error with the range of the line break.
+ */
+function createLineBreakError(source: string, offset: number): AdblockSyntaxError {
+    return new AdblockSyntaxError('A rule cannot contain a line break', offset, skipLineBreak(source, offset));
 }
 
 /**
@@ -252,14 +265,22 @@ export class RuleParserPipeline {
     }
 
     /**
-     * Parse an adblock rule string into an AST node.
+     * Parses an adblock rule string into an AST node.
+     *
+     * White space around the rule, also a line break, is not part of the rule.
+     * The location of the node covers it, except for a byte order mark at the
+     * start of the source.
      *
      * @param source Rule source string.
      * @param options Parsing options (location, raws).
      *
      * @returns Parsed rule AST node.
      *
-     * @throws For unsupported cosmetic rule types.
+     * @throws AdblockSyntaxError (or its subclasses) for syntactically invalid
+     *   rule input, and for a line break inside the rule.
+     * @throws CapacityOverflowError on hard-cap overflow.
+     * @throws Error when a buffer overflows with growth disabled, and for a rule
+     *   type that the options disable.
      */
     public parse(source: string, options?: ParseOptions): AnyRule {
         const start = findRuleStart(source, 0, source.length);
@@ -285,7 +306,7 @@ export class RuleParserPipeline {
      * @throws CapacityOverflowError on hard-cap overflow.
      * @throws Error when the token buffer overflows with growth disabled.
      * @throws AdblockSyntaxError (or its subclasses) for syntactically invalid
-     *   rule input.
+     *   rule input, and for a line break inside the rule.
      */
     public parseStructural(source: string, options?: ParseOptions): StructuralParseResult {
         const start = findRuleStart(source, 0, source.length);
@@ -356,7 +377,7 @@ export class RuleParserPipeline {
         };
 
         if (options?.isLocIncluded) {
-            result.start = 0;
+            result.start = firstLineStart(source);
             result.end = source.length;
         }
 
@@ -376,15 +397,19 @@ export class RuleParserPipeline {
     private loadRule(source: string, start: number): void {
         const end = findRuleEnd(source, start, source.length);
 
-        this.tokenizer.tokenizeRange(source, start, end, this.grow);
+        try {
+            this.tokenizer.tokenizeRange(source, start, end, this.grow);
+        } catch (error: unknown) {
+            // A text with several lines can have too many tokens for one rule
+            const lineEnd = findLineEnd(source, start);
+            throw lineEnd < end ? createLineBreakError(source, lineEnd) : error;
+        }
 
+        // The tokenizer has read every character, so a search for the line end
+        // here would only make the parsing of a rule slower
         const { lineBreakOffset } = this.tokenizer;
         if (lineBreakOffset !== -1) {
-            throw new AdblockSyntaxError(
-                'A rule cannot contain a line break',
-                lineBreakOffset,
-                skipLineBreak(source, lineBreakOffset),
-            );
+            throw createLineBreakError(source, lineBreakOffset);
         }
 
         initParserContext(this.ctx, source, this.tokenizer, start);
@@ -428,11 +453,38 @@ export class RuleParserPipeline {
         options?: ParseOptions,
         knownHostCandidate?: boolean,
     ): AnyRule {
+        const result = this.buildNode(source, kind, options, knownHostCandidate);
+
+        if (options?.isLocIncluded) {
+            // The same range as for the first line of a filter list
+            result.start = firstLineStart(source);
+            result.end = source.length;
+        }
+
+        return result;
+    }
+
+    /**
+     * Builds the node for {@link buildAst}, which sets its location.
+     *
+     * @param source Rule source string.
+     * @param kind Rule kind (from the preceding structural parse).
+     * @param options Parsing options.
+     * @param knownHostCandidate Optional pre-computed host-candidate flag.
+     *
+     * @returns Parsed rule AST node.
+     */
+    private buildNode(
+        source: string,
+        kind: RuleKind,
+        options?: ParseOptions,
+        knownHostCandidate?: boolean,
+    ): AnyRule {
         if (kind === RuleKind.Network && options?.ignoreNetwork) {
-            return createIgnoredRule(source, RuleCategory.Network, options);
+            return createIgnoredRule(source, RuleCategory.Network, options, firstLineStart(source));
         }
         if (kind === RuleKind.Cosmetic && options?.ignoreCosmetic) {
-            return createIgnoredRule(source, RuleCategory.Cosmetic, options);
+            return createIgnoredRule(source, RuleCategory.Cosmetic, options, firstLineStart(source));
         }
 
         switch (kind) {

@@ -157,6 +157,13 @@ describe('Filter', () => {
             expect(await filter.getRuleByIndex(9)).toBe('||b.com^');
         });
 
+        it('finds the first rule after a byte order mark', async () => {
+            // The rule starts at offset 1, as in the parsed filter list.
+            const filter = new Filter(1, async () => '\uFEFF||a.com^\n||b.com^');
+            expect(await filter.getRuleByIndex(1)).toBe('||a.com^');
+            expect(await filter.getRuleByIndex(10)).toBe('||b.com^');
+        });
+
         it('throws for an out-of-range offset', async () => {
             const filter = new Filter(1, async () => '||a.com^');
             await expect(filter.getRuleByIndex(9999)).rejects.toThrow('Rule not found at offset 9999 in filter 1');
