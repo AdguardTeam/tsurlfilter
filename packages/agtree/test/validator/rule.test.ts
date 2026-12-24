@@ -271,6 +271,9 @@ describe('rule validator', () => {
         ['$$div[MIN-LENGTH="5"] > p', Platform.AdgOsWindows, 0],
         ['$$div > p:contains(ad)', Platform.AdgOsWindows, 0],
         ['$$div:contains(ad), body > p', Platform.AdgOsWindows, 0],
+        ['$$div:contains(ad) p', Platform.AdgOsWindows, 0],
+        // One error for a selector is enough
+        ['$$div:contains(ad) > p > a', Platform.AdgOsWindows, 1],
         ['||example.com##.ad', Platform.AdgAny, 1],
         ['||example.com##.ad', Platform.UboAny, 1],
         // AdGuard and uBlock Origin accept a path after the domain
@@ -311,6 +314,8 @@ describe('rule validator', () => {
         ...[APP, EXTENSION, UBO].flatMap((platform): [string, Platform, number][] => [
             ['/[/##.ad', platform, 1],
             ['/(/##.ad', platform, 1],
+            ['//##.ad', platform, 1],
+            ['/example.org##.ad', platform, platform === EXTENSION ? 0 : 1],
             [String.raw`/(example\.org\/x)/##.ad`, platform, 1],
             [String.raw`/example\.org\/x)/##.ad`, platform, 1],
         ]),
@@ -344,6 +349,21 @@ describe('rule validator', () => {
         ['||ex ample.com^', Platform.AdgAny, 1],
         ['/ex ample/', Platform.AdgAny, 0],
         ['1.2.3.4.5$network', Platform.AdgOsWindows, 1],
+        // The error of the modifier is enough
+        ['1.2.3.4.5$network', UBO, 1],
+        // A negated modifier of a resource type can be used with it, others cannot
+        ['1.2.3.4$network,~third-party', APP, 1],
+        ['||example.com^$domain=[::1]', APP, 0],
+        ['||example.com^$domain=x::1]', APP, 1],
+        ['||example.com^$domain=[::1x', APP, 1],
+        ['||example.com^$domain=a.com,domain=b.com', Platform.AbpExtChrome, 0],
+        ['||example.com^$removeheader=request:c', EXTENSION, 0],
+        ['||example.com^$removeparam=a(b/', APP, 0],
+        ['||example.com^$removeparam=a(b/', UBO, 0],
+        // Names in upper case have the same checks: the warnings of the names, and the error
+        ['||example.com^$DENYALLOW=x.com,DOMAIN=a.com', APP, 3],
+        // The `$` in the pattern of a rule with modifiers is not a mistake
+        ['||example.com/a$script/b$image', APP, 0],
         [String.raw`$cookie=/a\,b/`, Platform.AdgOsWindows, 0],
         ['$cookie=/a,b/', Platform.AdgOsWindows, 1],
         ['$cookie=/a,b/', Platform.AdgExtChrome, 1],
@@ -364,6 +384,19 @@ describe('rule validator', () => {
     ])('modifier name in the pattern of %s: %s', (text, isReported) => {
         const issues = validate(text, Platform.AdgAny);
         expect(issues.some((issue) => issue.includes(RULE_VALIDATION_MESSAGE.MODIFIER_IN_PATTERN))).toBe(isReported);
+    });
+
+    it('does not check the text of an HTML filtering rule', () => {
+        const context = new ValidationContext();
+        const rule = parser.parse('$$div:contains(a) > p', { parseHtmlFilteringRuleBodies: false });
+        RuleValidator.validate(rule, APP, context);
+        expect(context.issues).toBeNull();
+    });
+
+    it('does not check host rules', () => {
+        const context = new ValidationContext();
+        RuleValidator.validate(parser.parse('0.0.0.0 example.com', { parseHostRules: true }), APP, context);
+        expect(context.issues).toBeNull();
     });
 
     it('names the lower-case modifier', () => {
@@ -462,6 +495,28 @@ describe('scriptlet names', () => {
         expect(validate(rule, UBO)).toEqual([]);
         expect(validate(rule, Platform.UboAny)).toEqual([]);
         expect(validate(rule, Platform.Any)).toEqual([]);
+    });
+
+    it.each(['#@%#//scriptlet()', "#@%#//scriptlet('')"])('can be omitted in %s', (rule) => {
+        expect(validate(rule, EXTENSION)).toEqual([]);
+    });
+
+    it.each([
+        [
+            'example.com##+js(aopr, a):matches-path(/b)',
+            UBO,
+            [`warn: ${RULE_VALIDATION_MESSAGE.SCRIPTLET_SUFFIX_NOT_APPLIED}`],
+        ],
+        ['example.com##+js(aopr, a)', UBO, []],
+        [
+            'example.com##+js(aopr, a):matches-path(/b)',
+            EXTENSION,
+            [`error: ${RULE_VALIDATION_MESSAGE.UNKNOWN_SCRIPTLET}: 'aopr'`],
+        ],
+        ["[$path=/b]example.com#%#//scriptlet('abort-on-property-read', 'a')", EXTENSION, []],
+        ["[$path=/b]example.com#%#//scriptlet('aopr', 'a')", UBO, []],
+    ])('%s for %s: %j', (rule, platform, expected) => {
+        expect(validate(rule, platform)).toEqual(expected);
     });
 });
 

@@ -88,7 +88,7 @@ export class LegacyPlatformMapper {
      */
     private static expand(bitmask: number): Platform[] {
         // eslint-disable-next-line no-bitwise
-        if (!Number.isInteger(bitmask) || bitmask <= 0 || (bitmask & ~GenericPlatform.Any) !== 0) {
+        if (!Number.isInteger(bitmask) || (bitmask & ~GenericPlatform.Any) !== 0) {
             return [];
         }
 

@@ -228,6 +228,11 @@ const TO_ADG_ROWS: ConversionRow[] = [
             'example.com##h1',
         ],
     },
+    // The path of a normal domain is not a regular expression
+    {
+        actual: 'example.com/a(b##.ad',
+        expected: ['[$path=/a(b]example.com##.ad'],
+    },
     // Path with special characters
     {
         actual: 'example.com/path-with_special.chars##.content',

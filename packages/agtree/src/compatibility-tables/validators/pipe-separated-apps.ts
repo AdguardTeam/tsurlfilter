@@ -5,6 +5,7 @@
 import { parseAppList } from '../../ast-utils/parsing';
 import { type AppList } from '../../nodes';
 import { WILDCARD } from '../../utils/constants';
+import { getErrorMessage } from '../../utils/error';
 import { RegExpUtils } from '../../utils/regexp';
 import { RegExpSyntax } from '../../utils/regexp-syntax';
 import { UNESCAPED_COMMA } from '../../utils/unescaped-comma';
@@ -27,9 +28,9 @@ const isValidAppModifierValue = (value: string): boolean => {
 
     // The products use any other text as a name, e.g. `Example App (x64).exe`. A comma
     // must be escaped, and a wildcard works only at the end.
-    const name = value.endsWith(WILDCARD) ? value.slice(0, -WILDCARD.length) : value;
+    const name = value.slice(0, -1);
 
-    return name.length > 0 && !name.includes(WILDCARD) && !UNESCAPED_COMMA.test(name);
+    return value !== WILDCARD && !name.includes(WILDCARD) && !UNESCAPED_COMMA.test(value);
 };
 
 /**
@@ -49,16 +50,7 @@ const validatePipeSeparatedApps = (value: string, ctx: ValidationContext): void 
     try {
         appList = parseAppList(value);
     } catch (e: unknown) {
-        if (e instanceof Error) {
-            ctx.addError(ValueIssueId.AppListParseError, { message: e.message });
-        } else {
-            ctx.addError(ValueIssueId.AppListSyntaxError);
-        }
-        return;
-    }
-
-    if (appList.children.length === 0) {
-        ctx.addError(ValueIssueId.EmptyAppList);
+        ctx.addError(ValueIssueId.AppListParseError, { message: getErrorMessage(e) });
         return;
     }
 

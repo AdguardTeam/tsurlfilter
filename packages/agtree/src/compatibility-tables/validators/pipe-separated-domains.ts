@@ -7,6 +7,7 @@ import { type DomainList } from '../../nodes';
 import { RegExpUtils } from '../../utils';
 import { PIPE } from '../../utils/constants';
 import { DomainUtils } from '../../utils/domain';
+import { getErrorMessage } from '../../utils/error';
 import { RegExpSyntax } from '../../utils/regexp-syntax';
 import { type Platform, PlatformType } from '../platform';
 
@@ -32,11 +33,7 @@ const validatePipeSeparatedDomains = (value: string, ctx: ValidationContext, pla
     try {
         domainList = parseDomainList(value, 0, PIPE);
     } catch (e: unknown) {
-        if (e instanceof Error) {
-            ctx.addError(ValueIssueId.DomainListParseError, { message: e.message });
-        } else {
-            ctx.addError(ValueIssueId.DomainListSyntaxError);
-        }
+        ctx.addError(ValueIssueId.DomainListParseError, { message: getErrorMessage(e) });
         return;
     }
 

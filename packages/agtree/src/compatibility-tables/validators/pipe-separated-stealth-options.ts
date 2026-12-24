@@ -4,6 +4,7 @@
 
 import { parseStealthOptionList } from '../../ast-utils/parsing';
 import { type StealthOptionList } from '../../nodes';
+import { getErrorMessage } from '../../utils/error';
 
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
@@ -50,11 +51,7 @@ const validatePipeSeparatedStealthOptions = (value: string, ctx: ValidationConte
     try {
         stealthOptionsList = parseStealthOptionList(value);
     } catch (e: unknown) {
-        if (e instanceof Error) {
-            ctx.addError(ValueIssueId.StealthOptionListParseError, { message: e.message });
-        } else {
-            ctx.addError(ValueIssueId.StealthOptionListSyntaxError);
-        }
+        ctx.addError(ValueIssueId.StealthOptionListParseError, { message: getErrorMessage(e) });
         return;
     }
 

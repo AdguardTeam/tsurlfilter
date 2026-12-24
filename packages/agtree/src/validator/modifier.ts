@@ -199,19 +199,13 @@ const validateNameInOtherCase = (
     name: string,
     isException: boolean,
 ): ValidationResult => {
-    const problem = ModifierChecks.checkNameCase(modifier.name.value, platforms);
-
-    if (!problem.isWarning) {
-        return getInvalidValidationResult(problem.message);
-    }
-
     return addProblem(
         validateForSpecificProduct(
             platforms,
             { ...modifier, name: { ...modifier.name, value: name } },
             isException,
         ),
-        problem,
+        ModifierChecks.checkNameCase(modifier.name.value, platforms),
     );
 };
 
@@ -292,7 +286,7 @@ class ModifierValidator {
     private static toPlatforms(platform: Platform | number): Platform[] {
         const platforms = typeof platform === 'number' ? LegacyPlatformMapper.map(platform) : [platform];
 
-        if (platforms.length === 0 || !(platforms[0] instanceof Platform)) {
+        if (!(platforms[0] instanceof Platform)) {
             throw new TypeError(`Unknown platform: ${platform}`);
         }
 

@@ -26,6 +26,7 @@ import {
     ESCAPE_CHARACTER,
     NEGATION_MARKER,
     NETWORK_RULE_SEPARATOR,
+    PIPE,
     SLASH,
     UBO_MATCHES_PATH_OPERATOR,
     WILDCARD,
@@ -81,9 +82,9 @@ const EXTENSION_REMOVEPARAM_REGEXP = /^\/((?:\\\/|[^/])*)(?:\/([^/]*))?/;
 const REMOVEPARAM_UNESCAPED_SLASH = /(?:^|[^\\])\/./;
 
 /**
- * Matches one character of a modifier name.
+ * Matches a modifier name at the start of a text.
  */
-const MODIFIER_NAME_CHARACTER = /[a-z\d-]/i;
+const MODIFIER_NAME = /^[a-z\d-]+/i;
 
 /**
  * Prefix of a `$removeheader` value that removes a request header.
@@ -251,7 +252,8 @@ export class RuleValidator {
         ctx: ValidationContext,
     ): void {
         const modifiers = rule.modifiers?.children ?? [];
-        const isApp = platform.product === ProductCode.Adg && platform.type === PlatformType.Os;
+        // Only AdGuard has apps
+        const isApp = platform.type === PlatformType.Os;
         const isExtension = platform.product === ProductCode.Adg && platform.type === PlatformType.Ext;
         const isUbo = platform.product === ProductCode.Ubo;
 
@@ -324,7 +326,7 @@ export class RuleValidator {
             return;
         }
 
-        const isApp = platform.product === ProductCode.Adg && platform.type === PlatformType.Os;
+        const isApp = platform.type === PlatformType.Os;
         const end = value.lastIndexOf(SLASH);
         let source = value.slice(SLASH.length, end);
         let flags = value.slice(end + SLASH.length);
@@ -332,7 +334,7 @@ export class RuleValidator {
         if (platform.product === ProductCode.Adg && !isApp) {
             // The browser extension ends the regular expression at the first unescaped `/`
             [, source = '', flags = ''] = EXTENSION_REMOVEPARAM_REGEXP.exec(value) ?? [];
-        } else if (!isApp && flags !== '' && flags !== REMOVEPARAM_REGEXP_FLAG) {
+        } else if (flags !== '' && flags !== REMOVEPARAM_REGEXP_FLAG) {
             // uBlock Origin uses such a value as a parameter name
             return;
         }
@@ -348,12 +350,11 @@ export class RuleValidator {
 
     /**
      * Reads a possible modifier name after the last `$` of a pattern. The parser reads `$` with a name before `=`, `,`
-     * or the end as the modifiers of the rule, so it is not in the pattern. A loop reads the name, because a regular
-     * expression for it can be slow, and the complexity tests do not see that.
+     * or the end as the modifiers of the rule, so it is not in the pattern.
      *
      * @param pattern Pattern of a rule without modifiers.
      *
-     * @returns Name, or `undefined` if there is no `$`, or it is escaped.
+     * @returns Name, or `undefined` if there is no name, or the `$` is escaped.
      */
     private static readMistypedName(pattern: string): string | undefined {
         const separator = pattern.lastIndexOf(NETWORK_RULE_SEPARATOR);
@@ -362,14 +363,7 @@ export class RuleValidator {
             return undefined;
         }
 
-        const start = separator + 1;
-        let end = start;
-
-        while (end < pattern.length && MODIFIER_NAME_CHARACTER.test(pattern[end])) {
-            end += 1;
-        }
-
-        return pattern.slice(start, end);
+        return MODIFIER_NAME.exec(pattern.slice(separator + 1))?.[0];
     }
 
     /**
@@ -382,7 +376,7 @@ export class RuleValidator {
      */
     private static isDomainPattern(pattern: string): boolean {
         return RegExpUtils.isRegexPattern(pattern)
-            || (pattern.startsWith('|') && !ANY_DOMAIN_PATTERN.test(pattern));
+            || (pattern.startsWith(PIPE) && !ANY_DOMAIN_PATTERN.test(pattern));
     }
 
     /**
@@ -486,7 +480,7 @@ export class RuleValidator {
     private static isValidRegex(regex: string, platform: Platform): boolean {
         const pattern = regex.slice(1, -1);
 
-        return platform.product === ProductCode.Adg && platform.type !== PlatformType.Ext
+        return platform.type === PlatformType.Os
             ? RegExpSyntax.isValidForApps(pattern)
             : RegExpSyntax.isValid(pattern);
     }
@@ -507,6 +501,7 @@ export class RuleValidator {
             const [nameNode] = call.children;
             const name = QuoteUtils.setStringQuoteType(nameNode?.value ?? '', QuoteType.None);
 
+            // `#@%#//scriptlet()` has an empty name
             if (nameNode && name && !scriptletsCompatibilityTable.queryForValidation(name, platform)) {
                 ctx.addErrorFromNode(`${RULE_VALIDATION_MESSAGE.UNKNOWN_SCRIPTLET}: '${name}'`, nameNode);
             }
@@ -528,9 +523,7 @@ export class RuleValidator {
      */
     private static validateHtmlRule(rule: HtmlFilteringRule, platform: Platform, ctx: ValidationContext): void {
         if (
-            platform.product !== ProductCode.Adg
-            || platform.type === undefined
-            || platform.type === PlatformType.Ext
+            platform.type !== PlatformType.Os
             || rule.body.type === NodeType.Raw
         ) {
             return;
@@ -544,11 +537,7 @@ export class RuleValidator {
                     hasContentSelector ||= HTML_CONTENT_PSEUDO_CLASSES.has(part.name.value.toLowerCase());
                 } else if (part.type === NodeType.AttributeSelector) {
                     hasContentSelector ||= HTML_CONTENT_ATTRIBUTES.has(part.name.value);
-                } else if (
-                    part.type === NodeType.SelectorCombinator
-                    && part.value === CHILD_COMBINATOR
-                    && hasContentSelector
-                ) {
+                } else if (part.value === CHILD_COMBINATOR && hasContentSelector) {
                     ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.CONTENT_BEFORE_CHILD, part);
                     break;
                 }

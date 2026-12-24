@@ -44,7 +44,7 @@ export class ModifierChecks {
      * @returns A warning if every platform is an AdGuard app, otherwise an error.
      */
     public static checkNameCase(name: string, platforms: readonly Platform[]): ModifierProblem {
-        if (platforms.every(ModifierChecks.isAdgOs)) {
+        if (platforms.every(({ type }) => type === PlatformType.Os)) {
             return { message: `${VALIDATION_ERROR_PREFIX.NAME_NOT_LOWER_CASE}: '${name}'`, isWarning: true };
         }
 
@@ -67,11 +67,11 @@ export class ModifierChecks {
      * @returns Problems of the value. They are errors for AdGuard apps, and warnings for the other AdGuard platforms.
      */
     public static checkListCharacters(modifier: Modifier, platform: Platform): ModifierProblem[] {
-        if (platform.product !== ProductCode.Adg || !modifier.value) {
+        if (platform.product !== ProductCode.Adg) {
             return [];
         }
 
-        const { value } = modifier.value;
+        const value = modifier.value?.value ?? '';
         const messages: string[] = [];
 
         if (UNESCAPED_COMMA.test(value)) {
@@ -84,18 +84,7 @@ export class ModifierChecks {
 
         return messages.map((message) => ({
             message: `${message}: '${modifier.name.value}'`,
-            isWarning: !ModifierChecks.isAdgOs(platform),
+            isWarning: platform.type !== PlatformType.Os,
         }));
-    }
-
-    /**
-     * Checks whether a platform is an AdGuard app.
-     *
-     * @param platform Platform.
-     *
-     * @returns Whether the platform is an AdGuard app.
-     */
-    private static isAdgOs(platform: Platform): boolean {
-        return platform.product === ProductCode.Adg && platform.type === PlatformType.Os;
     }
 }
