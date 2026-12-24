@@ -798,6 +798,17 @@ describe('CosmeticRule.CSS', () => {
         expect(rule.getContent()).toBe('.ad { remove: true; }');
     });
 
+    it.each([
+        ['example.com#$?#.ad { remove: true; debug: true; }', '.ad { remove: true; debug: true; }'],
+        ['example.com#$#.ad { debug: global; padding: 0; remove: true; }', '.ad { remove: true; debug: global; }'],
+        ['example.com#$?#.ad { remove: true; debug: no; }', '.ad { remove: true; }'],
+    ])('keeps the debug declaration of the removal rule %s', (ruleText, content) => {
+        const rule = createCosmeticRule(ruleText, 0);
+
+        expect(rule.isExtendedCss()).toBe(true);
+        expect(rule.getContent()).toBe(content);
+    });
+
     it('checks backslash in cosmetic rules content', () => {
         const backslashInElemhideRules = createCosmeticRule('example.org###Meebo\\:AdElement\\.Root', 0);
         expect(backslashInElemhideRules).toBeDefined();

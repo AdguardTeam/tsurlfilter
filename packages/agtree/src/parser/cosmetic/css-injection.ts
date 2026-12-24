@@ -57,9 +57,9 @@ const MEDIA_KEYWORD = 'media';
 const EMPTY_DECLARATION_LIST_ERROR = 'CSS injection declaration list is empty';
 
 /**
- * Scan forward for an OpenBrace token at a target brace depth, skipping
- * CSS strings via {@link cssStringLength} (handles bad-string, unterminated
- * strings, and `Escaped` tokens correctly).
+ * Scan forward for an OpenBrace token at a target brace depth, skipping CSS
+ * comments, and CSS strings via {@link cssStringLength} (handles bad-string,
+ * unterminated strings, and `Escaped` tokens correctly).
  *
  * An unterminated string is tolerated only inside parentheses, where a
  * real-world `:contains(blockId: 'R-A)` typo lives: there the opening quote
@@ -121,6 +121,11 @@ function findOpenBrace(
                 parenDepth -= 1;
             }
         } else if (parenDepth === 0) {
+            const commentLength = tt === TokenType.Slash ? cssCommentLength(types, ti, endTi) : 0;
+            if (commentLength > 0) {
+                ti += commentLength;
+                continue;
+            }
             if (tt === TokenType.OpenBrace) {
                 if (depth === targetDepth) {
                     return ti;
@@ -136,8 +141,8 @@ function findOpenBrace(
 }
 
 /**
- * Scan forward for a CloseBrace token at a target brace depth, skipping
- * CSS strings via {@link cssStringLength}.
+ * Scan forward for a CloseBrace token at a target brace depth, skipping CSS
+ * comments, and CSS strings via {@link cssStringLength}.
  *
  * Like {@link findOpenBrace}, an unterminated string is tolerated only inside
  * parentheses: in `@media` mode the outer close-brace scan crosses the
@@ -195,6 +200,11 @@ function findCloseBrace(
                 parenDepth -= 1;
             }
         } else if (parenDepth === 0) {
+            const commentLength = tt === TokenType.Slash ? cssCommentLength(types, ti, endTi) : 0;
+            if (commentLength > 0) {
+                ti += commentLength;
+                continue;
+            }
             if (tt === TokenType.OpenBrace) {
                 depth += 1;
             } else if (tt === TokenType.CloseBrace) {
@@ -510,6 +520,8 @@ export function isCssInjectionBody(ctx: ParserContext, startTi: number, endTi: n
             depth = Math.max(0, depth - 1);
         } else if (type === TokenType.Quote || type === TokenType.Apostrophe) {
             ti += cssStringLength(types, ti, endTi) - 1;
+        } else if (type === TokenType.Slash) {
+            ti += Math.max(cssCommentLength(types, ti, endTi) - 1, 0);
         }
     }
 
@@ -527,10 +539,10 @@ export function isCssInjectionBody(ctx: ParserContext, startTi: number, endTi: n
  * It allocates only for a regular expression in a raw Extended CSS argument.
  *
  * Returns `true` when the body was successfully parsed as CSS injection.
- * When `required` is `false` and the body has no top-level brace (and no
- * `@media` prefix), returns `false` without writing any output — this
- * allows the caller to fall back to ABP snippet parsing **without a
- * separate disambiguation scan** (no double work).
+ * The parser of `##` rules passes `false` as `required`: if the body has no
+ * block, the result is `false` without any output, and the rule is an element
+ * hiding rule. The bodies of `#$#` rules are checked with
+ * {@link isCssInjectionBody} first, so they always need a block.
  */
 export class AdgCssInjectionParser implements StructuralParser {
     /**
@@ -546,8 +558,8 @@ export class AdgCssInjectionParser implements StructuralParser {
      * @param endTi Exclusive end token index. Defaults to ctx.tokenCount.
      * @param dataOffset Offset in ctx.data to write output. Defaults to 0.
      * @param required When `true` (default), throws if the body has no
-     *   opening brace. When `false`, returns `false` instead — the caller
-     *   can use this for `#$#` disambiguation without a separate brace scan.
+     *   opening brace. When `false`, returns `false` instead, so that
+     *   `##selector` can be read as an element hiding rule.
      *
      * @returns `true` if the body was parsed as CSS injection, `false` if
      *   `required` is `false` and no top-level brace was found.
@@ -577,7 +589,7 @@ export class AdgCssInjectionParser implements StructuralParser {
         if (atMediaLen > 0) {
             // --- @media mode ---
             // @media always means CSS injection — even with required=false we
-            // commit here (ABP snippets never start with @media).
+            // commit here.
 
             // Initialize header now (we're committed to CSS injection)
             data[dataOffset + CSS_INJ_FLAGS] = CSS_INJ_FLAG_HAS_MEDIA;
@@ -641,7 +653,7 @@ export class AdgCssInjectionParser implements StructuralParser {
         const innerOpenBraceTi = findOpenBrace(ctx, ruleStartTi, endTi, 0);
         if (innerOpenBraceTi < 0) {
             // No brace found. If not required (and no @media), return false
-            // so the caller can fall back to ABP snippet parsing.
+            // so the caller can read the body as an element hiding rule.
             if (!required && atMediaLen === 0) {
                 return false;
             }
@@ -701,13 +713,10 @@ export class AdgCssInjectionParser implements StructuralParser {
         const dlCandidateStartTi = skipWs(ctx, innerOpenBraceTi + 1, endTi);
         const dlEndTi = lastNonWs(ctx, dlCandidateStartTi, innerCloseBraceTi);
 
-        // A block with only `;` has no declaration either
-        let firstTextTi = dlCandidateStartTi;
-        while (
-            firstTextTi < innerCloseBraceTi
-            && (types[firstTextTi] === TokenType.Semicolon || types[firstTextTi] === TokenType.Whitespace)
-        ) {
-            firstTextTi += 1;
+        // A block with only `;` and comments has no declaration either
+        let firstTextTi = skipWsAndComments(types, dlCandidateStartTi, innerCloseBraceTi);
+        while (firstTextTi < innerCloseBraceTi && types[firstTextTi] === TokenType.Semicolon) {
+            firstTextTi = skipWsAndComments(types, firstTextTi + 1, innerCloseBraceTi);
         }
 
         if (firstTextTi >= innerCloseBraceTi) {

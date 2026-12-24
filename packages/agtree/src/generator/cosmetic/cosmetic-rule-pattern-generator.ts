@@ -19,13 +19,10 @@ export class CosmeticRulePatternGenerator extends BaseGenerator {
      * Whether the rule's modifier list comes from an AdGuard `[$…]` prefix
      * rather than from uBO pseudo-class modifiers.
      *
-     * Such modifiers can only appear on element hiding and uBO CSS injection
-     * rules. On any other cosmetic rule (scriptlet injection — both AdGuard
-     * and ABP — and HTML filtering) a non-empty modifier list can only come
-     * from the AdGuard `[$…]` prefix, even though the body syntax is not
-     * AdGuard. The generator used to drop the list for those rules (silently
-     * broadening the rule) or emit `:path()`/`:domain()` pseudo-classes
-     * (F-032).
+     * The uBO modifiers are on element hiding and CSS injection rules, and a
+     * scriptlet rule can have a `:matches-path()`. Any other modifier of a
+     * scriptlet or HTML filtering rule comes from the prefix, even if the
+     * syntax of the body is not AdGuard.
      *
      * @param node Cosmetic rule node.
      *

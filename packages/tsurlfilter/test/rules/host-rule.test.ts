@@ -104,4 +104,8 @@ describe('Constructor', () => {
         expect(rule.match('www.opensource.org')).toBeTruthy();
         expect(rule.match('opensource.org')).toBeFalsy();
     });
+
+    it('returns the hostnames in lower case', () => {
+        expect(new HostRule('0.0.0.0 EXAMPLE.com ПРИМЕР.РФ', 1).getHostnames()).toEqual(['example.com', 'пример.рф']);
+    });
 });

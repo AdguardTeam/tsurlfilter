@@ -448,9 +448,8 @@ const getWrittenModifierName = (entry: string): string => entry.replace(/^~/, ''
  * the match are dropped from the text instead of being compared separately.
  *
  * The modifier list starts after the separator, found the same way as in the
- * parser: the last unescaped `$` that is not followed by a regexp marker, so an
- * end anchor in a regexp pattern is not taken for it. The text is rebuilt as it
- * was apart from the dropped entries.
+ * parser, so a `$` in a regexp is not taken for it. The text is rebuilt as it was
+ * apart from the dropped entries.
  *
  * @param text Rule text as written.
  * @param shouldStrip Predicate selecting the modifier names to remove.

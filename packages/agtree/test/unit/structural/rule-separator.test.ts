@@ -27,11 +27,25 @@ describe('rule separator', () => {
         ['~/a##b/##.ad', '##', 7],
         ['example.com,/a#$#b/#@#.ad', '#@#', 19],
         ['example.com/a/##.ad', '##', 14],
+        ['/a[/,##b]/##.ad', '##', 10],
+        ['example.com,/a[/##]b/,/c##[d]/##.ad', '##', 30],
+        ['/a[/,/b##[c/##.ad', '##', 12],
+        // As in the products, a rule that has only this text is a cosmetic rule
+        ['/a##b/', '##', 2],
         ['[$path=/a##b/]example.com##.ad', '##', 25],
         ['[$path=/a]b/]example.com##.ad', '##', 24],
         [String.raw`[$path=/\[a\]##/]example.com##.ad`, '##', 28],
         [String.raw`[$app=\]app]example.com##.ad`, '##', 23],
         ['[$path=/page]##.ad[href="/a]"]', '##', 13],
+        ['[$path=/[[]/]example.com##.ad', '##', 24],
+        ['[$path=/[##]/|/a]/]example.com##.ad', '##', 30],
+        [String.raw`[$path=/\[a/\]##/]example.com##.ad`, '##', 29],
+        ['[$domain=/a]/ | /b]c/]##.ad', '##', 22],
+        ['[$header=x:/a]b/]example.com##.ad', '##', 28],
+        ['[$requestheader=x:/a]b/,path=/p]example.com##.ad', '##', 43],
+        ['[$urlskip=?u /a]b/ +https]example.com##.ad', '##', 37],
+        ['[$replace=/a]b/c]d/]example.com##.ad', '##', 31],
+        ['[$path=/a]b/c]d/]example.com##.ad', '##', 28],
         ['[$path=/page]/a##b/##.ad', '##', 19],
         ['[$domain=example.com|/a##b/]##.ad', '##', 28],
     ])('finds the separator of %s', (rule, separator, start) => {
@@ -40,6 +54,14 @@ describe('rule separator', () => {
             category: RuleCategory.Cosmetic,
             separator: { value: separator },
         });
+    });
+
+    test('does not depend on the previous calls', () => {
+        const long = `${'a.'.repeat(5000)}com##.ad`;
+
+        expect(CosmeticRuleSeparatorUtils.find(long)?.start).toBe(10_003);
+        expect(CosmeticRuleSeparatorUtils.find('||example.com^')).toBeNull();
+        expect(CosmeticRuleSeparatorUtils.find('example.com##.ad')?.start).toBe(11);
     });
 
     test.each([
