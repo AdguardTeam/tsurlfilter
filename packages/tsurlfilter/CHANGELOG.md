@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** a line that is not a valid hostname, e.g. `_prebid._`, is not a
   host rule. A line that is only a hostname, e.g. `file-ad`, is a host rule, so
   `DnsEngine` blocks this host and not every host that contains the text.
+- **BREAKING:** a CSS injection rule with an empty block, e.g. `#$#body { ; }`, or
+  with an at-rule other than `@media`, `##+js` without parentheses, and
+  `:remove()` with an argument, e.g. `##.ad:remove(1)`, are not loaded.
+- A CSS injection rule that has `remove: true` next to other declarations, e.g.
+  `#$#.ad { remove: true; padding: 0; }`, removes the element.
 - An empty `#%#//scriptlet()` is loaded only as an exception rule.
 - A line such as `## .ad` is loaded as an element hiding rule, not as a comment.
 
