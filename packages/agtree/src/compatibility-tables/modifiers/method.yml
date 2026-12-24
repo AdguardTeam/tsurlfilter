@@ -2,7 +2,7 @@ common:
   name: method
   description: |-
     This modifier limits the rule scope to requests that use the specified set of HTTP methods.
-    Negated methods are allowed.
+    Negated methods are allowed except in AdGuard for iOS and Safari.
   negatable: false
   assignable: true
   value_format: pipe_separated_methods
@@ -11,6 +11,16 @@ adg_os_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#method-modifier
 
 adg_ext_any:
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#method-modifier
+
+adg_cb_ios|adg_cb_safari:
+  # SafariConverterLib drops rules with negated methods.
+  value_format: |-
+    (?x)
+      ^
+        (?:connect|delete|get|head|options|patch|post|put|trace)
+        (?:\|(?:connect|delete|get|head|options|patch|post|put|trace))*
+      $
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#method-modifier
 
 ubo_ext_any:

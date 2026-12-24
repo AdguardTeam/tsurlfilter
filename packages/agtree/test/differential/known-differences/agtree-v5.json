@@ -1463,6 +1463,301 @@
         {
             "id": "V5-D027",
             "match": {
+                "field": "accepted",
+                "family": "network/network",
+                "signature": "reference-rejects(err=validator: xmlprune: Non-existent modifier: '…')",
+                "inputPattern": "[$,]xmlprune=",
+                "aspect": "canonical"
+            },
+            "class": "reference-defect",
+            "explanation": "The modifier data contains $xmlprune. The previous version does not know the modifier.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#xmlprune-modifier"
+            ],
+            "justification": "AdGuard apps support $xmlprune.",
+            "regressionTest": "test/compatibility-tables/modifiers-data.test.ts#$%s is known only to the right products",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 2,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 2,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 2
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "/manifest.mpd$xmlprune=/MPD/Period[contains(@id\\,'ad-')],domain=hulu.com",
+                "old": {
+                    "accepted": false,
+                    "error": "validator: xmlprune: Non-existent modifier: 'xmlprune'"
+                },
+                "new": {
+                    "accepted": true
+                }
+            },
+            "changelog": "CHANGELOG.md#Modifier compatibility data for more modifiers: `$xmlprune`, `$reason`,"
+        },
+        {
+            "id": "V5-D028",
+            "match": {
+                "field": "accepted",
+                "family": "network/network",
+                "signature": "reference-rejects(err=validator: extension: Value is not allowed for the modifier: '…')",
+                "inputPattern": "^@@.*[$,]extension='AdGuard ",
+                "aspect": "canonical"
+            },
+            "class": "reference-defect",
+            "explanation": "The validator accepts extension names in $extension. The previous version rejects the value.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#extension-modifier"
+            ],
+            "justification": "AdGuard documents the names of userscripts and extensions as the value.",
+            "regressionTest": "test/compatibility-tables/modifiers-data.test.ts#AdGuard apps accept extension names in exceptions",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 7,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 6,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 7
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "@@||bharat-connect.com^$extension='AdGuard Popup Blocker'",
+                "old": {
+                    "accepted": false,
+                    "error": "validator: extension: Value is not allowed for the modifier: 'extension'"
+                },
+                "new": {
+                    "accepted": true
+                }
+            },
+            "changelog": "CHANGELOG.md#The modifier validator accepts more valid values, e.g. extension names in"
+        },
+        {
+            "id": "V5-D029",
+            "match": {
+                "field": "accepted",
+                "family": "network/network",
+                "signature": "candidate-rejects: validator: important: Only blocking rules may contain the modifier: '…'",
+                "inputPattern": "^@@.*[$,]important(?:,|$)",
+                "aspect": "canonical"
+            },
+            "class": "reference-defect",
+            "explanation": "The validator rejects $important in a uBlock Origin exception. The previous version accepts the rule.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#important"
+            ],
+            "justification": "uBlock Origin rejects $important in exceptions.",
+            "regressionTest": "test/compatibility-tables/modifiers-data.test.ts#%s: $%s in blocking rules: %s, in exceptions: %s",
+            "count": {
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 115
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "@@/wp-content/themes/mts_ad_sense/*$1p$important",
+                "old": {
+                    "accepted": true
+                },
+                "new": {
+                    "accepted": false,
+                    "error": "validator: important: Only blocking rules may contain the modifier: 'important'"
+                }
+            },
+            "changelog": "CHANGELOG.md#`$hls` and `$jsonprune` without a value are valid only in exception rules, and"
+        },
+        {
+            "id": "V5-D030",
+            "match": {
+                "field": "accepted",
+                "family": "network/network",
+                "signature": "reference-rejects(err=validator: popunder: Only blocking rules may contain the modifier: '…')",
+                "inputPattern": "^@@.*[$,]popunder(?:,|$)",
+                "aspect": "canonical"
+            },
+            "class": "reference-defect",
+            "explanation": "The validator accepts $popunder in a uBlock Origin exception. The previous version rejects the rule.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#popunder"
+            ],
+            "justification": "uBlock Origin accepts $popunder in exceptions.",
+            "regressionTest": "test/validator/released-differences.test.ts#accepts $popunder in an exception",
+            "count": {
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 2
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "@@*$popunder,3p,domain=alemannia-aachen.de",
+                "old": {
+                    "accepted": false,
+                    "error": "validator: popunder: Only blocking rules may contain the modifier: 'popunder'"
+                },
+                "new": {
+                    "accepted": true
+                }
+            },
+            "changelog": "CHANGELOG.md#The modifier compatibility data now follows the behavior of each product, so"
+        },
+        {
+            "id": "V5-D031",
+            "match": {
+                "field": "accepted",
+                "family": "network/network",
+                "signature": "reference-rejects(err=validator: removeparam: Value is required for the modifier: '…')",
+                "inputPattern": "[$,]removeparam(?:,|$)",
+                "aspect": "canonical"
+            },
+            "class": "reference-defect",
+            "explanation": "The validator accepts $removeparam without a value for uBlock Origin. The previous version requires a value.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#removeparam"
+            ],
+            "justification": "uBlock Origin removes all query parameters when the value is missing.",
+            "regressionTest": "test/validator/released-differences.test.ts#accepts a blocking $removeparam without a value",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 1,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 1,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 1
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "||fastlane.rubiconproject.com^$removeparam,domain=aternos.org",
+                "old": {
+                    "accepted": false,
+                    "error": "validator: removeparam: Value is required for the modifier: 'removeparam'"
+                },
+                "new": {
+                    "accepted": true
+                }
+            },
+            "changelog": "CHANGELOG.md#The modifier compatibility data now follows the behavior of each product, so"
+        },
+        {
+            "id": "V5-D032",
+            "match": {
+                "field": "accepted",
+                "family": "network/network",
+                "signature": "reference-rejects(err=validator: replace: Value is invalid for the modifier: '…')",
+                "inputPattern": "[$,]replace=/.*/s$",
+                "aspect": "canonical"
+            },
+            "class": "reference-defect",
+            "explanation": "The validator accepts JavaScript regular expression flags in $replace for uBlock Origin. The previous version rejects the s flag.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#replace"
+            ],
+            "justification": "uBlock Origin accepts all flags of JavaScript regular expressions.",
+            "regressionTest": "test/validator/released-differences.test.ts#accepts JavaScript flags of $replace",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 1,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 1
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "||golem.de/staticrl/scripts/radiant/rmp-rl_$script,1p,replace=/var conf = \\{.*?'postrollAdTag': 'response\\.empty'\\s\\}\\;/var conf = {}/s",
+                "old": {
+                    "accepted": false,
+                    "error": "validator: replace: Value is invalid for the modifier: 'replace'"
+                },
+                "new": {
+                    "accepted": true
+                }
+            },
+            "changelog": "CHANGELOG.md#The modifier validator accepts more valid values, e.g. extension names in"
+        },
+        {
+            "id": "V5-D039",
+            "match": [
+                {
+                    "field": "accepted",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "candidate-rejects: AdblockSyntaxError: Unexpected content after the declaration block",
+                    "inputPattern": "#@?\\$#@media .*\\}.*(?:,domain=example\\.com|\\$important)$",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "released.verdict",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "accepted->rejected",
+                    "inputPattern": "#@?\\$#@media .*\\}.*(?:,domain=example\\.com|\\$important)$",
+                    "aspect": "verdict"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "A media query block has text after its end, so the rule is rejected. The previous version reads the rule as an Adblock Plus snippet.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#cosmetic-css-rules"
+            ],
+            "justification": "The rule is not a snippet call.",
+            "regressionTest": "test/unit/released-differences.test.ts#text after a media query block is an error",
+            "count": {
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 9
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "wunderground.com#$#@media (min-width: 1024px) { body .content-wrap #inner-wrap { height: calc(100vh - 53px) !important; } },domain=example.com",
+                "old": "accepted",
+                "new": "rejected"
+            },
+            "changelog": "CHANGELOG.md#**BREAKING:** an `#$#` rule with an empty block, e.g. `#$#body { ; }` or"
+        },
+        {
+            "id": "V5-D045",
+            "match": [
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "candidate-rejects: AdblockSyntaxError: Unexpected text after the modifier name",
+                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "released.verdict",
+                    "family": "network/network",
+                    "signature": "accepted->rejected",
+                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d",
+                    "aspect": "verdict"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "The $replace value ends at its last slash, and the text after it is an error. The previous version reads the text as a part of the value.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#replace-modifier"
+            ],
+            "justification": "The rule has escaped separators, so no product applies its modifiers.",
+            "regressionTest": "test/cases/upstream/released.cases.ts#net-modifier-text-001",
+            "count": {
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 3
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "/^https?:\\/\\/\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\/.*(\\?|&)__cpo=aHR0c/$replace=/__Cpn.prototype.showAds = true;/__Cpn.prototype.showAds = false;/\\,document\\,domain=/^\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\$/",
+                "old": "accepted",
+                "new": "rejected"
+            },
+            "changelog": "CHANGELOG.md#`$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,"
+        },
+        {
+            "id": "V5-D049",
+            "match": {
                 "field": "released.facts",
                 "family": "cosmetic/scriptlet",
                 "signature": "-+a\":a,\"a",
@@ -1563,7 +1858,7 @@
             "changelog": "CHANGELOG.md#`CssDeclarationList` and `ScriptletInjectionRuleBody` have a"
         },
         {
-            "id": "V5-D028",
+            "id": "V5-D050",
             "match": [
                 {
                     "field": "accepted",
@@ -1602,7 +1897,7 @@
             "changelog": "CHANGELOG.md#Malformed comments and directives are rejected with a range: an unclosed"
         },
         {
-            "id": "V5-D029",
+            "id": "V5-D051",
             "match": [
                 {
                     "field": "released.facts",
@@ -1702,7 +1997,7 @@
             "changelog": "CHANGELOG.md#Malformed comments and directives are rejected with a range: an unclosed"
         },
         {
-            "id": "V5-D031",
+            "id": "V5-D053",
             "match": [
                 {
                     "field": "net.isRegex",
@@ -1749,84 +2044,6 @@
                 }
             },
             "changelog": "CHANGELOG.md#A value whose closing slash is escaped, e.g. `/a\\/`, is no longer treated as"
-        },
-        {
-            "id": "V5-D039",
-            "match": [
-                {
-                    "field": "accepted",
-                    "family": "cosmetic/scriptlet",
-                    "signature": "candidate-rejects: AdblockSyntaxError: Unexpected content after the declaration block",
-                    "inputPattern": "#@?\\$#@media .*\\}.*(?:,domain=example\\.com|\\$important)$",
-                    "aspect": "canonical"
-                },
-                {
-                    "field": "released.verdict",
-                    "family": "cosmetic/scriptlet",
-                    "signature": "accepted->rejected",
-                    "inputPattern": "#@?\\$#@media .*\\}.*(?:,domain=example\\.com|\\$important)$",
-                    "aspect": "verdict"
-                }
-            ],
-            "class": "reference-defect",
-            "explanation": "A media query block has text after its end, so the rule is rejected. The previous version reads the rule as an Adblock Plus snippet.",
-            "references": [
-                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#cosmetic-css-rules"
-            ],
-            "justification": "The rule is not a snippet call.",
-            "regressionTest": "test/unit/released-differences.test.ts#text after a media query block is an error",
-            "count": {
-                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 9
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "7.0.0"
-            },
-            "example": {
-                "input": "wunderground.com#$#@media (min-width: 1024px) { body .content-wrap #inner-wrap { height: calc(100vh - 53px) !important; } },domain=example.com",
-                "old": "accepted",
-                "new": "rejected"
-            },
-            "changelog": "CHANGELOG.md#**BREAKING:** an `#$#` rule with an empty block, e.g. `#$#body { ; }` or"
-        },
-        {
-            "id": "V5-D045",
-            "match": [
-                {
-                    "field": "accepted",
-                    "family": "network/network",
-                    "signature": "candidate-rejects: AdblockSyntaxError: Unexpected text after the modifier name",
-                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d",
-                    "aspect": "canonical"
-                },
-                {
-                    "field": "released.verdict",
-                    "family": "network/network",
-                    "signature": "accepted->rejected",
-                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d",
-                    "aspect": "verdict"
-                }
-            ],
-            "class": "reference-defect",
-            "explanation": "The $replace value ends at its last slash, and the text after it is an error. The previous version reads the text as a part of the value.",
-            "references": [
-                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#replace-modifier"
-            ],
-            "justification": "The rule has escaped separators, so no product applies its modifiers.",
-            "regressionTest": "test/cases/upstream/released.cases.ts#net-modifier-text-001",
-            "count": {
-                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 3
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "7.0.0"
-            },
-            "example": {
-                "input": "/^https?:\\/\\/\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\/.*(\\?|&)__cpo=aHR0c/$replace=/__Cpn.prototype.showAds = true;/__Cpn.prototype.showAds = false;/\\,document\\,domain=/^\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\$/",
-                "old": "accepted",
-                "new": "rejected"
-            },
-            "changelog": "CHANGELOG.md#`$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,"
         }
     ]
 }

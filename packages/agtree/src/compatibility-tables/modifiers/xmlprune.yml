@@ -1,0 +1,27 @@
+adg_os_any:
+  name: xmlprune
+  description: |-
+    The `$xmlprune` rules modify the response to a matching request
+    by removing XML items that match an XPath 1.0 expression.
+    They do not modify responses which are not well-formed XML documents.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#xmlprune-modifier
+  version_added: CoreLibs 1.15
+  conflicts:
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+  assignable: true
+  negatable: false
+  value_optional: true
+  value_optional_exception_only: true
+  value_format: .+

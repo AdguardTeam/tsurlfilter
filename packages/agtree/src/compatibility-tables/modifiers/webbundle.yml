@@ -1,0 +1,6 @@
+abp_ext_chrome|abp_ext_opera|abp_ext_edge|abp_ext_chrome_mv3|abp_ext_opera_mv3|abp_ext_edge_mv3:
+  name: webbundle
+  description: The rule corresponds to requests for resources in web bundles.
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options
+  # The ABP 3.20 release notes list $webbundle, although the guide says 4.36.
+  version_added: "3.20"

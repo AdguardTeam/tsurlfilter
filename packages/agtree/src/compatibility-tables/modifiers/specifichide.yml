@@ -5,24 +5,56 @@ common:
   description: |-
     Disables all specific element hiding and CSS rules, but not general ones.
     Has an opposite effect to `$generichide`.
-  inverse_conflicts: true
   negatable: false
   exception_only: true
 
-adg_any:
+adg_os_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#specifichide-modifier
   conflicts:
-    - domain
-    - genericblock
-    - urlblock
-    - extension
-    - jsinject
-    - content
-    - xmlhttprequest
-    - badfilter
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+    - elemhide
+    - third-party
+    - first-party
+    - strict-third-party
+    - strict-first-party
+    - script
+    - image
+    - ping
+    - object
+    - stylesheet
+    - other
+    - media
+    - websocket
+    - font
 
-ubo_any:
+adg_ext_any|adg_cb_ios|adg_cb_safari:
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#specifichide-modifier
+
+ubo_ext_chrome|ubo_ext_opera|ubo_ext_edge|ubo_ext_firefox:
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#specifichide
   conflicts:
-    - domain
-    - badfilter
+    - cname
+    - csp
+    - permissions
+    - empty
+    - mp4
+    - redirect
+    - redirect-rule
+    - replace
+    - removeparam
+    - urlskip
+    - uritransform
+    - inline-font
+    - inline-script

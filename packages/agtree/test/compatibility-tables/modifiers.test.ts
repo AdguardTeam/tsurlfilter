@@ -40,9 +40,9 @@ describe('Modifiers Compatibility Table', () => {
         { name: 'app', platform: Platform.UboAny, supported: false },
         { name: 'app', platform: Platform.AbpAny, supported: false },
         // uBO-only
-        { name: 'popunder', platform: Platform.AdgAny, supported: false },
-        { name: 'popunder', platform: Platform.UboAny, supported: true },
-        { name: 'popunder', platform: Platform.AbpAny, supported: false },
+        { name: 'cname', platform: Platform.AdgAny, supported: false },
+        { name: 'cname', platform: Platform.UboAny, supported: true },
+        { name: 'cname', platform: Platform.AbpAny, supported: false },
     ].map((row) => ({ ...row, title: `${row.name} on ${row.platform}` })))(
         'modifiersCompatibilityTable.supports: $title is $supported',
         ({ name, platform, supported }) => {
@@ -137,8 +137,8 @@ describe('Modifiers Compatibility Table', () => {
                 }
             }
 
-            // `third-party` is one AdGuard entry spread over many platforms
-            expect(grouped.get(AdblockProduct.Adg)?.get('third-party')).toHaveLength(1);
+            // `media` is one AdGuard entry spread over many platforms
+            expect(grouped.get(AdblockProduct.Adg)?.get('media')).toHaveLength(1);
         });
     });
 

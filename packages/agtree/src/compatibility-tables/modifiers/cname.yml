@@ -1,4 +1,4 @@
-ubo_ext_any:
+ubo_ext_firefox:
   name: cname
   description: |-
     When used in an exception filter,
@@ -6,3 +6,18 @@ ubo_ext_any:
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#cname
   negatable: false
   exception_only: true
+  conflicts:
+    - elemhide
+    - generichide
+    - specifichide
+    - popup
+    - popunder
+    - stylesheet
+    - font
+    - image
+    - media
+    - other
+    - script
+    - xhr
+    - ping
+    - websocket
