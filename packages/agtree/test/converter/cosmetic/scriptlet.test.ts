@@ -642,7 +642,7 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
     {
         // eslint-disable-next-line max-len
         actual: "[$domain=domain=exam[le.org|example.com|example,org|example or,]#%#//scriptlet('set-constant', 'form')",
-        error: 'Unclosed AdGuard modifier list: missing ]',
+        error: 'Unexpected text after the modifier name',
         errorClass: AdblockSyntaxError,
     },
 ];
