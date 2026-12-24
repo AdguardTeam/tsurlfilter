@@ -89,6 +89,16 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   resource types.
 - `FilterList.byteOrderMark` tells whether a filter list starts with a byte order
   mark. The mark is kept when the list is generated.
+- Modifier compatibility data for more modifiers: `$xmlprune`, `$reason`,
+  `$popunder`, `$strict-first-party` and `$strict-third-party` in AdGuard apps;
+  `$permissions` in AdGuard Browser Extension; `$top`, `$requestheader`,
+  `$reason`, `$uritransform` and `$permissions` in uBlock Origin; `$addheader`,
+  `$header` (Firefox), `$sitekey` and `$webbundle` in Adblock Plus.
+- Support for `$stealth` in AdGuard Browser Extension MV3 and for `$method`
+  without negation in AdGuard for iOS and Safari.
+- More modifier aliases in the compatibility data, e.g. `$doc`, `$css`, `$frame`
+  and `$queryprune` for AdGuard, `$beacon` and `$responseheader` for uBlock
+  Origin, and `$background` for Adblock Plus.
 
 ### Changed
 
@@ -107,6 +117,28 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   with 64 parts in total.
 - **BREAKING:** a rule with more than 65,536 modifiers or domains, 262,144 tokens
   or 32,767 scriptlet arguments throws a `CapacityOverflowError`.
+- The modifier compatibility data now follows the behavior of each product, so
+  the validator can give other results: some modifiers are no longer valid for
+  products which do not support them, e.g. `$redirect-rule` for the MV3 browser
+  extension or `$popup` for AdGuard Content Blocker for Android.
+- For AdGuard Browser Extension, the validator now rejects `$from` as an alias
+  for `$domain`. For MV3, it also rejects `$genericblock`, `$urlblock` and regular
+  expressions in `$header` values.
+- For AdGuard Browser Extension MV3, the validator accepts pipe-separated
+  parameter names in `$removeparam` and rejects negation, regular expressions
+  and invalid percent encoding. MV2 and uBlock Origin now reject lists such
+  as `$removeparam=a|b`.
+- For AdGuard apps and extensions, the validator checks each `$urltransform`
+  stage and its flags and accepts HTTP token characters in `$removeheader`
+  names. AdGuard apps now reject `$removeparam=~` without a parameter name.
+- The validator now rejects `$object` for AdGuard for iOS and Safari.
+- For uBlock Origin, the validator now accepts `$removeparam` without a value
+  in blocking and exception rules and limits `$cname` to Firefox MV2.
+- For uBlock Origin Lite, the validator now rejects `$redirect-rule`,
+  `$specifichide`, `$inline-font`, `$inline-script`, `$ipaddress`, `$popunder`,
+  `$strict1p` and `$strict3p`.
+- The conflict lists of modifiers contain only the restrictions which the
+  products enforce.
 - The redirect compatibility table now matches the AdGuard Scriptlets,
   uBlock Origin, and Adblock Plus redirect manifests: aliases, product
   mappings, `docs`, `version_added`, and `resource_types` are corrected.
@@ -275,6 +307,13 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `[ad]/banner[0-9]`, is not an agent comment.
 - An AdGuard modifier list without a cosmetic rule, e.g. `[$path=/page]` or
   `[$path=/page]/banner`, is a syntax error.
+- The modifier validator accepts more valid values, e.g. extension names in
+  `$extension`, `$urlskip` steps, `|pct` and `|b64` steps in `$urltransform`,
+  and JavaScript flags of `$replace` in uBlock Origin.
+- `$hls` and `$jsonprune` without a value are valid only in exception rules, and
+  `$important` is not valid in uBlock Origin exception rules.
+- `$~document`, `$~first-party` and uBlock Origin `$~popup` are valid in products
+  which support them.
 - A CSS injection rule whose Extended CSS argument contains a quote or a
   bracket, e.g. `##div:has-text(it's) { content: 'x' }`, is parsed as a CSS
   injection rule.

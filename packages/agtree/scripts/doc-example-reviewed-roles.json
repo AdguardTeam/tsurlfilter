@@ -117,7 +117,7 @@
   },
   "KB": {
     "00bcc4bbc8": "rule",
-    "01168e3f6d": "rule",
+    "01168e3f6d": "template",
     "013d4a2ba6": "rule",
     "01955e57c8": "rule",
     "01c9dba26b": "rule",
@@ -674,7 +674,7 @@
     "d78ce0b655": "non-rule",
     "d79e7a7966": "rule",
     "d838a2c0f1": "non-rule",
-    "d99fa324c3": "rule",
+    "d99fa324c3": "template",
     "da1a3570aa": "rule",
     "da395d741a": "rule",
     "da9b9f068a": "rule",

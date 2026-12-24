@@ -3,24 +3,26 @@ common:
   description: |-
     The rule corresponds to the main frame document requests,
     i.e. HTML documents that are loaded in the browser tab.
-  # TODO: it shall be negatable as content-type modifier in future
-  # so it should be changed later (here and below)
+
+adg_os_any|adg_ext_any:
+  aliases:
+    - doc
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier
+
+adg_cb_ios|adg_cb_safari:
+  aliases:
+    - doc
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier
   negatable: false
 
-adg_os_any:
+adg_cb_android:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier
-
-adg_ext_any:
-  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier
-
-adg_cb_ios:
-  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier
-
-adg_cb_safari:
-  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier
+  negatable: false
+  exception_only: true
 
 abp_ext_any:
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#allowlist
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Exception-only-options
+  negatable: false
 
 ubo_ext_any:
   aliases:

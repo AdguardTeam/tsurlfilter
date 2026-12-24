@@ -1,0 +1,38 @@
+ubo_ext_any:
+  name: uritransform
+  description: |-
+    Transforms the URL of a request which is not blocked by applying a regular expression-based find/replace on it.
+    If the regular expression is empty, the pattern of the rule is used.
+    Only trusted sources can use this modifier. The uBlock Origin wiki discourages its use.
+  docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#uritransform
+  version_added: 1.55.0
+  conflicts:
+    - cname
+    - csp
+    - permissions
+    - empty
+    - mp4
+    - redirect
+    - redirect-rule
+    - replace
+    - removeparam
+    - urlskip
+    - elemhide
+    - generichide
+    - specifichide
+    - popup
+    - popunder
+    - ping
+    - websocket
+  assignable: true
+  negatable: false
+  value_optional: true
+  value_optional_exception_only: true
+  value_format: |-
+    (?x)
+      ^
+        # the value may be quoted
+        (["'`]?)
+          \/.*\/.*\/[dgimsuvy]*
+        \1
+      $
