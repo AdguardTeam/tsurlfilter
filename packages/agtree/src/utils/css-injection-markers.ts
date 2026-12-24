@@ -2,21 +2,14 @@
  * @file Reads the AdGuard pseudo-declarations of a CSS-injection rule.
  */
 
-import { splitCssDeclarations } from '../css/css-text';
 import { type CssInjectionRuleBody, NodeType } from '../nodes';
 
-import {
-    COLON,
-    CSS_IMPORTANT,
-    EMPTY,
-    EXCLAMATION_MARK,
-} from './constants';
+import { CSS_IMPORTANT, EMPTY } from './constants';
+import { isRemovalDeclaration, splitCssDeclaration, splitCssDeclarations } from './css-text';
 
-const REMOVE_PROPERTY = 'remove';
 const DEBUG_PROPERTY = 'debug';
 const TRUE_VALUE = 'true';
 const GLOBAL_VALUE = 'global';
-const IMPORTANT = 'important';
 
 /**
  * Pseudo-declarations that control how AdGuard applies a CSS-injection rule.
@@ -37,42 +30,6 @@ export interface CssInjectionMarkers {
      * Whether the rule has `debug: global`.
      */
     globalDebug: boolean;
-}
-
-/**
- * Splits a declaration into its name and value.
- *
- * @param declaration Text of the declaration, without comments.
- *
- * @returns Name and value without white space around them. The value is
- * undefined if the text has no `:`.
- */
-function splitDeclaration(declaration: string): [name: string, value?: string] {
-    const colon = declaration.indexOf(COLON);
-    return colon === -1
-        ? [declaration.trim()]
-        : [declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim()];
-}
-
-/**
- * Checks whether a declaration is `remove: true`. AdGuard rules can have an
- * `!important` after it.
- *
- * @param declaration Text of the declaration, without comments.
- *
- * @returns Whether the declaration removes the element.
- */
-export function isRemovalDeclaration(declaration: string): boolean {
-    const [name, value] = splitDeclaration(declaration);
-    if (name !== REMOVE_PROPERTY || value === undefined) {
-        return false;
-    }
-
-    const mark = value.indexOf(EXCLAMATION_MARK);
-    return mark === -1
-        ? value === TRUE_VALUE
-        : value.slice(0, mark).trimEnd() === TRUE_VALUE
-            && value.slice(mark + 1).trimStart().toLowerCase() === IMPORTANT;
 }
 
 /**
@@ -101,7 +58,7 @@ export function getCssInjectionMarkers(body: CssInjectionRuleBody): CssInjection
             // Extended CSS compares the value with `true` and `global`, so any
             // other text in it counts, also a comment. The first declaration is
             // used.
-            const [name, value] = splitDeclaration(text);
+            const [name, value] = splitCssDeclaration(text);
             if (name === DEBUG_PROPERTY) {
                 debug ??= hasCommentInValue ? EMPTY : value;
             }
