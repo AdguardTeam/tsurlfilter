@@ -145,6 +145,12 @@ export interface ParserContext {
     readonly regexFinder: RegexLiteralFinder;
 
     /**
+     * Tells for each `]` token whether an AdGuard modifier list can end there. Only
+     * the search for the end of the list uses it, and it grows when needed.
+     */
+    listEnds: Uint8Array;
+
+    /**
      * Parse status code:
      *
      *   - `0` — Success. The structural data in `data` is complete.
@@ -228,6 +234,7 @@ export function createParserContext(
         maxScriptletBody: scriptletBodyCapacity,
         grow,
         regexFinder: new RegexLiteralFinder(),
+        listEnds: new Uint8Array(tokenCapacity),
         status: CTX_STATUS_OK,
         generation: 0,
     };
@@ -364,6 +371,11 @@ export function resetCtxData(
     if (tokenizer) {
         ctx.types = tokenizer.types;
         ctx.ends = tokenizer.ends;
+    }
+
+    // Release the buffer of a long rule
+    if (ctx.listEnds.length > DEFAULT_TOKEN_CAPACITY) {
+        ctx.listEnds = new Uint8Array(DEFAULT_TOKEN_CAPACITY);
     }
 
     ctx.source = '';

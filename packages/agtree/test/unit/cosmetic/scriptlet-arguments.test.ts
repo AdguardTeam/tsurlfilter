@@ -55,6 +55,8 @@ describe('scriptlet arguments', () => {
         ['example.com##+js( )', []],
         ['example.com##+js(a,,c)', [['a', null, 'c']]],
         ['example.com##+js(a,)', [['a', null]]],
+        ['example.com##+js(a, b\\ , c)', [['a', 'b\\', 'c']]],
+        ['example.com##+js(a, b\\\t, c)', [['a', 'b\\', 'c']]],
         ['example.com##+js(scriptlet0, arg00\\,arg01, arg1)', [['scriptlet0', 'arg00\\,arg01', 'arg1']]],
         ["example.com##+js('scriptlet0', 'arg0')", [[single('scriptlet0'), single('arg0')]]],
         ['example.com##script:inject(foo)', [['foo']]],

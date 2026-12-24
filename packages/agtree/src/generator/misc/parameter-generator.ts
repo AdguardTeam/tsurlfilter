@@ -7,7 +7,7 @@
 
 import type { Parameter } from '../../nodes';
 import { QuoteUtils } from '../../utils';
-import { QuoteType } from '../../utils/quotes';
+import { getParameterQuoteType, QuoteType } from '../../utils/quotes';
 import { BaseGenerator } from '../base-generator';
 
 /**
@@ -43,7 +43,7 @@ export class ParameterGenerator extends BaseGenerator {
      * @returns Canonical string representation of the parameter.
      */
     public static generateFromRaw(raw: string): string {
-        const quoteType = QuoteUtils.getStringQuoteType(raw);
+        const quoteType = getParameterQuoteType(raw);
         if (quoteType === QuoteType.None) {
             return raw;
         }
