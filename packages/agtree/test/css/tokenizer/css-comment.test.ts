@@ -33,7 +33,7 @@ describe('cssCommentLength', () => {
     });
 
     test.each([
-        [String.raw`/* \*/`, String.raw`/* \*/`],
+        [String.raw`/* \*/ a`, String.raw`/* \*/`],
         [String.raw`/* \\*/ a`, String.raw`/* \\*/`],
         [String.raw`/* *\/ */ a`, String.raw`/* *\/ */`],
         ['/*/ a */ b', '/*/ a */'],
