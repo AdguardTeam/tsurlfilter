@@ -6,18 +6,20 @@ import { sprintf } from 'sprintf-js';
 
 import { parseModifier } from '../ast-utils/parsing';
 import { type Modifier } from '../nodes';
-import { UNDERSCORE } from '../utils/constants';
+import { NEGATION_MARKER, UNDERSCORE } from '../utils/constants';
 import { getErrorMessage } from '../utils/error';
 import { isValidNoopModifier } from '../utils/noop-modifier';
 import { isString } from '../utils/type-guards';
 import { SOURCE_DATA_ERROR_PREFIX, VALIDATION_ERROR_PREFIX } from '../validator/constants';
 
 import { CompatibilityTableBase } from './base';
+import { ModifierChecks } from './modifier-checks';
 import { modifiersCompatibilityTableData } from './modifiers-compatibility-table-data';
 import { type Platform, ProductCode } from './platform';
 import { redirectResourceTable } from './redirect-resource-bridge';
 import { type ModifierDataSchema } from './schemas';
 import { type CompatibilityTable } from './types';
+import { RESOURCE_TYPE_MODIFIERS } from './utils/resource-type-modifiers';
 import { isRegisteredValidator, REDIRECT_RESOURCE_VALIDATOR_NAME, validate } from './validators';
 import { ValidationContext } from './validators/types';
 
@@ -62,8 +64,8 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
      * @param ctx Validation context to collect issues into.
      * @param platform Platform to validate against.
      * @param isExceptionRule Whether the modifier is used in an exception rule (default: false).
-     * @param ruleModifierNames Names of all modifiers in the current rule. Conflicts are checked only
-     * if it is specified.
+     * @param ruleModifierNames Names of all modifiers in the current rule, see {@link findConflicts}. Conflicts are
+     * checked only if it is specified.
      */
     public validate(
         data: Modifier | string,
@@ -87,6 +89,20 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
             }
         } else {
             modifier = data;
+        }
+
+        const lowerCaseName = modifier.name.value.toLowerCase();
+
+        if (!this.has(modifier.name.value) && this.has(lowerCaseName)) {
+            const problem = ModifierChecks.checkNameCase(modifier.name.value, [platform]);
+
+            if (!problem.isWarning) {
+                ctx.addErrorFromNode(problem.message, modifier);
+                return;
+            }
+
+            ctx.addWarningFromNode(problem.message, modifier);
+            modifier = { ...modifier, name: { ...modifier.name, value: lowerCaseName } };
         }
 
         const normalizedName = this.nameTransformer
@@ -193,6 +209,14 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
                 ctx,
                 platform,
             );
+
+            const problem = ModifierChecks.checkUnescapedComma(modifier, platform);
+
+            if (problem?.isWarning) {
+                ctx.addWarningFromNode(problem.message, modifier.value);
+            } else if (problem) {
+                ctx.addErrorFromNode(problem.message, modifier.value);
+            }
             return;
         }
 
@@ -207,10 +231,12 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
     /**
      * Finds the modifiers of a rule that cannot be used together with the
      * given modifier. Names and aliases of a modifier are equivalent, and noop
-     * modifiers never conflict.
+     * modifiers never conflict. A negated request type, e.g. `~script`, conflicts only for uBlock Origin: the other
+     * products do not count it as a type of the rule.
      *
      * @param name Name of the modifier whose compatibility data is checked.
-     * @param ruleModifierNames Names of all modifiers in the rule.
+     * @param ruleModifierNames Names of all modifiers in the rule, in any letter case. The name of a negated modifier
+     * starts with `~`.
      * @param platform Platform to validate against.
      *
      * @returns Names of the conflicting modifiers, as they are written in the rule.
@@ -226,7 +252,15 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
         const conflicts: string[] = [];
 
         for (const other of new Set(ruleModifierNames)) {
-            const otherName = this.getCanonicalName(other, platform);
+            const isNegated = other.startsWith(NEGATION_MARKER);
+            const otherName = this.getCanonicalName(
+                (isNegated ? other.slice(NEGATION_MARKER.length) : other).toLowerCase(),
+                platform,
+            );
+
+            if (isNegated && platform.product !== ProductCode.Ubo && RESOURCE_TYPE_MODIFIERS.has(otherName)) {
+                continue;
+            }
 
             if (
                 otherName !== data.name

@@ -1,7 +1,6 @@
 import { type Platform } from '../compatibility-tables/platform';
 import { redirectResourceTable } from '../compatibility-tables/redirect-resource-bridge';
 import { isRegisteredValidator, REDIRECT_RESOURCE_VALIDATOR_NAME, validate } from '../compatibility-tables/validators';
-import { PERMISSIONS_SEPARATOR } from '../compatibility-tables/validators/permissions-value';
 import { ValidationContext, type ValidationIssue } from '../compatibility-tables/validators/types';
 import { type Modifier } from '../nodes';
 import { isString } from '../utils/type-guards';
@@ -49,59 +48,31 @@ const isValidUrl = (s: string): boolean => {
     }
 };
 
-const formatPermissionsOriginError = (prefix: string, modifierName: string, modifierValue: string): string => {
-    // Split by escaped commas to get individual permissions
-    const permissions = modifierValue.split(PERMISSIONS_SEPARATOR);
-    const isQuoteError = prefix === VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES;
+/**
+ * Formats an error of the origins of a policy.
+ *
+ * @param prefix Error prefix.
+ * @param modifierName Modifier name.
+ * @param permission Policy with the error.
+ *
+ * @returns Formatted error string.
+ */
+const formatPermissionsOriginError = (prefix: string, modifierName: string, permission: string): string => {
+    const separatorIndex = permission.indexOf('=');
+    const directive = permission.slice(0, separatorIndex);
+    const origins = permission
+        .slice(separatorIndex + 1)
+        .slice(1, -1)
+        .split(/\s+/)
+        .filter((origin) => origin.length > 0 && origin.toLowerCase() !== 'self');
+    const unquote = (origin: string): string => origin.replace(/^["']|["']$/g, '');
 
-    for (const perm of permissions) {
-        const trimmed = perm.trim();
-        const eqIdx = trimmed.indexOf('=');
-        if (eqIdx === -1) {
-            continue;
-        }
-        const directive = trimmed.slice(0, eqIdx);
-        const allowlist = trimmed.slice(eqIdx + 1);
+    const failing = prefix === VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES
+        // Only the first origin without double quotes is reported
+        ? origins.filter((origin) => !isDoubleQuoted(origin)).slice(0, 1).map(unquote)
+        : origins.map(unquote).filter((origin) => !isValidUrl(origin));
 
-        const extractFailingOrigins = (inner: string): string[] => {
-            const chunks = inner.split(/\s+/).filter((s) => s.length > 0);
-            const failing: string[] = [];
-            for (const chunk of chunks) {
-                if (chunk.toLowerCase() === 'self') {
-                    continue;
-                }
-                if (isQuoteError) {
-                    // For quote errors: collect origins that are NOT double-quoted
-                    if (!isDoubleQuoted(chunk)) {
-                        failing.push(chunk.replace(/^["']|["']$/g, ''));
-                    }
-                } else {
-                    // For URL errors: collect double-quoted origins with invalid URLs
-                    const unquoted = chunk.replace(/^["']|["']$/g, '');
-                    if (!isValidUrl(unquoted)) {
-                        failing.push(unquoted);
-                    }
-                }
-            }
-            return failing;
-        };
-
-        // Extract items from parenthesized allowlist
-        let origins: string[] = [];
-        if (allowlist.startsWith('(') && allowlist.endsWith(')')) {
-            origins = extractFailingOrigins(allowlist.slice(1, -1));
-        } else if (allowlist.startsWith('(')) {
-            origins = extractFailingOrigins(allowlist.slice(1));
-        }
-
-        if (origins.length > 0) {
-            // For quote errors, only report the first problematic origin (matching old behavior)
-            const reportOrigins = isQuoteError ? origins.slice(0, 1) : origins;
-            const formatted = reportOrigins.map((o) => `'${o}'`).join(', ');
-            return `${prefix}: '${modifierName}': '${directive}': ${formatted}`;
-        }
-    }
-    return `${prefix}: '${modifierName}'`;
+    return `${prefix}: '${modifierName}': '${directive}': ${formatValues(failing)}`;
 };
 
 /**
@@ -109,40 +80,35 @@ const formatPermissionsOriginError = (prefix: string, modifierName: string, modi
  *
  * @param message Internal error message from the permissions validator.
  * @param modifierName Modifier name.
- * @param modifierValue Raw modifier value string.
+ * @param permission Policy with the error.
  *
  * @returns Formatted error string.
  */
-const formatPermissionsError = (message: string, modifierName: string, modifierValue: string): string => {
-    if (message === 'Invalid permission directive') {
-        // Extract the directive name from the value (before '=')
-        const directive = modifierValue.split(PERMISSIONS_SEPARATOR).pop()?.trim().split('=')[0] ?? '';
-        return `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_DIRECTIVE}: '${modifierName}': '${directive}'`;
+const formatPermissionsError = (message: string, modifierName: string, permission: string): string => {
+    switch (message) {
+        case 'Invalid permission directive': {
+            const [directive] = permission.split('=');
+            return `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_DIRECTIVE}: '${modifierName}': '${directive}'`;
+        }
+        case 'Double quotes should be used for origins':
+            return formatPermissionsOriginError(
+                VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES,
+                modifierName,
+                permission,
+            );
+        case 'Invalid origin URL':
+            return formatPermissionsOriginError(
+                VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGINS,
+                modifierName,
+                permission,
+            );
+        case 'Unescaped comma in permission':
+            return `${VALIDATION_ERROR_PREFIX.NO_UNESCAPED_PERMISSION_COMMA}: '${modifierName}': '${permission}'`;
+        case 'Dollar sign in permission':
+            return `${VALIDATION_ERROR_PREFIX.DOLLAR_IN_PERMISSION}: '${modifierName}': '${permission}'`;
+        default:
+            return `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: '${modifierName}'`;
     }
-    if (message === 'Double quotes should be used for origins') {
-        return formatPermissionsOriginError(
-            VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES,
-            modifierName,
-            modifierValue,
-        );
-    }
-    if (message === 'Invalid origin URL') {
-        return formatPermissionsOriginError(
-            VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGINS,
-            modifierName,
-            modifierValue,
-        );
-    }
-    if (message === 'Unescaped comma in permission') {
-        // Get the failing permission chunk
-        const failingPermission = modifierValue.split('\\,').pop()?.trim() ?? modifierValue;
-        return `${VALIDATION_ERROR_PREFIX.NO_UNESCAPED_PERMISSION_COMMA}: '${modifierName}': '${failingPermission}'`;
-    }
-    if (message === 'Invalid allowlist format' || message === 'Empty permission') {
-        return `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: '${modifierName}'`;
-    }
-
-    return `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: '${modifierName}'`;
 };
 
 /**
@@ -183,6 +149,9 @@ const formatIssueAsError = (issue: ValidationIssue, modifierName: string, modifi
         const dirs = (data.directives as string[]).map((d) => `"${d}"`).join(', ');
         return `${VALIDATION_ERROR_PREFIX.INVALID_CSP_DIRECTIVES}: '${modifierName}': ${dirs}`;
     }
+    if (messageId === 'FORBIDDEN_CSP_DIRECTIVE' && data?.directive) {
+        return `${VALIDATION_ERROR_PREFIX.FORBIDDEN_CSP_DIRECTIVE}: '${modifierName}': '${data.directive}'`;
+    }
     if (messageId === 'CSP_DIRECTIVE_QUOTED' && data?.directive) {
         return `${VALIDATION_ERROR_PREFIX.NO_CSP_DIRECTIVE_QUOTE}: '${modifierName}': '${data.directive}'`;
     }
@@ -200,7 +169,7 @@ const formatIssueAsError = (issue: ValidationIssue, modifierName: string, modifi
 
     // Permissions errors
     if (messageId === 'INVALID_PERMISSIONS_VALUE' && data?.message) {
-        return formatPermissionsError(String(data.message), modifierName, modifierValue);
+        return formatPermissionsError(String(data.message), modifierName, String(data.permission));
     }
 
     // Fallback: generic "value is invalid"
