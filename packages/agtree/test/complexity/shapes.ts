@@ -101,6 +101,10 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
         generate: (n) => `[$${repeat('replace=/a/b##c]/,', n)}path=/a]a.com##.ad`,
     },
     {
+        id: 'app-header-list-shared-regexp-end',
+        generate: (n) => `[$${repeat('app=/[,', n)}app=/]/]/ ,##.ad`,
+    },
+    {
         id: 'scriptlet-escaped-quotes',
         quadraticMetric: QuadraticMetric.Allocation,
         generate: (n) => `a.com#%#//scriptlet('log', '${repeat("b\\'", n)}')`,
