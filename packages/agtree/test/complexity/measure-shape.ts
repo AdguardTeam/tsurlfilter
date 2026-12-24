@@ -6,6 +6,9 @@ import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { Platform } from '../../src/compatibility-tables';
 import { ValidationContext } from '../../src/compatibility-tables/validators/types';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
+import { RuleGenerator } from '../../src/generator';
+import { CosmeticRuleType } from '../../src/nodes';
+import { getCssInjectionMarkers } from '../../src/utils/css-injection-markers';
 import { RuleValidator } from '../../src/validator';
 import { growthExponents, measureNativeSearches, measureOperations } from '../setup/measure-operations';
 
@@ -21,6 +24,7 @@ export enum ParserEntry {
     Rule = 'rule',
     List = 'list',
     Validator = 'validator',
+    Consumers = 'consumers',
 }
 
 /**
@@ -52,6 +56,17 @@ export function runShape(shape: ComplexityShape, n: number, entry: ParserEntry):
     } else if (entry === ParserEntry.Validator) {
         const rule = new RuleParserPipeline().parse(input, { parseHtmlFilteringRuleBodies: true });
         RuleValidator.validate(rule, Platform.AdgOsWindows, new ValidationContext());
+    } else if (entry === ParserEntry.Consumers) {
+        for (const isParsed of [false, true]) {
+            const rule = new RuleParserPipeline().parse(input, {
+                parseCssSelectorList: isParsed,
+                parseCssDeclarationList: isParsed,
+            });
+            if (rule.type === CosmeticRuleType.CssInjectionRule) {
+                getCssInjectionMarkers(rule.body);
+            }
+            RuleGenerator.generate(rule);
+        }
     } else {
         new FilterListPipeline().parse(`||a.com^\n${input}\n||b.com^`, {
             tolerant: true,

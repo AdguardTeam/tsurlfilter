@@ -110,8 +110,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - **BREAKING:** a line such as `## .ad` or `#@# .ad` is an element hiding rule,
   not a comment.
 - **BREAKING:** white space in a comma-separated domain list, e.g.
-  `example.com, example.org##.ad`, two `~` in a row, and an unknown flag of a
-  regexp domain, e.g. `/a/z,example.com##.ad`, are an `AdblockSyntaxError`.
+  `example.com, example.org##.ad`, is an `AdblockSyntaxError`.
+- **BREAKING:** two `~` in a row or a `~` at the end of a domain, e.g.
+  `example.com~##.ad`, is an `AdblockSyntaxError`.
+- **BREAKING:** an unknown flag of a regexp domain is an `AdblockSyntaxError` if
+  another domain follows, e.g. `/a/z,example.com##.ad`.
 - **BREAKING:** an `#$#` rule with an empty block, e.g. `#$#body { ; }` or
   `#$#log {}`, with an at-rule other than `@media` in place of the selector, or
   with an `@media` in another `@media` is an `AdblockSyntaxError`. So is a rule

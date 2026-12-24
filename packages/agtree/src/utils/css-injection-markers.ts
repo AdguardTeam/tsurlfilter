@@ -2,9 +2,21 @@
  * @file Reads the AdGuard pseudo-declarations of a CSS-injection rule.
  */
 
+import { splitCssDeclarations } from '../css/css-text';
 import { type CssInjectionRuleBody, NodeType } from '../nodes';
 
-import { CSS_IMPORTANT, EMPTY, SEMICOLON } from './constants';
+import {
+    COLON,
+    CSS_IMPORTANT,
+    EMPTY,
+    EXCLAMATION_MARK,
+} from './constants';
+
+const REMOVE_PROPERTY = 'remove';
+const DEBUG_PROPERTY = 'debug';
+const TRUE_VALUE = 'true';
+const GLOBAL_VALUE = 'global';
+const IMPORTANT = 'important';
 
 /**
  * Pseudo-declarations that control how AdGuard applies a CSS-injection rule.
@@ -28,60 +40,39 @@ export interface CssInjectionMarkers {
 }
 
 /**
- * Matches a CSS string, the start of a CSS comment, a bracket or a `;`.
+ * Splits a declaration into its name and value.
+ *
+ * @param declaration Text of the declaration, without comments.
+ *
+ * @returns Name and value without white space around them. The value is
+ * undefined if the text has no `:`.
  */
-const CSS_BOUNDARY_REGEX = /"(?:\\[^]|[^"\\])*(?:"|$)|'(?:\\[^]|[^'\\])*(?:'|$)|\/\*|[()[\];]/g;
+function splitDeclaration(declaration: string): [name: string, value?: string] {
+    const colon = declaration.indexOf(COLON);
+    return colon === -1
+        ? [declaration.trim()]
+        : [declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim()];
+}
 
 /**
- * Matches one `remove` or `debug` pseudo-declaration. Extended CSS compares the
- * value with `true` and `global`, so any other text in it counts. AdGuard rules
- * can have an `!important` after `remove: true`.
- */
-const MARKER_REGEX = /^\s*(?:(remove)\s*:\s*true(?:\s*!\s*important)?|debug\s*:\s*([^]*?))\s*$/;
-
-/**
- * Splits the text of a declaration list in the same way as the parser: a `;` in
- * a string, in a comment or in brackets does not end a declaration.
+ * Checks whether a declaration is `remove: true`. AdGuard rules can have an
+ * `!important` after it.
  *
- * @param text Text of the declaration list.
+ * @param declaration Text of the declaration, without comments.
  *
- * @returns Text of the declarations.
+ * @returns Whether the declaration removes the element.
  */
-function splitDeclarations(text: string): string[] {
-    const declarations: string[] = [];
-    const regex = new RegExp(CSS_BOUNDARY_REGEX);
-    let start = 0;
-    let depth = 0;
-
-    for (let match = regex.exec(text); match; match = regex.exec(text)) {
-        switch (match[0]) {
-            case '(':
-            case '[':
-                depth += 1;
-                break;
-            case ')':
-            case ']':
-                depth -= 1;
-                break;
-            case '/*':
-                // In brackets, it can be a part of an unquoted URL
-                if (depth === 0) {
-                    const commentEnd = text.indexOf('*/', regex.lastIndex);
-                    regex.lastIndex = commentEnd === -1 ? text.length : commentEnd + 2;
-                }
-                break;
-            case SEMICOLON:
-                if (depth === 0) {
-                    declarations.push(text.slice(start, match.index));
-                    start = regex.lastIndex;
-                }
-                break;
-            default:
-        }
+export function isRemovalDeclaration(declaration: string): boolean {
+    const [name, value] = splitDeclaration(declaration);
+    if (name !== REMOVE_PROPERTY || value === undefined) {
+        return false;
     }
 
-    declarations.push(text.slice(start));
-    return declarations;
+    const mark = value.indexOf(EXCLAMATION_MARK);
+    return mark === -1
+        ? value === TRUE_VALUE
+        : value.slice(0, mark).trimEnd() === TRUE_VALUE
+            && value.slice(mark + 1).trimStart().toLowerCase() === IMPORTANT;
 }
 
 /**
@@ -99,20 +90,27 @@ export function getCssInjectionMarkers(body: CssInjectionRuleBody): CssInjection
 
     if (declarationList) {
         const declarations = declarationList.type === NodeType.CssDeclarationList
-            ? declarationList.children.map(({ property, value, important }) => (
-                `${property.value}:${value.value}${important ? CSS_IMPORTANT : EMPTY}`
+            ? declarationList.children.flatMap(({ property, value, important }) => (
+                splitCssDeclarations(`${property.value}:${value.value}${important ? CSS_IMPORTANT : EMPTY}`)
             ))
-            : splitDeclarations(declarationList.value);
+            : splitCssDeclarations(declarationList.value);
 
-        for (const declaration of declarations) {
-            const match = MARKER_REGEX.exec(declaration);
-            if (match) {
-                remove ||= match[1] !== undefined;
-                // As in Extended CSS, the first declaration counts
-                debug ??= match[2];
+        for (const { text, hasCommentInValue } of declarations) {
+            remove ||= isRemovalDeclaration(text);
+
+            // Extended CSS compares the value with `true` and `global`, so any
+            // other text in it counts, also a comment. The first declaration is
+            // used.
+            const [name, value] = splitDeclaration(text);
+            if (name === DEBUG_PROPERTY) {
+                debug ??= hasCommentInValue ? EMPTY : value;
             }
         }
     }
 
-    return { remove, debug: debug === 'true' || debug === 'global', globalDebug: debug === 'global' };
+    return {
+        remove,
+        debug: debug === TRUE_VALUE || debug === GLOBAL_VALUE,
+        globalDebug: debug === GLOBAL_VALUE,
+    };
 }

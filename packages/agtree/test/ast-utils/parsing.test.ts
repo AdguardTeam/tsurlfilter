@@ -111,6 +111,8 @@ describe('parseAppList', () => {
     test('does not apply the regex-list exception to app lists', () => {
         // Apps never contain regexes, so the legacy list errors stay.
         expect(() => parseAppList('a||b')).toThrow('Empty value specified in the list');
+        expect(parseAppList('My App ~ Beta|x~~y|a~|b').children.map(({ value }) => value))
+            .toEqual(['My App ~ Beta', 'x~~y', 'a~', 'b']);
         expect(() => parseAppList('/(a||b)/')).toThrow('Empty value specified in the list');
     });
 });

@@ -588,7 +588,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
             throw new AdblockSyntaxError(UBO_ERRORS.NO_MATCHES_PATH_VALUE, start, end);
         }
         const valueEnd = ctx.ends[skipWsBack(ctx, closeParenTi - 1, valueStartTi)];
-        ScriptletBodyParser.rejectSecondSuffix(ctx, valueStartTi, closeParenTi);
+        ScriptletBodyParser.rejectSecondSuffix(ctx, valueStartTi, closeParenTi, valueEnd);
 
         data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_NAME_START] = start + 1;
         data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_NAME_END] = nameEnd;
@@ -612,13 +612,19 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
      *
      * @param ctx Parser context.
      * @param startTi First token of the path.
-     * @param endTi Exclusive end of the path.
+     * @param endTi Token index of the parenthesis that closes the call.
+     * @param valueEnd Source offset after the path, without white space.
      *
      * @throws AdblockSyntaxError if there is another modifier.
      */
-    private static rejectSecondSuffix(ctx: ParserContext, startTi: number, endTi: number): void {
+    private static rejectSecondSuffix(
+        ctx: ParserContext,
+        startTi: number,
+        endTi: number,
+        valueEnd: number,
+    ): void {
         const { types, source, ends } = ctx;
-        const isRegex = isRegexPattern(source, tokenStart(ctx, startTi), ends[endTi - 1]);
+        const isRegex = isRegexPattern(source, tokenStart(ctx, startTi), valueEnd);
         let isInClass = false;
         let depth = 0;
 
