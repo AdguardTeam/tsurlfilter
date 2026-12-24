@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** a rule with white space around the `$`, `,`, `~` or `=` of a
+  modifier list, e.g. `||example.org^ $third-party`, is reported as an error.
+- **BREAKING:** a rule is reported as an error if a domain of its `$domain`, `$to`
+  or `$denyallow` ends with a `~`, has two `~`, e.g.
+  `$domain=example.com~~example.net`, or starts with a `/` and is not a regular
+  expression, e.g. `$domain=/example`.
 - **BREAKING:** a rule with different `$domain` lists, e.g.
   `||example.com^$domain=example.org,domain=example.net`, is reported as an error.
 
@@ -20,12 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A `$badfilter` rule with a `$` in a regular expression, e.g.
-  `||example.com^$badfilter,removeparam=/a$b/`, disables the rule.
+- Rules with a `$` in the pattern are converted, e.g. `||example.com/ad$script.js`.
 - The first rule of a filter that starts with a byte order mark is converted
   correctly, and the text of its source rule has no byte order mark.
-- uBlock Origin redirect resources, e.g. `noop-vast2.xml`, convert to the
-  AdGuard resources.
+- uBlock Origin redirect resources, e.g. `google-analytics.com/analytics.js`,
+  convert to the AdGuard resources.
 - **BREAKING:** a rule with a redirect resource that AdGuard does not have is
   reported as an error.
 

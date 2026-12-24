@@ -495,7 +495,7 @@ const DOMAIN_ALIAS_OPTION_NAME = 'from';
  *
  * @returns True for `$domain` and its alias.
  */
-const isDomainModifier = (name: string): boolean => name === NETWORK_RULE_OPTIONS.DOMAIN
+export const isDomainModifier = (name: string): boolean => name === NETWORK_RULE_OPTIONS.DOMAIN
     || name === DOMAIN_ALIAS_OPTION_NAME;
 
 /**
