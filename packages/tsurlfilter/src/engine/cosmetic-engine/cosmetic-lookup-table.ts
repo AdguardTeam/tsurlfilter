@@ -8,7 +8,7 @@ import { COMMA_SEPARATOR, DomainModifier, PIPE_SEPARATOR } from '../../modifiers
 import { type Request } from '../../request';
 import { type CosmeticRule } from '../../rules/cosmetic-rule';
 import { SimpleRegex } from '../../rules/simple-regex';
-import { fastHash } from '../../utils/string-utils';
+import { fastHash, findNextNonWhitespace } from '../../utils/string-utils';
 
 /**
  * CosmeticLookupTable lets quickly lookup cosmetic rules for the specified hostname.
@@ -177,8 +177,11 @@ export class CosmeticLookupTable {
             return;
         }
 
-        // Classic domain lists end at the cosmetic separator; $domain values end inside the modifiers.
-        const separator = ruleParts.domainsEnd === ruleParts.separatorStart ? COMMA_SEPARATOR : PIPE_SEPARATOR;
+        // Only white space can stand between a classic domain list and the cosmetic separator.
+        // A $domain value ends inside the modifier list, so a `,` or a `]` follows it.
+        const { text, domainsEnd, separatorStart } = ruleParts;
+        const isClassicList = findNextNonWhitespace(text, domainsEnd, separatorStart) === separatorStart;
+        const separator = isClassicList ? COMMA_SEPARATOR : PIPE_SEPARATOR;
         const domains = domainsText.split(separator).map((d) => d.trim());
 
         if (!domains.length || domains.every((d) => d.startsWith('~'))) {
