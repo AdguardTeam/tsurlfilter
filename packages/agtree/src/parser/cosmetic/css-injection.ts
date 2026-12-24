@@ -121,7 +121,7 @@ function findOpenBrace(
                 parenDepth -= 1;
             }
         } else if (parenDepth === 0) {
-            const commentLength = cssCommentLength(types, ti, endTi);
+            const commentLength = tt === TokenType.Slash ? cssCommentLength(types, ti, endTi) : 0;
             if (commentLength > 0) {
                 ti += commentLength;
                 continue;
@@ -200,7 +200,7 @@ function findCloseBrace(
                 parenDepth -= 1;
             }
         } else if (parenDepth === 0) {
-            const commentLength = cssCommentLength(types, ti, endTi);
+            const commentLength = tt === TokenType.Slash ? cssCommentLength(types, ti, endTi) : 0;
             if (commentLength > 0) {
                 ti += commentLength;
                 continue;

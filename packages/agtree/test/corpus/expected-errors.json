@@ -35294,6 +35294,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:2496:insert-extra",
+    "sha256": "e9685ca4bedb50f14e4643b09e371abe2b66af4d24a45232c726b8ec50f41b3e",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:2496:swap-adjacent",
     "sha256": "e4bec06b29cdcd78e802cb7db1d7179a273ea4e82c5b6cd17eec434e644553f8",
     "options": [
@@ -40989,6 +41000,17 @@
   {
     "id": "mutation:711:insert-$",
     "sha256": "d6c3e9e4853306fc0e6bb11282f9f151011330b871b5fa6328fc409972285019",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:711:insert-extra",
+    "sha256": "a1be45b7188c01c295c62562cc5e9883a051d8c094efc496d0c94c88518f3a57",
     "options": [
       "bodies",
       "bodies-locations",

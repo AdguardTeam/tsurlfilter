@@ -27,10 +27,11 @@
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { CHAR_BACKSLASH } from '../../tokenizer/char-codes';
 import { TokenType } from '../../tokenizer/token-types';
-import { findUnescapedSlash, isRegexPattern } from '../../utils/regex-pattern';
-import { collectRegexValueRegions, type RegexValueRegion } from '../../utils/regex-value-regions';
+import { isRegexPattern } from '../../utils/regex-pattern';
+import { collectRegexValueRegions, isWholeRuleRegex, type RegexValueRegion } from '../../utils/regex-value-regions';
 import type { ParserContext } from '../context';
 import { regionEquals, skipWs, tokenStart } from '../context';
+import { rejectWhitespace } from '../misc/modifier';
 import { ModifierListParser } from '../misc/modifier-list';
 import { isPotentialNetModifier } from '../misc/shared';
 import type { StructuralParser } from '../types';
@@ -184,18 +185,14 @@ export class NetworkRuleParser implements StructuralParser {
         // Pattern starts here (source index)
         const patternStartIdx = tokenStart(ctx, ti);
 
-        // A `$` in a rule such as `/foo$bar=baz/` belongs to the regexp, even
-        // when a modifier name follows it. A rule with one more `/`, such as
-        // `/ads/$domain=/x/`, can end with a regexp value, so its separator is
-        // searched.
         const ruleEndIdx = ti < endTi ? ends[endTi - 1] : patternStartIdx;
-        const isWholeRuleRegex = isRegexPattern(source, patternStartIdx, ruleEndIdx)
-            && findUnescapedSlash(source, patternStartIdx + 1, ruleEndIdx) === ruleEndIdx - 1;
-        const sepTi = isWholeRuleRegex ? -1 : NetworkRuleParser.findNetSeparator(ctx, ti, endTi);
+        const isWholeRegex = ti < endTi && types[ti] === TokenType.Slash
+            && isWholeRuleRegex(source, patternStartIdx, ruleEndIdx);
+        const sepTi = isWholeRegex ? -1 : NetworkRuleParser.findNetSeparator(ctx, ti, endTi);
 
         const separatorSourceIdx = sepTi !== -1 ? tokenStart(ctx, sepTi) : NO_VALUE;
         const patternEndIdx = sepTi !== -1 ? separatorSourceIdx : ruleEndIdx;
-        const isRegex = isWholeRuleRegex || isRegexPattern(source, patternStartIdx, patternEndIdx);
+        const isRegex = isWholeRegex || isRegexPattern(source, patternStartIdx, patternEndIdx);
 
         d[dataOffset + NR_FLAGS_OFFSET] = isRegex ? flags | NR_FLAG_PATTERN_REGEX : flags;
         d[dataOffset + NR_PATTERN_START_OFFSET] = patternStartIdx;
@@ -204,6 +201,9 @@ export class NetworkRuleParser implements StructuralParser {
 
         // Parse modifiers (if separator found)
         if (sepTi !== -1) {
+            if (sepTi > ti) {
+                rejectWhitespace(ctx, sepTi - 1, sepTi);
+            }
             ModifierListParser.parse(ctx, sepTi + 1, dataOffset + NR_MODIFIER_RECORDS_OFFSET, dataOffset, endTi);
         } else {
             d[dataOffset + NR_MODIFIER_COUNT_OFFSET] = 0;

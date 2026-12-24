@@ -4,7 +4,8 @@
 
 import { describe, expect, test } from 'vitest';
 
-import type { NetworkRule } from '../../../src/nodes';
+import { type NetworkRule, ValueKind } from '../../../src/nodes';
+import { RegExpUtils } from '../../../src/utils/regexp';
 import { parseAst } from '../../helpers/parse';
 
 const parseNetworkRule = (rule: string): NetworkRule => parseAst(rule) as NetworkRule;
@@ -23,6 +24,7 @@ const MODIFIERS: [string, (regexp: string) => string][] = [
     ['cookie with an option', (regexp) => `cookie=${regexp};maxAge=3600`],
     ['domain', (regexp) => `domain=${regexp}`],
     ['domain list', (regexp) => `domain=example.org|${regexp}|~${regexp}`],
+    ['domain list with spaces', (regexp) => `domain=example.org| ${regexp} |~${regexp} | ${regexp}`],
     ['header', (regexp) => `header=set-cookie:${regexp}`],
     ['requestheader', (regexp) => `requestheader=set-cookie:${regexp}`],
     ['responseheader', (regexp) => `responseheader=set-cookie:${regexp}`],
@@ -61,11 +63,29 @@ describe('regexp values of network rule modifiers', () => {
     });
 
     test.each([
-        ['removeparam=/a,b/ ,script', 'Unexpected text after the modifier name'],
+        ['removeparam=/a,b/ ,script', 'White space is not allowed next to a separator of the modifier list'],
         ['removeparam=/a/ ,script', 'White space is not allowed next to a separator of the modifier list'],
         ['urlskip=/a,b/ ,script', 'White space is not allowed next to a separator of the modifier list'],
     ])('rejects a space before the next modifier: %s', (list, message) => {
         expect(() => parseNetworkRule(`||example.com^$${list}`)).toThrow(message);
+    });
+
+    test.each([
+        ['/a/', ValueKind.Regex],
+        ['/a/i', ValueKind.Regex],
+        ['/a/b/', ValueKind.Regex],
+        ['/a[/]b/', ValueKind.Regex],
+        [String.raw`/a\/b/`, ValueKind.Regex],
+        ['/a/b', undefined],
+        [String.raw`/a\/`, undefined],
+        ['//', undefined],
+        ['a/', undefined],
+    ])('reads the kind of %s', (value, kind) => {
+        expect(parseNetworkRule(`||example.com^$removeparam=${value}`).modifiers!.children[0].value).toMatchObject({
+            value,
+            ...(kind && { kind }),
+        });
+        expect(RegExpUtils.isRegexPattern(value.replace(/i$/, ''))).toBe(kind !== undefined);
     });
 
     test('splits a value that only looks like a regexp', () => {

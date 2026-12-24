@@ -1684,7 +1684,7 @@
                 "old": "accepted",
                 "new": "rejected"
             },
-            "changelog": "CHANGELOG.md#**BREAKING:** an `#$#` rule with an unclosed or empty block, e.g."
+            "changelog": "CHANGELOG.md#**BREAKING:** an `#$#` rule with an empty block, e.g. `#$#body { ; }` or"
         },
         {
             "id": "V5-D045",

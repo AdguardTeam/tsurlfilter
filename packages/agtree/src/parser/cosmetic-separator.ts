@@ -30,7 +30,7 @@ const SEP_IDX_MASK = 0x00ff_ffff;
  * MAX_SEP_TOKEN_COUNT`, all reads up to `types[i + 4]` are safe without
  * per-step bounds checks.
  */
-const MAX_SEP_TOKEN_COUNT = 5;
+export const MAX_SEP_TOKEN_COUNT = 5;
 
 /**
  * Unpacks the separator token count from a packed separator value.

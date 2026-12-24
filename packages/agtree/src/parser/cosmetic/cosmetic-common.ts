@@ -78,7 +78,8 @@ export function parseCommonCosmeticHeader(
     let domainStartTi = headerStartTi;
     let hasAdgMods = false;
 
-    if (hasAdgModifierList(ctx, headerStartTi, endTi)) {
+    // The first check saves a call for the most rules
+    if (types[headerStartTi] === TokenType.OpenSquare && hasAdgModifierList(ctx, headerStartTi, endTi)) {
         const closeBracketTi = findAdgModifierListEnd(ctx, headerStartTi + 2, endTi);
 
         if (closeBracketTi < 0 || closeBracketTi >= sepTokenIndex) {

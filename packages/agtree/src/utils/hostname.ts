@@ -4,12 +4,11 @@
 
 import { getHostname } from 'tldts';
 
+import { CHAR_DOT, CHAR_HYPHEN } from '../tokenizer/char-codes';
+
 const MAX_HOSTNAME_LENGTH = 253;
 const MAX_LABEL_LENGTH = 63;
 const MIN_TOP_LEVEL_LABEL_LENGTH = 2;
-
-const CHAR_HYPHEN = 0x2d;
-const CHAR_DOT = 0x2e;
 
 /**
  * Checks whether a character is an ASCII letter.
@@ -89,5 +88,7 @@ export function isHostname(text: string): boolean {
  * @returns Whether the text is a hostname.
  */
 export function isHostnameAfterIp(text: string): boolean {
-    return getHostname(text) === text.toLowerCase();
+    // `getHostname` keeps the case of non-ASCII letters
+    const hostname = text.toLowerCase();
+    return getHostname(hostname) === hostname;
 }

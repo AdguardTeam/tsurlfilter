@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `$badfilter` rule with a `$` in a regular expression, e.g.
+  `||example.com^$badfilter,removeparam=/a$b/`, disables the rule.
+
 ### Security
 
 ## [3.0.1] - 2026-12-11
