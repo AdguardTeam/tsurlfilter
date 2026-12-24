@@ -15,8 +15,7 @@ export enum CommentKind {
     Preprocessor = 1,
     Hint = 2,
     Metadata = 3,
-    Config = 4,
-    Agent = 5,
+    Agent = 4,
 }
 
 /**

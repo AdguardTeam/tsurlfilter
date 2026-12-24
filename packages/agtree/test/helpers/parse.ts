@@ -55,6 +55,7 @@ import type {
 } from '../../src/nodes';
 import { CosmeticRuleType, NetworkRuleType, RuleCategory } from '../../src/nodes';
 import { CosmeticRuleDataReader, NetworkRuleDataReader, RuleKind } from '../../src/parser';
+import { CommentParser } from '../../src/parser/comment/classifier';
 import {
     createParserContext,
     initParserContext,
@@ -226,6 +227,10 @@ export function parseSpecializedRule(
     const structural = parser.parseStructural(input, parserOptions);
     const { ctx } = structural;
     if (archetype.category === RuleCategory.Comment) {
+        // The builder reads the records of a comment, not of another category
+        if (structural.kind !== RuleKind.Comment) {
+            CommentParser.parse(ctx);
+        }
         return CommentAstBuilder.parse(input, ctx.data, 0, parserOptions);
     }
     if (archetype.category === RuleCategory.Network) {

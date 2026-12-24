@@ -39,6 +39,18 @@ const cases = [{
         domains: ['example.org'],
     },
 }, {
+    id: 'html-attr-escaped-backslash-001',
+    input: String.raw`example.org$$[attr="a\\"]`,
+    spec: ['HTML-02'],
+    options: { bodies: { html: true } },
+    facts: {
+        kind: 'Cosmetic',
+        type: 'HtmlFilteringRule',
+        syntax: 'AdGuard',
+        exception: false,
+        domains: ['example.org'],
+    },
+}, {
     id: 'cos-html-adg-004',
     input: 'example.org$$[attr=""" value with quotes"]',
     spec: ['HTML-02'],

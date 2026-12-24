@@ -12,8 +12,8 @@ import {
     CM_PREP_PARAMS_END_OFFSET,
     CM_PREP_PARAMS_START_OFFSET,
     CM_PREP_PL_DATA_OFFSET,
+    PreprocessorDirective,
 } from '../../parser/comment/preprocessor';
-import { regionEquals } from '../../parser/context';
 import {
     combineSyntax,
     SYNTAX_ADG,
@@ -25,30 +25,19 @@ import { ParameterListAstBuilder } from '../misc/parameter-list';
 import { ValueAstBuilder } from '../misc/value';
 import type { ParseOptions } from '../options';
 
-const IF_DIRECTIVE = 'if';
-const SAFARI_CB_AFFINITY_DIRECTIVE = 'safari_cb_affinity';
-
 /**
- * Explicit compatibility table for preprocessor directives.
- *
- * Maps directive names to their syntax bitflags. It has every directive that the
- * parser recognizes.
+ * Syntaxes of the directives.
  *
  * @see https://adguard.com/kb/general/ad-filtering/create-own-filters/#pre-processor-directives
  * @see https://github.com/nickspaargaren/no-google/wiki/AdGuard-Specific-Syntax#pre-processor-directives
  */
-const DIRECTIVE_SYNTAX: ReadonlyMap<string, SyntaxFlags> = new Map([
-    // Conditional compilation — both ADG and UBO
-    ['if', combineSyntax(SYNTAX_ADG, SYNTAX_UBO)],
-    ['else', combineSyntax(SYNTAX_ADG, SYNTAX_UBO)],
-    ['endif', combineSyntax(SYNTAX_ADG, SYNTAX_UBO)],
-
-    // File inclusion — both ADG and UBO
-    ['include', combineSyntax(SYNTAX_ADG, SYNTAX_UBO)],
-
-    // AdGuard-only directives
-    ['safari_cb_affinity', SYNTAX_ADG],
-]);
+const DIRECTIVE_SYNTAX: Readonly<Record<PreprocessorDirective, SyntaxFlags>> = {
+    [PreprocessorDirective.If]: combineSyntax(SYNTAX_ADG, SYNTAX_UBO),
+    [PreprocessorDirective.Else]: combineSyntax(SYNTAX_ADG, SYNTAX_UBO),
+    [PreprocessorDirective.Endif]: combineSyntax(SYNTAX_ADG, SYNTAX_UBO),
+    [PreprocessorDirective.Include]: combineSyntax(SYNTAX_ADG, SYNTAX_UBO),
+    [PreprocessorDirective.SafariCbAffinity]: SYNTAX_ADG,
+};
 
 /**
  * Builds {@link PreProcessorCommentRule} AST nodes from parsed data.
@@ -83,28 +72,24 @@ export class PreprocessorCommentAstBuilder {
 
         const name = ValueAstBuilder.parse(source, nameStart, nameEnd, options.isLocIncluded ?? false);
 
-        // Look up directive syntax from the explicit compatibility table.
-        // Default to ADG | UBO for any directive not in the table, since the
-        // `!#` prefix itself is only recognized by AdGuard and uBlock Origin.
-        const directiveName = source.slice(nameStart, nameEnd);
-        const syntax: SyntaxFlags = DIRECTIVE_SYNTAX.get(directiveName)
-            ?? combineSyntax(SYNTAX_ADG, SYNTAX_UBO);
+        // The parser accepts only the names of the known directives
+        const directive = source.slice(nameStart, nameEnd) as PreprocessorDirective;
 
         const result: PreProcessorCommentRule = {
             type: CommentRuleType.PreProcessorCommentRule,
             category: RuleCategory.Comment,
-            syntax,
+            syntax: DIRECTIVE_SYNTAX[directive],
             name,
         };
 
         if (paramsStart !== -1 && paramsStart < paramsEnd) {
-            if (regionEquals(source, nameStart, nameEnd, IF_DIRECTIVE)) {
+            if (directive === PreprocessorDirective.If) {
                 result.params = LogicalExpressionAstBuilder.parse(
                     source,
                     data.subarray(dataOffset + CM_PREP_LE_DATA_OFFSET),
                     options.isLocIncluded ?? false,
                 );
-            } else if (regionEquals(source, nameStart, nameEnd, SAFARI_CB_AFFINITY_DIRECTIVE)) {
+            } else if (directive === PreprocessorDirective.SafariCbAffinity) {
                 result.params = ParameterListAstBuilder.parse(
                     source,
                     data.subarray(dataOffset + CM_PREP_PL_DATA_OFFSET),

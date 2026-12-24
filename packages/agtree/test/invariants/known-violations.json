@@ -913,12 +913,6 @@
   },
   {
     "invariant": "RT-AST",
-    "family": "grammar:cross-family/CommentRule",
-    "count": 769,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-AST",
     "family": "grammar:cross-family/CssInjectionRule",
     "count": 186,
     "issue": "library-defect"
@@ -949,20 +943,8 @@
   },
   {
     "invariant": "RT-AST",
-    "family": "grammar:cross-family/PreProcessorCommentRule",
-    "count": 89,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-AST",
     "family": "grammar:cross-family/ScriptletInjectionRule",
     "count": 97,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-FIX",
-    "family": "grammar:cross-family/CommentRule",
-    "count": 46,
     "issue": "library-defect"
   },
   {
@@ -987,12 +969,6 @@
     "invariant": "RT-FIX",
     "family": "grammar:cross-family/JsInjectionRule",
     "count": 117,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-FIX",
-    "family": "grammar:cross-family/MetadataCommentRule",
-    "count": 21,
     "issue": "library-defect"
   },
   {
@@ -1207,12 +1183,6 @@
   },
   {
     "invariant": "RT-TEXT",
-    "family": "grammar:cross-family/CommentRule",
-    "count": 878,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-TEXT",
     "family": "grammar:cross-family/CssInjectionRule",
     "count": 824,
     "issue": "library-defect"
@@ -1237,20 +1207,8 @@
   },
   {
     "invariant": "RT-TEXT",
-    "family": "grammar:cross-family/MetadataCommentRule",
-    "count": 21,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-TEXT",
     "family": "grammar:cross-family/NetworkRule",
     "count": 52,
-    "issue": "library-defect"
-  },
-  {
-    "invariant": "RT-TEXT",
-    "family": "grammar:cross-family/PreProcessorCommentRule",
-    "count": 89,
     "issue": "library-defect"
   },
   {

@@ -198,6 +198,11 @@ export const CHAR_LOWER_E = 'e'.charCodeAt(0);
 export const CHAR_LOWER_F = 'f'.charCodeAt(0);
 
 /**
+ * Lowercase letter `z`.
+ */
+export const CHAR_LOWER_Z = 'z'.charCodeAt(0);
+
+/**
  * Uppercase letter `A`.
  */
 export const CHAR_UPPER_A = 'A'.charCodeAt(0);

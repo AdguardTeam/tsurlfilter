@@ -182,6 +182,46 @@ const cases = [{
         marker: '!',
     },
 }, {
+    id: 'cmt-header-diff-003',
+    input: '! Diff-Name: patch-1',
+    spec: ['CMT-03'],
+    facts: {
+        kind: 'Comment',
+        type: 'MetadataCommentRule',
+        syntax: 'Common',
+        marker: '!',
+    },
+}, {
+    id: 'cmt-header-hyphen-001',
+    input: '! Last-Modified: 2024-01-01',
+    spec: ['CMT-03'],
+    facts: {
+        kind: 'Comment',
+        type: 'MetadataCommentRule',
+        syntax: 'Common',
+        marker: '!',
+    },
+}, {
+    id: 'cmt-header-hyphen-002',
+    input: '! Last  modified: 2024-01-01',
+    spec: ['CMT-03'],
+    facts: {
+        kind: 'Comment',
+        type: 'MetadataCommentRule',
+        syntax: 'Common',
+        marker: '!',
+    },
+}, {
+    id: 'cmt-header-hyphen-003',
+    input: '! Last--Modified: 2024-01-01',
+    spec: ['CMT-03'],
+    facts: {
+        kind: 'Comment',
+        type: 'CommentRule',
+        syntax: 'Common',
+        marker: '!',
+    },
+}, {
     id: 'cmt-header-diff-002',
     input: '! Diff-Expires: 1 hours',
     spec: ['CMT-03'],

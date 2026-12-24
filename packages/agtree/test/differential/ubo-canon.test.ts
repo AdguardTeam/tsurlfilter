@@ -282,6 +282,26 @@ describe('uBO canonical extraction', () => {
         expect(header[UboCanonField.RhHeader]).toBe('link');
     });
 
+    it.each([
+        ['! Diff-Path: a', UboCanonSubtype.Metadata],
+        ['! Last-Modified: a', UboCanonSubtype.Metadata],
+        ['! Last  modified: a', UboCanonSubtype.Metadata],
+        ['! Redirect: a', UboCanonSubtype.Metadata],
+        ['!#endif//a', UboCanonSubtype.Preparser],
+        ['!#include a', UboCanonSubtype.Preparser],
+        ['!#------', UboCanonSubtype.Comment],
+        ['!#includes', UboCanonSubtype.Comment],
+    ])('classifies the comment %s', (text, subtype) => {
+        expect(UboCanon.record(text, {
+            kind: 'comment',
+            flavor: null,
+            accepted: true,
+            exception: false,
+            error: null,
+            unsupported: false,
+        }).subtype).toBe(subtype);
+    });
+
     it('classifies metadata, hints, and preprocessor directives with raw values', () => {
         const metadata = UboCanon.record('! Title: example.org', {
             kind: 'comment',
