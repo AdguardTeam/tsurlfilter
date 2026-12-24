@@ -273,9 +273,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - **BREAKING:** AGLint configuration comments, e.g. `! aglint-disable`, are no
   longer parsed into `ConfigCommentRule`. They are plain `CommentRule` nodes
   that keep the original text.
-- **BREAKING:** `ConfigCommentRule`, `ConfigCommentGenerator`,
-  `cloneConfigCommentRule`, `AGLINT_COMMAND_PREFIX`, `NodeType.ConfigNode` and
-  `CommentRuleType.ConfigCommentRule` are removed.
+- **BREAKING:** `ConfigCommentRule`, `ConfigCommentParser`,
+  `AGLINT_COMMAND_PREFIX` and `CommentRuleType.ConfigCommentRule` are removed.
 - **BREAKING:** the legacy `converter`, `generator`, `nodes` and `ast-utils`
   implementations are replaced by the pipeline stack.
 - **BREAKING:** the `platform-helpers` utilities, replaced by `Platform`
