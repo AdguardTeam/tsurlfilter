@@ -25,24 +25,28 @@ topological publish order.
    [`show-release-contents`] action, and uploads the `.tgz` as an Actions
    artifact. The reviewer reads them in this job on the run page before
    approving the environment gate; the approval dialog does not show them.
-3. **Publish** — publishes the `.tgz` to npm with OIDC trusted publishing,
+3. **Check dependency floors** — checks the uploaded `.tgz` against the lowest
+   allowed versions of its `@adguard/*` dependencies, in a job without secrets.
+   [`DEPLOYMENT.md`](../../DEPLOYMENT.md#publishing-order) describes the checks.
+   Nothing is published when this job does not succeed.
+4. **Publish** — publishes the `.tgz` to npm with OIDC trusted publishing,
    under the computed dist-tag. With the `publish_target: ak` input the npm
    leg is skipped and the `.tgz` goes to the internal Artifact Keeper npm
    registry instead (used for dnr-rulesets releases, whose public npm package
    is fed by the weekly `latest`-line snapshot of
    `publish-stable-dnr-rulesets.yml`).
-4. **Tag** — creates the `<package>-v<version>` tag on the target ref **only
+5. **Tag** — creates the `<package>-v<version>` tag on the target ref **only
    after the publish leg has succeeded** (npm or Artifact Keeper;
    `force: false`, the shared `git-tag.yml` default, so an existing tag is never
    silently moved — a re-run of an already-released version fails instead of
    rewriting history).
-5. **Release legs (parallel)** — two sibling jobs with the same guard:
+6. **Release legs (parallel)** — two sibling jobs with the same guard:
    **private release** creates the GitHub Release of record in this
    repository, and **mirror and release** mirrors refs to the public repo and
    creates the public GitHub Release. Both attach the same changelog and
    package. The private leg is forward-only: versions released before it
    existed are not backfilled.
-6. **Notify** — posts a Slack success message after both release legs
+7. **Notify** — posts a Slack success message after both release legs
    succeeded; a separate job alerts the channel when any leg of the unattended
    release fails.
 
@@ -53,11 +57,11 @@ topological publish order.
 | `package` | string | *required* | Package directory name under `packages/`; also the tag prefix and `.tgz` base name (e.g. `agtree`) |
 | `npm_package_name` | string | *required* | npm package name for the Slack notification (e.g. `@adguard/agtree`) |
 | `target_repo` | string | *required* | Public mirror repo (e.g. `AdguardTeam/tsurlfilter`) |
-| `ref` | string | `''` | Ref to publish (merge commit SHA) — pin to the release PR merge commit; an empty ref checks out the current `master` tip. |
+| `ref` | string | `''` | Ref to publish (merge commit SHA) — pin to the release PR merge commit; an empty ref checks out the commit that started the run, for a manual run the tip of the selected branch. |
 | `team` | string | `extensions` | Team label for runner selection |
 | `environment` | string | `npm` | GitHub environment for npm publish protection rules |
 | `slack_channel` | string | `#adguard-extension-vcs` | Slack channel for release notifications |
-| `dry_run` | boolean | `false` | Run `npm publish` with `--dry-run` (no registry contact). For CI testing. |
+| `dry_run` | boolean | `false` | Run `npm publish` with `--dry-run`: nothing is published, but npm still contacts the registry and fails if a non-deprecated stable version is already published; a published prerelease or deprecated version still passes. For CI testing. |
 | `publish_target` | string | `npm` | Registry to publish to: `npm` (default) or `ak` (internal Artifact Keeper npm registry) |
 
 ## Tag convention
@@ -122,8 +126,9 @@ Notification failures are non-blocking.
 
 ### "No released version found in CHANGELOG.md"
 
-The selected package or one of its workspace dependencies has no normalized
-release heading. Every publishable changelog must use bracket version headings
+A publishable package has no normalized release heading. The script checks the
+changelog of every package, also of the ones that the released package does not
+depend on. Every publishable changelog must use bracket version headings
 (`## [X.Y.Z] - date`). A `v` prefix (`## [v6.0.2]`) is not supported.
 
 ### npm publish fails with a 409
@@ -136,18 +141,19 @@ right recovery depends on what completed before the failure:
   original run so the tag, private release, and public release complete for the
   already published version — a fresh dispatch would rebuild and die at this 409 without ever
   re-attempting the tag/release.
-- **Nothing was published** (e.g. a genuine pre-publish failure): bump the
+- **This release did not publish it** (the version was on npm before): bump the
   version via the prepare workflow and release the new version.
 
 ### Tag already exists (git-tag fails)
 
 The tag `<package>-v<version>` already points at the published commit. Tags are
-created with `force: false` (never silently moved) and only **after** the npm
-publish succeeds, so a re-run of an already-completed release fails at the tag
-step instead of rewriting history. This is expected: the version is already on
-the registry and the tag exists. The tag does not prove both GitHub Releases
-exist — it is pushed before either release job starts and stays when one of
-them fails, and versions from before this change have no private release.
+created with `force: false` (never silently moved) and only **after** the
+publish step succeeds. A new run of an already released version does not get
+this far, because its publish step fails first (see above). The tag step fails
+when only this job runs again, or when somebody created the tag by hand. The
+tag does not prove both GitHub Releases exist — it is pushed before either
+release job starts and stays when one of them fails, and versions from before
+this change have no private release.
 Check both release jobs of the original run and re-run the failed ones. To
 ship the same change again, bump the version via the prepare workflow. A
 `dry_run` re-run never hits this — under
@@ -157,11 +163,16 @@ ship the same change again, bump the version via the prepare workflow. A
 
 Go to **Actions → Publish release → Run workflow** and trigger the caller with
 `package` and the `ref` pinned to the merge commit SHA of the release PR. Do
-not leave `ref` empty: the changelog at the current `master` tip may already
-describe a newer version, and an empty `ref` publishes whatever it says. For
+not leave `ref` empty: it publishes whatever the changelog says at the tip of
+the branch selected for the run, and that may already be a newer version. For
 failures after something has already been published, re-dispatching is not
 safe — see ["Re-running a release manually"](../../DEPLOYMENT.md#re-running-a-release-manually)
-in `DEPLOYMENT.md` for the right recovery path. Optionally set `dry_run: true`
-to validate the pipeline without touching the registry.
+in `DEPLOYMENT.md` for the right recovery path.
+
+Optionally set `dry_run: true` to validate the pipeline: it does not publish,
+tag, or release, but `--dry-run` still contacts the registry and fails if a
+non-deprecated stable version is already published; a published prerelease or
+deprecated version still passes. An npm dry-run also still needs approval in the
+`npm` environment; the Artifact Keeper publish is ungated.
 
 [`show-release-contents`]: https://github.com/AdGuardSoftwareLimited/ext-shared-actions/tree/master/.github/actions/show-release-contents
