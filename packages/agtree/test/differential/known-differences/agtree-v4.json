@@ -2067,7 +2067,7 @@
                     "error": "Scriptlet 'rpnt' has no AdGuard equivalent"
                 }
             },
-            "changelog": "CHANGELOG.md#uBlock Origin and Adblock Plus scriptlets without an AdGuard equivalent, e.g."
+            "changelog": "CHANGELOG.md#**BREAKING:** uBlock Origin and Adblock Plus scriptlets without an AdGuard"
         },
         {
             "id": "V4-D037",
@@ -2297,7 +2297,7 @@
                     "error": "Redirect resource 'hd-main.js' has no AdGuard equivalent"
                 }
             },
-            "changelog": "CHANGELOG.md#Conversion to AdGuard syntax reports an error instead of returning a rule that"
+            "changelog": "CHANGELOG.md#**BREAKING:** conversion to AdGuard syntax reports an error instead of"
         },
         {
             "id": "V4-D043",
@@ -2387,7 +2387,7 @@
                 "old": "accepted",
                 "new": "rejected"
             },
-            "changelog": "CHANGELOG.md#An `#$#` rule with an unclosed or empty block, e.g. `#$#.ad { color: red` or"
+            "changelog": "CHANGELOG.md#**BREAKING:** an `#$#` rule with an unclosed or empty block, e.g."
         },
         {
             "id": "V4-D047",
@@ -2545,7 +2545,7 @@
                     "error": "Pseudo-class ':others()' has no AdGuard equivalent"
                 }
             },
-            "changelog": "CHANGELOG.md#Conversion to AdGuard syntax reports an error instead of returning a rule that"
+            "changelog": "CHANGELOG.md#**BREAKING:** conversion to AdGuard syntax reports an error instead of"
         },
         {
             "id": "V4-D054",
@@ -2583,7 +2583,7 @@
                     "error": "The rule has more than one 'domain' modifier"
                 }
             },
-            "changelog": "CHANGELOG.md#Conversion to AdGuard syntax reports an error instead of returning a rule that"
+            "changelog": "CHANGELOG.md#**BREAKING:** conversion to AdGuard syntax reports an error instead of"
         }
     ]
 }

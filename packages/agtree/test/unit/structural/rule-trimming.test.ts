@@ -7,10 +7,12 @@
 
 import { describe, expect, it } from 'vitest';
 
+import type { ParserCapacity } from '../../../src/ast-builder/capacity';
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
 import { FilterListPipeline } from '../../../src/filter-list/pipeline';
 import { FilterListScanner } from '../../../src/filter-list/scanner';
+import { MAX_TOKEN_CAPACITY } from '../../../src/limits';
 import { findRuleEnd, findRuleStart, isBlankLine } from '../../../src/utils/rule-range';
 
 const lineTypes = (list: string): string[] => (
@@ -66,6 +68,17 @@ describe('line break inside a single rule', () => {
             expect(thrown).toBeInstanceOf(AdblockSyntaxError);
             expect(thrown).toMatchObject({ message: 'A rule cannot contain a line break', start, end });
         }
+    });
+
+    it.each<[string, ParserCapacity]>([
+        ['more tokens than the hard cap', {}],
+        ['more tokens than a buffer that cannot grow', { tokenCapacity: 4, grow: false }],
+    ])('reports the line break of a text with %s', (_, capacity) => {
+        const input = `||a.b^\n${'.'.repeat(MAX_TOKEN_CAPACITY)}`;
+        const parser = new RuleParserPipeline(capacity);
+
+        expect(() => parser.parse(input)).toThrow(AdblockSyntaxError);
+        expect(() => parser.parse(input)).toThrow('A rule cannot contain a line break');
     });
 
     it.each(['\n||a^', '||a^\n', '||a^\r\n'])('accepts the padding of %j', (input) => {

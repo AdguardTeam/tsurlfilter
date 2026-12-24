@@ -69,6 +69,7 @@ export class FilterListConverter extends BaseConverter {
         const convertedFilterList: FilterList = {
             type: 'FilterList',
             children: [],
+            byteOrderMark: filterListNode.byteOrderMark,
             trailingLineBreak: filterListNode.trailingLineBreak,
         };
 

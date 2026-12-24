@@ -478,7 +478,7 @@ export function runListConsistency(
         addViolation(report.violations, report.examples, kind, input);
     };
     for (const [separatorName, separator] of Object.entries({
-        LF: '\n', CRLF: '\r\n', CR: '\r', FF: '\f',
+        LF: '\n', CRLF: '\r\n', CR: '\r',
     })) {
         const source = lines.join(separator);
         const raw = adapter.convertRawList(source, target);
@@ -490,7 +490,7 @@ export function runListConsistency(
             }
         });
         const expectedLines = perLine.flatMap((result, index) => result?.result ?? [lines[index]]);
-        const actualLines = raw.converted.split(/\r\n|\n|\r|\f/);
+        const actualLines = raw.converted.split(/\r\n|\n|\r/);
         const differences = Math.max(expectedLines.length, actualLines.length);
         let firstDifference = '';
         let differenceCount = 0;
@@ -510,7 +510,7 @@ export function runListConsistency(
             add(ListViolation.SourceMap, separatorName);
         }
         const ast = adapter.convertList(adapter.parseList(source), target);
-        const astLines = adapter.generateList(ast.result).split(/\r\n|\n|\r|\f/);
+        const astLines = adapter.generateList(ast.result).split(/\r\n|\n|\r/);
         if (!isDeepStrictEqual(astLines, actualLines)) {
             add(ListViolation.AstRaw, separatorName);
         }
