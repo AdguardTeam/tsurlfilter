@@ -14,6 +14,7 @@ import {
     CHAR_COMMA,
     CHAR_DOLLAR_SIGN,
     CHAR_EQUALS_SIGN,
+    CHAR_HYPHEN,
     CHAR_PIPE,
     CHAR_SLASH,
 } from '../tokenizer/char-codes';
@@ -76,7 +77,7 @@ function isModifierNameStartChar(code: number): boolean {
  * @returns `true` for a modifier-name character.
  */
 function isModifierNameChar(code: number): boolean {
-    return isModifierNameStartChar(code) || code === 0x2d; // -
+    return isModifierNameStartChar(code) || code === CHAR_HYPHEN;
 }
 
 /**

@@ -11,8 +11,8 @@
 
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { TokenType } from '../../tokenizer/token-types';
-import { getModifierValueForm } from '../../utils/modifier-value-form';
-import { isRegexLiteral } from '../../utils/regex-pattern';
+import { getModifierValueForm, ModifierValueForm } from '../../utils/modifier-value-form';
+import { isRegexValue } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
 import {
     regionEquals,
@@ -253,6 +253,7 @@ export class ModifierParser implements RecordParser {
         let valStart = NO_VALUE;
         let valEnd = NO_VALUE;
         let valTokenStartTi = tokenCount; // Token index at start of value
+        let form = ModifierValueForm.Standard;
 
         if (ti >= tokenCount || types[ti] === TokenType.Comma) {
             // No value — modifier is complete
@@ -268,7 +269,7 @@ export class ModifierParser implements RecordParser {
                 ? tokenStart(ctx, ti)
                 : ctx.ends[ti - 1];
 
-            const form = getModifierValueForm(ctx.source, nameStartIdx, nameEndIdx);
+            form = getModifierValueForm(ctx.source, nameStartIdx, nameEndIdx);
             const valEndTi = ti < tokenCount ? ValueParser.parse(ctx, ti, tokenCount, form) : ti;
 
             // `$name=` with an empty value: 4.x rejects every modifier this
@@ -300,9 +301,14 @@ export class ModifierParser implements RecordParser {
             ? getModifierValueKind(ctx.source, nameStartIdx, nameEndIdx)
             : MOD_KIND_UNKNOWN;
 
-        // The name does not tell the kind, so the value does
-        if (valueKind === MOD_KIND_UNKNOWN && valStart !== NO_VALUE
-            && isRegexLiteral(ctx.source, valStart, valEnd)) {
+        // The name does not tell the kind, so the value does. Only a value in the
+        // standard form can be one regexp.
+        if (
+            valueKind === MOD_KIND_UNKNOWN
+            && valStart !== NO_VALUE
+            && form === ModifierValueForm.Standard
+            && isRegexValue(ctx.source, valStart, valEnd)
+        ) {
             valueKind = MOD_KIND_REGEX;
         }
 
