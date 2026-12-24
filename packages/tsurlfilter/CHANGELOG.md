@@ -19,20 +19,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** a line that is only a hostname, e.g. `file-ad`, is a host rule, so
   `DnsEngine` blocks only this host.
 - **BREAKING:** `HostRule.getHostnames()` returns the hostnames in lower case.
-- **BREAKING:** a CSS injection rule with an empty block, e.g. `#$#body { ; }`, is
-  not loaded.
-- **BREAKING:** a CSS injection rule with an at-rule other than `@media` is not
-  loaded.
-- **BREAKING:** a rule with `##+js` without parentheses is not loaded.
-- **BREAKING:** a rule with an argument in `:remove()`, e.g. `##.ad:remove(1)`, is
-  not loaded.
-- A CSS injection rule that has `remove: true` next to other declarations, e.g.
-  `#$#.ad { remove: true; padding: 0; }`, removes the element.
-- An empty `#%#//scriptlet()` is loaded only as an exception rule.
-- A line such as `## .ad` is loaded as an element hiding rule, not as a comment.
-- An empty hint `!+`, a wrong directive, e.g. `!#ifx`, and an agent with two
-  versions, e.g. `[AdGuard 1.0 2.0]`, are listed in the conversion errors of the
-  filter list.
+- **BREAKING:** a CSS injection rule with an empty block, e.g. `#$#body { ; }`,
+  with an `@media` in another `@media`, or with a second block, e.g.
+  `#$#.ad { top: 0; } .b { top: 0; }`, is not loaded.
+- **BREAKING:** a rule with an argument in `:remove()`, e.g. `##.ad:remove(1)`, or
+  without an argument in `:matches-media()` is not loaded.
+- **BREAKING:** a network rule is not loaded if a domain of its `$domain` ends with
+  a `~`, has two `~`, e.g. `$domain=example.com~~example.net`, or starts with a
+  `/` and is not a regular expression, e.g. `$domain=/example|example.com`.
+- A CSS injection rule with `remove: true` keeps its `debug` declaration, e.g. in
+  `#$#.ad { remove: true; debug: true; }`.
+- **BREAKING:** an empty `#%#//scriptlet()` is loaded only as an exception rule.
+- **BREAKING:** a line such as `## .ad` is loaded as an element hiding rule, not
+  as a comment.
+- A wrong directive, e.g. `!#ifx`, is listed in the conversion errors of the filter
+  list.
 
 ### Deprecated
 
@@ -51,6 +52,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `$script,domain=/^[a-z]{1,2}\.com$/` or `$script,domain=example.org | example.com`.
 - `Engine` loads rules with a cosmetic separator in a regular expression, e.g.
   `||example.com^$removeparam=/^id$$/` or `[$path=/a|b##c/]example.com##.ad`.
+- `Engine` loads CSS injection rules with a comment next to `remove: true`, e.g.
+  `#$?#.ad { remove: true /* comment */; }`.
+- `Engine` loads network rules with a `$` in the pattern, e.g.
+  `||example.com/ad$script.js`.
 - `Engine` applies HTML filtering rules with a separator in the body, e.g.
   `example.com$$div:contains(a$$b)`, and rules with a modifier list and a `]` in the
   domain, e.g. `[$path=/page]/^[a-z]+\.com$/##.ad`, on the right pages.
