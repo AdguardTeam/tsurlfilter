@@ -51,6 +51,22 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
         generate: (n) => `[$path=${repeat('/[|', n)}]a.com##.ad`,
     },
     {
+        id: 'path-header-list-classes-with-slash',
+        generate: (n) => `[$path=${repeat('/[/|', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-mixed-classes',
+        generate: (n) => `[$path=${repeat('/\\[/|/[/|', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-closed-classes',
+        generate: (n) => `[$path=${repeat('/[/]x|', n)}]a.com##.ad`,
+    },
+    {
+        id: 'header-modifiers-with-classes',
+        generate: (n) => `[$${repeat('path=/[/,header=a:/[/,replace=/[/,', n)}]a.com##.ad`,
+    },
+    {
         id: 'scriptlet-escaped-quotes',
         quadraticMetric: QuadraticMetric.Allocation,
         generate: (n) => `a.com#%#//scriptlet('log', '${repeat("b\\'", n)}')`,
@@ -154,6 +170,10 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     {
         id: 'hint-params',
         generate: (n) => `!+ PLATFORM(${repeat('a,', n)}a)`,
+    },
+    {
+        id: 'hint-params-escaped-commas',
+        generate: (n) => `!+ PLATFORM(${repeat('a\\,', n)}a)`,
     },
     {
         id: 'preprocessor-include-path',
