@@ -74,17 +74,22 @@ function getParameterQuoteType(raw: string): QuoteType {
         return QuoteType.None;
     }
 
-    // Find the first quote that is not escaped
-    let i = 1;
-    while (raw[i] !== raw[0]) {
-        i += raw[i] === ESCAPE_CHARACTER ? 2 : 1;
-
-        if (i >= raw.length) {
-            return QuoteType.None;
+    // Find the first quote that is not escaped. The search goes from quote to
+    // quote, because this function runs for every parameter
+    let end = raw.indexOf(raw[0], 1);
+    while (end !== -1) {
+        let backslashesStart = end;
+        while (raw[backslashesStart - 1] === ESCAPE_CHARACTER) {
+            backslashesStart -= 1;
         }
+
+        if ((end - backslashesStart) % 2 === 0) {
+            return end === raw.length - 1 ? quoteType : QuoteType.None;
+        }
+        end = raw.indexOf(raw[0], end + 1);
     }
 
-    return i === raw.length - 1 ? quoteType : QuoteType.None;
+    return QuoteType.None;
 }
 
 /**
