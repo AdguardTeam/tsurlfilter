@@ -725,6 +725,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   to `$redirect=noopjs` for AdGuard.
 - The modifier validator accepts every directive name in `$permissions`, `|`
   between the policies, and `=` in an origin.
+- **BREAKING:** the modifier validator accepts only spaces between the origins in
+  `$permissions`. A tab is not valid, because browsers ignore such a policy.
 - For AdGuard and uBlock Origin, the modifier validator accepts `$csp`
   directives without a value, e.g. `$csp=upgrade-insecure-requests`.
 - **BREAKING:** the modifier validator rejects `report-uri` and `report-to` in

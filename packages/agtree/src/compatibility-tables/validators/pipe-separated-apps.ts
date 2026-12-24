@@ -28,9 +28,7 @@ const isValidAppModifierValue = (value: string): boolean => {
 
     // The products use any other text as a name, e.g. `Example App (x64).exe`. A comma
     // must be escaped, and a wildcard works only at the end.
-    const name = value.slice(0, -1);
-
-    return value !== WILDCARD && !name.includes(WILDCARD) && !UNESCAPED_COMMA.test(value);
+    return value !== WILDCARD && !value.slice(0, -1).includes(WILDCARD) && !UNESCAPED_COMMA.test(value);
 };
 
 /**

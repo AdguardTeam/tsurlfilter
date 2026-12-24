@@ -101,7 +101,6 @@ describe('Legacy platform bitmask compatibility (CompatibilityTableBase.exists)'
         expect(exists(0)).toThrow(unsupported);
         expect(exists(-1)).toThrow(unsupported);
         expect(exists(1.5)).toThrow(unsupported);
-        expect(exists(1.5)).toThrow(unsupported);
         expect(() => modifiersCompatibilityTable.exists('image', 1 << 30)).toThrow(unsupported);
     });
 });
