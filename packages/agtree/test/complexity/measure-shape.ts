@@ -3,7 +3,10 @@ import { appendFileSync } from 'node:fs';
 import { expect } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
+import { Platform } from '../../src/compatibility-tables';
+import { ValidationContext } from '../../src/compatibility-tables/validators/types';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
+import { RuleValidator } from '../../src/validator';
 import { growthExponents, measureOperations } from '../setup/measure-operations';
 
 import { COMPLEXITY_SHAPES, type ComplexityShape } from './shapes';
@@ -17,6 +20,7 @@ const MAX_EXPONENT = 1.3;
 export enum ParserEntry {
     Rule = 'rule',
     List = 'list',
+    Validator = 'validator',
 }
 
 /**
@@ -45,6 +49,9 @@ export function runShape(shape: ComplexityShape, n: number, entry: ParserEntry):
     const input = shape.generate(n);
     if (entry === ParserEntry.Rule) {
         new RuleParserPipeline().parse(input);
+    } else if (entry === ParserEntry.Validator) {
+        const rule = new RuleParserPipeline().parse(input, { parseHtmlFilteringRuleBodies: true });
+        RuleValidator.validate(rule, Platform.AdgOsWindows, new ValidationContext());
     } else {
         new FilterListPipeline().parse(`||a.com^\n${input}\n||b.com^`, { tolerant: true });
     }
@@ -74,6 +81,8 @@ function measureShape(shape: ComplexityShape, entry: ParserEntry): ShapeMeasurem
  * @param entry Parser entry point.
  */
 export function expectDeterministic(shape: ComplexityShape, entry: ParserEntry): void {
+    // The compatibility tables keep the result of the first lookup
+    measureOperations(() => runShape(shape, SIZES[0], entry));
     const counts = Array.from({ length: 10 }, () => measureOperations(() => {
         runShape(shape, SIZES[0], entry);
     }));

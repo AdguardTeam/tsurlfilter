@@ -99,6 +99,33 @@ describe('modifier conflicts', () => {
         ]);
     });
 
+    it('names the modifiers as they are written', () => {
+        expect(validate("||example.com^$csp=frame-src 'none',SCRIPT", Platform.AdgOsWindows)).toEqual([
+            `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'csp', 'SCRIPT'`,
+            `warn: ${VALIDATION_ERROR_PREFIX.NAME_NOT_LOWER_CASE}: 'SCRIPT'`,
+        ]);
+    });
+
+    it.each([APP, EXTENSION])('reports a pair of modifiers once for %s', (platform) => {
+        expect(validate('*$to=a.com,denyallow=b.com', platform)).toEqual([
+            `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'to', 'denyallow'`,
+        ]);
+    });
+
+    it.each([
+        ['@@||example.com^$elemhide,jsinject,content,extension,~script,~stylesheet', APP, []],
+        ['@@||example.com^$jsinject,~script', EXTENSION, []],
+        ['@@||example.com^$jsinject,script', APP, [`${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'jsinject', 'script'`]],
+        // uBlock Origin counts a negated type too
+        [
+            "||example.com^$csp=frame-src 'none',~script",
+            UBO,
+            [`${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'csp', '~script'`],
+        ],
+    ])('checks the negated types in %s for %s', (text, platform, expected) => {
+        expect(validate(text, platform)).toEqual(expected.map((message) => `error: ${message}`));
+    });
+
     it('reports the conflicts of a modifier with a value in the compatibility table', () => {
         const rule = parser.parse("||example.com^$csp=frame-src 'none',script");
         const [modifier] = rule.type === 'NetworkRule' ? rule.modifiers!.children : [];
@@ -135,10 +162,19 @@ describe('modifier combinations', () => {
         ['*$script,denyallow=example.com,from=a.com', messages.DENYALLOW_WITHOUT_DOMAIN, []],
         ['$removeparam=/x/g', messages.INVALID_REMOVEPARAM_FLAGS, [APP]],
         ['$removeparam=/x/ii', messages.INVALID_REMOVEPARAM_FLAGS, [APP]],
+        ['$removeparam=/x/II', messages.INVALID_REMOVEPARAM_FLAGS, [APP]],
+        ['$removeparam=~/x/I', messages.INVALID_REMOVEPARAM_FLAGS, [APP]],
+        ['$removeparam=/x/II', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION]],
+        ['$removeparam=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
+        ['$removeparam=~/[/i', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
+        // The browser extension ends the regular expression at the first unescaped slash
+        ['$removeparam=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION]],
+        [String.raw`$removeparam=/a\/b/`, messages.INVALID_REMOVEPARAM_REGEXP, []],
         ['$removeparam=/x/i', messages.INVALID_REMOVEPARAM_FLAGS, []],
         ['$removeparam=/x/', messages.INVALID_REMOVEPARAM_FLAGS, []],
         ['$removeparam=x', messages.INVALID_REMOVEPARAM_FLAGS, []],
         ['*$header=a:b,removeheader=request:c', messages.HEADER_WITH_REQUEST_HEADER, [EXTENSION]],
+        ['*$header=a:b,removeheader=REQUEST:c', messages.HEADER_WITH_REQUEST_HEADER, [EXTENSION]],
         ['*$header=a:b,removeheader=c', messages.HEADER_WITH_REQUEST_HEADER, []],
         ['||example.com/Ad$match-case', messages.MATCH_CASE_WITHOUT_REGEXP, [UBO]],
         [String.raw`/Ad\d/$match-case`, messages.MATCH_CASE_WITHOUT_REGEXP, []],
@@ -154,14 +190,21 @@ describe('rule validator', () => {
     it.each([
         ['$$div:contains(ad) > p', Platform.AdgOsWindows, 1],
         ['$$div:contains(ad) > p', Platform.AdgExtChrome, 0],
+        ['$$div:CONTAINS(ad) > p', Platform.AdgOsWindows, 1],
         ['$$div[min-length="5"] > p', Platform.AdgOsWindows, 1],
+        // AdGuard apps compare the names of these attributes exactly
+        ['$$div[MIN-LENGTH="5"] > p', Platform.AdgOsWindows, 0],
         ['$$div > p:contains(ad)', Platform.AdgOsWindows, 0],
         ['$$div:contains(ad), body > p', Platform.AdgOsWindows, 0],
         ['||example.com##.ad', Platform.AdgAny, 1],
         ['||example.com##.ad', Platform.UboAny, 1],
-        ['example.com/path##.ad', Platform.AdgAny, 1],
-        // uBlock Origin accepts a path after the domain
+        // AdGuard and uBlock Origin accept a path after the domain
+        ['example.com/path##.ad', Platform.AdgAny, 0],
+        ['example.com/path##.ad', Platform.AdgOsWindows, 0],
+        ['example.com/path##.ad', Platform.AdgExtChrome, 0],
         ['example.com/path##.ad', Platform.UboAny, 0],
+        ['example.com/path##.ad', Platform.AbpAny, 1],
+        ['/path##.ad', Platform.AdgAny, 1],
         [String.raw`/example\.(com|org)/##.ad`, Platform.AdgAny, 0],
         ['example.org#$#ul:has(li)', Platform.AbpAny, 1],
         ['example.org#$#log a', Platform.AbpAny, 0],
@@ -178,6 +221,16 @@ describe('rule validator', () => {
         expect(validate(text, platform)).toHaveLength(count);
     });
 
+    it.each([
+        ['||example.com/ad$script.js', true],
+        ['||example.com/a$b$image/c', true],
+        ['||example.com/ad$scripts.js', false],
+        ['||example.com/ad$.js', false],
+    ])('modifier name in the pattern of %s: %s', (text, isReported) => {
+        const issues = validate(text, Platform.AdgAny);
+        expect(issues.some((issue) => issue.includes(RULE_VALIDATION_MESSAGE.MODIFIER_IN_PATTERN))).toBe(isReported);
+    });
+
     it('names the lower-case modifier', () => {
         expect(validate('||example.com^$SCRIPT', Platform.UboAny)).toEqual([
             "error: Modifier names are case-sensitive: 'SCRIPT', use 'script'",
@@ -190,8 +243,7 @@ describe('rule validator', () => {
 
 describe('false rejections', () => {
     /**
-     * Counts the issues of a filter list. Conflicts are left out, because their
-     * data is under review.
+     * Counts the issues of a filter list.
      *
      * @param fixture Fixture name.
      * @param platform Platform to validate against.
@@ -209,9 +261,7 @@ describe('false rejections', () => {
                 continue;
             }
             for (const issue of issues) {
-                if (!issue.includes(VALIDATION_ERROR_PREFIX.CONFLICTS_WITH)) {
-                    counts[issue] = (counts[issue] ?? 0) + 1;
-                }
+                counts[issue] = (counts[issue] ?? 0) + 1;
             }
         }
         return counts;
@@ -228,12 +278,21 @@ describe('false rejections', () => {
             // [library-defect] waits for an update of the compatibility data
             "error: Value is not allowed for the modifier: 'extension'": 7,
             "error: Non-existent modifier: 'xmlprune'": 2,
+            "error: Modifier conflicts with: 'csp', 'document'": 1,
+            "error: Modifier conflicts with: 'csp', '~third-party'": 1,
+            "error: Modifier conflicts with: 'extension', 'header'": 1,
+            "error: Modifier conflicts with: 'extension', 'subdocument'": 1,
+            "error: Modifier conflicts with: 'jsinject', 'header'": 1,
+            "error: Modifier conflicts with: 'permissions', 'websocket'": 1,
+            "error: Modifier conflicts with: 'replace', 'match-case'": 2,
+            "error: Modifier conflicts with: 'replace', 'to'": 3,
         });
     });
 
     it('uBlock Origin list', () => {
         expect(countIssues('ubo-filters', Platform.UboExtFirefox)).toEqual({
             // [library-defect] waits for an update of the compatibility data
+            "error: Modifier conflicts with: 'csp', 'document'": 1,
             "error: Unknown scriptlet: 'disable-newtab-links'": 2,
             "error: Unknown scriptlet: 'nofab'": 10,
             "error: Unknown scriptlet: 'refresh-defuser'": 2,
