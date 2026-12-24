@@ -12,7 +12,6 @@ import {
     type DomainList,
     DomainUtils,
     hasProduct,
-    isUnknown,
     NodeType,
     type ParseOptions,
     PIPE_MODIFIER_SEPARATOR,
@@ -856,11 +855,8 @@ export class CosmeticRule implements IRule {
      * @returns True if the body of the rule cannot be used.
      */
     private static isUnconverted(ruleNode: AnyCosmeticRule): boolean {
-        // The body of an element hiding rule is always a selector list, and JS
-        // rules exist only in AdGuard syntax
+        // The body of an element hiding rule is always a selector list
         return ruleNode.type !== CosmeticRuleType.ElementHidingRule
-            && ruleNode.type !== CosmeticRuleType.JsInjectionRule
-            && !isUnknown(ruleNode.syntax)
             && !hasProduct(ruleNode.syntax, SYNTAX_ADG);
     }
 
