@@ -999,6 +999,28 @@ const GROUPS: ModifierGroup[] = [
                 data: { message: 'Double quotes should be used for origins' },
             },
             {
+                raw: 'permissions=autoplay=("https://example.com""https://example.org")',
+                // eslint-disable-next-line max-len
+                error: 'Origins in the value are invalid for the modifier and the directive: \'permissions\': \'autoplay\': \'https://example.com""https://example.org\'',
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid origin URL' },
+            },
+            {
+                raw: 'permissions=autoplay=(\t"https://example.com")',
+                // eslint-disable-next-line max-len
+                error: 'Double quotes should be used for origins in the value of the modifier: \'permissions\': \'autoplay\': \'\t"https://example.com"\'',
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Double quotes should be used for origins' },
+            },
+            {
+                // Only a space can be between two origins
+                raw: 'permissions=autoplay=("https://example.com"\t"https://example.org")',
+                // eslint-disable-next-line max-len
+                error: 'Origins in the value are invalid for the modifier and the directive: \'permissions\': \'autoplay\': \'https://example.com"\t"https://example.org\'',
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid origin URL' },
+            },
+            {
                 raw: 'permissions=autoplay=("hello" "https://example.com")',
                 // eslint-disable-next-line max-len
                 error: "Origins in the value are invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello'",

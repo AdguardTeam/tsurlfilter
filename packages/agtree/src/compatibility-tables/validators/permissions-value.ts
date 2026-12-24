@@ -7,6 +7,7 @@ import {
     COMMA,
     EQUALS,
     OPEN_PARENTHESIS,
+    SPACE,
     WILDCARD,
 } from '../../utils/constants';
 import { QuoteType, QuoteUtils } from '../../utils/quotes';
@@ -30,6 +31,12 @@ const PERMISSIONS_SEPARATOR = /\||\\,/;
  * Matches a directive name. The names are not checked against a list, because the adblockers accept any of them.
  */
 const DIRECTIVE_NAME = /^[a-z][a-z\d-]*$/;
+
+/**
+ * Matches a character that is only between two origins. `URL` accepts it in an address, but only a space can separate
+ * the origins, so browsers ignore the whole policy with a tab.
+ */
+const ORIGIN_SEPARATOR = /["\s]/;
 
 /**
  * Problem of a policy.
@@ -58,8 +65,14 @@ const getOriginProblem = (origin: string): PermissionsProblem | null => {
         return PermissionsProblem.OriginQuotes;
     }
 
+    const url = QuoteUtils.removeQuotes(origin);
+
+    if (ORIGIN_SEPARATOR.test(url)) {
+        return PermissionsProblem.InvalidOrigin;
+    }
+
     try {
-        new URL(QuoteUtils.removeQuotes(origin));
+        new URL(url);
     } catch (e) {
         return PermissionsProblem.InvalidOrigin;
     }
@@ -85,7 +98,7 @@ const validatePermissionAllowlist = (allowlist: string): PermissionIssue | null 
 
     const origins = allowlist
         .slice(1, -1)
-        .split(/\s+/)
+        .split(SPACE)
         .filter((origin) => origin !== '' && origin.toLowerCase() !== PERMISSIONS_TOKEN_SELF);
 
     for (const origin of origins) {

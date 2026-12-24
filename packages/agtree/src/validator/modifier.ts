@@ -114,7 +114,7 @@ const validateAgainstData = (
         return ModifierChecks.checkListCharacters(modifier, platform, hasLaterDollarSign).reduce(addProblem, result);
     }
 
-    if (modifier?.value) {
+    if (modifier.value) {
         // e.g. 'third-party=true'
         return getInvalidValidationResult(`${VALIDATION_ERROR_PREFIX.VALUE_FORBIDDEN}: '${modifierName}'`);
     }
