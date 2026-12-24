@@ -28,8 +28,10 @@ export const UNDERSCORE = '_';
 export const BACKSLASH = '\\';
 export const ESCAPE_CHARACTER = BACKSLASH;
 
-// Newlines
+// Byte order mark
 export const BOM = '\uFEFF';
+
+// Newlines
 export const CR = '\r';
 export const FF = '\f';
 export const LF = '\n';

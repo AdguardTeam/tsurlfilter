@@ -17,10 +17,11 @@ describe('rules with more than 1,024 tokens', () => {
     });
 
     it.each([
-        ['declaration value', 'example.com##.a:style(color: WORDS)'],
-        ['attribute selector', 'example.com##[title="WORDS"]:style(color: red)'],
-    ])('keeps and parses a long %s of a uBO CSS injection', (_, template) => {
-        const words = Array.from({ length: 600 }, (__, index) => `v${index}`).join(' ');
+        ['declaration value', 600, 'example.com##.a:style(color: WORDS)'],
+        // The rules share a tokenizer, so this one needs more tokens than the first one gave it
+        ['attribute selector', 3000, 'example.com##[title="WORDS"]:style(color: red)'],
+    ])('keeps and parses a long %s of a uBO CSS injection', (_, wordCount, template) => {
+        const words = Array.from({ length: wordCount }, (__, index) => `v${index}`).join(' ');
         const rule = template.replace('WORDS', words);
         const ast = parseAst(rule, { bodies: { selectors: true, declarations: true } });
 

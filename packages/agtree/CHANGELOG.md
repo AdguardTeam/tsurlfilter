@@ -34,7 +34,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   combined bitmask is accepted and a feature exists for it when it exists for
   any member.
 - The `parseHostRules` option and `HostRule` nodes for `/etc/hosts`-style
-  input, including the `isHostRuleCandidate` helper and the `DomainItem` type.
+  input, including the `isHostRuleCandidate` and `splitHostRule` helpers and the
+  `DomainItem` type.
 - New public exports: `parseDomainList`, `parseModifier`, `parseAppList`,
   `parseMethodList`, `parseStealthOptionList`; `FilterListGenerator` from the
   package root; `CosmeticRuleSeparatorKind`; a standalone
@@ -45,7 +46,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `NetworkRuleDataReader` and `CosmeticRuleDataReader`, and
   `RuleParserPipeline.parseStructural` / `parseFromCurrentCtx`, for
   zero-AST consumption of the structural parser output.
-- `FilterListParseOptions.onParseError(error, ruleStart, ruleEnd)`, invoked
+- `FilterListParseOptions.onParseError(error, lineStart, lineEnd)`, invoked
   for every rule that fails in tolerant mode before it becomes an
   `InvalidRule` (the parser-level callback existed in 5.x; the filter-list
   pipeline option is new).
@@ -99,6 +100,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `EmptyRule`, and an empty filter list has no rules. The new
   `FilterList.trailingLineBreak` flag keeps the last line break when the list is
   generated.
+- A byte order mark is not part of the first rule, so the location of this rule
+  starts at 1, e.g. in `\uFEFF||example.com^`.
+- **BREAKING:** a hint or `!#safari_cb_affinity` with more than 32 parameters is
+  a syntax error.
 - **BREAKING:** a line such as `## .ad` or `#@# .ad` is an element hiding rule,
   not a comment.
 - **BREAKING:** white space in a comma-separated domain list, e.g.
@@ -273,33 +278,19 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Only a whole `remove: true` declaration makes a removal rule, so `true-ish` or
   `(remove: true)` do not.
 - `cloneRule()` and the other clone functions copy every property of a node.
-- Commas in a regular expression no longer split a modifier, e.g. in
-  `$removeparam=/x,y,z/`, `$domain=/a,b/|example.com`,
-  `$requestheader=x-name:/a{1,2}/` or `$urlskip=/^(a|b),c/ +https`.
+- Commas in the regular expression of a header modifier no longer split it, e.g.
+  in `$requestheader=x-name:/a{1,2}/`.
 - A rule with a cosmetic separator inside a regular expression is parsed
   correctly, e.g. `||example.com^$removeparam=/a##b/` or `/a##b/##.ad`.
 - `$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,
   so the modifiers after them are no longer lost.
-- A network rule pattern is a regular expression only if it starts and ends with
-  an unescaped `/`, so `/cdn-cgi/trace$xhr` is a plain pattern and
-  `/^https://example\.com\//` is a regular expression.
 - With `parseHostRules`, every valid hostname is a `HostRule`, e.g. `localhost`,
   and names such as `_200x250.png` are not.
 - With `parseHostRules`, a hostname without an IP address can have capital
   letters, but only ASCII characters, so `пример.рф` is not a host rule.
-- In a `HostRule`, an IPv6 address can have a zone index, e.g. `fe80::1%lo0`, and
-  a comment can contain any text and can start directly after the hostname, e.g.
-  `0.0.0.0 example.com#comment`.
-- Two commas after a modifier value, e.g. `$domain=example.com,,script`, are a
-  syntax error.
-- A filter list that starts with a byte order mark keeps its agent comment, and
-  a line with only white space of any kind is an `EmptyRule`.
-- White space after the last modifier of a network rule is not part of the
-  modifier value.
-- A rule is parsed the same way whether it is parsed alone, in a filter list, or
-  with a reused parser.
-- Long hint parameter lists, and long selectors and declarations in `:style()`
-  rules, are no longer cut.
+- In a `HostRule`, a comment can contain any text and can start directly after the
+  hostname, e.g. `0.0.0.0 example.com#comment`.
+- A filter list that starts with a byte order mark keeps its agent comment.
 - `PositionProvider` returns the correct position for the line feed of a CRLF.
 - An agent comment accepts one semver-like version as the last word of an agent,
   e.g. `[uBlock Origin 1.0.15.0]`. Other text stays in the agent name, so
@@ -452,8 +443,6 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `lnk2.cc#%#//scriptlet('ubo-aeld', '', '\')`.
 - `RuleParserPipeline.parseRange` rejects a non-zero `dataOffset` for cosmetic
   rules instead of producing a rule with an empty selector and no domains.
-- A parameter list with more than 32 entries (`!#safari_cb_affinity(...)`,
-  hint parameters) is rejected instead of writing past the reserved region.
 - `adg_safari_any` expands to `adg_cb_ios` and `adg_cb_safari` again; wildcard
   expansion throws when it matches no concrete platform instead of silently
   dropping entries such as `prevent-window-open` for Safari content blockers.

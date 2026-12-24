@@ -88,6 +88,24 @@ describe('regexp values of network rule modifiers', () => {
         expect(RegExpUtils.isRegexPattern(value.replace(/i$/, ''))).toBe(kind !== undefined);
     });
 
+    test.each([
+        ['removeparam', '/a/|/b/', undefined],
+        ['cookie', '/a/', ValueKind.Regex],
+        ['cookie', '/a;b/', ValueKind.Regex],
+        ['cookie', '/a/;maxAge=1/', undefined],
+        ['replace', '/a/b/', undefined],
+        ['replace', '/a/b/i', undefined],
+        ['urltransform', '/a/b/', undefined],
+        ['uritransform', '/a/b/', undefined],
+        ['urlskip', '/a/ /b/', undefined],
+        ['header', '/a/', undefined],
+    ])('reads the kind of $%s=%s', (name, value, kind) => {
+        const [modifier] = parseNetworkRule(`||example.com^$${name}=${value}`).modifiers!.children;
+
+        expect(modifier.value).toMatchObject({ value });
+        expect(modifier.value!.kind).toBe(kind);
+    });
+
     test('splits a value that only looks like a regexp', () => {
         const rule = parseNetworkRule('||example.com^$redirect=/a.js,script');
 

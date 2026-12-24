@@ -24,12 +24,6 @@ import { findCosmeticSeparator, MAX_SEP_TOKEN_COUNT } from '../cosmetic-separato
 const NOT_REGEX = -1;
 
 /**
- * Result of a search that found no regexp value, although it skipped a `/` in a
- * character class. Such a search can read the whole rule.
- */
-const NOT_REGEX_AFTER_CLASS = -2;
-
-/**
  * State of a search in a regexp: how the current character class was opened.
  */
 enum ClassState {
@@ -48,6 +42,52 @@ enum ClassState {
      * brackets of a regexp.
      */
     Escaped = 'escaped',
+}
+
+/**
+ * The `/` characters in a class that a search has passed, for each form of a value.
+ * The rest of a search depends only on the `/` and on the state there, so a later
+ * search that comes to the same `/` in the same state fails like the first one.
+ * This keeps the work linear.
+ */
+type PassedSlashes = Partial<Record<ModifierValueForm, Set<number>>>;
+
+/**
+ * State that the searches in one modifier list share.
+ */
+interface ListSearch {
+    /**
+     * Slashes that the earlier searches have passed.
+     */
+    passed: PassedSlashes;
+
+    /**
+     * Token index of the last `]` that can close the list, or `-1` if there is
+     * none. `null` until a search needs it, see {@link findLastListEnd}.
+     */
+    lastListEndTi: number | null;
+}
+
+/**
+ * Remembers a `/` in a character class.
+ *
+ * @param passed Slashes that the earlier searches in the rule have passed.
+ * @param slashTi Token index of the `/`.
+ * @param state State of the search.
+ * @param form Form of the value.
+ *
+ * @returns `false` if an earlier search was there in the same state.
+ */
+function passSlash(passed: PassedSlashes, slashTi: number, state: ClassState, form: ModifierValueForm): boolean {
+    const key = slashTi * 2 + (state === ClassState.Escaped ? 1 : 0);
+    const keys = passed[form] ?? new Set();
+    if (keys.has(key)) {
+        return false;
+    }
+    keys.add(key);
+    // eslint-disable-next-line no-param-reassign
+    passed[form] = keys;
+    return true;
 }
 
 /**
@@ -83,30 +123,105 @@ function endsRegexValue(ctx: ParserContext, slashTi: number, endTi: number, form
 }
 
 /**
- * Finds the next `/` that stands before the first cosmetic separator, e.g. the
- * one after the `]` in `[$path=/a]b/]example.com##.ad`.
+ * Checks whether a cosmetic separator starts at a token.
+ *
+ * @param types Token types.
+ * @param ti Token index.
+ * @param endTi Exclusive end of the rule.
+ *
+ * @returns Whether a separator starts there.
+ */
+function isSeparatorStart(types: Uint8Array, ti: number, endTi: number): boolean {
+    const type = types[ti];
+    return (type === TokenType.HashMark || type === TokenType.DollarSign)
+        && findCosmeticSeparator(types, Math.min(ti + MAX_SEP_TOKEN_COUNT, endTi), ti) !== -1;
+}
+
+/**
+ * Checks whether a token can be a part of a list of plain domains.
+ *
+ * @param type Token type.
+ *
+ * @returns Whether the token can stand between a modifier list and the cosmetic
+ * separator.
+ */
+function isDomainListToken(type: TokenType): boolean {
+    switch (type) {
+        case TokenType.Letter:
+        case TokenType.Digit:
+        case TokenType.Hyphen:
+        case TokenType.Underscore:
+        case TokenType.NonAscii:
+        case TokenType.Dot:
+        case TokenType.Comma:
+        case TokenType.Tilde:
+        case TokenType.Asterisk:
+        case TokenType.Whitespace:
+            return true;
+        default:
+            return false;
+    }
+}
+
+/**
+ * Finds the last `]` that only domains separate from a cosmetic separator, e.g.
+ * the second one in `[$path=/a]b##c/]example.com##.ad`.
+ *
+ * A `/` before it can belong to a value, even if a cosmetic separator stands
+ * between them. A `/` after it is in the body, e.g. in
+ * `[$path=/a]example.com##a[href=/b/]`.
  *
  * @param ctx Parser context.
  * @param startTi Token index to start from.
  * @param endTi Exclusive end of the rule.
  *
- * @returns Token index of the `/`, or `-1` if there is none.
+ * @returns Token index of the `]`, or `-1` if there is none.
  */
-function findSlashBeforeSeparator(ctx: ParserContext, startTi: number, endTi: number): number {
+function findLastListEnd(ctx: ParserContext, startTi: number, endTi: number): number {
     const { types } = ctx;
+    let candidateTi = -1;
+    let lastTi = -1;
 
     for (let ti = startTi; ti < endTi; ti += 1) {
         const type = types[ti];
+        if (type === TokenType.CloseSquare) {
+            candidateTi = ti;
+        } else if (candidateTi !== -1 && !isDomainListToken(type)) {
+            if (isSeparatorStart(types, ti, endTi)) {
+                lastTi = candidateTi;
+            }
+            candidateTi = -1;
+        }
+    }
 
-        if (type === TokenType.Slash) {
+    return lastTi;
+}
+
+/**
+ * Finds the next `/` that can belong to the value of a modifier, e.g. the one
+ * after the `]` in `[$path=/a]b/]example.com##.ad`.
+ *
+ * @param ctx Parser context.
+ * @param startTi Token index to start from.
+ * @param endTi Exclusive end of the rule.
+ * @param search State of the searches in the list.
+ *
+ * @returns Token index of the `/`, or `-1` if there is none.
+ */
+function findSlashOfValue(ctx: ParserContext, startTi: number, endTi: number, search: ListSearch): number {
+    const { types } = ctx;
+
+    for (let ti = startTi; ti < endTi; ti += 1) {
+        if (types[ti] === TokenType.Slash) {
             return ti;
         }
 
-        if (
-            (type === TokenType.HashMark || type === TokenType.DollarSign)
-            && findCosmeticSeparator(types, Math.min(ti + MAX_SEP_TOKEN_COUNT, endTi), ti) !== -1
-        ) {
-            return -1;
+        if (isSeparatorStart(types, ti, endTi)) {
+            // eslint-disable-next-line no-param-reassign
+            search.lastListEndTi ??= findLastListEnd(ctx, startTi, endTi);
+            if (ti > search.lastListEndTi) {
+                return -1;
+            }
         }
     }
 
@@ -118,21 +233,27 @@ function findSlashBeforeSeparator(ctx: ParserContext, startTi: number, endTi: nu
  * is the `/` after the replacement.
  *
  * A `]` outside of a character class belongs to the regexp if a `/` that ends the
- * value follows before the first cosmetic separator.
+ * value follows it, see {@link findSlashOfValue}.
  *
  * @param ctx Parser context.
  * @param slashTi Token index of the opening `/`.
  * @param endTi Exclusive end of the rule.
  * @param form Form of the value.
+ * @param search State of the searches in the list.
  *
- * @returns Token index of the last `/`, or {@link NOT_REGEX} or
- * {@link NOT_REGEX_AFTER_CLASS} if the value is not a regexp.
+ * @returns Token index of the last `/`, or {@link NOT_REGEX} if the value is not
+ * a regexp.
  */
-function findRegexValueEnd(ctx: ParserContext, slashTi: number, endTi: number, form: ModifierValueForm): number {
+function findRegexValueEnd(
+    ctx: ParserContext,
+    slashTi: number,
+    endTi: number,
+    form: ModifierValueForm,
+    search: ListSearch,
+): number {
     const { types, source, ends } = ctx;
     let state = ClassState.None;
     let closingTi = -1;
-    let failure = NOT_REGEX;
 
     for (let ti = slashTi + 1; ti < endTi && closingTi === -1; ti += 1) {
         const type = types[ti];
@@ -147,8 +268,8 @@ function findRegexValueEnd(ctx: ParserContext, slashTi: number, endTi: number, f
         } else if (type === TokenType.Slash) {
             if (state === ClassState.None) {
                 closingTi = ti;
-            } else {
-                failure = NOT_REGEX_AFTER_CLASS;
+            } else if (!passSlash(search.passed, ti, state, form)) {
+                return NOT_REGEX;
             }
         } else if (type === TokenType.OpenSquare) {
             // In a class, a `[` is a plain character
@@ -157,7 +278,7 @@ function findRegexValueEnd(ctx: ParserContext, slashTi: number, endTi: number, f
             }
         } else if (type === TokenType.CloseSquare) {
             if (state === ClassState.None) {
-                closingTi = findSlashBeforeSeparator(ctx, ti + 1, endTi);
+                closingTi = findSlashOfValue(ctx, ti + 1, endTi, search);
                 break;
             }
             state = ClassState.None;
@@ -165,39 +286,17 @@ function findRegexValueEnd(ctx: ParserContext, slashTi: number, endTi: number, f
     }
 
     if (closingTi === -1) {
-        return failure;
+        return NOT_REGEX;
     }
 
     if (form === ModifierValueForm.Replace) {
-        const replacementTi = findSlashBeforeSeparator(ctx, closingTi + 1, endTi);
+        const replacementTi = findSlashOfValue(ctx, closingTi + 1, endTi, search);
         if (replacementTi !== -1 && endsRegexValue(ctx, replacementTi, endTi, form)) {
             return replacementTi;
         }
     }
 
-    return endsRegexValue(ctx, closingTi, endTi, form) ? closingTi : failure;
-}
-
-/**
- * Finds the next `/` and checks that it closes a regexp value. Brackets have no
- * special meaning.
- *
- * @param ctx Parser context.
- * @param slashTi Token index of the opening `/`.
- * @param endTi Exclusive end of the rule.
- * @param form Form of the value.
- *
- * @returns Token index of the closing `/`, or {@link NOT_REGEX} if the value is
- * not a regexp.
- */
-function findNextSlash(ctx: ParserContext, slashTi: number, endTi: number, form: ModifierValueForm): number {
-    const { types } = ctx;
-    let ti = slashTi + 1;
-    while (ti < endTi && types[ti] !== TokenType.Slash) {
-        ti += 1;
-    }
-
-    return ti < endTi && endsRegexValue(ctx, ti, endTi, form) ? ti : NOT_REGEX;
+    return endsRegexValue(ctx, closingTi, endTi, form) ? closingTi : NOT_REGEX;
 }
 
 /**
@@ -251,19 +350,15 @@ export function findAdgModifierListEnd(ctx: ParserContext, startTi: number, endT
     let nameTi = startTi;
     let form = ModifierValueForm.Standard;
     let isItemStart = false;
-    let findEnd = findRegexValueEnd;
+    const search: ListSearch = { passed: {}, lastListEndTi: null };
 
     for (let ti = startTi; ti < endTi; ti += 1) {
         const type = types[ti];
 
         if (type === TokenType.Slash) {
-            const closingTi = isItemStart ? findEnd(ctx, ti, endTi, form) : NOT_REGEX;
-            if (closingTi >= 0) {
+            const closingTi = isItemStart ? findRegexValueEnd(ctx, ti, endTi, form, search) : NOT_REGEX;
+            if (closingTi !== NOT_REGEX) {
                 ti = closingTi;
-            } else if (closingTi === NOT_REGEX_AFTER_CLASS) {
-                // Repeating a search that can read the whole rule would take
-                // quadratic time, so it runs only until it fails once.
-                findEnd = findNextSlash;
             }
             isItemStart = false;
         } else if (type === TokenType.OpenSquare) {

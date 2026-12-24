@@ -476,4 +476,38 @@ describe('getRuleParts', () => {
         expect(rule.slice(parts!.domainsStart, parts!.domainsEnd)).toBe('example.com alias');
         expect(rule.slice(parts!.ipStart, parts!.ipEnd)).toBe('127.0.0.1');
     });
+
+    test.each([
+        ['example.com #foo##bar', undefined, 'example.com'],
+        ['  0.0.0.0 example.com\talias ##.ad ', '0.0.0.0', 'example.com\talias'],
+        ['example.com', undefined, 'example.com'],
+    ])('returns the parts of the host rule %s', (rule, ip, domains) => {
+        const parts = getRuleParts(rule, false, false) as HostRuleParts;
+
+        expect(parts.category).toBe(RuleCategory.Host);
+        expect(rule.slice(parts.domainsStart, parts.domainsEnd)).toBe(domains);
+        expect(parts.ipStart === undefined ? undefined : rule.slice(parts.ipStart, parts.ipEnd)).toBe(ip);
+    });
+
+    test('does not read a line without a hostname as a host rule', () => {
+        expect(getRuleParts('example.com example.org', false, false)!.category).toBe(RuleCategory.Network);
+        expect(getRuleParts('example.com##.ad', false, false)!.category).toBe(RuleCategory.Cosmetic);
+    });
+
+    test.each([
+        ['$domain=/a{1,2}/,script', '/a{1,2}/'],
+        ['$domain=x.org|/a,b/i | y.org', 'x.org|/a,b/i | y.org'],
+        ['$removeparam=/x,domain=y/,domain=x.org', 'x.org'],
+        ['$app=domain,domain=x.org', 'x.org'],
+        ['$script, domain = x.org,image', ' x.org'],
+        [String.raw`$replace=/a\,domain=b/c/,domain=x.org`, 'x.org'],
+        ['$subdomain=x.org', undefined],
+        ['$app=domain', undefined],
+    ])('finds the $domain value of %s', (modifiers, value) => {
+        const rule = `||example.com^${modifiers}`;
+        const parts = getRuleParts(rule) as NetworkRuleParts;
+
+        expect(parts.domainsStart === undefined ? undefined : rule.slice(parts.domainsStart, parts.domainsEnd))
+            .toBe(value);
+    });
 });
