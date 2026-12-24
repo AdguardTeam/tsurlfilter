@@ -218,6 +218,22 @@ describe('getRuleParts', () => {
         expect(parts!.category).toBe(RuleCategory.Cosmetic);
     });
 
+    test.each([
+        ['/a[$b,c]/', '/a[$b,c]/', null],
+        ['@@/a[$b,c]/', '/a[$b,c]/', null],
+        ['/a[$b,c]/$script', '/a[$b,c]/', 'script'],
+        ['||example.com^$script,removeparam=/a$b/', '||example.com^', 'script,removeparam=/a$b/'],
+        ['||example.com^$domain=example.org| /a$b/', '||example.com^', 'domain=example.org| /a$b/'],
+        ['/ads/$domain=/x/', '/ads/', 'domain=/x/'],
+    ])('finds the same modifier list as the parser in %s', (rule, pattern, modifiers) => {
+        const parts = getRuleParts(rule) as NetworkRuleParts;
+
+        expect(parts.category).toBe(RuleCategory.Network);
+        expect(rule.slice(parts.patternStart, parts.patternEnd)).toBe(pattern);
+        expect(modifiers === null || rule.slice(parts.modifiersStart, parts.modifiersEnd) === modifiers).toBe(true);
+        expect(parts.modifiersStart === undefined).toBe(modifiers === null);
+    });
+
     test('parses $replace with $ in the middle of a regex', () => {
         // The $ inside /a$b/ in the pattern part must not be mistaken for the separator.
         const rule = '||example.org^$replace=/a$b/good/';

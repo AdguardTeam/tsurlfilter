@@ -1,6 +1,6 @@
 import isIp from 'is-ip';
 
-import { collectRegexValueRegions, isModifierListStart, type RegexValueRegion } from '@adguard/agtree/utils';
+import { findNetworkRuleSeparatorIndex, isModifierListStart } from '@adguard/agtree/utils';
 
 import {
     CLOSE_SQUARE,
@@ -17,68 +17,7 @@ import {
     hasWhitespace,
 } from '../utils/string-utils';
 
-const NETWORK_RULE_SEPARATOR = '$';
 const MODIFIER_ASSIGN = '=';
-
-/**
- * Finds the index of the last unescaped `$` option separator in a network rule
- * that is not inside a regex literal (e.g.
- * `example.org^$removeparam=/regex$/`, `$replace=/a$b/good/`,
- * `$replace=/(a)/$1/`).
- *
- * Regex value regions are collected once, then a single backward pass picks
- * the separator. A `$` is skipped if:
- * - It cannot start a modifier list (`$/`, `$|`, `$)`, or the end of the
- *   rule).
- * - It is preceded by `\` (escaped `$` inside a regex).
- * - It falls inside a `=/…/` regex value region (including
- *   `$replace` replacement strings like `$1`).
- *
- * @param rule Network rule text.
- * @param ruleEnd Exclusive end of the rule range. Defaults to `rule.length`.
- *
- * @returns The separator index, or `-1` if there is none.
- */
-const findNetworkRuleSeparatorIndex = (rule: string, ruleEnd: number = rule.length): number => {
-    let regions: readonly RegexValueRegion[] | null = null;
-    let regionIndex = -1;
-
-    for (let i = ruleEnd - 1; i >= 0; i -= 1) {
-        if (rule[i] !== NETWORK_RULE_SEPARATOR) {
-            continue;
-        }
-
-        // A `$` that cannot start a modifier list is a regex anchor or a
-        // literal character in the pattern (`$/`, `$|`, `$)`, `$b]`, etc.),
-        // never the separator. A `$` preceded by `\` is an escaped `$` inside
-        // a regex value (e.g. `$removeparam=/x\$y/`) and is never the
-        // separator.
-        if (!isModifierListStart(rule, i, ruleEnd) || rule[i - 1] === ESCAPE) {
-            continue;
-        }
-
-        if (regions === null) {
-            regions = collectRegexValueRegions(rule, 0, ruleEnd);
-            regionIndex = regions.length - 1;
-        }
-
-        // Regions are ascending, so walk the index down as `i` decreases.
-        while (regionIndex >= 0 && regions[regionIndex][0] > i) {
-            regionIndex -= 1;
-        }
-
-        if (regionIndex >= 0) {
-            const [start, end] = regions[regionIndex];
-            if (i >= start && i < end) {
-                continue;
-            }
-        }
-
-        return i;
-    }
-
-    return -1;
-};
 
 /**
  * Rule category.
@@ -797,12 +736,15 @@ export function getRuleParts(rule: string, ignoreCosmetics = false, ignoreHosts 
     // - several `$` and a `/` after the last one (a regex value like
     //   `$replace=/a$b/good/`),
     // - the last `$` cannot start a modifier list (a regex anchor such as
-    //   `$/`, `$|`, `$)` and the end of the rule), or
-    // - the last `$` is an escaped `$` (`\$`), which is not a separator.
+    //   `$/`, `$|`, `$)` and the end of the rule),
+    // - the last `$` is an escaped `$` (`\$`), which is not a separator, or
+    // - the rule ends with a `/`, so the whole rule can be a regexp pattern
+    //   (`/a[$b,c]/`).
     if (
         (dollarCount > 1 && rule.indexOf('/', lastDollarIndex) !== -1)
         || !isModifierListStart(rule, lastDollarIndex, realEnd)
         || rule[lastDollarIndex - 1] === ESCAPE
+        || rule[realEnd - 1] === '/'
     ) {
         const separatorIndex = findNetworkRuleSeparatorIndex(rule, realEnd);
 
