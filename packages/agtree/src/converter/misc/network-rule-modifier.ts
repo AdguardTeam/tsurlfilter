@@ -223,8 +223,8 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
     }
 
     /**
-     * Checks that a list has no two different `$domain` modifiers. AdGuard uses
-     * only the last one, so the rule would lose the other domains.
+     * Checks that a list has no two different `$domain` modifiers, because
+     * AdGuard does not support them.
      *
      * @param modifierList Modifier list in AdGuard format.
      *
