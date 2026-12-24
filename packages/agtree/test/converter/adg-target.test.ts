@@ -56,6 +56,10 @@ const CONVERTED: [input: string, output: string][] = [
     ['example.com##.ad:matches-path(/foo-bar.html)', '[$path=/foo-bar.html]example.com##.ad'],
     ['example.com##.ad:matches-path(foo]bar)', String.raw`[$path=/foo\\\]bar/]example.com##.ad`],
     ['example.com##.ad:matches-path(/a,b)', String.raw`[$path=/\/a\,b/]example.com##.ad`],
+    [
+        'example.com##.ad:matches-path(/a[):has-text(/]/)',
+        String.raw`[$path=/\/a\\\[/]example.com#?#.ad:contains(/]/)`,
+    ],
     ['example.com##.ad:matches-path(/a*b,c)', String.raw`[$path=/\/a\\*b\,c/]example.com##.ad`],
     ['example.com##.ad:matches-path("/a b")', '[$path=/a b]example.com##.ad'],
     ['example.com##.ad:matches-path(/abd/i)', '[$path=/abd/]example.com##.ad'],
