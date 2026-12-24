@@ -485,7 +485,7 @@ export class SimpleRegex {
                     `\\${this.MASK_PIPE}`,
                 )
                 + regex.substring(regex.length - this.MASK_PIPE.length);
-        } else {
+        } else if (regex.length > 1) {
             regex = regex.substring(0, this.MASK_PIPE.length)
                 + replaceAll(
                     regex.substring(this.MASK_PIPE.length, regex.length - this.MASK_PIPE.length),
