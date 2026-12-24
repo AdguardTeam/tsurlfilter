@@ -33,6 +33,8 @@ describe('rule separator', () => {
         ['/a#$#b/i#@#.ad', '#@#', 8],
         // Other letters are not flags
         ['/a##b/x##.ad', '##', 2],
+        ['/a##b$c=/##.d/', '##', 9],
+        ['[$app=/a]/b##c|/##.d/', '##', 16],
         ['example.com/a/##.ad', '##', 14],
         ['/a[/,##b]/##.ad', '##', 10],
         ['example.com,/a[/##]b/,/c##[d]/##.ad', '##', 30],
@@ -69,6 +71,7 @@ describe('rule separator', () => {
         ['[$path=/a]example.com##a[href=/b/],c', '##', 21],
         ["[$path=/a]example.com#%#//scriptlet('a', '[b=/c/]', '##d')", '#%#', 21],
         ['[$domain=example.com|/a##b/]##.ad', '##', 28],
+        ['||example.com^$replace=/a$$/b', '$$', 25],
     ])('finds the separator of %s', (rule, separator, start) => {
         expect(CosmeticRuleSeparatorUtils.find(rule)).toEqual({ separator, start, end: start + separator.length });
         expect(parseAst(rule)).toMatchObject({
@@ -78,6 +81,7 @@ describe('rule separator', () => {
     });
 
     test.each<Row>([
+        ['example.com, ~ /a##b/##.ad', '##', 21],
         ['/a##b/ ##.ad', '##', 7],
         ['/a##b/iu ,example.com##.ad', '##', 21],
         ['[$path=/p]b]/a##b/ ,example.com##.ad', '##', 31],
@@ -217,6 +221,9 @@ describe('rule separator', () => {
         // The last possible end of both lists is at the same place
         expect(CosmeticRuleSeparatorUtils.find('[$domain=/[b]ccccc/]##.ad')?.start).toBe(20);
         expect(CosmeticRuleSeparatorUtils.find('[$domain=/[b]/]c##d]e##f')?.start).toBe(16);
+        // The same for the closing `/` of both values
+        expect(CosmeticRuleSeparatorUtils.find('[$app=/p]/i]/##.ad')?.start).toBe(13);
+        expect(CosmeticRuleSeparatorUtils.find('[$app=/p]/i|b##c]##.ad')?.start).toBe(17);
 
         const domains = `${'a.'.repeat(5000)}com`;
         expect(CosmeticRuleSeparatorUtils.find(`[$domain=${domains}]b##c]d##e`)?.start).toBe(10_014);

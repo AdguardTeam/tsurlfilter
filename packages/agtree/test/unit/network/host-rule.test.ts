@@ -5,6 +5,7 @@ import {
     type AnyRule,
     CosmeticRuleSeparator,
     NetworkRuleType,
+    NodeType,
     RuleCategory,
 } from '../../../src/nodes';
 import { findHostRuleComment, splitHostRule } from '../../../src/parser/host-candidate';
@@ -70,7 +71,7 @@ describe('host rule', () => {
             throw new Error(`Expected a host rule, got ${rule.type}`);
         }
 
-        expect(rule.ip.value).toBe(ip);
+        expect(rule.ip).toEqual({ type: NodeType.Value, value: ip });
         expect(rule.hostnames.children.map(({ value }) => value)).toEqual(hostnames);
         expect(rule.comment?.value).toBe(comment);
     });
@@ -180,7 +181,10 @@ describe('host rule', () => {
     });
 
     it.each(['127.0.0.1 example.com', 'example.org'])('reads %s as a network rule by default', (input) => {
+        const ctx = createTokenizedContext(input);
+
         expect(parseAst(input).type).toBe(NetworkRuleType.NetworkRule);
+        expect(new RuleParserPipeline().parseRange(ctx, 0, ctx.tokenCount, 0).type).toBe(NetworkRuleType.NetworkRule);
     });
 
     it('finds a comment only in a host rule', () => {
@@ -193,6 +197,19 @@ describe('host rule', () => {
         expect(find('a.com')).toBe(-1);
         expect(find('a.com ##b')).toBe(-1);
         expect(find('||a.com #b')).toBe(-1);
+    });
+
+    it('splits a text into ranges', () => {
+        expect(splitHostRule('::1 a.com #b', 0, 12)).toEqual({
+            ip: { start: 0, end: 3 },
+            hostnames: [{ start: 4, end: 9 }],
+            comment: { start: 10, end: 12 },
+        });
+        expect(splitHostRule('a.com', 0, 5)).toEqual({
+            ip: null,
+            hostnames: [{ start: 0, end: 5 }],
+            comment: null,
+        });
         expect(splitHostRule('', 0, 0)).toBeNull();
         expect(splitHostRule(' ', 0, 1)).toBeNull();
     });
