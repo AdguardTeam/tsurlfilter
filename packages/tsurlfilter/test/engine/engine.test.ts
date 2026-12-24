@@ -1859,3 +1859,36 @@ describe('Domain-scoped rules on trailing underscore labels', () => {
         expect(result.JS.generic.map((rule) => rule.getContent())).toEqual([genericJs]);
     });
 });
+
+describe('rules that AdGuard converts', () => {
+    it.each([
+        'example.com#$#unknown-snippet a',
+        'example.com#$#log a; unknown-snippet b',
+        'example.com#$#unknown-snippet b; log a',
+    ])('does not load %s and keeps the next CSS rule', (snippetRule) => {
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: `${snippetRule}\nexample.com#$#.x { color: red; }` }],
+        });
+        const result = engine.getCosmeticResult(createRequest('https://example.com/'), CosmeticOption.CosmeticOptionAll);
+
+        expect(result.CSS.specific.map((rule) => rule.getContent())).toEqual(['.x { color: red; }']);
+        expect(result.JS.specific).toEqual([]);
+        expect(engine.getConversionErrors()).toMatchObject([{ filterId: 1, rule: snippetRule }]);
+    });
+
+    it.each([
+        ['/a,b', '/a,b/c', '/a/b'],
+        ['/a]b', '/a]b', '/ab'],
+        [String.raw`/\/[a,b]\//`, '/a/', '/c/'],
+    ])('applies a rule with :matches-path(%s) to the same pages', (path, matching, other) => {
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: `example.com##.ad:matches-path(${path})` }],
+        });
+        const count = (url: string): number => engine
+            .getCosmeticResult(createRequest(url), CosmeticOption.CosmeticOptionAll).elementHiding.specific.length;
+
+        expect(count(`https://example.com${matching}`)).toBe(1);
+        expect(count(`https://example.com${other}`)).toBe(0);
+        expect(count(`https://example.org${matching}`)).toBe(0);
+    });
+});

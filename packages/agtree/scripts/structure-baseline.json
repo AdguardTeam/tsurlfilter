@@ -422,6 +422,12 @@
             "issue": "converter-redesign"
         },
         {
+            "rule": "L6",
+            "file": "src/utils/cosmetic-rule-separator.ts",
+            "detail": "module-level tokenizer = new Tokenizer",
+            "issue": "v6-architecture"
+        },
+        {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
             "detail": "runtime closure loads 14 file(s) of forbidden layer \"validator\", e.g. src/compatibility-tables/validators/bracketed-ipv6.ts",
@@ -448,7 +454,7 @@
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads 47 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
+            "detail": "runtime closure loads 46 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
             "issue": "public-api"
         },
         {

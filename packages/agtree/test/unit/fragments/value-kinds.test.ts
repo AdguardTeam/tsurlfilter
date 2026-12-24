@@ -36,8 +36,9 @@ describe('modifier value kinds', () => {
         ['redirect-rule=noopjs', 'redirect-rule', 'noopjs', ValueKind.Resource],
         ['app=/some.*regex/', 'app', '/some.*regex/', ValueKind.Regex],
         ['app=/some.*regex/i', 'app', '/some.*regex/i', ValueKind.Regex],
-        // Slashes inside the value make it a path, not a regular expression.
-        ['app=/foo/bar/', 'app', '/foo/bar/', undefined],
+        // As in a network rule pattern, only the first and the last `/` decide.
+        ['app=/foo/bar/', 'app', '/foo/bar/', ValueKind.Regex],
+        ['app=/foo/bar', 'app', '/foo/bar', undefined],
     ])('%s', (input, name, value, kind) => {
         const modifier = parseModifierComponent(input);
 
@@ -103,7 +104,7 @@ describe('network pattern kinds', () => {
         ['//', '//', ValueKind.Pattern],
         [String.raw`/a\/`, String.raw`/a\/`, ValueKind.Pattern],
         [String.raw`/a\\/`, String.raw`/a\\/`, ValueKind.Regex],
-        ['/banner/ $script', '/banner/ ', ValueKind.Pattern],
+        ['/banner/ x$script', '/banner/ x', ValueKind.Pattern],
     ])('%s', (input, value, kind) => {
         expect(parseNetworkRule(input).pattern).toMatchObject({ value, kind });
     });

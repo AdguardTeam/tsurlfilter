@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CompatibilityTypes, setConfiguration } from '../../src/configuration';
+import { FilterList } from '../../src/filterlist/filter-list';
 import { CosmeticRule } from '../../src/rules/cosmetic-rule';
 import { HostRule } from '../../src/rules/host-rule';
 import { NetworkRule } from '../../src/rules/network-rule';
@@ -115,8 +116,21 @@ describe('RuleFactory whitespace handling', () => {
     });
 
     it('rejects a rule with whitespace before the modifier separator', () => {
-        // The space is a part of the pattern, and a URL pattern has no spaces.
         expect(RuleFactory.createRule('||example.org^ $third-party', 0)).toBeNull();
+        expect(new FilterList('||example.org^ $third-party').getConversionErrors()).toHaveLength(1);
+        expect(new FilterList('||example.org^$script, image').getConversionErrors()).toHaveLength(1);
+    });
+
+    it.each([
+        ['example.com | example.org', ['example.com', 'example.org']],
+        ['example.com| /a,b/', ['example.com', '/a,b/']],
+        ['/a,b/ |example.com', ['/a,b/', 'example.com']],
+        ['/a,b/ | /c,d/', ['/a,b/', '/c,d/']],
+    ])('accepts white space around the | in $domain=%s', (list, domains) => {
+        const rule = RuleFactory.createRule(`||example.net^$domain=${list}`, 0);
+
+        expect(rule).toBeInstanceOf(NetworkRule);
+        expect((rule as NetworkRule).getPermittedDomains()).toEqual(domains);
     });
 });
 

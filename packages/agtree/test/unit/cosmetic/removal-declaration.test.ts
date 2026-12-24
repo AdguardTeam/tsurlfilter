@@ -12,8 +12,11 @@ describe('removal declaration', () => {
         ['/* a */ remove: true', 'remove: true'],
         [
             'color: red; /* ; */ remove /**/: true !important; top: 0 !important',
-            'color: red;  remove: true; top: 0 !important',
+            'color: red; remove: true; top: 0 !important',
         ],
+        ['remove: true /* a */;', 'remove: true;'],
+        ['remove: true /* a */ /* b */ ; top: 0 /* c */', 'remove: true; top: 0'],
+        ['/* a */ /* b */ remove: true; margin: 0/* c */ 1px;', 'remove: true; margin: 0 1px;'],
         [
             'content: "/* a */;remove: true !important"; remove: true !important',
             'content: "/* a */;remove: true !important"; remove: true',
@@ -29,6 +32,12 @@ describe('removal declaration', () => {
 
         expect(text).toBe(`${PREFIX}${expected} }`);
         expect(RuleGenerator.generate(parseAst(text))).toBe(text);
+    });
+
+    test('is the same after the declarations are parsed', () => {
+        const text = RuleGenerator.generate(parseAst(`${PREFIX}remove: true /* a */; }`));
+
+        expect(RuleGenerator.generate(parseAst(text, { bodies: { declarations: true } }))).toBe(text);
     });
 
     test('does not change a rule that does not remove the element', () => {

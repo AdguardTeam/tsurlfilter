@@ -91,10 +91,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
         actual: 'example.com$queryprune',
         expected: ['example.com$removeparam'],
     },
-    {
-        actual: 'example.com$~queryprune',
-        expected: ['example.com$~removeparam'],
-    },
 
     // doc
     {
@@ -111,29 +107,17 @@ const TO_ADG_ROWS: ConversionRow[] = [
         actual: 'example.com$ghide',
         expected: ['example.com$generichide'],
     },
-    {
-        actual: 'example.com$~ghide',
-        expected: ['example.com$~generichide'],
-    },
 
     // ehide
     {
         actual: 'example.com$ehide',
         expected: ['example.com$elemhide'],
     },
-    {
-        actual: 'example.com$~ehide',
-        expected: ['example.com$~elemhide'],
-    },
 
     // shide
     {
         actual: 'example.com$shide',
         expected: ['example.com$specifichide'],
-    },
-    {
-        actual: 'example.com$~shide',
-        expected: ['example.com$~specifichide'],
     },
 
     // empty

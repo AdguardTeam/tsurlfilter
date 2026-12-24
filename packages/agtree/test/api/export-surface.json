@@ -979,7 +979,7 @@
                     "checkExceptionMarker",
                     "error",
                     "parse",
-                    "skipRegexpFlags"
+                    "skipFlagsAndWhitespace"
                 ],
                 "instance": []
             },
@@ -1188,8 +1188,7 @@
             "ValueParser": {
                 "kind": "class",
                 "static": [
-                    "isHeaderName",
-                    "isReplaceName",
+                    "parse",
                     "parseHeader",
                     "parseReplace",
                     "parseStandard",

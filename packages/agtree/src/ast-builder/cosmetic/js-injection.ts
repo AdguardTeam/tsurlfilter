@@ -132,8 +132,9 @@ export class JsInjectionAstBuilder {
             body.end = bodyEnd;
         }
 
-        // The key exists only when there are modifiers. A spread would do the same,
-        // but it is several times slower than a literal.
+        // The key exists only when there are modifiers, and it stands before the
+        // domains in the JSON of the node, so it cannot be added afterwards. A spread
+        // is several times slower than a literal.
         const rule: JsInjectionRule = modifiers
             ? {
                 category: RuleCategory.Cosmetic,

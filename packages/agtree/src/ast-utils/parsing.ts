@@ -41,7 +41,7 @@ import { ModifierParser } from '../parser/misc/modifier';
 import { MODIFIER_FIELD_VALUE_END, NR_MODIFIER_RECORDS_OFFSET } from '../parser/network/constants';
 import { TokenType } from '../tokenizer/token-types';
 import { Tokenizer } from '../tokenizer/tokenizer';
-import { PIPE_MODIFIER_SEPARATOR } from '../utils/constants';
+import { COMMA_DOMAIN_LIST_SEPARATOR, PIPE_MODIFIER_SEPARATOR } from '../utils/constants';
 import { isValidNoopModifier } from '../utils/noop-modifier';
 
 const TOKEN_CAPACITY = 1024;
@@ -131,8 +131,9 @@ const preparseListRecords = (
 
     // White space in a pipe-separated list belongs to the items, and the
     // validator checks them.
-    const separatorType = separator === ',' ? TokenType.Comma : TokenType.Pipe;
-    DomainListParser.parse(ctx, 0, ctx.tokenCount, separatorType, allowRegex, separator !== ',');
+    const isCommaList = separator === COMMA_DOMAIN_LIST_SEPARATOR;
+    const separatorType = isCommaList ? TokenType.Comma : TokenType.Pipe;
+    DomainListParser.parse(ctx, 0, ctx.tokenCount, separatorType, allowRegex, !isCommaList);
 
     if (ctx.status === CTX_STATUS_HARD_CAP) {
         throw new CapacityOverflowError(REGION_DOMAINS, MAX_DOMAIN_CAPACITY + 1, MAX_DOMAIN_CAPACITY);

@@ -27,6 +27,12 @@ const CATEGORY_BY_KIND = {
 } as const;
 
 /**
+ * Matches a `\\` that can escape the closing quote of a scriptlet argument, or
+ * that stands before a quote in it.
+ */
+const UNSAFE_ESCAPE_REGEX = /\\(?:['"]|$)/;
+
+/**
  * Parses the text of converted rules, so the returned nodes are the same as the
  * nodes that a parser gives for that text.
  */
@@ -34,8 +40,7 @@ export class ConvertedRuleParser {
     /**
      * Parses the text of the converted rules.
      *
-     * @param original Original rule. The bodies that are raw in this rule stay
-     * raw in the converted rules.
+     * @param original Original rule.
      * @param converted Converted rules.
      *
      * @returns Nodes of the converted rules.
@@ -121,8 +126,9 @@ export class ConvertedRuleParser {
     }
 
     /**
-     * Gets the options for the text of the converted rules. A part of the body
-     * that is raw in the original rule stays raw.
+     * Gets the options for the text of the converted rules. A part of the body of
+     * an HTML filtering or CSS injection rule that is raw in the original rule
+     * stays raw.
      *
      * @param original Original rule.
      *
@@ -151,9 +157,10 @@ export class ConvertedRuleParser {
     /**
      * Checks whether a converted rule is a scriptlet rule with a valid text.
      *
-     * The converter writes the call of such a rule with quoted arguments, so
-     * only a call without a name can be invalid. Reading the text again would
-     * take most of the time of the conversion of a list.
+     * The converter writes the arguments of the call in quotes and escapes the
+     * quotes in them. Without a name, or with a `\\` before a quote or at the end
+     * of an argument, the text can be invalid. Reading the text of every rule
+     * again would take most of the time of the conversion of a list.
      *
      * @param rule Converted rule.
      *
@@ -164,6 +171,7 @@ export class ConvertedRuleParser {
             && rule.type === CosmeticRuleType.ScriptletInjectionRule
             && rule.modifiers === undefined
             && rule.body.children.length > 0
-            && rule.body.children.every(({ children }) => !!children[0]?.value);
+            && rule.body.children.every(({ children }) => !!children[0]?.value
+                && !children.some((parameter) => parameter && UNSAFE_ESCAPE_REGEX.test(parameter.value)));
     }
 }

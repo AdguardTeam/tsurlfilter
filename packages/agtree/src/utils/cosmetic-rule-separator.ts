@@ -6,6 +6,7 @@ import { CosmeticRuleSeparator } from '../nodes';
 import {
     createParserContext,
     initParserContext,
+    resetCtxData,
     skipWs,
     tokenStart,
 } from '../parser/context';
@@ -14,6 +15,19 @@ import { findRuleSeparator } from '../parser/rule-separator';
 import { Tokenizer } from '../tokenizer/tokenizer';
 
 import { AT_SIGN } from './constants';
+
+/**
+ * Initial number of tokens that the shared buffers hold.
+ */
+const TOKEN_CAPACITY = 1024;
+
+/**
+ * Tokenizer and context of {@link CosmeticRuleSeparatorUtils.find}, so a call
+ * does not create new buffers. No other code uses them, and the search never
+ * calls back, so it is safe to call it while another rule is being parsed.
+ */
+const tokenizer = new Tokenizer(TOKEN_CAPACITY);
+const ctx = createParserContext(TOKEN_CAPACITY, 0, 0, 0);
 
 export interface CosmeticRuleSeparatorFinderResult {
     /**
@@ -76,26 +90,23 @@ export class CosmeticRuleSeparatorUtils {
      * @returns The separator and its position, or `null` if the rule has none.
      */
     public static find(rule: string): CosmeticRuleSeparatorFinderResult | null {
-        // A rule never has more tokens than characters.
-        const capacity = rule.length + 1;
-        const tokenizer = new Tokenizer(capacity);
-        const ctx = createParserContext(capacity, 0, 0);
         const tokenCount = tokenizer.tokenizeRange(rule);
         initParserContext(ctx, rule, tokenizer);
 
         const packed = findRuleSeparator(ctx, skipWs(ctx, 0, tokenCount), tokenCount);
-        if (packed === -1) {
-            return null;
+        let result: CosmeticRuleSeparatorFinderResult | null = null;
+
+        if (packed !== -1) {
+            const startTi = cosmeticSepStartIndex(packed);
+            const start = tokenStart(ctx, startTi);
+            const end = ctx.ends[startTi + cosmeticSepTokenCount(packed) - 1];
+            result = { separator: rule.slice(start, end) as CosmeticRuleSeparator, start, end };
         }
 
-        const startTi = cosmeticSepStartIndex(packed);
-        const start = tokenStart(ctx, startTi);
-        const end = ctx.ends[startTi + cosmeticSepTokenCount(packed) - 1];
+        // Do not keep the rule or the buffers of a long rule
+        tokenizer.reset();
+        resetCtxData(ctx, 0, 0, 0, tokenizer);
 
-        return {
-            separator: rule.slice(start, end) as CosmeticRuleSeparator,
-            start,
-            end,
-        };
+        return result;
     }
 }

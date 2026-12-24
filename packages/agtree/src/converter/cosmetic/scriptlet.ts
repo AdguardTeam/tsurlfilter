@@ -405,12 +405,6 @@ export class ScriptletRuleConverter extends RuleConverterBase {
 
             let uboScriptletName: string;
 
-            // Trusted scriptlets should not be converted
-            // https://github.com/AdguardTeam/Scriptlets/#trusted-scriptlets
-            if (scriptletName.startsWith(TRUSTED_SCRIPTLET_PREFIX)) {
-                throw new RuleConversionError(`Scriptlet "${scriptletName}" is not supported in uBlock Origin.`);
-            }
-
             if (rule.syntax === SYNTAX_ADG && scriptletName.startsWith(UBO_SCRIPTLET_PREFIX)) {
                 // Special case: AdGuard syntax 'preserves' the original scriptlet name,
                 // so we need to convert it back by removing the uBO prefix
@@ -422,6 +416,12 @@ export class ScriptletRuleConverter extends RuleConverterBase {
                     throw new RuleConversionError(`Scriptlet "${scriptletName}" is not supported in uBlock Origin.`);
                 }
                 uboScriptletName = uboScriptlet.name;
+            }
+
+            // Trusted scriptlets should not be converted, neither from nor to
+            // https://github.com/AdguardTeam/Scriptlets/#trusted-scriptlets
+            if ([scriptletName, uboScriptletName].some((name) => name.startsWith(TRUSTED_SCRIPTLET_PREFIX))) {
+                throw new RuleConversionError(`Scriptlet "${scriptletName}" is not supported in uBlock Origin.`);
             }
 
             // Remove the '.js' suffix if it's there - its presence is not mandatory

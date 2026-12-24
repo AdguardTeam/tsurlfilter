@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
-import { collectRegexValueRegions, isModifierListStart } from '../../src/utils/regex-value-regions';
+import {
+    collectRegexValueRegions,
+    findNetworkRuleSeparatorIndex,
+    isModifierListStart,
+} from '../../src/utils/regex-value-regions';
+import { parseAst } from '../helpers/parse';
 
 describe('collectRegexValueRegions', () => {
     test('covers the pattern and the replacement part', () => {
@@ -176,5 +181,34 @@ describe('isModifierListStart', () => {
         const ruleEnd = source.indexOf('\n');
 
         expect(isModifierListStart(source, separatorIndex, ruleEnd)).toBe(true);
+    });
+});
+
+describe('findNetworkRuleSeparatorIndex', () => {
+    test.each([
+        ['||example.com^$script', 14],
+        ['@@||example.com^$script', 16],
+        ['||example.com^$badfilter,removeparam=/a$b/', 14],
+        ['||example.com^$badfilter,removeparam=/a$b,c/', 14],
+        ['||example.com^$domain=example.org| /a$b/', 14],
+        ['||example.com^$replace=/(a)/$1/', 14],
+        ['/a$/$script', 4],
+        ['/a$b,c/$script', 7],
+        ['/ads/$domain=/x/', 5],
+        ['a$b$c', 3],
+        ['/foo$bar=baz/', -1],
+        ['@@/a[$b,c]/', -1],
+        [String.raw`||example.com^\$script`, -1],
+        ['||example.com^', -1],
+        ['$script', 0],
+    ])('finds the separator of %s, as the parser does', (rule, expected) => {
+        expect(findNetworkRuleSeparatorIndex(rule)).toBe(expected);
+
+        const node = parseAst(rule, { locations: true });
+        expect(node).toMatchObject({ pattern: { end: expected === -1 ? rule.length : expected } });
+    });
+
+    test('scans only the given range', () => {
+        expect(findNetworkRuleSeparatorIndex('||example.com^$script', 14)).toBe(-1);
     });
 });

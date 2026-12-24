@@ -2,6 +2,7 @@
  * @file Converter of the uBO `:matches-media()` operator.
  */
 
+import { UboPseudoName } from '../../common/ubo-selector-common';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import {
     CosmeticRuleSeparator,
@@ -11,11 +12,6 @@ import {
     type Modifier,
     NodeType,
 } from '../../nodes';
-
-/**
- * Name of the uBO operator.
- */
-const UBO_MATCHES_MEDIA_OPERATOR = 'matches-media';
 
 /**
  * Style of a hidden element.
@@ -44,10 +40,8 @@ export class MediaQueryConverter {
             return null;
         }
 
-        if (operator.exception || !operator.value?.value) {
-            throw new RuleConversionError(
-                `Negated or empty ':${UBO_MATCHES_MEDIA_OPERATOR}()' has no AdGuard equivalent`,
-            );
+        if (!operator.value?.value) {
+            throw new RuleConversionError(`':${UboPseudoName.MatchesMedia}()' needs a media query`);
         }
 
         const modifiers = rule.modifiers!.children.filter((modifier) => modifier !== operator);
@@ -59,21 +53,25 @@ export class MediaQueryConverter {
             exception: rule.exception,
             domains: rule.domains,
             separator: {
-                type: 'Value',
+                type: NodeType.Value,
                 value: rule.exception
                     ? CosmeticRuleSeparator.ElementHidingException
                     : CosmeticRuleSeparator.ElementHiding,
             },
             body: {
-                type: 'CssInjectionRuleBody',
-                mediaQueryList: { type: 'Value', value: operator.value.value },
+                type: NodeType.CssInjectionRuleBody,
+                mediaQueryList: { type: NodeType.Value, value: operator.value.value },
                 selectorList: rule.body.selectorList,
                 declarationList: { type: NodeType.Raw, value: HIDING_DECLARATION },
             },
         };
 
+        if (operator.exception) {
+            result.body.mediaQueryNegated = true;
+        }
+
         if (modifiers.length > 0) {
-            result.modifiers = { type: 'ModifierList', children: modifiers };
+            result.modifiers = { type: NodeType.ModifierList, children: modifiers };
         }
 
         return result;
@@ -87,6 +85,6 @@ export class MediaQueryConverter {
      * @returns Whether the modifier is a `:matches-media()` operator.
      */
     private static isMediaOperator(modifier: Modifier): boolean {
-        return modifier.name.value === UBO_MATCHES_MEDIA_OPERATOR;
+        return modifier.name.value === UboPseudoName.MatchesMedia;
     }
 }

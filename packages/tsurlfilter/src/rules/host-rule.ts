@@ -25,8 +25,6 @@ import { sharedRuleParser } from './shared-parser';
  * `ff02::1 ip6-allnodes` -- ipv6
  * `::1 localhost ip6-localhost ip6-loopback` -- ipv6 aliases
  * `example.org` -- "just domain" syntax.
- *
- * @returns True if this rule can be used on the specified hostname.
  */
 export class HostRule implements IRule {
     /**
@@ -129,12 +127,12 @@ export class HostRule implements IRule {
     }
 
     /**
-     * Match returns true if this rule can be used on the specified hostname.
+     * Checks whether this rule can be used on the specified hostname.
      * The letter case does not matter.
      *
      * @param hostname Hostname to check.
      *
-     * @returns True if the hostname matches one of the hostnames in the rule.
+     * @returns True if this rule can be used on the specified hostname.
      */
     public match(hostname: string): boolean {
         return this.hostnames.includes(hostname.toLowerCase());
