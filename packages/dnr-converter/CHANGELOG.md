@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **BREAKING:** a rule with white space around the `$`, `,`, `~` or `=` of a
   modifier list, e.g. `||example.org^ $third-party`, is reported as an error.
+- **BREAKING:** a rule is reported as an error if a domain of its `$domain`, `$to`
+  or `$denyallow` ends with a `~`, has two `~`, e.g.
+  `$domain=example.com~~example.net`, or starts with a `/` and is not a regular
+  expression, e.g. `$domain=/example`.
 
 ### Deprecated
 
