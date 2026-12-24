@@ -69,6 +69,13 @@ describe('getRuleParts', () => {
         expect(rule.slice(parts!.domainsStart, parts!.domainsEnd)).toBe('github.com');
     });
 
+    test('does not return domains for a cosmetic rule without domains', () => {
+        const parts = getRuleParts('[$path=/a] ##.ad') as CosmeticRuleParts;
+
+        expect(parts.category).toBe(RuleCategory.Cosmetic);
+        expect(parts.domainsStart).toBeUndefined();
+    });
+
     test('parses HTML cosmetic rule', () => {
         const rule = 'example.com$$.ad';
         const parts = getRuleParts(rule) as CosmeticRuleParts;
@@ -85,6 +92,25 @@ describe('getRuleParts', () => {
         const parts = getRuleParts(rule);
 
         expect(parts).toBeNull();
+    });
+
+    test.each([
+        '[$path=/page##.ad',
+        '[ $path=/page]##.ad',
+    ])('does not parse %s, because its modifier list is not valid', (rule) => {
+        expect(getRuleParts(rule)).toBeNull();
+    });
+
+    test.each([
+        ['example.com ##.ad', '##'],
+        ['example.com #@#.ad', '#@#'],
+        ['[$path=/a] example.com\t##.ad', '##'],
+    ])('ignores the white space before the separator of %s', (rule, separator) => {
+        const parts = getRuleParts(rule) as CosmeticRuleParts;
+
+        expect(parts.category).toBe(RuleCategory.Cosmetic);
+        expect(rule.slice(parts.separatorStart, parts.separatorEnd)).toBe(separator);
+        expect(rule.slice(parts.domainsStart, parts.domainsEnd)).toBe('example.com');
     });
 
     test('ignore cosmetic rules if `ignoreCosmetic` is set', () => {
@@ -232,6 +258,15 @@ describe('getRuleParts', () => {
         ['[$path=/a|b##c/]example.com$@$a', '$@$', CosmeticRuleType.HtmlFilteringRule, true, 'example.com'],
         ['/a##b/##.ad', '##', CosmeticRuleType.ElementHidingRule, false, '/a##b/'],
         ['/a##b/,example.com#@%#c', '#@%#', CosmeticRuleType.JsInjectionRule, true, '/a##b/,example.com'],
+        ['[$app=a##b]example.com##.ad', '##', CosmeticRuleType.ElementHidingRule, false, 'example.com'],
+        // A domain can contain a `]`
+        ['[$path=/a]/b[c]/##.ad', '##', CosmeticRuleType.ElementHidingRule, false, '/b[c]/'],
+        ['[$path=/a][::1]##.ad', '##', CosmeticRuleType.ElementHidingRule, false, '[::1]'],
+        // The body can contain other separators
+        ['example.com$$div:contains(a$$b)', '$$', CosmeticRuleType.HtmlFilteringRule, false, 'example.com'],
+        ['example.com$@$div:contains(a$$b)', '$@$', CosmeticRuleType.HtmlFilteringRule, true, 'example.com'],
+        ['example.com$$div[a="x##y"]', '$$', CosmeticRuleType.HtmlFilteringRule, false, 'example.com'],
+        ['example.com$@$div[a="x#@#y"]', '$@$', CosmeticRuleType.HtmlFilteringRule, true, 'example.com'],
     ])('finds the same cosmetic separator as the parser in %s', (rule, separator, type, allowlist, domains) => {
         const parts = getRuleParts(rule) as CosmeticRuleParts;
 
@@ -524,6 +559,12 @@ describe('getRuleParts', () => {
         ['$script, domain = x.org,image', ' x.org'],
         [String.raw`$replace=/a\,domain=b/c/,domain=x.org`, 'x.org'],
         ['$subdomain=x.org', undefined],
+        ['$domainx=a.com', undefined],
+        [String.raw`$app=a\,domain=x.org`, undefined],
+        [String.raw`$app=a\,domain=x.org,domain=y.org`, 'y.org'],
+        // The white space after the rule is not escaped
+        ['$domain=x.org\\ ', 'x.org\\'],
+        ['$header=a:/x,y/,header=b:/z,domain=w/,domain=x.org', 'x.org'],
         ['$app=domain', undefined],
     ])('finds the $domain value of %s', (modifiers, value) => {
         const rule = `||example.com^${modifiers}`;
@@ -532,4 +573,24 @@ describe('getRuleParts', () => {
         expect(parts.domainsStart === undefined ? undefined : rule.slice(parts.domainsStart, parts.domainsEnd))
             .toBe(value);
     });
+
+    test.each([
+        [String.raw`||example.com^\$$script`, String.raw`||example.com^\$`, 'script'],
+        [String.raw`||example.com^\##a$script`, String.raw`||example.com^\##a`, 'script'],
+    ])('does not take the escaped separator of %s for a cosmetic one', (rule, pattern, modifiers) => {
+        const parts = getRuleParts(rule) as NetworkRuleParts;
+
+        expect(parts.category).toBe(RuleCategory.Network);
+        expect(rule.slice(parts.patternStart, parts.patternEnd)).toBe(pattern);
+        expect(rule.slice(parts.modifiersStart, parts.modifiersEnd)).toBe(modifiers);
+    });
+
+    test('finds $domain after many regexp values', () => {
+        // The timeout catches a search that starts at the first value again for
+        // every modifier. The linear one finishes in milliseconds.
+        const rule = `||example.com^$${'header=a:/x/,'.repeat(100_000)}domain=x.org`;
+        const parts = getRuleParts(rule) as NetworkRuleParts;
+
+        expect(rule.slice(parts.domainsStart, parts.domainsEnd)).toBe('x.org');
+    }, 5_000);
 });

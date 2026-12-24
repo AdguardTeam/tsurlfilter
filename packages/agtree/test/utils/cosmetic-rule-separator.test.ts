@@ -258,4 +258,19 @@ describe('CosmeticRuleSeparator', () => {
         expect(CosmeticRuleSeparatorUtils.find(rule)).toEqual({ separator: '##', start: 11, end: 13 });
         expect(CosmeticRuleSeparatorUtils.find('a-'.repeat(MAX_TOKEN_CAPACITY))).toBeNull();
     });
+
+    describe('findModifierListEnd', () => {
+        test.each([
+            ['[$path=/page]example.com##.ad', 12],
+            ['  [$path=/page]##.ad', 14],
+            ['[$path=/a]b]example.com##.ad', 11],
+            ['[$path=/page]/[ab]/##.ad', 12],
+            ['[$path=/page', -1],
+            ['[path=/page]##.ad', -1],
+            ['example.com##.ad[href="]"]', -1],
+            ['', -1],
+        ])('finds the end of the modifier list of %j', (rule, expected) => {
+            expect(CosmeticRuleSeparatorUtils.findModifierListEnd(rule)).toBe(expected);
+        });
+    });
 });

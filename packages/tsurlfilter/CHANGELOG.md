@@ -36,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `$script,domain=/^[a-z]{1,2}\.com$/` or `$script,domain=example.org | example.com`.
 - `Engine` loads rules with a cosmetic separator in a regular expression, e.g.
   `||example.com^$removeparam=/^id$$/` or `[$path=/a|b##c/]example.com##.ad`.
+- `Engine` applies these cosmetic rules on the right pages: rules with white space
+  before the separator, HTML filtering rules with a separator in the body, e.g.
+  `example.com$$div:contains(a$$b)`, and rules with a modifier list and a `]` in
+  the domain, e.g. `[$path=/page]/^[a-z]+\.com$/##.ad`.
 
 ### Security
 

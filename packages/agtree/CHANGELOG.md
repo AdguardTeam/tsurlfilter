@@ -57,6 +57,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   (`ConversionSourceMap`), non-fatal per-rule errors and reverse-lookup
   helpers (`getOriginalContent`, `getOriginalRuleText`, …), plus
   `conversionSourceMapValidator` and `createEmptyConversionSourceMap`.
+- `CosmeticRuleSeparatorUtils.findModifierListEnd()` finds the `]` that closes the
+  modifier list of a cosmetic rule.
 - `collectRegexValueRegions()` and the `RegexValueRegion` type are exported
   from `@adguard/agtree/utils`; they locate the `=/…/` value regions of a
   network rule, including the replacement part of `$replace`, without
