@@ -17,8 +17,8 @@ provided `ValidationContext`.
 - `value` - String value to validate
 - `ctx` - `ValidationContext` instance to collect issues into
 - `platform` - Optional `Platform` to validate against. `csp_value`,
-  `pipe_separated_domains`, `pipe_separated_denyallow_domains` and
-  `pipe_separated_methods` accept more values for some products. Without a
+  `pipe_separated_domains`, `pipe_separated_denyallow_domains`,
+  `pipe_separated_methods` and `permissions_value` accept more values for some products. Without a
   platform, only the values that every product accepts are valid.
 
 **Throws:** Error if the validator name is not recognized.
@@ -251,8 +251,8 @@ Validates Permissions Policy directives for the `$permissions` modifier.
 - A directive name consists of lowercase letters, digits and `-`. The names are
   not checked against a list, because the products accept any of them
 - An unescaped comma is not allowed
-- `$` before a letter, before `~` or at the end is not allowed, because AdGuard
-  apps read it as the start of the modifiers
+- For AdGuard apps, `$` before a letter, before `~` or at the end of a policy is
+  not allowed, because they read it as the start of the modifiers
 
 **Allowlist format:**
 

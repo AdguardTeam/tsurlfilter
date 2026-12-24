@@ -11,6 +11,7 @@ import {
     WILDCARD,
 } from '../../utils/constants';
 import { QuoteType, QuoteUtils } from '../../utils/quotes';
+import { type Platform, PlatformType, ProductCode } from '../platform';
 
 import { type ValidationContext, type Validator } from './types';
 
@@ -39,7 +40,7 @@ const PERMISSIONS_SEPARATOR = /\||\\,/;
 const DIRECTIVE_NAME = /^[a-z][a-z\d-]*$/;
 
 /**
- * Matches a `$` that starts the modifier list for the adblockers, so it cuts the value: an unescaped `$` before a
+ * Matches a `$` that starts the modifier list for AdGuard apps, so it cuts the value: an unescaped `$` before a
  * letter, before `~` or at the end.
  */
 const MODIFIER_LIST_START = /(?:^|[^\\])\$(?:[a-z~]|$)/i;
@@ -119,10 +120,11 @@ const validatePermissionAllowlist = (allowlist: string): string | null => {
  * Validates single permission.
  *
  * @param permission Single permission value.
+ * @param platform Platform to validate against.
  *
  * @returns Error message if invalid, null if valid.
  */
-const validateSinglePermission = (permission: string): string | null => {
+const validateSinglePermission = (permission: string, platform?: Platform): string | null => {
     if (!permission) {
         return 'Empty permission';
     }
@@ -131,7 +133,9 @@ const validateSinglePermission = (permission: string): string | null => {
         return 'Unescaped comma in permission';
     }
 
-    if (MODIFIER_LIST_START.test(permission)) {
+    const isApp = platform?.product === ProductCode.Adg && platform.type !== PlatformType.Ext;
+
+    if ((isApp || !platform) && MODIFIER_LIST_START.test(permission)) {
         return 'Dollar sign in permission';
     }
 
@@ -151,8 +155,9 @@ const validateSinglePermission = (permission: string): string | null => {
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
+ * @param platform Platform to validate against. Only AdGuard apps reject some values with `$`.
  */
-const validatePermissionsValue = (value: string, ctx: ValidationContext): void => {
+const validatePermissionsValue = (value: string, ctx: ValidationContext, platform?: Platform): void => {
     if (!value) {
         ctx.addError('EMPTY_PERMISSIONS_VALUE');
         return;
@@ -163,7 +168,7 @@ const validatePermissionsValue = (value: string, ctx: ValidationContext): void =
     for (let i = 0; i < permissions.length; i += 1) {
         const permission = permissions[i].trim();
 
-        const error = validateSinglePermission(permission);
+        const error = validateSinglePermission(permission, platform);
         if (error) {
             ctx.addError('INVALID_PERMISSIONS_VALUE', { message: error, permission });
             return;

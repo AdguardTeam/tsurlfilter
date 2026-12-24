@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 import { parseModifier } from '../../src/ast-utils/parsing';
 import { Platform } from '../../src/compatibility-tables';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
+import { validate } from '../../src/compatibility-tables/validators';
 import { ValidationContext } from '../../src/compatibility-tables/validators/validation-context';
 import { modifierValidator } from '../../src/validator';
 
@@ -1775,4 +1776,15 @@ describe('agreement of the modifier validator and the compatibility table', () =
         expect(names.length).toBeGreaterThan(0);
         expect(differences).toEqual([]);
     });
+});
+
+test.each([
+    [Platform.AdgOsWindows, false],
+    [Platform.AdgAny, false],
+    [Platform.AdgExtChrome, true],
+    [Platform.UboExtChrome, true],
+])('$ in a permission, %s: %s', (platform, isValid) => {
+    const context = new ValidationContext();
+    validate('permissions_value', 'camera=("https://example.com/$a")', context, platform);
+    expect(context.valid).toBe(isValid);
 });
