@@ -13,7 +13,7 @@ import { REGION_DOMAINS, REGION_MODIFIERS, REGION_SCRIPTLET_BODY } from '../erro
 import { MAX_DOMAIN_CAPACITY, MAX_MODIFIER_CAPACITY, MAX_SCRIPTLET_BODY_CAPACITY } from '../limits';
 import { TokenType } from '../tokenizer/token-types';
 import type { Tokenizer } from '../tokenizer/tokenizer';
-import { RegexLiteralFinder } from '../utils/regex-pattern';
+import { RegexLiteralFinder, skipRegexFlags } from '../utils/regex-pattern';
 
 import { CM_COMMENT_MIN_DATA_SLOTS } from './comment/types';
 import {
@@ -426,6 +426,29 @@ export function tokenStart(ctx: ParserContext, ti: number): number {
  */
 export function skipWs(ctx: ParserContext, ti: number, end: number): number {
     return ti < end && ctx.types[ti] === TokenType.Whitespace ? ti + 1 : ti;
+}
+
+/**
+ * Skips the flags directly after the closing `/` of a regexp literal, e.g. the
+ * `i` in `/example/i`, and the white space after them.
+ *
+ * @param ctx Parser context.
+ * @param slashTi Token index of the closing `/`.
+ * @param end Exclusive upper bound. Tokens at or after it are never read.
+ *
+ * @returns Token index of the first token after the literal.
+ */
+export function skipRegexFlagsAndWs(ctx: ParserContext, slashTi: number, end: number): number {
+    const { source, ends } = ctx;
+    const flagsEnd = skipRegexFlags(source, ends[slashTi], ends[end - 1]);
+    let ti = slashTi + 1;
+
+    // Flags and other letters, e.g. `gz`, are one token
+    while (ti < end && ends[ti] <= flagsEnd) {
+        ti += 1;
+    }
+
+    return skipWs(ctx, ti, end);
 }
 
 /**
