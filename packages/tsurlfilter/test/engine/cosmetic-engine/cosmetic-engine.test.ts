@@ -559,6 +559,18 @@ describe('Test cosmetic engine - JS rules', () => {
             expect(result.JS.generic.length).toBe(0);
         });
 
+        it('does not apply an exception to an argument with other quotes', () => {
+            const rule = `example.org#%#//scriptlet('remove-node-text', 'script', '"a"')`;
+            const exception = "example.org#@%#//scriptlet('remove-node-text', 'script', 'a')";
+            const exceptionWithQuotes = `example.org#@%#//scriptlet("remove-node-text", "script", "\\"a\\"")`;
+
+            const getRules = (rules: string[]) => createCosmeticEngine([new StringRuleList(1, rules.join('\n'))])
+                .match(createRequest('https://example.org'), CosmeticOption.CosmeticOptionAll).JS.specific;
+
+            expect(getRules([rule, exception])).toHaveLength(1);
+            expect(getRules([rule, exceptionWithQuotes])).toHaveLength(0);
+        });
+
         it('generic #@%#//scriptlet() disables all scriptlet rules', () => {
             const allowlistScriptletRule = '#@%#//scriptlet()';
             const specificScriptletRule = "example.org#%#//scriptlet('set-cookie', 'adcook2', '2')";
