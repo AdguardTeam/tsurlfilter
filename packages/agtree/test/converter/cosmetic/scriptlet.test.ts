@@ -580,6 +580,11 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
         error: 'Scriptlet "trusted-set-local-storage-item" is not supported in uBlock Origin.',
     },
     {
+        // The uBO name is a trusted one, the AdGuard name is not
+        actual: String.raw`example.com#%#//scriptlet('ubo-trusted-set-cookie', 'showCookie', 'true')`,
+        error: 'Scriptlet "ubo-trusted-set-cookie" is not supported in uBlock Origin.',
+    },
+    {
         actual: String.raw`example.com#%#//scriptlet('trusted-set-cookie', 'showCookie', 'true')`,
         error: 'Scriptlet "trusted-set-cookie" is not supported in uBlock Origin.',
     },

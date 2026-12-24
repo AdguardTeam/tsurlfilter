@@ -290,14 +290,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `:matches-media()` converts to an AdGuard CSS injection rule with a media
   query, e.g. `##.ad:matches-media(print)` to
   `#$#@media print { .ad { display: none !important; } }`. The negated operator
-  converts to `@media not`.
+  converts to `@media not` if the query has no media type and no comma.
 - **BREAKING:** conversion to AdGuard syntax reports an error instead of
   returning a rule that does not work or has another meaning. This includes
   redirect resources without an AdGuard equivalent, e.g. `$redirect=unknown`,
   the `:others()` and `:watch-attr()` operators, negated aliases such as
-  `$~inline-script` or `$~ehide`, negated domains or paths before `##^responseheader()`, a
-  `[min-length]` greater than `[max-length]`, and more than one `$domain`,
-  e.g. `$domain=example.com,from=example.org`.
+  `$~inline-script` or `$~ehide`, negated domains or paths before
+  `##^responseheader()`, a `[min-length]` greater than `[max-length]`, and
+  different `$domain` lists, e.g. `$domain=example.com,from=example.org`.
 - **BREAKING:** uBlock Origin and Adblock Plus scriptlets without an AdGuard
   equivalent, e.g. `##+js(foo)`, are reported as conversion errors. This
   includes scriptlets that only have a trusted counterpart, e.g. `##+js(rpnt)`.
@@ -308,9 +308,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `$from` converts to `$domain`.
 - `[-ext-abp-has="…"]` converts to `:has()`, and
   `@@||example.com^$csp,inline-script` converts to `@@||example.com^$csp`.
-- `:matches-path()` with a `[`, `]` or `,` in a plain path converts to a valid
-  `[$path=…]`, e.g. `##.ad:matches-path(/a,b)` to `[$path=/\\/a\,b/]##.ad`.
-- Rules that AdGuard converts to a trusted scriptlet, e.g.
+- A rule with `:matches-path()` applies to the same pages after its conversion,
+  e.g. `##.ad:matches-path(/a,b)` converts to `[$path=/\/a\,b/]##.ad`. An invalid
+  regular expression or one with the `u` flag is a conversion error.
+- Converted scriptlet arguments keep their values, e.g. `##+js(aeld, a\'b)`
+  converts to `#%#//scriptlet("ubo-aeld", "a\'b")`.
+- Rules whose uBlock Origin equivalent is a trusted scriptlet, e.g.
   `#$#replace-argument foo 0 a`, report an error when they are converted to
   uBlock Origin syntax.
 - Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled
@@ -440,9 +443,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   character class or group stay part of the item.
 - A value whose closing slash is escaped, e.g. `/a\/`, is no longer treated as
   a RegExp literal: `RegExpUtils.isRegexPattern()` checks the consecutive
-  backslashes before the closing slash. The uBO→ADG conversion of
-  `:matches-path(/a\/)` keeps the backslash and its negated form produces a
-  valid regexp; `/a\\/` stays a RegExp literal.
+  backslashes before the closing slash. `/a\\/` stays a RegExp literal.
 - A complete `/…/` regexp value (with an optional uBO `[imu]` flag suffix) of
   a uBO `:matches-path()` modifier is taken as raw text, so parentheses
   inside a character class no longer change the modifier nesting, e.g.

@@ -187,19 +187,37 @@ describe('RegExpUtils', () => {
             },
             {
                 actual: '/^a$/',
-                expected: '/^((?!a).)*$/',
-            },
-            // Don't negate already negated regex
-            {
-                actual: '^((?!a).)*$',
-                expected: '^((?!a).)*$',
+                expected: '/^(?!.*(?:^a$))/',
             },
             {
                 actual: '/^((?!a).)*$/',
-                expected: '/^((?!a).)*$/',
+                expected: '/^(?!.*(?:^((?!a).)*$))/',
             },
         ])('negateRegexPattern should return \'$expected\' for \'$actual\'', ({ actual, expected }) => {
             expect(RegExpUtils.negateRegexPattern(actual)).toBe(expected);
+        });
+    });
+
+    describe('negated patterns', () => {
+        const texts = ['', 'a', 'b', 'aa', 'ab', 'ba', 'aba', 'abab', 'a b'];
+
+        test.each([
+            'a', '^a', 'a$', '^a$', '^', '$', 'a|b', '^a|b$', 'b*', 'b*$', String.raw`(a)b\1`, '(?<c>a)b\\k<c>',
+            '(?<!a)$', String.raw`a\b`, String.raw`\Ba`, '^((?!a).)*$', '[ab]{2}',
+        ])('%s matches the other texts when it is negated', (pattern) => {
+            const negated = new RegExp(RegExpUtils.negateRegexPattern(pattern));
+
+            // An empty text has no character before its end
+            for (const text of texts.filter((value) => value !== '' || pattern.includes('$'))) {
+                expect([text, negated.test(text)]).toEqual([text, !new RegExp(pattern).test(text)]);
+            }
+        });
+
+        test.each(['a', '^a$'])('%s is the same after the negation is removed', (pattern) => {
+            const negated = RegExpUtils.negateRegexPattern(pattern);
+
+            expect(RegExpUtils.isNegatedRegexPattern(negated)).toBe(true);
+            expect(RegExpUtils.removeNegationFromRegexPattern(negated)).toBe(pattern);
         });
     });
 

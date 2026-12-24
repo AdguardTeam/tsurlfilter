@@ -11,14 +11,18 @@ import {
     ADG_PATH_MODIFIER,
     CLOSE_SQUARE_BRACKET,
     COMMA,
+    EMPTY,
     ESCAPE_CHARACTER,
     OPEN_SQUARE_BRACKET,
+    REGEX_MARKER,
+    SLASH,
     UBO_MATCHES_PATH_OPERATOR,
 } from '../../../utils/constants';
 import { MultiValueMap } from '../../../utils/multi-value-map';
-import { RegExpUtils } from '../../../utils/regexp';
+import { REGEX_START, RegExpUtils, SPECIAL_REGEX_SYMBOLS } from '../../../utils/regexp';
 import { StringUtils } from '../../../utils/string';
 import { type ConversionResult, createConversionResult } from '../../base-interfaces/conversion-result';
+import { UboTextArgument } from '../ubo-text-argument';
 
 /**
  * Names of the uBO operators. Any other name in a modifier list is the name of an
@@ -37,9 +41,19 @@ const SPECIAL_MODIFIER_REGEX_CHARS = new Set([
 ]);
 
 /**
- * Matches a plain path that cannot stand in a modifier list as it is.
+ * Matches a plain path that AdGuard would not read as a plain text.
  */
-const UNSAFE_PLAIN_PATH_REGEX = /[[\],]|\\$/;
+const UNSAFE_PLAIN_PATH_REGEX = /[[\],\\*^|]|^\s|\s$|^\/.*\/$|^$/;
+
+/**
+ * Slash in a regexp.
+ */
+const ESCAPED_SLASH = ESCAPE_CHARACTER + SLASH;
+
+/**
+ * Matches the flags that uBO accepts after a regexp.
+ */
+const UBO_REGEXP_FLAGS_REGEX = /^[imu]*$/;
 
 /**
  * Helper class for converting cosmetic rule modifiers from uBO to ADG.
@@ -106,27 +120,109 @@ export class AdgCosmeticRuleModifierConverter {
     /**
      * Converts the argument of `:matches-path()` to the value of `$path`.
      *
-     * A `[`, `]` or `,` needs an escape in the modifier list, but AdGuard removes
-     * the escapes only from regexps. So a plain path with one of these characters,
-     * or with a `\\` that would escape the end of the value, is written as a regexp.
+     * As in uBO, the argument is a regexp or a plain text. AdGuard reads some
+     * characters of a plain path as a pattern, and it removes the escapes that the
+     * modifier list needs only from regexps. So a text with such a character is
+     * written as a regexp.
      *
-     * @param path Argument of the operator.
+     * @param argument Argument of the operator.
      * @param isNegated Whether the operator is negated.
      *
      * @returns Value of the modifier.
+     *
+     * @throws If uBO does not accept the argument, or AdGuard has no equivalent.
      */
-    private static convertPath(path: string, isNegated = false): string {
-        const isRegex = RegExpUtils.isRegexPattern(path);
-        const needsEscape = isRegex || UNSAFE_PLAIN_PATH_REGEX.test(path);
-        let value = path;
+    private static convertPath(argument: string, isNegated = false): string {
+        const path = AdgCosmeticRuleModifierConverter.encodePath(UboTextArgument.unquote(argument));
 
-        if (needsEscape) {
-            const regex = isRegex ? path : RegExpUtils.ensureSlashes(RegExpUtils.patternToRegexp(path));
-            value = StringUtils.escapeCharacters(regex, SPECIAL_MODIFIER_REGEX_CHARS);
+        if (path === null) {
+            throw new RuleConversionError(`Invalid argument of ':${UBO_MATCHES_PATH_OPERATOR}()': '${argument}'`);
         }
 
-        return isNegated
-            ? RegExpUtils.ensureSlashes(RegExpUtils.negateRegexPattern(RegExpUtils.patternToRegexp(value)))
-            : value;
+        const pattern = AdgCosmeticRuleModifierConverter.getRegexpPattern(path);
+
+        if (pattern !== null) {
+            return AdgCosmeticRuleModifierConverter.createRegexpValue(
+                StringUtils.escapeCharacters(pattern, SPECIAL_MODIFIER_REGEX_CHARS),
+                isNegated,
+            );
+        }
+
+        if (!isNegated && !UNSAFE_PLAIN_PATH_REGEX.test(path)) {
+            return path;
+        }
+
+        // An empty text is a part of every path
+        const parts = path === EMPTY
+            ? [REGEX_START]
+            : path.split(SLASH).map((part) => StringUtils.escapeCharacters(
+                StringUtils.escapeCharacters(part, SPECIAL_REGEX_SYMBOLS),
+                SPECIAL_MODIFIER_REGEX_CHARS,
+            ));
+
+        // The modifier list does not need another escape in `\\/`
+        return AdgCosmeticRuleModifierConverter.createRegexpValue(parts.join(ESCAPED_SLASH), isNegated);
+    }
+
+    /**
+     * Creates the text of a regexp. The pattern itself can start or end with a slash.
+     *
+     * @param pattern Pattern with the escapes that the modifier list needs.
+     * @param isNegated Whether the regexp should be negated.
+     *
+     * @returns Text of the regexp.
+     */
+    private static createRegexpValue(pattern: string, isNegated: boolean): string {
+        const regexp = REGEX_MARKER + pattern + REGEX_MARKER;
+        return isNegated ? RegExpUtils.negateRegexPattern(regexp) : regexp;
+    }
+
+    /**
+     * Encodes the characters that a URL cannot contain, as uBO does.
+     *
+     * @param path Path, or `null`.
+     *
+     * @returns Encoded path, or `null` if there is no path or it is not valid.
+     */
+    private static encodePath(path: string | null): string | null {
+        try {
+            return path && path.replace(/\P{ASCII}+/gu, (text) => encodeURIComponent(text));
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * Gets the pattern of a regexp argument. The path of a URL has no line breaks,
+     * so the `m` flag changes nothing, and AdGuard always ignores the case.
+     *
+     * @param path Argument of `:matches-path()`.
+     *
+     * @returns Pattern, or `null` if uBO reads the argument as a plain text.
+     *
+     * @throws If the regexp is not valid, or it has a flag that AdGuard does not
+     * support.
+     */
+    private static getRegexpPattern(path: string): string | null {
+        const end = path.lastIndexOf(REGEX_MARKER);
+        const flags = path.slice(end + 1);
+
+        if (!path.startsWith(REGEX_MARKER) || end < 2 || !UBO_REGEXP_FLAGS_REGEX.test(flags)) {
+            return null;
+        }
+
+        const pattern = path.slice(1, end);
+
+        try {
+            RegExp(pattern, flags);
+        } catch {
+            throw new RuleConversionError(`Invalid regular expression: '${path}'`);
+        }
+
+        if (flags.includes('u')) {
+            throw new RuleConversionError(`The flags of the regular expression '${path}' have no AdGuard equivalent`);
+        }
+
+        return pattern;
     }
 }

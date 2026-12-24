@@ -608,6 +608,12 @@
             "issue": "converter-redesign"
         },
         {
+            "current": "src/converter/cosmetic/ubo-text-argument.ts",
+            "target": "src/converter/cosmetic/ubo-text-argument.ts",
+            "action": "keep",
+            "issue": "converter-redesign"
+        },
+        {
             "current": "src/converter/cosmetic/rule-modifiers/adg.ts",
             "target": "src/converter/cosmetic/rule-modifiers/adg.ts",
             "action": "keep",

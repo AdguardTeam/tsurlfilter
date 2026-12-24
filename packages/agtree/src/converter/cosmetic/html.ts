@@ -56,6 +56,8 @@ import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
 import { PseudoClasses } from '../css';
 import { UBO_ONLY_PSEUDO_CLASSES } from '../data/css';
 
+import { UboTextArgument } from './ubo-text-argument';
+
 /**
  * Supported special pseudo-classes from uBlock.
  *
@@ -1960,60 +1962,6 @@ export class HtmlRuleConverter extends RuleConverterBase {
     }
 
     /**
-     * Unquotes a uBlock HTML filtering text argument the same way uBlock's
-     * `unquoteString()` does. Leading and trailing whitespace is not trimmed.
-     *
-     * @param argument Raw argument of the special pseudo-class.
-     *
-     * @returns Unquoted text, or `null` if uBlock rejects the argument.
-     */
-    private static unquoteUboTextArgument(argument: string): string | null {
-        if (argument === EMPTY) {
-            return null;
-        }
-
-        const quote = argument.charAt(0);
-        if (quote !== DOUBLE_QUOTE && quote !== SINGLE_QUOTE) {
-            return argument;
-        }
-
-        let result = EMPTY;
-        let index = 1;
-        let isClosed = false;
-
-        for (; index < argument.length; index += 1) {
-            const char = argument.charAt(index);
-
-            if (char === quote) {
-                index += 1;
-                isClosed = true;
-                break;
-            }
-
-            if (char === BACKSLASH) {
-                index += 1;
-
-                if (index === argument.length) {
-                    break;
-                }
-
-                const nextChar = argument.charAt(index);
-
-                if (nextChar !== BACKSLASH && nextChar !== quote) {
-                    result += BACKSLASH;
-                }
-
-                result += nextChar;
-                continue;
-            }
-
-            result += char;
-        }
-
-        return isClosed && index === argument.length ? result : null;
-    }
-
-    /**
      * Collects a uBlock `:has-text()`, `:contains()` or `:min-text-length()`
      * constraint before the constraints of its compound selector are merged.
      *
@@ -2028,7 +1976,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
         switch (name) {
             case UboPseudoClasses.HasText:
             case AdgPseudoClasses.Contains: {
-                const text = HtmlRuleConverter.unquoteUboTextArgument(argument);
+                const text = UboTextArgument.unquote(argument);
 
                 if (text === null) {
                     throw new RuleConversionError(sprintf(
