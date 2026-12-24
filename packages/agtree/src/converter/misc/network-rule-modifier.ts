@@ -8,8 +8,9 @@ import { modifiersCompatibilityTable, Platform, redirectsCompatibilityTable } fr
 import { isValidResourceType } from '../../compatibility-tables/utils/resource-type-helpers';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import { type Modifier, type ModifierList } from '../../nodes';
-import { SEMICOLON, SPACE } from '../../utils/constants';
+import { ADG_DOMAINS_MODIFIER, SEMICOLON, SPACE } from '../../utils/constants';
 import { MultiValueMap } from '../../utils/multi-value-map';
+import { isValidNoopModifier } from '../../utils/noop-modifier';
 import { isUndefined } from '../../utils/type-guards';
 import { BaseConverter } from '../base-interfaces/base-converter';
 import { type ConversionResult, createConversionResult } from '../base-interfaces/conversion-result';
@@ -82,11 +83,6 @@ const REDIRECT_RULE_MODIFIER = 'redirect-rule';
 const UBO_NOOP_TEXT_RESOURCE = 'noop.txt';
 
 /**
- * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#domain-modifier}
- */
-const DOMAIN_MODIFIER = 'domain';
-
-/**
  * Redirect-related modifiers.
  */
 const REDIRECT_MODIFIERS = new Set([
@@ -107,8 +103,6 @@ const ADG_CONVERSION_MAP = new Map<string, ModifierConversion[]>([
     ['empty', [{ name: () => 'redirect', value: () => 'nooptext' }]],
     ['first-party', [{ name: () => 'third-party', exception: (actual) => !actual }]],
     ['frame', [{ name: () => 'subdocument' }]],
-    // Only the apps know this alias, but every AdGuard product knows `$domain`
-    ['from', [{ name: () => DOMAIN_MODIFIER }]],
     ['ghide', [{ name: () => 'generichide' }]],
     ['inline-font', [{ name: () => CSP_MODIFIER, value: () => `font-src ${COMMON_CSP_PARAMS}` }]],
     ['inline-script', [{ name: () => CSP_MODIFIER, value: () => `script-src ${COMMON_CSP_PARAMS}` }]],
@@ -119,8 +113,8 @@ const ADG_CONVERSION_MAP = new Map<string, ModifierConversion[]>([
 ]);
 
 /**
- * Finds the AdGuard name of a modifier which no AdGuard product knows by the
- * written name, e.g. `$beacon`.
+ * Finds the main AdGuard name of a modifier with another name, e.g. `$domain` for
+ * `$from`. Not every AdGuard product knows the aliases.
  *
  * @param name Written modifier name.
  *
@@ -128,11 +122,40 @@ const ADG_CONVERSION_MAP = new Map<string, ModifierConversion[]>([
  * AdGuard equivalent.
  */
 const findAdgName = (name: string): string | null => {
-    if (modifiersCompatibilityTable.supports(name, Platform.AdgAny)) {
+    // Every number of underscores is a valid name. The table also finds a
+    // modifier by its key in the table, which no product knows.
+    if (isValidNoopModifier(name) || !modifiersCompatibilityTable.supports(name, Platform.Any)) {
         return null;
     }
 
-    return modifiersCompatibilityTable.translate(name, Platform.AdgAny)?.name ?? null;
+    const adgName = modifiersCompatibilityTable.translate(name, Platform.AdgAny)?.name;
+
+    return adgName !== undefined && adgName !== name ? adgName : null;
+};
+
+/**
+ * The compatibility table does not allow `$~document` yet, but AdGuard reads it as
+ * a negated content type, and the public lists have such rules.
+ */
+const NEGATABLE_DOCUMENT_MODIFIER = 'document';
+
+/**
+ * Checks that a converted modifier can be negated, if the original one is
+ * negated.
+ *
+ * @param modifier Original modifier.
+ * @param adgName Name of the converted modifier.
+ *
+ * @throws If AdGuard does not allow the negated modifier.
+ */
+const checkNegation = (modifier: Modifier, adgName: string): void => {
+    if (
+        modifier.exception
+        && adgName !== NEGATABLE_DOCUMENT_MODIFIER
+        && modifiersCompatibilityTable.translate(adgName, Platform.AdgAny)?.negatable === false
+    ) {
+        throw new RuleConversionError(`Negated modifier '${modifier.name.value}' has no AdGuard equivalent`);
+    }
 };
 
 /**
@@ -198,6 +221,27 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
     }
 
     /**
+     * Checks that a list has only one `$domain`. AdGuard uses only the last one,
+     * so the rule would lose the other domains.
+     *
+     * @param modifierList Modifier list in AdGuard format.
+     *
+     * @throws If there is more than one `$domain`.
+     */
+    private static checkSingleDomainModifier(modifierList: ModifierList): void {
+        let count = 0;
+        for (const { name } of modifierList.children) {
+            if (name.value === ADG_DOMAINS_MODIFIER) {
+                count += 1;
+            }
+        }
+
+        if (count > 1) {
+            throw new RuleConversionError(`The rule has more than one '${ADG_DOMAINS_MODIFIER}' modifier`);
+        }
+    }
+
+    /**
      * Converts a network rule modifier list to AdGuard format, if possible.
      *
      * @param modifierList Network rule modifier list node to convert.
@@ -228,6 +272,7 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
 
                 for (const modifierConversion of modifierConversions) {
                     const name = modifierConversion.name(modifierNode.name.value);
+                    checkNegation(modifierNode, name);
 
                     const exception = modifierConversion.exception
                         // If the exception value is undefined in the original modifier, it
@@ -315,6 +360,7 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
             const adgName = findAdgName(modifierNode.name.value);
 
             if (adgName !== null) {
+                checkNegation(modifierNode, adgName);
                 conversionMap.add(
                     index,
                     createModifierNode(adgName, modifierNode.value?.value, modifierNode.exception),
@@ -377,14 +423,12 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                 modifierListClone.children,
             );
 
-            // AdGuard uses only the last `$domain`, so the rule would lose the
-            // other domains.
-            if (modifierListClone.children.filter(({ name }) => name.value === DOMAIN_MODIFIER).length > 1) {
-                throw new RuleConversionError(`The rule has more than one '${DOMAIN_MODIFIER}' modifier`);
-            }
+            NetworkRuleModifierListConverter.checkSingleDomainModifier(modifierListClone);
 
             return createConversionResult(modifierListClone, true);
         }
+
+        NetworkRuleModifierListConverter.checkSingleDomainModifier(modifierList);
 
         return createConversionResult(modifierList, false);
     }

@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A rule with more than one `$domain`, e.g.
+  `||example.com^$domain=example.org,domain=example.net`, is reported as an error.
+
 ### Deprecated
 
 ### Removed
