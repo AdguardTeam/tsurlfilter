@@ -6,10 +6,10 @@ import { measureOperations } from '../setup/measure-operations';
 import { COMPLEXITY_SHAPES } from './shapes';
 
 describe('deterministic parser complexity', () => {
-    test('all 59 shapes are registered', () => {
-        expect(COMPLEXITY_SHAPES).toHaveLength(59);
-        expect(new Set(COMPLEXITY_SHAPES.map(({ id }) => id)).size).toBe(59);
-        expect(COMPLEXITY_SHAPES.filter(({ quadraticMetric }) => !quadraticMetric)).toHaveLength(56);
+    test('all 62 shapes are registered', () => {
+        expect(COMPLEXITY_SHAPES).toHaveLength(62);
+        expect(new Set(COMPLEXITY_SHAPES.map(({ id }) => id)).size).toBe(62);
+        expect(COMPLEXITY_SHAPES.filter(({ quadraticMetric }) => !quadraticMetric)).toHaveLength(59);
         expect(COMPLEXITY_SHAPES.filter(({ quadraticMetric }) => quadraticMetric)).toHaveLength(3);
     });
 

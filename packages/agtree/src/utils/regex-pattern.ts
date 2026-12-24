@@ -287,12 +287,39 @@ export class RegexLiteralFinder {
 }
 
 /**
+ * Checks whether a `/` after a `|` or white space starts another item of a
+ * value, e.g. in `/a/b|/c/`.
+ *
+ * @param source Source text.
+ * @param start Inclusive start of the search.
+ * @param end Exclusive end of the value.
+ *
+ * @returns Whether there is another item.
+ */
+function hasNextItem(source: string, start: number, end: number): boolean {
+    for (let i = start; i < end; i += 1) {
+        const code = source.charCodeAt(i);
+        if (code === CHAR_BACKSLASH) {
+            i += 1;
+        } else if (
+            (code === CHAR_PIPE || isHorizontalWhitespace(code))
+            && i + 1 < end
+            && source.charCodeAt(i + 1) === CHAR_SLASH
+        ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Tells whether a modifier value in the standard form is one regexp with
  * optional flags, e.g. `/a/i`.
  *
  * Without the flags, the rules of {@link isRegexPattern} apply. A regexp with
- * more items or options after it is not one regexp, e.g. `/a/|/b/` or
- * `/a/;maxAge=1/`.
+ * more items or options after it is not one regexp, e.g. `/a/|/b/`, `/a/b|/c/`
+ * or `/a/;maxAge=1/`.
  *
  * @param source Source text.
  * @param start Inclusive start of the value.
@@ -319,5 +346,5 @@ export function isRegexValue(source: string, start: number, end: number): boolea
     const literalEnd = finder.findLiteralEnd(source, closing, end, false);
 
     // Text such as `/a/b/` has no item after the first `/`
-    return literalEnd === -1 || literalEnd === end;
+    return literalEnd === end || (literalEnd === -1 && !hasNextItem(source, closing + 1, end));
 }

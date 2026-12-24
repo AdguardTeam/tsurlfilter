@@ -208,14 +208,36 @@ describe('getRuleParts', () => {
         expect(rule.slice(parts!.modifiersStart, parts!.modifiersEnd)).toBe('removeparam=/^id\\$$/');
     });
 
-    test('keeps an unescaped $$ inside a regex value cosmetic', () => {
-        // Deliberate: the structural parser still reads an unescaped `$$` as
-        // the HTML filtering separator (F-019, D-18 pending), so the splitter
-        // must keep agreeing with it.
-        const rule = '||example.com^$removeparam=/^id$$/';
-        const parts = getRuleParts(rule);
+    test.each([
+        ['||example.com^$removeparam=/^id$$/', 'removeparam=/^id$$/', 'undefined'],
+        ['a^$removeparam=/a##b/,domain=example.org', 'removeparam=/a##b/,domain=example.org', 'example.org'],
+        ['$path=/a[##/],domain=x/,domain=y.org', 'path=/a[##/],domain=x/,domain=y.org', 'y.org'],
+    ])('does not take a separator in a regexp value of %s for a cosmetic one', (rule, modifiers, domains) => {
+        const parts = getRuleParts(rule) as NetworkRuleParts;
 
-        expect(parts!.category).toBe(RuleCategory.Cosmetic);
+        expect(parts.category).toBe(RuleCategory.Network);
+        expect(rule.slice(parts.modifiersStart, parts.modifiersEnd)).toBe(modifiers);
+        expect(parts.domainsStart === undefined ? 'undefined' : rule.slice(parts.domainsStart, parts.domainsEnd))
+            .toBe(domains);
+    });
+
+    test.each([
+        ['[$path=/a|b##c/]example.com##.ad', '##', CosmeticRuleType.ElementHidingRule, false, 'example.com'],
+        ['[$path=/a]b##c/]example.com##.ad', '##', CosmeticRuleType.ElementHidingRule, false, 'b'],
+        ['[$path=/a|b##c/]example.com#@#.ad', '#@#', CosmeticRuleType.ElementHidingRule, true, 'example.com'],
+        ['[$path=/a|b##c/]example.com#$#a { b: c }', '#$#', CosmeticRuleType.CssInjectionRule, false, 'example.com'],
+        ['[$path=/a|b##c/]example.com#@$?#a { b: c }', '#@$?#', CosmeticRuleType.CssInjectionRule, true, 'example.com'],
+        ['[$path=/a|b##c/]example.com#%#a', '#%#', CosmeticRuleType.JsInjectionRule, false, 'example.com'],
+        ['[$path=/a|b##c/]example.com$$a', '$$', CosmeticRuleType.HtmlFilteringRule, false, 'example.com'],
+        ['[$path=/a|b##c/]example.com$@$a', '$@$', CosmeticRuleType.HtmlFilteringRule, true, 'example.com'],
+        ['/a##b/##.ad', '##', CosmeticRuleType.ElementHidingRule, false, '/a##b/'],
+        ['/a##b/,example.com#@%#c', '#@%#', CosmeticRuleType.JsInjectionRule, true, '/a##b/,example.com'],
+    ])('finds the same cosmetic separator as the parser in %s', (rule, separator, type, allowlist, domains) => {
+        const parts = getRuleParts(rule) as CosmeticRuleParts;
+
+        expect(parts).toMatchObject({ category: RuleCategory.Cosmetic, type, allowlist });
+        expect(rule.slice(parts.separatorStart, parts.separatorEnd)).toBe(separator);
+        expect(rule.slice(parts.domainsStart, parts.domainsEnd)).toBe(domains);
     });
 
     test.each([
