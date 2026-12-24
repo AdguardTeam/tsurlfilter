@@ -241,9 +241,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `FilterListPipeline`.
 - **BREAKING:** only `!#if`, `!#else`, `!#endif`, `!#include` and
   `!#safari_cb_affinity` are preprocessor directives. Any other `!#…` line, e.g.
-  `!#------` or `!# if (adguard)`, is a `CommentRule`. `!#if`, `!#else` and
-  `!#endif` can have text directly after the name, e.g. `!#endif//x`, but a
-  letter, a digit or `_` there is a syntax error.
+  `!#------` or `!# if (adguard)`, is a `CommentRule`.
+- **BREAKING:** a letter, a digit or `_` directly after `!#if`, `!#else` or
+  `!#endif` is a syntax error. Other text is allowed there, e.g. `!#endif//x`.
 - **BREAKING:** an empty hint comment, a hint name with other characters than
   uppercase letters and `_`, and text after the parameters of a hint or of
   `!#safari_cb_affinity` are syntax errors.
@@ -267,8 +267,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `FilterListPipeline`, or the deprecated `RuleParser` compatibility shim.
 - **BREAKING:** AGLint configuration comments, e.g. `! aglint-disable`, are no
   longer parsed into `ConfigCommentRule`. They are plain `CommentRule` nodes
-  that keep the original text. `ConfigCommentRule`, `ConfigCommentGenerator`,
-  `cloneConfigCommentRule` and `AGLINT_COMMAND_PREFIX` are removed.
+  that keep the original text.
+- **BREAKING:** `ConfigCommentRule`, `ConfigCommentGenerator`,
+  `cloneConfigCommentRule`, `AGLINT_COMMAND_PREFIX`, `NodeType.ConfigNode` and
+  `CommentRuleType.ConfigCommentRule` are removed.
 - **BREAKING:** the legacy `converter`, `generator`, `nodes` and `ast-utils`
   implementations are replaced by the pipeline stack.
 - **BREAKING:** the `platform-helpers` utilities, replaced by `Platform`
@@ -309,8 +311,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   uBlock Origin syntax.
 - Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled
   escapes.
-- `! Diff-Path:`, `! Diff-Expires:` and `! Redirect:` are parsed as
-  `MetadataCommentRule`.
+- `! Diff-Path:`, `! Diff-Name:`, `! Diff-Expires:` and `! Redirect:` are parsed
+  as `MetadataCommentRule`. So are header names with a hyphen or with several
+  spaces between the words, e.g. `! Last-Modified:`.
+- `QuoteUtils.escapeUnescapedOccurrences()` and
+  `QuoteUtils.unescapeSingleEscapedOccurrences()` count the backslashes before a
+  character. So the generator keeps values such as `[a="x\\"]` and `a\\\,b`.
 - `!+ PLATFORM()` and escaped commas in the parameters of a hint, e.g.
   `!+ PLATFORM(a\,b)`, are generated without changes.
 - The range of a syntax error never ends after the end of the rule.

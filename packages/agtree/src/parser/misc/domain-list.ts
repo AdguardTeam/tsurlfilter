@@ -18,6 +18,7 @@ import type { ParserContext } from '../context';
 import {
     CTX_STATUS_HARD_CAP,
     CTX_STATUS_OVERFLOW,
+    DATA_HEADER_SIZE,
     domainRecordsOffset,
     growCtxRegion,
     skipWs,
@@ -26,12 +27,14 @@ import {
 } from '../context';
 import {
     CR_DOMAIN_COUNT,
+    DEFAULT_DOMAIN_CAPACITY,
+    DEFAULT_MODIFIER_CAPACITY,
     DOMAIN_FIELD_FLAGS,
     DOMAIN_FIELD_VALUE_END,
     DOMAIN_FIELD_VALUE_START,
     DOMAIN_FLAG_EXCEPTION,
     DOMAIN_RECORD_STRIDE,
-    EH_UBO_MODS_DATA_SLOTS,
+    MAX_MODIFIER_RECORD_STRIDE,
 } from '../cosmetic/constants';
 import type { StructuralParser } from '../types';
 
@@ -43,9 +46,11 @@ import type { StructuralParser } from '../types';
  */
 export class DomainListParser implements StructuralParser {
     /**
-     * Minimum number of `ctx.data` slots for default capacity (64 modifiers, 128 domains).
+     * Minimum number of `ctx.data` slots for the default capacity.
      */
-    public static readonly MIN_DATA_SLOTS = 7 + EH_UBO_MODS_DATA_SLOTS + 64 * 7 + 128 * DOMAIN_RECORD_STRIDE;
+    public static readonly MIN_DATA_SLOTS = DATA_HEADER_SIZE
+        + DEFAULT_MODIFIER_CAPACITY * MAX_MODIFIER_RECORD_STRIDE
+        + DEFAULT_DOMAIN_CAPACITY * DOMAIN_RECORD_STRIDE;
 
     /**
      * Preparse a domain list from the token stream.

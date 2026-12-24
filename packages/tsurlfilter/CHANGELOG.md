@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   conversion errors of the filter list. So are rules with an unknown redirect
   resource, `:others()`, `:watch-attr()` or more than one `$domain`.
 - `findNextLineBreakIndex()` no longer treats a form feed as a line break.
+- An empty hint `!+`, a wrong directive, e.g. `!#ifx`, and an agent with two
+  versions, e.g. `[AdGuard 1.0 2.0]`, are listed in the conversion errors of the
+  filter list.
 
 ### Deprecated
 

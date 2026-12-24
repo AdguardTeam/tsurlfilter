@@ -8,6 +8,7 @@
 import type { Parameter } from '../../nodes';
 import { QuoteUtils } from '../../utils';
 import { BACKTICK_QUOTE, DOUBLE_QUOTE, SINGLE_QUOTE } from '../../utils/constants';
+import { ParameterQuotes } from '../../utils/parameter-quotes';
 import { QuoteType } from '../../utils/quotes';
 import { BaseGenerator } from '../base-generator';
 
@@ -45,7 +46,7 @@ export class ParameterGenerator extends BaseGenerator {
         // selected delimiter and wrap unconditionally instead of letting
         // `setStringQuoteType` guess whether the content is already quoted —
         // that would strip legitimate outer quote characters from the value.
-        return quoteChar + QuoteUtils.escapeUnescapedOccurrences(node.value, quoteChar) + quoteChar;
+        return quoteChar + ParameterQuotes.escape(node.value, quoteChar) + quoteChar;
     }
 
     /**
@@ -71,6 +72,6 @@ export class ParameterGenerator extends BaseGenerator {
         }
 
         const value = QuoteUtils.removeQuotesAndUnescape(raw);
-        return quoteChar + QuoteUtils.escapeUnescapedOccurrences(value, quoteChar) + quoteChar;
+        return quoteChar + ParameterQuotes.escape(value, quoteChar) + quoteChar;
     }
 }

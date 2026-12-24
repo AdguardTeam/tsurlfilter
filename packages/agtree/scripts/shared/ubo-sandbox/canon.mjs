@@ -88,17 +88,26 @@ export const UboCanonField = Object.freeze({
 const METADATA_HEADERS = Object.freeze([
     'checksum',
     'description',
+    'diff-expires',
+    'diff-name',
+    'diff-path',
     'expires',
     'homepage',
-    'last modified',
+    'last-modified',
     'lastmodified',
     'licence',
     'license',
-    'time updated',
+    'redirect',
+    'time-updated',
     'timeupdated',
     'version',
     'title',
 ]);
+
+/**
+ * Matches the directives that AGTree knows. Any other `!#` line is a comment.
+ */
+const DIRECTIVE_PATTERN = /^!#(if|else|endif|include(?=[ \t(]|$)|safari_cb_affinity(?=[ \t(]|$))([\s\S]*)$/;
 
 /**
  * Network option names that expose request content types.
@@ -215,14 +224,9 @@ export class UboCanon {
     static fillComment(record, text) {
         record.cls = UboCanonClass.Comment;
         const trimmed = text.trimStart();
-        if (trimmed.startsWith('!#')) {
+        const match = DIRECTIVE_PATTERN.exec(trimmed);
+        if (match !== null) {
             record.subtype = UboCanonSubtype.Preparser;
-            const match = /^!#([A-Za-z]+)([\s\S]*)$/.exec(trimmed);
-            if (match === null) {
-                record[UboCanonField.PreDirective] = '';
-                record[UboCanonField.PreValue] = '';
-                return;
-            }
             const [, directive, rest] = match;
             record[UboCanonField.PreDirective] = directive;
             record[UboCanonField.PreValue] = rest.startsWith(' ') || rest.startsWith('\t')
@@ -249,11 +253,11 @@ export class UboCanon {
      * @returns {boolean} Whether the comment is a metadata header.
      */
     static isMetadataComment(text) {
-        const match = /^![ \t]+([A-Za-z][A-Za-z \t]*?)[ \t]*:/.exec(text);
+        const match = /^![ \t]+([A-Za-z][A-Za-z \t-]*?)[ \t]*:/.exec(text);
         if (match === null) {
             return false;
         }
-        return METADATA_HEADERS.includes(match[1].toLowerCase());
+        return METADATA_HEADERS.includes(match[1].toLowerCase().replace(/ +/g, '-'));
     }
 
     /**
