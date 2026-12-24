@@ -98,6 +98,21 @@ describe('line readers', () => {
         }
     });
 
+    it.each([
+        '||a^',
+        '||a^\n||b^',
+    ])('have no position after the last line of %j', (text) => {
+        const readers = [
+            new StringLineReader(text),
+            new BufferLineReader(new TextEncoder().encode(text)),
+        ];
+
+        for (const reader of readers) {
+            text.split('\n').forEach(() => reader.readLine());
+            expect(reader.getCurrentPos()).toBe(-1);
+        }
+    });
+
     it('find a line break as the parser does', () => {
         expect(findNextLineBreakIndex('a\fb\r\nc')).toEqual([3, 2]);
         expect(findNextLineBreakIndex('a\rb')).toEqual([1, 1]);
