@@ -238,13 +238,13 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - **BREAKING:** a line feed or a carriage return inside a single rule is an
   `AdblockSyntaxError`. Parse text with several lines with
   `FilterListPipeline`.
-- Only `!#if`, `!#else`, `!#endif`, `!#include` and `!#safari_cb_affinity` are
-  preprocessor directives. Any other `!#…` line, e.g. `!#------` or
-  `!# if (adguard)`, is a `CommentRule`. `!#if`, `!#else` and `!#endif` can have
-  text directly after the name, e.g. `!#endif//x`, but a letter, a digit or `_`
-  there is a syntax error.
-- An empty hint comment, a hint name with other characters than uppercase
-  letters and `_`, and text after the parameters of a hint or of
+- **BREAKING:** only `!#if`, `!#else`, `!#endif`, `!#include` and
+  `!#safari_cb_affinity` are preprocessor directives. Any other `!#…` line, e.g.
+  `!#------` or `!# if (adguard)`, is a `CommentRule`. `!#if`, `!#else` and
+  `!#endif` can have text directly after the name, e.g. `!#endif//x`, but a
+  letter, a digit or `_` there is a syntax error.
+- **BREAKING:** an empty hint comment, a hint name with other characters than
+  uppercase letters and `_`, and text after the parameters of a hint or of
   `!#safari_cb_affinity` are syntax errors.
 - An agent with two versions, e.g. `[AdGuard 1.0 2.0]`, is a syntax error.
 - White space around a rule never changes how the rule is parsed. This includes
