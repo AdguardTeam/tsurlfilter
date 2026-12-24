@@ -89,6 +89,14 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
         generate: (n) => `[$path=${repeat('/a]/[/,b]/|', n)}]a.com##.ad`,
     },
     {
+        id: 'path-header-list-classes-after-end',
+        generate: (n) => `[$path=/p]/${repeat('[a]/', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-domains-with-closed-classes',
+        generate: (n) => `[$path=/p]${repeat('/[x]/,', n)}(a##.ad`,
+    },
+    {
         id: 'replace-header-separators',
         generate: (n) => `[$${repeat('replace=/a/b##c]/,', n)}path=/a]a.com##.ad`,
     },

@@ -70,6 +70,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `RuleSyntaxUtils.isRuleForUrl()` and `RuleSyntaxUtils.isRuleForDomain()` also
   find uBlock Origin rules with `$from`, `:matches-path()` or `:matches-media()`.
 - Every rule of a filter list with lone CR line breaks is loaded.
+- `Engine` applies HTML filtering rules with a separator in the body, e.g.
+  `example.com$$div:contains(a$$b)`, and rules with a modifier list and a `]` in the
+  domain, e.g. `[$path=/page]/^[a-z]+\.com$/##.ad`, on the right pages.
 
 ### Security
 
