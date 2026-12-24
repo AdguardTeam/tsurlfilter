@@ -30,6 +30,7 @@ const EMPTY_AGENT_NAME = 'Agent name cannot be empty';
 const EMPTY_AGENT_LIST = 'Empty agent list';
 const MISPLACED_STYLE = ':style() and :remove() can only be used at the end of the selector';
 const EMPTY_ITEM = 'Empty value specified in the list';
+const UNCLOSED_REGEXP = 'Unclosed regexp literal, no closing delimiter found';
 const NO_DOMAIN_WHITESPACE = 'White space is not allowed in the domain list';
 const NO_ITEM_AFTER_MARKER = 'Exception marker must be followed by a value';
 const DOUBLE_MARKER = 'Exception marker cannot be followed by another exception marker';
@@ -128,6 +129,12 @@ describe('domain list syntax errors', () => {
         ['~,a', 'Exception marker cannot be followed by a separator', 0, 2],
         ['a,~~b', DOUBLE_MARKER, 2, 4],
         ['~ a', WHITESPACE_AFTER_MARKER, 0, 2],
+        ['a~~b', DOUBLE_MARKER, 1, 3],
+        ['a~,b', 'Exception marker cannot be followed by a separator', 1, 3],
+        ['a,b~', NO_ITEM_AFTER_MARKER, 3, 4],
+        ['/a/ i,b.com', UNCLOSED_REGEXP, 0, 11],
+        ['/a/gz,b.com', UNCLOSED_REGEXP, 0, 11],
+        ['/a/ ,b.com', NO_DOMAIN_WHITESPACE, 3, 4],
         ['a, b', NO_DOMAIN_WHITESPACE, 2, 3],
         ['a ,b', NO_DOMAIN_WHITESPACE, 1, 2],
         ['a, ,b', EMPTY_ITEM, 1, 4],
