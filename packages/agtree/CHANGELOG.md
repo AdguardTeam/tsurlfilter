@@ -148,24 +148,27 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `declarationList`, so other declarations, e.g. `debug: true`, are not lost. The
   generated rule has no comments in this block, and `remove: true !important` is
   generated as `remove: true`, because Extended CSS accepts only this form.
-- The modifier compatibility data now follows the behavior of each product, so
-  the validator can give other results: some modifiers are no longer valid for
-  products which do not support them, e.g. `$redirect-rule` for the MV3 browser
-  extension or `$popup` for AdGuard Content Blocker for Android.
-- For AdGuard Browser Extension, the validator now rejects `$from` as an alias
-  for `$domain`. For MV3, it also rejects `$genericblock`, `$urlblock` and regular
-  expressions in `$header` values.
-- For AdGuard Browser Extension MV3, the validator accepts pipe-separated
-  parameter names in `$removeparam` and rejects negation, regular expressions
-  and invalid percent encoding. MV2 and uBlock Origin now reject lists such
-  as `$removeparam=a|b`.
-- For AdGuard apps and extensions, the validator checks each `$urltransform`
-  stage and its flags and accepts HTTP token characters in `$removeheader`
-  names. AdGuard apps now reject `$removeparam=~` without a parameter name.
-- The validator now rejects `$object` for AdGuard for iOS and Safari.
-- For uBlock Origin, the validator now accepts `$removeparam` without a value
-  in blocking and exception rules and limits `$cname` to Firefox MV2.
-- For uBlock Origin Lite, the validator now rejects `$redirect-rule`,
+- **BREAKING:** the modifier compatibility data follows the behavior of each
+  product, so the modifier validator rejects some modifiers for products which do
+  not support them: `$popup` for AdGuard Content Blocker for Android, `$object`
+  for AdGuard for iOS and Safari, `$from` for AdGuard Browser Extension, and
+  `$cname` for uBlock Origin in Chromium-based browsers.
+- For AdGuard Browser Extension MV3, the modifier validator rejects
+  `$redirect-rule`, `$genericblock`, `$urlblock` and regular expressions in
+  `$header` values. `$removeparam` accepts parameter names separated by `|`, but
+  no negation, regular expression or invalid percent encoding.
+- **BREAKING:** for AdGuard Browser Extension MV2 and uBlock Origin, the modifier
+  validator rejects lists in `$removeparam`, e.g. `$removeparam=a|b`.
+- **BREAKING:** the modifier validator rejects a `$removeparam` regular expression
+  without an end, e.g. `$removeparam=/foo`, for AdGuard apps and browser
+  extensions, and with other flags than one `i` for AdGuard apps.
+- **BREAKING:** the modifier validator rejects a `$urltransform` value with an
+  invalid regular expression for AdGuard Browser Extension, and with unknown flags
+  for AdGuard apps, e.g. `$urltransform=/a/b/g`.
+- For AdGuard apps and extensions, the modifier validator accepts every character
+  of an HTTP header name in `$removeheader`.
+- For uBlock Origin, the modifier validator accepts `$removeparam` without a value.
+- For uBlock Origin Lite, the modifier validator rejects `$redirect-rule`,
   `$specifichide`, `$inline-font`, `$inline-script`, `$ipaddress`, `$popunder`,
   `$strict1p` and `$strict3p`.
 - The conflict lists of modifiers contain only the restrictions which the
@@ -413,8 +416,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - The modifier validator accepts more valid values, e.g. extension names in
   `$extension`, `$urlskip` steps, `|pct` and `|b64` steps in `$urltransform`,
   and JavaScript flags of `$replace` in uBlock Origin.
-- `$hls` and `$jsonprune` without a value are valid only in exception rules, and
-  `$important` is not valid in uBlock Origin exception rules.
+- **BREAKING:** the modifier validator accepts `$hls` and `$jsonprune` without a
+  value only in exception rules, and rejects `$important` in uBlock Origin
+  exception rules.
 - `$~document`, `$~first-party` and uBlock Origin `$~popup` are valid in products
   which support them.
 - A CSS injection rule whose Extended CSS argument contains a quote or a
