@@ -142,6 +142,40 @@ describe('rule separator', () => {
         ['[$path=/p]b]/a,b/i##.ad', ['/p]b'], ['/a,b/i']],
         ['[$path=/p]b]example.com,/a##b/iu,example.org##.ad', ['/p]b'], ['example.com', '/a##b/iu', 'example.org']],
         ['[$path=/p]b]/a##b/ ,example.com##.ad', ['/p]b'], ['/a##b/', 'example.com']],
+        // A `/` that does not start a regexp is a part of a plain path
+        ['[$path=/[/]example.com##.ad', ['/[/'], ['example.com']],
+        ['[$path=/[/,path=/[/]]#@#.ad', ['/[/', '/[/]'], []],
+        // A separator ends the search, whatever stands before it
+        ['[$path=/a]b]x_y##c]d##e', ['/a]b'], ['x_y']],
+        ['[$path=/a]b] x , y ##c]d##e', ['/a]b'], ['x', 'y']],
+        ['[$path=/a]b[c##d]e##f', ['/a'], ['b[c']],
+        ['[$path=/a]b]c$d##.ad', ['/a]b'], ['c$d']],
+        ['[$path=/a]b$c]d##.ad', ['/a]b$c'], ['d']],
+        // Only a domain can contain a `]`
+        ['[$path=/a]b][::1]##.ad', ['/a]b'], ['[::1]']],
+        ['[$path=/a]b]x,~[::ffff:1.2.3.4],y##.ad', ['/a]b'], ['x', '[::ffff:1.2.3.4]', 'y']],
+        ['[$path=/a]b]/c[/]d/##.ad', ['/a]b'], ['/c[/]d/']],
+        ['[$path=/a]b]x, ~/c[d]/ , y##.ad', ['/a]b'], ['x', '/c[d]/', 'y']],
+        ['[$path=/a]b]x,/c[d]/##.ad', ['/a]b'], ['x', '/c[d]/']],
+        ['[$path=/a]b]x, /c[d]/##.ad', ['/a]b'], ['x', '/c[d]/']],
+        ['[$path=/[a]/b]c/xy##.ad', ['/[a]/b'], ['c/xy']],
+        ['[$path=/a]b[c]d##.ad', ['/a]b[c'], ['d']],
+        ['[$path=/a]b][c]d]e##.ad', ['/a]b][c]d'], ['e']],
+        ['[$path=/a][b-c]d##.ad', ['/a][b-c'], ['d']],
+        ['[$path=/a]b/c]/##.ad', ['/a]b/c'], ['/']],
+        ['[$path=/a]/b/,app=c]d##.ad', ['/a]/b/', 'c'], ['d']],
+        // A regexp starts only at the start of a value or an item
+        ['[$domain=b/c]d##e/]##.ad', ['b/c'], ['d']],
+        ['[$domain=b|/c]d##e/]##.ad', ['b|/c]d##e/'], []],
+        ['[$domain=~/a]b##c/]##.ad', ['~/a]b##c/'], []],
+        // A `/` in a class does not end the regexp
+        ['[$domain=/[/]b##c/]##.ad', ['/[/]b##c/'], []],
+        ['[$domain=b | /c]d##e/]##.ad', ['b | /c]d##e/'], []],
+        // A `/` in the body does not end a value
+        ['[$app=/a]b##c]d##e/', ['/a'], ['b']],
+        // Only the first `=` of a modifier ends its name
+        ['[$path=/a?b=/c]d##e/]##.ad', ['/a?b=/c'], ['d']],
+        ['[$path=x,app=/a]b##c/]##.ad', ['x', '/a]b##c/'], []],
     ])('ends the list at the first complete reading of %s', expectList);
 
     test('does not depend on the previous calls', () => {
@@ -150,6 +184,13 @@ describe('rule separator', () => {
         expect(CosmeticRuleSeparatorUtils.find(long)?.start).toBe(10_003);
         expect(CosmeticRuleSeparatorUtils.find('||example.com^')).toBeNull();
         expect(CosmeticRuleSeparatorUtils.find('example.com##.ad')?.start).toBe(11);
+
+        // The last possible end of both lists is at the same place
+        expect(CosmeticRuleSeparatorUtils.find('[$domain=/[b]ccccc/]##.ad')?.start).toBe(20);
+        expect(CosmeticRuleSeparatorUtils.find('[$domain=/[b]/]c##d]e##f')?.start).toBe(16);
+
+        const domains = `${'a.'.repeat(5000)}com`;
+        expect(CosmeticRuleSeparatorUtils.find(`[$domain=${domains}]b##c]d##e`)?.start).toBe(10_014);
     });
 
     test.each([

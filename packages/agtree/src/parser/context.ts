@@ -25,6 +25,7 @@ import {
     MAX_MODIFIER_RECORD_STRIDE,
     SCRIPTLET_BODY_DATA_CAPACITY,
 } from './cosmetic/constants';
+import { isSeparatorStart } from './cosmetic-separator';
 import { SL_MIN_DATA_SLOTS } from './css/selector-list/constants';
 import { NR_MODIFIER_RECORDS_OFFSET } from './network/constants';
 
@@ -438,7 +439,7 @@ export function skipWs(ctx: ParserContext, ti: number, end: number): number {
  *
  * @returns Token index of the first token after the literal.
  */
-export function skipRegexFlagsAndWs(ctx: ParserContext, slashTi: number, end: number): number {
+function skipRegexFlagsAndWs(ctx: ParserContext, slashTi: number, end: number): number {
     const { source, ends } = ctx;
     const flagsEnd = skipRegexFlags(source, ends[slashTi], ends[end - 1]);
     let ti = slashTi + 1;
@@ -449,6 +450,22 @@ export function skipRegexFlagsAndWs(ctx: ParserContext, slashTi: number, end: nu
     }
 
     return skipWs(ctx, ti, end);
+}
+
+/**
+ * Checks whether a `/` closes a regexp domain: a `,` or a cosmetic separator
+ * follows it, optionally after flags and white space, e.g. in `/a##b/i ##.ad`.
+ *
+ * @param ctx Parser context.
+ * @param slashTi Token index of the `/`.
+ * @param endTi Exclusive end of the rule.
+ *
+ * @returns Whether the token closes a regexp domain.
+ */
+export function endsRegexDomain(ctx: ParserContext, slashTi: number, endTi: number): boolean {
+    const { types } = ctx;
+    const ti = skipRegexFlagsAndWs(ctx, slashTi, endTi);
+    return ti < endTi && (types[ti] === TokenType.Comma || isSeparatorStart(types, ti, endTi));
 }
 
 /**
