@@ -44,8 +44,8 @@ adg_os_any:
           # regexp pattern with flags
           \/.+\/i?
           |
-          # Apps treat a pipe as part of one parameter name, not as a separator.
-          (?![~/])[^=]+
+          # Parameter name, which cannot start with `/`. Apps treat a pipe as part of one name, not as a separator.
+          (?!~?\/|~$)[^=]+
         )
       $
 
@@ -82,8 +82,8 @@ adg_ext_chrome|adg_ext_opera|adg_ext_edge|adg_ext_firefox:
           # regexp pattern with flags
           \/.+\/[dgimsuvy]*
           |
-          # parameter name
-          (?![~/])[^|]+
+          # parameter name, which cannot start with `/`
+          (?!~?\/)[^|]+
         )
       $
 

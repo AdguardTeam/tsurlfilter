@@ -56,6 +56,7 @@ export const RULE_VALIDATION_MESSAGE = {
     MATCH_CASE_WITHOUT_REGEXP: 'A `$match-case` rule must have a regular expression pattern',
     MODIFIER_IN_PATTERN: 'The pattern contains a modifier name after `$`',
     PATTERN_WHITESPACE: 'The pattern contains whitespace',
+    READ_AS_REGEXP: 'AdGuard apps read a rule that starts and ends with `/` as a regular expression without modifiers',
     REPEATED_MODIFIER: 'The modifier must not be repeated',
     SCRIPTLET_SUFFIX_NOT_APPLIED: 'uBlock Origin does not apply operators after a scriptlet',
     UNKNOWN_SCRIPTLET: 'Unknown scriptlet',

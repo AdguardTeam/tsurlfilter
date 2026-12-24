@@ -163,18 +163,20 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `$~inline-script` for AdGuard apps and browser extensions.
 - **BREAKING:** for AdGuard Browser Extension MV2 and uBlock Origin, the modifier
   validator rejects lists in `$removeparam`, e.g. `$removeparam=a|b`.
-- For uBlock Origin, the modifier validator accepts `$removeparam=~`.
+- For AdGuard Browser Extension MV2 and uBlock Origin, the modifier validator
+  accepts `$removeparam=~`.
 - **BREAKING:** for AdGuard apps and browser extensions, the modifier validator
   rejects a `$removeparam` regular expression without an end, e.g.
   `$removeparam=/foo` or `$removeparam=~/foo`.
-- **BREAKING:** for AdGuard apps and browser extensions, the modifier validator
-  rejects two `~` in `$removeparam`, e.g. `$removeparam=~~foo`.
+- **BREAKING:** for AdGuard apps, the modifier validator rejects `=` in a
+  `$removeparam` name, e.g. `$removeparam=a=b`.
 - **BREAKING:** for AdGuard apps, the modifier validator accepts only the flag `i`
   in `$removeparam`, e.g. `$removeparam=/x/g` is not valid.
 - **BREAKING:** for AdGuard apps, the modifier validator accepts only the flags
   `i` and `s` in `$replace`, e.g. `$replace=/a/b/g` is not valid.
-- **BREAKING:** for AdGuard Browser Extension, the modifier validator rejects an
-  invalid regular expression in `$urltransform`, e.g. `$urltransform=/(/b/`.
+- **BREAKING:** for AdGuard apps and browser extensions, the modifier validator
+  rejects an invalid regular expression in `$urltransform`, e.g.
+  `$urltransform=/(/b/`.
 - **BREAKING:** for AdGuard apps, the modifier validator accepts only the flags
   `i` and `s` in `$urltransform`, e.g. `$urltransform=/a/b/g` is not valid.
 - For AdGuard apps and extensions, the modifier validator accepts every character
@@ -715,8 +717,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - The modifier validator accepts any name in `$app` in which commas are escaped,
   e.g. `$app=Example\,App.exe`, a wildcard at the end of the name, and regular
   expressions.
-- For AdGuard and uBlock Origin, the modifier validator accepts IPv6 addresses
-  in domain lists, e.g. `$domain=[::1]`.
+- The modifier validator accepts IPv6 addresses in domain lists, e.g.
+  `$domain=[::1]`.
+- For AdGuard apps, the modifier validator accepts the syntax that JavaScript does
+  not have in the regular expressions of `$app` and of domain lists, e.g.
+  `$domain=/(?i)example\.org/`.
 - The `%` prefix of uBlock Origin is supported in `$redirect` and
   `$redirect-rule`: `$redirect=%noopjs` is valid for uBlock Origin, and converts
   to `$redirect=noopjs` for AdGuard.
@@ -735,8 +740,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   last unescaped `$` is before a letter or `~`, or at the end of the value, e.g.
   `$removeparam=/a$b/`, because the apps read it as the start of the modifiers.
   For the other AdGuard products, it is only a warning.
-- For AdGuard browser extensions, the modifier validator accepts `$method`
-  values in upper case.
+- For AdGuard browser extensions and uBlock Origin, the modifier validator
+  accepts `$method` values in upper case.
+- **BREAKING:** for uBlock Origin, the modifier validator rejects `$method=trace`.
 - **BREAKING:** for AdGuard apps, the modifier validator rejects an unescaped comma
   in a modifier value, e.g. `$cookie=/a,b/`, because the apps drop such a rule. For
   the other AdGuard products, it is only a warning.

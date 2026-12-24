@@ -3377,7 +3377,7 @@ const cases: Case[] = [
             {
                 kind: ValidationKind.Rule,
                 platform: ValidationPlatform.UboAny,
-                verdict: ValidationVerdict.Error,
+                verdict: ValidationVerdict.Ok,
             },
         ],
     },

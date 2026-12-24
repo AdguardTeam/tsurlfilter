@@ -17,10 +17,9 @@ provided `ValidationContext`.
 - `value` - String value to validate
 - `ctx` - `ValidationContext` instance to collect issues into
 - `platform` - Optional `Platform` to validate against. `csp_value`,
-  `pipe_separated_domains`, `pipe_separated_denyallow_domains` and
-  `pipe_separated_methods` accept more values for some products. Without a
-  platform, or with `Platform.Any`, only the values that every product accepts
-  are valid.
+  `pipe_separated_domains` and `pipe_separated_methods` accept more values for
+  some products. Without a platform, or with `Platform.Any`, only the values
+  that every product accepts are valid.
 
 **Throws:** Error if the validator name is not recognized.
 
@@ -112,8 +111,9 @@ Validates domain names for the `$domain` modifier.
 - Valid domain names and hostnames
 - Wildcard TLD (e.g., `example.*`)
 - Wildcard subdomain (e.g., `*.example.com`)
-- Regex patterns (e.g., `/^example\.(com|org)$/`)
-- IPv6 addresses in brackets, for AdGuard and uBlock Origin only
+- Regex patterns (e.g., `/^example\.(com|org)$/`). The syntax that only the
+  regular expressions of AdGuard apps have, e.g. `(?i)`, is valid only for them
+- IPv6 addresses in brackets
 - Negation with `~` prefix (e.g., `~example.com`)
 
 **Valid examples:**
@@ -121,7 +121,7 @@ Validates domain names for the `$domain` modifier.
 - `example.com`
 - `example.com|example.org`
 - `~example.com` (negated domain)
-- `[::1]` (for AdGuard and uBlock Origin)
+- `[::1]` (IPv6 address)
 - `example.*` (wildcard TLD)
 - `*.example.com` (wildcard subdomain)
 - `/^example\.(com|org)$/` (regex pattern)
@@ -140,7 +140,7 @@ Validates domain names for the `$denyallow` modifier.
 **Supports:**
 
 - Valid domain names and hostnames
-- IPv6 addresses in brackets, for AdGuard and uBlock Origin only
+- IPv6 addresses in brackets
 
 **Does not support:**
 
@@ -153,7 +153,7 @@ Validates domain names for the `$denyallow` modifier.
 
 - `example.com`
 - `example.com|example.org`
-- `[::1]` (for AdGuard and uBlock Origin)
+- `[::1]` (IPv6 address)
 
 **Invalid examples:**
 
@@ -168,7 +168,8 @@ Validates HTTP methods for the `$method` modifier.
 
 **Supports:**
 
-- Standard HTTP methods. Upper case is valid only for AdGuard browser extensions
+- Standard HTTP methods. `trace` is valid only for AdGuard
+- Names in upper case, for AdGuard browser extensions and uBlock Origin only
 - See `pipe-separated-methods.ts` for the complete list of allowed methods
 - Negation with `~` prefix
 - Consistent negation (all methods must be either negated or not negated)
@@ -181,7 +182,8 @@ Validates HTTP methods for the `$method` modifier.
 
 **Invalid examples:**
 
-- `GET` (must be lowercase, except for AdGuard browser extensions)
+- `GET` (must be lowercase, except for AdGuard browser extensions and uBlock
+  Origin)
 - `get|~post` (mixed negation not allowed)
 - `disconnect` (not an allowed method)
 
@@ -311,8 +313,9 @@ Validates Referrer-Policy directives for the `$referrerpolicy` modifier.
 #### `app_url_transform` and `extension_url_transform`
 
 Check each `pct`, `b64` or `/pattern/replacement/flags` stage of a `$urltransform`
-pipeline. Pipes inside a substitution belong to that stage. Apps support the
-`i` and `s` flags. The extension uses JavaScript regular expressions.
+pipeline. Pipes inside a substitution belong to that stage. The pattern must be
+a valid regular expression. Apps support the `i` and `s` flags, and have their
+own syntax, e.g. `(?i)`. The extension uses JavaScript regular expressions.
 
 #### `mv3_remove_param`
 

@@ -550,6 +550,19 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
         actual: String.raw`/+example\.org\/x/##.ad`,
         error: String.raw`Path of the regular expression cannot be separated: '/+example\.org\/x/'`,
     },
+    // The slash is in a character class, and the rest has syntax that is not in every regular expression engine
+    {
+        actual: String.raw`/(?<!www\.)example[.\/]org/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/(?<!www\.)example[.\/]org/'`,
+    },
+    {
+        actual: String.raw`/(?i)example[.\/]org/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/(?i)example[.\/]org/'`,
+    },
+    {
+        actual: String.raw`/^[a-z*+\/.]+$/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/^[a-z*+\/.]+$/'`,
+    },
     {
         actual: 'example.com/foo,~example.org##.ad',
         error: 'Path-in-domain syntax cannot be used with exception domains',
