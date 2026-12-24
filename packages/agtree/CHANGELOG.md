@@ -104,9 +104,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   mark. The mark is kept when the list is generated.
 - Modifier compatibility data for more modifiers: `$xmlprune`, `$reason`,
   `$popunder`, `$strict-first-party` and `$strict-third-party` in AdGuard apps;
-  `$permissions` in AdGuard Browser Extension; `$top`, `$requestheader`,
-  `$reason`, `$uritransform` and `$permissions` in uBlock Origin; `$addheader`,
-  `$header` (Firefox), `$sitekey` and `$webbundle` in Adblock Plus.
+  `$permissions` in AdGuard Browser Extension; `$ipaddress`, `$urlskip`, `$top`,
+  `$requestheader`, `$reason`, `$uritransform` and `$permissions` in uBlock
+  Origin; `$addheader`, `$header` (Firefox), `$sitekey` and `$webbundle` in
+  Adblock Plus.
 - Support for `$stealth` in AdGuard Browser Extension MV3 and for `$method`
   without negation in AdGuard for iOS and Safari.
 - More modifier aliases in the compatibility data, e.g. `$doc`, `$css`, `$frame`
@@ -153,10 +154,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   generated rule has no comments in this block, and `remove: true !important` is
   generated as `remove: true`, because Extended CSS accepts only this form.
 - **BREAKING:** the modifier compatibility data follows the behavior of each
-  product, so the modifier validator rejects some modifiers for products which do
-  not support them: `$popup` for AdGuard Content Blocker for Android, `$object`
-  for AdGuard for iOS and Safari, `$from` for AdGuard Browser Extension, and
-  `$cname` for uBlock Origin in Chromium-based browsers.
+  product, so the modifier validator rejects modifiers and aliases that a product
+  does not support, e.g. `$popup` for AdGuard Content Blocker for Android,
+  `$object` for AdGuard for iOS and Safari, `$from` for AdGuard Browser Extension,
+  `$cname` for uBlock Origin in Chromium-based browsers, or `$xhr` for Adblock
+  Plus.
+- **BREAKING:** the modifier validator rejects a negation that a product does not
+  support, e.g. `$~match-case` for AdGuard apps and uBlock Origin, or
+  `$~inline-script` for AdGuard apps and browser extensions.
 - For AdGuard Browser Extension MV3, the modifier validator rejects
   `$redirect-rule`, `$genericblock`, `$urlblock` and regular expressions in
   `$header` values. `$removeparam` accepts parameter names separated by `|`, but
@@ -166,12 +171,15 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - **BREAKING:** the modifier validator rejects a `$removeparam` regular expression
   without an end, e.g. `$removeparam=/foo`, for AdGuard apps and browser
   extensions, and with other flags than one `i` for AdGuard apps.
+- **BREAKING:** for AdGuard apps, the modifier validator accepts only the flags
+  `i` and `s` in `$replace`, e.g. `$replace=/a/b/g` is not valid.
 - **BREAKING:** the modifier validator rejects a `$urltransform` value with an
   invalid regular expression for AdGuard Browser Extension, and with unknown flags
   for AdGuard apps, e.g. `$urltransform=/a/b/g`.
 - For AdGuard apps and extensions, the modifier validator accepts every character
   of an HTTP header name in `$removeheader`.
-- For uBlock Origin, the modifier validator accepts `$removeparam` without a value.
+- For uBlock Origin, the modifier validator accepts `$removeparam` without a
+  value, and `$popunder` in exception rules.
 - For uBlock Origin Lite, the modifier validator rejects `$redirect-rule`,
   `$specifichide`, `$inline-font`, `$inline-script`, `$ipaddress`, `$popunder`,
   `$strict1p` and `$strict3p`.
@@ -420,8 +428,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - The modifier validator accepts more valid values, e.g. extension names in
   `$extension`, `$urlskip` steps, `|pct` and `|b64` steps in `$urltransform`,
   and JavaScript flags of `$replace` in uBlock Origin.
-- **BREAKING:** the modifier validator accepts `$hls` and `$jsonprune` without a
-  value only in exception rules, and rejects `$important` in uBlock Origin
+- **BREAKING:** the modifier validator accepts `$hls`, `$jsonprune` and
+  `$referrerpolicy` without a value only in exception rules. The same applies to
+  `$csp` for uBlock Origin and Adblock Plus, and to `$redirect` for uBlock Origin.
+- **BREAKING:** for uBlock Origin, the modifier validator rejects `$important` in
   exception rules.
 - `$~document`, `$~first-party` and uBlock Origin `$~popup` are valid in products
   which support them.

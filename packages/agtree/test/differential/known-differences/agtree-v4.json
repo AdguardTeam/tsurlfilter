@@ -1914,7 +1914,7 @@
                     "error": "validator: important: Only blocking rules may contain the modifier: 'important'"
                 }
             },
-            "changelog": "CHANGELOG.md#`$hls` and `$jsonprune` without a value are valid only in exception rules, and"
+            "changelog": "CHANGELOG.md#**BREAKING:** for uBlock Origin, the modifier validator rejects `$important` in"
         },
         {
             "id": "V4-D036",
@@ -1949,7 +1949,7 @@
                     "accepted": true
                 }
             },
-            "changelog": "CHANGELOG.md#The modifier compatibility data now follows the behavior of each product, so"
+            "changelog": "CHANGELOG.md#For uBlock Origin, the modifier validator accepts `$removeparam` without a"
         },
         {
             "id": "V4-D037",
@@ -1986,7 +1986,7 @@
                     "accepted": true
                 }
             },
-            "changelog": "CHANGELOG.md#The modifier compatibility data now follows the behavior of each product, so"
+            "changelog": "CHANGELOG.md#For uBlock Origin, the modifier validator accepts `$removeparam` without a"
         },
         {
             "id": "V4-D038",
