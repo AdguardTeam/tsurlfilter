@@ -104,6 +104,15 @@ const cases = [{
         type: 'HintCommentRule',
         syntax: 'AdGuard',
     },
+}, {
+    id: 'cmt-hint-013',
+    input: String.raw`!+ PLATFORM(a\\\,b)`,
+    spec: ['HINT-02'],
+    facts: {
+        kind: 'Comment',
+        type: 'HintCommentRule',
+        syntax: 'AdGuard',
+    },
 }] satisfies Case[];
 
 export default defineCases('comment/hint', cases);

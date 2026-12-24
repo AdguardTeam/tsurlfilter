@@ -55,6 +55,23 @@ export const QuoteType = {
 export type QuoteType = typeof QuoteType[keyof typeof QuoteType];
 
 /**
+ * Counts the backslashes directly before a position.
+ *
+ * @param string String to read.
+ * @param position Position in the string.
+ * @param start Start of the part to read.
+ *
+ * @returns Number of the backslashes.
+ */
+const countBackslashesBefore = (string: string, position: number, start: number): number => {
+    let i = position;
+    while (i > start && string[i - 1] === ESCAPE_CHARACTER) {
+        i -= 1;
+    }
+    return position - i;
+};
+
+/**
  * Utility functions for working with quotes.
  */
 export class QuoteUtils {
@@ -89,12 +106,65 @@ export class QuoteUtils {
      * @returns Unescaped string.
      */
     public static unescapeSingleEscapedOccurrences(string: string, char: string): string {
+        // An empty string is found everywhere, so the loop would not end
+        if (char.length === 0) {
+            return string;
+        }
+
         let result = EMPTY;
         let runStart = 0;
 
         // Copy the text between the escapes, so the time is linear
         for (let i = string.indexOf(char, 1); i !== -1; i = string.indexOf(char, i + 1)) {
             if (string[i - 1] === ESCAPE_CHARACTER && (i === 1 || string[i - 2] !== ESCAPE_CHARACTER)) {
+                result += string.slice(runStart, i - 1);
+                runStart = i;
+            }
+        }
+
+        return result + string.slice(runStart);
+    }
+
+    /**
+     * Escape all unescaped separators. A separator is escaped if an odd number of
+     * backslashes stands before it.
+     *
+     * @param string String to escape.
+     * @param separator Separator character.
+     *
+     * @returns Escaped string.
+     */
+    public static escapeSeparators(string: string, separator: string): string {
+        let result = EMPTY;
+        let runStart = 0;
+
+        // Copy the text between the characters, so the time is linear
+        for (let i = string.indexOf(separator); i !== -1; i = string.indexOf(separator, i + 1)) {
+            if (countBackslashesBefore(string, i, runStart) % 2 === 0) {
+                result += string.slice(runStart, i) + ESCAPE_CHARACTER;
+                runStart = i;
+            }
+        }
+
+        return result + string.slice(runStart);
+    }
+
+    /**
+     * Unescape all escaped separators. A separator is escaped if an odd number of
+     * backslashes stands before it.
+     *
+     * @param string String to unescape.
+     * @param separator Separator character.
+     *
+     * @returns Unescaped string.
+     */
+    public static unescapeSeparators(string: string, separator: string): string {
+        let result = EMPTY;
+        let runStart = 0;
+
+        // Copy the text between the escapes, so the time is linear
+        for (let i = string.indexOf(separator); i !== -1; i = string.indexOf(separator, i + 1)) {
+            if (countBackslashesBefore(string, i, runStart) % 2 === 1) {
                 result += string.slice(runStart, i - 1);
                 runStart = i;
             }

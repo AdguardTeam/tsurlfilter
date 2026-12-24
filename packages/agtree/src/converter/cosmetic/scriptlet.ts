@@ -150,7 +150,7 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             if (!isUndefined(charToUnescape)) {
                 transformAllScriptletArguments(scriptletClone, (value) => {
                     if (!isNull(value)) {
-                        return QuoteUtils.unescapeSingleEscapedOccurrences(value, charToUnescape);
+                        return QuoteUtils.unescapeSeparators(value, charToUnescape);
                     }
 
                     return value;
@@ -410,7 +410,7 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             // as two separate arguments.
             transformAllScriptletArguments(scriptletClone, (value) => {
                 if (!isNull(value)) {
-                    return QuoteUtils.escapeUnescapedOccurrences(value, COMMA_SEPARATOR);
+                    return QuoteUtils.escapeSeparators(value, COMMA_SEPARATOR);
                 }
 
                 return value;
@@ -420,7 +420,7 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             if (rule.syntax === SYNTAX_ABP) {
                 transformAllScriptletArguments(scriptletClone, (value) => {
                     if (!isNull(value)) {
-                        return QuoteUtils.unescapeSingleEscapedOccurrences(value, SPACE);
+                        return QuoteUtils.unescapeSeparators(value, SPACE);
                     }
 
                     return value;

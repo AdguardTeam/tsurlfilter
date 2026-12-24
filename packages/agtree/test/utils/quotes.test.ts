@@ -35,6 +35,23 @@ describe('Quote utils', () => {
         });
     });
 
+    describe('escapeSeparators and unescapeSeparators', () => {
+        test.each([
+            [String.raw`a,b`, String.raw`a\,b`],
+            [String.raw`a\\,b`, String.raw`a\\\,b`],
+            [String.raw`\\,\\\\,`, String.raw`\\\,\\\\\,`],
+        ])('escapes the commas of %s and unescapes them', (plain, escaped) => {
+            expect(QuoteUtils.escapeSeparators(plain, ',')).toBe(escaped);
+            expect(QuoteUtils.escapeSeparators(escaped, ',')).toBe(escaped);
+            expect(QuoteUtils.unescapeSeparators(escaped, ',')).toBe(plain);
+        });
+
+        test('returns the string for an empty character', () => {
+            expect(QuoteUtils.escapeUnescapedOccurrences('a', '')).toBe('a');
+            expect(QuoteUtils.unescapeSingleEscapedOccurrences('a', '')).toBe('a');
+        });
+    });
+
     describe('unescapeSingleEscapedOccurrences', () => {
         test.each([
             {

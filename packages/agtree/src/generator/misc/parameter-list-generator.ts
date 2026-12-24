@@ -38,7 +38,7 @@ export class ParameterListGenerator extends BaseGenerator {
 
                 collection.push(
                     escapeSeparator && param.quoteType === QuoteType.None
-                        ? QuoteUtils.escapeUnescapedOccurrences(text, separator)
+                        ? QuoteUtils.escapeSeparators(text, separator)
                         : text,
                 );
             }
