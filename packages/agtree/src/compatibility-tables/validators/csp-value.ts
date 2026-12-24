@@ -73,7 +73,8 @@ const validateCspValue = (value: string, ctx: ValidationContext, platform?: Plat
 
     const isValueOptional = platform?.product === ProductCode.Adg || platform?.product === ProductCode.Ubo;
 
-    const isApp = platform?.product === ProductCode.Adg && platform.type === PlatformType.Os;
+    // Only AdGuard has apps
+    const isApp = platform?.type === PlatformType.Os;
     const reportDirective = isApp ? undefined : REPORT_DIRECTIVE_AFTER_COMMA.exec(value)?.[1];
 
     if (reportDirective) {

@@ -30,7 +30,7 @@ const addProblem = (result: ValidationResult, problem: ModifierProblem): Validat
         return { ...result, warn: result.warn ? `${result.warn}; ${problem.message}` : problem.message };
     }
 
-    return result.valid ? { ...result, ...getInvalidValidationResult(problem.message) } : result;
+    return result.valid ? getInvalidValidationResult(problem.message) : result;
 };
 
 /**
