@@ -124,6 +124,9 @@ const CONVERTED: [input: string, output: string][] = [
     ["example.com##+js(set-constant, a, '')", "example.com#%#//scriptlet('ubo-set-constant', 'a', '')"],
     ['example.com##+js(nofab)', "example.com#%#//scriptlet('ubo-nofab')"],
     ['example.com##+js(log)', "example.com#%#//scriptlet('log')"],
+    // uBlock Origin adds `.js` to the name
+    ['example.com##+js(googletagservices_gpt)', "example.com#%#//scriptlet('googletagservices-gpt')"],
+    ['example.com##+js(googletagservices_gpt.js)', "example.com#%#//scriptlet('googletagservices-gpt')"],
     // A quote after a backslash needs the other quotes
     [String.raw`example.com##+js(aeld, a\'b)`, String.raw`example.com#%#//scriptlet("ubo-aeld", "a\'b")`],
     [String.raw`example.com##+js(aeld, a\"b)`, String.raw`example.com#%#//scriptlet('ubo-aeld', 'a\"b')`],

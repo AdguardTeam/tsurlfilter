@@ -135,9 +135,11 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             return prefixedName;
         }
 
-        const adgName = scriptletsCompatibilityTable.translate(name, Platform.AdgAny)?.name;
+        // The table has a name of uBlock Origin only with the suffix
+        const data = scriptletsCompatibilityTable.translate(name, Platform.AdgAny)
+            ?? scriptletsCompatibilityTable.translate(`${name}${UBO_SCRIPTLET_JS_SUFFIX}`, Platform.AdgAny);
 
-        return adgName && !adgName.startsWith(TRUSTED_SCRIPTLET_PREFIX) ? adgName : null;
+        return data && !data.name.startsWith(TRUSTED_SCRIPTLET_PREFIX) ? data.name : null;
     }
 
     /**
