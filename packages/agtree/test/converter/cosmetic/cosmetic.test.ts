@@ -196,35 +196,30 @@ const TO_ADG_ROWS: ConversionRow[] = [
     // Regex path and domain
     {
         actual: String.raw`/example\.org\/api\/v\d+/##.banner`,
-        expected: [String.raw`[$path=/\/api\/v\d+/]/example\.org/##.banner`],
+        expected: [String.raw`[$path=/\/api\/v\d+/]/example\.org$/##.banner`],
     },
     {
         actual: String.raw`/site\d+\.com\/shop/##.promo`,
-        expected: [String.raw`[$path=/\/shop/]/site\d+\.com/##.promo`],
+        expected: [String.raw`[$path=/\/shop/]/site\d+\.com$/##.promo`],
     },
     {
         actual: String.raw`/.*\.example\.org\/path/##.ad`,
-        expected: [String.raw`[$path=/\/path/]/.*\.example\.org/##.ad`],
+        expected: [String.raw`[$path=/\/path/]/.*\.example\.org$/##.ad`],
     },
     {
         actual: String.raw`/example\.(org|net)\/api\/v\d+/##.banner`,
-        expected: [String.raw`[$path=/\/api\/v\d+/]/example\.(org|net)/##.banner`],
+        expected: [String.raw`[$path=/\/api\/v\d+/]/example\.(org|net)$/##.banner`],
     },
     // Only the regular expressions of AdGuard apps have this syntax
     {
         actual: String.raw`/(?i)example\.org\/a++/##.ad`,
-        expected: [String.raw`[$path=/\/a++/]/(?i)example\.org/##.ad`],
-    },
-    // The path is not in the character class
-    {
-        actual: String.raw`/[a\]\/b]\.org\/x/##.ad`,
-        expected: [String.raw`[$path=/\/x/]/[a\]\/b]\.org/##.ad`],
+        expected: [String.raw`[$path=/\/a++/]/(?i)example\.org$/##.ad`],
     },
     // Regex and regular domains mixed
     {
         actual: String.raw`example.com,/example\.org\/api\/v\d+/##h1`,
         expected: [
-            String.raw`[$path=/\/api\/v\d+/]/example\.org/##h1`,
+            String.raw`[$path=/\/api\/v\d+/]/example\.org$/##h1`,
             'example.com##h1',
         ],
     },

@@ -201,7 +201,7 @@ describe('modifier combinations', () => {
         ['$removeparam=/x/g', INVALID_REMOVEPARAM_VALUE, [APP]],
         ['$removeparam=/x/ii', INVALID_REMOVEPARAM_VALUE, [APP]],
         ['$removeparam=/x/II', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
-        ['$removeparam=~/x/I', INVALID_REMOVEPARAM_VALUE, [APP]],
+        ['$removeparam=~/x/I', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
         ['$removeparam=/x/II', messages.INVALID_REMOVEPARAM_REGEXP, []],
         ['$removeparam=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         ['$removeparam=~/[/i', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
@@ -216,6 +216,9 @@ describe('modifier combinations', () => {
         // uBlock Origin uses it as a parameter name
         ['$removeparam=/foo', messages.INVALID_REMOVEPARAM_REGEXP, []],
         ['$removeparam=/foo', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
+        ['$removeparam=~/foo', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
+        ['$removeparam=~~foo', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
+        ['$removeparam=~', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
         // An alias has the same checks
         ['$queryprune=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         ['$queryprune=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
@@ -366,6 +369,13 @@ describe('rule validator', () => {
         ['||example.com/a$script/b$image', APP, 0],
         [String.raw`$cookie=/a\,b/`, Platform.AdgOsWindows, 0],
         ['$cookie=/a,b/', Platform.AdgOsWindows, 1],
+        // Only the last `$` of the modifiers matters for the apps
+        [String.raw`$cookie=/[a$b]/,domain=/example\.org$/`, APP, 0],
+        ['$cookie=/[a$b]/,third-party', APP, 1],
+        ['$COOKIE=/[a$b]/,domain=/a$/', APP, 1],
+        [String.raw`$cookie=/[a$b]/,domain=/a\$/`, APP, 1],
+        ['$cookie=/a,b$c/,domain=/a$/', APP, 1],
+        ['$cookie=/[a$b]/,removeparam=/a$c/', APP, 2],
         ['$cookie=/a,b/', Platform.AdgExtChrome, 1],
         ['||example.com^$removeparam=/xx$y/', Platform.AdgOsWindows, 1],
         ['||example.com^$removeparam=/xx$y/', Platform.UboExtFirefox, 0],
