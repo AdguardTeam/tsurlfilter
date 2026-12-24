@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - uBlock Origin redirect resources, e.g. `noop-vast2.xml`, convert to the
   AdGuard resources, and a rule with a resource that AdGuard does not have is
   reported as an error.
+- The source rule of a declarative rule is found also if the filter has lone CR
+  line breaks.
 
 ### Security
 

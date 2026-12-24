@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { FilterListPipeline } from '@adguard/agtree';
+
 import { UnavailableFilterSourceError } from '../../../src/errors/unavailable-sources-errors';
 import { Filter } from '../../../src/filter/filter';
 
@@ -200,12 +202,21 @@ describe('Filter', () => {
             expect(await filter.getRuleByIndex(19)).toBe('||c.com^');
         });
 
-        it('does not strip standalone \\r not followed by \\n', async () => {
-            // Standalone \r (not part of \r\n) should remain in the rule text.
-            const filter = new Filter(1, async () => '||a.com^\r\nrule with \r standalone');
+        it('reads a lone \\r as a line break, as the parser does', async () => {
+            const filter = new Filter(1, async () => '||a.com^\r\n||b.com^\r||c.com^');
             expect(await filter.getRuleByIndex(0)).toBe('||a.com^');
-            // offset: 8 for first line + 2 for \r\n = 10
-            expect(await filter.getRuleByIndex(10)).toBe('rule with \r standalone');
+            expect(await filter.getRuleByIndex(10)).toBe('||b.com^');
+            expect(await filter.getRuleByIndex(19)).toBe('||c.com^');
+        });
+
+        it('finds every rule at the offset that the parser gives', async () => {
+            const content = '\uFEFF||a.com^\r||b.com^\n\r\n||c.com^\f\n! d\r';
+            const filter = new Filter(1, content);
+
+            for (const { start, end } of new FilterListPipeline().parse(content, { isLocIncluded: true }).children) {
+                // eslint-disable-next-line no-await-in-loop
+                expect(await filter.getRuleByIndex(start!)).toBe(content.slice(start, end));
+            }
         });
     });
 });

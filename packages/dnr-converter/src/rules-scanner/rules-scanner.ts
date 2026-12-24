@@ -1,4 +1,5 @@
 import { type FilterListParseOptions, FilterListPipeline, RuleCategory } from '@adguard/agtree';
+import { findLineEnd, firstLineStart, skipLineBreak } from '@adguard/agtree/utils';
 
 import { MaxScannedRulesError } from '../errors/limitation-errors';
 import { RuleScanError } from '../errors/scan-errors';
@@ -139,11 +140,6 @@ export class RulesScanner {
     };
 
     /**
-     * Line separator in filter lists.
-     */
-    private static readonly LINE_BREAK = '\n';
-
-    /**
      * Scans the list of filters for network rules.
      *
      * @param filters List of {@link IFilter}.
@@ -243,16 +239,19 @@ export class RulesScanner {
         }
 
         const segments: LineSegment[] = [];
-        let offset = 0;
+        let offset = firstLineStart(content);
 
-        for (const line of content.split(RulesScanner.LINE_BREAK)) {
+        while (offset < content.length) {
+            const lineEnd = findLineEnd(content, offset);
+            const line = content.slice(offset, lineEnd);
+
             if (lineSelector(line)) {
                 // The line is a slice of the whole content and keeps it alive,
                 // so it is copied before it is stored.
                 segments.push({ text: copyString(line), offset });
             }
 
-            offset += line.length + RulesScanner.LINE_BREAK.length;
+            offset = skipLineBreak(content, lineEnd);
         }
 
         return segments;

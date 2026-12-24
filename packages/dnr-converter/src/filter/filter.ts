@@ -3,6 +3,8 @@
  * conversion flows.
  */
 
+import { findLineEnd, firstLineStart, skipLineBreak } from '@adguard/agtree/utils';
+
 import { UnavailableFilterSourceError } from '../errors/unavailable-sources-errors';
 import { LazyLoader } from '../utils/lazy-loader';
 
@@ -20,17 +22,6 @@ import { type IFilter } from './types';
  * Use with {@link FilterConverter}.
  */
 export class Filter implements IFilter {
-    /**
-     * Regex that matches both \n and \r\n line endings when splitting
-     * filter content into individual rules.
-     */
-    private static readonly LINE_SPLITTER = /\r?\n/;
-
-    /**
-     * Byte order mark that a filter content can start with.
-     */
-    private static readonly BYTE_ORDER_MARK = '\uFEFF';
-
     /**
      * ID of filter.
      */
@@ -125,20 +116,11 @@ export class Filter implements IFilter {
         // character offset at which a rule's text begins in the raw filter string.
         if (this.ruleByOffset === null) {
             const map = new Map<number, string>();
-            // Use regex that handles both \n and \r\n line endings.
-            // A byte order mark is not part of the first line.
-            let offset = content.startsWith(Filter.BYTE_ORDER_MARK) ? Filter.BYTE_ORDER_MARK.length : 0;
-            const lines = content.slice(offset).split(Filter.LINE_SPLITTER);
-            for (const line of lines) {
-                map.set(offset, line);
-                // Determine the actual separator length by peeking
-                // at the raw content after the line.
-                const afterLine = offset + line.length;
-                let separatorLength = 0;
-                if (afterLine < content.length) {
-                    separatorLength = content[afterLine] === '\r' ? 2 : 1;
-                }
-                offset += line.length + separatorLength;
+            let offset = firstLineStart(content);
+            while (offset < content.length) {
+                const lineEnd = findLineEnd(content, offset);
+                map.set(offset, content.slice(offset, lineEnd));
+                offset = skipLineBreak(content, lineEnd);
             }
             this.ruleByOffset = map;
         }
