@@ -445,9 +445,13 @@ describe('comments in a CSS injection body', () => {
         ['.ad', 'color: rgb(0 /* )}" */, 0, 0);'],
         ['.ad:not(/* ( */ .x)', 'color: red;'],
         ['.ad:not(/* "{ */ .x)', 'color: red;'],
+        ['.ad:not(.x) /* { */', 'color: red;'],
+        ['.ad', 'color: red /* } */;'],
+        ['.ad:not(url(a) /* ( */ .x)', 'color: red;'],
         // Not a comment
         ['.ad:xpath(//*[@id="a"])', 'color: red;'],
         ['.ad:contains(/*)', 'color: red /* a */;'],
+        ['.ad:xpath(url(a)/*b)', 'color: red /* a */;'],
         ['.ad', 'background: URL( https://example.com/*a); color: red /* a */;'],
         ['.ad:not(/* .x)', 'color: rgb(0 /* , 0, 0);'],
     ])('reads the selector %s and the declarations %s', (selector, declarations) => {

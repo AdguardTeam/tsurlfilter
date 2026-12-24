@@ -27,6 +27,30 @@ describe('ABP CSS injection body', () => {
     });
 
     it.each([
+        '#$#log {',
+        '#$#my_snippet-1 { a',
+        '#$#log;log {',
+        '#$#.ad "{"',
+        "#$#.ad '{'",
+        '#$#.ad /* { */ a',
+        '#$#.ad { color: red } x',
+        '#$#.ad } { a } x',
+    ])('reads %s as a snippet', (input) => {
+        expect(parseAst(input)).toMatchObject({ type: CosmeticRuleType.ScriptletInjectionRule, syntax: SYNTAX_ABP });
+    });
+
+    it.each([
+        '#$#.ad { color: red',
+        '#$#.ad } { color: red',
+        '#$#div.ad { color: red',
+        '#$#.ad "a" { color: red',
+        '#$#.ad /* a */ { color: red',
+        '#$#;log { a',
+    ])('rejects %s, because its block has no end', (input) => {
+        expect(() => parseAst(input)).toThrow(/^Missing (opening|closing) brace in CSS injection body$/);
+    });
+
+    it.each([
         ['##div[data-v="{"]', 'div[data-v="{"]'],
         ['##div[data-v="{"] .ad', 'div[data-v="{"] .ad'],
     ])('keeps %s as an element hiding rule', (input, selector) => {

@@ -42,6 +42,11 @@ describe('getCssInjectionMarkers', () => {
                 throw new Error(`Expected a CSS-injection rule, received ${rule.type}`);
             }
             expect(getCssInjectionMarkers(rule.body)).toEqual(expected);
+
+            // The declarations are enough, the flag of the body is not needed
+            if (rule.body.declarationList) {
+                expect(getCssInjectionMarkers({ ...rule.body, remove: undefined })).toEqual(expected);
+            }
         });
     });
 });

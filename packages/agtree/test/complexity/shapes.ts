@@ -215,7 +215,7 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     },
     {
         id: 'css-injection-unclosed-comments',
-        generate: (n) => `#$#.ad:not(${repeat('/*(', n)}) { remove: true; color: rgb(${repeat('/*', n)}); }`,
+        generate: (n) => `#$#.ad:not(${repeat('/* ', n)}) { remove: true; color: rgb(${repeat('/* ', n)}); }`,
     },
     {
         id: 'css-injection-brackets',
