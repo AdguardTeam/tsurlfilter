@@ -6,9 +6,9 @@ import { parseAppList } from '../../ast-utils/parsing';
 import { type AppList } from '../../nodes';
 import { WILDCARD } from '../../utils/constants';
 import { RegExpUtils } from '../../utils/regexp';
+import { UNESCAPED_COMMA } from '../../utils/unescaped-comma';
 
 import { type ValidationContext, type Validator } from './types';
-import { UNESCAPED_COMMA } from './unescaped-comma';
 
 /**
  * Checks whether the given value is a valid app name, app name prefix with a
