@@ -30,7 +30,8 @@ import { MODIFIER_RECORD_STRIDE } from '../network/constants';
  *   [+5] srcStart       - Source index where full modifier range starts (incl. : or :not()
  *   [+6] srcEnd         - Source index where full modifier range ends (incl. closing )).
  *
- * Domain records (starting at offset 7 + maxMods*stride, stride 3 each):
+ * Domain records (they start after EH_UBO_MODS_DATA_SLOTS and the modifier records, see
+ * `domainRecordsOffset()`, stride 3 each):
  *   [+0] valueStart     - Source index where domain value starts (after ~)
  *   [+1] valueEnd       - Source index where domain value ends (exclusive)
  *   [+2] flags          - Domain flags (DOMAIN_FLAG_EXCEPTION)
