@@ -53,6 +53,7 @@ describe('FilterListPipeline', () => {
         expect(pipeline.parse('')).toEqual({
             type: NodeType.FilterList,
             children: [],
+            byteOrderMark: false,
             trailingLineBreak: false,
         });
     });

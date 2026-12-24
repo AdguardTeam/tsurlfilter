@@ -27,6 +27,11 @@ export class Filter implements IFilter {
     private static readonly LINE_SPLITTER = /\r?\n/;
 
     /**
+     * Byte order mark that a filter content can start with.
+     */
+    private static readonly BYTE_ORDER_MARK = '\uFEFF';
+
+    /**
      * ID of filter.
      */
     private readonly id: number;
@@ -121,8 +126,9 @@ export class Filter implements IFilter {
         if (this.ruleByOffset === null) {
             const map = new Map<number, string>();
             // Use regex that handles both \n and \r\n line endings.
-            const lines = content.split(Filter.LINE_SPLITTER);
-            let offset = 0;
+            // A byte order mark is not part of the first line.
+            let offset = content.startsWith(Filter.BYTE_ORDER_MARK) ? Filter.BYTE_ORDER_MARK.length : 0;
+            const lines = content.slice(offset).split(Filter.LINE_SPLITTER);
             for (const line of lines) {
                 map.set(offset, line);
                 // Determine the actual separator length by peeking

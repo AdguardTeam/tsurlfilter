@@ -20,12 +20,14 @@ export interface ScannedRuleInfo {
     kind: RuleKind;
 
     /**
-     * Source char offset where rule text starts (inclusive).
+     * Source offset where the line of the rule starts. White space before the
+     * rule is part of the line.
      */
     ruleStart: number;
 
     /**
-     * Source char offset where rule text ends (exclusive of newline).
+     * Source offset where the line of the rule ends, without its line break.
+     * White space after the rule is part of the line.
      */
     ruleEnd: number;
 }

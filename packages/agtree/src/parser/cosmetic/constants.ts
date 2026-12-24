@@ -142,7 +142,7 @@ export const CR_FLAG_BODY_UBO_SCRIPTLET = 1 << 11;
 export const DOMAIN_RECORD_STRIDE = 3;
 
 /**
- * Default maximum number of modifier records per rule. Also the default
+ * Default initial number of modifier records per rule. Also the default
  * `itemCapacity` of the rule and filter-list pipelines.
  *
  * Comment rules are not bounded by it: their hint and agent limits are fixed
@@ -152,7 +152,7 @@ export const DOMAIN_RECORD_STRIDE = 3;
 export const DEFAULT_MODIFIER_CAPACITY = 64;
 
 /**
- * Default maximum number of domain records per cosmetic rule.
+ * Default initial number of domain records per cosmetic rule.
  */
 export const DEFAULT_DOMAIN_CAPACITY = 128;
 

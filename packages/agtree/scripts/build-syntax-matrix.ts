@@ -138,10 +138,7 @@ const SEED_CASES = new Map(
         .flat()
         .map((testCase) => [testCase.input, testCase]),
 );
-const EDGE_CASE_MARKERS: Readonly<Record<string, Pick<
-Case,
-'known' | 'factsKnown' | 'roundTripKnown'
->>> = {
+const EDGE_CASE_MARKERS: Readonly<Record<string, Pick<Case, 'known' | 'factsKnown' | 'roundTripKnown'>>> = {
     'doc-cosmetic-002': { known: KnownIssue.LibraryDefect },
     'doc-cosmetic-003': { known: KnownIssue.LibraryDefect },
     'doc-cosmetic-004': { known: KnownIssue.LibraryDefect },

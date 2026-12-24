@@ -175,4 +175,15 @@ describe('FilterListScanner capacity errors', () => {
             message: expect.stringContaining(`Rule at offset ${firstLine.length}`),
         });
     });
+
+    test.each<[string, ParserCapacity]>([
+        ['with growth', { tokenCapacity: 4, grow: true }],
+        ['without growth', { tokenCapacity: 4, grow: false }],
+    ])('carry the start of the line of an indented rule %s', (_, capacity) => {
+        const events = scan(new FilterListScanner(capacity), `\n   ${'.'.repeat(MAX_TOKEN_CAPACITY + 1)}`);
+        const [, start, , error] = events[1];
+
+        expect(start).toBe(1);
+        expect((error as Error).message).toContain('Rule at offset 1');
+    });
 });
