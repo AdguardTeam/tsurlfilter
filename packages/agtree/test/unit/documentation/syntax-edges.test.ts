@@ -57,6 +57,7 @@ describe('special syntax edges', () => {
         ['\'a\'b\', c', ["'a'b'", 'c'], 'none'],
         [String.raw`'a\', c`, [String.raw`'a\'`, 'c'], 'none'],
         ["', c", ["'", 'c'], 'none'],
+        ['a\\ , c', ['a\\', 'c'], 'none'],
         ["'a, c", ["'a", 'c'], 'none'],
         ['"a, "c"', ['"a', 'c'], 'none'],
     ])('reads the quotes of the arguments %s as uBlock Origin', (body, values, quoteType) => {
@@ -64,6 +65,10 @@ describe('special syntax edges', () => {
 
         expect(parameters.map((parameter) => parameter?.value)).toEqual(values);
         expect(parameters[0]?.quoteType).toBe(quoteType);
+    });
+
+    it.each(['b', "'b'", "'b", "'b'c"])('keeps the empty argument after %s and a comma', (argument) => {
+        expect(uboParameters(`+js(a, ${argument},)`)).toEqual([expect.anything(), expect.anything(), null]);
     });
 
     it('keeps a trailing selector comma in raw body mode', () => {
