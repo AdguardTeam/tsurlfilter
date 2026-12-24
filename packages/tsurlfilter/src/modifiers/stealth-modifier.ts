@@ -82,6 +82,11 @@ export class StealthModifier {
     public readonly options = StealthOption.NotSet;
 
     /**
+     * Whether the modifier value contains any option, including unsupported ones.
+     */
+    private hasOptionTokens = false;
+
+    /**
      * Parses the options string and creates a new stealth modifier instance.
      *
      * @param optionsStr Options string.
@@ -113,6 +118,8 @@ export class StealthModifier {
             if (!StealthModifier.isValidStealthOption(optionName)) {
                 throw new SyntaxError(`Invalid $stealth option in modifier value: "${optionsStr}"`);
             }
+
+            this.hasOptionTokens = true;
 
             // Skip options which are not supported by browser extension
             if (!StealthModifier.isSupportedStealthOption(optionName)) {
@@ -158,12 +165,23 @@ export class StealthModifier {
     ): option is UniversalStealthOption => UniversalStealthOptions.has(option as UniversalStealthOption);
 
     /**
-     * Checks if this stealth modifier has values.
+     * Checks if this stealth modifier contains at least one option supported
+     * by the browser extension.
      *
-     * @returns True if this stealth modifier has at least one value.
+     * @returns True if this stealth modifier has at least one supported option.
      */
     public hasValues(): boolean {
         return this.options !== StealthOption.NotSet;
+    }
+
+    /**
+     * Checks if the modifier value contains no options at all,
+     * as opposed to options that are only unsupported by the browser extension.
+     *
+     * @returns True if the modifier value contains no options.
+     */
+    public isValueless(): boolean {
+        return !this.hasOptionTokens;
     }
 
     /**

@@ -29,7 +29,7 @@ export class MatchingResult {
     public readonly basicRule: NetworkRule | null;
 
     /**
-     * Rule matching the request's referrer and having on of the following modifiers:
+     * Rule matching the request's referrer and having one of the following modifiers:
      * - $document — this one basically disables everything;
      * - $urlblock — disables network-level rules (not cosmetic);
      * - $genericblock — disables generic network-level rules.
@@ -303,13 +303,13 @@ export class MatchingResult {
      *
      * Five slots keep exactly one rule and therefore compare priorities on
      * insert: `basicRule`, `cosmeticExceptionRule`, `popupRule`,
-     * `urlblockAllowlistRule` and `skippedByAllowlistRule`. Without the
-     * comparison the winner would be the
-     * last matched rule, i.e. the result would depend on the order of rules in
-     * the filter lists. Slots that keep an array select their rules in the
-     * getters.
+     * `urlblockAllowlistRule` and `skippedByAllowlistRule`. `getStealthRule()`
+     * uses the same comparison to select one of the `stealthRules`. Without
+     * the comparison the winner would be the last matched rule, i.e. the
+     * result would depend on the order of rules in the filter lists. Slots
+     * that keep an array select their rules in the getters.
      *
-     * @param current Rule currently kept in the slot.
+     * @param current Rule currently picked.
      * @param candidate Rule matched for the same request.
      *
      * @returns The rule with the higher priority.
@@ -445,9 +445,10 @@ export class MatchingResult {
     }
 
     /**
-     * Returns a single stealth rule, that is corresponding to the given option.
+     * Returns a single stealth rule corresponding to the given option.
      * If no option is given, returns a rule that disables stealth completely if any.
-     * If several rules match, the first matching rule is returned, regardless of priority.
+     * If several rules match, returns the highest-priority one, keeping the first
+     * matched rule on equal priority.
      *
      * @param stealthOption Stealth option name.
      *
@@ -458,19 +459,26 @@ export class MatchingResult {
             return null;
         }
 
-        return this.stealthRules.find((r: NetworkRule) => {
-            const stealthModifier = r.getStealthModifier();
+        let result: NetworkRule | null = null;
+
+        for (const rule of this.stealthRules) {
+            const stealthModifier = rule.getStealthModifier();
             if (!stealthModifier) {
-                logger.debug(`[tsurl.MatchingResult.getStealthRule]: stealth rule without stealth modifier: ${r}`);
-                return false;
-            }
-            if (stealthOption) {
-                return stealthModifier.hasStealthOption(stealthOption);
+                logger.debug(`[tsurl.MatchingResult.getStealthRule]: stealth rule without stealth modifier: ${rule}`);
+                continue;
             }
 
-            // $stealth rules without values are globally disabling stealth mode
-            return !stealthModifier.hasValues();
-        }) ?? null;
+            const matches = stealthOption
+                ? stealthModifier.hasStealthOption(stealthOption)
+                // $stealth rules without values are globally disabling stealth mode
+                : stealthModifier.isValueless();
+
+            if (matches) {
+                result = MatchingResult.pickWithHigherPriority(result, rule);
+            }
+        }
+
+        return result;
     }
 
     /**
@@ -877,9 +885,16 @@ export class MatchingResult {
             }
         );
 
+        const stealthDisablesAll = !!this.getStealthRule();
+        const thirdPartyCookiesDisabled = stealthDisablesAll
+            || !!this.getStealthRule(StealthOptionName.ThirdPartyCookies);
+        const firstPartyCookiesDisabled = stealthDisablesAll
+            || !!this.getStealthRule(StealthOptionName.FirstPartyCookies);
+
         let filtered = MatchingResult.filterAdvancedModifierRules(this.cookieRules, allowlistPredicate);
 
-        // Cookie rule may also be disabled by a stealth rule with corresponding `1p-cookie` or `3p-cookie` value
+        // Cookie rule may also be disabled by a valueless $stealth rule or a stealth rule
+        // with corresponding `1p-cookie` or `3p-cookie` value
         // If corresponding $stealth rule is found, such cookie rule does not get into resulting array
         filtered = filtered.filter((cookieRule) => {
             if (cookieRule.getFilterListId() !== STEALTH_MODE_FILTER_ID) {
@@ -887,10 +902,10 @@ export class MatchingResult {
             }
 
             if (cookieRule.isOptionEnabled(NetworkRuleOption.ThirdParty)) {
-                return !this.getStealthRule(StealthOptionName.ThirdPartyCookies);
+                return !thirdPartyCookiesDisabled;
             }
 
-            return !this.getStealthRule(StealthOptionName.FirstPartyCookies);
+            return !firstPartyCookiesDisabled;
         });
 
         return filtered.concat([...this.cookieRules.filter((r) => r.isAllowlist())]);
@@ -1067,15 +1082,19 @@ export class MatchingResult {
 
     /**
      * Returns the highest priority rule from the given array.
+     * Keeps the first rule on equal priority and does not modify the array.
      *
      * @param rules Array of network rules.
      *
-     * @returns Hightest priority rule or null if the array is empty.
+     * @returns Highest priority rule or null if the array is empty.
      */
     public static getHighestPriorityRule(rules: NetworkRule[]): NetworkRule | null {
-        if (rules.length === 0) {
-            return null;
+        let result: NetworkRule | null = null;
+
+        for (const rule of rules) {
+            result = MatchingResult.pickWithHigherPriority(result, rule);
         }
-        return rules.sort((a, b) => (b.isHigherPriority(a) ? 1 : -1))[0];
+
+        return result;
     }
 }

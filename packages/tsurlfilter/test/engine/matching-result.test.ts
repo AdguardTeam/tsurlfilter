@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CosmeticOption } from '../../src/engine/cosmetic-option';
 import { MatchingResult } from '../../src/engine/matching-result';
-import { StealthOptionName } from '../../src/modifiers/stealth-modifier';
+import { STEALTH_MODE_FILTER_ID, StealthOptionName } from '../../src/modifiers/stealth-modifier';
 import { type NetworkRule } from '../../src/rules/network-rule';
 import { createNetworkRule } from '../helpers/rule-creator';
 
@@ -885,6 +885,18 @@ describe('MatchingResult constructor handling cookie rules', () => {
         expect(cookieRules).toHaveLength(2);
         expect(cookieRules[0]).toMatchNetworkRule(createNetworkRule(importBlockingRuleText, 0));
     });
+
+    it('disables generated stealth cookie rules when stealth is disabled globally', () => {
+        const firstPartyCookieRule = createNetworkRule('$cookie=/.+/', STEALTH_MODE_FILTER_ID);
+        const thirdPartyCookieRule = createNetworkRule('$cookie=/.+/,third-party', STEALTH_MODE_FILTER_ID);
+        const globalStealthRule = createNetworkRule('@@||example.org^$stealth', 0);
+        const result = new MatchingResult(
+            [firstPartyCookieRule, thirdPartyCookieRule, globalStealthRule],
+            null,
+        );
+
+        expect(result.getCookieRules()).toEqual([]);
+    });
 });
 
 describe('MatchingResult constructor handling stealth modifier', () => {
@@ -929,6 +941,58 @@ describe('MatchingResult constructor handling stealth modifier', () => {
         expect(result.getStealthRule(StealthOptionName.DoNotTrack)).toBe(multipleOptionsRule);
     });
 
+    it('returns the highest-priority stealth rule regardless of rule order', () => {
+        const lowPriorityRule = createNetworkRule(
+            `@@||example.org^$stealth=${StealthOptionName.ThirdPartyCookies}`,
+            0,
+        );
+        const highPriorityRule = createNetworkRule(
+            `@@||example.org^$important,stealth=${StealthOptionName.ThirdPartyCookies}`,
+            0,
+        );
+
+        const lowFirstResult = new MatchingResult([lowPriorityRule, highPriorityRule], null);
+        expect(lowFirstResult.getStealthRule(StealthOptionName.ThirdPartyCookies))
+            .toBe(highPriorityRule);
+
+        const highFirstResult = new MatchingResult([highPriorityRule, lowPriorityRule], null);
+        expect(highFirstResult.getStealthRule(StealthOptionName.ThirdPartyCookies))
+            .toBe(highPriorityRule);
+    });
+
+    it('keeps the first stealth rule when priorities are equal', () => {
+        const firstRule = createNetworkRule(
+            `@@||example.org^$stealth=${StealthOptionName.ThirdPartyCookies}`,
+            0,
+        );
+        const secondRule = createNetworkRule(
+            `@@||example.org^$stealth=${StealthOptionName.ThirdPartyCookies}`,
+            0,
+        );
+
+        const result = new MatchingResult([firstRule, secondRule], null);
+
+        expect(result.getStealthRule(StealthOptionName.ThirdPartyCookies)).toBe(firstRule);
+    });
+
+    it('returns the highest-priority globally disabling stealth rule', () => {
+        const lowPriorityRule = createNetworkRule('@@||example.org^$stealth', 0);
+        const highPriorityRule = createNetworkRule('@@||example.org^$important,stealth', 0);
+
+        const result = new MatchingResult([lowPriorityRule, highPriorityRule], null);
+
+        expect(result.getStealthRule()).toBe(highPriorityRule);
+    });
+
+    it('does not treat unsupported stealth values as a global stealth exception', () => {
+        const rule = createNetworkRule('@@||example.org^$stealth=webrtc|java', 0);
+
+        const result = new MatchingResult([rule], null);
+
+        expect(result.getStealthRule()).toBeNull();
+        expect(result.getStealthRule(StealthOptionName.HideReferrer)).toBeNull();
+    });
+
     it('works if stealth rule is found with an other rule', () => {
         const ruleText = '||example.org^';
         const stealthRuleText = '@@||example.org^$stealth';
@@ -946,6 +1010,19 @@ describe('MatchingResult constructor handling stealth modifier', () => {
         expect(result.stealthRules).not.toBeNull();
         const rule = result.stealthRules![0];
         expect(rule).toMatchNetworkRule(createNetworkRule(stealthRuleText, 0));
+    });
+});
+
+describe('getHighestPriorityRule', () => {
+    it('keeps the first rule on equal priority without mutating the input', () => {
+        const firstRule = createNetworkRule('||example.org^', 0);
+        const secondRule = createNetworkRule('||example.org^', 0);
+        const rules = [firstRule, secondRule];
+
+        expect(MatchingResult.getHighestPriorityRule(rules)).toBe(firstRule);
+        expect(rules).toHaveLength(2);
+        expect(rules[0]).toBe(firstRule);
+        expect(rules[1]).toBe(secondRule);
     });
 });
 
