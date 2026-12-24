@@ -1,6 +1,6 @@
 import { AdblockSyntaxError } from '../../src/errors/adblock-syntax-error';
 import type { AnyRule, FilterList } from '../../src/nodes';
-import { countLines } from '../helpers/line-count';
+import { linesOf } from '../helpers/lines';
 import {
     type AstParser,
     createAstParser,
@@ -203,7 +203,7 @@ export async function runCorpus(
             violations = InvariantChecker.checkError(verdict.thrown, input);
         }
 
-        const lineCount = countLines(input);
+        const lineCount = linesOf(input).length;
         if (lineCount <= 1) {
             const list: ParseVerdict<FilterList> = capture(
                 () => parseListWithParser(listParser, input, CORPUS_OPTIONS[option], true),

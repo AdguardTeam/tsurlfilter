@@ -29,6 +29,7 @@ export const BACKSLASH = '\\';
 export const ESCAPE_CHARACTER = BACKSLASH;
 
 // Newlines
+export const BOM = '\uFEFF';
 export const CR = '\r';
 export const FF = '\f';
 export const LF = '\n';

@@ -16,10 +16,7 @@ import type { ParserContext } from '../context';
  * @param ctx Parser context.
  * @param offset Token index to start checking from.
  * @param endTi Exclusive token index marking the end of the current rule.
- * Bounds must be scoped to the current rule (not the whole chunk), otherwise
- * tokens belonging to a following rule — e.g. the line break after `$3p` in
- * `||a^$3p\n||b^$script` — would be mistaken for the modifier's terminator and
- * cause the `$` separator to be rejected. Defaults to `ctx.tokenCount`.
+ * Nothing at or after it is read. Defaults to `ctx.tokenCount`.
  *
  * @returns `true` if the sequence looks like a modifier start.
  */

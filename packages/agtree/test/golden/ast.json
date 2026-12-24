@@ -1410,6 +1410,7 @@
           }
         }
       ],
+      "byteOrderMark": false,
       "trailingLineBreak": false
     },
     "withLocations": {
@@ -1450,6 +1451,7 @@
           "end": 24
         }
       ],
+      "byteOrderMark": false,
       "trailingLineBreak": false,
       "start": 0,
       "end": 24
@@ -1472,6 +1474,7 @@
           }
         }
       ],
+      "byteOrderMark": false,
       "trailingLineBreak": false
     },
     "withLocations": {
@@ -1493,6 +1496,7 @@
           "end": 15
         }
       ],
+      "byteOrderMark": false,
       "trailingLineBreak": false,
       "start": 0,
       "end": 15

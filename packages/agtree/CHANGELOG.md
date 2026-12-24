@@ -88,27 +88,33 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   the `remove` and `debug` markers of a CSS injection rule.
 - `CssDeclarationList` and `ScriptletInjectionRuleBody` have a
   `trailingSemicolon` flag, so the last `;` is kept when a rule is generated.
+- `FilterList.byteOrderMark` tells whether a filter list starts with a byte order
+  mark. The mark is kept when the list is generated.
 
 ### Changed
 
-- Only LF, CRLF and a lone CR end a line of a filter list. A form feed is a
-  character of the rule, also in `StringUtils.isEOL()` and `PositionProvider`.
-- A line break at the end of a filter list no longer adds an `EmptyRule`, and an
-  empty filter list has no rules. The new `FilterList.trailingLineBreak` flag
-  keeps the last line break when the list is generated.
-- A line such as `## .ad` or `#@# .ad` is an element hiding rule, not a comment.
-- White space in a domain list, e.g. `example.com, example.org##.ad`, and more
-  than one `~` before a domain are an `AdblockSyntaxError`.
-- An `#$#` rule with an unclosed or empty block, e.g. `#$#.ad { color: red` or
-  `#$#body { ; }`, with an at-rule other than `@media`, or with an `@media` in
-  another `@media` is an `AdblockSyntaxError`. This includes text that looks like
-  a snippet call with an empty block, e.g. `#$#log {}`.
-- An empty `#%#//scriptlet()` call is allowed only in an exception rule. `##+js`
-  without parentheses and an empty call in an Adblock Plus snippet chain are an
+- **BREAKING:** only LF, CRLF and a lone CR end a line of a filter list. A form
+  feed is a character of the rule, also in `PositionProvider`.
+- **BREAKING:** a line break at the end of a filter list no longer adds an
+  `EmptyRule`, and an empty filter list has no rules. The new
+  `FilterList.trailingLineBreak` flag keeps the last line break when the list is
+  generated.
+- **BREAKING:** a line such as `## .ad` or `#@# .ad` is an element hiding rule,
+  not a comment.
+- **BREAKING:** white space in a domain list, e.g.
+  `example.com, example.org##.ad`, and more than one `~` before a domain are an
   `AdblockSyntaxError`.
-- `:remove()` with an argument, e.g. `##.ad:remove(1)`, is an
-  `AdblockSyntaxError`. So is `:matches-path()` or `:matches-media()` without
-  an argument.
+- **BREAKING:** an `#$#` rule with an unclosed or empty block, e.g.
+  `#$#.ad { color: red` or `#$#body { ; }`, with an at-rule other than `@media`,
+  or with an `@media` in another `@media` is an `AdblockSyntaxError`. This
+  includes text that looks like a snippet call with an empty block, e.g.
+  `#$#log {}`.
+- **BREAKING:** an empty `#%#//scriptlet()` call is allowed only in an exception
+  rule. `##+js` without parentheses and an empty call in an Adblock Plus snippet
+  chain are an `AdblockSyntaxError`.
+- **BREAKING:** `:remove()` with an argument, e.g. `##.ad:remove(1)`, is an
+  `AdblockSyntaxError`. So is `:matches-path()` or `:matches-media()` without an
+  argument.
 - A CSS injection rule with `remove: true` keeps its block in
   `declarationList`, so other declarations, e.g. `debug: true`, are not lost. The
   generated rule has no comments in this block, and `remove: true !important` is
@@ -221,24 +227,24 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   pattern, e.g. `||example.com^$script\,image`.
 - Scriptlet entries keep nested metadata in camelCase, so parameters,
   variadic arguments and uBO tokens expose the documented fields.
-- The modifier list of a network or cosmetic rule is stricter. Text after a
-  modifier name, e.g. `$script,third-party.x`, and white space after the `$` or
-  next to a `,`, `~` or `=` of the list, e.g. `$script, image`, are an
-  `AdblockSyntaxError`.
+- **BREAKING:** the modifier list of a network or cosmetic rule is stricter.
+  Text after a modifier name, e.g. `$script,third-party.x`, and white space
+  after the `$` or next to a `,`, `~` or `=` of the list, e.g. `$script, image`,
+  are an `AdblockSyntaxError`.
 - White space before the `$` of a modifier list belongs to the pattern, e.g. in
   `||example.com^ $script`.
 - `CosmeticRuleSeparatorUtils.find()` finds the same separator as the parser,
   also after a space.
-- A single rule that contains a line feed or a carriage return is an
+- **BREAKING:** a line feed or a carriage return inside a single rule is an
   `AdblockSyntaxError`. Parse text with several lines with
   `FilterListPipeline`.
-- Only `!#if`, `!#else`, `!#endif`, `!#include` and `!#safari_cb_affinity` are
-  preprocessor directives. Any other `!#…` line, e.g. `!#------` or
-  `!# if (adguard)`, is a `CommentRule`. `!#if`, `!#else` and `!#endif` can have
-  text directly after the name, e.g. `!#endif//x`, but a letter, a digit or `_`
-  there is a syntax error.
-- An empty hint comment, a hint name with other characters than uppercase
-  letters and `_`, and text after the parameters of a hint or of
+- **BREAKING:** only `!#if`, `!#else`, `!#endif`, `!#include` and
+  `!#safari_cb_affinity` are preprocessor directives. Any other `!#…` line, e.g.
+  `!#------` or `!# if (adguard)`, is a `CommentRule`. `!#if`, `!#else` and
+  `!#endif` can have text directly after the name, e.g. `!#endif//x`, but a
+  letter, a digit or `_` there is a syntax error.
+- **BREAKING:** an empty hint comment, a hint name with other characters than
+  uppercase letters and `_`, and text after the parameters of a hint or of
   `!#safari_cb_affinity` are syntax errors.
 - An agent with two versions, e.g. `[AdGuard 1.0 2.0]`, is a syntax error.
 - White space around a rule never changes how the rule is parsed. This includes
@@ -334,7 +340,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   modifier value.
 - A rule is parsed the same way whether it is parsed alone, in a filter list, or
   with a reused parser.
-- Long hint parameter lists are no longer cut.
+- Long hint parameter lists, and long selectors and declarations in `:style()`
+  rules, are no longer cut.
+- `PositionProvider` returns the correct position for the line feed of a CRLF.
 - An agent comment accepts one semver-like version as the last word of an agent,
   e.g. `[uBlock Origin 1.0.15.0]`. Other text stays in the agent name, so
   `[Adblock Plus 1.2 beta]` is generated without changes.

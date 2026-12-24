@@ -2386,7 +2386,7 @@
                 "old": "accepted",
                 "new": "rejected"
             },
-            "changelog": "CHANGELOG.md#An `#$#` rule with an unclosed or empty block, e.g. `#$#.ad { color: red` or"
+            "changelog": "CHANGELOG.md#**BREAKING:** an `#$#` rule with an unclosed or empty block, e.g."
         },
         {
             "id": "V4-D051",
