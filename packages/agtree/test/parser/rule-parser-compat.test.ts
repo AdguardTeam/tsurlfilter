@@ -96,6 +96,24 @@ describe('RuleParser compat shim', () => {
         });
     });
 
+    test.each([0, 10])('a thrown and a reported error have the base offset %i', (baseOffset) => {
+        const source = '||example.com^$~';
+        const location = { start: baseOffset + source.length - 1, end: baseOffset + source.length };
+        const onParseError = vi.fn();
+
+        let thrown: unknown;
+        try {
+            RuleParser.parse(source, defaultParserOptions, baseOffset);
+        } catch (e: unknown) {
+            thrown = e;
+        }
+        expect(thrown).toMatchObject(location);
+
+        const rule = RuleParser.parse(source, { ...defaultParserOptions, tolerant: true, onParseError }, baseOffset);
+        expect(onParseError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(location));
+        expect(rule).toMatchObject({ error: location });
+    });
+
     test('calls onParseError for parse errors caught in tolerant mode', () => {
         const onParseError = vi.fn();
         RuleParser.parse('example.com#%#//scriptlet(', {
@@ -158,5 +176,13 @@ describe('RuleParser compat shim', () => {
 
         const moved = RuleParser.parse(source, parserOptions, 10);
         expect([moved.start, moved.end]).toEqual([11, 10 + source.length]);
+    });
+
+    test.each([0, 10])('an error without a location starts after the byte order mark, base offset %i', (baseOffset) => {
+        const source = '\uFEFFexample.com##+js(acs, a)';
+        const location = { start: baseOffset + 1, end: baseOffset + source.length };
+        const options = { ...defaultParserOptions, tolerant: true, parseUboSpecificRules: false };
+
+        expect(RuleParser.parse(source, options, baseOffset)).toMatchObject({ ...location, error: location });
     });
 });

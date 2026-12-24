@@ -226,8 +226,8 @@ export class FilterListPipeline {
      * @param source Source string.
      * @param data Parsed data buffer.
      * @param dataOffset Offset within `data` where the cosmetic rule header starts.
-     * @param maxMods Maximum modifier capacity used during parsing.
-     * @param maxDomains Maximum domain capacity used during parsing.
+     * @param maxMods Number of modifier records that `data` can hold.
+     * @param maxDomains Number of domain records that `data` can hold.
      * @param options Parse options.
      * @param ctx Optional parser context forwarded to builders that can
      *   perform direct token-based sub-parsing without re-tokenization.
