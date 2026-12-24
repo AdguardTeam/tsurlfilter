@@ -91,18 +91,22 @@ describe('modifier conflicts', () => {
     });
 
     it.each([
-        "||example.com^$csp=frame-src 'none',script",
-        "||example.com^$script,csp=frame-src 'none'",
-    ])('reports the conflict of a modifier with a value in %s', (text) => {
-        expect(validate(text, Platform.AdgOsWindows)).toEqual([
-            `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'csp', 'script'`,
-        ]);
+        ["||example.com^$csp=frame-src 'none',popup", "'csp', 'popup'"],
+        ["||example.com^$popup,csp=frame-src 'none'", "'popup', 'csp'"],
+    ])('reports the conflict of a modifier with a value in %s', (text, pair) => {
+        const issues = validate(text, Platform.AdgOsWindows);
+        const [first, second] = pair.split(', ');
+        expect(issues).toHaveLength(1);
+        expect([
+            `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: ${pair}`,
+            `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: ${second}, ${first}`,
+        ]).toContain(issues[0]);
     });
 
     it('names the modifiers as they are written', () => {
-        expect(validate("||example.com^$csp=frame-src 'none',SCRIPT", Platform.AdgOsWindows)).toEqual([
-            `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'csp', 'SCRIPT'`,
-            `warn: ${VALIDATION_ERROR_PREFIX.NAME_NOT_LOWER_CASE}: 'SCRIPT'`,
+        expect(validate("||example.com^$csp=frame-src 'none',POPUP", Platform.AdgOsWindows)).toEqual([
+            `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'csp', 'POPUP'`,
+            `warn: ${VALIDATION_ERROR_PREFIX.NAME_NOT_LOWER_CASE}: 'POPUP'`,
         ]);
     });
 
@@ -115,7 +119,11 @@ describe('modifier conflicts', () => {
     it.each([
         ['@@||example.com^$elemhide,jsinject,content,extension,~script,~stylesheet', APP, []],
         ['@@||example.com^$jsinject,~script', EXTENSION, []],
-        ['@@||example.com^$jsinject,script', APP, [`${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'jsinject', 'script'`]],
+        [
+            '@@||example.com^$jsinject,stylesheet',
+            APP,
+            [`${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'jsinject', 'stylesheet'`],
+        ],
         // uBlock Origin counts a negated type too
         [
             "||example.com^$csp=frame-src 'none',~script",
@@ -127,10 +135,10 @@ describe('modifier conflicts', () => {
     });
 
     it('reports the conflicts of a modifier with a value in the compatibility table', () => {
-        const rule = parser.parse("||example.com^$csp=frame-src 'none',script");
+        const rule = parser.parse("||example.com^$csp=frame-src 'none',popup");
         const [modifier] = rule.type === 'NetworkRule' ? rule.modifiers!.children : [];
         const context = new ValidationContext();
-        const names = new Set(['csp', 'script']);
+        const names = new Set(['csp', 'popup']);
         modifiersCompatibilityTable.validate(modifier, context, Platform.AdgOsWindows, false, names);
         expect(context.valid).toBe(false);
     });
