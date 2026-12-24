@@ -8,14 +8,15 @@
 
 /**
  * Comment sub-type discriminator.
- * Stored in `ctx.data[CM_KIND]` by all comment parsers.
+ * Stored in `ctx.data[CM_KIND]` by all comment parsers. The values are public,
+ * so they do not change when a kind is removed: `4` is not used any more.
  */
 export enum CommentKind {
     Simple = 0,
     Preprocessor = 1,
     Hint = 2,
     Metadata = 3,
-    Agent = 4,
+    Agent = 5,
 }
 
 /**
