@@ -681,6 +681,12 @@ describe('Quote utils', () => {
                 expected: '[attr=\'[attr=""test""]\']',
             },
 
+            // should escape - after a parenthesis in the attribute of a pseudo-class
+            {
+                actual: ':not(a[attr=")"])[attr="test""test"]',
+                expected: ':not(a[attr=")"])[attr="test\\"test"]',
+            },
+
             // should not escape - outside of attribute - in middle
             {
                 actual: ':pseudo("test""test")',
@@ -773,6 +779,12 @@ describe('Quote utils', () => {
             {
                 actual: '[attr=test\\"]',
                 expected: '[attr=test\\"]',
+            },
+
+            // should not unescape - inside of attribute but outside of string quotes - at both ends
+            {
+                actual: '[attr=\\"test\\"]',
+                expected: '[attr=\\"test\\"]',
             },
 
             // should not unescape - inside of attribute but with single quotes - in middle

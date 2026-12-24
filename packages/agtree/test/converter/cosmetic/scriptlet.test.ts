@@ -541,6 +541,13 @@ const TO_UBO_ROWS: ConversionRow[] = [
             String.raw`/^example\.org$/,somesite.org,somesite2.*##+js(set-constant, form)`,
         ],
     },
+    // Only backticks can enclose this value without changing it
+    {
+        actual: String.raw`example.com#$#abort-on-property-read \ \'\"`,
+        expected: [
+            'example.com##+js(abort-on-property-read, ` \\\'\\"`)',
+        ],
+    },
     // https://github.com/AdguardTeam/FiltersCompiler/issues/260
     {
         actual: "aceee.org#%#//scriptlet('prevent-canvas', '2d')",

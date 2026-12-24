@@ -21,6 +21,27 @@ describe('metadata headers', () => {
     ])('finds the end of the name in %j', (text, expected) => {
         expect(matchMetadataHeaderEnd(text, 0)).toBe(expected);
     });
+
+    it.each([
+        'Checksum',
+        'Description',
+        'Diff Expires',
+        'Diff Name',
+        'Diff Path',
+        'Expires',
+        'Homepage',
+        'Last Modified',
+        'LastModified',
+        'Licence',
+        'License',
+        'Redirect',
+        'Time Updated',
+        'TimeUpdated',
+        'Title',
+        'Version',
+    ])('knows the name %s', (name) => {
+        expect(matchMetadataHeaderEnd(`${name}: a`, 0)).toBe(name.length);
+    });
 });
 
 describe('preprocessor directives', () => {
