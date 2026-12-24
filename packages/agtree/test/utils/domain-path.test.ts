@@ -24,6 +24,7 @@ describe('DomainPath', () => {
         [String.raw`/a$\/b/`, { domain: '/a$/', path: String.raw`/\/b/` }],
         [String.raw`/a\\$\/b/`, { domain: String.raw`/a\\$/`, path: String.raw`/\/b/` }],
         [String.raw`/a\$\/b/`, { domain: String.raw`/a\$$/`, path: String.raw`/\/b/` }],
+        [String.raw`/a$|b\/c/`, { domain: '/a$|b$/', path: String.raw`/\/c/` }],
         [String.raw`/$\/b/`, { domain: '/$/', path: String.raw`/\/b/` }],
         [String.raw`/\/b/`, { domain: '/$/', path: String.raw`/\/b/` }],
         // The products divide it also in a group or in a character class

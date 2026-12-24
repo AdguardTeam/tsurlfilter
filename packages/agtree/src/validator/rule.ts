@@ -508,7 +508,7 @@ export class RuleValidator {
             const [nameNode] = call.children;
             const name = QuoteUtils.setStringQuoteType(nameNode?.value ?? '', QuoteType.None);
 
-            // `#@%#//scriptlet()` has an empty name
+            // `#@%#//scriptlet('')` has an empty name
             if (nameNode && name && !scriptletsCompatibilityTable.queryForValidation(name, platform)) {
                 ctx.addErrorFromNode(`${RULE_VALIDATION_MESSAGE.UNKNOWN_SCRIPTLET}: '${name}'`, nameNode);
             }

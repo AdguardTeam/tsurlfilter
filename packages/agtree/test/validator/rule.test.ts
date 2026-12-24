@@ -114,6 +114,8 @@ describe('modifier conflicts', () => {
     it('ignores the modifier itself, its aliases and noop modifiers', () => {
         const names = ['csp', '_', '____', 'csp'];
         expect(modifiersCompatibilityTable.findConflicts('csp', names, Platform.AdgOsWindows)).toEqual([]);
+        expect(modifiersCompatibilityTable.findConflicts('removeparam', ['removeparam', 'queryprune'], EXTENSION))
+            .toEqual([]);
         expect(modifiersCompatibilityTable.findConflicts('csp', ['csp', 'third-party'], Platform.UboExtChrome))
             .toEqual([]);
     });
@@ -171,10 +173,12 @@ describe('modifier conflicts', () => {
         expect(context.valid).toBe(false);
     });
 
-    it('the data contains only known modifiers', () => {
+    it('the data contains only the main names of known modifiers', () => {
         for (const platform of PLATFORMS) {
             for (const { conflicts } of getRowsWithConflicts(platform)) {
                 expect(conflicts!.filter((name) => !modifiersCompatibilityTable.has(name))).toEqual([]);
+                expect(conflicts!.map((name) => modifiersCompatibilityTable.query(name, platform)?.name ?? name))
+                    .toEqual(conflicts);
             }
         }
     });
@@ -188,13 +192,19 @@ describe('modifier combinations', () => {
     it.each([
         ['||example.com^$domain=a.com,domain=b.com', `${REPEATED_MODIFIER}: 'domain'`, [APP, EXTENSION, UBO]],
         ['||example.com^$domain=a.com,script,domain=a.com', `${REPEATED_MODIFIER}: 'domain'`, [APP, UBO]],
+        ['||example.com^$domain,domain=a.com', `${REPEATED_MODIFIER}: 'domain'`, [APP, EXTENSION, UBO]],
         ['||example.com^$to=a.com,to=b.com', `${REPEATED_MODIFIER}: 'to'`, [APP, UBO]],
         ['||example.com^$domain=a.com,from=b.com', `${REPEATED_MODIFIER}: 'from'`, [APP, UBO]],
         ['*$script,denyallow=a.com,denyallow=b.com,domain=c.com', `${REPEATED_MODIFIER}: 'denyallow'`, [APP, UBO]],
         ['/example/$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, [APP]],
         ['||example.com^$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, [APP]],
+        ['||a$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, [APP]],
+        ['|https://example.com|$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, [APP]],
         ['|https://$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
+        ['|HTTPS://$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
         ['||$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
+        ['||*$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
+        ['||^$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
         ['*$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
         ['*$script,denyallow=example.com', messages.DENYALLOW_WITHOUT_DOMAIN, [UBO]],
         ['*$script,denyallow=example.com,from=a.com', messages.DENYALLOW_WITHOUT_DOMAIN, []],
@@ -203,6 +213,8 @@ describe('modifier combinations', () => {
         ['$removeparam=/x/II', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
         ['$removeparam=~/x/I', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
         ['$removeparam=/x/II', messages.INVALID_REMOVEPARAM_REGEXP, []],
+        // uBlock Origin uses it as a parameter name
+        ['$removeparam=/x/ii', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION]],
         ['$removeparam=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         ['$removeparam=~/[/i', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         // Only the regular expressions of the apps have this syntax
@@ -213,6 +225,8 @@ describe('modifier combinations', () => {
         ['$removeparam=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
         ['$removeparam=//a/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
         ['$removeparam=/a//', messages.INVALID_REMOVEPARAM_REGEXP, []],
+        // The extension reads an escaped slash at the end as a part of the regular expression
+        [String.raw`$removeparam=/a\/`, messages.INVALID_REMOVEPARAM_REGEXP, [APP, UBO]],
         // uBlock Origin uses it as a parameter name
         ['$removeparam=/foo', messages.INVALID_REMOVEPARAM_REGEXP, []],
         ['$removeparam=/foo', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
@@ -233,6 +247,8 @@ describe('modifier combinations', () => {
         ['*$header=a:b,removeheader=request:c', messages.HEADER_WITH_REQUEST_HEADER, [EXTENSION]],
         ['*$header=a:b,removeheader=REQUEST:c', messages.HEADER_WITH_REQUEST_HEADER, [EXTENSION]],
         ['*$header=a:b,removeheader=c', messages.HEADER_WITH_REQUEST_HEADER, []],
+        ['*$header=a:b,removeheader', messages.HEADER_WITH_REQUEST_HEADER, []],
+        ['*$header=a:b', messages.HEADER_WITH_REQUEST_HEADER, []],
         ['||example.com/Ad$match-case', messages.MATCH_CASE_WITHOUT_REGEXP, [UBO]],
         [String.raw`/Ad\d/$match-case`, messages.MATCH_CASE_WITHOUT_REGEXP, []],
     ])('%s: %s', (text, message, expected) => {
@@ -250,11 +266,22 @@ describe('regular expressions of AdGuard apps', () => {
         ['domain', (pattern: string) => `/${pattern}/`],
     ])('$%s', (name, getValue) => {
         // New versions of JavaScript have `(?i:a)`, so its result must not depend on the version
-        it.each(['a', '(?i)a', '(?i:a)', 'a++', String.raw`\Q(\E`])('accepts %s', (pattern) => {
+        it.each([
+            'a',
+            '(?i)a',
+            '(?i:a)',
+            '(*UCP)a',
+            'a*+',
+            'a++',
+            'a?+',
+            'a{2}+',
+            String.raw`\Q(\E`,
+            String.raw`\x{41}{2}`,
+        ])('accepts %s', (pattern) => {
             expect(validate(`||example.com^$${name}=${getValue(pattern)}`, APP)).toEqual([]);
         });
 
-        it.each(['[', '(a', '(?:a'])('rejects %s', (pattern) => {
+        it.each(['[', '+a', '(a', '(?:a', '(?=a', '(?!a', 'a?(', 'a*('])('rejects %s', (pattern) => {
             expect(validate(`||example.com^$${name}=${getValue(pattern)}`, APP)).toHaveLength(1);
         });
     });
@@ -275,6 +302,9 @@ describe('rule validator', () => {
         ['$$div > p:contains(ad)', Platform.AdgOsWindows, 0],
         ['$$div:contains(ad), body > p', Platform.AdgOsWindows, 0],
         ['$$div:contains(ad) p', Platform.AdgOsWindows, 0],
+        // Another condition after it does not matter
+        ['$$div:contains(ad):empty > p', Platform.AdgOsWindows, 1],
+        ['$$div[min-length="5"][id="a"] > p', Platform.AdgOsWindows, 1],
         // One error for a selector is enough
         ['$$div:contains(ad) > p > a', Platform.AdgOsWindows, 1],
         ['||example.com##.ad', Platform.AdgAny, 1],
@@ -317,6 +347,7 @@ describe('rule validator', () => {
         ...[APP, EXTENSION, UBO].flatMap((platform): [string, Platform, number][] => [
             ['/[/##.ad', platform, 1],
             ['/(/##.ad', platform, 1],
+            ['/+a/##.ad', platform, 1],
             ['//##.ad', platform, 1],
             ['/example.org##.ad', platform, platform === EXTENSION ? 0 : 1],
             [String.raw`/(example\.org\/x)/##.ad`, platform, 1],
@@ -352,6 +383,9 @@ describe('rule validator', () => {
         ['||ex ample.com^', Platform.AdgAny, 1],
         ['/ex ample/', Platform.AdgAny, 0],
         ['1.2.3.4.5$network', Platform.AdgOsWindows, 1],
+        ['1.2.3.4/path$network', Platform.AdgOsWindows, 1],
+        ['[2001:DB8::1]$network', Platform.AdgOsWindows, 0],
+        ['[::ffff:1.2.3.4]$network', Platform.AdgOsWindows, 0],
         // The error of the modifier is enough
         ['1.2.3.4.5$network', UBO, 1],
         // A negated modifier of a resource type can be used with it, others cannot
@@ -371,6 +405,7 @@ describe('rule validator', () => {
         ['$cookie=/a,b/', Platform.AdgOsWindows, 1],
         // Only the last `$` of the modifiers matters for the apps
         [String.raw`$cookie=/[a$b]/,domain=/example\.org$/`, APP, 0],
+        ['$cookie=/[a$b]/,app=$.x', APP, 0],
         ['$cookie=/[a$b]/,third-party', APP, 1],
         ['$COOKIE=/[a$b]/,domain=/a$/', APP, 1],
         [String.raw`$cookie=/[a$b]/,domain=/a\$/`, APP, 1],
@@ -386,11 +421,14 @@ describe('rule validator', () => {
     it.each([
         ['||example.com/ad$script.js', true],
         ['||example.com/a$b$image/c', true],
+        ['||example.com/ad$third-party.js', true],
+        ['||example.com/ad$3p.js', true],
         ['||example.com/ad$SCRIPT.js', false],
+        ['||example.com/ad$scriptA.js', false],
         [String.raw`||example.com/ad\$script/a`, false],
         ['script.js', false],
         ['||example.com/ad$scripts.js', false],
-        ['||example.com/ad$.js', false],
+        ['||example.com/ad$.script', false],
     ])('modifier name in the pattern of %s: %s', (text, isReported) => {
         const issues = validate(text, Platform.AdgAny);
         expect(issues.some((issue) => issue.includes(RULE_VALIDATION_MESSAGE.MODIFIER_IN_PATTERN))).toBe(isReported);
