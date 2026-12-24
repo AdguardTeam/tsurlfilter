@@ -20,10 +20,9 @@ source string
 
 All three stages share the same pre-allocated buffers that are reused across
 calls. The only heap allocations that happen are in the final AST builder
-stage, when AST objects and their `value` strings are created. The one
-exception is `collectRegexValueRegions()`, which allocates a small region
-array while structurally parsing a network rule that carries a `=/…/` regex
-value.
+stage, when AST objects and their `value` strings are created. A few structural
+parsers also create small helper values that do not become a part of the AST,
+e.g. a view of the buffer or a short array.
 
 > The v5 pipeline API is documented in the [package README](../README.md#quick-start).
 
@@ -324,10 +323,9 @@ contributors **must** follow all of them when adding or modifying parsers.
 1. **Zero heap allocation in stages 1 and 2.**
    The tokenizer and structural parser stages MUST NOT call `new`, allocate
    arrays, or produce strings. All output goes into the pre-allocated
-   `ctx.data` buffer. There are two small exceptions:
-   `collectRegexValueRegions()` allocates a region array for a network rule with
-   a `=/…/` value, and `findAdgModifierListEnd()` allocates a set if a `/` stands
-   in a character class of a value.
+   `ctx.data` buffer. Only a small helper value for a rare form of a rule is an
+   exception, e.g. the region array of `collectRegexValueRegions()` for a network
+   rule with a `=/…/` value.
 
 2. **Buffers grow on demand up to a hard cap.**
    Buffers are allocated at construction with a caller-chosen capacity. If a
@@ -359,12 +357,11 @@ contributors **must** follow all of them when adding or modifying parsers.
 
 6. **Structural parsers and pipeline parsers both use `parse()` / `parseRange()`.**
    - Structural parsers (in `src/parser/`): `static parse(ctx, startTi?,
-     endTi?, dataOffset?)` — writes to `ctx.data`; the only allocation is
-     `collectRegexValueRegions()` for a network rule with a `=/…/` value.
+     endTi?, dataOffset?)` — writes to `ctx.data`.
    - Pipeline parsers (in `src/ast-builder/`): `parse(source, options?)` and
      `parseRange(ctx, startTi, endTi, dataOffset, options?)`.
 
-7. **Every structural parser exposes `MIN_DATA_SLOTS`.**
+7. **Structural parsers have a `MIN_DATA_SLOTS`.**
    `public static readonly MIN_DATA_SLOTS: number` — the minimum
    `ctx.data.length` needed to call `parse()` with the default capacity.
    Callers use this constant when pre-sizing a shared buffer for sub-range
@@ -465,8 +462,7 @@ const ast: SelectorList = selectorParser.parseRange(ctx, startTi, endTi, 0, opti
 ### `parse(ctx, startTi?, endTi?, dataOffset?, ...)` — structural parser signature
 
 ```typescript
-// Structural parser — writes integer offsets to ctx.data; only
-// collectRegexValueRegions() allocates, for a =/…/ value
+// Structural parser — writes integer offsets to ctx.data
 NetworkRuleParser.parse(ctx);                             // full range
 NetworkRuleParser.parse(ctx, 3, 15, 0);                   // sub-range
 ```
@@ -534,7 +530,9 @@ and `STRIDE` is the number of slots per record.
 
 ### `MIN_DATA_SLOTS` convention
 
-Every structural parser class exposes:
+A structural parser class exposes this constant. The parsers of the single
+kinds of comments share `CM_COMMENT_MIN_DATA_SLOTS` instead.
+
 
 ```typescript
 public static readonly MIN_DATA_SLOTS: number;
