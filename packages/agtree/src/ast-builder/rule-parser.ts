@@ -453,7 +453,34 @@ export class RuleParserPipeline {
         options?: ParseOptions,
         knownHostCandidate?: boolean,
     ): AnyRule {
-        const result = this.buildNode(source, kind, options, knownHostCandidate);
+        let result: AnyRule;
+
+        switch (kind) {
+            case RuleKind.Comment:
+                result = CommentAstBuilder.parse(source, this.ctx.data, 0, options);
+                break;
+
+            case RuleKind.Network:
+                if (options?.ignoreNetwork) {
+                    return createIgnoredRule(source, RuleCategory.Network, options, firstLineStart(source));
+                }
+                result = (options?.parseHostRules && (knownHostCandidate ?? isHostRuleCandidate(this.ctx))
+                    ? HostRuleAstBuilder.parse(source, options)
+                    : null) ?? NetworkRuleAstBuilder.parse(source, this.ctx.data, 0, options);
+                break;
+
+            case RuleKind.Cosmetic: {
+                if (options?.ignoreCosmetic) {
+                    return createIgnoredRule(source, RuleCategory.Cosmetic, options, firstLineStart(source));
+                }
+                const { data, maxMods, maxDomains } = this.ctx;
+                result = RuleParserPipeline.dispatchCosmetic(source, data, 0, maxMods, maxDomains, options, this.ctx);
+                break;
+            }
+
+            default:
+                throw new Error(`Unknown rule kind: ${kind}`);
+        }
 
         if (options?.isLocIncluded) {
             // The same range as for the first line of a filter list
@@ -462,52 +489,6 @@ export class RuleParserPipeline {
         }
 
         return result;
-    }
-
-    /**
-     * Builds the node for {@link buildAst}, which sets its location.
-     *
-     * @param source Rule source string.
-     * @param kind Rule kind (from the preceding structural parse).
-     * @param options Parsing options.
-     * @param knownHostCandidate Optional pre-computed host-candidate flag.
-     *
-     * @returns Parsed rule AST node.
-     */
-    private buildNode(
-        source: string,
-        kind: RuleKind,
-        options?: ParseOptions,
-        knownHostCandidate?: boolean,
-    ): AnyRule {
-        if (kind === RuleKind.Network && options?.ignoreNetwork) {
-            return createIgnoredRule(source, RuleCategory.Network, options, firstLineStart(source));
-        }
-        if (kind === RuleKind.Cosmetic && options?.ignoreCosmetic) {
-            return createIgnoredRule(source, RuleCategory.Cosmetic, options, firstLineStart(source));
-        }
-
-        switch (kind) {
-            case RuleKind.Comment:
-                return CommentAstBuilder.parse(source, this.ctx.data, 0, options);
-
-            case RuleKind.Network:
-                if (options?.parseHostRules && (knownHostCandidate ?? isHostRuleCandidate(this.ctx))) {
-                    const hostRule = HostRuleAstBuilder.parse(source, options);
-                    if (hostRule) {
-                        return hostRule;
-                    }
-                }
-                return NetworkRuleAstBuilder.parse(source, this.ctx.data, 0, options);
-
-            case RuleKind.Cosmetic: {
-                const { data, maxMods, maxDomains } = this.ctx;
-                return RuleParserPipeline.dispatchCosmetic(source, data, 0, maxMods, maxDomains, options, this.ctx);
-            }
-
-            default:
-                throw new Error(`Unknown rule kind: ${kind}`);
-        }
     }
 
     /**
