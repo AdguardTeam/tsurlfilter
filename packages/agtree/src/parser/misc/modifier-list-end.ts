@@ -6,6 +6,7 @@
  */
 
 import {
+    CHAR_BACKSLASH,
     CHAR_CLOSE_SQUARE,
     CHAR_COMMA,
     CHAR_OPEN_SQUARE,
@@ -254,13 +255,21 @@ function findRegexValueEnd(
     const { types, source, ends } = ctx;
     let state = ClassState.None;
     let closingTi = -1;
+    // The list has its own escapes, so `\\\[` is the `\[` of the regexp, a plain character
+    let isEscapedInRegex = false;
 
     for (let ti = slashTi + 1; ti < endTi && closingTi === -1; ti += 1) {
         const type = types[ti];
+        const wasEscapedInRegex: boolean = isEscapedInRegex;
+        isEscapedInRegex = false;
 
         if (type === TokenType.Escaped) {
             const code = source.charCodeAt(ends[ti] - 1);
-            if (state === ClassState.None && code === CHAR_OPEN_SQUARE) {
+            if (code === CHAR_BACKSLASH) {
+                isEscapedInRegex = !wasEscapedInRegex;
+            } else if (wasEscapedInRegex) {
+                continue;
+            } else if (state === ClassState.None && code === CHAR_OPEN_SQUARE) {
                 state = ClassState.Escaped;
             } else if (state === ClassState.Escaped && code === CHAR_CLOSE_SQUARE) {
                 state = ClassState.None;
