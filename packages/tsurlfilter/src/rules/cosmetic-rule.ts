@@ -856,7 +856,6 @@ export class CosmeticRule implements IRule {
             isExtendedCss: false,
         };
 
-        let scriptletName;
         let selectorListValidationResult;
         const { type: ruleType } = ruleNode;
 
@@ -920,18 +919,17 @@ export class CosmeticRule implements IRule {
                     break;
 
                 case CosmeticRuleType.ScriptletInjectionRule:
-                    // Scriptlet name is the first child of the parameter list
-                    // eslint-disable-next-line max-len
-                    scriptletName = QuoteUtils.removeQuotes(ruleNode.body.children[0]?.children[0]?.value ?? EMPTY_STRING);
+                    // An Adblock Plus rule can have more than one call. If the
+                    // converter does not know one of the names, it keeps the
+                    // whole rule, and its text must not get into the page.
+                    for (const { children } of ruleNode.body.children) {
+                        // Scriptlet name is the first child of the parameter list
+                        const scriptletName = QuoteUtils.removeQuotes(children[0]?.value ?? EMPTY_STRING);
 
-                    // Special case: scriptlet name is empty, e.g. '#%#//scriptlet()'
-                    if (scriptletName.length === 0) {
-                        break;
-                    }
-
-                    // Check if the scriptlet name is valid
-                    if (!isValidScriptletName(scriptletName)) {
-                        throw new Error(`'${scriptletName}' is not a known scriptlet name`);
+                        // An empty name is valid, e.g. in '#@%#//scriptlet()'
+                        if (scriptletName.length > 0 && !isValidScriptletName(scriptletName)) {
+                            throw new Error(`'${scriptletName}' is not a known scriptlet name`);
+                        }
                     }
                     break;
 

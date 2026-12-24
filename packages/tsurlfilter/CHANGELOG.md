@@ -29,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - uBlock Origin and Adblock Plus scriptlet rules without an AdGuard equivalent,
   e.g. `example.com##+js(rpnt, …)`, are not loaded and are listed in the
   conversion errors of the filter list. So are rules with an unknown redirect
-  resource, `:others()` or `:watch-attr()`.
+  resource, `:others()`, `:watch-attr()` or more than one `$domain`.
 
 ### Deprecated
 
@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `$badfilter` rule with a `$` in a regular expression, e.g.
   `||example.com^$badfilter,removeparam=/a$b/`, disables the rule.
 - uBlock Origin rules with `$from` are loaded as rules with `$domain`.
+- uBlock Origin rules with a `]` or `,` in `:matches-path()`, e.g.
+  `example.com##.ad:matches-path(/a,b)`, apply to the right pages.
 
 ### Security
 
