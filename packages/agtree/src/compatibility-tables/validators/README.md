@@ -112,6 +112,7 @@ Validates domain names for the `$domain` modifier.
 - Wildcard TLD (e.g., `example.*`)
 - Wildcard subdomain (e.g., `*.example.com`)
 - Regex patterns (e.g., `/^example\.(com|org)$/`)
+- IPv6 addresses in brackets, for AdGuard and uBlock Origin only
 - Negation with `~` prefix (e.g., `~example.com`)
 
 **Valid examples:**
@@ -119,6 +120,7 @@ Validates domain names for the `$domain` modifier.
 - `example.com`
 - `example.com|example.org`
 - `~example.com` (negated domain)
+- `[::1]` (for AdGuard and uBlock Origin)
 - `example.*` (wildcard TLD)
 - `*.example.com` (wildcard subdomain)
 - `/^example\.(com|org)$/` (regex pattern)
