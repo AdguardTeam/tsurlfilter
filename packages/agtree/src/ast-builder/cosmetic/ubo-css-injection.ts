@@ -406,8 +406,8 @@ export class UboCssInjectionAstBuilder {
      * @param source Source string.
      * @param data Int32Array with parsed data.
      * @param dataOffset Offset within `data` where the cosmetic rule header starts.
-     * @param maxMods Maximum modifier capacity (for computing domain offset).
-     * @param maxDomains Maximum domain capacity (currently unused; reserved for symmetry).
+     * @param maxMods Number of modifier records that `data` can hold (for computing domain offset).
+     * @param maxDomains Number of domain records that `data` can hold (currently unused; reserved for symmetry).
      * @param options Parse options.
      *
      * @returns CssInjectionRule AST node.

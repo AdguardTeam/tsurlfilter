@@ -108,8 +108,8 @@ export class ScriptletInjectionAstBuilder {
      * @param source Source string.
      * @param data Int32Array with parsed data.
      * @param dataOffset Offset within `data` where the cosmetic rule header starts.
-     * @param maxMods Maximum number of modifiers (for computing domain offset).
-     * @param maxDomains Maximum number of domains (for computing scriptlet data offset).
+     * @param maxMods Number of modifier records that `data` can hold (for computing domain offset).
+     * @param maxDomains Number of domain records that `data` can hold (for computing scriptlet data offset).
      * @param syntaxHint Which scriptlet syntax to use for body building.
      * @param options Parse options.
      *
