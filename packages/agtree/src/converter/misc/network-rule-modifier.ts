@@ -104,6 +104,7 @@ const ADG_CONVERSION_MAP = new Map<string, ModifierConversion[]>([
     ['empty', [{ name: () => 'redirect', value: () => 'nooptext' }]],
     ['first-party', [{ name: () => 'third-party', exception: (actual) => !actual }]],
     ['frame', [{ name: () => 'subdocument' }]],
+    ['from', [{ name: () => ADG_DOMAINS_MODIFIER }]],
     ['ghide', [{ name: () => 'generichide' }]],
     ['inline-font', [{ name: () => CSP_MODIFIER, value: () => `font-src ${COMMON_CSP_PARAMS}` }]],
     ['inline-script', [{ name: () => CSP_MODIFIER, value: () => `script-src ${COMMON_CSP_PARAMS}` }]],
@@ -222,22 +223,19 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
     }
 
     /**
-     * Checks that a list has only one `$domain`. AdGuard uses only the last one,
-     * so the rule would lose the other domains.
+     * Checks that a list has no two different `$domain` modifiers. AdGuard uses
+     * only the last one, so the rule would lose the other domains.
      *
      * @param modifierList Modifier list in AdGuard format.
      *
-     * @throws If there is more than one `$domain`.
+     * @throws If there are different `$domain` modifiers.
      */
-    private static checkSingleDomainModifier(modifierList: ModifierList): void {
-        let count = 0;
-        for (const { name } of modifierList.children) {
-            if (name.value === ADG_DOMAINS_MODIFIER) {
-                count += 1;
-            }
-        }
+    private static checkDomainModifiers(modifierList: ModifierList): void {
+        const domains = NetworkRuleModifierListConverter.dedupeModifiers(
+            modifierList.children.filter(({ name }) => name.value === ADG_DOMAINS_MODIFIER),
+        );
 
-        if (count > 1) {
+        if (domains.length > 1) {
             throw new RuleConversionError(`The rule has more than one '${ADG_DOMAINS_MODIFIER}' modifier`);
         }
     }
@@ -427,12 +425,12 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                 modifierListClone.children,
             );
 
-            NetworkRuleModifierListConverter.checkSingleDomainModifier(modifierListClone);
+            NetworkRuleModifierListConverter.checkDomainModifiers(modifierListClone);
 
             return createConversionResult(modifierListClone, true);
         }
 
-        NetworkRuleModifierListConverter.checkSingleDomainModifier(modifierList);
+        NetworkRuleModifierListConverter.checkDomainModifiers(modifierList);
 
         return createConversionResult(modifierList, false);
     }

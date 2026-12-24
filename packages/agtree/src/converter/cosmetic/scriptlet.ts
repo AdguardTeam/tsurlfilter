@@ -82,6 +82,21 @@ const REMOVE_ATTR_CLASS_APPLYING = new Set<string>([
 ]);
 
 /**
+ * Matches an odd number of backslashes before a single quote or at the end.
+ */
+const ESCAPED_SINGLE_QUOTE_REGEX = /(?<!\\)\\(?:\\\\)*(?:'|$)/;
+
+/**
+ * Matches an odd number of backslashes before a double quote or at the end.
+ */
+const ESCAPED_DOUBLE_QUOTE_REGEX = /(?<!\\)\\(?:\\\\)*(?:"|$)/;
+
+/**
+ * Matches a parameter that a scriptlet reads as a regexp.
+ */
+const REGEXP_PARAMETER_REGEX = /^\/.+\/[a-z]*$/;
+
+/**
  * Scriptlet injection rule converter class.
  *
  * @todo Implement `convertToUbo` and `convertToAbp`.
@@ -113,6 +128,43 @@ export class ScriptletRuleConverter extends RuleConverterBase {
         const adgName = scriptletsCompatibilityTable.translate(name, Platform.AdgAny)?.name;
 
         return adgName && !adgName.startsWith(TRUSTED_SCRIPTLET_PREFIX) ? adgName : null;
+    }
+
+    /**
+     * Chooses the quotes of the parameters of an AdGuard scriptlet. All parameters
+     * have the same quotes, and single quotes are preferred.
+     *
+     * A quote after a backslash does not close the parameter, and this backslash is
+     * not a part of the value. So a text with an odd number of backslashes before a
+     * quote is the same only in the other quotes. In a regexp, `\'` and `'` have
+     * the same meaning.
+     *
+     * @param scriptlet Scriptlet node.
+     *
+     * @returns Quote type.
+     *
+     * @throws If no quotes keep the values of all parameters.
+     */
+    private static chooseAdgQuoteType(scriptlet: ParameterList): QuoteType {
+        const values = scriptlet.children.map((parameter) => parameter?.value ?? EMPTY);
+        const changesInQuotes = (regex: RegExp) => values.filter((value) => regex.test(value));
+        const single = changesInQuotes(ESCAPED_SINGLE_QUOTE_REGEX);
+        const double = changesInQuotes(ESCAPED_DOUBLE_QUOTE_REGEX);
+
+        if (single.length === 0) {
+            return QuoteType.Single;
+        }
+        if (double.length === 0) {
+            return QuoteType.Double;
+        }
+        if (single.every((value) => REGEXP_PARAMETER_REGEX.test(value))) {
+            return QuoteType.Single;
+        }
+        if (double.every((value) => REGEXP_PARAMETER_REGEX.test(value))) {
+            return QuoteType.Double;
+        }
+
+        throw new RuleConversionError('Scriptlet parameters cannot be in quotes without changing their values');
     }
 
     /**
@@ -185,13 +237,12 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             }
 
             if (!isUndefined(charToUnescape)) {
-                transformAllScriptletArguments(scriptletClone, (value) => {
-                    if (!isNull(value)) {
-                        return QuoteUtils.unescapeSingleEscapedOccurrences(value, charToUnescape);
+                for (const parameter of scriptletClone.children) {
+                    // In quotes, uBO does not read `\,` as an escaped comma
+                    if (parameter && (rule.syntax !== SYNTAX_UBO || parameter.quoteType === QuoteType.None)) {
+                        parameter.value = QuoteUtils.unescapeSingleEscapedOccurrences(parameter.value, charToUnescape);
                     }
-
-                    return value;
-                });
+                }
             }
 
             if (rule.syntax === SYNTAX_UBO) {
@@ -267,8 +318,7 @@ export class ScriptletRuleConverter extends RuleConverterBase {
                 }
             }
 
-            // ADG scriptlet parameters should be quoted, and single quoted are preferred
-            setScriptletQuoteType(scriptletClone, QuoteType.Single);
+            setScriptletQuoteType(scriptletClone, ScriptletRuleConverter.chooseAdgQuoteType(scriptletClone));
 
             convertedScriptlets.push(scriptletClone);
         }

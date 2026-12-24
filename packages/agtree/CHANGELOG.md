@@ -273,9 +273,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - **BREAKING:** AGLint configuration comments, e.g. `! aglint-disable`, are no
   longer parsed into `ConfigCommentRule`. They are plain `CommentRule` nodes
   that keep the original text.
-- **BREAKING:** `ConfigCommentRule`, `ConfigCommentGenerator`,
-  `cloneConfigCommentRule`, `AGLINT_COMMAND_PREFIX`, `NodeType.ConfigNode` and
-  `CommentRuleType.ConfigCommentRule` are removed.
+- **BREAKING:** `ConfigCommentRule`, `ConfigCommentParser`,
+  `AGLINT_COMMAND_PREFIX` and `CommentRuleType.ConfigCommentRule` are removed.
 - **BREAKING:** the legacy `converter`, `generator`, `nodes` and `ast-utils`
   implementations are replaced by the pipeline stack.
 - **BREAKING:** the `platform-helpers` utilities, replaced by `Platform`
@@ -291,14 +290,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `:matches-media()` converts to an AdGuard CSS injection rule with a media
   query, e.g. `##.ad:matches-media(print)` to
   `#$#@media print { .ad { display: none !important; } }`. The negated operator
-  converts to `@media not`.
+  converts to `@media not` if the query has no media type and no comma.
 - **BREAKING:** conversion to AdGuard syntax reports an error instead of
   returning a rule that does not work or has another meaning. This includes
   redirect resources without an AdGuard equivalent, e.g. `$redirect=unknown`,
   the `:others()` and `:watch-attr()` operators, negated aliases such as
-  `$~inline-script` or `$~ehide`, negated domains or paths before `##^responseheader()`, a
-  `[min-length]` greater than `[max-length]`, and more than one `$domain`,
-  e.g. `$domain=example.com,from=example.org`.
+  `$~inline-script` or `$~ehide`, negated domains or paths before
+  `##^responseheader()`, a `[min-length]` greater than `[max-length]`, and
+  different `$domain` lists, e.g. `$domain=example.com,from=example.org`.
 - **BREAKING:** uBlock Origin and Adblock Plus scriptlets without an AdGuard
   equivalent, e.g. `##+js(foo)`, are reported as conversion errors. This
   includes scriptlets that only have a trusted counterpart, e.g. `##+js(rpnt)`.
@@ -309,9 +308,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `$from` converts to `$domain`.
 - `[-ext-abp-has="…"]` converts to `:has()`, and
   `@@||example.com^$csp,inline-script` converts to `@@||example.com^$csp`.
-- `:matches-path()` with a `[`, `]` or `,` in a plain path converts to a valid
-  `[$path=…]`, e.g. `##.ad:matches-path(/a,b)` to `[$path=/\\/a\,b/]##.ad`.
-- Rules that AdGuard converts to a trusted scriptlet, e.g.
+- A rule with `:matches-path()` applies to the same pages after its conversion,
+  e.g. `##.ad:matches-path(/a,b)` converts to `[$path=/\/a\,b/]##.ad`. An invalid
+  regular expression or one with the `u` flag is a conversion error.
+- Converted scriptlet arguments keep their values, e.g. `##+js(aeld, a\'b)`
+  converts to `#%#//scriptlet("ubo-aeld", "a\'b")`.
+- Rules whose uBlock Origin equivalent is a trusted scriptlet, e.g.
   `#$#replace-argument foo 0 a`, report an error when they are converted to
   uBlock Origin syntax.
 - Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled
@@ -441,9 +443,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   character class or group stay part of the item.
 - A value whose closing slash is escaped, e.g. `/a\/`, is no longer treated as
   a RegExp literal: `RegExpUtils.isRegexPattern()` checks the consecutive
-  backslashes before the closing slash. The uBO→ADG conversion of
-  `:matches-path(/a\/)` keeps the backslash and its negated form produces a
-  valid regexp; `/a\\/` stays a RegExp literal.
+  backslashes before the closing slash. `/a\\/` stays a RegExp literal.
 - A complete `/…/` regexp value (with an optional uBO `[imu]` flag suffix) of
   a uBO `:matches-path()` modifier is taken as raw text, so parentheses
   inside a character class no longer change the modifier nesting, e.g.
@@ -490,6 +490,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A scriptlet argument ending with an escape before the closing parenthesis,
   e.g. `a.com##+js(acs, Math, '\\x)`, parses again; an argument whose quote is
   left unterminated keeps its raw text.
+- uBlock Origin scriptlet arguments with a quote that does not enclose the
+  whole argument are read as in uBlock Origin, e.g. the second argument of
+  `##+js(set, ', c)` is `'`.
+- A quote after an even number of backslashes is escaped in generated scriptlet
+  arguments and HTML attribute values, e.g. in `'a\\\'b'`.
 - uBO→ADG conversion preserves a scriptlet parameter whose closing quote is
   escaped, so `lnk2.cc##+js(aeld, , '\')` becomes
   `lnk2.cc#%#//scriptlet("ubo-aeld", "", "'\'")`.

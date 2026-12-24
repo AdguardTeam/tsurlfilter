@@ -105,9 +105,17 @@ const METADATA_HEADERS = Object.freeze([
 ]);
 
 /**
- * Matches the directives that AGTree knows. Any other `!#` line is a comment.
+ * Matches the directives that AGTree accepts. Any other `!#` line is a comment.
+ *
+ * `!#if` and `!#include` need parameters, and nothing can follow the parentheses
+ * of `!#safari_cb_affinity`.
  */
-const DIRECTIVE_PATTERN = /^!#(if|else|endif|include(?=[ \t(]|$)|safari_cb_affinity(?=[ \t(]|$))([\s\S]*)$/;
+const DIRECTIVE_PATTERN = new RegExp(`^!#(${[
+    /if(?!\w)(?=[ \t]*\S)/,
+    /(?:else|endif)(?!\w)/,
+    /include(?=[ \t]+\S|\()/,
+    /safari_cb_affinity(?=[ \t]*(?:$|\((?:\\.|[^\\)])*\)[ \t]*$))/,
+].map(({ source }) => source).join('|')})([\\s\\S]*)$`);
 
 /**
  * Network option names that expose request content types.
@@ -246,14 +254,15 @@ export class UboCanon {
     }
 
     /**
-     * Tests the narrow `! Header: value` metadata form used by AGTree.
+     * Tests the `! Header: value` and `# Header: value` metadata forms used by
+     * AGTree. The white space before the header is optional.
      *
      * @param {string} text Trimmed comment line.
      *
      * @returns {boolean} Whether the comment is a metadata header.
      */
     static isMetadataComment(text) {
-        const match = /^![ \t]+([A-Za-z][A-Za-z \t-]*?)[ \t]*:/.exec(text);
+        const match = /^[!#][ \t]*([A-Za-z][A-Za-z \t-]*?)[ \t]*:/.exec(text);
         if (match === null) {
             return false;
         }

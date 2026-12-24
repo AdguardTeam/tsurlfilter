@@ -10,6 +10,8 @@ import { createNodeConversionResult, type NodeConversionResult } from '../base-i
 import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
 import { CssSelectorConverter } from '../css';
 
+import { MediaQueryConverter } from './media-query';
+
 /**
  * CSS injection rule converter class.
  *
@@ -64,6 +66,11 @@ export class CssInjectionRuleConverter extends RuleConverterBase {
         ) {
             // TODO: Replace with custom clone method
             const ruleClone = clone(rule);
+
+            if (ruleClone.body.mediaQueryNegated && ruleClone.body.mediaQueryList) {
+                ruleClone.body.mediaQueryList.value = MediaQueryConverter.negate(ruleClone.body.mediaQueryList.value);
+                delete ruleClone.body.mediaQueryNegated;
+            }
 
             ruleClone.syntax = SYNTAX_ADG;
             ruleClone.separator.value = convertedSeparator;

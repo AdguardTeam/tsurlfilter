@@ -60,16 +60,13 @@ import { ElementHidingAstBuilder } from './element-hiding';
 /**
  * Determines the quote type of a raw scriptlet parameter.
  *
- * `QuoteUtils.getStringQuoteType()` only looks at the first and last
- * character, so it reports an unterminated quoted argument such as `'\'` as a
- * single-quoted value and the surrounding quotes are then stripped from the
- * value. Version 4 treated such an argument as unquoted text; a closing quote
- * preceded by an odd number of backslashes is escaped and does not close the
- * quote.
+ * The products read a parameter as quoted only if the closing quote is its last
+ * character. So `'\'`, where the closing quote is escaped, and `'a'b'` are texts
+ * without quotes, and their quotes belong to the value.
  *
  * @param raw Raw parameter text.
  *
- * @returns Quote type, or `QuoteType.None` when the closing quote is escaped.
+ * @returns Quote type, or `QuoteType.None` if the parameter is not quoted.
  */
 function getParameterQuoteType(raw: string): QuoteType {
     const quoteType = QuoteUtils.getStringQuoteType(raw);
@@ -77,32 +74,17 @@ function getParameterQuoteType(raw: string): QuoteType {
         return QuoteType.None;
     }
 
-    let backslashes = 0;
-    for (let i = raw.length - 2; i >= 0 && raw[i] === ESCAPE_CHARACTER; i -= 1) {
-        backslashes += 1;
-    }
+    // Find the first quote that is not escaped
+    let i = 1;
+    while (raw[i] !== raw[0]) {
+        i += raw[i] === ESCAPE_CHARACTER ? 2 : 1;
 
-    return backslashes % 2 === 0 ? quoteType : QuoteType.None;
-}
-
-/**
- * Checks whether a quoted argument has the same quote also between its first and
- * last character, e.g. `'a'b'c'`. Escaped quotes do not count.
- *
- * @param raw Raw parameter text.
- *
- * @returns Whether the argument has an inner quote.
- */
-function hasInnerQuote(raw: string): boolean {
-    for (let i = 1; i < raw.length - 1; i += 1) {
-        if (raw[i] === ESCAPE_CHARACTER) {
-            i += 1;
-        } else if (raw[i] === raw[0]) {
-            return QuoteUtils.getStringQuoteType(raw) !== QuoteType.None;
+        if (i >= raw.length) {
+            return QuoteType.None;
         }
     }
 
-    return false;
+    return i === raw.length - 1 ? quoteType : QuoteType.None;
 }
 
 /**
@@ -410,9 +392,7 @@ export class ScriptletInjectionAstBuilder {
                     parameterList.children.push(null);
                 } else {
                     const raw = source.slice(pStart, pEnd);
-                    // Adblock Plus joins quoted and other parts of an argument,
-                    // e.g. `'a'b'c'`. Such an argument keeps its text.
-                    const quoteType = hasInnerQuote(raw) ? QuoteType.None : getParameterQuoteType(raw);
+                    const quoteType = getParameterQuoteType(raw);
                     const param: Parameter = {
                         type: NodeType.Parameter,
                         value: quoteType !== QuoteType.None ? QuoteUtils.removeQuotesAndUnescape(raw) : raw,
