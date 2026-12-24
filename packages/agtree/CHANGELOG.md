@@ -308,6 +308,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `$from` converts to `$domain`.
 - `[-ext-abp-has="…"]` converts to `:has()`, and
   `@@||example.com^$csp,inline-script` converts to `@@||example.com^$csp`.
+- A cosmetic rule with the path `/`, e.g. `example.org/##.ad`, converts to
+  `[$path=/]example.org##.ad`.
 - A rule with `:matches-path()` applies to the same pages after its conversion,
   e.g. `##.ad:matches-path(/a,b)` converts to `[$path=/\/a\,b/]##.ad`. An invalid
   regular expression or one with the `u` flag is a conversion error.

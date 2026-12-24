@@ -344,7 +344,45 @@ export class RegExpUtils {
     private static findNegation(pattern: string): RegexNegation | undefined {
         return [SIMPLE_REGEX_NEGATION, FULL_REGEX_NEGATION].find(([prefix, suffix]) => pattern.startsWith(prefix)
             && pattern.endsWith(suffix)
-            && pattern.length >= prefix.length + suffix.length);
+            && pattern.length >= prefix.length + suffix.length
+            && RegExpUtils.hasBalancedGroups(pattern.slice(prefix.length, -suffix.length)));
+    }
+
+    /**
+     * Checks whether every group of a RegExp pattern is opened and closed in it. If
+     * not, the texts around the pattern are not a pair, e.g. for `a|b)(?:c` in
+     * `^(?!.*(?:a|b)(?:c))`.
+     *
+     * @param pattern RegExp pattern without slashes.
+     *
+     * @returns Whether the groups and the character classes are complete.
+     */
+    private static hasBalancedGroups(pattern: string): boolean {
+        let depth = 0;
+        let isInClass = false;
+
+        for (let i = 0; i < pattern.length; i += 1) {
+            const char = pattern[i];
+            if (char === ESCAPE_CHARACTER) {
+                i += 1;
+                if (i === pattern.length) {
+                    return false;
+                }
+            } else if (isInClass) {
+                isInClass = char !== CLOSE_SQUARE_BRACKET;
+            } else if (char === OPEN_SQUARE_BRACKET) {
+                isInClass = true;
+            } else if (char === OPEN_PARENTHESIS) {
+                depth += 1;
+            } else if (char === CLOSE_PARENTHESIS) {
+                depth -= 1;
+                if (depth < 0) {
+                    return false;
+                }
+            }
+        }
+
+        return depth === 0 && !isInClass;
     }
 
     /**
