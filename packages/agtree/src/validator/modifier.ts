@@ -132,8 +132,8 @@ const validateAgainstData = (
  * `Platform.Any` spans all products, so it is treated the same way.
  * @param modifier Parsed modifier AST node.
  * @param isException Whether the modifier is used in exception rule.
- * @param hasLaterDollarSign Whether a later modifier of the rule has an unescaped `$`.
  * Needed to check whether the modifier is allowed only in blocking or exception rules.
+ * @param hasLaterDollarSign Whether a later modifier of the rule has an unescaped `$`.
  *
  * @returns Result of modifier validation.
  */
