@@ -984,7 +984,7 @@
                     "checkExceptionMarker",
                     "error",
                     "parse",
-                    "skipRegexpFlags"
+                    "skipFlagsAndWhitespace"
                 ],
                 "instance": []
             },
