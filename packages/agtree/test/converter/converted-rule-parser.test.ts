@@ -1,11 +1,19 @@
-import { describe, expect, test } from 'vitest';
+import {
+    describe,
+    expect,
+    test,
+    vi,
+} from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { ConvertedRuleParser } from '../../src/converter/converted-rule-parser';
 import { CONVERTER_PARSE_OPTIONS } from '../../src/converter/parse-options';
+import { RawRuleConverter } from '../../src/converter/raw-rule';
 import { RuleConverter } from '../../src/converter/rule';
+import { sharedRuleParser } from '../../src/converter/shared-rule-parser';
 import { RuleConversionError } from '../../src/errors/rule-conversion-error';
 import { type AnyRule, type NetworkRule, RuleCategory } from '../../src/nodes';
+import { ruleParserTestAccess } from '../../src/testing';
 
 /**
  * Creates a network rule whose text is a comment.
@@ -51,6 +59,31 @@ describe('ConvertedRuleParser', () => {
         expect(converted).toMatchObject({
             body: { type: isParsed ? 'HtmlFilteringRuleBody' : 'Raw' },
         });
+    });
+
+    test.each([
+        ['example.com##+js(aopr, a)', 0],
+        ['example.com##+js(aopr, a):matches-path(/b)', 1],
+        ['example.com##^script:has-text(a)', 1],
+    ])('reads the text of the converted rule again only if it can be invalid: %s', (text, times) => {
+        const rule = new RuleParserPipeline().parse(text, CONVERTER_PARSE_OPTIONS);
+        const converted = RuleConverter.convertToAdg(rule).result;
+        const read = vi.spyOn(sharedRuleParser, 'parseStructural');
+
+        ConvertedRuleParser.generate(rule, converted);
+
+        expect(read).toHaveBeenCalledTimes(times);
+        read.mockRestore();
+    });
+
+    test.each([
+        ['RuleConverter', (text: string) => RuleConverter.convertToAdg(new RuleParserPipeline().parse(text))],
+        ['RawRuleConverter', (text: string) => RawRuleConverter.convertToAdg(text)],
+    ])('%s does not keep the text of the last rule', (_, convert) => {
+        convert('||example.com^$3p');
+        convert('||example.com^');
+
+        expect(ruleParserTestAccess.getContext(sharedRuleParser).source).toBe('');
     });
 
     test('leaves a raw rule as it is', () => {
