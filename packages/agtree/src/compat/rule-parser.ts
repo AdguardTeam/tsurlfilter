@@ -297,8 +297,8 @@ export class RuleParser {
             // highlight the exact offending range, while the outer InvalidRule
             // keeps the full-rule location.
             const { start, end } = RuleParser.getErrorSpan(error, firstLineStart(raw), raw.length);
-            errNode.start = start;
-            errNode.end = end;
+            errNode.start = baseOffset + start;
+            errNode.end = baseOffset + end;
         }
         const result: InvalidRule = {
             type: NodeType.InvalidRule,

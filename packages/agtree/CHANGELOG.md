@@ -238,7 +238,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
-- A filter list that starts with a byte order mark keeps its agent comment.
+- An agent or metadata comment after a byte order mark is parsed correctly, e.g.
+  `\uFEFF[Adblock Plus 2.0]` or `\uFEFF! Title: Example`.
 - `PositionProvider` returns the correct position for the line feed of a CRLF.
 - An agent comment accepts one semver-like version as the last word of an agent,
   e.g. `[uBlock Origin 1.0.15.0]`. Other text stays in the agent name, so
