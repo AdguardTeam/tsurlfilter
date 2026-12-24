@@ -20,10 +20,11 @@ import { type ValidationContext } from './validators/types';
  * Name transformer function type.
  *
  * @param name Compatibility data name.
+ * @param platform Platform of the lookup, if the lookup has one.
  *
  * @returns Normalized name.
  */
-type NameTransformer = (name: string) => string;
+type NameTransformer = (name: string, platform?: Platform) => string;
 
 /**
  * Base compatibility table class with hierarchical platform queries.
@@ -56,22 +57,22 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * Normalizes a feature name using the transformer if available.
      *
      * @param name Feature name.
+     * @param platform Platform of the lookup, if the lookup has one.
      *
      * @returns Normalized name.
      */
-    private normalizeName(name: string): string {
-        return this.nameTransformer ? this.nameTransformer(name) : name;
+    private normalizeName(name: string, platform?: Platform): string {
+        return this.nameTransformer ? this.nameTransformer(name, platform) : name;
     }
 
     /**
      * Gets the compatibility rows for a feature name.
      *
-     * @param name Feature name.
+     * @param normalizedName Normalized feature name.
      *
      * @returns Compatibility rows that declare the name.
      */
-    private getRows(name: string): HybridCompatibilityTableRow<T>[] {
-        const normalizedName = this.normalizeName(name);
+    private getRows(normalizedName: string): HybridCompatibilityTableRow<T>[] {
         return this.data.rows.get(normalizedName) ?? [];
     }
 
@@ -83,7 +84,7 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns True if feature exists.
      */
     public has(name: string): boolean {
-        return this.getRows(name).length > 0;
+        return this.getRows(this.normalizeName(name)).length > 0;
     }
 
     /**
@@ -225,8 +226,8 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns True if supported on this platform.
      */
     public supports(name: string, platform: Platform): boolean {
-        const normalizedName = this.normalizeName(name);
-        return this.getRows(name)
+        const normalizedName = this.normalizeName(name, platform);
+        return this.getRows(normalizedName)
             .some((row) => CompatibilityTableBase.collectDeclared(row, normalizedName, platform).length > 0);
     }
 
@@ -247,8 +248,8 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
             throw new Error('get() requires a specific platform. Use queryAll() for wildcards.');
         }
 
-        const normalizedName = this.normalizeName(name);
-        for (const row of this.getRows(name)) {
+        const normalizedName = this.normalizeName(name, platform);
+        for (const row of this.getRows(normalizedName)) {
             const data = CompatibilityTableBase.collectDeclared(row, normalizedName, platform)[0];
             if (data) {
                 return data;
@@ -271,10 +272,10 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns Array of matching compatibility data.
      */
     public queryAll(name: string, platform: Platform): T[] {
-        const normalizedName = this.normalizeName(name);
+        const normalizedName = this.normalizeName(name, platform);
         const matches: T[] = [];
 
-        for (const row of this.getRows(name)) {
+        for (const row of this.getRows(normalizedName)) {
             matches.push(...CompatibilityTableBase.collectDeclared(row, normalizedName, platform));
         }
 
@@ -329,8 +330,8 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns First matching data of the platform or null.
      */
     public translate(name: string, platform: Platform): T | null {
-        const normalizedName = this.normalizeName(name);
-        const rows = this.getRows(name);
+        const normalizedName = this.normalizeName(name, platform);
+        const rows = this.getRows(normalizedName);
 
         for (const row of rows) {
             const data = CompatibilityTableBase.collectDeclared(row, normalizedName, platform)[0];
@@ -371,7 +372,7 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns Array of all variants across all platforms.
      */
     public getAllVariants(name: string): T[] {
-        const rows = this.getRows(name);
+        const rows = this.getRows(this.normalizeName(name));
         if (rows.length === 0) {
             return [];
         }

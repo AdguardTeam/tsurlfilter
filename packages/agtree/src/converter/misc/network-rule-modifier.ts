@@ -5,6 +5,7 @@
 import { cloneModifierListNode } from '../../ast-utils/clone';
 import { createModifierNode } from '../../ast-utils/modifiers';
 import { modifiersCompatibilityTable, Platform, redirectsCompatibilityTable } from '../../compatibility-tables';
+import { UBO_DATA_URL_PREFIX } from '../../compatibility-tables/redirect-resource-bridge';
 import { isValidResourceType } from '../../compatibility-tables/utils/resource-type-helpers';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import { type Modifier, type ModifierList } from '../../nodes';
@@ -324,9 +325,12 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                     ? REDIRECT_MODIFIER
                     : modifierNode.name.value;
 
+                // Only uBlock Origin has the `%` prefix
                 const convertedRedirectResource = redirectResource
                     ? redirectsCompatibilityTable.translate(
-                        redirectResource,
+                        redirectResource.startsWith(UBO_DATA_URL_PREFIX)
+                            ? redirectResource.slice(UBO_DATA_URL_PREFIX.length)
+                            : redirectResource,
                         Platform.AdgAny,
                     )?.name
                     : undefined;
@@ -476,6 +480,14 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
 
                 if (!redirectResourceName) {
                     // Jump to the next modifier if the redirect resource is not specified
+                    return;
+                }
+
+                // Only a uBlock Origin rule can have the `%` prefix, so there is nothing to convert
+                if (
+                    redirectResourceName.startsWith(UBO_DATA_URL_PREFIX)
+                    && redirectsCompatibilityTable.supports(redirectResourceName, Platform.UboAny)
+                ) {
                     return;
                 }
 

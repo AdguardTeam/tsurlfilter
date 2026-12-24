@@ -28,32 +28,35 @@ const ABP_RESOURCE_PREFIX_LENGTH = ABP_RESOURCE_PREFIX.length;
 /**
  * Prefix of a resource name with which uBlock Origin redirects to a `data:` URL.
  */
-const UBO_DATA_URL_PREFIX = '%';
+export const UBO_DATA_URL_PREFIX = '%';
 
 /**
  * Normalizes the redirect name.
  *
- * Strips the ABP resource prefix, the `data:` URL prefix of uBlock Origin and the `:[integer]` priority suffix.
+ * Strips the ABP resource prefix and the `:[integer]` priority suffix. For uBlock Origin, it strips one `%` first,
+ * because other products do not know this prefix.
  * Shared by {@link RedirectsCompatibilityTable} and the modifier table's
  * redirect resource validation.
  *
  * @param name Redirect name to normalize.
+ * @param platform Platform of the lookup.
  *
  * @returns Normalized redirect name.
  *
  * @example
  * redirectNameNormalizer('abp-resource:my-resource') // => 'my-resource'
  * redirectNameNormalizer('noop.js:99') // => 'noop.js'
- * redirectNameNormalizer('%noop.js') // => 'noop.js'
+ * redirectNameNormalizer('%noop.js', Platform.UboAny) // => 'noop.js'
+ * redirectNameNormalizer('%noop.js', Platform.AdgAny) // => '%noop.js'
  */
-export const redirectNameNormalizer = (name: string): string => {
+export const redirectNameNormalizer = (name: string, platform?: Platform): string => {
+    if (platform?.product === ProductCode.Ubo && name.startsWith(UBO_DATA_URL_PREFIX)) {
+        return redirectNameNormalizer(name.slice(UBO_DATA_URL_PREFIX.length));
+    }
+
     // Remove ABP resource prefix, if present
     if (name.startsWith(ABP_RESOURCE_PREFIX)) {
         return name.slice(ABP_RESOURCE_PREFIX_LENGTH);
-    }
-
-    if (name.startsWith(UBO_DATA_URL_PREFIX)) {
-        return redirectNameNormalizer(name.slice(UBO_DATA_URL_PREFIX.length));
     }
 
     /**
@@ -101,10 +104,7 @@ class RedirectResourceTable extends CompatibilityTableBase<RedirectDataSchema> {
         const redirectName = typeof data === 'string' ? data : '';
 
         // Get platform-specific data (product-level wildcards are supported by `query`)
-        const specificRedirectData = redirectName.startsWith(UBO_DATA_URL_PREFIX)
-            && platform.product !== ProductCode.Ubo
-            ? null
-            : this.query(redirectName, platform);
+        const specificRedirectData = this.query(redirectName, platform);
 
         if (!specificRedirectData) {
             ctx.addError(
