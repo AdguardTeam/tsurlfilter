@@ -35,14 +35,13 @@ export interface IRuleList {
     newScanner(scannerType: ScannerType): RuleScanner;
 
     /**
-     * Retrieves a rule node by its index.
+     * Finds the text of a line by its index. It does not check whether the line
+     * is a valid rule.
      *
-     * If there's no rule by that index or the rule is invalid, it will return
-     * null.
+     * @param ruleIdx Rule index. It has to be the start of a line.
      *
-     * @param ruleIdx Rule index.
-     *
-     * @returns Rule text or `null`.
+     * @returns Text of the line, or `null` if it is empty or has only white
+     * space, or if the index is outside of the list.
      */
     retrieveRuleText(ruleIdx: number): string | null;
 }

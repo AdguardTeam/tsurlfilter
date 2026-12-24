@@ -43,14 +43,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** a rule with different `$domain` lists, e.g.
   `||example.com^$domain=example.org,domain=example.net`, is not loaded and is
   listed in the conversion errors of the filter list.
-- `findNextLineBreakIndex()` treats a form feed as a character of the rule.
-- **BREAKING:** the index of the first rule of a filter list that starts with a
-  byte order mark is `1`. In `BufferLineReader` and `FileLineReader`, which count
-  bytes, it is `3`.
-- `BufferLineReader` and `FileLineReader` keep a byte order mark that is not at
-  the start of the filter list.
-- `retrieveRuleText()` returns `null` for a line that has only white space or a
-  byte order mark.
+- **BREAKING:** `findNextLineBreakIndex()`, `getRuleSourceText()` and
+  `retrieveRuleText()` treat a form feed as a character of the rule, not as a line
+  break.
+- **BREAKING:** the index of a rule in the first line of a filter list that starts
+  with a byte order mark is `1`.
+- **BREAKING:** `retrieveRuleText()` returns `null` for a line that is empty, or has
+  only white space or a byte order mark.
 - A wrong directive, e.g. `!#ifx`, is listed in the conversion errors of the filter
   list.
 
@@ -88,6 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   find rules with `$from`, `:matches-path()`, a modifier alias such as `$3p`, or a
   path in the domain list, e.g. `example.com/path##.ad`.
 - Every rule of a filter list with lone CR line breaks is loaded.
+- `Engine` applies a rule in the first line of a filter list that starts with a byte
+  order mark.
 - `Engine` applies HTML filtering rules with a separator in the body, e.g.
   `example.com$$div:contains(a$$b)`.
 - A scriptlet exception with the argument `'a'` does not disable the rule with
