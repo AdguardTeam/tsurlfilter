@@ -84,30 +84,6 @@ export function findUnescapedSlash(source: string, start: number, end: number): 
 }
 
 /**
- * Tells whether a range is a regexp pattern with optional flags, e.g. `/a/i`.
- *
- * Without the flags, the rules of {@link isRegexPattern} apply.
- *
- * @param source Source text.
- * @param start Inclusive start of the literal.
- * @param end Exclusive end of the literal.
- *
- * @returns Whether the range is a regexp literal.
- */
-export function isRegexLiteral(source: string, start: number, end: number): boolean {
-    if (source.charCodeAt(start) !== CHAR_SLASH) {
-        return false;
-    }
-
-    let patternEnd = end;
-    while (patternEnd > start && REGEXP_FLAGS.has(source[patternEnd - 1])) {
-        patternEnd -= 1;
-    }
-
-    return isRegexPattern(source, start, patternEnd);
-}
-
-/**
  * Checks whether a regexp ends at an offset of a modifier value.
  *
  * A `|` starts the next item of a list, and a `;` starts the options of
@@ -308,4 +284,40 @@ export class RegexLiteralFinder {
 
         return -1;
     }
+}
+
+/**
+ * Tells whether a modifier value in the standard form is one regexp with
+ * optional flags, e.g. `/a/i`.
+ *
+ * Without the flags, the rules of {@link isRegexPattern} apply. A regexp with
+ * more items or options after it is not one regexp, e.g. `/a/|/b/` or
+ * `/a/;maxAge=1/`.
+ *
+ * @param source Source text.
+ * @param start Inclusive start of the value.
+ * @param end Exclusive end of the value.
+ *
+ * @returns Whether the value is one regexp.
+ */
+export function isRegexValue(source: string, start: number, end: number): boolean {
+    if (source.charCodeAt(start) !== CHAR_SLASH) {
+        return false;
+    }
+
+    let patternEnd = end;
+    while (patternEnd > start && REGEXP_FLAGS.has(source[patternEnd - 1])) {
+        patternEnd -= 1;
+    }
+
+    if (!isRegexPattern(source, start, patternEnd)) {
+        return false;
+    }
+
+    const finder = new RegexLiteralFinder();
+    const closing = finder.findClosingSlash(source, start + 1, end);
+    const literalEnd = finder.findLiteralEnd(source, closing, end, false);
+
+    // Text such as `/a/b/` has no item after the first `/`
+    return literalEnd === -1 || literalEnd === end;
 }

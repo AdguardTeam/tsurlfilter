@@ -23,13 +23,13 @@ export interface ScannedRuleInfo {
      * Source offset where the line of the rule starts. White space before the
      * rule is part of the line.
      */
-    ruleStart: number;
+    lineStart: number;
 
     /**
      * Source offset where the line of the rule ends, without its line break.
      * White space after the rule is part of the line.
      */
-    ruleEnd: number;
+    lineEnd: number;
 }
 
 /**
