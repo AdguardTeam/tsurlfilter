@@ -155,9 +155,9 @@
             "justification": "uBlock Origin resolves both names to the same scriptlet.",
             "regressionTest": "test/converter/released-differences.test.ts#uses the current uBlock Origin name of the %s scriptlet",
             "count": {
-                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 1293,
-                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 949,
-                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 1293
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 1290,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 947,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 1290
             },
             "owner": "agtree",
             "review": {
@@ -415,6 +415,64 @@
                 "new": "accepted"
             },
             "changelog": "CHANGELOG.md#Trailing whitespace is no longer part of comments and preprocessor"
+        },
+        {
+            "id": "V5-D010",
+            "match": [
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->converted forms 1->1 -+'",
+                    "inputPattern": "#%#//scriptlet\\(.*, (?:'\"|\"'|'[^']* ')",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->converted forms 1->1 -+' -+a --a+ -a+a",
+                    "inputPattern": "#%#//scriptlet\\(.*, (?:'\"|\"'|'[^']* ')",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "status converted->converted forms 1->1 -+' -+\\ -+\\'",
+                    "inputPattern": "#%#//scriptlet\\(.*, (?:'\"|\"'|'[^']* ')",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "A uBlock Origin scriptlet argument that starts with a quote, or has white space at an end, is enclosed in quotes. The previous version writes it without quotes. Rules with a renamed scriptlet also show the new canonical name.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#scriptlet-injection"
+            ],
+            "justification": "uBlock Origin removes one pair of outer quotes and the white space around an argument, so without the added quotes the scriptlet gets another value.",
+            "regressionTest": "test/converter/released-differences.test.ts#keeps the quotes and white space of AdGuard scriptlet parameters for uBlock Origin",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 13,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 8,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 13
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "animez.org#%#//scriptlet('remove-node-text', 'script', '\"scriptSrc\"')",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "animez.org##+js(remove-node-text, script, \"scriptSrc\")"
+                    ]
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "animez.org##+js(remove-node-text, script, '\"scriptSrc\"')"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#Scriptlet arguments keep their quotes and white space when they are converted to"
         },
         {
             "id": "V5-D012",
