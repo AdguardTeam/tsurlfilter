@@ -1412,6 +1412,9 @@
                     "Ubo"
                 ]
             },
+            "BOM": {
+                "kind": "string"
+            },
             "COMMA": {
                 "kind": "string"
             },
@@ -1442,6 +1445,9 @@
                 "kind": "string"
             },
             "INCLUDE": {
+                "kind": "string"
+            },
+            "LF": {
                 "kind": "string"
             },
             "LogicalExpressionUtils": {
@@ -2001,6 +2007,7 @@
             "ADBLOCK_WILDCARD_REGEX": "const",
             "ADG_SCRIPTLET_MASK": "const",
             "AdblockSyntax": "const+type",
+            "BOM": "const",
             "COMMA": "const",
             "COMMA_DOMAIN_LIST_SEPARATOR": "const",
             "CosmeticRuleSeparatorFinderResult": "interface",
@@ -2010,6 +2017,7 @@
             "HINT_MARKER": "const",
             "IF": "const",
             "INCLUDE": "const",
+            "LF": "const",
             "LogicalExpressionUtils": "class",
             "MODIFIERS_SEPARATOR": "const",
             "MODIFIER_ASSIGN_OPERATOR": "const",
