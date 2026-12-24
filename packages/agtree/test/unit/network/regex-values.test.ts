@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest';
 
 import { type NetworkRule, ValueKind } from '../../../src/nodes';
 import { RegExpUtils } from '../../../src/utils/regexp';
-import { parseAst } from '../../helpers/parse';
+import { createAstParser, parseAst, parseAstWithParser } from '../../helpers/parse';
 
 const parseNetworkRule = (rule: string): NetworkRule => parseAst(rule) as NetworkRule;
 
@@ -106,16 +106,35 @@ describe('regexp values of network rule modifiers', () => {
         expect(modifier.value!.kind).toBe(kind);
     });
 
-    test('splits a value that only looks like a regexp', () => {
-        const rule = parseNetworkRule('||example.com^$redirect=/a.js,script');
+    test.each([
+        ['redirect=/a.js,script', ['redirect', 'script']],
+        ['redirect=/(,script', ['redirect', 'script']],
+        // A regexp starts only at the start of an item
+        ['redirect=a/b,domain=/c/', ['redirect', 'domain']],
+        // Only the exact names have special values
+        ['headers=a:/b,domain=c/', ['headers', 'domain']],
+    ])('splits a value that only looks like a regexp: %s', (list, names) => {
+        const rule = parseNetworkRule(`||example.com^$${list}`);
 
-        expect(rule.modifiers!.children.map(({ name }) => name.value)).toEqual(['redirect', 'script']);
+        expect(rule.modifiers!.children.map(({ name }) => name.value)).toEqual(names);
     });
 
-    test('splits a step that only looks like a regexp', () => {
-        const rule = parseNetworkRule('||example.com^$urlskip=/a.js +https,script');
+    test.each([
+        ['urlskip=/a.js +https,script', ['urlskip', 'script']],
+        // A regexp starts only at the start of a step
+        ['urlskip=a/b,domain=c/', ['urlskip', 'domain']],
+    ])('splits a step that only looks like a regexp: %s', (list, names) => {
+        const rule = parseNetworkRule(`||example.com^$${list}`);
 
-        expect(rule.modifiers!.children.map(({ name }) => name.value)).toEqual(['urlskip', 'script']);
+        expect(rule.modifiers!.children.map(({ name }) => name.value)).toEqual(names);
+    });
+
+    test('does not use the end of a regexp in the previous rule', () => {
+        const parser = createAstParser();
+        parseAstWithParser(parser, '||example.com^$removeparam=/a-long-regexp/');
+        const rule = parseAstWithParser(parser, '||a.com^$app=/,script') as NetworkRule;
+
+        expect(rule.modifiers!.children.map(({ name }) => name.value)).toEqual(['app', 'script']);
     });
 
     test('does not end the replacement at a bracket', () => {

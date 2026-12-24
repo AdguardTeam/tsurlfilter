@@ -45,6 +45,10 @@ describe('collectRegexValueRegions', () => {
         expect(regions[0][1]).toBe(source.lastIndexOf('/') + 1);
     });
 
+    test('covers an empty regexp', () => {
+        expect(collectRegexValueRegions('||a.com^$replace=//')).toEqual([[17, 19]]);
+    });
+
     test('returns no regions when the value has no closing slash', () => {
         expect(collectRegexValueRegions('||a.com^$replace=/abc')).toEqual([]);
     });
@@ -92,10 +96,10 @@ describe('collectRegexValueRegions', () => {
     });
 
     test('accepts whitespace before the assignment', () => {
-        const rule = '||example.com^$replace =/a$b/';
+        const rule = '||example.com^$replace =/(a)/$1/';
 
         expect(collectRegexValueRegions(rule)).toEqual([
-            [rule.indexOf('/a'), rule.lastIndexOf('/') + 1],
+            [rule.indexOf('/('), rule.lastIndexOf('/') + 1],
         ]);
     });
 
@@ -231,6 +235,7 @@ describe('findNetworkRuleSeparatorIndex', () => {
         ['/ads/$domain=/x/', 5],
         ['a$b$c', 3],
         ['/foo$bar=baz/', -1],
+        [' /foo$bar=baz/', -1],
         ['@@/a[$b,c]/', -1],
         [String.raw`||example.com^\$script`, -1],
         ['||example.com^', -1],
