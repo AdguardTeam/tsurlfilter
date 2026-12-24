@@ -149,7 +149,7 @@ export const MOD_KIND_RESOURCE = 4;
 export const NO_VALUE = -1;
 
 /**
- * Default maximum number of modifiers per network rule.
+ * Default initial number of modifier records per network rule.
  * Must match the default in {@link createParserContext}.
  */
 const NR_DEFAULT_MAX_MODIFIERS = 64;

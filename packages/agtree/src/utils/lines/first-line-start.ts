@@ -2,10 +2,7 @@
  * @file Start of the first line of a text.
  */
 
-/**
- * Character code of the byte order mark.
- */
-const CHAR_BOM = 0xfeff;
+import { BOM } from '../constants';
 
 /**
  * Gets the offset where the first line starts. A leading byte order mark is not
@@ -16,4 +13,4 @@ const CHAR_BOM = 0xfeff;
  *
  * @returns `1` if the text starts with a byte order mark, `0` otherwise.
  */
-export const firstLineStart = (source: string): number => (source.charCodeAt(0) === CHAR_BOM ? 1 : 0);
+export const firstLineStart = (source: string): number => (source.startsWith(BOM) ? BOM.length : 0);
