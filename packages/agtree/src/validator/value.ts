@@ -1,12 +1,41 @@
 import { type Platform } from '../compatibility-tables/platform';
 import { redirectResourceTable } from '../compatibility-tables/redirect-resource-bridge';
 import { isRegisteredValidator, REDIRECT_RESOURCE_VALIDATOR_NAME, validate } from '../compatibility-tables/validators';
+import { PermissionsProblem, ValueIssueId } from '../compatibility-tables/validators/messages';
 import { ValidationContext, type ValidationIssue } from '../compatibility-tables/validators/types';
 import { type Modifier } from '../nodes';
 import { isString } from '../utils/type-guards';
 
 import { SOURCE_DATA_ERROR_PREFIX, VALIDATION_ERROR_PREFIX } from './constants';
 import { getInvalidValidationResult, getValueRequiredValidationResult, type ValidationResult } from './helpers';
+
+/**
+ * Issues with the message of the list parser.
+ */
+const PARSE_ERRORS: ReadonlySet<string> = new Set([
+    ValueIssueId.AppListParseError,
+    ValueIssueId.DomainListParseError,
+    ValueIssueId.MethodListParseError,
+    ValueIssueId.StealthOptionListParseError,
+]);
+
+/**
+ * Issues with the invalid values of a list.
+ */
+const INVALID_VALUES: ReadonlySet<string> = new Set([
+    ValueIssueId.InvalidAppListValues,
+    ValueIssueId.InvalidDomainListValues,
+    ValueIssueId.InvalidMethodListValues,
+    ValueIssueId.InvalidStealthOptionListValues,
+]);
+
+/**
+ * Issues with the values of a list that cannot be negated.
+ */
+const NEGATED_VALUES: ReadonlySet<string> = new Set([
+    ValueIssueId.NegatedDomainValues,
+    ValueIssueId.NegatedStealthOptionValues,
+]);
 
 /**
  * Formats a list of values as quoted, comma-separated items: `'v1', 'v2'`.
@@ -86,26 +115,24 @@ const formatPermissionsOriginError = (prefix: string, modifierName: string, perm
  */
 const formatPermissionsError = (message: string, modifierName: string, permission: string): string => {
     switch (message) {
-        case 'Invalid permission directive': {
+        case PermissionsProblem.InvalidDirective: {
             const [directive] = permission.split('=');
             return `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_DIRECTIVE}: '${modifierName}': '${directive}'`;
         }
-        case 'Double quotes should be used for origins':
+        case PermissionsProblem.OriginQuotes:
             return formatPermissionsOriginError(
                 VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGIN_QUOTES,
                 modifierName,
                 permission,
             );
-        case 'Invalid origin URL':
+        case PermissionsProblem.InvalidOrigin:
             return formatPermissionsOriginError(
                 VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_ORIGINS,
                 modifierName,
                 permission,
             );
-        case 'Unescaped comma in permission':
+        case PermissionsProblem.UnescapedComma:
             return `${VALIDATION_ERROR_PREFIX.NO_UNESCAPED_PERMISSION_COMMA}: '${modifierName}': '${permission}'`;
-        case 'Dollar sign in permission':
-            return `${VALIDATION_ERROR_PREFIX.DOLLAR_IN_PERMISSION}: '${modifierName}': '${permission}'`;
         default:
             return `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: '${modifierName}'`;
     }
@@ -125,50 +152,54 @@ const formatIssueAsError = (issue: ValidationIssue, modifierName: string, modifi
     const { messageId, data } = issue;
 
     // Parse errors: the actual parser error message is in data.message
-    if (messageId.endsWith('_PARSE_ERROR') && data?.message) {
+    if (PARSE_ERRORS.has(messageId) && data?.message) {
         return String(data.message);
     }
 
-    // Invalid list values: INVALID_*_VALUES with data.values
-    if (messageId.startsWith('INVALID_') && messageId.endsWith('_VALUES') && data?.values) {
+    // Invalid list values
+    if (INVALID_VALUES.has(messageId) && data?.values) {
         return `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: '${modifierName}': ${formatValues(data.values)}`;
     }
 
-    // Negated values: NEGATED_*_VALUES with data.values
-    if (messageId.startsWith('NEGATED_') && messageId.endsWith('_VALUES') && data?.values) {
+    // Negated values
+    if (NEGATED_VALUES.has(messageId) && data?.values) {
         return `${VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_VALUE}: '${modifierName}': ${formatValues(data.values)}`;
     }
 
     // Mixed method negations
-    if (messageId === 'MIXED_METHOD_NEGATIONS' && data?.values) {
+    if (messageId === ValueIssueId.MixedMethodNegations && data?.values) {
         return `${VALIDATION_ERROR_PREFIX.MIXED_NEGATIONS}: '${modifierName}': ${formatValues(data.values)}`;
     }
 
     // CSP-specific errors
-    if (messageId === 'INVALID_CSP_DIRECTIVES' && data?.directives) {
+    if (messageId === ValueIssueId.InvalidCspDirectives && data?.directives) {
         const dirs = (data.directives as string[]).map((d) => `"${d}"`).join(', ');
         return `${VALIDATION_ERROR_PREFIX.INVALID_CSP_DIRECTIVES}: '${modifierName}': ${dirs}`;
     }
-    if (messageId === 'FORBIDDEN_CSP_DIRECTIVE' && data?.directive) {
+    if (messageId === ValueIssueId.ForbiddenCspDirective && data?.directive) {
         return `${VALIDATION_ERROR_PREFIX.FORBIDDEN_CSP_DIRECTIVE}: '${modifierName}': '${data.directive}'`;
     }
-    if (messageId === 'CSP_DIRECTIVE_QUOTED' && data?.directive) {
+    if (messageId === ValueIssueId.CspDirectiveQuoted && data?.directive) {
         return `${VALIDATION_ERROR_PREFIX.NO_CSP_DIRECTIVE_QUOTE}: '${modifierName}': '${data.directive}'`;
     }
-    if (messageId === 'CSP_DIRECTIVE_NO_VALUE' && data?.directive) {
+    if (messageId === ValueIssueId.CspDirectiveNoValue && data?.directive) {
         return `${VALIDATION_ERROR_PREFIX.NO_CSP_VALUE}: '${modifierName}': '${data.directive}'`;
     }
-    if (messageId === 'EMPTY_CSP_VALUE' || messageId === 'EMPTY_CSP_DIRECTIVE' || messageId === 'NO_CSP_DIRECTIVES') {
+    if (
+        messageId === ValueIssueId.EmptyCspValue
+        || messageId === ValueIssueId.EmptyCspDirective
+        || messageId === ValueIssueId.NoCspDirectives
+    ) {
         return `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: '${modifierName}': "${modifierValue}"`;
     }
 
     // Referrer policy
-    if (messageId === 'INVALID_REFERRER_POLICY_DIRECTIVE') {
+    if (messageId === ValueIssueId.InvalidReferrerPolicyDirective) {
         return `${VALIDATION_ERROR_PREFIX.INVALID_REFERRER_POLICY_DIRECTIVE}: '${modifierName}': '${modifierValue}'`;
     }
 
     // Permissions errors
-    if (messageId === 'INVALID_PERMISSIONS_VALUE' && data?.message) {
+    if (messageId === ValueIssueId.InvalidPermissionsValue && data?.message) {
         return formatPermissionsError(String(data.message), modifierName, String(data.permission));
     }
 

@@ -488,6 +488,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/validators/messages.ts",
+            "target": "src/validator/values/messages.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/validators/permissions-value.ts",
             "target": "src/validator/values/permissions-value.ts",
             "action": "move",
@@ -1540,6 +1546,12 @@
         {
             "current": "src/utils/deep-freeze.ts",
             "target": "src/shared/deep-freeze.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/utils/domain-path.ts",
+            "target": "src/shared/domain-path.ts",
             "action": "move",
             "issue": "v6-architecture"
         },

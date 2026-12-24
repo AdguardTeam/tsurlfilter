@@ -4,7 +4,7 @@
 export const VALIDATION_ERROR_PREFIX = {
     BLOCK_ONLY: 'Only blocking rules may contain the modifier',
     CONFLICTS_WITH: 'Modifier conflicts with',
-    DOLLAR_IN_PERMISSION: 'AdGuard apps read `$` as the start of the modifiers in the value of the modifier',
+    DOLLAR_SIGN: 'AdGuard apps read `$` as the start of the modifiers in the value of the modifier',
     EXCEPTION_ONLY: 'Only exception rules may contain the modifier',
     FORBIDDEN_CSP_DIRECTIVE: 'CSP directive that sends reports is forbidden for the modifier',
     INVALID_CSP_DIRECTIVES: 'Invalid CSP directives for the modifier',

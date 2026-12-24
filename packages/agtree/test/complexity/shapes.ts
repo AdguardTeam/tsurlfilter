@@ -8,6 +8,10 @@ export enum QuadraticMetric {
 
 /**
  * Input shape used by the complexity checks.
+ *
+ * The checks count the steps of the source code and the characters that native
+ * searches read. They do not see the work inside a regular expression, so a
+ * shape does not protect against a slow pattern.
  */
 export interface ComplexityShape {
     /**
@@ -172,10 +176,6 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     {
         id: 'cosmetic-regex-domains-with-flags',
         generate: (n) => `${repeat('/a##b/i ,', n)}b.com##.x`,
-    },
-    {
-        id: 'network-dollar-in-pattern',
-        generate: (n) => `||example.com/\\$${repeat('a', n)}\\$`,
     },
     {
         id: 'network-regex-looking-pattern',

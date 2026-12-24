@@ -10,6 +10,7 @@ import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modi
 import { validate } from '../../src/compatibility-tables/validators';
 import { ValidationContext } from '../../src/compatibility-tables/validators/validation-context';
 import { modifierValidator } from '../../src/validator';
+import { VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
 
 /**
  * Rejected modifier.
@@ -817,6 +818,26 @@ const GROUPS: ModifierGroup[] = [
             };
         }),
     })),
+    ...[Platform.AdgAny, Platform.AdgExtChrome, Platform.UboExtChrome].map((platform) => ({
+        name: `${platform.toHumanReadable()}, CSP directives that send reports, after a comma`,
+        platform,
+        exactError: true,
+        valid: [String.raw`csp=script-src 'self'\, report-uris`, 'csp=img-src https://example.com/report-uri'],
+        invalid: [
+            [String.raw`csp=script-src 'self'\, report-uri /x`, 'report-uri'],
+            [String.raw`csp=script-src 'self'\,Report-To x`, 'Report-To'],
+        ].map(([raw, directive]) => ({
+            raw,
+            error: `CSP directive that sends reports is forbidden for the modifier: 'csp': '${directive}'`,
+            issue: 'FORBIDDEN_CSP_DIRECTIVE',
+            data: { directive },
+        })),
+    })),
+    {
+        name: 'AdGuard apps, CSP directives that send reports, after a comma',
+        platform: Platform.AdgOsWindows,
+        valid: [String.raw`csp=script-src 'self'\, report-uri /x`],
+    },
     {
         name: 'Adblock Plus, CSP directives without a value',
         platform: Platform.AbpExtChrome,
@@ -1035,10 +1056,8 @@ const GROUPS: ModifierGroup[] = [
             },
             {
                 raw: 'permissions=camera=("https://example.com/$a")',
-                // eslint-disable-next-line max-len
-                error: 'AdGuard apps read `$` as the start of the modifiers in the value of the modifier: \'permissions\': \'camera=("https://example.com/$a")\'',
-                issue: 'INVALID_PERMISSIONS_VALUE',
-                data: { message: 'Dollar sign in permission' },
+                error: `${VALIDATION_ERROR_PREFIX.DOLLAR_SIGN}: 'permissions'`,
+                issue: `${VALIDATION_ERROR_PREFIX.DOLLAR_SIGN}: 'permissions'`,
             },
             {
                 raw: 'permissions=storage-access=()\\, \\, camera=()',
@@ -1610,6 +1629,60 @@ describe('modifier validation', () => {
     });
 });
 
+describe('characters of the modifier list in a value', () => {
+    const { DOLLAR_SIGN, UNESCAPED_COMMA } = VALIDATION_ERROR_PREFIX;
+
+    test.each([
+        [String.raw`cookie=/a\,b/`, []],
+        ['cookie=/a,b/', [UNESCAPED_COMMA]],
+        ['cookie=/a$b/', [DOLLAR_SIGN]],
+        ['cookie=/a$B/', [DOLLAR_SIGN]],
+        ['cookie=/a$~b/', [DOLLAR_SIGN]],
+        ['cookie=a$', [DOLLAR_SIGN]],
+        ['cookie=$a', [DOLLAR_SIGN]],
+        ['cookie=/a,b$c/', [UNESCAPED_COMMA, DOLLAR_SIGN]],
+        [String.raw`cookie=/a$b\$/`, [DOLLAR_SIGN]],
+        [String.raw`cookie=/a$b\d/`, [DOLLAR_SIGN]],
+        [String.raw`cookie=/a\$b/`, []],
+        ['cookie=/a$/', []],
+        ['cookie=/a$|b/', []],
+        // Only the last `$` matters
+        ['cookie=/a$b/c$/', []],
+    ])('%s', (raw, expected) => {
+        const modifier = parseModifier(raw);
+        const messages = expected.map((prefix) => `${prefix}: 'cookie'`);
+
+        expect(modifierValidator.validate([Platform.AdgOsWindows], modifier))
+            .toEqual(messages.length > 0 ? { valid: false, error: messages[0] } : { valid: true });
+        expect(modifierValidator.validate([Platform.AdgExtChrome], modifier))
+            .toEqual(messages.length > 0 ? { valid: true, warn: messages.join('; ') } : { valid: true });
+        expect(modifierValidator.validate([Platform.UboExtChrome], parseModifier(raw.replace('cookie', 'removeparam'))))
+            .toEqual({ valid: true });
+
+        for (const [platform, type] of [[Platform.AdgOsWindows, 'error'], [Platform.AdgExtChrome, 'warn']] as const) {
+            expect((validateWithTable(raw, platform).issues ?? []).map((issue) => [issue.type, issue.messageId]))
+                .toEqual(messages.map((message) => [type, message]));
+        }
+    });
+});
+
+test('an invalid deprecated modifier has the error and the warning', () => {
+    const modifier = parseModifier('empty=a');
+    const result = modifierValidator.validate([Platform.AdgOsWindows], modifier);
+
+    expect(result.valid).toBe(false);
+    expect(result.error).toBe("Value is not allowed for the modifier: 'empty'");
+    expect(result.warn).toContain('support shall be removed in the future');
+});
+
+test('a name in upper case is only a warning if every platform is an AdGuard app', () => {
+    const modifier = parseModifier('SCRIPT');
+
+    expect(modifierValidator.validate([Platform.AdgOsWindows, Platform.AdgOsMac], modifier).valid).toBe(true);
+    expect(modifierValidator.validate([Platform.AdgOsWindows, Platform.AdgExtChrome], modifier).valid).toBe(false);
+    expect(() => modifierValidator.validate([], modifier)).toThrow('At least one platform');
+});
+
 describe('validation is skipped for several products', () => {
     const PLATFORM_SETS = [
         [Platform.AdgAny, Platform.UboAny],
@@ -1744,6 +1817,8 @@ describe('agreement of the modifier validator and the compatibility table', () =
         '=report-uri',
         '=camera=()',
         '=GET',
+        '=/a$b/',
+        String.raw`=script-src 'self'\, report-to x`,
     ];
 
     test.each([
@@ -1779,12 +1854,15 @@ describe('agreement of the modifier validator and the compatibility table', () =
 });
 
 test.each([
-    [Platform.AdgOsWindows, false],
-    [Platform.AdgAny, false],
-    [Platform.AdgExtChrome, true],
-    [Platform.UboExtChrome, true],
-])('$ in a permission, %s: %s', (platform, isValid) => {
-    const context = new ValidationContext();
-    validate('permissions_value', 'camera=("https://example.com/$a")', context, platform);
-    expect(context.valid).toBe(isValid);
+    ['csp_value', 'script-src'],
+    ['csp_value', String.raw`script-src 'self'\, report-uri /x`],
+    ['pipe_separated_domains', '[::1]'],
+    ['pipe_separated_denyallow_domains', '[::1]'],
+    ['pipe_separated_methods', 'GET'],
+])('%s is as strict for any product as without a platform: %s', (name, value) => {
+    for (const platform of [undefined, Platform.Any]) {
+        const context = new ValidationContext();
+        validate(name, value, context, platform);
+        expect(context.valid).toBe(false);
+    }
 });

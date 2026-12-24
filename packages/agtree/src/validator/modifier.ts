@@ -18,21 +18,19 @@ import { getInvalidValidationResult, getValueRequiredValidationResult, type Vali
 import { validateValue } from './value';
 
 /**
- * Adds a problem to the result of a valid modifier.
+ * Adds a problem to the validation result of a modifier.
  *
  * @param result Validation result of the modifier.
  * @param problem Problem to add.
  *
- * @returns The given result if the modifier is not valid or has no problem, otherwise a result with the problem.
+ * @returns Result with every warning and the first error.
  */
-const addProblem = (result: ValidationResult, problem: ModifierProblem | null): ValidationResult => {
-    if (!result.valid || !problem) {
-        return result;
+const addProblem = (result: ValidationResult, problem: ModifierProblem): ValidationResult => {
+    if (problem.isWarning) {
+        return { ...result, warn: result.warn ? `${result.warn}; ${problem.message}` : problem.message };
     }
 
-    return problem.isWarning
-        ? { valid: true, warn: result.warn ? `${result.warn}; ${problem.message}` : problem.message }
-        : getInvalidValidationResult(problem.message);
+    return result.valid ? getInvalidValidationResult(problem.message) : result;
 };
 
 /**
@@ -104,9 +102,9 @@ const validateAgainstData = (
             throw new Error(`${SOURCE_DATA_ERROR_PREFIX.NO_VALUE_FORMAT_FOR_ASSIGNABLE}: '${modifierName}'`);
         }
 
-        return addProblem(
+        return ModifierChecks.checkListCharacters(modifier, platform).reduce(
+            addProblem,
             validateValue(modifier, data.valueFormat, data.valueFormatFlags, platform),
-            ModifierChecks.checkUnescapedComma(modifier, platform),
         );
     }
 

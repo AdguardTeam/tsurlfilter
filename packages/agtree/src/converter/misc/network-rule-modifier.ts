@@ -482,10 +482,7 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                 }
 
                 // Only a uBlock Origin rule can have the `%` prefix, so there is nothing to convert
-                if (
-                    redirectResourceName.startsWith(UBO_DATA_URL_PREFIX)
-                    && redirectsCompatibilityTable.supports(redirectResourceName, Platform.UboAny)
-                ) {
+                if (redirectResourceName.startsWith(UBO_DATA_URL_PREFIX)) {
                     return;
                 }
 

@@ -264,6 +264,12 @@ const TO_ADG_ROWS: ConversionRow[] = [
         expected: ['[$path=/path]example.com,example.org##.ad'],
     },
 
+    // A path without a domain applies to every domain
+    {
+        actual: 'example.com/path,example.org/path,/path##.ad',
+        expected: ['[$path=/path]##.ad'],
+    },
+
     // A single exception domain with a path is not converted
     {
         actual: '~example.com/path##.ad',

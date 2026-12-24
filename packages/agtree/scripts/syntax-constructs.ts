@@ -576,7 +576,7 @@ export const CONSTRUCTS: readonly Construct[] = [
             '[$path=/\\\\/(sub1|sub2)\\\\/page\\\\.html/]##.textad',
             '[$url=/\\[a-z\\]+\\\\.example\\\\.com^/]##.textad',
         ],
-        rej: ['[$path=/a[b\\]]##.ad'],
+        rej: ['[$path=/a[b\\]##.ad'],
         type: 'ElementHidingRule',
         ast: 'rule.modifiers (ModifierList)',
         val: 'no validator for cosmetic modifiers (names unchecked)',

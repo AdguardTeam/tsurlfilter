@@ -517,6 +517,16 @@ const TO_ADG_ROWS: ConversionRow[] = [
         expected: ['*$image,redirect-rule=1x1-transparent.gif,domain=seznamzpravy.cz'],
     },
 
+    // the `%` prefix of uBlock Origin
+    {
+        actual: '||example.com^$redirect=%noopjs',
+        expected: ['||example.com^$redirect=noopjs'],
+    },
+    {
+        actual: '||example.com^$script,redirect-rule=%noop.js:100',
+        expected: ['||example.com^$script,redirect-rule=noopjs'],
+    },
+
     // should convert ABP redirect resource
     {
         actual: '||example.com^$script,rewrite=abp-resource:blank-js',

@@ -81,6 +81,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   required parameters, variadic arguments, uBO key-value tokens and
   parameter patterns. uBlock Origin scriptlet names without the `.js`
   suffix resolve to the suffixed entries.
+- `modifiersCompatibilityTable.validate()` validates a modifier and its value, and
+  checks whether it conflicts with the other modifiers of the rule. In
+  `ruleModifierNames`, write a negated modifier with `~`, e.g. `~script`.
 - `ValidationContext` and `ValidationIssue` are exported from the package
   for compatibility table validators.
 - The redirect compatibility table now includes the `freewheel-admanager` and
@@ -120,18 +123,18 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   not a comment.
 - **BREAKING:** white space in a comma-separated domain list, e.g.
   `example.com, example.org##.ad`, is an `AdblockSyntaxError`.
-- **BREAKING:** two `~` in a row or a `~` at the end of a domain, e.g.
-  `example.com~##.ad`, is an `AdblockSyntaxError`.
+- **BREAKING:** a `~` at the end of a domain, e.g. `example.com~##.ad`, is an
+  `AdblockSyntaxError`.
 - **BREAKING:** an unknown flag of a regexp domain is an `AdblockSyntaxError` if
   another domain follows, e.g. `/a/z,example.com##.ad`.
 - **BREAKING:** an `#$#` rule with an empty block, e.g. `#$#body { ; }` or
-  `#$#log {}`, with an at-rule other than `@media` in place of the selector, or
-  with an `@media` in another `@media` is an `AdblockSyntaxError`. So is a rule
-  with an unclosed block, e.g. `#$#.ad { color: red`, if it does not start with a
-  word that can be a snippet name.
+  `#$#log {}`, or with an `@media` in another `@media` is an
+  `AdblockSyntaxError`. So is a rule with an unclosed block, e.g.
+  `#$#.ad { color: red`, if it does not start with a word that can be a snippet
+  name.
 - **BREAKING:** an empty `#%#//scriptlet()` call is allowed only in an exception
-  rule. `##+js` without parentheses and an empty call in an Adblock Plus snippet
-  chain are an `AdblockSyntaxError`.
+  rule. An empty call in an Adblock Plus snippet chain is an
+  `AdblockSyntaxError`.
 - **BREAKING:** `:remove()` with an argument, e.g. `##.ad:remove(1)`, is an
   `AdblockSyntaxError`. So is `:matches-path()` or `:matches-media()` without an
   argument.
@@ -261,10 +264,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `!#------` or `!# if (adguard)`, is a `CommentRule`.
 - **BREAKING:** a letter, a digit or `_` directly after `!#if`, `!#else` or
   `!#endif` is a syntax error. Other text is allowed there, e.g. `!#endif//x`.
-- **BREAKING:** an empty hint comment, a hint name with other characters than
-  uppercase letters and `_`, and text after the parameters of a hint or of
-  `!#safari_cb_affinity` are syntax errors.
-- An agent with two versions, e.g. `[AdGuard 1.0 2.0]`, is a syntax error.
+- **BREAKING:** a hint name with other characters than uppercase letters and `_`,
+  e.g. `!+ platform(windows)`, is a syntax error.
 - White space around a rule never changes how the rule is parsed. This includes
   a trailing `\r`, a byte order mark and a no-break space. The generated rule
   has no such padding.
@@ -324,13 +325,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A cosmetic rule with the path `/`, e.g. `example.org/##.ad`, converts to
   `[$path=/]example.org##.ad`.
 - A rule with `:matches-path()` applies to the same pages after its conversion,
-  e.g. `##.ad:matches-path(/a,b)` converts to `[$path=/\/a\,b/]##.ad`. An invalid
-  regular expression or one with the `u` flag is a conversion error.
+  e.g. `##.ad:matches-path(/a,b)` converts to `[$path=/\/a\,b/]##.ad`.
+- **BREAKING:** `:matches-path()` with an invalid regular expression or with the
+  `u` flag is a conversion error.
 - Converted scriptlet arguments keep their values, e.g. `##+js(aeld, a\'b)`
   converts to `#%#//scriptlet("ubo-aeld", "a\'b")`.
-- Rules whose uBlock Origin equivalent is a trusted scriptlet, e.g.
-  `#$#replace-argument foo 0 a`, report an error when they are converted to
-  uBlock Origin syntax.
 - Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled
   escapes.
 - `! Diff-Path:`, `! Diff-Name:`, `! Diff-Expires:` and `! Redirect:` are parsed
@@ -343,7 +342,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - The range of a syntax error never ends after the end of the rule.
 - `:matches-path()` after a uBlock Origin scriptlet, e.g.
   `##+js(aopr, a):matches-path(/page)`, is a modifier of the rule and not a part
-  of the last argument. Another modifier after it is an `AdblockSyntaxError`.
+  of the last argument.
+- **BREAKING:** another modifier after a uBlock Origin scriptlet, e.g.
+  `##+js(aopr, a):matches-media(print)`, is an `AdblockSyntaxError`.
 - A scriptlet argument can end with a backslash, e.g. `##+js(x, b\)`.
 - Scriptlet arguments keep their quotes and white space when they are converted to
   uBlock Origin, e.g. `'"a"'` or `'a '`.
@@ -357,9 +358,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,
   so the modifiers after them are no longer lost.
 - With `parseHostRules`, every valid hostname is a `HostRule`, e.g. `localhost`,
-  and names such as `_200x250.png` are not.
-- With `parseHostRules`, a hostname without an IP address can have capital
-  letters, but only ASCII characters, so `пример.рф` is not a host rule.
+  also with capital letters.
+- **BREAKING:** with `parseHostRules`, a name that is not a valid hostname, e.g.
+  `_200x250.png`, or that has non-ASCII characters and no IP address, e.g.
+  `пример.рф`, is not a `HostRule`.
 - In a `HostRule`, a comment can contain any text and can start directly after the
   hostname, e.g. `0.0.0.0 example.com#comment`.
 - An agent or metadata comment after a byte order mark is parsed correctly, e.g.
@@ -370,7 +372,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `[Adblock Plus 1.2 beta]` is generated without changes.
 - A rule that starts with `[` and has text after the first `]`, e.g.
   `[ad]/banner[0-9]`, is not an agent comment.
-- An AdGuard modifier list without a cosmetic rule, e.g. `[$path=/page]` or
+- **BREAKING:** an AdGuard modifier list without a cosmetic rule, e.g. `[$path=/page]` or
   `[$path=/page]/banner`, is a syntax error.
 - A CSS injection rule whose Extended CSS argument contains a quote or a
   bracket, e.g. `##div:has-text(it's) { content: 'x' }`, is parsed as a CSS
@@ -379,7 +381,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `:remove-class()` are raw text.
 - Extended CSS pseudo-class names match in any letter case when rules are parsed
   and converted, e.g. `$$div:Contains(foo)`.
-- HTML filtering conversion rejects element-hiding-only Extended CSS
+- **BREAKING:** HTML filtering conversion rejects element-hiding-only Extended CSS
   pseudo-classes, such as `:matches-css()`, with an error that names the
   pseudo-class.
 - Scriptlet compatibility lookups resolve product-specific aliases to the
@@ -649,23 +651,19 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - For AdGuard and uBlock Origin, the modifier validator accepts `$csp`
   directives without a value, e.g. `$csp=upgrade-insecure-requests`.
 - **BREAKING:** the modifier validator rejects `report-uri` and `report-to` in
-  `$csp`, because the products drop such rules.
+  `$csp`, because the products drop such rules. AdGuard apps accept them after a
+  comma.
 - **BREAKING:** the modifier validator reports every problem of a deprecated
   modifier, e.g. the value in `$empty=a`, not only that it is deprecated.
-- The modifier validator names the wrong policy of a `$permissions` value, and
-  rejects a `$` in it that starts the modifiers for AdGuard apps, e.g. `$a`.
+- **BREAKING:** for AdGuard apps, the modifier validator rejects a `$` before a
+  letter or `~`, or at the end of a modifier value, e.g. `$removeparam=/a$b/`,
+  because the apps read it as the start of the modifiers.
 - For AdGuard browser extensions, the modifier validator accepts `$method`
   values in upper case.
 - **BREAKING:** the modifier validator reports an unescaped comma in a modifier
   value, which makes AdGuard apps drop the rule.
 - The modifier validator names the problem of a modifier name that is not in lower
   case, e.g. `$SCRIPT`. For AdGuard apps, it is only a warning.
-- `modifiersCompatibilityTable.validate()` gives the same verdict as the modifier
-  validator for unescaped commas and for modifier names in upper case.
-- `modifiersCompatibilityTable.validate()` checks conflicts of modifiers with a
-  value too, and `$genericblock` and similar modifiers conflict only with the
-  modifiers that they do not support. In `ruleModifierNames`, write a negated
-  modifier with `~`: `~script` conflicts only for uBlock Origin.
 - Conversion of `$redirect` rules to uBlock Origin does not repeat a resource
   type, e.g. `$xhr`.
 
