@@ -44,7 +44,11 @@ describe('RuleSyntaxUtils', () => {
         'example.com##.ad:matches-path(/a)',
         'example.com##.ad:matches-media(print)',
         '||example.org^$from=example.com',
+        'example.com/path##.ad',
+        '||example.org^$3p,domain=example.com',
         // Without an AdGuard equivalent
+        '||example.org^$from=example.com,redirect=unknown.js',
+        String.raw`[$domain=example.com|/a\,b/]##+js(rpnt, a)`,
         'example.com##+js(nowoif)',
         'example.com##+js(rpnt, a, b)',
         'example.com##.ad:others()',

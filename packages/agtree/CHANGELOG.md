@@ -124,8 +124,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   not a comment.
 - **BREAKING:** white space in a comma-separated domain list, e.g.
   `example.com, example.org##.ad`, is an `AdblockSyntaxError`.
-- **BREAKING:** a `~` at the end of a domain, e.g. `example.com~##.ad`, is an
-  `AdblockSyntaxError`.
+- **BREAKING:** a `~` at the end of a domain, e.g. `example.com~##.ad`, or two
+  `~` in it, e.g. `example.com~~example.net##.ad`, are an `AdblockSyntaxError`.
 - **BREAKING:** an unknown flag of a regexp domain is an `AdblockSyntaxError` if
   another domain follows, e.g. `/a/z,example.com##.ad`.
 - **BREAKING:** an `#$#` rule with an empty block, e.g. `#$#body { ; }` or
@@ -134,8 +134,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `#$#.ad { color: red`, if it does not start with a word that can be a snippet
   name.
 - **BREAKING:** an empty `#%#//scriptlet()` call is allowed only in an exception
-  rule. An empty call in an Adblock Plus snippet chain is an
-  `AdblockSyntaxError`.
+  rule.
 - **BREAKING:** `:remove()` with an argument, e.g. `##.ad:remove(1)`, is an
   `AdblockSyntaxError`. So is `:matches-path()` or `:matches-media()` without an
   argument.
@@ -305,7 +304,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `:matches-media()` converts to an AdGuard CSS injection rule with a media
   query, e.g. `##.ad:matches-media(print)` to
   `#$#@media print { .ad { display: none !important; } }`. The negated operator
-  converts to `@media not` if the query has no media type and no comma.
+  converts to `@media not`, except for a query with a comma, with `only`, or with
+  `not` before a media type.
 - **BREAKING:** conversion to AdGuard syntax reports an error instead of
   returning a rule that does not work or has another meaning. This includes
   redirect resources without an AdGuard equivalent, e.g. `$redirect=unknown`,
@@ -326,11 +326,15 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A cosmetic rule with the path `/`, e.g. `example.org/##.ad`, converts to
   `[$path=/]example.org##.ad`.
 - A rule with `:matches-path()` applies to the same pages after its conversion,
-  e.g. `##.ad:matches-path(/a,b)` converts to `[$path=/\/a\,b/]##.ad`.
+  e.g. `##.ad:matches-path(/a,b)` converts to `[$path=/\/a\,b/]##.ad`. Only the
+  letter case is different: `$path` ignores it.
 - **BREAKING:** `:matches-path()` with an invalid regular expression or with the
   `u` flag is a conversion error.
 - Converted scriptlet arguments keep their values, e.g. `##+js(aeld, a\'b)`
   converts to `#%#//scriptlet("ubo-aeld", "a\'b")`.
+- **BREAKING:** a scriptlet with both `\'` and `\"` in its arguments, e.g.
+  `##+js(aeld, a\'b\"c)`, is a conversion error, because no AdGuard quotes keep
+  these values.
 - Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled
   escapes.
 - `! Diff-Path:`, `! Diff-Name:`, `! Diff-Expires:` and `! Redirect:` are parsed
@@ -341,6 +345,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   character. So the generator keeps values such as `[a="x\\"]` and `a\\\,b`.
 - `!+ PLATFORM()` is generated without changes.
 - The range of a syntax error never ends after the end of the rule.
+- A uBlock Origin scriptlet rule with `:matches-path()`, e.g.
+  `##+js(aopr, a):matches-path(/page)`, is generated without changes.
 - **BREAKING:** `:matches-media()`, `:style()` and `:remove()` after a uBlock
   Origin scriptlet are a part of its last argument, as in uBlock Origin, e.g. the
   argument is `a):matches-media(print` in `##+js(aopr, a):matches-media(print)`.
