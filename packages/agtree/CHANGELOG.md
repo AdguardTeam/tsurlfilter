@@ -115,18 +115,17 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   not a comment.
 - **BREAKING:** white space in a comma-separated domain list, e.g.
   `example.com, example.org##.ad`, is an `AdblockSyntaxError`.
-- **BREAKING:** two `~` in a row or a `~` at the end of a domain, e.g.
-  `example.com~##.ad`, is an `AdblockSyntaxError`.
+- **BREAKING:** a `~` at the end of a domain, e.g. `example.com~##.ad`, or two
+  `~` in it, e.g. `example.com~~example.net##.ad`, are an `AdblockSyntaxError`.
 - **BREAKING:** an unknown flag of a regexp domain is an `AdblockSyntaxError` if
   another domain follows, e.g. `/a/z,example.com##.ad`.
 - **BREAKING:** an `#$#` rule with an empty block, e.g. `#$#body { ; }` or
-  `#$#log {}`, with an at-rule other than `@media` in place of the selector, or
-  with an `@media` in another `@media` is an `AdblockSyntaxError`. So is a rule
-  with an unclosed block, e.g. `#$#.ad { color: red`, if it does not start with a
-  word that can be a snippet name.
+  `#$#log {}`, or with an `@media` in another `@media` is an
+  `AdblockSyntaxError`. So is a rule with an unclosed block, e.g.
+  `#$#.ad { color: red`, if it does not start with a word that can be a snippet
+  name.
 - **BREAKING:** an empty `#%#//scriptlet()` call is allowed only in an exception
-  rule. `##+js` without parentheses and an empty call in an Adblock Plus snippet
-  chain are an `AdblockSyntaxError`.
+  rule.
 - **BREAKING:** `:remove()` with an argument, e.g. `##.ad:remove(1)`, is an
   `AdblockSyntaxError`. So is `:matches-path()` or `:matches-media()` without an
   argument.
@@ -279,9 +278,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
-- `:matches-path()` after a uBlock Origin scriptlet, e.g.
-  `##+js(aopr, a):matches-path(/page)`, is a modifier of the rule and not a part
-  of the last argument. Another modifier after it is an `AdblockSyntaxError`.
+- A uBlock Origin scriptlet rule with `:matches-path()`, e.g.
+  `##+js(aopr, a):matches-path(/page)`, is generated without changes.
+- **BREAKING:** `:matches-media()`, `:style()` and `:remove()` after a uBlock
+  Origin scriptlet are a part of its last argument, as in uBlock Origin, e.g. the
+  argument is `a):matches-media(print` in `##+js(aopr, a):matches-media(print)`.
+- **BREAKING:** another modifier after the `:matches-path()` of a uBlock Origin
+  scriptlet, e.g. `##+js(aopr, a):matches-path(/page):matches-media(print)`, is
+  an `AdblockSyntaxError`.
 - A scriptlet argument can end with a backslash, e.g. `##+js(x, b\)`.
 - Only a whole `remove: true` declaration makes a removal rule, so
   `(remove: true)` does not.
