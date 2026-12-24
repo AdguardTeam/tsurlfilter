@@ -1861,7 +1861,6 @@
             "SYNTAX_UNKNOWN": "const",
             "ScanCallback": "type",
             "ScanErrorCallback": "type",
-            "ScannedRuleInfo": "interface",
             "ScriptletInjectionRule": "interface",
             "ScriptletInjectionRuleBody": "interface",
             "SelectorCombinator": "interface",

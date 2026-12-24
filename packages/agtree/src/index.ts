@@ -53,7 +53,6 @@ export type {
     ScanCallback,
     EmptyLineCallback,
     ScanErrorCallback,
-    ScannedRuleInfo,
     FilterListParseOptions,
 } from './filter-list';
 // Re-export the intended AST node vocabulary from `./nodes` as an explicit
