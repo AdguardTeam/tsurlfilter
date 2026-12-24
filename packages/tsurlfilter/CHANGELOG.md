@@ -30,10 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `#$#.ad { remove: true; padding: 0; }`, removes the element.
 - An empty `#%#//scriptlet()` is loaded only as an exception rule.
 - A line such as `## .ad` is loaded as an element hiding rule, not as a comment.
-- uBlock Origin and Adblock Plus scriptlet, HTML filtering and CSS rules without
-  an AdGuard equivalent, e.g. `example.com##+js(rpnt, …)`, are not loaded and are
-  listed in the conversion errors of the filter list. So are rules with an unknown
-  redirect resource, `:others()` or `:watch-attr()`.
+- **BREAKING:** rules without an AdGuard equivalent, e.g.
+  `##.ad:matches-media(print):remove()` or `||example.com^$~inline-script`, are not
+  loaded.
+- Rules without an AdGuard equivalent, e.g. `example.com##+js(rpnt, …)`, and rules
+  with an unknown redirect resource are listed in the conversion errors of the
+  filter list.
 - **BREAKING:** `RuleFactory.createRule()` returns `null` for uBlock Origin and
   Adblock Plus scriptlet, HTML filtering and CSS rules, e.g. `##^div`. Convert
   such a rule to AdGuard syntax first.
@@ -63,11 +65,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `||example.com^$removeparam=/^id$$/` or `[$path=/a|b##c/]example.com##.ad`.
 - uBlock Origin rules with `$from` are loaded as rules with `$domain`.
 - uBlock Origin rules with `:matches-path()`, e.g.
-  `example.com##.ad:matches-path(/a,b)`, apply to the right pages.
+  `example.com##.ad:matches-path(/a,b)`, apply to the right pages. The letter case
+  of the path is ignored.
 - Rules with the path `/`, e.g. `example.org/##.ad`, are loaded.
 - A rule whose pattern is one capital letter, e.g. `[$path=A]##.ad`, applies.
+- `RuleSyntaxUtils.isRuleForUrl()` and `RuleSyntaxUtils.isRuleForDomain()` return
+  `false` for a host rule, e.g. `0.0.0.0 example.com`, and do not throw an error.
 - `RuleSyntaxUtils.isRuleForUrl()` and `RuleSyntaxUtils.isRuleForDomain()` also
-  find uBlock Origin rules with `$from`, `:matches-path()` or `:matches-media()`.
+  find rules with `$from`, `:matches-path()`, a modifier alias such as `$3p`, or a
+  path in the domain list, e.g. `example.com/path##.ad`.
 - `Engine` applies HTML filtering rules with a separator in the body, e.g.
   `example.com$$div:contains(a$$b)`, and rules with a modifier list and a `]` in the
   domain, e.g. `[$path=/page]/^[a-z]+\.com$/##.ad`, on the right pages.

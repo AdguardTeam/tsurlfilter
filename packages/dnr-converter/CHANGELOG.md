@@ -24,8 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `||example.com^$badfilter,removeparam=/a$b/`, disables the rule.
 - The first rule of a filter that starts with a byte order mark is converted
   correctly, and the text of its source rule has no byte order mark.
-- uBlock Origin redirect resources, e.g. `noop-vast2.xml`, convert to the
-  AdGuard resources, and a rule with a resource that AdGuard does not have is
+- uBlock Origin redirect resources, e.g. `google-analytics.com/analytics.js`,
+  convert to the AdGuard resources.
+- **BREAKING:** a rule with a redirect resource that AdGuard does not have is
   reported as an error.
 
 ### Security
