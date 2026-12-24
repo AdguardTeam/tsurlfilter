@@ -1,6 +1,6 @@
 /* eslint-disable no-param-reassign */
 import { type FilterList } from '../nodes';
-import { EMPTY, LF } from '../utils/constants';
+import { BOM, EMPTY, LF } from '../utils/constants';
 
 import { BaseGenerator } from './base-generator';
 import { RuleGenerator } from './rule-generator';
@@ -19,7 +19,7 @@ export class FilterListGenerator extends BaseGenerator {
      * @returns Serialized filter list.
      */
     public static generate(ast: FilterList, tolerant = true): string {
-        let result = EMPTY;
+        let result = ast.byteOrderMark ? BOM : EMPTY;
 
         for (let i = 0; i < ast.children.length; i += 1) {
             const rule = ast.children[i];
@@ -35,9 +35,9 @@ export class FilterListGenerator extends BaseGenerator {
                 }
             }
 
-            // Separate rules with a line feed, but do not append a trailing
-            // newline after the last rule.
-            if (i !== ast.children.length - 1) {
+            // Separate rules with a line feed. The last rule has one only if the
+            // list has it.
+            if (i !== ast.children.length - 1 || ast.trailingLineBreak) {
                 result += LF;
             }
         }

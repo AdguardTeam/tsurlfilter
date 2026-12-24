@@ -65,13 +65,13 @@ describe('conversion differences from previous AGTree versions', () => {
         expect(convert(`example.com#%#//scriptlet('${adg}')`).ubo()).toEqual([`example.com##+js(${ubo})`]);
     });
 
-    it.fails('[AG-63802] uses the uBlock Origin resource name of the amazon-apstag scriptlet', () => {
+    it.fails('[library-defect] uses the uBlock Origin resource name of the amazon-apstag scriptlet', () => {
         expect(convert("example.com#%#//scriptlet('amazon-apstag')").ubo()).toEqual([
             'example.com##+js(amazon_apstag)',
         ]);
     });
 
-    it.fails('[AG-63802] does not convert a scriptlet to a removed uBlock Origin scriptlet', () => {
+    it.fails('[library-defect] does not convert a scriptlet to a removed uBlock Origin scriptlet', () => {
         expect(() => convert("example.com#%#//scriptlet('googletagservices-gpt')").ubo()).toThrow(
             /not supported in uBlock Origin/,
         );
@@ -115,7 +115,7 @@ describe('conversion differences from previous AGTree versions', () => {
         ]);
     });
 
-    it.fails('[AG-63802] does not repeat a resource type that the source rule already has', () => {
+    it.fails('[library-defect] does not repeat a resource type that the source rule already has', () => {
         expect(convert('||example.com^$xmlhttprequest,redirect=noopjson').ubo()).toEqual([
             '||example.com^$xhr,redirect=noop.json',
         ]);

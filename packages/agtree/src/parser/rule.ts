@@ -270,9 +270,9 @@ export class StructuralRuleParser implements RootParser<RuleParserOptions> {
                         // skipWs advances past the single optional whitespace token that
                         // follows the separator (same logic as parseCommonCosmeticHeader).
                         const sepTokCount = RuleClassifier.cosmeticSepTokenCount(classified);
-                        const peekTi = skipWs(ctx, sepTokenIndex + sepTokCount);
+                        const peekTi = skipWs(ctx, sepTokenIndex + sepTokCount, endTi);
 
-                        if (peekTi < ctx.tokenCount
+                        if (peekTi < endTi
                             && ctx.types[peekTi] === TokenType.Caret) {
                             // uBO HTML filtering rule. The dedicated parser
                             // handles header writing, the `^` skip, the

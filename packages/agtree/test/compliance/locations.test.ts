@@ -27,7 +27,11 @@ describe('location compliance', () => {
                     const unlocated = parseAst(testCase.input, testCase.options, configuration);
                     context.actual = fromAst(located);
                     expect(fromAst(located)).toEqual(fromAst(unlocated));
-                    expect(located).toMatchObject({ start: 0, end: testCase.input.length });
+                    expect(located).toMatchObject({
+                        // A byte order mark is not part of the line
+                        start: testCase.input.startsWith('\uFEFF') ? 1 : 0,
+                        end: testCase.input.length,
+                    });
                     expect(unlocated).not.toHaveProperty('start');
                     expect(unlocated).not.toHaveProperty('end');
                     for (const [path, [substring, occurrence]] of Object.entries(context.expected.loc ?? {})) {

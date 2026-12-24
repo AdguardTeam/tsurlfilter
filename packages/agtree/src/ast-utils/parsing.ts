@@ -11,8 +11,8 @@ import { ListAstBuilder } from '../ast-builder/misc/list';
 import { ModifierAstBuilder } from '../ast-builder/misc/modifier';
 import { RuleParserPipeline } from '../ast-builder/rule-parser';
 import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
-import { CapacityOverflowError, REGION_DOMAINS, REGION_TOKENS } from '../errors/capacity-overflow-error';
-import { MAX_DOMAIN_CAPACITY, MAX_TOKEN_CAPACITY } from '../limits';
+import { CapacityOverflowError, REGION_DOMAINS } from '../errors/capacity-overflow-error';
+import { MAX_DOMAIN_CAPACITY } from '../limits';
 import {
     type AppList,
     type DomainList,
@@ -71,30 +71,6 @@ const modifierCtx = createParserContext(TOKEN_CAPACITY, 1, 0);
  * allocate a tokenizer and parser context per candidate rule.
  */
 const htmlBodyParser = new RuleParserPipeline();
-
-/**
- * Tokenizes `value` fully into `tokenizer`, growing the token buffer on
- * overflow until the entire source is consumed. Shared by the list and
- * modifier parsers, which both drive a reused tokenizer to completion.
- *
- * @param tokenizer Tokenizer to run (reused across calls).
- * @param value Source string to tokenize.
- *
- * @throws {CapacityOverflowError} If the token buffer cannot grow further.
- */
-const tokenizeFully = (tokenizer: Tokenizer, value: string): void => {
-    tokenizer.setSource(value, 0);
-
-    while (!tokenizer.eof()) {
-        const requested = Math.min(tokenizer.types.length * 2, MAX_TOKEN_CAPACITY);
-        if (requested <= tokenizer.types.length) {
-            throw new CapacityOverflowError(REGION_TOKENS, requested, MAX_TOKEN_CAPACITY);
-        }
-        tokenizer.growCapacity(requested);
-        // Re-tokenize from the start with the grown buffer.
-        tokenizer.setSource(value, 0);
-    }
-};
 
 /**
  * Builds a best-effort {@link Modifier} node whose name is the raw string.
@@ -318,7 +294,7 @@ const preparseListRecords = (
     recordsOffset: number;
 } => {
     validateListSyntax(value, separator, allowRegex);
-    tokenizeFully(listTokenizer, value);
+    listTokenizer.tokenizeRange(value);
 
     const ctx = listCtx;
     initParserContext(ctx, value, listTokenizer);
@@ -491,7 +467,7 @@ export const parseModifier = (value: string, isLocIncluded = false): Modifier =>
         return createFallbackModifier(value);
     }
 
-    tokenizeFully(modifierTokenizer, value);
+    modifierTokenizer.tokenizeRange(value);
 
     const ctx = modifierCtx;
     initParserContext(ctx, value, modifierTokenizer);

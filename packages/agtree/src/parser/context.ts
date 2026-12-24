@@ -60,7 +60,7 @@ export const CTX_STATUS_HARD_CAP = 2;
 const DATA_HEADER_SIZE = Math.max(NR_MODIFIER_RECORDS_OFFSET, CR_MODIFIER_RECORDS_OFFSET);
 
 /**
- * Default maximum number of tokens per rule.
+ * Default initial number of tokens per rule.
  * Shared default across network and comment rules.
  */
 const DEFAULT_TOKEN_CAPACITY = 1024;
@@ -104,17 +104,17 @@ export interface ParserContext {
     data: Int32Array;
 
     /**
-     * Maximum number of modifiers the buffer can hold.
+     * Number of modifiers that the buffer can hold now.
      */
     maxMods: number;
 
     /**
-     * Maximum number of domains the buffer can hold.
+     * Number of domains that the buffer can hold now.
      */
     maxDomains: number;
 
     /**
-     * Maximum number of Int32 slots for the scriptlet body region.
+     * Number of Int32 slots that the scriptlet body region has now.
      */
     maxScriptletBody: number;
 
@@ -165,9 +165,9 @@ export interface ParserContext {
 /**
  * Compute the total `ctx.data` length needed for given capacity triple.
  *
- * @param maxMods Maximum modifier records.
- * @param maxDomains Maximum domain records.
- * @param maxScriptletBody Maximum scriptlet body slots.
+ * @param maxMods Number of modifier records.
+ * @param maxDomains Number of domain records.
+ * @param maxScriptletBody Number of scriptlet body slots.
  *
  * @returns Required `Int32Array` length.
  */
@@ -189,10 +189,10 @@ function computeDataLength(maxMods: number, maxDomains: number, maxScriptletBody
 /**
  * Creates a pre-allocated ParserContext.
  *
- * @param tokenCapacity Maximum number of tokens.
- * @param modifierCapacity Maximum number of modifiers.
- * @param domainCapacity Maximum number of domains.
- * @param scriptletBodyCapacity Maximum scriptlet body Int32 slots.
+ * @param tokenCapacity Initial number of tokens.
+ * @param modifierCapacity Initial number of modifiers.
+ * @param domainCapacity Initial number of domains.
+ * @param scriptletBodyCapacity Initial number of scriptlet body Int32 slots.
  * @param grow Whether buffers may grow dynamically on overflow.
  *
  * @returns A new ParserContext ready for use.
@@ -412,12 +412,12 @@ export function tokenStart(ctx: ParserContext, ti: number): number {
  *
  * @param ctx Parser context.
  * @param ti Current token index.
- * @param end Exclusive upper bound (defaults to `ctx.tokenCount`).
+ * @param end Exclusive upper bound. Tokens at or after it are never read.
  *
  * @returns Token index after optional whitespace.
  */
-export function skipWs(ctx: ParserContext, ti: number, end?: number): number {
-    return ti < (end ?? ctx.tokenCount) && ctx.types[ti] === TokenType.Whitespace ? ti + 1 : ti;
+export function skipWs(ctx: ParserContext, ti: number, end: number): number {
+    return ti < end && ctx.types[ti] === TokenType.Whitespace ? ti + 1 : ti;
 }
 
 /**
@@ -489,7 +489,7 @@ export function domainRecordsOffset(ctx: ParserContext): number {
  * modifier stride cannot drift between files.
  *
  * @param dataOffset Offset within `ctx.data` where the CR header starts.
- * @param maxMods Maximum number of modifier records in the buffer.
+ * @param maxMods Number of modifier records that the buffer can hold.
  *
  * @returns Absolute offset of the first domain record.
  */

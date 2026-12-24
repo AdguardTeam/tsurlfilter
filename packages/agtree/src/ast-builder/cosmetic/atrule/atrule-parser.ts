@@ -78,7 +78,7 @@ export class CssAtRulePipeline {
         const { tokenizer, ctx } = this;
 
         // Stage 1: tokenize
-        tokenizer.setSource(source, 0);
+        tokenizer.tokenizeRange(source);
         initParserContext(ctx, source, tokenizer, 0);
 
         // Stage 2: structural parse

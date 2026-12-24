@@ -10,7 +10,7 @@
  */
 export interface ParserCapacity {
     /**
-     * Maximum number of tokens per tokenize call.
+     * Initial number of tokens that the buffers hold for one rule.
      *
      * The default depends on the parser: `RuleParserPipeline` uses 1024 and
      * `FilterListScanner` uses 2048.
@@ -20,7 +20,7 @@ export interface ParserCapacity {
     tokenCapacity?: number;
 
     /**
-     * Maximum number of modifier records per rule.
+     * Initial number of modifier records that the buffers hold for one rule.
      *
      * Cosmetic selectors use their own fixed region. Comment rules are bounded
      * by their hint and agent limits instead of this value.
@@ -30,7 +30,7 @@ export interface ParserCapacity {
     itemCapacity?: number;
 
     /**
-     * Maximum items in the secondary data region (domains).
+     * Initial number of items in the secondary data region (domains).
      *
      * @default 128
      */
@@ -39,7 +39,7 @@ export interface ParserCapacity {
     /**
      * Whether buffers may grow dynamically on overflow (up to hard caps).
      *
-     * When `false`, overflow sets `status = 1` and the pipeline parser throws.
+     * When `false`, the capacities above are maximums: overflow sets `status = 1` and the pipeline parser throws.
      * When `true` (default), buffers grow automatically up to the hard caps.
      *
      * @default true

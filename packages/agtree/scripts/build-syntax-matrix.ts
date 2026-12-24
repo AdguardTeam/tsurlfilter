@@ -114,7 +114,6 @@ const CURATED_FACT_DEFECTS = new Set([
     'CMT-03',
     'PRE-04',
     'PRE-07',
-    'LIST-01',
     'MODG-04',
     'SCRG-14',
 ]);
@@ -178,10 +177,6 @@ const EDGE_CASE_MARKERS: Readonly<Record<string, Pick<Case, 'known' | 'factsKnow
     'doc-comment-011': { factsKnown: KnownIssue.LibraryDefect },
     'doc-comment-014': { known: KnownIssue.V6Architecture },
     'doc-comment-015': { known: KnownIssue.LibraryDefect },
-    'doc-list-001': { factsKnown: KnownIssue.LibraryDefect, roundTripKnown: KnownIssue.LibraryDefect },
-    'doc-list-002': { factsKnown: KnownIssue.LibraryDefect, roundTripKnown: KnownIssue.LibraryDefect },
-    'doc-list-004': { factsKnown: KnownIssue.LibraryDefect, roundTripKnown: KnownIssue.LibraryDefect },
-    'doc-list-005': { factsKnown: KnownIssue.LibraryDefect, roundTripKnown: KnownIssue.LibraryDefect },
 };
 const CURATED_CASE_OVERRIDES: Readonly<Record<string, CuratedCaseOverride>> = {
     'NET-07': { input: 'ads.example.com', type: 'HostRule', options: { hostRules: true } },
@@ -211,7 +206,11 @@ const CURATED_CASE_OVERRIDES: Readonly<Record<string, CuratedCaseOverride>> = {
         exception: true,
     },
     'RES-01': { input: '*$script,denyallow=example.com,to=example.org' },
-    'LIST-01': { input: '\uFEFF[Adblock Plus 2.0]', type: 'AgentCommentRule' },
+    'LIST-01': {
+        input: '\uFEFF[Adblock Plus 2.0]',
+        type: 'AgentCommentRule',
+        roundTripOutput: '[Adblock Plus 2.0]',
+    },
     'MODG-08': {
         input: '||example.com^$',
         error: true,
@@ -1046,7 +1045,8 @@ function curatedCase(row: Construct): CaseDraft | null {
         result.dialects = dialectRejections(ABP_DISABLED, ABP_CURATED.get(row.id)!);
     }
     if (override.roundTripOutput !== undefined) {
-        result.roundTrip = RoundTripMode.Normalized;
+        const onlyWhitespace = input.replace(/\s+/g, '') === override.roundTripOutput.replace(/\s+/g, '');
+        result.roundTrip = onlyWhitespace ? RoundTripMode.Whitespace : RoundTripMode.Normalized;
         result.roundTripOutput = override.roundTripOutput;
     }
     return result;

@@ -406,8 +406,8 @@ export class UboCssInjectionAstBuilder {
      * @param source Source string.
      * @param data Int32Array with parsed data.
      * @param dataOffset Offset within `data` where the cosmetic rule header starts.
-     * @param maxMods Maximum modifier capacity (for computing domain offset).
-     * @param maxDomains Maximum domain capacity (currently unused; reserved for symmetry).
+     * @param maxMods Number of modifier records that `data` can hold (for computing domain offset).
+     * @param maxDomains Number of domain records that `data` can hold (currently unused; reserved for symmetry).
      * @param options Parse options.
      *
      * @returns CssInjectionRule AST node.
@@ -702,9 +702,7 @@ export class UboCssInjectionAstBuilder {
         const { tokenizer, ctx } = ensureSubParserContext();
 
         return tryCssSubParse(ctx, () => {
-            tokenizer.source = cleanedSelector;
-            tokenizer.offset = 0;
-            tokenizer.tokenize();
+            tokenizer.tokenizeRange(cleanedSelector);
             initParserContext(ctx, cleanedSelector, tokenizer);
 
             SelectorListParser.parse(ctx, 0, ctx.tokenCount, 0, DEFAULT_MAX_COMPLEX);
@@ -767,9 +765,7 @@ export class UboCssInjectionAstBuilder {
         const { tokenizer, ctx } = ensureSubParserContext();
 
         return tryCssSubParse(ctx, () => {
-            tokenizer.source = declText;
-            tokenizer.offset = 0;
-            tokenizer.tokenize();
+            tokenizer.tokenizeRange(declText);
             initParserContext(ctx, declText, tokenizer);
 
             DeclarationListParser.parse(ctx, 0, ctx.tokenCount, 0, DEFAULT_MAX_DECLARATIONS);

@@ -54,7 +54,7 @@ export class CommentParser implements StructuralParser {
     public static parse(ctx: ParserContext, startTi = 0, endTi = ctx.tokenCount, dataOffset = 0): void {
         const { types } = ctx;
 
-        const ti = skipWs(ctx, startTi);
+        const ti = skipWs(ctx, startTi, endTi);
 
         if (ti >= endTi) {
             SimpleCommentParser.parse(ctx, startTi, endTi, dataOffset);
@@ -100,13 +100,13 @@ export class CommentParser implements StructuralParser {
 
             // Determine whether it is Config, Metadata, or Simple by inspecting
             // the text that follows `!` (after optional whitespace).
-            const textTi = skipWs(ctx, ti + 1);
+            const textTi = skipWs(ctx, ti + 1, endTi);
 
             if (textTi < endTi) {
                 const textOff = tokenStart(ctx, textTi);
 
                 // Metadata: `! Header: value`
-                if (isMetadataComment(ctx.source, textOff)) {
+                if (isMetadataComment(ctx.source, textOff, ctx.ends[endTi - 1])) {
                     MetadataCommentParser.parse(ctx, startTi, endTi, dataOffset);
                     return;
                 }
@@ -115,12 +115,12 @@ export class CommentParser implements StructuralParser {
 
         // Metadata: `# Header: value`
         if (t0 === TokenType.HashMark) {
-            const textTi = skipWs(ctx, ti + 1);
+            const textTi = skipWs(ctx, ti + 1, endTi);
 
             if (textTi < endTi) {
                 const textOff = tokenStart(ctx, textTi);
 
-                if (isMetadataComment(ctx.source, textOff)) {
+                if (isMetadataComment(ctx.source, textOff, ctx.ends[endTi - 1])) {
                     MetadataCommentParser.parse(ctx, startTi, endTi, dataOffset);
                     return;
                 }

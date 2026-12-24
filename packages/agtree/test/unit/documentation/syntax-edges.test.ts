@@ -107,25 +107,25 @@ describe('special syntax edges', () => {
         expect(fromAst(list.children[1]).pattern).toBe('b');
     });
 
-    it.fails('[library-defect] trims a trailing carriage return in the rule API — remove `known` if fixed', () => {
+    it('trims a trailing carriage return in the rule API', () => {
         expect(fromAst(parseAst('||example.com^\r')).pattern).toBe('||example.com^');
     });
 
-    it.fails('[library-defect] removes a trailing carriage return during generation — remove `known` if fixed', () => {
+    it('removes a trailing carriage return during generation', () => {
         expect(generateRule(parseAst('||example.com^\r'))).toBe('||example.com^');
     });
 
-    it.fails('[library-defect] treats a final carriage return as a line terminator — remove `known` if fixed', () => {
+    it('treats a final carriage return as a line terminator', () => {
         const list = parseList('||example.com^\r');
         expect(list.children).toHaveLength(1);
         expect(fromAst(list.children[0]).pattern).toBe('||example.com^');
     });
 
-    it.fails('[library-defect] keeps form feed inside one list rule — remove `known` if this passes', () => {
+    it('keeps form feed inside one list rule', () => {
         expect(parseList('a.com##+js(nowoif)\fb.com##+js(nowoif)').children).toHaveLength(1);
     });
 
-    it.fails('[library-defect] keeps form feed inside one AST conversion — remove `known` if this passes', () => {
+    it('keeps form feed inside one AST conversion', () => {
         const input = 'a.com##+js(nowoif)\fb.com##+js(nowoif)';
         const converted = FilterListConverter.convertToAdg(parseList(input));
         expect(converted.result.children).toHaveLength(1);

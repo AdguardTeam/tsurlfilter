@@ -1403,7 +1403,9 @@
             "kind": "Pattern"
           }
         }
-      ]
+      ],
+      "byteOrderMark": false,
+      "trailingLineBreak": false
     },
     "withLocations": {
       "type": "FilterList",
@@ -1443,6 +1445,8 @@
           "end": 24
         }
       ],
+      "byteOrderMark": false,
+      "trailingLineBreak": false,
       "start": 0,
       "end": 24
     }
@@ -1463,7 +1467,9 @@
             "message": "Empty modifiers are not allowed"
           }
         }
-      ]
+      ],
+      "byteOrderMark": false,
+      "trailingLineBreak": false
     },
     "withLocations": {
       "type": "FilterList",
@@ -1484,6 +1490,8 @@
           "end": 15
         }
       ],
+      "byteOrderMark": false,
+      "trailingLineBreak": false,
       "start": 0,
       "end": 15
     }

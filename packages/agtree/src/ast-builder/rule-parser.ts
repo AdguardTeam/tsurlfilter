@@ -6,6 +6,7 @@
  */
 
 import { ProductCode } from '../compatibility-tables/platform';
+import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
 import {
     CapacityOverflowError,
     REGION_DOMAINS,
@@ -59,6 +60,10 @@ import {
 import { isHostRuleCandidate } from '../parser/host-candidate';
 import { RuleKind, StructuralRuleParser } from '../parser/rule';
 import { Tokenizer } from '../tokenizer/tokenizer';
+import { findLineEnd } from '../utils/lines/find-line-end';
+import { firstLineStart } from '../utils/lines/first-line-start';
+import { skipLineBreak } from '../utils/lines/skip-line-break';
+import { findRuleEnd, findRuleStart, isBlankLine } from '../utils/rule-range';
 import { SYNTAX_ALL, SYNTAX_UNKNOWN } from '../utils/syntax-flags';
 
 import type { ParserCapacity } from './capacity';
@@ -74,15 +79,9 @@ import { NetworkRuleAstBuilder } from './network/network-rule';
 import type { ParseOptions } from './options';
 
 /**
- * Default maximum number of tokens per rule.
- * Handles both network and comment rules with varying complexity.
+ * Initial number of tokens that the buffers hold. They grow for a longer rule.
  */
 const DEFAULT_TOKEN_CAPACITY = 1024;
-
-/**
- * Error message emitted when the token buffer reaches the hard cap with growth disabled.
- */
-const ERR_TOKEN_BUFFER_OVERFLOW = 'Parser token buffer overflow: rule too large for current capacity';
 
 /**
  * Error message emitted when the data buffer overflows after a successful tokenizer pass.
@@ -108,6 +107,18 @@ function hardCapForRegion(region: CapacityRegion): number {
             throw new Error(`Unhandled capacity region: ${unhandled}`);
         }
     }
+}
+
+/**
+ * Creates the error for a rule with a line break in it.
+ *
+ * @param source Rule source text.
+ * @param offset Offset of the line break.
+ *
+ * @returns Error with the range of the line break.
+ */
+function createLineBreakError(source: string, offset: number): AdblockSyntaxError {
+    return new AdblockSyntaxError('A rule cannot contain a line break', offset, skipLineBreak(source, offset));
 }
 
 /**
@@ -254,22 +265,30 @@ export class RuleParserPipeline {
     }
 
     /**
-     * Parse an adblock rule string into an AST node.
+     * Parses an adblock rule string into an AST node.
+     *
+     * White space around the rule, also a line break, is not part of the rule.
+     * The location of the node covers it, except for a byte order mark at the
+     * start of the source.
      *
      * @param source Rule source string.
      * @param options Parsing options (location, raws).
      *
      * @returns Parsed rule AST node.
      *
-     * @throws For unsupported cosmetic rule types.
+     * @throws AdblockSyntaxError (or its subclasses) for syntactically invalid
+     *   rule input, and for a line break inside the rule.
+     * @throws CapacityOverflowError on hard-cap overflow.
+     * @throws Error when a buffer overflows with growth disabled, and for a rule
+     *   type that the options disable.
      */
     public parse(source: string, options?: ParseOptions): AnyRule {
-        if (source.trim().length === 0) {
+        const start = findRuleStart(source, 0, source.length);
+        if (start === source.length) {
             return RuleParserPipeline.createEmptyRule(source, options);
         }
 
-        this.tokenize(source);
-        initParserContext(this.ctx, source, this.tokenizer);
+        this.loadRule(source, start);
         const kind = StructuralRuleParser.parse(this.ctx, 0, this.ctx.tokenCount, 0, options);
         this.surfaceStructuralOverflow();
 
@@ -287,10 +306,11 @@ export class RuleParserPipeline {
      * @throws CapacityOverflowError on hard-cap overflow.
      * @throws Error when the token buffer overflows with growth disabled.
      * @throws AdblockSyntaxError (or its subclasses) for syntactically invalid
-     *   rule input.
+     *   rule input, and for a line break inside the rule.
      */
     public parseStructural(source: string, options?: ParseOptions): StructuralParseResult {
-        if (source.trim().length === 0) {
+        const start = findRuleStart(source, 0, source.length);
+        if (start === source.length) {
             // Empty lines surface as Comment so callers skip them
             // (RuleFactory maps Comment → null). Reset the shared context so the
             // previous rule's source and structural data are not exposed through
@@ -303,8 +323,7 @@ export class RuleParserPipeline {
             return { kind: RuleKind.Comment, isHostCandidate: false, ctx: this.ctx };
         }
 
-        this.tokenize(source);
-        initParserContext(this.ctx, source, this.tokenizer);
+        this.loadRule(source, start);
         const kind = StructuralRuleParser.parse(this.ctx, 0, this.ctx.tokenCount, 0, options);
         this.surfaceStructuralOverflow();
 
@@ -335,7 +354,7 @@ export class RuleParserPipeline {
         options?: ParseOptions,
         knownHostCandidate?: boolean,
     ): AnyRule {
-        if (source.trim().length === 0) {
+        if (isBlankLine(source)) {
             return RuleParserPipeline.createEmptyRule(source, options);
         }
 
@@ -358,7 +377,7 @@ export class RuleParserPipeline {
         };
 
         if (options?.isLocIncluded) {
-            result.start = 0;
+            result.start = firstLineStart(source);
             result.end = source.length;
         }
 
@@ -366,33 +385,34 @@ export class RuleParserPipeline {
     }
 
     /**
-     * Tokenizes `source`, growing the token buffer as needed.
+     * Tokenizes the rule in `source` and loads the tokens into the context.
      *
-     * @param source Rule source string.
+     * @param source Rule source string. It must not be blank.
+     * @param start Offset of the first character of the rule.
      *
+     * @throws AdblockSyntaxError if the rule contains a line break.
      * @throws CapacityOverflowError on token hard-cap overflow.
      * @throws Error when growing is disabled and the token buffer overflows.
      */
-    private tokenize(source: string): void {
-        this.tokenizer.source = source;
-        this.tokenizer.offset = 0;
-        this.tokenizer.tokenize();
+    private loadRule(source: string, start: number): void {
+        const end = findRuleEnd(source, start, source.length);
 
-        // If the tokenizer didn't reach the end of the source, the buffer
-        // was exhausted. Grow and retokenize from scratch (offset = 0) until
-        // the full source is consumed or we hit the hard cap.
-        while (this.tokenizer.offset < source.length) {
-            if (!this.grow) {
-                throw new Error(ERR_TOKEN_BUFFER_OVERFLOW);
-            }
-            const requested = Math.min(this.tokenizer.types.length * 2, MAX_TOKEN_CAPACITY);
-            if (requested <= this.tokenizer.types.length) {
-                throw new CapacityOverflowError(REGION_TOKENS, requested, MAX_TOKEN_CAPACITY);
-            }
-            this.tokenizer.growCapacity(requested);
-            this.tokenizer.offset = 0;
-            this.tokenizer.tokenize();
+        try {
+            this.tokenizer.tokenizeRange(source, start, end, this.grow);
+        } catch (error: unknown) {
+            // A text with several lines can have too many tokens for one rule
+            const lineEnd = findLineEnd(source, start);
+            throw lineEnd < end ? createLineBreakError(source, lineEnd) : error;
         }
+
+        // The tokenizer has read every character, so a search for the line end
+        // here would only make the parsing of a rule slower
+        const { lineBreakOffset } = this.tokenizer;
+        if (lineBreakOffset !== -1) {
+            throw createLineBreakError(source, lineBreakOffset);
+        }
+
+        initParserContext(this.ctx, source, this.tokenizer, start);
     }
 
     /**
@@ -433,34 +453,42 @@ export class RuleParserPipeline {
         options?: ParseOptions,
         knownHostCandidate?: boolean,
     ): AnyRule {
-        if (kind === RuleKind.Network && options?.ignoreNetwork) {
-            return createIgnoredRule(source, RuleCategory.Network, options);
-        }
-        if (kind === RuleKind.Cosmetic && options?.ignoreCosmetic) {
-            return createIgnoredRule(source, RuleCategory.Cosmetic, options);
-        }
+        let result: AnyRule;
 
         switch (kind) {
             case RuleKind.Comment:
-                return CommentAstBuilder.parse(source, this.ctx.data, 0, options);
+                result = CommentAstBuilder.parse(source, this.ctx.data, 0, options);
+                break;
 
             case RuleKind.Network:
-                if (options?.parseHostRules && (knownHostCandidate ?? isHostRuleCandidate(this.ctx))) {
-                    const hostRule = HostRuleAstBuilder.parse(source, options);
-                    if (hostRule) {
-                        return hostRule;
-                    }
+                if (options?.ignoreNetwork) {
+                    return createIgnoredRule(source, RuleCategory.Network, options, firstLineStart(source));
                 }
-                return NetworkRuleAstBuilder.parse(source, this.ctx.data, 0, options);
+                result = (options?.parseHostRules && (knownHostCandidate ?? isHostRuleCandidate(this.ctx))
+                    ? HostRuleAstBuilder.parse(source, options)
+                    : null) ?? NetworkRuleAstBuilder.parse(source, this.ctx.data, 0, options);
+                break;
 
             case RuleKind.Cosmetic: {
+                if (options?.ignoreCosmetic) {
+                    return createIgnoredRule(source, RuleCategory.Cosmetic, options, firstLineStart(source));
+                }
                 const { data, maxMods, maxDomains } = this.ctx;
-                return RuleParserPipeline.dispatchCosmetic(source, data, 0, maxMods, maxDomains, options, this.ctx);
+                result = RuleParserPipeline.dispatchCosmetic(source, data, 0, maxMods, maxDomains, options, this.ctx);
+                break;
             }
 
             default:
                 throw new Error(`Unknown rule kind: ${kind}`);
         }
+
+        if (options?.isLocIncluded) {
+            // The whole source without a byte order mark
+            result.start = firstLineStart(source);
+            result.end = source.length;
+        }
+
+        return result;
     }
 
     /**
@@ -471,8 +499,8 @@ export class RuleParserPipeline {
      * @param source Source string.
      * @param data Parsed data buffer.
      * @param dataOffset Offset within `data` where the cosmetic rule header starts.
-     * @param maxMods Maximum modifier capacity used during parsing.
-     * @param maxDomains Maximum domain capacity used during parsing.
+     * @param maxMods Number of modifier records that `data` can hold.
+     * @param maxDomains Number of domain records that `data` can hold.
      * @param options Parse options.
      * @param ctx Optional parser context forwarded to builders that can
      *   perform direct token-based sub-parsing without re-tokenization.

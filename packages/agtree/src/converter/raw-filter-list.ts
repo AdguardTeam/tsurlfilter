@@ -23,7 +23,10 @@ import {
 } from '../parser/css/selector-list/selector-list';
 import { LF } from '../utils/constants';
 import { getErrorMessage } from '../utils/error';
-import { findNextLineBreak } from '../utils/line-break';
+import { findLineEnd } from '../utils/lines/find-line-end';
+import { firstLineStart } from '../utils/lines/first-line-start';
+import { skipLineBreak } from '../utils/lines/skip-line-break';
+import { isBlankLine } from '../utils/rule-range';
 
 import { BaseConverter } from './base-interfaces/base-converter';
 import { isConversionCandidate } from './candidate-filter';
@@ -47,27 +50,6 @@ export interface FilterListConvertOptions {
      * `errors` instead of throwing. Defaults to `true`.
      */
     tolerant?: boolean;
-}
-
-/**
- * Whether the `[start, end)` slice is empty or whitespace-only (no allocation).
- *
- * @param source Source text.
- * @param start Slice start (inclusive).
- * @param end Slice end (exclusive).
- *
- * @returns True when the slice contains only whitespace (space, tab, form feed,
- * vertical tab) or is empty.
- */
-function isBlank(source: string, start: number, end: number): boolean {
-    for (let i = start; i < end; i += 1) {
-        const c = source.charCodeAt(i);
-        // Space (0x20), tab (0x09), form feed (0x0c), vertical tab (0x0b).
-        if (c !== 0x20 && c !== 0x09 && c !== 0x0c && c !== 0x0b) {
-            return false;
-        }
-    }
-    return true;
 }
 
 /**
@@ -106,16 +88,19 @@ export class RawFilterListConverter extends BaseConverter {
         };
 
         const { length } = rawFilterList;
-        let offset = 0;
+        let offset = firstLineStart(rawFilterList);
+
+        // A byte order mark is not part of the first line
+        append(rawFilterList.slice(0, offset));
 
         while (offset < length) {
-            const [lineBreakIndex, lineBreakLen] = findNextLineBreak(rawFilterList, offset);
+            const lineBreakIndex = findLineEnd(rawFilterList, offset);
+            const nextOffset = skipLineBreak(rawFilterList, lineBreakIndex);
             const line = rawFilterList.slice(offset, lineBreakIndex);
-            const lineBreak = rawFilterList.slice(lineBreakIndex, lineBreakIndex + lineBreakLen);
-            const nextOffset = lineBreakIndex + lineBreakLen;
+            const lineBreak = rawFilterList.slice(lineBreakIndex, nextOffset);
 
             // Blank lines are copied verbatim and never parsed.
-            if (isBlank(rawFilterList, offset, lineBreakIndex)) {
+            if (isBlankLine(rawFilterList, offset, lineBreakIndex)) {
                 append(line + lineBreak);
                 offset = nextOffset;
                 continue;

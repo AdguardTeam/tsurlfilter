@@ -188,7 +188,7 @@ export class ModifierParser implements RecordParser {
         let modFlags = 0;
 
         // Skip whitespace before modifier
-        ti = skipWs(ctx, ti);
+        ti = skipWs(ctx, ti, tokenCount);
         if (ti >= tokenCount) {
             return -1;
         }
@@ -197,7 +197,7 @@ export class ModifierParser implements RecordParser {
         if (types[ti] === TokenType.Tilde) {
             modFlags |= MODIFIER_FLAG_NEGATED;
             ti += 1;
-            ti = skipWs(ctx, ti);
+            ti = skipWs(ctx, ti, tokenCount);
         }
 
         // Modifier name — expect identifier starting with Letter, Digit or Underscore.
@@ -219,7 +219,7 @@ export class ModifierParser implements RecordParser {
         const nameEndIdx = ctx.ends[ti - 1];
 
         // Skip whitespace after name
-        ti = skipWs(ctx, ti);
+        ti = skipWs(ctx, ti, tokenCount);
 
         // Check what follows the name
         let valStart = NO_VALUE;
@@ -231,7 +231,7 @@ export class ModifierParser implements RecordParser {
         } else if (types[ti] === TokenType.EqualsSign) {
             const equalsTi = ti;
             ti += 1; // consume =
-            ti = skipWs(ctx, ti);
+            ti = skipWs(ctx, ti, tokenCount);
 
             // Value starts here
             valTokenStartTi = ti;
@@ -243,7 +243,9 @@ export class ModifierParser implements RecordParser {
             // Dispatch to value parser based on modifier name
             let valEndTi: number;
 
-            if (ValueParser.isReplaceName(ctx.source, nameStartIdx, nameEndIdx)) {
+            if (ti >= tokenCount) {
+                valEndTi = ti;
+            } else if (ValueParser.isReplaceName(ctx.source, nameStartIdx, nameEndIdx)) {
                 valEndTi = ValueParser.parseReplace(ctx, ti, tokenCount);
             } else {
                 valEndTi = ValueParser.parseStandard(ctx, ti, tokenCount);

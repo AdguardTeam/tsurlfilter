@@ -1520,8 +1520,20 @@
             "issue": "public-api"
         },
         {
-            "current": "src/utils/line-break.ts",
-            "target": "src/shared/line-break.ts",
+            "current": "src/utils/lines/find-line-end.ts",
+            "target": "src/shared/lines/find-line-end.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/utils/lines/first-line-start.ts",
+            "target": "src/shared/lines/first-line-start.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/utils/lines/skip-line-break.ts",
+            "target": "src/shared/lines/skip-line-break.ts",
             "action": "move",
             "issue": "v6-architecture"
         },
@@ -1564,6 +1576,12 @@
         {
             "current": "src/utils/regexp.ts",
             "target": "src/shared/regexp.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/utils/rule-range.ts",
+            "target": "src/shared/rule-range.ts",
             "action": "move",
             "issue": "v6-architecture"
         },

@@ -19,7 +19,7 @@ describe('parsing differences from released versions', () => {
         expect(rule.syntax).toBe(SYNTAX_ADG);
     });
 
-    test.fails('[AG-63806] conditional and include directives have common syntax', () => {
+    test.fails('[v6-architecture] conditional and include directives have common syntax', () => {
         for (const source of ['!#if (adguard)', '!#else', '!#endif', '!#include a.txt']) {
             const rule = parser.parse(source) as CommentRule;
 
@@ -42,13 +42,13 @@ describe('parsing differences from released versions', () => {
         expect(rule.modifiers?.children.map((modifier) => modifier.name.value)).toEqual(['matches-path']);
     });
 
-    test.fails('[AG-63802] a pattern without a closing slash has kind Pattern', () => {
+    test.fails('[library-defect] a pattern without a closing slash has kind Pattern', () => {
         const rule = parser.parse('/api/events$xhr') as NetworkRule;
 
         expect(rule.pattern.kind).toBe(ValueKind.Pattern);
     });
 
-    test.fails('[AG-63802] a regex pattern with an unescaped inner slash has kind Regex', () => {
+    test.fails('[library-defect] a regex pattern with an unescaped inner slash has kind Regex', () => {
         const rule = parser.parse(String.raw`/\/ads\/2025/\d{2}\.jpg$/$image`) as NetworkRule;
 
         expect(rule.pattern.kind).toBe(ValueKind.Regex);

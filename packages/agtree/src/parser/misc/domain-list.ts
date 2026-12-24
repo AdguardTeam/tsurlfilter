@@ -63,7 +63,7 @@ export class DomainListParser implements StructuralParser {
     ): void {
         const { types } = ctx;
         let domainCount = 0;
-        let itemStartTi = skipWs(ctx, startTi);
+        let itemStartTi = skipWs(ctx, startTi, endTi);
 
         // Empty domain list is valid (no domains)
         if (itemStartTi >= endTi) {
@@ -90,7 +90,7 @@ export class DomainListParser implements StructuralParser {
             // before looking for the opening slash.
             let regexStartTi = itemStartTi;
             if (types[regexStartTi] === TokenType.Tilde) {
-                regexStartTi = skipWs(ctx, regexStartTi + 1);
+                regexStartTi = skipWs(ctx, regexStartTi + 1, endTi);
             }
 
             if (types[regexStartTi] === TokenType.Slash) {
@@ -183,7 +183,7 @@ export class DomainListParser implements StructuralParser {
             let valueStartTi = itemStartTi;
             if (types[itemStartTi] === TokenType.Tilde) {
                 isException = true;
-                valueStartTi = skipWs(ctx, itemStartTi + 1);
+                valueStartTi = skipWs(ctx, itemStartTi + 1, endTi);
                 if (valueStartTi > lastNonWsTi) {
                     throw new AdblockSyntaxError(
                         'Domain list contains empty item after ~',
@@ -235,7 +235,7 @@ export class DomainListParser implements StructuralParser {
 
             // Move to next item (skip separator if present)
             if (itemEndTi < endTi && types[itemEndTi] === separatorType) {
-                itemStartTi = skipWs(ctx, itemEndTi + 1);
+                itemStartTi = skipWs(ctx, itemEndTi + 1, endTi);
                 // Check for trailing separator
                 if (itemStartTi >= endTi) {
                     throw new AdblockSyntaxError(

@@ -6,6 +6,7 @@ import {
 } from 'vitest';
 
 import { defaultParserOptions, RuleParser } from '../../src/compat/rule-parser';
+import { FilterListPipeline } from '../../src/filter-list';
 import {
     type HtmlFilteringRule,
     type InvalidRule,
@@ -82,6 +83,37 @@ describe('RuleParser compat shim', () => {
         expect(result.end).toBe('example.com#%#//scriptlet('.length);
     });
 
+    test('applies the baseOffset argument to the location of an error', () => {
+        const source = '||example.com^$~';
+        const options = { ...defaultParserOptions, tolerant: true };
+        const { error } = RuleParser.parse(source, options) as InvalidRule;
+
+        expect(error).toMatchObject({ start: source.length - 1, end: source.length });
+        expect(RuleParser.parse(source, options, 10)).toMatchObject({
+            start: 10,
+            end: 10 + source.length,
+            error: { start: 10 + source.length - 1, end: 10 + source.length },
+        });
+    });
+
+    test.each([0, 10])('a thrown and a reported error have the base offset %i', (baseOffset) => {
+        const source = '||example.com^$~';
+        const location = { start: baseOffset + source.length - 1, end: baseOffset + source.length };
+        const onParseError = vi.fn();
+
+        let thrown: unknown;
+        try {
+            RuleParser.parse(source, defaultParserOptions, baseOffset);
+        } catch (e: unknown) {
+            thrown = e;
+        }
+        expect(thrown).toMatchObject(location);
+
+        const rule = RuleParser.parse(source, { ...defaultParserOptions, tolerant: true, onParseError }, baseOffset);
+        expect(onParseError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(location));
+        expect(rule).toMatchObject({ error: location });
+    });
+
     test('calls onParseError for parse errors caught in tolerant mode', () => {
         const onParseError = vi.fn();
         RuleParser.parse('example.com#%#//scriptlet(', {
@@ -124,5 +156,33 @@ describe('RuleParser compat shim', () => {
         });
         expect(tolerant.category).toBe(RuleCategory.Empty);
         expect(tolerant.type).toBe(NodeType.EmptyRule);
+    });
+
+    test.each([
+        ['an empty', '\uFEFF  ', {}],
+        ['an ignored', '\uFEFF! comment', { ignoreComments: true }],
+        ['an invalid', '\uFEFF||example.com^$~', { tolerant: true }],
+        ['a network', '\uFEFF||example.com^', {}],
+    ])('%s rule with a byte order mark has the same location as in a filter list', (_, source, options) => {
+        const parserOptions = { ...defaultParserOptions, ...options };
+        const rule = RuleParser.parse(source, parserOptions);
+        const [listRule] = new FilterListPipeline().parse(source, { isLocIncluded: true }).children;
+
+        expect([rule.start, rule.end]).toEqual([listRule.start, listRule.end]);
+        expect(rule.start).toBe(1);
+        if (rule.type === NodeType.InvalidRule && listRule.type === NodeType.InvalidRule) {
+            expect(rule.raw).toBe(listRule.raw);
+        }
+
+        const moved = RuleParser.parse(source, parserOptions, 10);
+        expect([moved.start, moved.end]).toEqual([11, 10 + source.length]);
+    });
+
+    test.each([0, 10])('an error without a location starts after the byte order mark, base offset %i', (baseOffset) => {
+        const source = '\uFEFFexample.com##+js(acs, a)';
+        const location = { start: baseOffset + 1, end: baseOffset + source.length };
+        const options = { ...defaultParserOptions, tolerant: true, parseUboSpecificRules: false };
+
+        expect(RuleParser.parse(source, options, baseOffset)).toMatchObject({ ...location, error: location });
     });
 });

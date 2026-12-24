@@ -218,60 +218,6 @@ describe('String utils', () => {
         expect(StringUtils.escapeCharacter('\\b', 'b')).toBe('\\b');
     });
 
-    test('splitStringByNewLines', () => {
-        expect(StringUtils.splitStringByNewLines('')).toStrictEqual(['']);
-        expect(StringUtils.splitStringByNewLines('a\nb\nc')).toStrictEqual(['a', 'b', 'c']);
-        expect(StringUtils.splitStringByNewLines('a\r\nb\nc')).toStrictEqual(['a', 'b', 'c']);
-    });
-
-    test('splitStringByNewLinesEx', () => {
-        expect(StringUtils.splitStringByNewLinesEx(EMPTY)).toStrictEqual([[EMPTY, null]]);
-
-        expect(StringUtils.splitStringByNewLinesEx('a\nb\nc')).toStrictEqual([
-            ['a', 'lf'],
-            ['b', 'lf'],
-            ['c', null],
-        ]);
-
-        expect(StringUtils.splitStringByNewLinesEx('a\r\nb\nc')).toStrictEqual([
-            ['a', 'crlf'],
-            ['b', 'lf'],
-            ['c', null],
-        ]);
-
-        expect(StringUtils.splitStringByNewLinesEx('a\r\nb\nc\n')).toStrictEqual([
-            ['a', 'crlf'],
-            ['b', 'lf'],
-            ['c', 'lf'],
-        ]);
-
-        expect(StringUtils.splitStringByNewLinesEx('a\r\nb\nc\rd\n\n')).toStrictEqual([
-            ['a', 'crlf'],
-            ['b', 'lf'],
-            ['c', 'cr'],
-            ['d', 'lf'],
-            [EMPTY, 'lf'],
-        ]);
-    });
-
-    test('mergeStringByNewLines', () => {
-        expect(StringUtils.mergeStringByNewLines(StringUtils.splitStringByNewLinesEx(EMPTY))).toEqual(EMPTY);
-
-        expect(StringUtils.mergeStringByNewLines(StringUtils.splitStringByNewLinesEx('a\nb\nc'))).toEqual('a\nb\nc');
-
-        expect(StringUtils.mergeStringByNewLines(StringUtils.splitStringByNewLinesEx('a\r\nb\nc'))).toEqual(
-            'a\r\nb\nc',
-        );
-
-        expect(StringUtils.mergeStringByNewLines(StringUtils.splitStringByNewLinesEx('a\r\nb\nc\n'))).toEqual(
-            'a\r\nb\nc\n',
-        );
-
-        expect(StringUtils.mergeStringByNewLines(StringUtils.splitStringByNewLinesEx('a\r\nb\nc\rd\n\n'))).toEqual(
-            'a\r\nb\nc\rd\n\n',
-        );
-    });
-
     test('findNextWhitespaceCharacter', () => {
         expect(StringUtils.findNextWhitespaceCharacter('')).toBe(0);
         expect(StringUtils.findNextWhitespaceCharacter('  ')).toBe(0);
@@ -283,24 +229,6 @@ describe('String utils', () => {
 
         // custom offset
         expect(StringUtils.findNextWhitespaceCharacter('a b c', 2)).toBe(3);
-    });
-
-    test('isEOL', () => {
-        // empty, space, regular character, non-string
-        expect(StringUtils.isEOL('')).toBeFalsy();
-        expect(StringUtils.isEOL(' ')).toBeFalsy();
-        expect(StringUtils.isEOL('a')).toBeFalsy();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        expect(StringUtils.isEOL(<any>1)).toBeFalsy();
-
-        // line feed
-        expect(StringUtils.isEOL('\n')).toBeTruthy();
-
-        // carriage return
-        expect(StringUtils.isEOL('\r')).toBeTruthy();
-
-        // form feed
-        expect(StringUtils.isEOL('\f')).toBeTruthy();
     });
 
     test('skipWS', () => {

@@ -1,8 +1,9 @@
 import { RuleCategory } from '../nodes';
 import { RuleClassifier } from '../parser/classifier';
 import { createParserContext, initParserContext, type ParserContext } from '../parser/context';
-import { TokenType } from '../tokenizer/token-types';
 import { Tokenizer } from '../tokenizer/tokenizer';
+
+import { findRuleEnd, findRuleStart } from './rule-range';
 
 /**
  * Lookup table: maps internal {@link RuleKind} numeric values to the
@@ -49,9 +50,9 @@ export class RuleCategorizer {
      * buffers. Reuse a single instance across many `categorize()` calls for
      * optimal performance.
      *
-     * @param tokenCapacity Maximum number of tokens to support per rule.
-     *   Defaults to 1024, which is sufficient for virtually all real-world
-     *   filter rules.
+     * @param tokenCapacity Initial number of tokens that the buffers hold. They
+     *   grow for a longer rule. Defaults to 1024, which is sufficient for
+     *   virtually all real-world filter rules.
      */
     constructor(tokenCapacity = 1024) {
         this.tokenizer = new Tokenizer(tokenCapacity);
@@ -71,26 +72,24 @@ export class RuleCategorizer {
      * @param rule The raw rule string to categorize.
      *
      * @returns The {@link RuleCategory} of the rule.
+     *
+     * @throws CapacityOverflowError if the rule has more tokens than the parser accepts.
      */
     public categorize(rule: string): RuleCategory {
-        // Tokenize the input
-        this.tokenizer.setSource(rule);
-
-        const { tokenCount } = this.tokenizer;
-
-        // Empty string produces 0 tokens; whitespace-only produces 1 Whitespace token
-        if (tokenCount === 0
-            || (tokenCount === 1 && this.tokenizer.types[0] === TokenType.Whitespace)) {
+        const start = findRuleStart(rule, 0, rule.length);
+        if (start >= rule.length) {
             return RuleCategory.Empty;
         }
 
+        const end = findRuleEnd(rule, start, rule.length);
+        const tokenCount = this.tokenizer.tokenizeRange(rule, start, end);
+
         // Initialize context from tokenizer output
-        initParserContext(this.ctx, rule, this.tokenizer);
+        initParserContext(this.ctx, rule, this.tokenizer, start);
 
         // Classify using the zero-allocation classifier
         const packed = RuleClassifier.classify(this.ctx, 0, tokenCount);
         const kind = RuleClassifier.ruleKind(packed);
-        return KIND_TO_CATEGORY[kind] ?? RuleCategory.Network;
         return KIND_TO_CATEGORY[kind];
     }
 }

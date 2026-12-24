@@ -7,12 +7,8 @@ import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { FilterListScanner } from '../../src/filter-list/scanner';
 import { poison, ruleParserTestAccess } from '../../src/testing';
 import { TokenType } from '../../src/tokenizer/token-types';
-import { KnownIssues } from '../known-issues';
 
 import { fixtureSample, listTypeOutcome, parseOutcome } from './fixtures';
-import knownViolations from './known-violations.json';
-
-const known = KnownIssues.checkRecords(knownViolations);
 
 const CONTAMINATING_RULE = '||x.com^$replace=/a/b/';
 const CONTAMINATED_RULE = '||a.com^$replace=';
@@ -37,7 +33,7 @@ function shuffled<T>(input: T[], seed: number): T[] {
 }
 
 describe('parser reuse', () => {
-    it.fails('[v6-architecture] does not contaminate the next single-rule parse — remove `known` if fixed', () => {
+    it('does not contaminate the next single-rule parse', () => {
         const parser = new RuleParserPipeline();
         parser.parse(CONTAMINATING_RULE);
 
@@ -46,7 +42,7 @@ describe('parser reuse', () => {
         );
     });
 
-    it.fails('[v6-architecture] does not contaminate the next tolerant list parse — remove `known` if fixed', () => {
+    it('does not contaminate the next tolerant list parse', () => {
         const parser = new FilterListPipeline();
         parser.parse(CONTAMINATING_RULE, { tolerant: true });
 
@@ -80,10 +76,7 @@ describe('parser reuse', () => {
             }
         }
 
-        expect(
-            failures.length,
-            `${known.pairPermutations.issue}: ${known.pairPermutations.invariant}`,
-        ).toBe(known.pairPermutations.count);
+        expect(failures).toEqual([]);
     });
 });
 
@@ -116,10 +109,7 @@ describe('buffer poisoning', () => {
             }
         }
 
-        expect(
-            failures.size,
-            `${known.bufferPoisoning.issue}: ${known.bufferPoisoning.invariant}`,
-        ).toBe(known.bufferPoisoning.count);
+        expect([...failures]).toEqual([]);
     });
 });
 
@@ -133,7 +123,7 @@ describe('re-entrant entry points', () => {
         '||fifth.example^',
     ].join('\n');
 
-    it.fails('[v6-architecture] preserves complete ASTs after a nested list parse — remove `known` if fixed', () => {
+    it('preserves complete ASTs after a nested list parse', () => {
         const parser = new FilterListPipeline();
         const innerSource = '||inner.example^\n||x^';
         let inner: ReturnType<FilterListPipeline['parse']> | undefined;

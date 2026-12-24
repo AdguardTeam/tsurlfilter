@@ -15737,8 +15737,8 @@ const cases: Case[] = [
             type: 'AgentCommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
+        roundTrip: 'whitespace',
+        roundTripOutput: '[Adblock Plus 2.0]',
     },
     {
         id: 'doc-matrix-607',

@@ -45,10 +45,7 @@ const HOST_LEGAL_TOKEN = ((): Uint8Array => {
  * source string. Only genuine host candidates scan to the end.
  *
  * @param ctx Parser context whose tokenizer output is loaded.
- * @param startTi First token index of the rule. The filter-list scanner
- *   tokenizes a whole chunk at once, so its rules are token sub-ranges of one
- *   context; pass the rule's first token index to scan only that rule.
- *   Defaults to `0`, the single-rule context.
+ * @param startTi First token index of the rule. Defaults to `0`.
  * @param endTi Exclusive token index at which to stop scanning. Defaults to
  *   the end of the token stream.
  *

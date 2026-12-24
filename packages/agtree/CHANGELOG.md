@@ -45,7 +45,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `NetworkRuleDataReader` and `CosmeticRuleDataReader`, and
   `RuleParserPipeline.parseStructural` / `parseFromCurrentCtx`, for
   zero-AST consumption of the structural parser output.
-- `FilterListParseOptions.onParseError(error, ruleStart, ruleEnd)`, invoked
+- `FilterListParseOptions.onParseError(error, lineStart, lineEnd)`, invoked
   for every rule that fails in tolerant mode before it becomes an
   `InvalidRule` (the parser-level callback existed in 5.x; the filter-list
   pipeline option is new).
@@ -84,6 +84,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `sensors-analytics.js`, `noop-vast2.xml`, `noop-vast3.xml`,
   `noop-vast4.xml`, and `noeval-silent.js`, together with their aliases and
   resource types.
+- `FilterList.byteOrderMark` tells whether a filter list starts with a byte order
+  mark. The mark is kept when the list is generated.
 - Modifier compatibility data for more modifiers: `$xmlprune`, `$reason`,
   `$popunder`, `$strict-first-party` and `$strict-third-party` in AdGuard apps;
   `$permissions` in AdGuard Browser Extension; `$top`, `$requestheader`,
@@ -97,6 +99,21 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Changed
 
+- **BREAKING:** only LF, CRLF and a lone CR end a line of a filter list. A form
+  feed is a character of the rule, also in `PositionProvider`.
+- **BREAKING:** a line break at the end of a filter list no longer adds an
+  `EmptyRule`, and an empty filter list has no rules. The new
+  `FilterList.trailingLineBreak` flag keeps the last line break when the list is
+  generated.
+- A byte order mark is not part of the first rule, so the location of this rule
+  starts at 1, e.g. in `\uFEFF||example.com^`.
+- **BREAKING:** a comment that is over one of these limits is a syntax error: 32
+  parameters in a hint or `!#safari_cb_affinity`, 240 hints, 480 agents, and 32
+  operands, operators and pairs of parentheses in `!#if`. With
+  `parseHtmlFilteringRuleBodies`, an HTML filtering rule can have 8 selectors
+  with 64 parts in total.
+- **BREAKING:** a rule with more than 65,536 modifiers or domains, 262,144 tokens
+  or 32,767 scriptlet arguments throws a `CapacityOverflowError`.
 - The modifier compatibility data now follows the behavior of each product, so
   the validator can give other results: some modifiers are no longer valid for
   products which do not support them, e.g. `$redirect-rule` for the MV3 browser
@@ -227,6 +244,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   pattern, e.g. `||example.com^$script\,image`.
 - Scriptlet entries keep nested metadata in camelCase, so parameters,
   variadic arguments and uBO tokens expose the documented fields.
+- **BREAKING:** a line feed or a carriage return inside a single rule is an
+  `AdblockSyntaxError`. Parse text with several lines with
+  `FilterListPipeline`.
+- White space around a rule never changes how the rule is parsed. This includes
+  a trailing `\r`, a byte order mark and a no-break space. The generated rule
+  has no such padding.
 
 ### Deprecated
 
@@ -252,6 +275,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- An agent or metadata comment after a byte order mark is parsed correctly, e.g.
+  `\uFEFF[Adblock Plus 2.0]` or `\uFEFF! Title: Example`.
+- `PositionProvider` returns the correct position for the line feed of a CRLF.
 - An agent comment accepts one semver-like version as the last word of an agent,
   e.g. `[uBlock Origin 1.0.15.0]`. Other text stays in the agent name, so
   `[Adblock Plus 1.2 beta]` is generated without changes.
@@ -289,8 +315,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `findAll()`, while retaining type-guard narrowing.
 - A pathologically nested preprocessor expression (e.g. `!#if` with 5,000
   parentheses) is rejected with `AdblockSyntaxError` instead of overflowing
-  the call stack. A valid expression can never exceed the limit: each level
-  allocates a node and the node limit is 32.
+  the call stack.
 - A comment that starts with a metadata header name but has no colon, e.g.
   `! Title of the list` or `! Version 1.0`, is a plain comment again instead
   of a metadata comment that gained a colon when generated.
@@ -392,9 +417,6 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   makes the regions adjacent.
 - The uBO modifier candidate scan for cosmetic selectors is linear again: a
   selector with many `:not()` wrappers no longer makes parsing quadratic.
-- More than 240 hints, or more than 480 agents, throw an `AdblockSyntaxError`
-  naming the capacity instead of writing past the parser buffer. The limits
-  are fixed constants and no longer depend on what the pipeline parsed before.
 - Reusing a pipeline no longer leaks parameters from a parenthesized
   `!#safari_cb_affinity(...)` directive into a later unparenthesized one.
 - ABP snippets (`#$#`) whose arguments contain `{`/`}` (regex quantifiers such
@@ -410,8 +432,6 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `lnk2.cc#%#//scriptlet('ubo-aeld', '', '\')`.
 - `RuleParserPipeline.parseRange` rejects a non-zero `dataOffset` for cosmetic
   rules instead of producing a rule with an empty selector and no domains.
-- A parameter list with more than 32 entries (`!#safari_cb_affinity(...)`,
-  hint parameters) is rejected instead of writing past the reserved region.
 - `adg_safari_any` expands to `adg_cb_ios` and `adg_cb_safari` again; wildcard
   expansion throws when it matches no concrete platform instead of silently
   dropping entries such as `prevent-window-open` for Safari content blockers.
@@ -505,7 +525,6 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   are rejected instead of silently dropping the trailing content.
 - Media queries in `@media`-wrapped CSS injection rules are not corrupted when
   `parseCssSelectorList: true` is combined with small parser capacities.
-- The scanner's capacity-overflow fallback treats `\f` as a line break.
 - If `FilterListParseOptions.onParseError` throws, the exception propagates
   out of `FilterListPipeline.parse()` instead of being passed to the callback
   a second time.

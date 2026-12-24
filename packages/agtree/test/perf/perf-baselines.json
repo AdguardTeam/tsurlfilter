@@ -4,27 +4,27 @@
         "network-plain": {
             "rules": 10000,
             "digest": "ddddab59d6e1fd8b6569a3bfb64a1473a97fa91b71327fe8c0a0d8f0f1bbc8e9",
-            "steps": 754825
+            "steps": 814825
         },
         "network-modifiers": {
             "rules": 10000,
             "digest": "570011755bd005e5e941f7fd60e342c9dd75bf2c5debbf8932268e0891a73ed8",
-            "steps": 2251050
+            "steps": 2311050
         },
         "element-hiding": {
             "rules": 10000,
             "digest": "4e21c03e7c25c773341cacdc69d1637c8df2dac89bc907b5b6812898b4d75696",
-            "steps": 1578896
+            "steps": 1628946
         },
         "scriptlets": {
             "rules": 10000,
             "digest": "98bc15f2659f6dba483ffc25abee3424b7b45f1aa5200283913aadfec233c679",
-            "steps": 3804073
+            "steps": 3854073
         },
         "comments": {
             "rules": 10000,
             "digest": "aa4a2e5c44217b0b5784c61cc9e1962cacca2689f16092a0fea77fb7828b92b4",
-            "steps": 1203072
+            "steps": 1252622
         }
     },
     "allocations": {

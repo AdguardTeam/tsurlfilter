@@ -63,7 +63,7 @@ export class RuleClassifier {
     public static classify(ctx: ParserContext, startTi = 0, endTi = ctx.tokenCount): number {
         const { types } = ctx;
 
-        const ti = skipWs(ctx, startTi);
+        const ti = skipWs(ctx, startTi, endTi);
 
         // 1. !-comment
         if (ti < endTi && types[ti] === TokenType.ExclamationMark) {

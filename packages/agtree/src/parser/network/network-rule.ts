@@ -174,7 +174,7 @@ export class NetworkRuleParser implements StructuralParser {
         let ti = startTi;
         let flags = 0;
 
-        ti = skipWs(ctx, ti);
+        ti = skipWs(ctx, ti, endTi);
 
         // Check for @@ exception marker
         if (
@@ -239,7 +239,7 @@ export class NetworkRuleParser implements StructuralParser {
                         continue;
                     }
 
-                    const after = skipWs(ctx, t + 1);
+                    const after = skipWs(ctx, t + 1, endTi);
                     if (after >= endTi) {
                         throw new AdblockSyntaxError(
                             'Empty modifiers are not allowed',

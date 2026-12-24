@@ -87,19 +87,16 @@ describe('FilterListScanner', () => {
         ]],
         ['a trailing line break', '||a.com^\n', [
             [ScanEventType.Rule, 0, 8, RuleKind.Network],
-            [ScanEventType.Empty, 9, 9],
         ]],
         ['a trailing line break after two rules', '||a.com^\n! comment\n', [
             [ScanEventType.Rule, 0, 8, RuleKind.Network],
             [ScanEventType.Rule, 9, 18, RuleKind.Comment],
-            [ScanEventType.Empty, 19, 19],
         ]],
-        // Every line break ends one empty line, and one more follows the last.
+        // Every line break ends one empty line, and no line follows the last.
         ['only line breaks', '\n\n\n', [
             [ScanEventType.Empty, 0, 0],
             [ScanEventType.Empty, 1, 1],
             [ScanEventType.Empty, 2, 2],
-            [ScanEventType.Empty, 3, 3],
         ]],
         ['an empty source', '', []],
     ])('reports the lines of %s', (_, source, expected) => {
@@ -177,5 +174,16 @@ describe('FilterListScanner capacity errors', () => {
             region: 'tokens',
             message: expect.stringContaining(`Rule at offset ${firstLine.length}`),
         });
+    });
+
+    test.each<[string, ParserCapacity]>([
+        ['with growth', { tokenCapacity: 4, grow: true }],
+        ['without growth', { tokenCapacity: 4, grow: false }],
+    ])('carry the start of the line of an indented rule %s', (_, capacity) => {
+        const events = scan(new FilterListScanner(capacity), `\n   ${'.'.repeat(MAX_TOKEN_CAPACITY + 1)}`);
+        const [, start, , error] = events[1];
+
+        expect(start).toBe(1);
+        expect((error as Error).message).toContain('Rule at offset 1');
     });
 });

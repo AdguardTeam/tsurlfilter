@@ -37,7 +37,7 @@ export class AgentCommentClassifier {
             return false;
         }
 
-        const firstTi = skipWs(ctx, ti + 1);
+        const firstTi = skipWs(ctx, ti + 1, endTi);
         if (firstTi < endTi && types[firstTi] === TokenType.DollarSign) {
             return true;
         }
@@ -47,6 +47,6 @@ export class AgentCommentClassifier {
             closeTi += 1;
         }
 
-        return closeTi < endTi && skipWs(ctx, closeTi + 1) >= endTi;
+        return closeTi < endTi && skipWs(ctx, closeTi + 1, endTi) >= endTi;
     }
 }

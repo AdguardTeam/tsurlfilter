@@ -37,7 +37,7 @@
             "class": "agtree-defect",
             "explanation": "The AGTree validator data rejects a $csp directive without a value for uBlock Origin. uBlock Origin accepts the rule.",
             "references": [
-                "AG-63802",
+                "library-defect",
                 "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#csp"
             ],
             "justification": "AG-63802 corrects the uBlock Origin validator data.",
@@ -104,11 +104,11 @@
             "class": "agtree-defect",
             "explanation": "AGTree classifies a pattern without a closing slash as a regular expression, and a regular expression with an unescaped inner slash as plain text. uBlock Origin decides by the first and the last slash.",
             "references": [
-                "AG-63802",
+                "library-defect",
                 "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
             ],
             "justification": "AG-63802 corrects the regular expression classification of patterns.",
-            "regressionTest": "test/unit/released-differences.test.ts#[AG-63802] a pattern without a closing slash has kind Pattern",
+            "regressionTest": "test/unit/released-differences.test.ts#[library-defect] a pattern without a closing slash has kind Pattern",
             "count": {
                 "ubo:35137f316b45:small": 6,
                 "ubo-fixture@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 2,

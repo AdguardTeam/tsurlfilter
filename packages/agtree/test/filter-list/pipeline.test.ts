@@ -40,19 +40,22 @@ describe('FilterListPipeline', () => {
         expect(ast.children[2].type).toBe(NetworkRuleType.NetworkRule);
     });
 
-    test('trailing newline produces trailing EmptyRule', () => {
+    test('a trailing line break starts no new line', () => {
         const source = '||a.com^\n';
         const ast = pipeline.parse(source);
 
-        expect(ast.children).toHaveLength(2);
+        expect(ast.children).toHaveLength(1);
         expect(ast.children[0].type).toBe(NetworkRuleType.NetworkRule);
-        expect(ast.children[1].type).toBe(NodeType.EmptyRule);
+        expect(ast.trailingLineBreak).toBe(true);
     });
 
-    test('empty source produces single EmptyRule', () => {
-        const ast = pipeline.parse('');
-        expect(ast.children).toHaveLength(1);
-        expect(ast.children[0].type).toBe(NodeType.EmptyRule);
+    test('an empty source has no lines', () => {
+        expect(pipeline.parse('')).toEqual({
+            type: NodeType.FilterList,
+            children: [],
+            byteOrderMark: false,
+            trailingLineBreak: false,
+        });
     });
 
     test('isLocIncluded attaches start/end to each rule', () => {
@@ -341,11 +344,10 @@ describe('FilterListPipeline', () => {
     });
 
     test('source with only newlines produces all EmptyRules', () => {
-        // '\n\n' → 3 empty rules (2 with nl + 1 trailing)
         const source = '\n\n';
         const ast = pipeline.parse(source);
 
-        expect(ast.children).toHaveLength(3);
+        expect(ast.children).toHaveLength(2);
         for (const child of ast.children) {
             expect(child.type).toBe(NodeType.EmptyRule);
         }
@@ -364,9 +366,9 @@ describe('FilterListPipeline', () => {
 
     test('isLocIncluded with empty source', () => {
         const ast = pipeline.parse('', { isLocIncluded: true });
-        expect(ast.children).toHaveLength(1);
-        expect(ast.children[0].start).toBe(0);
-        expect(ast.children[0].end).toBe(0);
+        expect(ast.children).toEqual([]);
+        expect(ast.start).toBe(0);
+        expect(ast.end).toBe(0);
     });
 
     test('mixed rule categories in one filter list', () => {
@@ -426,10 +428,7 @@ describe('FilterListPipeline', () => {
             expect(ast.children[1].type).toBe(NodeType.InvalidRule);
         });
 
-        test('tolerant mode: form feed separates oversized rules', () => {
-            // The tokenizer treats `\f` as a line break, so the capacity-overflow
-            // fallback must split on it as well — otherwise both rules are
-            // reported as a single error.
+        test('tolerant mode: a form feed does not split an oversized rule', () => {
             const tinyPipeline = new FilterListPipeline({ tokenCapacity: 4, grow: false });
             const errors: Array<{
                 /**
@@ -446,10 +445,8 @@ describe('FilterListPipeline', () => {
                 onParseError: (_error, start, end) => errors.push({ start, end }),
             });
 
-            expect(ast.children).toHaveLength(2);
-            expect(errors).toHaveLength(2);
-            expect(errors[0]).toMatchObject({ start: 0, end: 23 });
-            expect(errors[1]).toMatchObject({ start: 24, end: source.length });
+            expect(ast.children).toHaveLength(1);
+            expect(errors).toEqual([{ start: 0, end: source.length }]);
         });
     });
 

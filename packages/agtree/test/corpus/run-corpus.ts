@@ -1,5 +1,6 @@
 import { AdblockSyntaxError } from '../../src/errors/adblock-syntax-error';
 import type { AnyRule, FilterList } from '../../src/nodes';
+import { linesOf } from '../helpers/lines';
 import {
     type AstParser,
     createAstParser,
@@ -202,7 +203,8 @@ export async function runCorpus(
             violations = InvariantChecker.checkError(verdict.thrown, input);
         }
 
-        if (!/[\n\f]/.test(input)) {
+        const lineCount = linesOf(input).length;
+        if (lineCount <= 1) {
             const list: ParseVerdict<FilterList> = capture(
                 () => parseListWithParser(listParser, input, CORPUS_OPTIONS[option], true),
             );
@@ -215,13 +217,13 @@ export async function runCorpus(
                 ));
             } else {
                 const { children } = list.ast;
-                if (children.length !== 1) {
+                if (children.length !== lineCount) {
                     violations.push(InvariantChecker.violation(
                         InvariantId.List,
                         verdict.ast?.type ?? 'THROW',
-                        `one-line list has ${children.length} children`,
+                        `list of ${lineCount} lines has ${children.length} children`,
                     ));
-                } else {
+                } else if (lineCount === 1) {
                     const child = children[0];
                     const mismatch = verdict.ast
                         ? withoutLocations(child) !== withoutLocations(verdict.ast)

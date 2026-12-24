@@ -599,9 +599,23 @@ export interface FilterList extends Node {
     type: typeof NodeType.FilterList;
 
     /**
-     * List of rules.
+     * List of rules, one for each line. A line break at the end of the text
+     * starts no new line.
      */
     children: AnyRule[];
+
+    /**
+     * Whether the text starts with a byte order mark. The mark is not part of
+     * the first rule. Generated text starts with the mark if it is `true`.
+     */
+    byteOrderMark?: boolean;
+
+    /**
+     * Whether a line break follows the last line. Generated text ends with a
+     * line feed if it is `true`. A list without rules has no last line, so the
+     * flag has no effect there.
+     */
+    trailingLineBreak?: boolean;
 }
 
 /**

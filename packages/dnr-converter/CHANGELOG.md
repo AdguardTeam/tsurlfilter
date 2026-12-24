@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The first rule of a filter that starts with a byte order mark is converted
+  correctly, and the text of its source rule has no byte order mark.
+
 ### Security
 
 ## [3.0.1] - 2026-12-11

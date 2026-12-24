@@ -39,6 +39,14 @@ describe('PositionProvider', () => {
             }
         });
 
+        test('should work for both characters of a CRLF', () => {
+            const provider = new PositionProvider('a\r\nb');
+
+            expect(provider.convertOffsetToPosition(1)).toEqual({ line: 1, column: 2 });
+            expect(provider.convertOffsetToPosition(2)).toEqual({ line: 1, column: 3 });
+            expect(provider.convertOffsetToPosition(3)).toEqual({ line: 2, column: 1 });
+        });
+
         test('should work for input.length', () => {
             const fixture = fixtureMatrix.map((line) => line.join(EMPTY)).join(LF);
             const provider = new PositionProvider(fixture);

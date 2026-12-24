@@ -6,7 +6,9 @@
  */
 
 import type { SpecificProductCode } from '../compatibility-tables';
-import { findNextLineBreak } from '../utils/line-break';
+import { findLineEnd } from '../utils/lines/find-line-end';
+import { firstLineStart } from '../utils/lines/first-line-start';
+import { skipLineBreak } from '../utils/lines/skip-line-break';
 
 import { type ConversionSourceMap, createEmptyConversionSourceMap } from './source-map';
 
@@ -30,6 +32,17 @@ export interface FilterListConversionError {
      */
     message: string;
 }
+
+/**
+ * Moves the offset `0` after a leading byte order mark, which is not part of
+ * the first line.
+ *
+ * @param text Filter list text.
+ * @param offset Line start offset in the text.
+ *
+ * @returns Offset of the first character of the line.
+ */
+const getLineStart = (text: string, offset: number): number => (offset === 0 ? firstLineStart(text) : offset);
 
 /**
  * Result of a raw filter list conversion with a reverse source map.
@@ -83,8 +96,8 @@ export class FilterListConversionResult {
         if (!this.hasOffset(offset)) {
             return null;
         }
-        const [lineBreakStartIndex] = findNextLineBreak(this.converted, offset);
-        return this.converted.slice(offset, lineBreakStartIndex);
+        const lineStart = getLineStart(this.converted, offset);
+        return this.converted.slice(lineStart, findLineEnd(this.converted, lineStart));
     }
 
     /**
@@ -129,30 +142,29 @@ export class FilterListConversionResult {
             return this.converted;
         }
 
-        let originalBuffer = '';
         const { length } = this.converted;
-        let offset = 0;
+        let offset = firstLineStart(this.converted);
+        let originalBuffer = this.converted.slice(0, offset);
 
         while (offset < length) {
-            let [nextLineBreakIndex, nextLineBreakLength] = findNextLineBreak(this.converted, offset);
-            const currentLine = this.converted.slice(offset, nextLineBreakIndex);
+            let lineEnd = findLineEnd(this.converted, offset);
+            let nextOffset = skipLineBreak(this.converted, lineEnd);
+            const currentLine = this.converted.slice(offset, lineEnd);
             const firstOriginalRuleIndex = this.sourceMap.conversions[offset];
 
             if (firstOriginalRuleIndex !== undefined) {
                 originalBuffer += this.sourceMap.originals[firstOriginalRuleIndex];
 
-                let nextOffset = nextLineBreakIndex + nextLineBreakLength;
                 while (nextOffset < length && this.sourceMap.conversions[nextOffset] === firstOriginalRuleIndex) {
-                    [nextLineBreakIndex, nextLineBreakLength] = findNextLineBreak(this.converted, nextOffset);
-                    nextOffset = nextLineBreakIndex + nextLineBreakLength;
+                    lineEnd = findLineEnd(this.converted, nextOffset);
+                    nextOffset = skipLineBreak(this.converted, lineEnd);
                 }
-                offset = nextLineBreakIndex + nextLineBreakLength;
             } else {
                 originalBuffer += currentLine;
-                offset = nextLineBreakIndex + nextLineBreakLength;
             }
 
-            originalBuffer += this.converted.slice(nextLineBreakIndex, nextLineBreakIndex + nextLineBreakLength);
+            originalBuffer += this.converted.slice(lineEnd, nextOffset);
+            offset = nextOffset;
         }
 
         return originalBuffer;
@@ -181,6 +193,6 @@ export class FilterListConversionResult {
         if (!this.hasOffset(offset)) {
             return null;
         }
-        return this.sourceMap.conversions[offset] ?? null;
+        return this.sourceMap.conversions[getLineStart(this.converted, offset)] ?? null;
     }
 }

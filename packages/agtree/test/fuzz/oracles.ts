@@ -7,6 +7,7 @@ import {
     corpusLocations,
     type CorpusOption,
 } from '../corpus/options';
+import { linesOf } from '../helpers/lines';
 import {
     type AstParser,
     createAstParser,
@@ -298,7 +299,16 @@ export function evaluateFuzz(
             ));
         }
     }
-    if (!/[\n\f]/.test(input)) {
+    if (/[\n\r]/.test(input.trim())) {
+        // The text is several lines, so a list cannot be compared with one rule.
+        if (!(base.thrown instanceof AdblockSyntaxError) || !base.thrown.message.includes('line break')) {
+            violations.push(InvariantChecker.violation(
+                InvariantId.List,
+                base.ast?.type ?? 'THROW',
+                'a rule with a line break is accepted',
+            ));
+        }
+    } else if (linesOf(input).length === 1) {
         const listParser = state.pure ? createListParser() : state.list;
         list = fuzzOutcome(() => {
             const result = parseListWithParser(listParser, input, CORPUS_OPTIONS[option], true);

@@ -218,7 +218,7 @@ function findCloseBrace(
  * @throws Error if the range contains anything but whitespace.
  */
 function assertNoTrailingContent(ctx: ParserContext, closeBraceTi: number, endTi: number): void {
-    const trailingStartTi = skipWs(ctx, closeBraceTi + 1);
+    const trailingStartTi = skipWs(ctx, closeBraceTi + 1, endTi);
     if (trailingStartTi >= endTi) {
         return;
     }
@@ -434,7 +434,7 @@ export class AdgCssInjectionParser implements StructuralParser {
         const bodyEnd = endTi > 0 && endTi <= ctx.tokenCount ? ends[endTi - 1] : bodyStart;
 
         // Skip leading whitespace
-        const ti = skipWs(ctx, startTi);
+        const ti = skipWs(ctx, startTi, endTi);
         if (ti >= endTi) {
             throw new AdblockSyntaxError('CSS injection body is empty', bodyStart, bodyEnd);
         }
@@ -457,7 +457,7 @@ export class AdgCssInjectionParser implements StructuralParser {
             data[dataOffset + CSS_INJ_MEDIA_CLOSE_BRACE_TI] = -1;
 
             const afterKeyword = ti + atMediaLen; // past @media
-            const mqStartTi = skipWs(ctx, afterKeyword);
+            const mqStartTi = skipWs(ctx, afterKeyword, endTi);
 
             // Find outer open brace: @media prelude { ... }
             const outerOpenBraceTi = findOpenBrace(ctx, mqStartTi, endTi, 0);
@@ -498,7 +498,7 @@ export class AdgCssInjectionParser implements StructuralParser {
             data[dataOffset + CSS_INJ_MEDIA_CLOSE_BRACE_TI] = outerCloseBraceTi;
 
             // The inner CSS rule is between outer { and outer }
-            ruleStartTi = skipWs(ctx, outerOpenBraceTi + 1);
+            ruleStartTi = skipWs(ctx, outerOpenBraceTi + 1, endTi);
         } else {
             ruleStartTi = ti;
         }
@@ -542,7 +542,7 @@ export class AdgCssInjectionParser implements StructuralParser {
             );
         }
 
-        const slStartTi = skipWs(ctx, ruleStartTi);
+        const slStartTi = skipWs(ctx, ruleStartTi, endTi);
         data[dataOffset + CSS_INJ_SL_SOURCE_START] = tokenStart(ctx, slStartTi);
         data[dataOffset + CSS_INJ_SL_SOURCE_END] = ends[slEndTi];
         data[dataOffset + CSS_INJ_SL_START_TI] = slStartTi;
@@ -566,7 +566,7 @@ export class AdgCssInjectionParser implements StructuralParser {
         // A trailing colon (e.g. `display: none !important:`) stays part of
         // the declaration list on purpose: it is visible to consumers (AGLint)
         // and matches AGTree v4 behavior.
-        const dlCandidateStartTi = skipWs(ctx, innerOpenBraceTi + 1);
+        const dlCandidateStartTi = skipWs(ctx, innerOpenBraceTi + 1, endTi);
         const dlEndTi = lastNonWs(ctx, dlCandidateStartTi, innerCloseBraceTi);
 
         if (dlEndTi < 0) {

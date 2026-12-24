@@ -198,7 +198,7 @@ export function parseCommonCosmeticHeader(
 
     // Detect AdGuard modifier list prefix: [$...]. Leading whitespace is
     // insignificant, so skip it before looking for the bracket.
-    const headerStartTi = skipWs(ctx, startTi);
+    const headerStartTi = skipWs(ctx, startTi, endTi);
     let domainStartTi = headerStartTi;
     let hasAdgMods = false;
 
@@ -223,25 +223,17 @@ export function parseCommonCosmeticHeader(
             );
         }
 
-        const savedTokenCount = ctx.tokenCount;
-        try {
-            ctx.tokenCount = closeBracketTi;
-            ModifierListParser.parse(ctx, headerStartTi + 2, CR_MODIFIER_RECORDS_OFFSET, 0);
-            if (ctx.status === CTX_STATUS_OVERFLOW) {
-                throw new AdblockSyntaxError(
-                    'Too many modifiers in AdGuard modifier list',
-                    tokenStart(ctx, 1),
-                    ctx.ends[closeBracketTi],
-                );
-            }
-            ctx.tokenCount = savedTokenCount;
-        } catch (e) {
-            ctx.tokenCount = savedTokenCount;
-            throw e;
+        ModifierListParser.parse(ctx, headerStartTi + 2, CR_MODIFIER_RECORDS_OFFSET, 0, closeBracketTi);
+        if (ctx.status === CTX_STATUS_OVERFLOW) {
+            throw new AdblockSyntaxError(
+                'Too many modifiers in AdGuard modifier list',
+                tokenStart(ctx, headerStartTi + 1),
+                ctx.ends[closeBracketTi],
+            );
         }
 
         hasAdgMods = true;
-        domainStartTi = skipWs(ctx, closeBracketTi + 1);
+        domainStartTi = skipWs(ctx, closeBracketTi + 1, endTi);
     }
 
     const domainEndTi = sepTokenIndex;
@@ -256,7 +248,7 @@ export function parseCommonCosmeticHeader(
 
     // Body starts after separator (skip all separator tokens)
     const bodyCandidateTi = sepTokenIndex + sepTokens;
-    const bodyStartTi = skipWs(ctx, bodyCandidateTi);
+    const bodyStartTi = skipWs(ctx, bodyCandidateTi, endTi);
 
     // Validate body is non-empty
     if (bodyStartTi >= endTi) {

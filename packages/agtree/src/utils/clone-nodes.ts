@@ -1268,6 +1268,12 @@ export function cloneFilterList(node: FilterList): FilterList {
         children[i] = cloneRule(node.children[i]);
     }
     const result: FilterList = { type: node.type, children };
+    if (node.byteOrderMark !== undefined) {
+        result.byteOrderMark = node.byteOrderMark;
+    }
+    if (node.trailingLineBreak !== undefined) {
+        result.trailingLineBreak = node.trailingLineBreak;
+    }
     copyNodeBase(node, result);
     return result;
 }

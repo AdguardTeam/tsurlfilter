@@ -22,17 +22,5 @@
         "family": "changed-reader-fields",
         "count": 12575,
         "issue": "v6-architecture"
-    },
-    "lineEndingVariants": {
-        "invariant": "list-equals-per-line",
-        "family": "byte-order-mark-variants",
-        "count": 8,
-        "issue": "v6-architecture"
-    },
-    "trailingCarriageReturns": {
-        "invariant": "trailing-carriage-return-trimming",
-        "family": "ubo-fixture-non-empty-lines",
-        "count": 8581,
-        "issue": "v6-architecture"
     }
 }

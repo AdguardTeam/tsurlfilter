@@ -25,8 +25,6 @@ import {
     cssStringLength,
     cssWhitespaceLength,
 } from '../../css/tokenizer/css-token-mapping';
-import { CapacityOverflowError, REGION_TOKENS } from '../../errors/capacity-overflow-error';
-import { MAX_TOKEN_CAPACITY } from '../../limits';
 import { TokenType } from '../../tokenizer/token-types';
 import { Tokenizer } from '../../tokenizer/tokenizer';
 
@@ -200,22 +198,7 @@ export class CssCursor {
     public reset(source: string, offset = 0): void {
         this.initialOffset = offset;
 
-        this.tokenizer.source = source;
-        this.tokenizer.offset = 0;
-        this.tokenizer.tokenize();
-
-        // If the tokenizer didn't reach the end of the source, its token buffer
-        // was exhausted. Grow and retokenize from scratch (offset = 0) until the
-        // full source is consumed or we hit the hard cap.
-        while (this.tokenizer.offset < source.length) {
-            const requested = Math.min(this.tokenizer.types.length * 2, MAX_TOKEN_CAPACITY);
-            if (requested <= this.tokenizer.types.length) {
-                throw new CapacityOverflowError(REGION_TOKENS, requested, MAX_TOKEN_CAPACITY);
-            }
-            this.tokenizer.growCapacity(requested);
-            this.tokenizer.offset = 0;
-            this.tokenizer.tokenize();
-        }
+        this.tokenizer.tokenizeRange(source);
 
         this.pos = 0;
         this.parenDepth = 0;

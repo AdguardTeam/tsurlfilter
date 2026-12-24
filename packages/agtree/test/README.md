@@ -311,20 +311,17 @@ expected value. Exact current counts live in `known-violations.json` beside
 each suite. A higher or lower count fails. Change a count only in the PR that
 fixes or reintroduces its defect.
 
-| Suite | Checks and current known results |
+| Suite | Checks |
 | --- | --- |
-| `state/capacity.test.ts` | Capacity: 104 fixture, 31 boundary, 6 growth-disabled inputs. |
-| `state/reuse.test.ts` | Reuse: 3 permutations, 2 poisoning inputs, and narrow re-entrancy failures. |
-| `memory/retention.test.ts` | Weak references and independent heap snapshots: 3 named retained markers. |
+| `state/capacity.test.ts` | Small capacities against the default ones, with and without growth. |
+| `state/reuse.test.ts` | Order of the inputs, poisoning inputs and re-entrancy with a reused parser. |
+| `memory/retention.test.ts` | Weak references and independent heap snapshots of retained text. |
 | `equivalence/structural.test.ts` | Complete cosmetic cursor and materialization checks. |
-| `equivalence/list.test.ts` | List/per-line parity, 17 variants, 8 BOM failures, 8,581 trailing-CR differences. |
+| `equivalence/list.test.ts` | A list against its lines parsed alone, with every line break and a byte order mark. |
 | `converter/consistency.test.ts` | Converter: target, invariant, idempotence, adapter, list, and no-op checks. |
-| `api/` | `tsd` types, 22 misuse cases with 8 current throws, and error-code inputs. |
+| `api/` | `tsd` types, misuse cases and error-code inputs. |
 
-The retained marker scenarios are `uBO style rule`, `domain list`, and
-`domain list throw`. Each scenario is measured before the next parser call.
-The structural checks register 5,198 complete cosmetic mismatches, 5,098
-scriptlet parameters, 100 modifier inputs, and 12,575 changed fields.
+The retention test measures each scenario before the next parser call.
 
 Run focused checks with these commands:
 
