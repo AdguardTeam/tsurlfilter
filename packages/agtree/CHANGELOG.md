@@ -99,19 +99,22 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `EmptyRule`, and an empty filter list has no rules. The new
   `FilterList.trailingLineBreak` flag keeps the last line break when the list is
   generated.
-- A line such as `## .ad` or `#@# .ad` is an element hiding rule, not a comment.
-- White space in a domain list, e.g. `example.com, example.org##.ad`, and more
-  than one `~` before a domain are an `AdblockSyntaxError`.
-- An `#$#` rule with an unclosed or empty block, e.g. `#$#.ad { color: red` or
-  `#$#body { ; }`, with an at-rule other than `@media`, or with an `@media` in
-  another `@media` is an `AdblockSyntaxError`. This includes text that looks like
-  a snippet call with an empty block, e.g. `#$#log {}`.
-- An empty `#%#//scriptlet()` call is allowed only in an exception rule. `##+js`
-  without parentheses and an empty call in an Adblock Plus snippet chain are an
+- **BREAKING:** a line such as `## .ad` or `#@# .ad` is an element hiding rule,
+  not a comment.
+- **BREAKING:** white space in a domain list, e.g.
+  `example.com, example.org##.ad`, and more than one `~` before a domain are an
   `AdblockSyntaxError`.
-- `:remove()` with an argument, e.g. `##.ad:remove(1)`, is an
-  `AdblockSyntaxError`. So is `:matches-path()` or `:matches-media()` without
-  an argument.
+- **BREAKING:** an `#$#` rule with an unclosed or empty block, e.g.
+  `#$#.ad { color: red` or `#$#body { ; }`, with an at-rule other than `@media`,
+  or with an `@media` in another `@media` is an `AdblockSyntaxError`. This
+  includes text that looks like a snippet call with an empty block, e.g.
+  `#$#log {}`.
+- **BREAKING:** an empty `#%#//scriptlet()` call is allowed only in an exception
+  rule. `##+js` without parentheses and an empty call in an Adblock Plus snippet
+  chain are an `AdblockSyntaxError`.
+- **BREAKING:** `:remove()` with an argument, e.g. `##.ad:remove(1)`, is an
+  `AdblockSyntaxError`. So is `:matches-path()` or `:matches-media()` without an
+  argument.
 - A CSS injection rule with `remove: true` keeps its block in
   `declarationList`, so other declarations, e.g. `debug: true`, are not lost. The
   generated rule has no comments in this block, and `remove: true !important` is
