@@ -224,6 +224,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a same-URL reload.
 - The filtering log no longer reports a `$removeparam` removal when the page
   navigated to another URL before the main-world patch installed.
+- Fixed script rules missing from the filtering log in Firefox MV2, and a false
+  `request context not found` error, when Firefox reports a network error for
+  a page that then loads successfully.
 
 - `$path` and `$url` values with an escaped closing slash, e.g.
   `[$path=/a\/]example.com##.foo`, are no longer regexps and now match their

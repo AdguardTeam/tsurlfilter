@@ -1,3 +1,4 @@
+import browser from 'sinon-chrome';
 import {
     afterEach,
     beforeEach,
@@ -14,6 +15,7 @@ import { RequestType } from '@adguard/tsurlfilter/es/request-type';
 import { MAIN_FRAME_ID, NO_PARENT_FRAME_ID } from '../../../../src/lib/common/constants';
 import { DocumentLifecycle } from '../../../../src/lib/common/interfaces';
 import { ContentType } from '../../../../src/lib/common/request-type';
+import { logger } from '../../../../src/lib/common/utils/logger';
 import {
     canvasInjection,
     cosmeticFrameProcessor,
@@ -23,7 +25,10 @@ import {
     tabsApi,
 } from '../../../../src/lib/mv2/background/api';
 import { CosmeticApi } from '../../../../src/lib/mv2/background/cosmetic-api';
-import { type OnBeforeRequestDetailsType } from '../../../../src/lib/mv2/background/request/events/request-events';
+import {
+    type OnBeforeRequestDetailsType,
+    RequestEvents,
+} from '../../../../src/lib/mv2/background/request/events/request-events';
 import {
     type RequestContext,
     RequestContextState,
@@ -875,6 +880,109 @@ describe('web request api', () => {
                 vi.mocked(tabsApi.getFrameContext).mockReset();
                 vi.mocked(tabsApi.updateFrameContext).mockClear();
             }
+        });
+    });
+
+    describe('onErrorOccurred', () => {
+        const requestId = 'error-request-id';
+
+        const commonDetails = {
+            requestId,
+            url: 'https://example.com/',
+            method: 'GET',
+            type: 'main_frame',
+            tabId: 1,
+            frameId: MAIN_FRAME_ID,
+            parentFrameId: NO_PARENT_FRAME_ID,
+            timeStamp: 123,
+        };
+
+        beforeEach(() => {
+            RequestEvents.init();
+            WebRequestApi.start();
+
+            requestContextStorage.set(requestId, {
+                requestType: RequestType.Document,
+                tabId: 1,
+                frameId: MAIN_FRAME_ID,
+                requestUrl: 'https://example.com/',
+                referrerUrl: 'https://example.com/',
+                eventId: 'event-id',
+                requestId,
+                state: RequestContextState.HeadersReceived,
+                contentType: ContentType.Document,
+                timestamp: 123,
+                thirdParty: false,
+                method: HTTPMethod.GET,
+                requestFrameId: MAIN_FRAME_ID,
+            });
+        });
+
+        afterEach(() => {
+            WebRequestApi.stop();
+            browser.webRequest.onErrorOccurred.removeListeners();
+            browser.webRequest.onCompleted.removeListeners();
+            requestContextStorage.delete(requestId);
+            vi.mocked(tabsApi.getFrameContext).mockReset();
+            vi.restoreAllMocks();
+        });
+
+        it('keeps the request context until completion after a Firefox socket activity error', () => {
+            const loggerError = vi.spyOn(logger, 'error').mockImplementation(() => {});
+            const logScriptRules = vi.spyOn(CosmeticApi, 'logScriptRules').mockImplementation(() => {});
+            const cosmeticResult = {};
+            vi.mocked(tabsApi.getFrameContext).mockReturnValue(
+                { cosmeticResult } as ReturnType<typeof tabsApi.getFrameContext>,
+            );
+
+            browser.webRequest.onErrorOccurred.dispatch({
+                ...commonDetails,
+                error: 'NS_ERROR_NET_ON_TLS_HANDSHAKE_STARTING',
+            });
+
+            expect(requestContextStorage.has(requestId)).toBe(true);
+
+            browser.webRequest.onCompleted.dispatch({
+                ...commonDetails,
+                statusCode: 200,
+            });
+
+            expect(loggerError).not.toHaveBeenCalled();
+            expect(logScriptRules).toHaveBeenCalledWith({
+                tabId: 1,
+                cosmeticResult,
+                url: 'https://example.com/',
+                contentType: ContentType.Document,
+                timestamp: 123,
+            });
+            expect(requestContextStorage.has(requestId)).toBe(false);
+        });
+
+        it('deletes the request context when Firefox aborts the request', () => {
+            browser.webRequest.onErrorOccurred.dispatch({
+                ...commonDetails,
+                error: 'NS_ERROR_ABORT',
+            });
+
+            expect(requestContextStorage.has(requestId)).toBe(false);
+        });
+
+        it('deletes the request context when Firefox reports a network failure', () => {
+            browser.webRequest.onErrorOccurred.dispatch({
+                ...commonDetails,
+                error: 'NS_ERROR_NET_RESET',
+            });
+
+            expect(requestContextStorage.has(requestId)).toBe(false);
+        });
+
+        it('deletes the request context when Chromium aborts the request', () => {
+            browser.webRequest.onErrorOccurred.dispatch({
+                ...commonDetails,
+                error: 'net::ERR_ABORTED',
+            });
+
+            expect(requestContextStorage.has(requestId)).toBe(false);
         });
     });
 });

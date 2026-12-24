@@ -30,7 +30,8 @@
  * At {@link RequestEvents.onCompleted}, cosmetics are injected for subdocuments in Firefox.
  *
  * The specified {@link RequestContext} will be removed from {@link requestContextStorage}
- * on {@link RequestEvents.onCompleted} or {@link RequestEvents.onErrorOccurred} events.
+ * on {@link RequestEvents.onCompleted} or {@link RequestEvents.onErrorOccurred} events,
+ * except for the errors with {@link FIREFOX_SOCKET_ACTIVITY_ERROR_PREFIX}.
  *
  *
  *  Applying {@link CosmeticRule} from the background page.
@@ -221,6 +222,14 @@ import { TrustedTypesService } from './services/trusted-types-service';
 import { TabsApi } from './tabs';
 import { FrameMV2 } from './tabs/frame';
 import { browserDetectorMV2 } from './utils/browser-detector';
+
+/**
+ * Prefix of the errors that Firefox builds from the last socket activity of a request.
+ *
+ * Such an error names a connection state, not a failure: the request can still
+ * succeed and get `onCompleted`, e.g. when HTTP/3 races against a TCP connection.
+ */
+const FIREFOX_SOCKET_ACTIVITY_ERROR_PREFIX = 'NS_ERROR_NET_ON_';
 
 export type WebRequestEventResponse = WebRequest.BlockingResponseOrPromiseOrVoid;
 
@@ -865,6 +874,12 @@ export class WebRequestApi {
     private static onErrorOccurred({
         details,
     }: RequestData<WebRequest.OnErrorOccurredDetailsType>): WebRequestEventResponse {
+        // The context is still needed if `onCompleted` follows. Otherwise, the
+        // scheduled cleanup of the storage removes it.
+        if (details.error.startsWith(FIREFOX_SOCKET_ACTIVITY_ERROR_PREFIX)) {
+            return;
+        }
+
         WebRequestApi.deleteRequestContext(details.requestId);
     }
 
