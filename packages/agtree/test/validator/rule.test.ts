@@ -184,7 +184,8 @@ describe('modifier combinations', () => {
     const { REPEATED_MODIFIER, ...messages } = RULE_VALIDATION_MESSAGE;
 
     it.each([
-        ['||example.com^$domain=a.com,domain=b.com', `${REPEATED_MODIFIER}: 'domain'`, [APP, UBO]],
+        ['||example.com^$domain=a.com,domain=b.com', `${REPEATED_MODIFIER}: 'domain'`, [APP, EXTENSION, UBO]],
+        ['||example.com^$domain=a.com,script,domain=a.com', `${REPEATED_MODIFIER}: 'domain'`, [APP, UBO]],
         ['||example.com^$to=a.com,to=b.com', `${REPEATED_MODIFIER}: 'to'`, [APP, UBO]],
         ['||example.com^$domain=a.com,from=b.com', `${REPEATED_MODIFIER}: 'from'`, [APP, UBO]],
         ['*$script,denyallow=a.com,denyallow=b.com,domain=c.com', `${REPEATED_MODIFIER}: 'denyallow'`, [APP, UBO]],

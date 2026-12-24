@@ -42,12 +42,18 @@ import { modifierValidator } from './modifier';
 const NETWORK_MODIFIER = 'network';
 
 /**
+ * Modifier that limits a rule to pages of some domains.
+ */
+const DOMAIN_MODIFIER = 'domain';
+
+/**
  * Modifiers that can be in a rule only once, in AdGuard apps and in uBlock
  * Origin. The modifiers of a group are aliases of each other. The browser
- * extension of AdGuard uses the last one.
+ * extension of AdGuard uses the last one, but it does not load a rule with two
+ * different `$domain` lists.
  */
 const SINGLE_USE_MODIFIERS: readonly ReadonlySet<string>[] = [
-    new Set(['domain', 'from']),
+    new Set([DOMAIN_MODIFIER, 'from']),
     new Set(['to']),
     new Set(['denyallow']),
 ];
@@ -248,6 +254,16 @@ export class RuleValidator {
                     );
                 }
             }
+        } else if (isExtension) {
+            // The browser extension accepts the same `$domain` list twice
+            const domains = modifiers.filter((_, index) => names[index] === DOMAIN_MODIFIER);
+
+            for (const modifier of domains.filter(({ value }) => value?.value !== domains[0].value?.value)) {
+                ctx.addErrorFromNode(
+                    `${RULE_VALIDATION_MESSAGE.REPEATED_MODIFIER}: '${modifier.name.value}'`,
+                    modifier,
+                );
+            }
         }
 
         // https://adguard.com/kb/general/ad-filtering/create-own-filters/#denyallow-modifier
@@ -266,7 +282,7 @@ export class RuleValidator {
 
         if (isUbo) {
             // https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#denyallow
-            if (names.includes('denyallow') && !names.some((name) => name === 'domain' || name === 'from')) {
+            if (names.includes('denyallow') && !names.some((name) => name === DOMAIN_MODIFIER || name === 'from')) {
                 ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.DENYALLOW_WITHOUT_DOMAIN, rule);
             }
 
