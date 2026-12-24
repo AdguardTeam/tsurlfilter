@@ -35,6 +35,23 @@ describe('Quote utils', () => {
         });
     });
 
+    describe('escapes with several backslashes', () => {
+        test.each([
+            [String.raw`a,b`, String.raw`a\,b`],
+            [String.raw`a\\,b`, String.raw`a\\\,b`],
+            [String.raw`\\,\\\\,`, String.raw`\\\,\\\\\,`],
+        ])('escapes the commas of %s and unescapes them', (plain, escaped) => {
+            expect(QuoteUtils.escapeUnescapedOccurrences(plain, ',')).toBe(escaped);
+            expect(QuoteUtils.escapeUnescapedOccurrences(escaped, ',')).toBe(escaped);
+            expect(QuoteUtils.unescapeSingleEscapedOccurrences(escaped, ',')).toBe(plain);
+        });
+
+        test('returns the string for an empty character', () => {
+            expect(QuoteUtils.escapeUnescapedOccurrences('a', '')).toBe('a');
+            expect(QuoteUtils.unescapeSingleEscapedOccurrences('a', '')).toBe('a');
+        });
+    });
+
     describe('unescapeSingleEscapedOccurrences', () => {
         test.each([
             {
@@ -635,6 +652,16 @@ describe('Quote utils', () => {
             {
                 actual: '[attr="test\\""]',
                 expected: '[attr="test"""]',
+            },
+
+            // should not unescape - the backslash is escaped
+            {
+                actual: '[attr="test\\\\"]',
+                expected: '[attr="test\\\\"]',
+            },
+            {
+                actual: '[attr="test\\\\\\"test"]',
+                expected: '[attr="test\\\\""test"]',
             },
 
             // should unescape - edge case - attribute pattern inside of the value

@@ -324,8 +324,10 @@ contributors **must** follow all of them when adding or modifying parsers.
 1. **Zero heap allocation in stages 1 and 2.**
    The tokenizer and structural parser stages MUST NOT call `new`, allocate
    arrays, or produce strings. All output goes into the pre-allocated
-   `ctx.data` buffer. The one exception is `collectRegexValueRegions()`, which
-   allocates a small region array for a network rule with a `=/…/` value.
+   `ctx.data` buffer. There are two small exceptions:
+   `collectRegexValueRegions()` allocates a region array for a network rule with
+   a `=/…/` value, and `findAdgModifierListEnd()` allocates a set if a `/` stands
+   in a character class of a value.
 
 2. **Buffers grow on demand up to a hard cap.**
    Buffers are allocated at construction with a caller-chosen capacity. If a
@@ -337,15 +339,15 @@ contributors **must** follow all of them when adding or modifying parsers.
    generic error is thrown.
 
 3. **No static singletons for pipeline parsers.**
-   Classes that own a `Tokenizer` and `ParserContext` (`RuleParserPipeline`,
-   `NetworkRuleParser`, `SelectorListParser`, `DeclarationListParser`,
-   `CssRuleParser`) MUST be instance-based. Static `readonly tokenizer` /
+   Classes that own a `Tokenizer` and `ParserContext`, such as
+   `RuleParserPipeline`, MUST be instance-based. Static `readonly tokenizer` /
    `readonly ctx` fields are forbidden on these classes.
 
 4. **Capacity overflow signals via `ctx.status`, not exceptions.**
    When the number of records exceeds the allocated capacity (e.g., too many
    domains or modifiers), structural parsers call `growCtxRegion(ctx, region,
-   newCap)` if `ctx.grow` is `true`. On success parsing continues normally. If
+   needed)` if `ctx.grow` is `true`, where `needed` is the number of the needed
+   records or slots. On success parsing continues normally. If
    growth is disabled or the hard cap is reached, set `ctx.status = 1` or `2`
    (respectively) and return immediately. Pipeline parsers inspect `ctx.status`
    after each structural parse and throw accordingly — `CapacityOverflowError`
@@ -366,7 +368,8 @@ contributors **must** follow all of them when adding or modifying parsers.
    `public static readonly MIN_DATA_SLOTS: number` — the minimum
    `ctx.data.length` needed to call `parse()` with the default capacity.
    Callers use this constant when pre-sizing a shared buffer for sub-range
-   composition.
+   composition. The parsers of the single kinds of comments share
+   `CM_COMMENT_MIN_DATA_SLOTS`.
 
 ---
 

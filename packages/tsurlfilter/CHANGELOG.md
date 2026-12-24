@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   e.g. `example.com##+js(rpnt, …)`, are not loaded and are listed in the
   conversion errors of the filter list. So are rules with an unknown redirect
   resource, `:others()`, `:watch-attr()` or more than one `$domain`.
+- An empty hint `!+`, a wrong directive, e.g. `!#ifx`, and an agent with two
+  versions, e.g. `[AdGuard 1.0 2.0]`, are listed in the conversion errors of the
+  filter list.
 
 ### Deprecated
 

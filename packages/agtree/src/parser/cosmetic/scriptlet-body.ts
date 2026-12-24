@@ -842,7 +842,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
             const callStartTi = ti;
 
             // Find next unescaped semicolon outside strings/regexes
-            const semiTi = ScriptletBodyParser.findUnescapedSemicolonOutsideStrings(ctx, ti, bodyEndTi);
+            const semiTi = ScriptletBodyParser.findTokenOutsideLiterals(ctx, ti, bodyEndTi, TokenType.Semicolon);
             const callEndTi = semiTi === -1 ? bodyEndTi : semiTi;
 
             if (callEndTi === callStartTi) {
@@ -883,19 +883,21 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
     }
 
     /**
-     * Find next unescaped semicolon that is not inside a string or regex
-     * literal, using token types.
+     * Finds the next unescaped token of a type outside of the string and regexp
+     * literals.
      *
      * @param ctx Parser context.
      * @param startTi Start token index.
      * @param endTi End token index (exclusive).
+     * @param searchedType Type of the token.
      *
-     * @returns Token index of the semicolon, or -1 if not found.
+     * @returns Token index, or -1 if not found.
      */
-    private static findUnescapedSemicolonOutsideStrings(
+    private static findTokenOutsideLiterals(
         ctx: ParserContext,
         startTi: number,
         endTi: number,
+        searchedType: TokenType.Semicolon | TokenType.Whitespace,
     ): number {
         const { types } = ctx;
         let ti = startTi;
@@ -908,7 +910,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
                 continue;
             }
 
-            if (tt === TokenType.Semicolon) {
+            if (tt === searchedType) {
                 return ti;
             }
 
@@ -989,7 +991,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
             const paramStartOffset = tokenStart(ctx, ti);
 
             // Find next unescaped space outside strings
-            const sepTi = ScriptletBodyParser.findUnescapedSpaceOutsideStrings(ctx, ti, endTi);
+            const sepTi = ScriptletBodyParser.findTokenOutsideLiterals(ctx, ti, endTi, TokenType.Whitespace);
             const paramEndTi = sepTi === -1 ? endTi : sepTi;
 
             // Trim trailing whitespace from param
@@ -1050,74 +1052,5 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
     private static isEscapedSlash(ctx: ParserContext, ti: number): boolean {
         const slashStart = ctx.ends[ti] - 1;
         return slashStart > 0 && ctx.source.charCodeAt(slashStart - 1) === CHAR_BACKSLASH;
-    }
-
-    /**
-     * Find next unescaped whitespace token that is not inside a string or
-     * regex literal, using token types.
-     *
-     * @param ctx Parser context.
-     * @param startTi Start token index.
-     * @param endTi End token index (exclusive).
-     *
-     * @returns Token index of the whitespace token, or -1 if not found.
-     */
-    private static findUnescapedSpaceOutsideStrings(
-        ctx: ParserContext,
-        startTi: number,
-        endTi: number,
-    ): number {
-        const { types } = ctx;
-        let ti = startTi;
-
-        while (ti < endTi) {
-            const tt = types[ti];
-
-            if (tt === TokenType.Escaped) {
-                ti += 1;
-                continue;
-            }
-
-            if (tt === TokenType.Whitespace) {
-                return ti;
-            }
-
-            if (tt === TokenType.Apostrophe || tt === TokenType.Quote || tt === TokenType.Backtick) {
-                const quoteType = tt;
-                ti += 1;
-                while (ti < endTi) {
-                    if (types[ti] === TokenType.Escaped) {
-                        ti += 1;
-                        continue;
-                    }
-                    if (types[ti] === quoteType) {
-                        break;
-                    }
-                    ti += 1;
-                }
-                ti += 1;
-                continue;
-            }
-
-            if (tt === TokenType.Slash) {
-                ti += 1;
-                while (ti < endTi) {
-                    if (types[ti] === TokenType.Escaped) {
-                        ti += 1;
-                        continue;
-                    }
-                    if (types[ti] === TokenType.Slash && !ScriptletBodyParser.isEscapedSlash(ctx, ti)) {
-                        break;
-                    }
-                    ti += 1;
-                }
-                ti += 1;
-                continue;
-            }
-
-            ti += 1;
-        }
-
-        return -1;
     }
 }

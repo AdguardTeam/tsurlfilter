@@ -62,7 +62,8 @@ export const CTX_STATUS_HARD_CAP = 2;
  * The offset also reserves the records of the uBO modifiers, because their
  * parser does not grow the modifier region.
  */
-const DATA_HEADER_SIZE = Math.max(NR_MODIFIER_RECORDS_OFFSET, CR_MODIFIER_RECORDS_OFFSET) + EH_UBO_MODS_DATA_SLOTS;
+export const DATA_HEADER_SIZE = EH_UBO_MODS_DATA_SLOTS
+    + Math.max(NR_MODIFIER_RECORDS_OFFSET, CR_MODIFIER_RECORDS_OFFSET);
 
 /**
  * Default initial number of tokens per rule.
