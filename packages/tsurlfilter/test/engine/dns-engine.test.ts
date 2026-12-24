@@ -171,4 +171,34 @@ describe('General DNS engine tests', () => {
         expect(result.basicRule!.getAdvancedModifier()).not.toBeNull();
         expect(result.hostRules).toHaveLength(0);
     });
+
+    it.each([
+        ['example.com #foo##bar', 'example.com'],
+        ['example.com # ##bar', 'example.com'],
+        ['0.0.0.0 example.com##.ad', 'example.com'],
+        ['0.0.0.0 example.com example.org #$#a', 'example.org'],
+        ['0.0.0.0 example.com # $script', 'example.com'],
+        ['0.0.0.0 example.com#$$a', 'example.com'],
+        ['example.com', 'example.com'],
+    ])('loads the host rule %s', (text, hostname) => {
+        const engine = new DnsEngine(new RuleStorage([new StringRuleList(1, text, false, false, false)]));
+
+        expect(engine.rulesCount).toBe(1);
+        expect(engine.match(hostname).hostRules).toHaveLength(1);
+        expect(engine.match('example.net').hostRules).toHaveLength(0);
+    });
+
+    it.each([
+        'example.com##.ad',
+        'example.com ##.ad',
+        '0.0.0.0 example..com##.ad',
+        '# 0.0.0.0 example.com',
+        '! 0.0.0.0 example.com',
+    ])('does not load %s', (text) => {
+        const engine = new DnsEngine(new RuleStorage([new StringRuleList(1, text, false, false, false)]));
+
+        expect(engine.rulesCount).toBe(0);
+        expect(engine.match('example.com').basicRule).toBeNull();
+        expect(engine.match('example.com').hostRules).toHaveLength(0);
+    });
 });

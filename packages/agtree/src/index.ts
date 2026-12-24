@@ -33,9 +33,12 @@ export { RuleKind } from './parser';
 export {
     CosmeticRuleDataReader,
     CosmeticRuleSeparatorKind,
+    type HostRuleParts,
     isHostRuleCandidate,
     NetworkRuleDataReader,
+    splitHostRule,
     type DomainItem,
+    type TextRange,
 } from './parser';
 
 // AST-building convenience helpers
