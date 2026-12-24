@@ -1742,6 +1742,118 @@ describe('Case-insensitive host matching', () => {
     });
 });
 
+describe('Port in domain-anchored patterns', () => {
+    it('returns a $removeparam rule for a matching port', () => {
+        const rule = '||example.com:8080^$removeparam=x';
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: rule, ignoreUnsafe: false }],
+        });
+
+        const result = engine.matchRequest(
+            new Request('https://example.com:8080/a?x=1', null, RequestType.Document),
+        );
+
+        expect(result.getRemoveParamRules()).toHaveLength(1);
+        expect(
+            engine.retrieveRuleText(
+                result.getRemoveParamRules()[0].getFilterListId(),
+                result.getRemoveParamRules()[0].getIndex(),
+            ),
+        ).toBe(rule);
+    });
+
+    it('finds a path-like rule after a separator through the engine', () => {
+        const rule = '||example.com^Path:8080^$match-case';
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: rule }],
+        });
+
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com/Path:8080/', null, RequestType.Document),
+            ).getBasicResult(),
+        ).not.toBeNull();
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com/path:8080/', null, RequestType.Document),
+            ).getBasicResult(),
+        ).toBeNull();
+    });
+
+    it('finds a rule with a port and a path through the engine', () => {
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: '||example.com:8080/path' }],
+        });
+
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com:8080/path', null, RequestType.Document),
+            ).getBasicResult(),
+        ).not.toBeNull();
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com:9090/path', null, RequestType.Document),
+            ).getBasicResult(),
+        ).toBeNull();
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com:8080/other', null, RequestType.Document),
+            ).getBasicResult(),
+        ).toBeNull();
+    });
+
+    it('applies $badfilter to a rule with a port', () => {
+        const engine = Engine.createSync({
+            filters: [{
+                id: 1,
+                content: [
+                    '||example.com:8080^',
+                    '||example.com:8080^$badfilter',
+                ].join('\n'),
+            }],
+        });
+
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com:8080/a', null, RequestType.Document),
+            ).getBasicResult(),
+        ).toBeNull();
+    });
+
+    it('matches credentials userinfo without matching a host in userinfo', () => {
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: '||example.com:8080^' }],
+        });
+
+        expect(
+            engine.matchRequest(
+                new Request('https://user:pw@example.com:8080/a', null, RequestType.Document),
+            ).getBasicResult(),
+        ).not.toBeNull();
+        expect(
+            engine.matchRequest(
+                new Request('https://example.com:8080@evil.com/a', null, RequestType.Document),
+            ).getBasicResult(),
+        ).toBeNull();
+    });
+
+    it('does not let a port allowlist match a host in userinfo', () => {
+        const rules = ['||evil.com^', '@@||example.com:8080^'];
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: rules.join('\n') }],
+        });
+
+        const result = engine.matchRequest(
+            new Request('https://example.com:8080@evil.com/a', null, RequestType.Document),
+        );
+        const basicRule = result.getBasicResult();
+
+        expect(basicRule).not.toBeNull();
+        expect(basicRule!.isAllowlist()).toBe(false);
+        expect(engine.retrieveRuleText(basicRule!.getFilterListId(), basicRule!.getIndex())).toBe('||evil.com^');
+    });
+});
+
 describe('Unsafe rules can be ignored', () => {
     it('allowlists stealth cookie rules', () => {
         const rule = '||example.org^$removeparam=foo';

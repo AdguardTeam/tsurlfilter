@@ -158,12 +158,42 @@ export class HostnameLookupTable implements ILookupTable {
             return false;
         }
 
-        if (hostname.indexOf(SimpleRegex.MASK_ANY_CHARACTER) !== -1) {
+        // Request subdomains are plain lowercase hosts: a port or any pattern
+        // syntax in the key cannot be produced by a request subdomain. Almost
+        // every key is ASCII, so the regexp runs only for the rest. It gets a
+        // copy of the key: a successful test keeps its input in V8's last-match
+        // statics and would retain the whole filter list through the slice.
+        if (!HostnameLookupTable.isAsciiHost(hostname) && !SimpleRegex.isPlainHost(` ${hostname}`.slice(1))) {
             return false;
         }
 
         if (hostname.indexOf('.') < 0 || hostname.endsWith('.')) {
             return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Checks if the hostname has only ASCII letters, digits, dots, hyphens and
+     * underscores.
+     *
+     * @param hostname Hostname to check.
+     *
+     * @returns True if the hostname has no other characters.
+     */
+    private static isAsciiHost(hostname: string): boolean {
+        for (let i = 0; i < hostname.length; i += 1) {
+            const code = hostname.charCodeAt(i);
+            const isPlain = (code >= 0x61 && code <= 0x7A) // a-z
+                || (code >= 0x30 && code <= 0x39) // 0-9
+                || (code >= 0x41 && code <= 0x5A) // A-Z
+                || code === 0x2E // .
+                || code === 0x2D // -
+                || code === 0x5F; // _
+            if (!isPlain) {
+                return false;
+            }
         }
 
         return true;

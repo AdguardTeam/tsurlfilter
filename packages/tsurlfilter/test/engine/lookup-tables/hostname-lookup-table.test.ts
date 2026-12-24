@@ -31,6 +31,25 @@ describe('Hostname Lookup Table Tests', () => {
         expect(table.getRulesCount()).toBe(2);
     });
 
+    it('rejects a hostname with a port', () => {
+        const ruleStorage = createRuleStorage([]);
+        const table = new HostnameLookupTable(ruleStorage);
+
+        expect(table.addRule(getRuleParts('||example.com:8080^') as NetworkRuleParts, 0)).toBeFalsy();
+        expect(table.getRulesCount()).toBe(0);
+    });
+
+    it('rejects a key that is not a plain host', () => {
+        const ruleStorage = createRuleStorage([]);
+        const table = new HostnameLookupTable(ruleStorage);
+
+        expect(table.addRule(
+            getRuleParts('||example.com^Path:8080^$match-case') as NetworkRuleParts,
+            0,
+        )).toBeFalsy();
+        expect(table.getRulesCount()).toBe(0);
+    });
+
     it('matches rules from lookup table', () => {
         const rules = [
             'path',

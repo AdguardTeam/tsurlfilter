@@ -133,6 +133,23 @@ export class SimpleRegex {
     private static readonly rePatternSpecialCharacters: RegExp = new RegExp('[*^|]');
 
     /**
+     * Regexp matching a host-like string with a trailing port: a bracketed
+     * IPv6 literal or a non-colon part followed by `:digits`.
+     */
+    private static readonly reHostPortSuffix: RegExp = /^(\[[^\]]*\]|[^:]+):(\d+)$/;
+
+    /**
+     * Regexp matching a bracketed IPv6 literal, a Unicode hostname, or an
+     * IPv4 address, without pattern syntax or wildcards.
+     */
+    private static readonly rePlainHost: RegExp = /^(?:\[[0-9a-f:.]+\]|[\p{L}\p{M}\p{N}._-]+)$/iu;
+
+    /**
+     * Regexp matching a bare IPv6 address.
+     */
+    private static readonly reBareIpv6: RegExp = /^[0-9a-f.]*(?::[0-9a-f.]*){2,}$/i;
+
+    /**
      * Extracts the shortcut from the rule's pattern.
      * Shortcut is the longest substring of the pattern that does not contain
      * any special characters.
@@ -511,6 +528,48 @@ export class SimpleRegex {
         }
 
         return regex;
+    }
+
+    /**
+     * Splits a trailing port from a host-like string without validating the
+     * host part.
+     *
+     * @param host Host-like string.
+     *
+     * @returns Host and port, or null when the string has no trailing port.
+     */
+    public static parseHostWithPort(host: string): { host: string; port: string } | null {
+        const match = this.reHostPortSuffix.exec(host);
+        if (!match) {
+            return null;
+        }
+        return {
+            host: match[1],
+            port: match[2],
+        };
+    }
+
+    /**
+     * Checks whether a string is a plain host without a port or pattern
+     * syntax.
+     *
+     * @param host Host string.
+     *
+     * @returns True if the string is a plain host.
+     */
+    public static isPlainHost(host: string): boolean {
+        return this.rePlainHost.test(host) || this.reBareIpv6.test(host);
+    }
+
+    /**
+     * Removes a trailing port from a host-like string.
+     *
+     * @param host Host-like string.
+     *
+     * @returns Host without the port suffix.
+     */
+    public static stripHostPort(host: string): string {
+        return this.parseHostWithPort(host)?.host ?? host;
     }
 
     /**

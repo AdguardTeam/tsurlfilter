@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it describes: lower case, without the scheme, the credentials, the port, the path,
   the query or the fragment that an imported or an old entry may carry, and without
   the `www.` prefix and the root label dot the generated rule covers anyway.
+- Added `SimpleRegex.parseHostWithPort()`, `SimpleRegex.isPlainHost()`,
+  and `SimpleRegex.stripHostPort()` host helpers.
 - Added APIs to support preregistration of scriptlets and JavaScript rules.
 
 ### Changed
@@ -36,6 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `||ads^$urltransform=/a/b/,to=~example.com,denyallow=example.org`.
 - Hostname patterns with upper-case letters, such as
   `||EXAMPLE.COM^$removeparam=x`, now match.
+- Domain-anchored patterns with a non-default port, such as
+  `||example.com:8080^`, now match requests to that host and port.
+- Domain-anchored patterns with a bracketed IPv6 host, such as `||[::1]^`,
+  now match requests to that host.
 - Rules with an upper-case `$domain` value, such as
   `path$domain=EXAMPLE.COM`, now match.
 - Removed stale UMD, IIFE, and CommonJS entry points from `package.json`.

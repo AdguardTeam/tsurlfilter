@@ -119,6 +119,205 @@ describe('Pattern Tests', () => {
         )).toBeTruthy();
     });
 
+    it('matches a Unicode hostname pattern and its subdomains', () => {
+        const pattern = new Pattern('||пример.рф^');
+
+        expect(pattern.matchPattern(
+            new Request('https://пример.рф/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://под.пример.рф/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com/', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+    });
+
+    it('keeps Unicode hostname matching case-insensitive with $match-case', () => {
+        const pattern = new Pattern('||ПРИМЕР.рф^', true);
+
+        expect(pattern.matchPattern(
+            new Request('https://пример.рф/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+    });
+
+    it('matches a port in a domain-anchored pattern', () => {
+        const pattern = new Pattern('||example.com:8080^');
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:8080/a', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://ads.example.com:8080/a', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:9090/a', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com/a', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+    });
+
+    it('matches a port in an upper-case domain-anchored pattern', () => {
+        const pattern = new Pattern('||EXAMPLE.COM:8080^');
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:8080/a', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+    });
+
+    it('matches a plain hostname on any port', () => {
+        const pattern = new Pattern('||example.com^');
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:8080/a', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+    });
+
+    it('keeps port hostname matching case-insensitive with $match-case', () => {
+        const pattern = new Pattern('||EXAMPLE.COM:8080^', true);
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:8080/a', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://EXAMPLE.COM:8080/a', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+    });
+
+    it('matches bare IPv6 host patterns', () => {
+        const loopback = new Pattern('||::1^');
+
+        expect(loopback.matchPattern(
+            new Request('http://[::1]:8000/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        const full = new Pattern('||2001:db8::1^');
+
+        expect(full.matchPattern(
+            new Request('http://[2001:db8::1]:8080/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+    });
+
+    it('matches a bracketed IPv6 host pattern with a port', () => {
+        const pattern = new Pattern('||[::1]:8080^');
+
+        expect(pattern.matchPattern(
+            new Request('http://[::1]:8080/a', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('http://[::1]:9090/a', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+    });
+
+    it('matches a bracketed IPv6 host pattern without a port', () => {
+        const loopback = new Pattern('||[::1]^');
+
+        expect(loopback.matchPattern(
+            new Request('http://[::1]:8080/a', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        const unspecified = new Pattern('||[::]^');
+
+        expect(unspecified.matchPattern(
+            new Request('http://[::]:8000/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+    });
+
+    it('matches a host with a port without treating userinfo as the host', () => {
+        const pattern = new Pattern('||example.com:8080^');
+
+        expect(pattern.matchPattern(
+            new Request('https://user:pw@example.com:8080/a', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:8080@evil.com/a', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+    });
+
+    it('matches a path after a host with a port case-insensitively for the host', () => {
+        const pattern = new Pattern('||EXAMPLE.COM:8080/path', true);
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:8080/path', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://user:pw@example.com:8080/path', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://EXAMPLE.COM:8080/path', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:8080/Path', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:8080@evil.com/path', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+
+        expect(pattern.matchPattern(
+            new Request('https://example.com:9090/path', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+
+        const trailingSlash = new Pattern('||example.com:8080/path/');
+
+        expect(trailingSlash.matchPattern(
+            new Request('https://example.com:8080/path/', null, RequestType.Document),
+            false,
+        )).toBeTruthy();
+
+        expect(trailingSlash.matchPattern(
+            new Request('https://example.com:8080/path', null, RequestType.Document),
+            false,
+        )).toBeFalsy();
+    });
+
+    it('does not match a host with a port on an unsupported scheme', () => {
+        const request = new Request('httpfoo://example.com:8080/path', null, RequestType.Document);
+        const portPattern = new Pattern('||example.com:8080^');
+        const pathPattern = new Pattern('||example.com:8080/path');
+
+        expect(portPattern.matchPattern(request, false)).toBeFalsy();
+        expect(pathPattern.matchPattern(request, false)).toBeFalsy();
+    });
+
     it('does not match non hostname cases', () => {
         const pattern = new Pattern('||*/te/^');
 

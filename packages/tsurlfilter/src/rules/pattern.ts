@@ -8,6 +8,19 @@ import { SimpleRegex } from './simple-regex';
 const PLAIN_HOSTNAME_REGEXP = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/i;
 
 /**
+ * Removes the brackets of a bracketed IPv6 literal.
+ *
+ * @param hostname Hostname possibly written as a bracketed IPv6 literal.
+ *
+ * @returns Hostname without the surrounding brackets.
+ */
+const stripHostBrackets = (hostname: string): string => (
+    hostname.startsWith('[') && hostname.endsWith(']')
+        ? hostname.slice(1, -1)
+        : hostname
+);
+
+/**
  * Rule pattern class.
  *
  * This class parses rule pattern text to simple fields.
@@ -32,6 +45,16 @@ export class Pattern {
      * Parsed hostname.
      */
     private hostname: string | undefined;
+
+    /**
+     * Parsed hostname port.
+     */
+    private port: string | undefined;
+
+    /**
+     * Parsed regex for the path after a domain-anchored host with a port.
+     */
+    private pathRegex: RegExp | undefined;
 
     /**
      * Parsed regular expression.
@@ -97,11 +120,25 @@ export class Pattern {
             // If we have a `||example.org^` rule, it's easier to match
             // against the request's hostname only without matching
             // a regular expression.
-            return request.hostname === this.hostname
+            const hostname = stripHostBrackets(request.hostname);
+            const hostnameMatches = hostname === this.hostname
                 || (// First light check without new string memory allocation
-                    request.hostname.endsWith(this.hostname)
+                    hostname.endsWith(this.hostname)
                     // Strict check
-                    && request.hostname.endsWith(`.${this.hostname}`));
+                    && hostname.endsWith(`.${this.hostname}`));
+            if (!hostnameMatches) {
+                return false;
+            }
+            if (this.port !== undefined) {
+                const { port, path } = Pattern.parseUrlAuthority(request.url);
+                if (port !== this.port) {
+                    return false;
+                }
+                if (this.pathRegex) {
+                    return this.pathRegex.test(path);
+                }
+            }
+            return true;
         }
 
         // If the regular expression is invalid, just return false right away.
@@ -195,14 +232,95 @@ export class Pattern {
             && this.pattern.endsWith(SimpleRegex.MASK_SEPARATOR)
             && this.pattern.indexOf('*') < 0
             && this.pattern.indexOf('/') < 0) {
-            // DNS names are case-insensitive, so normalize the hostname before matching.
-            this.hostname = this.pattern
+            const hostname = this.pattern
                 .slice(SimpleRegex.MASK_START_URL.length, this.pattern.length - SimpleRegex.MASK_SEPARATOR.length)
                 .toLowerCase();
+            const hostWithPort = SimpleRegex.parseHostWithPort(hostname);
+            // `:digits` after pattern syntax, as in `||example.com^Path:8080^`,
+            // is not a port, so the host part must be plain.
+            if (hostWithPort && SimpleRegex.isPlainHost(hostWithPort.host)) {
+                // `Request.hostname` has no port, so match the parsed host and port.
+                this.hostname = stripHostBrackets(hostWithPort.host);
+                this.port = hostWithPort.port;
+                return;
+            }
+            if (SimpleRegex.isPlainHost(hostname)) {
+                // DNS names are case-insensitive, so normalize the hostname
+                // before matching. A bracketed IPv6 literal loses its brackets
+                // to match the hostname parsed from the request URL.
+                this.hostname = stripHostBrackets(hostname);
+                return;
+            }
+        }
+
+        const hostWithPortPath = Pattern.parseHostWithPortPath(this.pattern);
+        if (hostWithPortPath) {
+            this.hostname = hostWithPortPath.hostname;
+            this.port = hostWithPortPath.port;
+            this.pathRegex = new RegExp(
+                SimpleRegex.patternToRegexp(`${SimpleRegex.MASK_PIPE}${hostWithPortPath.path}`),
+                this.matchcase ? '' : 'i',
+            );
             return;
         }
 
         this.compileRegex();
+    }
+
+    /**
+     * Parses a domain-anchored pattern with a plain host and explicit port
+     * followed by a path, such as `||example.com:8080/path`.
+     *
+     * @param pattern Pattern text.
+     *
+     * @returns Hostname, port and path, or null for another pattern.
+     */
+    private static parseHostWithPortPath(pattern: string): { hostname: string; port: string; path: string } | null {
+        if (!pattern.startsWith(SimpleRegex.MASK_START_URL)) {
+            return null;
+        }
+
+        const pathIndex = pattern.indexOf(SimpleRegex.MASK_BACKSLASH);
+        if (pathIndex < 0) {
+            return null;
+        }
+
+        const hostWithPort = pattern
+            .slice(SimpleRegex.MASK_START_URL.length, pathIndex)
+            .toLowerCase();
+        const parsed = SimpleRegex.parseHostWithPort(hostWithPort);
+        if (!parsed || !SimpleRegex.isPlainHost(parsed.host)) {
+            return null;
+        }
+
+        return {
+            hostname: stripHostBrackets(parsed.host),
+            port: parsed.port,
+            path: pattern.slice(pathIndex),
+        };
+    }
+
+    /**
+     * Extracts the port and the part after the authority from a URL.
+     *
+     * The scheme list mirrors `SimpleRegex.REGEX_START_URL`. For a scheme
+     * outside `http(s)`/`ws(s)`, returns an empty port and the whole URL as
+     * the path.
+     *
+     * @param url Request URL.
+     *
+     * @returns Port digits, or an empty string, and the URL without scheme and
+     * authority, or the whole URL for another scheme.
+     */
+    private static parseUrlAuthority(url: string): { port: string; path: string } {
+        const authority = /^(?:https?|wss?):\/\/(?:[^/\\?#]*@)?(?:\[[^\]]*\]|[^:/\\?#]*)(?::(\d+))?/i.exec(url);
+        if (!authority) {
+            return { port: '', path: url };
+        }
+        return {
+            port: authority[1] ?? '',
+            path: url.slice(authority[0].length),
+        };
     }
 
     /**

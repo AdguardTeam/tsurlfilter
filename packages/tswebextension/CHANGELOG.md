@@ -65,6 +65,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `||EXAMPLE.COM^$removeparam=x`, now match (via [@adguard/tsurlfilter]).
 - Rules with an upper-case `$domain` value, such as
   `$domain=EXAMPLE.COM`, now apply (via [@adguard/tsurlfilter]).
+- Domain-anchored rules with a non-default port, such as
+  `||example.com:8080^$removeparam=x`, now match requests to that host and port
+  (via [@adguard/tsurlfilter]).
+- Domain-anchored rules with a bracketed IPv6 host, such as `||[::1]^`, now
+  match requests to that host (via [@adguard/tsurlfilter]).
 - Fixed Firefox HTML filtering altering page attributes, fallback content
   and literal character references on pages with `noscript` elements.
 - In MV2, a `$to` rule that lists both permitted and excluded domains, e.g.

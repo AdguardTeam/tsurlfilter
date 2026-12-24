@@ -317,6 +317,35 @@ describe('SimpleRegex.fromLiteral', () => {
     });
 });
 
+describe('SimpleRegex.parseHostWithPort', () => {
+    it.each([
+        { host: 'example.com:8080', expected: { host: 'example.com', port: '8080' } },
+        { host: '192.0.2.1:8080', expected: { host: '192.0.2.1', port: '8080' } },
+        { host: '[2001:db8::1]:8080', expected: { host: '[2001:db8::1]', port: '8080' } },
+        { host: '*.example.com:8080', expected: { host: '*.example.com', port: '8080' } },
+        { host: '::1', expected: null },
+        { host: '2001:db8::1', expected: null },
+        { host: 'example.com', expected: null },
+        { host: 'example.com:', expected: null },
+    ])('returns $expected for "$host"', ({ host, expected }) => {
+        expect(SimpleRegex.parseHostWithPort(host)).toStrictEqual(expected);
+    });
+});
+
+describe('SimpleRegex.isPlainHost', () => {
+    it.each([
+        { host: 'example.com', expected: true },
+        { host: 'пример.рф', expected: true },
+        { host: '[2001:db8::1]', expected: true },
+        { host: '::1', expected: true },
+        { host: '2001:db8::1', expected: true },
+        { host: 'example.com:8080', expected: false },
+        { host: `${'a:'.repeat(400)}g`, expected: false },
+    ])('returns $expected for "$host"', ({ host, expected }) => {
+        expect(SimpleRegex.isPlainHost(host)).toBe(expected);
+    });
+});
+
 describe('SimpleRegex.escapeRegexSpecials', () => {
     it('escapes specials in strings', () => {
         expect(SimpleRegex.escapeRegexSpecials('*entries*')).toBe('\\*entries\\*');

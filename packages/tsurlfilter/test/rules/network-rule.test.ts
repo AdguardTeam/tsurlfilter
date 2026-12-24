@@ -1200,6 +1200,22 @@ describe('NetworkRule.match', () => {
         expect(rule.match(request)).toEqual(true);
     });
 
+    it('keeps $match-case for a path-like part that looks like a port', () => {
+        // `:8080` follows the `^` separator, so it is part of the path-like
+        // pattern and the ordinary regexp fallback keeps `$match-case`.
+        const rule = createNetworkRule('||example.com^Path:8080^$match-case', 0);
+
+        expect(rule.match(new Request('https://example.com/path:8080/', null, RequestType.Document))).toBe(false);
+        expect(rule.match(new Request('https://example.com/Path:8080/', null, RequestType.Document))).toBe(true);
+    });
+
+    it('matches a host with a port case-insensitively under $match-case', () => {
+        const rule = createNetworkRule('||EXAMPLE.COM:8080/path$match-case', 0);
+
+        expect(rule.match(new Request('https://example.com:8080/path', null, RequestType.Document))).toBe(true);
+        expect(rule.match(new Request('https://example.com:8080/Path', null, RequestType.Document))).toBe(false);
+    });
+
     it('works when $third-party modifier is applied properly', () => {
         let rule: NetworkRule;
         let request: Request;

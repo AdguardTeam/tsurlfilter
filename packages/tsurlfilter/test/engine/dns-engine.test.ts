@@ -90,6 +90,17 @@ describe('General DNS engine tests', () => {
         expect(result.hostRules).toHaveLength(0);
     });
 
+    it('matches a Unicode hostname network rule', () => {
+        const rules = ['||пример.рф^'];
+        const list = new StringRuleList(1, rules.join('\n'), false, false, false);
+        const storage = new RuleStorage([list]);
+        const engine = new DnsEngine(storage);
+
+        const result = engine.match('под.пример.рф');
+        expect(result.basicRule).not.toBeNull();
+        expect(result.hostRules).toHaveLength(0);
+    });
+
     it('checks match for host level network rule - protocol', () => {
         const rules = [
             '://example.org',
