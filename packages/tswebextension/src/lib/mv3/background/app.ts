@@ -1186,8 +1186,8 @@ export class TsWebExtension implements AppInterface<
     }
 
     /**
-     * Retrieves a rule text by its filter list identifier and rule index. The text is as it is written in the filter
-     * list, also with the white space around it. It is not checked whether the line is a valid rule.
+     * Retrieves a rule text by its filter list identifier and rule index. It is the text after the conversion of the
+     * rule, with the white space around it. It is not checked whether the line is a valid rule.
      *
      * @param filterId Filter list identifier.
      * @param ruleIndex Rule index. It has to be the start of a line.
@@ -1203,12 +1203,10 @@ export class TsWebExtension implements AppInterface<
     /**
      * Retrieves the original rule text by its filter list identifier and rule index.
      *
-     * If there's no rule by that index or the rule structure is invalid, it will return null.
-     *
      * @param filterId Filter list identifier.
      * @param ruleIndex Rule index.
      *
-     * @returns Rule text or `null`.
+     * @returns Text before the conversion, or `null` if the rule was not converted.
      */
     // eslint-disable-next-line class-methods-use-this
     public retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null {

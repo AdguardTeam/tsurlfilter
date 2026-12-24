@@ -450,8 +450,8 @@ export class Engine {
     }
 
     /**
-     * Retrieves a rule text by its filter list identifier and rule index. The text is as it is written in the filter
-     * list, also with the white space around it. It is not checked whether the line is a valid rule.
+     * Retrieves a rule text by its filter list identifier and rule index. It is the text after the conversion of the
+     * rule, with the white space around it. It is not checked whether the line is a valid rule.
      *
      * @param filterId Filter list identifier.
      * @param ruleIndex Rule index. It has to be the start of a line.
@@ -469,7 +469,7 @@ export class Engine {
      * @param filterId Filter list identifier.
      * @param ruleIndex Rule index.
      *
-     * @returns Rule text or `null`.
+     * @returns Text before the conversion, or `null` if the rule was not converted.
      */
     public retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null {
         return this.ruleStorage.retrieveOriginalRuleText(filterId, ruleIndex);

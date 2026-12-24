@@ -71,8 +71,9 @@ export class RuleStorage {
     }
 
     /**
-     * Retrieves a rule text by its filter list identifier and rule index. It is not checked whether the line is a valid
-     * rule. The white space around the text is kept by {@link FilterRuleList}, but not by `StringRuleList`.
+     * Retrieves a rule text by its filter list identifier and rule index. It is the text after the conversion of the
+     * rule. It is not checked whether the line is a valid rule. The white space around the text is kept by
+     * {@link FilterRuleList}, but not by `StringRuleList`.
      *
      * @param filterId Filter list identifier.
      * @param ruleIndex Rule index. It has to be the start of a line.
@@ -96,7 +97,7 @@ export class RuleStorage {
      * @param filterId Filter list identifier.
      * @param ruleIndex Rule index.
      *
-     * @returns Rule text or `null`.
+     * @returns Text before the conversion, or `null` if the rule was not converted.
      */
     public retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null {
         const list = this.listsMap.get(filterId);

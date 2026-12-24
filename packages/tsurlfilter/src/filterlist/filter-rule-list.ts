@@ -88,9 +88,9 @@ export class FilterRuleList implements IRuleList {
     }
 
     /**
-     * Finds the text of a line by its index, as it is written in the list, also
-     * with the white space around it. It does not check whether the line is a
-     * valid rule.
+     * Finds the text of a line by its index. It is the text after the conversion
+     * of the rule, with the white space around it. It does not check whether the
+     * line is a valid rule.
      *
      * @param ruleIdx Rule index. It has to be the start of a line.
      *
@@ -104,12 +104,11 @@ export class FilterRuleList implements IRuleList {
     }
 
     /**
-     * Finds original rule text by its index.
-     * If there's no rule by that index or rule is invalid, it will return null.
+     * Finds the text that a converted rule had before its conversion.
      *
      * @param ruleIdx Rule index.
      *
-     * @returns Rule text or null.
+     * @returns Text of the rule, or `null` if the rule was not converted.
      */
     public retrieveOriginalRuleText(ruleIdx: number): string | null {
         return this.list.getConvertedRuleOriginal(ruleIdx);
