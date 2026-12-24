@@ -1664,6 +1664,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/utils/regexp-syntax.ts",
+            "target": "src/shared/regexp-syntax.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/utils/special-attributes.ts",
             "target": "src/vocabulary/special-attributes.ts",
             "action": "move",

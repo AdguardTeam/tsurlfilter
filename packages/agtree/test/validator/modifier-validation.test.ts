@@ -1671,6 +1671,18 @@ describe('characters of the modifier list in a value', () => {
     });
 });
 
+test('a comma that makes the format of a value invalid is reported once', () => {
+    const raw = 'app=Example,App.exe';
+
+    for (const platform of [Platform.AdgOsWindows, Platform.AdgOsMac]) {
+        const { error, warn } = modifierValidator.validate([platform], parseModifier(raw));
+
+        expect(error).toBe(`${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'app': 'Example,App.exe'`);
+        expect(warn).toBeUndefined();
+        expect(validateWithTable(raw, platform).issues).toHaveLength(1);
+    }
+});
+
 test('an invalid deprecated modifier has the error and the warning', () => {
     const modifier = parseModifier('empty=a');
     const result = modifierValidator.validate([Platform.AdgOsWindows], modifier);

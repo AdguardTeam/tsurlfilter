@@ -198,8 +198,6 @@ describe('modifier combinations', () => {
         ['*$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
         ['*$script,denyallow=example.com', messages.DENYALLOW_WITHOUT_DOMAIN, [UBO]],
         ['*$script,denyallow=example.com,from=a.com', messages.DENYALLOW_WITHOUT_DOMAIN, []],
-        // The value format of the compatibility data already rejects these flags, so they are not reported again
-        ['$removeparam=/x/g', messages.INVALID_REMOVEPARAM_FLAGS, []],
         ['$removeparam=/x/g', INVALID_REMOVEPARAM_VALUE, [APP]],
         ['$removeparam=/x/ii', INVALID_REMOVEPARAM_VALUE, [APP]],
         ['$removeparam=/x/II', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
@@ -207,6 +205,10 @@ describe('modifier combinations', () => {
         ['$removeparam=/x/II', messages.INVALID_REMOVEPARAM_REGEXP, []],
         ['$removeparam=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         ['$removeparam=~/[/i', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
+        // Only the regular expressions of the apps have this syntax
+        ['$removeparam=/(?i)utm/', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
+        ['$removeparam=~/a++/i', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
+        [String.raw`$removeparam=/\Q(\E/`, messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
         // The browser extension ends the regular expression at the first unescaped slash
         ['$removeparam=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
         ['$removeparam=//a/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
@@ -217,7 +219,6 @@ describe('modifier combinations', () => {
         // An alias has the same checks
         ['$queryprune=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         ['$queryprune=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
-        ['$removeparam=/foo', messages.INVALID_REMOVEPARAM_FLAGS, []],
         // The data checks the regular expression only for the browser extension
         ['$urltransform=/(a/b/', INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
         ['$urltransform=/a/b/x', INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
@@ -226,9 +227,6 @@ describe('modifier combinations', () => {
         // The error of the value is enough
         ['$removeparam=/[,/', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
         [String.raw`$removeparam=/a\/b/`, messages.INVALID_REMOVEPARAM_REGEXP, []],
-        ['$removeparam=/x/i', messages.INVALID_REMOVEPARAM_FLAGS, []],
-        ['$removeparam=/x/', messages.INVALID_REMOVEPARAM_FLAGS, []],
-        ['$removeparam=x', messages.INVALID_REMOVEPARAM_FLAGS, []],
         ['*$header=a:b,removeheader=request:c', messages.HEADER_WITH_REQUEST_HEADER, [EXTENSION]],
         ['*$header=a:b,removeheader=REQUEST:c', messages.HEADER_WITH_REQUEST_HEADER, [EXTENSION]],
         ['*$header=a:b,removeheader=c', messages.HEADER_WITH_REQUEST_HEADER, []],
@@ -239,6 +237,27 @@ describe('modifier combinations', () => {
             const count = validate(text, platform).filter((issue) => issue === `error: ${message}`).length;
             expect([platform.toString(), count]).toEqual([platform.toString(), expected.includes(platform) ? 1 : 0]);
         }
+    });
+});
+
+describe('regular expressions of AdGuard apps', () => {
+    describe.each([
+        ['removeparam', (pattern: string) => `/${pattern}/`],
+        ['app', (pattern: string) => `/${pattern}/`],
+        ['domain', (pattern: string) => `/${pattern}/`],
+    ])('$%s', (name, getValue) => {
+        // New versions of JavaScript have `(?i:a)`, so its result must not depend on the version
+        it.each(['a', '(?i)a', '(?i:a)', 'a++', String.raw`\Q(\E`])('accepts %s', (pattern) => {
+            expect(validate(`||example.com^$${name}=${getValue(pattern)}`, APP)).toEqual([]);
+        });
+
+        it.each(['[', '(a', '(?:a'])('rejects %s', (pattern) => {
+            expect(validate(`||example.com^$${name}=${getValue(pattern)}`, APP)).toHaveLength(1);
+        });
+    });
+
+    it.each([EXTENSION, UBO])('%s does not have their syntax in $domain', (platform) => {
+        expect(validate('||example.com^$domain=/(?i)a/', platform)).toHaveLength(1);
     });
 });
 
@@ -288,6 +307,26 @@ describe('rule validator', () => {
         [String.raw`/^example\.(com|org)$/##.ad`, Platform.UboAny, 0],
         [String.raw`/example\.org\/x/##.ad`, Platform.AdgOsWindows, 0],
         [String.raw`/example\.org\/##.ad`, Platform.AdgAny, 1],
+        // The regular expressions of the domain and of the path must be valid
+        ...[APP, EXTENSION, UBO].flatMap((platform): [string, Platform, number][] => [
+            ['/[/##.ad', platform, 1],
+            ['/(/##.ad', platform, 1],
+            [String.raw`/(example\.org\/x)/##.ad`, platform, 1],
+            [String.raw`/example\.org\/x)/##.ad`, platform, 1],
+        ]),
+        ['/(?i)a/##.ad', APP, 0],
+        ['/(?i)a/##.ad', EXTENSION, 1],
+        ['/(?i)a/##.ad', UBO, 1],
+        // The browser extension does not load these domains
+        ...['*.example.org', '[::1]', 'example.org>>'].flatMap((domain): [string, Platform, number][] => [
+            [`${domain}##.ad`, EXTENSION, 1],
+            [`${domain}/x##.ad`, EXTENSION, 1],
+            [`${domain}##.ad`, APP, 0],
+            [`${domain}##.ad`, UBO, 0],
+        ]),
+        ['*##.ad', EXTENSION, 0],
+        ['example.*##.ad', EXTENSION, 0],
+        ['example.*/x##.ad', EXTENSION, 0],
         [String.raw`~example.com,/example\.org\/x/##.ad`, Platform.AdgAny, 1],
         [String.raw`~example.com,/example\.org\/x/##.ad`, Platform.UboAny, 0],
         // AdGuard does not accept two paths
@@ -345,6 +384,7 @@ describe('agreement of the validator and the converter on paths', () => {
         '~example.com',
         String.raw`/example\.org\/x/`,
         String.raw`/a[\/]b/`,
+        String.raw`/(a\/b)/`,
     ];
     const RULES = ['', '[$path=/a]', '[$domain=example.net]'].flatMap((modifiers) => (
         ['##.ad', '##.ad:matches-path(/a)', '$$div', '#%#a()'].flatMap((body) => (

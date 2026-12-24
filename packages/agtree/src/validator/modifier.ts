@@ -102,10 +102,14 @@ const validateAgainstData = (
             throw new Error(`${SOURCE_DATA_ERROR_PREFIX.NO_VALUE_FORMAT_FOR_ASSIGNABLE}: '${modifierName}'`);
         }
 
-        return ModifierChecks.checkListCharacters(modifier, platform).reduce(
-            addProblem,
-            validateValue(modifier, data.valueFormat, data.valueFormatFlags, platform),
-        );
+        const result = validateValue(modifier, data.valueFormat, data.valueFormatFlags, platform);
+
+        // One error for a value is enough, e.g. a comma can make the format invalid too
+        if (!result.valid) {
+            return result;
+        }
+
+        return ModifierChecks.checkListCharacters(modifier, platform).reduce(addProblem, result);
     }
 
     if (modifier?.value) {

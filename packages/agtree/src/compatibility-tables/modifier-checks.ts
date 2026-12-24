@@ -58,6 +58,9 @@ export class ModifierChecks {
      * Checks a modifier value for characters that AdGuard apps read as a part of the modifier list, also inside a
      * regular expression: every unescaped comma, and the last unescaped `$` in some positions.
      *
+     * It does not know the other modifiers of the rule. So it also reports the value of `$cookie` in
+     * `$cookie=/[a$b]/,domain=/example\.org$/`, where the apps find the right `$`, because the last one is before `/`.
+     *
      * @param modifier Modifier node.
      * @param platform Platform to validate against.
      *

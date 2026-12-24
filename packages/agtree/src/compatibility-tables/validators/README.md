@@ -339,7 +339,8 @@ Validates that the value is a valid URL.
 
 #### `regexp`
 
-Validates that the value is a valid regular expression.
+Validates that the value is a valid regular expression. A value without slashes
+is read as the pattern, so `example.com` is valid too.
 
 > **Note:** This validates that the value itself is a regex pattern,
 > not that it matches a regex pattern.
@@ -352,7 +353,6 @@ Validates that the value is a valid regular expression.
 **Invalid examples:**
 
 - `[invalid(regex` (syntax error)
-- `example.com` (not a regex pattern)
 
 ---
 

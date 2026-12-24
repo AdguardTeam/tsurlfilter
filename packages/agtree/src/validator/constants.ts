@@ -52,7 +52,6 @@ export const RULE_VALIDATION_MESSAGE = {
     HEADER_WITH_REQUEST_HEADER: 'A `$header` rule can remove only response headers',
     INVALID_DOMAIN: 'Invalid domain',
     INVALID_NETWORK_PATTERN: 'The pattern of a `$network` rule must be an IP address or a regular expression',
-    INVALID_REMOVEPARAM_FLAGS: 'The only flag of a `$removeparam` regular expression is `i`',
     INVALID_REMOVEPARAM_REGEXP: 'Invalid regular expression in the value of `$removeparam`',
     MATCH_CASE_WITHOUT_REGEXP: 'A `$match-case` rule must have a regular expression pattern',
     MODIFIER_IN_PATTERN: 'The pattern contains a modifier name after `$`',

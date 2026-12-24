@@ -6,6 +6,7 @@ import { parseAppList } from '../../ast-utils/parsing';
 import { type AppList } from '../../nodes';
 import { WILDCARD } from '../../utils/constants';
 import { RegExpUtils } from '../../utils/regexp';
+import { RegExpSyntax } from '../../utils/regexp-syntax';
 import { UNESCAPED_COMMA } from '../../utils/unescaped-comma';
 
 import { ValueIssueId } from './messages';
@@ -21,12 +22,7 @@ import { type ValidationContext, type Validator } from './types';
  */
 const isValidAppModifierValue = (value: string): boolean => {
     if (RegExpUtils.isRegexPattern(value)) {
-        try {
-            new RegExp(value.slice(1, -1));
-            return true;
-        } catch {
-            return false;
-        }
+        return RegExpSyntax.isValidForApps(value.slice(1, -1));
     }
 
     // The products use any other text as a name, e.g. `Example App (x64).exe`. A comma

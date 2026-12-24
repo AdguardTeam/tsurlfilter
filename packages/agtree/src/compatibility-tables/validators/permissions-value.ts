@@ -78,9 +78,6 @@ const validatePermissionAllowlistOrigins = (allowlistChunks: string[]): Permissi
         if (chunk.toLowerCase() === PERMISSIONS_TOKEN_SELF) {
             continue;
         }
-        if (QuoteUtils.getStringQuoteType(chunk) !== QuoteType.Double) {
-            return PermissionsProblem.OriginQuotes;
-        }
         const originError = isValidPermissionsOrigin(chunk);
         if (originError) {
             return originError;

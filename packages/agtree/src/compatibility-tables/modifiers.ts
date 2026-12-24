@@ -202,6 +202,7 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
                 throw new Error(`${SOURCE_DATA_ERROR_PREFIX.NO_VALUE_FORMAT_FOR_ASSIGNABLE}: '${normalizedName}'`);
             }
 
+            const issueCount = ctx.issues?.length ?? 0;
             this.validateValue(
                 modifier,
                 specificBlockerData.valueFormat,
@@ -209,6 +210,11 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
                 ctx,
                 platform,
             );
+
+            // One error for a value is enough, e.g. a comma can make the format invalid too
+            if (ctx.issues?.slice(issueCount).some(({ type }) => type === 'error')) {
+                return;
+            }
 
             for (const { message, isWarning } of ModifierChecks.checkListCharacters(modifier, platform)) {
                 if (isWarning) {
