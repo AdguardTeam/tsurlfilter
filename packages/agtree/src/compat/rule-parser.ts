@@ -166,6 +166,11 @@ export class RuleParser {
 
             return RuleParser.offsetLocations(result, baseOffset);
         } catch (e: unknown) {
+            if (e instanceof AdblockSyntaxError) {
+                e.start += baseOffset;
+                e.end += baseOffset;
+            }
+
             if (!options.tolerant || !(e instanceof Error)) {
                 throw e;
             }
@@ -275,7 +280,8 @@ export class RuleParser {
      * Builds an `InvalidRule` node for tolerant-mode failures.
      *
      * @param raw Raw rule source.
-     * @param error The error that occurred.
+     * @param error The error that occurred. The location of a syntax error
+     *   already includes `baseOffset`.
      * @param isLocIncluded Whether to include source location info.
      * @param baseOffset Starting offset of the input.
      *
@@ -296,9 +302,13 @@ export class RuleParser {
             // Preserve the syntax error's own precise span so consumers can
             // highlight the exact offending range, while the outer InvalidRule
             // keeps the full-rule location.
-            const { start, end } = RuleParser.getErrorSpan(error, firstLineStart(raw), raw.length);
-            errNode.start = baseOffset + start;
-            errNode.end = baseOffset + end;
+            const { start, end } = RuleParser.getErrorSpan(
+                error,
+                baseOffset + firstLineStart(raw),
+                baseOffset + raw.length,
+            );
+            errNode.start = start;
+            errNode.end = end;
         }
         const result: InvalidRule = {
             type: NodeType.InvalidRule,
@@ -318,8 +328,8 @@ export class RuleParser {
      * Extracts the error's own source span, falling back to the full rule span.
      *
      * @param error The error that occurred.
-     * @param fallbackStart Fallback start offset (after a byte order mark).
-     * @param fallbackEnd Fallback end offset (the raw rule length).
+     * @param fallbackStart Fallback start offset (after a byte order mark), with the base offset.
+     * @param fallbackEnd Fallback end offset (the end of the raw rule), with the base offset.
      *
      * @returns The error source span.
      */
