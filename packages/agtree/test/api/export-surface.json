@@ -630,7 +630,6 @@
                 ],
                 "instance": [
                     "buildAst",
-                    "buildNode",
                     "loadRule",
                     "parse",
                     "parseFromCurrentCtx",
