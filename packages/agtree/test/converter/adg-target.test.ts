@@ -97,6 +97,16 @@ const CONVERTED: [input: string, output: string][] = [
     ['example.com##.ad:matches-path(/a/b)', '[$path=/a/b]example.com##.ad'],
     ['example.com##.ad:matches-path("")', '[$path=/^/]example.com##.ad'],
     ['example.com##.ad:matches-path(/ő)', '[$path=/%C5%91]example.com##.ad'],
+    ['example.com##.ad:matches-path(/é/ő)', '[$path=/%C3%A9/%C5%91]example.com##.ad'],
+    // AdGuard does not read these characters as a plain text
+    ['example.com##.ad:matches-path(" a")', '[$path=/ a/]example.com##.ad'],
+    ['example.com##.ad:matches-path("a ")', '[$path=/a /]example.com##.ad'],
+    ['example.com##.ad:matches-path(*)', String.raw`[$path=/\\*/]example.com##.ad`],
+    ['example.com##.ad:matches-path(^)', String.raw`[$path=/\\^/]example.com##.ad`],
+    ['example.com##.ad:matches-path(|)', String.raw`[$path=/\\|/]example.com##.ad`],
+    ['example.com##.ad:matches-path(//a)', '[$path=//a]example.com##.ad'],
+    ['example.com##.ad:matches-path(a//)', '[$path=a//]example.com##.ad'],
+    ['example.com##.ad:matches-path(/a]b/im)', String.raw`[$path=/a\]b/]example.com##.ad`],
     [
         String.raw`example.com##.ad:not(:matches-path(/^\/ab$/))`,
         String.raw`[$path=/^(?!.*(?:^\\/ab$))/]example.com##.ad`,
@@ -113,6 +123,7 @@ const CONVERTED: [input: string, output: string][] = [
     ['example.com##+js(aopr, a):matches-path(/page)', "[$path=/page]example.com#%#//scriptlet('ubo-aopr', 'a')"],
     ["example.com##+js(set-constant, a, '')", "example.com#%#//scriptlet('ubo-set-constant', 'a', '')"],
     ['example.com##+js(nofab)', "example.com#%#//scriptlet('ubo-nofab')"],
+    ['example.com##+js(log)', "example.com#%#//scriptlet('log')"],
     // A quote after a backslash needs the other quotes
     [String.raw`example.com##+js(aeld, a\'b)`, String.raw`example.com#%#//scriptlet("ubo-aeld", "a\'b")`],
     [String.raw`example.com##+js(aeld, a\"b)`, String.raw`example.com#%#//scriptlet('ubo-aeld', 'a\"b')`],
@@ -122,6 +133,15 @@ const CONVERTED: [input: string, output: string][] = [
     [
         String.raw`example.com##+js(aeld, a\'b, /c\"d/)`,
         String.raw`example.com#%#//scriptlet("ubo-aeld", "a\'b", "/c\"d/")`,
+    ],
+    [
+        String.raw`example.com##+js(aeld, /a\'b/i, c\"d)`,
+        String.raw`example.com#%#//scriptlet('ubo-aeld', '/a\'b/i', 'c\"d')`,
+    ],
+    // An even number of backslashes does not escape the quote after them
+    [
+        String.raw`example.com##+js(aeld, a\'b, c\\"d)`,
+        String.raw`example.com#%#//scriptlet("ubo-aeld", "a\'b", "c\\\"d")`,
     ],
     [String.raw`example.com#$#log /a\'b/`, String.raw`example.com#%#//scriptlet("abp-log", "/a\'b/")`],
     // Adblock Plus reads `\ ` as a space in quotes too
@@ -171,6 +191,7 @@ const CONVERTED: [input: string, output: string][] = [
     // Extended CSS attributes
     ['example.com##div[-ext-abp-has=".ad"]', 'example.com#?#div:has(.ad)'],
     ['example.com##div[-ext-abp-contains="ad"]', 'example.com#?#div:contains(ad)'],
+    ['example.com##div[-ext-contains=":has-text(a)"]', 'example.com#?#div:contains(:has-text(a))'],
     ['example.com##div[-ext-abp-has=".a[-ext-abp-contains=b]"]', 'example.com#?#div:has(.a:contains(b))'],
     [
         String.raw`example.com##+js(aeld, , '\')`,
@@ -209,6 +230,7 @@ const FAILED: string[] = [
         `example.com##.ad:not(:matches-media(${query})):style(color: red)`,
     ]),
     'example.com##.ad:watch-attr(class)',
+    'example.com##.ad:watch-attrs(class)',
     'example.com##.ad:others()',
     'example.com##.ad:Others()',
     'example.com##.ad:has(.a:others())',
@@ -235,6 +257,10 @@ const FAILED: string[] = [
     String.raw`example.com##+js(aeld, a\\\)`,
     String.raw`example.com##+js(aeld, a\'b\"c)`,
     String.raw`example.com##+js(aeld, a\'b, a\"c)`,
+    // Not regexps
+    String.raw`example.com##+js(aeld, a/\'b/, a\"c)`,
+    String.raw`example.com##+js(aeld, /a\'b, a\"c)`,
+    String.raw`example.com##+js(aeld, /a/\'b, a\"c)`,
     'example.com#$#unknown-snippet a',
     'example.com#$#log a; unknown-snippet b',
     'example.com#$#unknown-snippet b; log a',
@@ -250,6 +276,7 @@ const FAILED: string[] = [
     '||example.com^$~inline-script',
     '||example.com^$~inline-font',
     '||example.com^$~empty',
+    '||example.com^$~mp4',
     '||example.com^$csp,inline-script',
     '||example.com^$domain=a.com,from=b.com',
     '||example.com^$domain=a.com,domain=b.com,css',
@@ -280,6 +307,8 @@ const UNCHANGED: string[] = [
     '||example.com^$_',
     '||example.com^$____,script',
     '||example.com^$matchcase',
+    '||example.com^$urlskip',
+    '||example.com^$urlskip=?url',
     '||example.com^$domain=a.com',
     '||example.com^$domain=a.com,domain=a.com',
     '127.0.0.1 example.com',

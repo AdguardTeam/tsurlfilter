@@ -480,6 +480,17 @@ const TO_ADG_ROWS: ConversionRow[] = [
         expected: ['##selector'],
         shouldConvert: false,
     },
+    // An extended pseudo-class in a comment does not count
+    {
+        actual: 'example.com##a /* :contains(b) */ c',
+        expected: ['example.com##a /* :contains(b) */ c'],
+        shouldConvert: false,
+    },
+    {
+        actual: 'example.com##a /*:xpath(//b)',
+        expected: ['example.com##a /*:xpath(//b)'],
+        shouldConvert: false,
+    },
 
     {
         actual: 'ferra.ru##div[data-render-state] + div[class^="jsx-"][class$=" undefined"]',

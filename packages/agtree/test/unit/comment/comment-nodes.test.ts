@@ -277,12 +277,14 @@ describe('names of condition directives', () => {
     });
 });
 
-describe('unclosed quotes in hint parameters', () => {
+describe('quotes and commas in parameters', () => {
     it.each([
         "!+ PLATFORM('a)",
         '!+ PLATFORM("a, b)',
         "!+ PLATFORM('a\\'b)",
+        String.raw`!+ PLATFORM(a\,b)`,
         "!#safari_cb_affinity('a)",
+        String.raw`!#safari_cb_affinity(a\,b)`,
     ])('keeps %s', (input) => {
         expect(RuleGenerator.generate(parseAst(input))).toBe(input);
     });

@@ -265,8 +265,19 @@ describe('CosmeticRuleSeparator', () => {
             ['  [$path=/page]##.ad', 14],
             ['[$path=/a]b]example.com##.ad', 11],
             ['[$path=/page]/[ab]/##.ad', 12],
+            ['[$~path=/a]b##/]##.ad', 10],
+            ['[$path=/a]b.com,(=##.ad', 9],
+            // Only the regexp of a replacement goes on after its second `/`
+            ['[$replace=/]##a]##.ad', 11],
+            ['[$app=/[,replace=/]##a]##.ad', 18],
+            ['[$app=/p]/i]/##.ad', 8],
+            ['[$app=/p]/]x/,/a/,/b##.ad', 8],
             ['[$path=/page', -1],
+            // The rule ends before a separator
+            ['[$path=/page]/[ab', -1],
+            ['[$path=/page][::1', -1],
             ['[path=/page]##.ad', -1],
+            ['a$path=/page]##.ad', -1],
             ['example.com##.ad[href="]"]', -1],
             ['', -1],
         ])('finds the end of the modifier list of %j', (rule, expected) => {

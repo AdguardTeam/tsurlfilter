@@ -186,6 +186,10 @@ describe('RegExpUtils', () => {
                 expected: '^((?!a).)*$',
             },
             {
+                actual: ' a ',
+                expected: '^((?!a).)*$',
+            },
+            {
                 actual: '/^a$/',
                 expected: '/^(?!.*(?:^a$))/',
             },

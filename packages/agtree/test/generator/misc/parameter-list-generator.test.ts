@@ -25,6 +25,12 @@ describe('ParameterListGenerator', () => {
         expect(ParameterListGenerator.generate(params, SPACE)).toBe('a\\ b\\');
     });
 
+    it('writes the comma directly after an escaped backslash', () => {
+        const params = list(['a\\\\', QuoteType.None], ['b', QuoteType.None]);
+
+        expect(ParameterListGenerator.generate(params, COMMA)).toBe('a\\\\, b');
+    });
+
     it('escapes the separators only in parameters without quotes', () => {
         const params = list(['a b', QuoteType.None], ['a b', QuoteType.Single]);
 
