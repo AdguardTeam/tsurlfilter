@@ -26,7 +26,12 @@ import {
     PIPE_MODIFIER_SEPARATOR,
     SPACE,
 } from '../../utils/constants';
-import { QUOTE_SET, QuoteType, QuoteUtils } from '../../utils/quotes';
+import {
+    getParameterQuoteType,
+    QUOTE_SET,
+    QuoteType,
+    QuoteUtils,
+} from '../../utils/quotes';
 import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
 import { isNull, isUndefined } from '../../utils/type-guards';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
@@ -538,11 +543,11 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             }
 
             // Take quotes that give the same value again
-            const quoteType = UBO_QUOTE_TYPES.find((type) => (
-                QuoteUtils.removeQuotesAndUnescape(QuoteUtils.quoteAndEscape(value, type)) === value
-            ));
-            // A backslash at the end would escape the closing quote
-            if (!quoteType || TRAILING_BACKSLASH_REGEX.test(value)) {
+            const quoteType = UBO_QUOTE_TYPES.find((type) => {
+                const quoted = QuoteUtils.quoteAndEscape(value, type);
+                return getParameterQuoteType(quoted) === type && QuoteUtils.removeQuotesAndUnescape(quoted) === value;
+            });
+            if (!quoteType) {
                 throw new RuleConversionError(`Scriptlet parameter cannot be enclosed in quotes: ${value}`);
             }
 
