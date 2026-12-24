@@ -19,8 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A `$badfilter` rule with a `$` in a regular expression, e.g.
   `||example.com^$badfilter,removeparam=/a$b/`, disables the rule.
-- The source rule of a declarative rule is found also if the filter starts with a
-  byte order mark.
+- The text of the source rule of a declarative rule has no byte order mark.
 
 ### Security
 
