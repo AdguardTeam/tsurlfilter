@@ -4,6 +4,7 @@ import { FilterListPipeline } from '@adguard/agtree';
 
 import { UnavailableFilterSourceError } from '../../../src/errors/unavailable-sources-errors';
 import { Filter } from '../../../src/filter/filter';
+import { RulesScanner } from '../../../src/rules-scanner';
 
 describe('Filter', () => {
     describe('getId()', () => {
@@ -216,6 +217,22 @@ describe('Filter', () => {
             for (const { start, end } of new FilterListPipeline().parse(content, { isLocIncluded: true }).children) {
                 // eslint-disable-next-line no-await-in-loop
                 expect(await filter.getRuleByIndex(start!)).toBe(content.slice(start, end));
+            }
+        });
+
+        it('finds a scanned rule after a byte order mark in the middle of the filter', async () => {
+            const filter = new Filter(1, '\uFEFF||a.com^\n\uFEFF||b.com^\n||c.com^');
+
+            for (const lineSelector of [undefined, () => true]) {
+                // eslint-disable-next-line no-await-in-loop
+                const { errors, filters } = await RulesScanner.scanFilters([filter], { lineSelector });
+                expect(errors).toEqual([]);
+
+                const indexes = filters[0].rules.map(({ index }) => index);
+                expect(indexes).toEqual([1, 10, 20]);
+                // eslint-disable-next-line no-await-in-loop
+                expect(await Promise.all(indexes.map((index) => filter.getRuleByIndex(index))))
+                    .toEqual(['||a.com^', '\uFEFF||b.com^', '||c.com^']);
             }
         });
     });

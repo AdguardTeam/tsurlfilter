@@ -53,9 +53,10 @@ export class BufferLineReader implements ILineReader {
 
     /**
      * Text decoder that is used to read strings from the internal buffer of
-     * UTF-8 encoded characters.
+     * UTF-8 encoded characters. It keeps a byte order mark, because only the one
+     * at the start of the buffer is not part of a line.
      */
-    private static readonly decoder = new TextDecoder('utf-8');
+    private static readonly decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
     /**
      * Constructor of a the `BufferLineReader`.

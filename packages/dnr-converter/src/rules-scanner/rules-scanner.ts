@@ -9,6 +9,16 @@ import { Rule } from '../rule/rule';
 import { copyString } from '../utils/string';
 
 /**
+ * Byte order mark.
+ */
+const BOM = '\uFEFF';
+
+/**
+ * Line feed.
+ */
+const LF = '\n';
+
+/**
  * Interface that represents a scanned filter.
  */
 export interface ScannedFilter {
@@ -248,7 +258,11 @@ export class RulesScanner {
             if (lineSelector(line)) {
                 // The line is a slice of the whole content and keeps it alive,
                 // so it is copied before it is stored.
-                segments.push({ text: copyString(line), offset });
+                // The parser removes a byte order mark from the start of a text. This line is
+                // not the start of the content, so it gets a line feed before the mark.
+                segments.push(line.startsWith(BOM)
+                    ? { text: `${LF}${line}`, offset: offset - LF.length }
+                    : { text: copyString(line), offset });
             }
 
             offset = skipLineBreak(content, lineEnd);

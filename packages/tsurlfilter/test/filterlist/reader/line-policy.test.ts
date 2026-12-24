@@ -46,6 +46,7 @@ describe('line readers', () => {
         ['mixed line breaks', '||a^\r\n\r\n! ő\r||c^\n\n', ['||a^', '', '! ő', '||c^', '']],
         ['CR at the end', '||a^\r', ['||a^']],
         ['a byte order mark before a rule', '\uFEFF||a^\n||b^', ['||a^', '||b^']],
+        ['a byte order mark after the start', '||a^\n\uFEFF\n||b^\n\uFEFF', ['||a^', '\uFEFF', '||b^', '\uFEFF']],
         ['a form feed', '##.a\f##.b\n||b^', ['##.a\f##.b', '||b^']],
         ['a line separator', '! a\u2028! b', ['! a\u2028! b']],
     ])('split %s like the parser', (_, text, expected) => {
@@ -60,7 +61,7 @@ describe('line readers', () => {
 
         const list = new StringRuleList(1, text);
         for (const [start, line] of parsed) {
-            expect(list.retrieveRuleText(start)).toBe(line.trim() || null);
+            expect(list.retrieveRuleText(start)).toBe(line === '' ? null : line.trim());
         }
     });
 
