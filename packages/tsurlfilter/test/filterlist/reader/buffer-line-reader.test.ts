@@ -94,7 +94,13 @@ describe('BufferLineReader', () => {
         });
     });
 
-    it.each(['\r', '\n'])('searches for each line break %j only once', (lineBreak) => {
+    it.each([
+        // One search for each line, and one for the line break that is not in the list
+        ['\r', 1_001],
+        ['\n', 1_001],
+        // Both line breaks are searched for in each line
+        ['\r\n', 2_000],
+    ])('searches for the line break %j in linear time', (lineBreak, searches) => {
         const data = encode(`a${lineBreak}`.repeat(1_000));
         const indexOf = vi.spyOn(data, 'indexOf');
         reader = new BufferLineReader(data);
@@ -103,8 +109,7 @@ describe('BufferLineReader', () => {
         }
 
         expect(reader.readLine()).toBeNull();
-        // One search for each line, and one for the line break that is not in the list
-        expect(indexOf).toHaveBeenCalledTimes(1_001);
+        expect(indexOf).toHaveBeenCalledTimes(searches);
     });
 
     describe('getDataLength()', () => {

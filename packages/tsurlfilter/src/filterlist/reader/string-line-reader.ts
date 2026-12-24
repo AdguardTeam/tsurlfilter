@@ -1,4 +1,6 @@
-import { findLineEnd, firstLineStart, skipLineBreak } from '@adguard/agtree/utils';
+import { firstLineStart, skipLineBreak } from '@adguard/agtree/utils';
+
+import { CR, LF } from '../../common/constants';
 
 import { type ILineReader } from './line-reader';
 
@@ -17,6 +19,18 @@ export class StringLineReader implements ILineReader {
      * Current read position or -1 when the reader is finished.
      */
     private currentIndex: number;
+
+    /**
+     * Offset of the next CR at or after the current position, or the length of
+     * the text. It is kept because most lists have no CR, and a search for it
+     * reads the whole text then.
+     */
+    private nextCrIndex = -1;
+
+    /**
+     * Offset of the next LF, kept in the same way for lists that have only CR.
+     */
+    private nextLfIndex = -1;
 
     /**
      * Line number, 1-based.
@@ -40,13 +54,46 @@ export class StringLineReader implements ILineReader {
             return null;
         }
 
-        const lineEnd = findLineEnd(this.text, this.currentIndex);
+        const lineEnd = this.findLineEnd(this.currentIndex);
         const line = this.text.substring(this.currentIndex, lineEnd);
 
         this.currentIndex = lineEnd === this.text.length ? -1 : skipLineBreak(this.text, lineEnd);
         this.currentLineNumber += 1;
 
         return line;
+    }
+
+    /**
+     * Finds the end of a line. It finds the same offset as `findLineEnd()` of
+     * AGTree, but the native search is faster for a whole list.
+     *
+     * @param startIndex Start of the line.
+     *
+     * @returns Offset of the LF or CR that ends the line, or the length of the
+     * text.
+     */
+    private findLineEnd(startIndex: number): number {
+        if (this.nextCrIndex < startIndex) {
+            this.nextCrIndex = this.findCharacter(CR, startIndex);
+        }
+        if (this.nextLfIndex < startIndex) {
+            this.nextLfIndex = this.findCharacter(LF, startIndex);
+        }
+
+        return Math.min(this.nextLfIndex, this.nextCrIndex);
+    }
+
+    /**
+     * Finds a character.
+     *
+     * @param character Character to find.
+     * @param startIndex Start of the search.
+     *
+     * @returns Offset of the character, or the length of the text.
+     */
+    private findCharacter(character: string, startIndex: number): number {
+        const index = this.text.indexOf(character, startIndex);
+        return index === -1 ? this.text.length : index;
     }
 
     /** @inheritdoc */

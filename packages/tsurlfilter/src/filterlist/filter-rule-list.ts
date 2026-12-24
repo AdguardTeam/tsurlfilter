@@ -96,7 +96,9 @@ export class FilterRuleList implements IRuleList {
      * @returns Rule text or null.
      */
     public retrieveRuleText(ruleIdx: number): string | null {
-        return this.list.getRuleText(ruleIdx);
+        const ruleText = this.list.getRuleText(ruleIdx);
+
+        return ruleText?.trim() ? ruleText : null;
     }
 
     /**

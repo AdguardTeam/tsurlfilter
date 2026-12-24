@@ -37,7 +37,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** a rule with different `$domain` lists, e.g.
   `||example.com^$domain=example.org,domain=example.net`, is not loaded and is
   listed in the conversion errors of the filter list.
-- `findNextLineBreakIndex()` no longer treats a form feed as a line break.
+- `findNextLineBreakIndex()` treats a form feed as a character of the rule.
+- **BREAKING:** the index of the first rule of a filter list that starts with a
+  byte order mark is `1`. In `BufferLineReader` and `FileLineReader`, which count
+  bytes, it is `3`.
+- `BufferLineReader` and `FileLineReader` keep a byte order mark that is not at
+  the start of the filter list.
+- `retrieveRuleText()` returns `null` for a line that has only white space or a
+  byte order mark.
 - An empty hint `!+`, a wrong directive, e.g. `!#ifx`, and an agent with two
   versions, e.g. `[AdGuard 1.0 2.0]`, are listed in the conversion errors of the
   filter list.
