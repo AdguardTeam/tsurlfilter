@@ -810,7 +810,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `RuleParserPipeline.parseStructural` entry point for zero-AST consumption of
   the structural parser output (`@adguard/agtree/parser`).
 - Added `onParseError` option to `FilterListParseOptions`. In tolerant mode the
-  pipeline now invokes `onParseError(error, ruleStart, ruleEnd)` for every rule
+  pipeline now invokes `onParseError(error, lineStart, lineEnd)` for every rule
   that fails to parse, before wrapping it into an `InvalidRule` node.
 - Added `RuleParserPipeline.parseFromCurrentCtx` to build an AST node from an
   already-populated structural context without re-tokenizing or re-running the
