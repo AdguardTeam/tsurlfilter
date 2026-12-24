@@ -634,10 +634,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - For AdGuard browser extensions, the modifier validator accepts `$method`
   values in upper case.
 - **BREAKING:** the modifier validator reports an unescaped comma in a modifier
-  value, which makes AdGuard apps drop the rule, and a modifier name that is not
-  in lower case, e.g. `$SCRIPT`.
-- The modifier validator accepts a legacy `GenericPlatform` instead of throwing
-  a `TypeError`.
+  value, which makes AdGuard apps drop the rule.
+- The modifier validator names the problem of a modifier name that is not in lower
+  case, e.g. `$SCRIPT`. For AdGuard apps, it is only a warning.
 - `modifiersCompatibilityTable.validate()` gives the same verdict as the modifier
   validator for unescaped commas and for modifier names in upper case.
 - `modifiersCompatibilityTable.validate()` checks conflicts of modifiers with a
