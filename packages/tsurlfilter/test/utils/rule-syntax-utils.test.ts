@@ -59,6 +59,9 @@ describe('RuleSyntaxUtils', () => {
         'example.com$$div[a="b"]',
         "example.com#%#//scriptlet('log')",
         '@@||example.org^$domain=example.com',
+        '[$domain]example.com##.ad',
+        '[$domain=example.com]##+js(unknown)',
+        '[$app=example.net]example.com##+js(unknown)',
     ])('finds the domain of %s', (rule) => {
         expect(RuleSyntaxUtils.isRuleForUrl(rule, 'https://example.com/')).toBe(true);
         expect(RuleSyntaxUtils.isRuleForDomain(rule, 'sub.example.com')).toBe(true);
@@ -76,6 +79,8 @@ describe('RuleSyntaxUtils', () => {
         '||example.org^$from=~example.com',
         '0.0.0.0 example.com',
         'example.com##+js',
+        '||example.org^$app=example.com',
+        '[$app=example.com]##+js(unknown)',
     ])('finds no domain in %s', (rule) => {
         expect(RuleSyntaxUtils.isRuleForDomain(rule, 'example.com')).toBe(false);
     });

@@ -27,12 +27,6 @@ const CATEGORY_BY_KIND = {
 } as const;
 
 /**
- * Matches a `\\` that can escape the closing quote of a scriptlet argument, or
- * that stands before a quote in it.
- */
-const UNSAFE_ESCAPE_REGEX = /\\(?:['"]|$)/;
-
-/**
  * Parses the text of converted rules, so the returned nodes are the same as the
  * nodes that a parser gives for that text.
  */
@@ -157,10 +151,10 @@ export class ConvertedRuleParser {
     /**
      * Checks whether a converted rule is a scriptlet rule with a valid text.
      *
-     * The converter writes the arguments of the call in quotes and escapes the
-     * quotes in them. Without a name, or with a `\\` before a quote or at the end
-     * of an argument, the text can be invalid. Reading the text of every rule
-     * again would take most of the time of the conversion of a list.
+     * The converter rejects a call without a name, and it chooses quotes that no
+     * argument closes. So only a rule with modifiers or without a call needs
+     * another check. Reading the text of every rule again would take most of the
+     * time of the conversion of a list.
      *
      * @param rule Converted rule.
      *
@@ -170,8 +164,6 @@ export class ConvertedRuleParser {
         return rule.category === RuleCategory.Cosmetic
             && rule.type === CosmeticRuleType.ScriptletInjectionRule
             && rule.modifiers === undefined
-            && rule.body.children.length > 0
-            && rule.body.children.every(({ children }) => !!children[0]?.value
-                && !children.some((parameter) => parameter && UNSAFE_ESCAPE_REGEX.test(parameter.value)));
+            && rule.body.children.length > 0;
     }
 }

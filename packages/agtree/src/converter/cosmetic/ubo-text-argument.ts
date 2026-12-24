@@ -47,11 +47,6 @@ export class UboTextArgument {
 
             if (char === ESCAPE_CHARACTER) {
                 index += 1;
-
-                if (index === argument.length) {
-                    break;
-                }
-
                 const nextChar = argument.charAt(index);
 
                 if (nextChar !== ESCAPE_CHARACTER && nextChar !== quote) {

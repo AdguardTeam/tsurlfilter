@@ -7,6 +7,7 @@ import {
     NetworkRuleType,
     RuleCategory,
 } from '../../../src/nodes';
+import { findHostRuleComment, splitHostRule } from '../../../src/parser/host-candidate';
 import { getErrorMessage } from '../../../src/utils/error';
 import {
     generateRule,
@@ -180,5 +181,19 @@ describe('host rule', () => {
 
     it.each(['127.0.0.1 example.com', 'example.org'])('reads %s as a network rule by default', (input) => {
         expect(parseAst(input).type).toBe(NetworkRuleType.NetworkRule);
+    });
+
+    it('finds a comment only in a host rule', () => {
+        const find = (source: string): number => {
+            const ctx = createTokenizedContext(source);
+            return findHostRuleComment(ctx, 0, ctx.tokenCount);
+        };
+
+        expect(find('a.com #b')).toBe(4);
+        expect(find('a.com')).toBe(-1);
+        expect(find('a.com ##b')).toBe(-1);
+        expect(find('||a.com #b')).toBe(-1);
+        expect(splitHostRule('', 0, 0)).toBeNull();
+        expect(splitHostRule(' ', 0, 1)).toBeNull();
     });
 });
