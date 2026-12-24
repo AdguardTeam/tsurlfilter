@@ -272,12 +272,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `:matches-path()` after a uBlock Origin scriptlet, e.g.
   `##+js(aopr, a):matches-path(/page)`, is a modifier of the rule and not a part
   of the last argument. Another modifier after it is an `AdblockSyntaxError`.
-- `#@#^responseheader()` is parsed as an exception rule, and a scriptlet argument
-  can end with a backslash, e.g. `##+js(x, b\)`.
-- A `;` in a CSS string or comment no longer splits a declaration.
-- Only a whole `remove: true` declaration makes a removal rule, so `true-ish` or
-  `(remove: true)` do not.
-- `cloneRule()` and the other clone functions copy every property of a node.
+- A scriptlet argument can end with a backslash, e.g. `##+js(x, b\)`.
+- Only a whole `remove: true` declaration makes a removal rule, so
+  `(remove: true)` does not.
 - Commas in the regular expression of a header modifier no longer split it, e.g.
   in `$requestheader=x-name:/a{1,2}/`.
 - A rule with a cosmetic separator inside a regular expression is parsed
