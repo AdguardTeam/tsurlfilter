@@ -15,6 +15,10 @@ describe('getRuleParts', () => {
         expect(getRuleParts('a')).toBeNull();
         expect(getRuleParts('! adblock-like comment')).toBeNull();
         expect(getRuleParts('# hosts-like comment')).toBeNull();
+        expect(getRuleParts('# comment ## b')).toBeNull();
+        expect(getRuleParts('# a.com #@# .ad')).toBeNull();
+        expect(getRuleParts('  #\ta.com##.ad')).toBeNull();
+        expect(getRuleParts('#### Section ####')).toBeNull();
     });
 
     test('parses simple cosmetic rule', () => {

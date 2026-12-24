@@ -9,6 +9,8 @@ import { RuleCategory } from '../../../src/nodes';
 import { CosmeticRuleSeparatorUtils } from '../../../src/utils/cosmetic-rule-separator';
 import { parseAst } from '../../helpers/parse';
 
+const { raw } = String;
+
 /**
  * Rule, its separator, and the start of the separator.
  */
@@ -125,6 +127,24 @@ describe('rule separator', () => {
         ['[$header=x:/a]b##c/]example.com##.ad', ['x:/a]b##c/'], ['example.com']],
         ['[$replace=/a/x##y]/]example.com##.ad', ['/a/x##y]/'], ['example.com']],
         ['[$requestheader=x:/a]b/,path=/p]example.com##.ad', ['x:/a]b/', '/p'], ['example.com']],
+        // A class directly before a `/`, and a regexp domain or a regexp in the body
+        [raw`[$path=/page[0-9]/]/example\.(com|org)/##.ad`, ['/page[0-9]/'], [raw`/example\.(com|org)/`]],
+        ["[$path=/page[0-9]/]b.com#%#a.split(/,/); $$('x')", ['/page[0-9]/'], ['b.com']],
+        ['[$path=/a[0-9]/i]/b/##.ad', ['/a[0-9]/i'], ['/b/']],
+        ['[$url=/[a]/]/b/##.ad', ['/[a]/'], ['/b/']],
+        ['[$url=http://a.com/b[c]/]/d/##.ad', ['http://a.com/b[c]/'], ['/d/']],
+        // A `]` in a regexp domain
+        ['[$path=/p]/a]b/##.ad', ['/p'], ['/a]b/']],
+        ['[$path=/p]/[a]##b/##.ad', ['/p'], ['/[a]##b/']],
+        ["[$path=/p]/[a][b]/$$x[0].split(/,/); $$('y')", ['/p'], ['/[a][b]/']],
+        // A plain value that starts with a `/`
+        ["[$~path=/page]example.com#%#a.split('/')[0]; b='##'", ['/page'], ['example.com']],
+        ['[$app=/page]/[ab]/##.ad', ['/page'], ['/[ab]/']],
+        ['[$app=/p]example.com##a[b="/,"] > c[d="/i##"]', ['/p'], ['example.com']],
+        // The list goes on after the class
+        ['[$path=/a[0-9]/,domain=/a##b/]example.com##.ad', ['/a[0-9]/', '/a##b/'], ['example.com']],
+        // A separator after a `]` in a path ends the list
+        ['[$path=/[a]##b/]example.com##.ad', ['/[a'], []],
     ])('reads the modifier values and the domains of %s', expectList);
 
     test.each<ListRow>([
