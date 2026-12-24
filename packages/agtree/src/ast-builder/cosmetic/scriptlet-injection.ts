@@ -394,7 +394,7 @@ export class ScriptletInjectionAstBuilder {
         }
 
         // Only white space and the separator can follow the last parameter
-        result.trailingSemicolon = callCount > 0 && source.slice(data[di - 1], bodyEnd).includes(SEMICOLON);
+        result.trailingSemicolon = source.slice(data[di - 1], bodyEnd).includes(SEMICOLON);
 
         return result;
     }

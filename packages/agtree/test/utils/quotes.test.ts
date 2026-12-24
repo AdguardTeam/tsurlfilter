@@ -817,6 +817,28 @@ describe('Quote utils', () => {
                 expected: ':pseudo("test\\"")',
             },
 
+            // an escaped backslash does not escape the quote after it
+            {
+                actual: '[a="b\\\\"][c="\\"d"]',
+                expected: '[a="b\\\\"][c="""d"]',
+            },
+
+            // other escapes stay as they are
+            {
+                actual: '[a="\\d \\"e"]',
+                expected: '[a="\\d ""e"]',
+            },
+
+            // a quote inside of an argument is a plain character
+            {
+                actual: 'p:contains(it\'s) [a="b\\"c"]',
+                expected: 'p:contains(it\'s) [a="b""c"]',
+            },
+            {
+                actual: 'p:contains( "a)" ) [a="b\\"c"]',
+                expected: 'p:contains( "a)" ) [a="b""c"]',
+            },
+
             // should not escape - edge case - attribute pattern inside of the value of pseudo-class
             {
                 actual: ':pseudo("[attr=\\"test\\"]")',

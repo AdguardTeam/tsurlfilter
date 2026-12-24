@@ -69,6 +69,18 @@ const CONVERTED: [input: string, output: string][] = [
         // eslint-disable-next-line max-len
         'example.com#$#@media not (((hover) and (color)) or (width: calc(1px + 2px))) { .ad { display: none !important; } }',
     ],
+    [
+        'example.com##.ad:not(:matches-media(( hover ))):style(color: red)',
+        'example.com#$#@media not ( hover ) { .ad { color: red } }',
+    ],
+    [
+        'example.com##.ad:not(:matches-media(( (hover) and (color)))):style(color: red)',
+        'example.com#$#@media not ( (hover) and (color)) { .ad { color: red } }',
+    ],
+    [
+        'example.com##.ad:not(:matches-media((hover) AND (color) and (width: 1px))):style(color: red)',
+        'example.com#$#@media not ((hover) AND (color) and (width: 1px)) { .ad { color: red } }',
+    ],
 
     // :matches-path()
     ['example.com##.ad:matches-path(/foo-bar.html)', '[$path=/foo-bar.html]example.com##.ad'],
@@ -82,6 +94,9 @@ const CONVERTED: [input: string, output: string][] = [
     ['example.com##.ad:matches-path(/a*b,c)', String.raw`[$path=/\/a\\*b\,c/]example.com##.ad`],
     ['example.com##.ad:matches-path("/a b")', '[$path=/a b]example.com##.ad'],
     ['example.com##.ad:matches-path(/abd/i)', '[$path=/abd/]example.com##.ad'],
+    ['example.com##.ad:matches-path(/a/b)', '[$path=/a/b]example.com##.ad'],
+    ['example.com##.ad:matches-path("")', '[$path=/^/]example.com##.ad'],
+    ['example.com##.ad:matches-path(/ő)', '[$path=/%C5%91]example.com##.ad'],
     [
         String.raw`example.com##.ad:not(:matches-path(/^\/ab$/))`,
         String.raw`[$path=/^(?!.*(?:^\\/ab$))/]example.com##.ad`,
@@ -108,6 +123,9 @@ const CONVERTED: [input: string, output: string][] = [
         String.raw`example.com##+js(aeld, a\'b, /c\"d/)`,
         String.raw`example.com#%#//scriptlet("ubo-aeld", "a\'b", "/c\"d/")`,
     ],
+    [String.raw`example.com#$#log /a\'b/`, String.raw`example.com#%#//scriptlet("abp-log", "/a\'b/")`],
+    // Adblock Plus reads `\ ` as a space in quotes too
+    [String.raw`example.com#$#log "\ "`, "example.com#%#//scriptlet('abp-log', ' ')"],
     // In quotes, uBO does not read `\,` as a comma
     [String.raw`example.com##+js(aeld, 'a\,b')`, String.raw`example.com#%#//scriptlet('ubo-aeld', 'a\,b')`],
     ['example.com##+js(google-ima)', "example.com#%#//scriptlet('ubo-google-ima')"],
@@ -122,6 +140,12 @@ const CONVERTED: [input: string, output: string][] = [
     // Network modifiers
     ['||example.com^$3p,popunder', '||example.com^$third-party,popunder'],
     ['@@||example.com^$csp,inline-script', '@@||example.com^$csp'],
+    ['@@||example.com^$csp,inline-script,css', '@@||example.com^$stylesheet,csp'],
+    [
+        '@@||example.com^$inline-font',
+        // eslint-disable-next-line max-len
+        "@@||example.com^$csp=font-src 'self' 'unsafe-eval' http: https: data: blob: mediastream: filesystem:",
+    ],
 
     // Aliases of network modifiers
     ['||example.com^$~doc', '||example.com^$~document'],
@@ -173,6 +197,11 @@ const FAILED: string[] = [
         '(min-width: 600px), print',
         '(hover) and (color) or (width: 1px)',
         '(hover) (color)',
+        '(hover)(color)',
+        '((not (hover) and (color)))',
+        '(hover: "a")',
+        'screen and (1hover)',
+        'screen and (hover) OR (color)',
         '(hover) and',
         'foo(hover)',
     ].flatMap((query) => [
@@ -181,6 +210,7 @@ const FAILED: string[] = [
     ]),
     'example.com##.ad:watch-attr(class)',
     'example.com##.ad:others()',
+    'example.com##.ad:Others()',
     'example.com##.ad:has(.a:others())',
     'example.com##^script:others()',
     'example.com##.ad:style()',
@@ -194,6 +224,9 @@ const FAILED: string[] = [
     'example.com##.ad:matches-path(/a/ii)',
     'example.com##.ad:matches-path(/a/u)',
     'example.com##.ad:matches-path("/a"b)',
+    'example.com##.ad:matches-path("/a)',
+    // A uBO operator cannot be an AdGuard modifier
+    '[$matches-media=(hover)]example.com##^div',
 
     // Scriptlets
     'example.com##+js(unknownname)',
@@ -249,6 +282,11 @@ const UNCHANGED: string[] = [
     '||example.com^$matchcase',
     '||example.com^$domain=a.com',
     '||example.com^$domain=a.com,domain=a.com',
+    '127.0.0.1 example.com',
+    '[$matches-media=(hover)]example.com##.ad',
+    'example.com#$?#@media (min-width: 800px) { .ad:upward(2) { color: red } }',
+    'example.com$$script:-abp-contains(a)',
+    'example.com$$script:-abp-contains()',
 ];
 
 /**

@@ -24,12 +24,7 @@ import { TokenType } from '../../tokenizer/token-types';
 import { getModifierValueForm, ModifierValueForm } from '../../utils/modifier-value-form';
 import { RegexLiteralFinder, skipRegexFlags } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
-import {
-    endsRegexDomain,
-    lastNonWs,
-    skipWs,
-    tokenStart,
-} from '../context';
+import { endsRegexDomain, skipWs, tokenStart } from '../context';
 import { isSeparatorStart } from '../cosmetic-separator';
 
 /**
@@ -112,7 +107,7 @@ function isBeforeItem(type: TokenType): boolean {
  */
 function isRegexItemEnd(source: string, closing: number): boolean {
     const flagsEnd = skipRegexFlags(source, closing + 1, Math.min(closing + 1 + MAX_FLAGS, source.length));
-    return flagsEnd < source.length && AFTER_REGEX_VALUE.includes(source[flagsEnd]);
+    return AFTER_REGEX_VALUE.includes(source[flagsEnd]);
 }
 
 /**
@@ -294,15 +289,10 @@ export function findAdgModifierListEnd(ctx: ParserContext, startTi: number, endT
 
         if (type === TokenType.Comma) {
             nameTi = ti + 1;
-            isPath = false;
         } else if (type === TokenType.EqualsSign && nameTi !== -1) {
-            nameTi = skipWs(ctx, nameTi, ti);
-            if (types[nameTi] === TokenType.Tilde) {
-                nameTi = skipWs(ctx, nameTi + 1, ti);
-            }
-            const nameStart = tokenStart(ctx, nameTi);
-            const lastNameTi = lastNonWs(ctx, nameTi, ti);
-            const nameEnd = lastNameTi === -1 ? nameStart : ends[lastNameTi];
+            // White space around the name is an error, whatever the end is
+            const nameStart = tokenStart(ctx, types[nameTi] === TokenType.Tilde ? nameTi + 1 : nameTi);
+            const nameEnd = tokenStart(ctx, ti);
             isPath = PATH_MODIFIERS.includes(source.slice(nameStart, nameEnd));
             isReplace = getModifierValueForm(source, nameStart, nameEnd) === ModifierValueForm.Replace;
             nameTi = -1;

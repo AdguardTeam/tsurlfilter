@@ -77,7 +77,7 @@ export class RuleSyntaxUtils {
                 .map(({ value }) => new DomainModifier(value!.value, PIPE_SEPARATOR, isCosmetic))
             : [];
 
-        if (isCosmetic && rule.domains.children.length > 0) {
+        if (isCosmetic) {
             lists.push(new DomainModifier(rule.domains, COMMA_SEPARATOR));
         }
 

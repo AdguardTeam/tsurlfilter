@@ -242,9 +242,7 @@ export class ScriptletRuleConverter extends RuleConverterBase {
                 throw new RuleConversionError(`Scriptlet '${scriptletName}' has no AdGuard equivalent`);
             }
 
-            if (adgScriptletName !== scriptletName) {
-                setScriptletName(scriptletClone, adgScriptletName);
-            }
+            setScriptletName(scriptletClone, adgScriptletName);
 
             if (!isUndefined(charToUnescape)) {
                 for (const parameter of scriptletClone.children) {

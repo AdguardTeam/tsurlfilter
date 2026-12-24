@@ -219,7 +219,7 @@ export function splitHostRule(source: string, start: number, end: number): HostR
 
     if (rest.length === 0) {
         const isHost = isHostname(firstWord)
-            && (comment === null || (comment.start > first.end && !startsWithCosmeticSeparator(source, comment.start)));
+            && (comment === null || !startsWithCosmeticSeparator(source, comment.start));
         return isHost ? { ip: null, hostnames: words, comment } : null;
     }
 

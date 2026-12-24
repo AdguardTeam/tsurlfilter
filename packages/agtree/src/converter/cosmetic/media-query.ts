@@ -5,7 +5,6 @@
 import { UboPseudoName } from '../../common/ubo-selector-common';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import {
-    CosmeticRuleSeparator,
     CosmeticRuleType,
     type CssInjectionRule,
     type ElementHidingRule,
@@ -94,20 +93,17 @@ export class MediaQueryConverter {
             throw new RuleConversionError(`':${UboPseudoName.MatchesMedia}()' needs a media query`);
         }
 
-        const modifiers = rule.modifiers!.children.filter((modifier) => modifier !== operator);
-
         const result: CssInjectionRule = {
             category: rule.category,
             type: CosmeticRuleType.CssInjectionRule,
             syntax: rule.syntax,
             exception: rule.exception,
             domains: rule.domains,
-            separator: {
-                type: NodeType.Value,
-                value: rule.exception
-                    ? CosmeticRuleSeparator.ElementHidingException
-                    : CosmeticRuleSeparator.ElementHiding,
+            modifiers: {
+                type: NodeType.ModifierList,
+                children: rule.modifiers!.children.filter((modifier) => modifier !== operator),
             },
+            separator: rule.separator,
             body: {
                 type: NodeType.CssInjectionRuleBody,
                 mediaQueryList: { type: NodeType.Value, value: operator.value.value },
@@ -118,10 +114,6 @@ export class MediaQueryConverter {
 
         if (operator.exception) {
             result.body.mediaQueryNegated = true;
-        }
-
-        if (modifiers.length > 0) {
-            result.modifiers = { type: NodeType.ModifierList, children: modifiers };
         }
 
         return result;
@@ -136,7 +128,7 @@ export class MediaQueryConverter {
      * If a browser does not know a media feature, both the condition and its
      * negation are false, so the converted rule does not apply there.
      *
-     * @param query Media query list.
+     * @param query Media query list without white space at its ends.
      *
      * @returns Media query that matches if the given one does not.
      *
@@ -144,16 +136,14 @@ export class MediaQueryConverter {
      * a media type.
      */
     public static negate(query: string): string {
-        const condition = query.trim();
-
-        if (!UNSAFE_CHARACTER_REGEX.test(condition)) {
-            if (MediaQueryConverter.hasMediaType(condition)) {
-                return `${NEGATION}${condition}`;
+        if (!UNSAFE_CHARACTER_REGEX.test(query)) {
+            if (MediaQueryConverter.hasMediaType(query)) {
+                return `${NEGATION}${query}`;
             }
 
-            const operators = MediaQueryConverter.readCondition(condition);
+            const operators = MediaQueryConverter.readCondition(query);
             if (operators !== null) {
-                return operators === EMPTY ? `${NEGATION}${condition}` : `${NEGATION}(${condition})`;
+                return operators === EMPTY ? `${NEGATION}${query}` : `${NEGATION}(${query})`;
             }
         }
 

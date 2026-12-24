@@ -551,6 +551,11 @@ const TO_UBO_ROWS: ConversionRow[] = [
             'example.com##+js(json-prune-fetch-response, a, b, propsToMatch, /foo, stackToMatch, /bar/)',
         ],
     },
+    // only the escapes of ABP are removed
+    {
+        actual: String.raw`example.com#%#//scriptlet('set-constant', 'a\ b', '1')`,
+        expected: [String.raw`example.com##+js(set-constant, a\ b, 1)`],
+    },
     // only propsToMatch (no stack).
     {
         actual: "example.com#%#//scriptlet('json-prune-fetch-response', 'a', 'b', '/foo')",

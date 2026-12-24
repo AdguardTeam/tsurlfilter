@@ -176,14 +176,13 @@ export function countVersionWords(source: string, start: number, end: number): n
             // Digits, a dot and digits, and no letter after them
             const numberEnd = skipDigits(source, i, end);
             const nextStart = numberEnd + 1;
-            const nextEnd = numberEnd < end && source.charCodeAt(numberEnd) === CHAR_DOT
+            const nextEnd = source.charCodeAt(numberEnd) === CHAR_DOT
                 ? skipDigits(source, nextStart, end)
                 : nextStart;
             if (nextEnd > nextStart && (nextEnd === end || !isWordCharacter(source.charCodeAt(nextEnd)))) {
                 count += 1;
                 isCounted = true;
             }
-            canStart = false;
             i = numberEnd - 1;
         } else {
             canStart = !isWordCharacter(code);

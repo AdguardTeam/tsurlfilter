@@ -260,9 +260,6 @@ export function collectRegexValueRegions(
     while (lastSlash >= start && rule.charCodeAt(lastSlash) !== CHAR_SLASH) {
         lastSlash -= 1;
     }
-    if (lastSlash < start) {
-        return NO_REGEX_VALUE_REGIONS;
-    }
 
     // Most rules have no regex value at all, so allocate the result array
     // lazily and return the shared empty array for them.
