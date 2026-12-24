@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
 import { ParameterGenerator } from '../../../src/generator/misc/parameter-generator';
-import { NodeType, type Parameter } from '../../../src/nodes';
+import { CosmeticRuleType, NodeType, type Parameter } from '../../../src/nodes';
 import { QuoteType } from '../../../src/utils/quotes';
+import { generateRule, parseAst } from '../../helpers/parse';
 
 const makeParam = (value: string, quoteType: QuoteType): Parameter => ({
     type: NodeType.Parameter,
@@ -32,6 +33,29 @@ describe('ParameterGenerator', () => {
 
     test('escapes only unescaped occurrences of the selected delimiter', () => {
         expect(ParameterGenerator.generate(makeParam('a"b"c', QuoteType.Double))).toBe('"a\\"b\\"c"');
+    });
+
+    test.each([
+        [QuoteType.Single, "'"],
+        [QuoteType.Double, '"'],
+        [QuoteType.Backtick, '`'],
+    ])('the %s parameters of a generated rule keep their values', (quoteType, quote) => {
+        const rule = parseAst('##+js(a, b, c)');
+        if (rule.type !== CosmeticRuleType.ScriptletInjectionRule) {
+            throw new Error('Not a scriptlet rule');
+        }
+
+        for (const value of [0, 2, 4].flatMap((count) => {
+            const backslashes = '\\'.repeat(count);
+            return [`a${backslashes}${quote}b`, `a${backslashes}`, `${quote}${backslashes}${quote}`];
+        })) {
+            rule.body.children[0].children[1] = makeParam(value, quoteType);
+            const parsed = parseAst(generateRule(rule));
+
+            expect(parsed).toMatchObject({
+                body: { children: [{ children: [{}, { value, quoteType }, { value: 'c' }] }] },
+            });
+        }
     });
 
     test('does not escape a different quote character', () => {

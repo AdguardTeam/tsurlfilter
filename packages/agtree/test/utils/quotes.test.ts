@@ -507,6 +507,40 @@ describe('Quote utils', () => {
         });
     });
 
+    describe('quotes after several backslashes', () => {
+        const QUOTES = [
+            [QuoteType.Single, "'"],
+            [QuoteType.Double, '"'],
+            [QuoteType.Backtick, '`'],
+        ] as const;
+
+        // A quote after an even number of backslashes ends the text
+        test.each(QUOTES.flatMap(([type, quote]) => [
+            [type, `a${quote}b`, `${quote}a\\${quote}b${quote}`],
+            [type, `a\\\\${quote}b`, `${quote}a\\\\\\${quote}b${quote}`],
+            [type, `a\\\\\\\\${quote}b`, `${quote}a\\\\\\\\\\${quote}b${quote}`],
+            [type, `${quote}a${quote}`, `${quote}\\${quote}a\\${quote}${quote}`],
+            [type, 'a\\\\', `${quote}a\\\\${quote}`],
+        ] as const))('%s: encloses %s and gives it back', (type, value, quoted) => {
+            expect(QuoteUtils.quoteAndEscape(value, type)).toBe(quoted);
+            expect(QuoteUtils.removeQuotesAndUnescape(quoted)).toBe(value);
+        });
+
+        test.each(QUOTES.flatMap(([, from]) => QUOTES.map(([type, to]) => [from, to, type] as const)))(
+            'changes %s to %s and keeps the value',
+            (from, to, type) => {
+                for (const value of [`a${from}b`, `a\\\\${from}b`, `a${to}b`, `a\\\\${to}b`, 'a\\b', 'a\\\\']) {
+                    const string = QuoteUtils.quoteAndEscape(value, QuoteUtils.getStringQuoteType(`${from}${from}`));
+                    const changed = QuoteUtils.setStringQuoteType(string, type);
+
+                    expect(changed.at(0)).toBe(to);
+                    expect(changed.at(-1)).toBe(to);
+                    expect(QuoteUtils.removeQuotesAndUnescape(changed)).toBe(value);
+                }
+            },
+        );
+    });
+
     describe('quoteAndJoinStrings', () => {
         test.each([
             {
@@ -532,6 +566,18 @@ describe('Quote utils', () => {
             {
                 actual: '[attr="test""test"]',
                 expected: '[attr="test\\"test"]',
+            },
+            {
+                actual: String.raw`[a='x'][b="y""z"]`,
+                expected: String.raw`[a='x'][b="y\"z"]`,
+            },
+            {
+                actual: String.raw`[a='x(['][b="y""z"]`,
+                expected: String.raw`[a='x(['][b="y\"z"]`,
+            },
+            {
+                actual: String.raw`:contains('x\\')[b="y""z"]`,
+                expected: String.raw`:contains('x\\')[b="y\"z"]`,
             },
 
             // should escape - inside of attribute and string quotes - at beginning

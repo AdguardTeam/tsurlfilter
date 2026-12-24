@@ -382,10 +382,9 @@ The command uses only the local pnpm store. It does not use the network.
 ## Complexity and allocation checks
 
 The complexity project checks linear shapes at 3,000, 6,000, and 12,000
-repetitions. Every shape runs through the
-rule and list parsers. Two consecutive `log2` ratios must stay below `1.3`.
-Each shape and parser entry also requires ten identical counts at 3,000
-repetitions. No check reads a clock.
+repetitions. Every shape runs through the rule and list parsers. Two consecutive
+`log2` ratios must stay below `1.3`. Each shape and parser entry also requires
+ten identical counts at 3,000 repetitions. No check reads a clock.
 
 Record the counts and exponents without skipping any assertion:
 

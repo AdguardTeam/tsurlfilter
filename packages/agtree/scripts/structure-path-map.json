@@ -1586,12 +1586,6 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/utils/parameter-quotes.ts",
-            "target": "src/shared/parameter-quotes.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
             "current": "src/utils/position-provider.ts",
             "target": "src/shared/position-provider.ts",
             "action": "move",

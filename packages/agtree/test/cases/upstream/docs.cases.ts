@@ -1002,7 +1002,7 @@ const cases: Case[] = [
             type: 'ScriptletInjectionRule',
             syntax: 'UblockOrigin',
             domains: [],
-            args: ['a', "a\\\\'b"],
+            args: ['a', "'a\\\\'b'"],
         },
         dialects: {
             adguard: {

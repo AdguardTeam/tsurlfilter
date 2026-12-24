@@ -70,6 +70,38 @@ describe('rule separator', () => {
         });
     });
 
+    test.each<[rule: string, values: Record<string, string>, domains: string[]]>([
+        ['[$path=/[[]/]example.com##.ad', { path: '/[[]/' }, ['example.com']],
+        ['[$path=/[/],domain=/[/]]example.com##.ad', { path: '/[/]', domain: '/[/]' }, ['example.com']],
+        ['[$path=/a[/]x|/a[/]x/]example.com##.ad', { path: '/a[/]x|/a[/]x/' }, ['example.com']],
+        [
+            '[$path=/[/|/[/]/,header=x:/[/]/]example.com##.ad',
+            { path: '/[/|/[/]/', header: 'x:/[/]/' },
+            ['example.com'],
+        ],
+        ['[$path=/[##]/|/a]/]example.com##.ad', { path: '/[##]/|/a]/' }, ['example.com']],
+        ['[$domain=/a]/ | /b]c/]##.ad', { domain: '/a]/ | /b]c/' }, []],
+        ['[$replace=/a/x##y]/]example.com##.ad', { replace: '/a/x##y]/' }, ['example.com']],
+        ['[$header=x:/a]b##c/]example.com##.ad', { header: 'x:/a]b##c/' }, ['example.com']],
+        ['[$path=/a]b##c/]example.com,~*.example.org##.ad', { path: '/a]b##c/' }, ['example.com', '*.example.org']],
+        [
+            '[$path=/a]b##c/,domain=/d]e$$f/]##.ad',
+            { path: '/a]b##c/', domain: '/d]e$$f/' },
+            [],
+        ],
+        ['[$path=/a]example.com##a[href=/b/],c', { path: '/a' }, ['example.com']],
+    ])('reads the modifiers and the domains of %s', (rule, values, domains) => {
+        const node = parseAst(rule);
+        if (node.category !== RuleCategory.Cosmetic) {
+            throw new Error('Not a cosmetic rule');
+        }
+
+        expect(Object.fromEntries(node.modifiers?.children.map(
+            ({ name, value }) => [name.value, value?.value],
+        ) ?? [])).toEqual(values);
+        expect(node.domains.children.map(({ value }) => value)).toEqual(domains);
+    });
+
     test('does not depend on the previous calls', () => {
         const long = `${'a.'.repeat(5000)}com##.ad`;
 
