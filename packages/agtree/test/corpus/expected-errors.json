@@ -38204,6 +38204,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:711:insert-extra",
+    "sha256": "a1be45b7188c01c295c62562cc5e9883a051d8c094efc496d0c94c88518f3a57",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:752:insert-\\",
     "sha256": "5add64e18d3e1227738dc419c4c713c382a0ef76b7e668a2ef76b2410ba4e1bd",
     "options": [

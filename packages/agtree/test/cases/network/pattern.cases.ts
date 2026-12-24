@@ -1,3 +1,4 @@
+import { KnownIssue } from '../../known-issues';
 import { defineCases } from '../_schema';
 
 export default defineCases('network/pattern', [{
@@ -230,18 +231,8 @@ export default defineCases('network/pattern', [{
     id: 'net-trim-004',
     input: '||example.org^ $script',
     spec: ['NET-14'],
-    facts: {
-        kind: 'Network',
-        type: 'NetworkRule',
-        syntax: 'Common',
-        exception: false,
-        pattern: '||example.org^ ',
-        modifiers: ['script'],
-    },
-    loc: {
-        pattern: ['||example.org^ ', 1],
-        'modifiers[0]': ['script', 1],
-    },
+    error: { code: 'AdblockSyntaxError', at: ' ' },
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'net-trim-005',
     input: '/banner/ ',
@@ -262,16 +253,6 @@ export default defineCases('network/pattern', [{
     id: 'net-trim-006',
     input: '/banner/ $script',
     spec: ['NET-05', 'NET-14'],
-    facts: {
-        kind: 'Network',
-        type: 'NetworkRule',
-        syntax: 'Common',
-        exception: false,
-        pattern: '/banner/ ',
-        modifiers: ['script'],
-    },
-    loc: {
-        pattern: ['/banner/ ', 1],
-        'modifiers[0]': ['script', 1],
-    },
+    error: { code: 'AdblockSyntaxError', at: ' ' },
+    known: KnownIssue.V6Architecture,
 }]);

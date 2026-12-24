@@ -5,15 +5,30 @@
  * the AST helpers and code without tokens get the same answer.
  */
 
-const CHAR_TAB = 0x09;
-const CHAR_SPACE = 0x20;
-const CHAR_COMMA = 0x2c;
-const CHAR_SLASH = 0x2f;
-const CHAR_SEMICOLON = 0x3b;
-const CHAR_BACKSLASH = 0x5c;
-const CHAR_OPEN_SQUARE = 0x5b;
-const CHAR_CLOSE_SQUARE = 0x5d;
-const CHAR_PIPE = 0x7c;
+import {
+    CHAR_BACKSLASH,
+    CHAR_CLOSE_SQUARE,
+    CHAR_COMMA,
+    CHAR_OPEN_SQUARE,
+    CHAR_PIPE,
+    CHAR_SEMICOLON,
+    CHAR_SLASH,
+    CHAR_SPACE,
+    CHAR_TAB,
+} from '../tokenizer/char-codes';
+
+import { REGEXP_FLAGS } from './constants';
+
+/**
+ * Checks whether a character is a space or a tab.
+ *
+ * @param code Character code to check.
+ *
+ * @returns Whether the character is a space or a tab.
+ */
+export function isHorizontalWhitespace(code: number): boolean {
+    return code === CHAR_SPACE || code === CHAR_TAB;
+}
 
 /**
  * Tells whether a range is a regexp pattern: it starts and ends with an
@@ -69,10 +84,35 @@ export function findUnescapedSlash(source: string, start: number, end: number): 
 }
 
 /**
- * Checks whether a character can follow a regexp in a modifier value.
+ * Tells whether a range is a regexp pattern with optional flags, e.g. `/a/i`.
+ *
+ * Without the flags, the rules of {@link isRegexPattern} apply.
+ *
+ * @param source Source text.
+ * @param start Inclusive start of the literal.
+ * @param end Exclusive end of the literal.
+ *
+ * @returns Whether the range is a regexp literal.
+ */
+export function isRegexLiteral(source: string, start: number, end: number): boolean {
+    if (source.charCodeAt(start) !== CHAR_SLASH) {
+        return false;
+    }
+
+    let patternEnd = end;
+    while (patternEnd > start && REGEXP_FLAGS.has(source[patternEnd - 1])) {
+        patternEnd -= 1;
+    }
+
+    return isRegexPattern(source, start, patternEnd);
+}
+
+/**
+ * Checks whether a regexp ends at an offset of a modifier value.
  *
  * A `|` starts the next item of a list, and a `;` starts the options of
- * `$cookie`, e.g. `$cookie=/name/;maxAge=3600`.
+ * `$cookie`, e.g. `$cookie=/name/;maxAge=3600`. White space can stand before
+ * them, e.g. in `$domain=/a,b/ | example.com`.
  *
  * @param source Source text.
  * @param offset Offset after the regexp and its flags.
@@ -81,10 +121,14 @@ export function findUnescapedSlash(source: string, start: number, end: number): 
  * @returns Whether the regexp ends at the offset.
  */
 export function isRegexValueEnd(source: string, offset: number, end: number): boolean {
-    if (offset >= end) {
+    let i = offset;
+    while (i < end && isHorizontalWhitespace(source.charCodeAt(i))) {
+        i += 1;
+    }
+    if (i >= end) {
         return true;
     }
-    const code = source.charCodeAt(offset);
+    const code = source.charCodeAt(i);
     return code === CHAR_COMMA || code === CHAR_PIPE || code === CHAR_SEMICOLON;
 }
 
@@ -103,7 +147,7 @@ export function isStepEnd(source: string, offset: number, end: number): boolean 
         return true;
     }
     const code = source.charCodeAt(offset);
-    return code === CHAR_COMMA || code === CHAR_SPACE || code === CHAR_TAB;
+    return code === CHAR_COMMA || isHorizontalWhitespace(code);
 }
 
 /**
@@ -119,21 +163,8 @@ export function isStepEnd(source: string, offset: number, end: number): boolean 
  */
 export function skipRegexFlags(source: string, start: number, end: number): number {
     let i = start;
-    while (i < end) {
-        switch (source.charCodeAt(i)) {
-            case 0x64: // d
-            case 0x67: // g
-            case 0x69: // i
-            case 0x6d: // m
-            case 0x73: // s
-            case 0x75: // u
-            case 0x76: // v
-            case 0x79: // y
-                i += 1;
-                break;
-            default:
-                return i;
-        }
+    while (i < end && REGEXP_FLAGS.has(source[i])) {
+        i += 1;
     }
 
     return i;
@@ -169,14 +200,19 @@ export class RegexLiteralFinder {
     private isClassClosingKnown = false;
 
     /**
-     * Start of the flags that were read last.
+     * Offset of the closing `/` whose end was checked last.
      */
-    private flagsStart = -1;
+    private checkedClosing = -1;
 
     /**
-     * End of the flags that were read last.
+     * Whether the last checked regexp was a step.
      */
-    private flagsEnd = -1;
+    private isCheckedStep = false;
+
+    /**
+     * Result of the last check.
+     */
+    private checkedEnd = -1;
 
     /**
      * Forgets the previous text.
@@ -198,7 +234,7 @@ export class RegexLiteralFinder {
         if (end !== this.searchEnd) {
             this.searchEnd = end;
             this.isClassClosingKnown = false;
-            this.flagsStart = -1;
+            this.checkedClosing = -1;
         }
 
         for (let i = start; i < end; i += 1) {
@@ -220,20 +256,29 @@ export class RegexLiteralFinder {
     }
 
     /**
-     * Skips the flags after a regexp literal, as {@link skipRegexFlags}.
+     * Skips the flags after a regexp literal and checks that the value, or its
+     * item, ends after them.
+     *
+     * Many literals can share the same closing `/`, so the last result is kept.
      *
      * @param source Source text.
-     * @param start Offset after the closing `/`.
+     * @param closing Offset of the closing `/`.
      * @param end Exclusive end of the search.
+     * @param isStep Whether the literal is a step, as in {@link isStepEnd}.
      *
-     * @returns Offset after the last flag, or `start` if there are no flags.
+     * @returns Offset after the flags, or `-1` if other text follows them, so
+     * the text only looks like a regexp.
      */
-    public skipFlags(source: string, start: number, end: number): number {
-        if (start !== this.flagsStart || end !== this.searchEnd) {
-            this.flagsStart = start;
-            this.flagsEnd = skipRegexFlags(source, start, end);
+    public findLiteralEnd(source: string, closing: number, end: number, isStep: boolean): number {
+        if (closing !== this.checkedClosing || isStep !== this.isCheckedStep || end !== this.searchEnd) {
+            const flagsEnd = skipRegexFlags(source, closing + 1, end);
+            const isEnd = isStep ? isStepEnd(source, flagsEnd, end) : isRegexValueEnd(source, flagsEnd, end);
+            this.checkedClosing = closing;
+            this.isCheckedStep = isStep;
+            this.checkedEnd = isEnd ? flagsEnd : -1;
         }
-        return this.flagsEnd;
+
+        return this.checkedEnd;
     }
 
     /**

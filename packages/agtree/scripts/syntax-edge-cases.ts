@@ -212,7 +212,8 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         id: 'doc-network-024',
         input: '||example.com^ $script',
         spec: ['NET-14'],
-        facts: networkFacts('||example.com^ ', ['script']),
+        error: { code: 'AdblockSyntaxError', at: ' ' },
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-network-025',

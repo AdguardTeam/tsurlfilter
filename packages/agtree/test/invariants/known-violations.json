@@ -1436,7 +1436,7 @@
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies-locations/NetworkRule",
-    "count": 21569,
+    "count": 21568,
     "issue": "library-defect"
   },
   {
@@ -1478,7 +1478,7 @@
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:bodies/NetworkRule",
-    "count": 21569,
+    "count": 21568,
     "issue": "library-defect"
   },
   {
@@ -1520,7 +1520,7 @@
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:default/NetworkRule",
-    "count": 21569,
+    "count": 21568,
     "issue": "library-defect"
   },
   {
@@ -1562,7 +1562,7 @@
   {
     "invariant": "CLONE",
     "family": "corpus:mutation:locations/NetworkRule",
-    "count": 21569,
+    "count": 21568,
     "issue": "library-defect"
   },
   {
@@ -1772,19 +1772,19 @@
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/Modifier",
-    "count": 101,
+    "count": 100,
     "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/ModifierList",
-    "count": 101,
+    "count": 100,
     "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:bodies-locations/NetworkRule",
-    "count": 1214,
+    "count": 1213,
     "issue": "library-defect"
   },
   {
@@ -1880,19 +1880,19 @@
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/Modifier",
-    "count": 105,
+    "count": 104,
     "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/ModifierList",
-    "count": 105,
+    "count": 104,
     "issue": "library-defect"
   },
   {
     "invariant": "CLONE",
     "family": "fuzz:random:default/NetworkRule",
-    "count": 1172,
+    "count": 1171,
     "issue": "library-defect"
   },
   {
