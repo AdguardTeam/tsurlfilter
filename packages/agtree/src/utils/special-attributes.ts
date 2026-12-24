@@ -6,7 +6,7 @@
 /**
  * Supported special attribute selectors from AdGuard.
  *
- * Note: If new pseudo-classes are added here, ensure to update
+ * Note: If new attributes are added here, ensure to update
  * the set and logic in the converter methods accordingly.
  */
 export const AdgAttributeSelectors = {
