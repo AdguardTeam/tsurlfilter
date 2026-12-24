@@ -16,11 +16,11 @@
  * @see {@link https://www.w3.org/TR/css-syntax-3/#consume-list-of-declarations}
  */
 
-import { CssScanner } from '../../../css/css-text';
 import { skipTokensBefore } from '../../../css/tokenizer/css-token-mapping';
 import { consumeCssIdentRun, isCssIdentStart, isCssWhitespace } from '../../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../../errors/adblock-syntax-error';
 import { TokenType } from '../../../tokenizer/token-types';
+import { CssScanner } from '../../../utils/css-text';
 import type { ParserContext } from '../../context';
 import { CTX_STATUS_OVERFLOW, regionEqualsCI, tokenStart } from '../../context';
 import type { StructuralParser } from '../../types';

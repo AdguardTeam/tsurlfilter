@@ -27,8 +27,8 @@ import {
     CHAR_UPPER_F,
     CHAR_ZERO,
 } from '../../tokenizer/char-codes';
+import { findCssCommentEnd } from '../../tokenizer/css-comment';
 import { TokenType } from '../../tokenizer/token-types';
-import { findCssCommentEnd } from '../css-text';
 
 import { isCssIdentPart, isCssIdentStart, isCssWhitespace } from './css-token-utils';
 

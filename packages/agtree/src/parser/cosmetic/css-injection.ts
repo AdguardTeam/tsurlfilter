@@ -12,12 +12,6 @@
  */
 
 import {
-    CssScanner,
-    findCssCommentEnd,
-    isCssCommentClosed,
-    isUnquotedUrlStart,
-} from '../../css/css-text';
-import {
     cssCommentLength,
     cssStringLength,
     isCssStringUnterminated,
@@ -25,7 +19,9 @@ import {
 } from '../../css/tokenizer/css-token-mapping';
 import { isCssIdentRun } from '../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
+import { findCssCommentEnd, isCssCommentClosed } from '../../tokenizer/css-comment';
 import { TokenType } from '../../tokenizer/token-types';
+import { CssScanner, isUnquotedUrlStart } from '../../utils/css-text';
 import type { ParserContext } from '../context';
 import {
     lastNonWs,
