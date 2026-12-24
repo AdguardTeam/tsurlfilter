@@ -1,7 +1,13 @@
 import escapeStringRegexp from 'escape-string-regexp';
-import { describe, expect, it } from 'vitest';
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 
 import { CosmeticEngine } from '../../../src/engine/cosmetic-engine/cosmetic-engine';
+import { CosmeticLookupTable } from '../../../src/engine/cosmetic-engine/cosmetic-lookup-table';
 import { CosmeticOption } from '../../../src/engine/cosmetic-option';
 import { type IRuleList } from '../../../src/filterlist/rule-list';
 import { RuleStorage } from '../../../src/filterlist/rule-storage';
@@ -9,7 +15,9 @@ import { ScannerType } from '../../../src/filterlist/scanner/scanner-type';
 import { StringRuleList } from '../../../src/filterlist/string-rule-list';
 import { Request } from '../../../src/request';
 import { RequestType } from '../../../src/request-type';
+import { type CosmeticRule } from '../../../src/rules/cosmetic-rule';
 import { type IndexedStorageCosmeticRuleParts } from '../../../src/rules/rule';
+import { RuleFactory } from '../../../src/rules/rule-factory';
 import { collectRuleParts } from '../rule-parts';
 
 /**
@@ -284,6 +292,26 @@ describe('Test cosmetic engine', () => {
 
         expect(negativeResult.elementHiding.generic.length).toEqual(2);
         expect(negativeResult.elementHiding.specific.length).toEqual(0);
+    });
+
+    it.each([
+        'example.com,example.org ##.ad',
+        'example.com, example.org\t##.ad',
+        '[$path=/]example.com,example.org ##.ad',
+        '[$domain=example.com|example.org]##.ad',
+        '[$domain=example.com|example.org,path=/] ##.ad',
+    ])('indexes every domain of %j', (rule) => {
+        const storage = new RuleStorage([new StringRuleList(1, rule)]);
+        const [parts] = collectRuleParts<IndexedStorageCosmeticRuleParts>(storage, ScannerType.CosmeticRules);
+        const table = new CosmeticLookupTable(storage);
+        // The parser can reject the white space, so read a rule without it
+        const parsed = RuleFactory.createRule(rule.replace(/\s/g, ''), 1, 0) as CosmeticRule;
+        vi.spyOn(storage, 'retrieveRule').mockReturnValue(parsed);
+        table.addRule(parts.ruleParts, parts.index);
+
+        for (const domain of ['example.com', 'example.org']) {
+            expect(table.findByHostname(createRequest(`https://${domain}/`))).toEqual([parsed]);
+        }
     });
 
     it('finds wildcard domain rules', () => {
