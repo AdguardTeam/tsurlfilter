@@ -11,14 +11,17 @@ import {
     type DomainItem,
     type DomainList,
     DomainUtils,
+    NodeType,
     type ParseOptions,
     PIPE_MODIFIER_SEPARATOR,
     QuoteUtils,
+    type Raw,
     RegExpUtils,
     type SelectorCombinatorValue,
     SPECIAL_PSEUDO_CLASS_NAMES,
 } from '@adguard/agtree';
 import { AdgScriptletInjectionBodyGenerator, CosmeticRuleBodyGenerator } from '@adguard/agtree/generator';
+import { getCssInjectionMarkers } from '@adguard/agtree/utils';
 import { scriptlets, type Source } from '@adguard/scriptlets';
 import { isValidScriptletName } from '@adguard/scriptlets/validators';
 
@@ -821,7 +824,7 @@ export class CosmeticRule implements IRule {
 
     /**
      * Drops the declarations that Extended CSS ignores: if a rule removes the
-     * element, nothing else in its block has an effect.
+     * element, only a `debug` declaration in its block has an effect.
      *
      * @param ruleNode Cosmetic rule node.
      *
@@ -831,7 +834,13 @@ export class CosmeticRule implements IRule {
         if (ruleNode.type !== CosmeticRuleType.CssInjectionRule || !ruleNode.body.remove) {
             return ruleNode;
         }
-        return { ...ruleNode, body: { ...ruleNode.body, declarationList: undefined } };
+
+        const { debug, globalDebug } = getCssInjectionMarkers(ruleNode.body);
+        const declarationList: Raw | undefined = debug
+            ? { type: NodeType.Raw, value: `remove: true; debug: ${globalDebug ? 'global' : 'true'};` }
+            : undefined;
+
+        return { ...ruleNode, body: { ...ruleNode.body, declarationList } };
     }
 
     /**

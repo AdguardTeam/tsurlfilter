@@ -1358,12 +1358,6 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/parser/misc/regex-literal.ts",
-            "target": "src/structural/misc/regex-literal.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
             "current": "src/parser/misc/shared.ts",
             "target": "src/structural/misc/shared.ts",
             "action": "rename",
@@ -1552,6 +1546,12 @@
         {
             "current": "src/utils/logical-expression.ts",
             "target": "src/ast/logical-expression.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/utils/modifier-value-form.ts",
+            "target": "src/shared/modifier-value-form.ts",
             "action": "move",
             "issue": "v6-architecture"
         },

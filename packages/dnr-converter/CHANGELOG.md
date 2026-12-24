@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `$badfilter` rule with a `$` in a regular expression, e.g.
+  `||example.com^$badfilter,removeparam=/a$b/`, disables the rule.
 - uBlock Origin redirect resources, e.g. `noop-vast2.xml`, convert to the
   AdGuard resources, and a rule with a resource that AdGuard does not have is
   reported as an error.
