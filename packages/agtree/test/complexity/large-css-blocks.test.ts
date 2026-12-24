@@ -19,7 +19,7 @@ test.each([
     ['white space in a removal', `remove${' '.repeat(SIZE)}: true${' '.repeat(SIZE)}!${' '.repeat(SIZE)}x;`],
     ['white space at the start', `/**/${' '.repeat(SIZE)}a: b; ${' '.repeat(SIZE)}`],
     ['short comments', `remove: true; margin: 0${'/**/ '.repeat(SIZE)}1px;`],
-    ['unclosed comments', `remove: true; color: rgb(${'/*'.repeat(SIZE)}`],
+    ['unclosed comments', `remove: true; color: rgb(${'/* '.repeat(SIZE)}`],
     ['open brackets', `remove: true; a: ${'('.repeat(SIZE)}/**/;`],
     ['closing brackets', `remove: true; a: ${')'.repeat(SIZE)}/**/;`],
     ['unquoted URLs', `remove: true; a: ${'url(/*) '.repeat(SIZE)};`],

@@ -92,7 +92,7 @@ function findBrace(
 ): number {
     const { types, source, ends } = ctx;
     const start = tokenStart(ctx, startTi);
-    const end = endTi > 0 ? ends[endTi - 1] : start;
+    const end = tokenStart(ctx, endTi);
     let depth = 0;
     let parenDepth = 0;
     // Depth of the parentheses in which `/*` is text, e.g. in
@@ -138,7 +138,9 @@ function findBrace(
             }
         } else if (type === TokenType.Slash) {
             const offset = tokenStart(ctx, ti);
-            const commentEnd = textDepth > 0 || hasNoCommentEnd ? offset : findCssCommentEnd(source, offset, end);
+            const commentEnd = textDepth > 0 || (parenDepth > 0 && hasNoCommentEnd)
+                ? offset
+                : findCssCommentEnd(source, offset, end);
             if (commentEnd > offset) {
                 if (parenDepth === 0 || isCssCommentClosed(source, offset, commentEnd)) {
                     ti = skipTokensBefore(ends, ti, endTi, commentEnd);
@@ -219,7 +221,6 @@ function skipWsAndComments(ctx: ParserContext, ti: number, endTi: number): numbe
  */
 function isWord(ctx: ParserContext, ti: number, endTi: number, word: string): boolean {
     return ti < endTi
-        && ctx.types[ti] === TokenType.Letter
         && regionEquals(ctx.source, tokenStart(ctx, ti), ctx.ends[ti], word)
         && (ti + 1 >= endTi || !isCssIdentRun(ctx.types[ti + 1]));
 }
@@ -357,13 +358,13 @@ function matchAtMedia(ctx: ParserContext, ti: number, endTi: number): number {
  * Rejects an at-rule where a selector must stand. Only `@media` is supported.
  *
  * @param ctx Parser context.
- * @param ti Token index where the selector starts.
+ * @param ti Token index where the selector starts, before `endTi`.
  * @param endTi Exclusive end of the range.
  *
  * @throws {AdblockSyntaxError} If the text at `ti` is an at-rule.
  */
 function rejectAtRule(ctx: ParserContext, ti: number, endTi: number): void {
-    if (ti >= endTi || ctx.types[ti] !== TokenType.AtSign) {
+    if (ctx.types[ti] !== TokenType.AtSign) {
         return;
     }
 
@@ -429,7 +430,7 @@ export function isCssInjectionBody(ctx: ParserContext, startTi: number, endTi: n
     }
 
     const lastTi = lastNonWs(ctx, startTi, endTi);
-    if (lastTi > startTi && types[lastTi] === TokenType.CloseBrace) {
+    if (types[lastTi] === TokenType.CloseBrace) {
         return findBrace(ctx, startTi, endTi, TokenType.OpenBrace) !== -1;
     }
 
@@ -463,7 +464,8 @@ export function isCssInjectionBody(ctx: ParserContext, startTi: number, endTi: n
  * - `@media prelude { selector { declarations } }` — @media wrapped.
  *
  * Writes 15-slot CSS injection header to ctx.data at dataOffset.
- * It allocates only for a regular expression in a raw Extended CSS argument.
+ * It does not copy text, see the comment at the top of the file for the objects
+ * that it creates.
  *
  * Returns `true` when the body was successfully parsed as CSS injection.
  * The parser of `##` rules passes `false` as `required`: if the body has no
