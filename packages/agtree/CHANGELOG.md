@@ -45,7 +45,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `NetworkRuleDataReader` and `CosmeticRuleDataReader`, and
   `RuleParserPipeline.parseStructural` / `parseFromCurrentCtx`, for
   zero-AST consumption of the structural parser output.
-- `FilterListParseOptions.onParseError(error, ruleStart, ruleEnd)`, invoked
+- `FilterListParseOptions.onParseError(error, lineStart, lineEnd)`, invoked
   for every rule that fails in tolerant mode before it becomes an
   `InvalidRule` (the parser-level callback existed in 5.x; the filter-list
   pipeline option is new).
@@ -95,6 +95,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `EmptyRule`, and an empty filter list has no rules. The new
   `FilterList.trailingLineBreak` flag keeps the last line break when the list is
   generated.
+- A byte order mark is not part of the first rule, so the location of this rule
+  starts at 1, e.g. in `\uFEFF||example.com^`.
+- **BREAKING:** a hint or `!#safari_cb_affinity` with more than 32 parameters is
+  a syntax error.
 - The redirect compatibility table now matches the AdGuard Scriptlets,
   uBlock Origin, and Adblock Plus redirect manifests: aliases, product
   mappings, `docs`, `version_added`, and `resource_types` are corrected.
@@ -234,14 +238,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
-- A filter list that starts with a byte order mark keeps its agent comment, and
-  a line with only white space of any kind is an `EmptyRule`.
-- White space after the last modifier of a network rule is not part of the
-  modifier value.
-- A rule is parsed the same way whether it is parsed alone, in a filter list, or
-  with a reused parser.
-- Long hint parameter lists, and long selectors and declarations in `:style()`
-  rules, are no longer cut.
+- A filter list that starts with a byte order mark keeps its agent comment.
 - `PositionProvider` returns the correct position for the line feed of a CRLF.
 - An agent comment accepts one semver-like version as the last word of an agent,
   e.g. `[uBlock Origin 1.0.15.0]`. Other text stays in the agent name, so
@@ -394,8 +391,6 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `lnk2.cc#%#//scriptlet('ubo-aeld', '', '\')`.
 - `RuleParserPipeline.parseRange` rejects a non-zero `dataOffset` for cosmetic
   rules instead of producing a rule with an empty selector and no domains.
-- A parameter list with more than 32 entries (`!#safari_cb_affinity(...)`,
-  hint parameters) is rejected instead of writing past the reserved region.
 - `adg_safari_any` expands to `adg_cb_ios` and `adg_cb_safari` again; wildcard
   expansion throws when it matches no concrete platform instead of silently
   dropping entries such as `prevent-window-open` for Safari content blockers.
@@ -766,7 +761,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `RuleParserPipeline.parseStructural` entry point for zero-AST consumption of
   the structural parser output (`@adguard/agtree/parser`).
 - Added `onParseError` option to `FilterListParseOptions`. In tolerant mode the
-  pipeline now invokes `onParseError(error, ruleStart, ruleEnd)` for every rule
+  pipeline now invokes `onParseError(error, lineStart, lineEnd)` for every rule
   that fails to parse, before wrapping it into an `InvalidRule` node.
 - Added `RuleParserPipeline.parseFromCurrentCtx` to build an AST node from an
   already-populated structural context without re-tokenizing or re-running the

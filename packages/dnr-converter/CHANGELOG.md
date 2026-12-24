@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The source rule of a declarative rule is found also if the filter starts with a
+  byte order mark.
+
 ### Security
 
 ## [3.0.1] - 2026-12-11
