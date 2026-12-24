@@ -430,7 +430,7 @@
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads 15 file(s) of forbidden layer \"validator\", e.g. src/compatibility-tables/validators/bracketed-ipv6.ts",
+            "detail": "runtime closure loads 15 file(s) of forbidden layer \"validator\", e.g. src/compatibility-tables/validators/csp-value.ts",
             "issue": "public-api"
         },
         {

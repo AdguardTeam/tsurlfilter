@@ -49,6 +49,7 @@ export const RULE_VALIDATION_MESSAGE = {
     CONTENT_BEFORE_CHILD: 'Text and length conditions are not supported before the `>` combinator',
     DENYALLOW_PATTERN: 'The pattern of a `$denyallow` rule must not target a domain',
     DENYALLOW_WITHOUT_DOMAIN: 'A `$denyallow` rule must have a `$domain` modifier',
+    DOLLAR_SIGN_IN_PATTERN: 'AdGuard apps read `$` as the start of the modifiers in the pattern',
     HEADER_WITH_REQUEST_HEADER: 'A `$header` rule can remove only response headers',
     INVALID_DOMAIN: 'Invalid domain',
     INVALID_NETWORK_PATTERN: 'The pattern of a `$network` rule must be an IP address or a regular expression',

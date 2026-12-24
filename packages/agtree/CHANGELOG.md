@@ -736,10 +736,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   comma.
 - **BREAKING:** the modifier validator also reports the first other problem of a
   deprecated modifier, e.g. the value in `$empty=a`.
-- **BREAKING:** for AdGuard apps, the modifier validator rejects a value if its
-  last unescaped `$` is before a letter or `~`, or at the end of the value, e.g.
-  `$removeparam=/a$b/`, because the apps read it as the start of the modifiers.
-  For the other AdGuard products, it is only a warning.
+- **BREAKING:** for AdGuard apps, the modifier validator rejects a value with an
+  unescaped `$` that the apps read as the start of the modifiers, e.g.
+  `$removeparam=/a$b/`. For the other AdGuard products, it is only a warning.
 - For AdGuard browser extensions and uBlock Origin, the modifier validator
   accepts `$method` values in upper case.
 - **BREAKING:** for uBlock Origin, the modifier validator rejects `$method=trace`.

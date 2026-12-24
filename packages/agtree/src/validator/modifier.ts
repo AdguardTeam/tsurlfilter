@@ -40,7 +40,7 @@ const addProblem = (result: ValidationResult, problem: ModifierProblem): Validat
  * @param platform Platform to validate against.
  * @param modifier Parsed modifier AST node.
  * @param isException Whether the modifier is used in exception rule.
- * @param hasLaterDollarSign Whether a later modifier of the rule has an unescaped `$`.
+ * @param isDollarSignAllowed Whether a `$` in the value is not a problem, because of the rest of the rule.
  *
  * @returns Result of modifier validation.
  */
@@ -49,7 +49,7 @@ const validateAgainstData = (
     platform: Platform,
     modifier: Modifier,
     isException: boolean,
-    hasLaterDollarSign: boolean,
+    isDollarSignAllowed: boolean,
 ): ValidationResult => {
     const modifierName = modifier.name.value;
 
@@ -111,7 +111,7 @@ const validateAgainstData = (
             return result;
         }
 
-        return ModifierChecks.checkListCharacters(modifier, platform, hasLaterDollarSign).reduce(addProblem, result);
+        return ModifierChecks.checkListCharacters(modifier, platform, isDollarSignAllowed).reduce(addProblem, result);
     }
 
     if (modifier.value) {
@@ -133,7 +133,7 @@ const validateAgainstData = (
  * @param modifier Parsed modifier AST node.
  * @param isException Whether the modifier is used in exception rule.
  * Needed to check whether the modifier is allowed only in blocking or exception rules.
- * @param hasLaterDollarSign Whether a later modifier of the rule has an unescaped `$`.
+ * @param isDollarSignAllowed Whether a `$` in the value is not a problem, because of the rest of the rule.
  *
  * @returns Result of modifier validation.
  */
@@ -141,7 +141,7 @@ const validateForSpecificProduct = (
     platforms: Platform[],
     modifier: Modifier,
     isException: boolean,
-    hasLaterDollarSign: boolean,
+    isDollarSignAllowed: boolean,
 ): ValidationResult => {
     const modifierName = modifier.name.value;
 
@@ -173,7 +173,7 @@ const validateForSpecificProduct = (
         return getInvalidValidationResult(`${VALIDATION_ERROR_PREFIX.REMOVED}: '${modifierName}'`);
     }
 
-    const result = validateAgainstData(specificBlockerData, platform, modifier, isException, hasLaterDollarSign);
+    const result = validateAgainstData(specificBlockerData, platform, modifier, isException, isDollarSignAllowed);
 
     if (specificBlockerData.deprecated) {
         if (!specificBlockerData.deprecationMessage) {
@@ -194,7 +194,7 @@ const validateForSpecificProduct = (
  * @param modifier Parsed modifier AST node.
  * @param name Modifier name in lower case.
  * @param isException Whether the modifier is used in exception rule.
- * @param hasLaterDollarSign Whether a later modifier of the rule has an unescaped `$`.
+ * @param isDollarSignAllowed Whether a `$` in the value is not a problem, because of the rest of the rule.
  *
  * @returns Result of modifier validation.
  */
@@ -203,7 +203,7 @@ const validateNameInOtherCase = (
     modifier: Modifier,
     name: string,
     isException: boolean,
-    hasLaterDollarSign: boolean,
+    isDollarSignAllowed: boolean,
 ): ValidationResult => {
     const problem = ModifierChecks.checkNameCase(modifier.name.value, platforms);
 
@@ -216,7 +216,7 @@ const validateNameInOtherCase = (
             platforms,
             { ...modifier, name: { ...modifier.name, value: name } },
             isException,
-            hasLaterDollarSign,
+            isDollarSignAllowed,
         ),
         problem,
     );
@@ -253,8 +253,8 @@ class ModifierValidator {
      * @param modifier Modifier AST node.
      * @param isException Whether the modifier is used in exception rule, default to false.
      * Needed to check whether the modifier is allowed only in blocking or exception rules.
-     * @param hasLaterDollarSign Whether a later modifier of the rule has an unescaped `$` in its value, default to
-     * false. AdGuard apps look for the last `$` of the whole rule, so then a `$` in this modifier is not a problem.
+     * @param isDollarSignAllowed Whether a `$` in the value is not a problem, because of the rest of the rule, default
+     * to false. AdGuard apps look for the start of the modifiers in the whole rule, but this method does not know it.
      *
      * @returns Result of modifier validation.
      *
@@ -266,7 +266,7 @@ class ModifierValidator {
         platforms: (Platform | number)[],
         modifier: Modifier,
         isException = false,
-        hasLaterDollarSign = false,
+        isDollarSignAllowed = false,
     ): ValidationResult => {
         // special case: handle noop modifier which may be used as multiple underscores (not just one)
         // https://adguard.com/kb/general/ad-filtering/create-own-filters/#noop-modifier
@@ -285,13 +285,13 @@ class ModifierValidator {
             const lowerCaseName = modifier.name.value.toLowerCase();
 
             if (modifiersCompatibilityTable.has(lowerCaseName)) {
-                return validateNameInOtherCase(queries, modifier, lowerCaseName, isException, hasLaterDollarSign);
+                return validateNameInOtherCase(queries, modifier, lowerCaseName, isException, isDollarSignAllowed);
             }
 
             return getInvalidValidationResult(`${VALIDATION_ERROR_PREFIX.NOT_EXISTENT}: '${modifier.name.value}'`);
         }
 
-        return validateForSpecificProduct(queries, modifier, isException, hasLaterDollarSign);
+        return validateForSpecificProduct(queries, modifier, isException, isDollarSignAllowed);
     };
 
     /**

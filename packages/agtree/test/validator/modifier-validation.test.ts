@@ -522,6 +522,7 @@ const GROUPS: ModifierGroup[] = [
             // the products use the text as it is
             'app=Example App (x64).exe|~example-helper+.exe',
             'app=com.example..app|Exam[le.exe',
+            'app=/usr/bin/a(b|a(b/',
             String.raw`app=Example\,App.exe|com.example.app`,
         ],
         invalid: [
@@ -1712,8 +1713,14 @@ describe('characters of the modifier list in a value', () => {
         [String.raw`cookie=/a\$b/`, []],
         ['cookie=/a$/', []],
         ['cookie=/a$|b/', []],
-        // Only the last `$` matters
+        ['cookie=a$.b', [DOLLAR_SIGN]],
+        ['cookie=a$./b/', [DOLLAR_SIGN]],
+        ['cookie=a/b$.c', []],
+        // From the last `$`, the apps go to the last one before the nearest `/`
         ['cookie=/a$b/c$/', []],
+        ['cookie=/a$b$./', []],
+        ['cookie=a$b/c$/', [DOLLAR_SIGN]],
+        ['cookie=/a$b/c$./d$./', []],
     ])('%s', (raw, expected) => {
         const modifier = parseModifier(raw);
         const messages = expected.map((prefix) => `${prefix}: 'cookie'`);
