@@ -83,10 +83,3 @@ export const EXT_CSS_PSEUDO_CLASSES_STRICT: ReadonlySet<string> = new Set([
     '-abp-has',
     '-abp-properties',
 ]);
-
-/**
- * Known extended CSS property that is used to remove elements.
- *
- * @see {@link https://github.com/AdguardTeam/ExtendedCss#remove-pseudos}
- */
-export const REMOVE_PROPERTY = 'remove';
