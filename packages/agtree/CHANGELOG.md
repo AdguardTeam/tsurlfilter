@@ -104,11 +104,13 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `$requestheader`, `$reason`, `$uritransform` and `$permissions` in uBlock
   Origin; `$addheader`, `$header` (Firefox), `$sitekey` and `$webbundle` in
   Adblock Plus.
-- Support for `$stealth` in AdGuard Browser Extension MV3 and for `$method`
-  without negation in AdGuard for iOS and Safari.
-- More modifier aliases in the compatibility data, e.g. `$doc`, `$css`, `$frame`
-  and `$queryprune` for AdGuard, `$beacon` and `$responseheader` for uBlock
-  Origin, and `$background` for Adblock Plus.
+- Support for `$method` without negation in AdGuard for iOS and Safari.
+- `Platform` has the MV3 versions of the browser extensions, e.g.
+  `Platform.AdgExtChromeMv3` and `Platform.UboExtChromeMv3`. Their modifier
+  compatibility data has only what they support, e.g. no `$redirect-rule`.
+- More modifier aliases in the compatibility data, e.g. `$queryprune` for AdGuard
+  and uBlock Origin, `$beacon` and `$responseheader` for uBlock Origin, and
+  `$background` for Adblock Plus.
 
 ### Changed
 
@@ -125,8 +127,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   operands, operators and pairs of parentheses in `!#if`. With
   `parseHtmlFilteringRuleBodies`, an HTML filtering rule can have 8 selectors
   with 64 parts in total.
-- **BREAKING:** a rule with more than 65,536 modifiers or domains, 262,144 tokens
-  or 32,767 scriptlet arguments throws a `CapacityOverflowError`.
+- **BREAKING:** a rule with more than 65,536 modifiers, 262,144 tokens or 32,767
+  scriptlet arguments throws a `CapacityOverflowError`. So does a cosmetic rule
+  with more than 65,536 domains.
 - **BREAKING:** a line such as `## .ad` or `#@# .ad` is an element hiding rule,
   not a comment.
 - **BREAKING:** white space in a comma-separated domain list, e.g.
@@ -158,27 +161,26 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - **BREAKING:** the modifier validator rejects a negation that a product does not
   support, e.g. `$~match-case` for AdGuard apps and uBlock Origin, or
   `$~inline-script` for AdGuard apps and browser extensions.
-- For AdGuard Browser Extension MV3, the modifier validator rejects
-  `$redirect-rule`, `$genericblock`, `$urlblock` and regular expressions in
-  `$header` values. `$removeparam` accepts parameter names separated by `|`, but
-  no negation, regular expression or invalid percent encoding.
 - **BREAKING:** for AdGuard Browser Extension MV2 and uBlock Origin, the modifier
   validator rejects lists in `$removeparam`, e.g. `$removeparam=a|b`.
-- **BREAKING:** the modifier validator rejects a `$removeparam` regular expression
-  without an end, e.g. `$removeparam=/foo`, for AdGuard apps and browser
-  extensions, and with other flags than one `i` for AdGuard apps.
+- For AdGuard Browser Extension and uBlock Origin, the modifier validator accepts
+  `$removeparam=~`.
+- **BREAKING:** for AdGuard apps and browser extensions, the modifier validator
+  rejects `$removeparam=/foo`, a regular expression without an end. For AdGuard
+  apps, it also rejects `$removeparam=~/foo`.
+- **BREAKING:** for AdGuard apps, the modifier validator accepts only the flag `i`
+  in `$removeparam`, e.g. `$removeparam=/x/g` is not valid.
 - **BREAKING:** for AdGuard apps, the modifier validator accepts only the flags
   `i` and `s` in `$replace`, e.g. `$replace=/a/b/g` is not valid.
-- **BREAKING:** the modifier validator rejects a `$urltransform` value with an
-  invalid regular expression for AdGuard Browser Extension, and with unknown flags
-  for AdGuard apps, e.g. `$urltransform=/a/b/g`.
+- **BREAKING:** for AdGuard Browser Extension, the modifier validator rejects an
+  invalid regular expression in `$urltransform`, e.g. `$urltransform=/(/b/`.
+- **BREAKING:** for AdGuard apps, the modifier validator accepts only the flags
+  `i` and `s` in `$urltransform`, e.g. `$urltransform=/a/b/g` is not valid.
 - For AdGuard apps and extensions, the modifier validator accepts every character
   of an HTTP header name in `$removeheader`.
 - For uBlock Origin, the modifier validator accepts `$removeparam` without a
-  value, and `$popunder` in exception rules.
-- For uBlock Origin Lite, the modifier validator rejects `$redirect-rule`,
-  `$specifichide`, `$inline-font`, `$inline-script`, `$ipaddress`, `$popunder`,
-  `$strict1p` and `$strict3p`.
+  value.
+- For uBlock Origin, the modifier validator accepts `$popunder` in exception rules.
 - The conflict lists of modifiers contain only the restrictions which the
   products enforce.
 - The redirect compatibility table now matches the AdGuard Scriptlets,
@@ -358,12 +360,18 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   One such snippet in an Adblock Plus snippet chain makes the whole rule an
   error.
 - HTML filtering rules keep their `[$…]` modifiers when they are converted to
-  AdGuard syntax, and `:-abp-contains()` converts like `:has-text()`.
+  AdGuard syntax.
+- `:-abp-contains()` in a uBlock Origin HTML filtering rule converts to
+  `:contains()`, e.g. `##^div:-abp-contains(ad)` to `$$div:contains(/ad/i)`.
 - `$from` converts to `$domain`.
-- `[-ext-abp-has="…"]` converts to `:has()`, and
-  `@@||example.com^$csp,inline-script` converts to `@@||example.com^$csp`.
+- `[-ext-abp-has="…"]` converts to `:has()`.
+- `@@||example.com^$csp,inline-script` converts to `@@||example.com^$csp`.
 - A cosmetic rule with the path `/`, e.g. `example.org/##.ad`, converts to
   `[$path=/]example.org##.ad`.
+- A cosmetic rule whose path also applies to every domain, e.g.
+  `example.com/path,/path##.ad`, converts to `[$path=/path]##.ad`.
+- **BREAKING:** a cosmetic rule with a regular expression that has a path in a
+  group, e.g. `/(example\.org\/x)/##.ad`, is a conversion error.
 - A rule with `:matches-path()` applies to the same pages after its conversion,
   e.g. `##.ad:matches-path(/a,b)` converts to `[$path=/\/a\,b/]##.ad`. Only the
   letter case is different: `$path` ignores it.
@@ -381,9 +389,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   spaces between the words, e.g. `! Last-Modified:`.
 - `QuoteUtils.escapeUnescapedOccurrences()` and
   `QuoteUtils.unescapeSingleEscapedOccurrences()` count the backslashes before a
-  character. So the generator keeps values such as `[a="x\\"]` and `a\\\,b`.
+  character. So the generator keeps values such as `[a="x\\"]`.
 - `!+ PLATFORM()` is generated without changes.
-- The range of a syntax error never ends after the end of the rule.
+- An unfinished `!#if` expression, e.g. `!#if (a &&`, is an `AdblockSyntaxError`,
+  not a `TypeError`.
 - A uBlock Origin scriptlet rule with `:matches-path()`, e.g.
   `##+js(aopr, a):matches-path(/page)`, is generated without changes.
 - **BREAKING:** `:matches-media()`, `:style()` and `:remove()` after a uBlock
@@ -403,7 +412,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A rule with a cosmetic separator inside a regular expression is parsed
   correctly, e.g. `||example.com^$removeparam=/a##b/` or `/a##b/i##.ad`.
 - `$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,
-  so the modifiers after them are no longer lost.
+  so the modifiers after them are no longer lost, e.g. `$script` in
+  `$replace=/a/b,c/,script`.
 - With `parseHostRules`, every valid hostname is a `HostRule`, e.g. `localhost`,
   also with capital letters.
 - **BREAKING:** with `parseHostRules`, a name that is not a valid hostname, e.g.
@@ -421,9 +431,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `[ad]/banner[0-9]`, is not an agent comment.
 - **BREAKING:** an AdGuard modifier list without a cosmetic rule, e.g. `[$path=/page]` or
   `[$path=/page]/banner`, is a syntax error.
-- The modifier validator accepts more valid values, e.g. extension names in
-  `$extension`, `$urlskip` steps, `|pct` and `|b64` steps in `$urltransform`,
-  and JavaScript flags of `$replace` in uBlock Origin.
+- The modifier validator accepts extension names in `$extension`, e.g.
+  `$extension='AdGuard Extra'`.
+- The modifier validator accepts `|pct` and `|b64` steps in `$urltransform`.
+- For uBlock Origin, the modifier validator accepts every JavaScript flag in
+  `$replace`, e.g. `$replace=/a/b/s`.
 - **BREAKING:** the modifier validator accepts `$hls`, `$jsonprune` and
   `$referrerpolicy` without a value only in exception rules. The same applies to
   `$csp` for uBlock Origin and Adblock Plus, and to `$redirect` for uBlock Origin.
@@ -557,8 +569,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Reusing a pipeline no longer leaks parameters from a parenthesized
   `!#safari_cb_affinity(...)` directive into a later unparenthesized one.
 - ABP snippets (`#$#`) whose arguments contain `{`/`}` (regex quantifiers such
-  as `/a{1,2}/`, `{}` literals, `;`-separated calls) are parsed as snippets
-  again; an empty `{}` stays snippet argument text.
+  as `/a{1,2}/`, `;`-separated calls) are parsed as snippets again. A quoted
+  `"{}"` stays a snippet argument.
 - An ABP snippet regex argument containing a slash after a backslash, e.g.
   `/^https?:\/\/[^\/]+…$/`, no longer absorbs the following argument.
 - A scriptlet argument ending with an escape before the closing parenthesis,
@@ -710,19 +722,22 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - **BREAKING:** the modifier validator rejects `report-uri` and `report-to` in
   `$csp`, because the products drop such rules. AdGuard apps accept them after a
   comma.
-- **BREAKING:** the modifier validator reports every problem of a deprecated
-  modifier, e.g. the value in `$empty=a`, not only that it is deprecated.
+- **BREAKING:** the modifier validator also reports the first other problem of a
+  deprecated modifier, e.g. the value in `$empty=a`.
 - **BREAKING:** for AdGuard apps, the modifier validator rejects a value if its
   last unescaped `$` is before a letter or `~`, or at the end of the value, e.g.
   `$removeparam=/a$b/`, because the apps read it as the start of the modifiers.
+  For AdGuard browser extensions, it is only a warning.
 - For AdGuard browser extensions, the modifier validator accepts `$method`
   values in upper case.
-- **BREAKING:** the modifier validator reports an unescaped comma in a modifier
-  value, which makes AdGuard apps drop the rule.
+- **BREAKING:** for AdGuard apps, the modifier validator rejects an unescaped comma
+  in a modifier value, e.g. `$cookie=/a,b/`, because the apps drop such a rule. For
+  AdGuard browser extensions, it is only a warning.
 - The modifier validator names the problem of a modifier name that is not in lower
   case, e.g. `$SCRIPT`. For AdGuard apps, it is only a warning.
 - Conversion of `$redirect` rules to uBlock Origin does not repeat a resource
-  type, e.g. `$xhr`.
+  type, e.g. `||example.com^$css,redirect=noopcss` converts to
+  `||example.com^$stylesheet,redirect=noop.css`.
 
 ### Security
 
