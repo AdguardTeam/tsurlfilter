@@ -114,7 +114,7 @@ export interface ParserContext {
     maxDomains: number;
 
     /**
-     * Maximum number of Int32 slots for the scriptlet body region.
+     * Number of Int32 slots that the scriptlet body region has now.
      */
     maxScriptletBody: number;
 
@@ -489,7 +489,7 @@ export function domainRecordsOffset(ctx: ParserContext): number {
  * modifier stride cannot drift between files.
  *
  * @param dataOffset Offset within `ctx.data` where the CR header starts.
- * @param maxMods Maximum number of modifier records in the buffer.
+ * @param maxMods Number of modifier records that the buffer can hold.
  *
  * @returns Absolute offset of the first domain record.
  */
