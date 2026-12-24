@@ -10,9 +10,9 @@ import {
     isRemovalDeclaration,
     splitCssDeclaration,
     splitCssDeclarations,
+    TRUE_VALUE,
 } from './css-text';
 
-const TRUE_VALUE = 'true';
 const GLOBAL_VALUE = 'global';
 
 /**

@@ -117,18 +117,17 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   not a comment.
 - **BREAKING:** white space in a comma-separated domain list, e.g.
   `example.com, example.org##.ad`, is an `AdblockSyntaxError`.
-- **BREAKING:** two `~` in a row or a `~` at the end of a domain, e.g.
-  `example.com~##.ad`, is an `AdblockSyntaxError`.
+- **BREAKING:** a `~` at the end of a domain, e.g. `example.com~##.ad`, or two
+  `~` in it, e.g. `example.com~~example.net##.ad`, are an `AdblockSyntaxError`.
 - **BREAKING:** an unknown flag of a regexp domain is an `AdblockSyntaxError` if
   another domain follows, e.g. `/a/z,example.com##.ad`.
 - **BREAKING:** an `#$#` rule with an empty block, e.g. `#$#body { ; }` or
-  `#$#log {}`, with an at-rule other than `@media` in place of the selector, or
-  with an `@media` in another `@media` is an `AdblockSyntaxError`. So is a rule
-  with an unclosed block, e.g. `#$#.ad { color: red`, if it does not start with a
-  word that can be a snippet name.
+  `#$#log {}`, or with an `@media` in another `@media` is an
+  `AdblockSyntaxError`. So is a rule with an unclosed block, e.g.
+  `#$#.ad { color: red`, if it does not start with a word that can be a snippet
+  name.
 - **BREAKING:** an empty `#%#//scriptlet()` call is allowed only in an exception
-  rule. `##+js` without parentheses and an empty call in an Adblock Plus snippet
-  chain are an `AdblockSyntaxError`.
+  rule.
 - **BREAKING:** `:remove()` with an argument, e.g. `##.ad:remove(1)`, is an
   `AdblockSyntaxError`. So is `:matches-path()` or `:matches-media()` without an
   argument.
@@ -323,16 +322,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `[$path=/]example.org##.ad`.
 - A rule with `:matches-path()` applies to the same pages after its conversion,
   e.g. `##.ad:matches-path(/a,b)` converts to `[$path=/\/a\,b/]##.ad`. Only the
-  letter case is different: `$path` ignores it. An invalid regular expression or
-  one with the `u` flag is a conversion error.
+  letter case is different: `$path` ignores it.
+- **BREAKING:** `:matches-path()` with an invalid regular expression or with the
+  `u` flag is a conversion error.
 - Converted scriptlet arguments keep their values, e.g. `##+js(aeld, a\'b)`
   converts to `#%#//scriptlet("ubo-aeld", "a\'b")`.
 - **BREAKING:** a scriptlet with both `\'` and `\"` in its arguments, e.g.
   `##+js(aeld, a\'b\"c)`, is a conversion error, because no AdGuard quotes keep
   these values.
-- Rules whose uBlock Origin equivalent is a trusted scriptlet, e.g.
-  `#$#replace-argument foo 0 a`, report an error when they are converted to
-  uBlock Origin syntax.
 - Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled
   escapes.
 - `! Diff-Path:`, `! Diff-Name:`, `! Diff-Expires:` and `! Redirect:` are parsed
@@ -343,9 +340,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   character. So the generator keeps values such as `[a="x\\"]` and `a\\\,b`.
 - `!+ PLATFORM()` is generated without changes.
 - The range of a syntax error never ends after the end of the rule.
-- `:matches-path()` after a uBlock Origin scriptlet, e.g.
-  `##+js(aopr, a):matches-path(/page)`, is a modifier of the rule and not a part
-  of the last argument. Another modifier after it is an `AdblockSyntaxError`.
+- A uBlock Origin scriptlet rule with `:matches-path()`, e.g.
+  `##+js(aopr, a):matches-path(/page)`, is generated without changes.
+- **BREAKING:** `:matches-media()`, `:style()` and `:remove()` after a uBlock
+  Origin scriptlet are a part of its last argument, as in uBlock Origin, e.g. the
+  argument is `a):matches-media(print` in `##+js(aopr, a):matches-media(print)`.
+- **BREAKING:** another modifier after the `:matches-path()` of a uBlock Origin
+  scriptlet, e.g. `##+js(aopr, a):matches-path(/page):matches-media(print)`, is
+  an `AdblockSyntaxError`.
 - A scriptlet argument can end with a backslash, e.g. `##+js(x, b\)`.
 - Scriptlet arguments keep their quotes and white space when they are converted to
   uBlock Origin, e.g. `'"a"'` or `'a '`.
