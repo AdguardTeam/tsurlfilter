@@ -3,12 +3,21 @@
  */
 
 import {
-    CLOSE_SQUARE_BRACKET,
+    DOLLAR_SIGN,
     ESCAPE_CHARACTER,
-    OPEN_SQUARE_BRACKET,
     REGEX_MARKER,
     SLASH,
 } from './constants';
+
+/**
+ * Start of the path in a regular expression.
+ */
+const ESCAPED_SLASH = ESCAPE_CHARACTER + SLASH;
+
+/**
+ * Matches an unescaped `$` at the end of a regular expression.
+ */
+const END_ANCHOR = /(?:^|[^\\])(?:\\\\)*\$$/;
 
 /**
  * Domain of a cosmetic rule, divided at the start of its path.
@@ -41,54 +50,33 @@ export class DomainPath {
     }
 
     /**
-     * Finds the start of the path in a domain.
-     *
-     * @param domain Domain of the rule, which can be a regular expression.
-     *
-     * @returns Index of the first `/`, or in a regular expression, of the first `\/` outside a character class. It is
-     * `-1` if there is no path.
-     */
-    private static findStart(domain: string): number {
-        if (!DomainPath.isRegex(domain)) {
-            return domain.indexOf(SLASH);
-        }
-
-        const end = domain.length - REGEX_MARKER.length;
-        let isInsideClass = false;
-
-        for (let i = REGEX_MARKER.length; i < end; i += 1) {
-            if (domain[i] === ESCAPE_CHARACTER) {
-                if (!isInsideClass && i + 1 < end && domain[i + 1] === SLASH) {
-                    return i;
-                }
-                // Skip the escaped character
-                i += 1;
-            } else if (domain[i] === OPEN_SQUARE_BRACKET) {
-                isInsideClass = true;
-            } else if (domain[i] === CLOSE_SQUARE_BRACKET) {
-                isInsideClass = false;
-            }
-        }
-
-        return -1;
-    }
-
-    /**
      * Divides a domain at the start of its path, e.g. `example.org/path` to `example.org` and `/path`.
+     *
+     * AdGuard apps and uBlock Origin divide a regular expression at the first `\/`, also in a group or in a character
+     * class. The parts are two regular expressions, and the end of the first one is the end of the domain, e.g.
+     * `/example\.org\/path/` is `/example\.org$/` and `/\/path/`. The parts can be invalid regular expressions.
      *
      * @param domain Domain of the rule, which can be a regular expression.
      *
      * @returns Parts of the domain.
      */
     public static split(domain: string): DomainPathParts {
-        const start = DomainPath.findStart(domain);
+        const isRegex = DomainPath.isRegex(domain);
+        const start = domain.indexOf(isRegex ? ESCAPED_SLASH : SLASH);
 
         if (start === -1) {
             return { domain };
         }
 
-        const marker = DomainPath.isRegex(domain) ? REGEX_MARKER : '';
+        const host = domain.slice(0, start);
+        const path = domain.slice(start);
 
-        return { domain: domain.slice(0, start) + marker, path: marker + domain.slice(start) };
+        if (!isRegex) {
+            return { domain: host, path };
+        }
+
+        const end = END_ANCHOR.test(host) ? '' : DOLLAR_SIGN;
+
+        return { domain: `${host}${end}${REGEX_MARKER}`, path: `${REGEX_MARKER}${path}` };
     }
 }

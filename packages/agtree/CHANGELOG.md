@@ -370,8 +370,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `[$path=/]example.org##.ad`.
 - A cosmetic rule whose path also applies to every domain, e.g.
   `example.com/path,/path##.ad`, converts to `[$path=/path]##.ad`.
-- **BREAKING:** a cosmetic rule with a regular expression that has a path in a
-  group, e.g. `/(example\.org\/x)/##.ad`, is a conversion error.
+- A cosmetic rule with a path in a regular expression of its domain list applies
+  only to the end of the domain after its conversion, as in uBlock Origin, e.g.
+  `/example\.org\/x/##.ad` converts to `[$path=/\/x/]/example\.org$/##.ad`.
+- **BREAKING:** a cosmetic rule with a path in a group or a character class of a
+  regular expression, e.g. `/(example\.org\/x)/##.ad`, is a conversion error.
 - A rule with `:matches-path()` applies to the same pages after its conversion,
   e.g. `##.ad:matches-path(/a,b)` converts to `[$path=/\/a\,b/]##.ad`. Only the
   letter case is different: `$path` ignores it.

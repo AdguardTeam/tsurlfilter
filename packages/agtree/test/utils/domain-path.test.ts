@@ -19,17 +19,17 @@ describe('DomainPath', () => {
         ['example.org/a/b', { domain: 'example.org', path: '/a/b' }],
         ['/', { domain: '', path: '/' }],
         [String.raw`/example\.org/`, { domain: String.raw`/example\.org/` }],
-        [String.raw`/a\/b\/c/`, { domain: '/a/', path: String.raw`/\/b\/c/` }],
-        // A character class does not contain the start of a path
-        [String.raw`/[a\/]b/`, { domain: String.raw`/[a\/]b/` }],
-        [String.raw`/[a\/]b\/c/`, { domain: String.raw`/[a\/]b/`, path: String.raw`/\/c/` }],
-        // An escaped bracket does not start or end a character class
-        [String.raw`/[a\]\/b]/`, { domain: String.raw`/[a\]\/b]/` }],
-        [String.raw`/a\[\/b/`, { domain: String.raw`/a\[/`, path: String.raw`/\/b/` }],
-        // The first backslash escapes the second one
-        [String.raw`/a\\/b/`, { domain: String.raw`/a\\/b/` }],
-        // The last `/` ends the regular expression
-        [String.raw`/a\/`, { domain: String.raw`/a\/` }],
+        [String.raw`/example\.org\/a\/b/`, { domain: String.raw`/example\.org$/`, path: String.raw`/\/a\/b/` }],
+        // One `$` at the end is enough
+        [String.raw`/a$\/b/`, { domain: '/a$/', path: String.raw`/\/b/` }],
+        [String.raw`/a\\$\/b/`, { domain: String.raw`/a\\$/`, path: String.raw`/\/b/` }],
+        [String.raw`/a\$\/b/`, { domain: String.raw`/a\$$/`, path: String.raw`/\/b/` }],
+        [String.raw`/$\/b/`, { domain: '/$/', path: String.raw`/\/b/` }],
+        [String.raw`/\/b/`, { domain: '/$/', path: String.raw`/\/b/` }],
+        // The products divide it also in a group or in a character class
+        [String.raw`/(a\/b)/`, { domain: '/(a$/', path: String.raw`/\/b)/` }],
+        [String.raw`/[a\/b]/`, { domain: '/[a$/', path: String.raw`/\/b]/` }],
+        [String.raw`/a\/`, { domain: '/a$/', path: String.raw`/\/` }],
     ])('split(%s)', (domain, expected) => {
         expect(DomainPath.split(domain)).toEqual(expected);
     });
