@@ -6,13 +6,11 @@
  * what a host rule is.
  */
 
-import isIp from 'is-ip';
-
 import { CHAR_HASHMARK } from '../tokenizer/char-codes';
 import { TokenType } from '../tokenizer/token-types';
-import { isHostname, isHostnameAfterIp } from '../utils/hostname';
+import { isHostname, isHostnameAfterIp, isIpAddress } from '../utils/hostname';
+import { isHorizontalWhitespace } from '../utils/regex-pattern';
 import { findRuleEnd, findRuleStart } from '../utils/rule-range';
-import { StringUtils } from '../utils/string';
 
 import type { ParserContext } from './context';
 import { skipUntil, tokenStart } from './context';
@@ -22,6 +20,18 @@ import { skipUntil, tokenStart } from './context';
  * `#%#`.
  */
 const HASH_SEPARATOR_REGEX = /#@?(?:\$?\??|%)#/y;
+
+/**
+ * Codes of the frequent characters of other rules that no hostname and no IP
+ * address has.
+ */
+const IS_NOT_HOST_CODE = ((): Uint8Array => {
+    const table = new Uint8Array(128);
+    for (const char of '#$|/^*@,=[') {
+        table[char.charCodeAt(0)] = 1;
+    }
+    return table;
+})();
 
 /**
  * Token-type lookup: `1` for token types that can legally appear in an
@@ -119,6 +129,32 @@ export interface HostRuleParts {
 }
 
 /**
+ * Checks whether the first word of a line can be a hostname or an IP address.
+ * Most lines of a filter list are not host rules, so this cheap check comes
+ * first.
+ *
+ * @param source Source text.
+ * @param start Inclusive start of the rule.
+ * @param end Exclusive end of the rule.
+ *
+ * @returns `false` if the word has a character that neither of them can have, or
+ * if a `#` follows it directly.
+ */
+function canStartHostRule(source: string, start: number, end: number): boolean {
+    for (let i = start; i < end; i += 1) {
+        const code = source.charCodeAt(i);
+        if (isHorizontalWhitespace(code)) {
+            return true;
+        }
+        if (IS_NOT_HOST_CODE[code] === 1) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Checks whether a cosmetic separator starts at an offset.
  *
  * @param source Source text.
@@ -147,23 +183,28 @@ function startsWithCosmeticSeparator(source: string, offset: number): boolean {
  * @returns Parts of the rule, or `null` if it is not a host rule.
  */
 export function splitHostRule(source: string, start: number, end: number): HostRuleParts | null {
-    const ruleEnd = findRuleEnd(source, start, end);
+    const ruleStart = findRuleStart(source, start, end);
+    if (!canStartHostRule(source, ruleStart, end)) {
+        return null;
+    }
+
+    const ruleEnd = findRuleEnd(source, ruleStart, end);
 
     // `indexOf` has no end, so it would read the rest of the filter list
-    let hostsEnd = start;
+    let hostsEnd = ruleStart;
     while (hostsEnd < ruleEnd && source.charCodeAt(hostsEnd) !== CHAR_HASHMARK) {
         hostsEnd += 1;
     }
 
     const words: TextRange[] = [];
-    let i = findRuleStart(source, start, hostsEnd);
+    let i = ruleStart;
     while (i < hostsEnd) {
         const wordStart = i;
-        while (i < hostsEnd && !StringUtils.isWhitespace(source[i])) {
+        while (i < hostsEnd && !isHorizontalWhitespace(source.charCodeAt(i))) {
             i += 1;
         }
         words.push({ start: wordStart, end: i });
-        while (i < hostsEnd && StringUtils.isWhitespace(source[i])) {
+        while (i < hostsEnd && isHorizontalWhitespace(source.charCodeAt(i))) {
             i += 1;
         }
     }
@@ -182,7 +223,7 @@ export function splitHostRule(source: string, start: number, end: number): HostR
         return isHost ? { ip: null, hostnames: words, comment } : null;
     }
 
-    return isIp(firstWord) && rest.every((word) => isHostnameAfterIp(source.slice(word.start, word.end)))
+    return isIpAddress(firstWord) && rest.every((word) => isHostnameAfterIp(source.slice(word.start, word.end)))
         ? { ip: first, hostnames: rest, comment }
         : null;
 }

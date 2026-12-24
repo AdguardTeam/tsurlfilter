@@ -83,6 +83,19 @@ describe('RuleParser compat shim', () => {
         expect(result.end).toBe('example.com#%#//scriptlet('.length);
     });
 
+    test('applies the baseOffset argument to the location of an error', () => {
+        const source = '||example.com^$~';
+        const options = { ...defaultParserOptions, tolerant: true };
+        const { error } = RuleParser.parse(source, options) as InvalidRule;
+
+        expect(error).toMatchObject({ start: source.length - 1, end: source.length });
+        expect(RuleParser.parse(source, options, 10)).toMatchObject({
+            start: 10,
+            end: 10 + source.length,
+            error: { start: 10 + source.length - 1, end: 10 + source.length },
+        });
+    });
+
     test('calls onParseError for parse errors caught in tolerant mode', () => {
         const onParseError = vi.fn();
         RuleParser.parse('example.com#%#//scriptlet(', {

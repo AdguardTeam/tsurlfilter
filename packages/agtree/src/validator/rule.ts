@@ -107,10 +107,15 @@ const NETWORK_ADDRESS_PATTERN = /^\|?(?:([\d.]+)|\[([\da-f:.]+)\])(?::\d{1,5})?\
 const INVALID_DOMAIN_CHARACTERS = /[|^/]/;
 
 /**
- * Same as {@link INVALID_DOMAIN_CHARACTERS} for AdGuard and uBlock Origin, where a domain can be followed by a path,
- * e.g. `example.com/path##.ad`.
+ * Same as {@link INVALID_DOMAIN_CHARACTERS} for AdGuard, where a path can follow the domain or stand alone, e.g.
+ * `example.com/path##.ad` or `/path##.ad`. The path can contain any character.
  */
-const INVALID_DOMAIN_WITH_PATH_CHARACTERS = /[|^]|^\//;
+const INVALID_ADG_DOMAIN_CHARACTERS = /^[^/]*[|^]/;
+
+/**
+ * Same as {@link INVALID_ADG_DOMAIN_CHARACTERS} for uBlock Origin, where a path needs a domain.
+ */
+const INVALID_UBO_DOMAIN_CHARACTERS = /^(?:\/|[^/]*[|^])/;
 
 /**
  * Checks a whole rule, including the parts that need more than one modifier.
@@ -377,9 +382,14 @@ export class RuleValidator {
      * @param ctx Validation context to collect issues into.
      */
     private static validateCosmeticRule(rule: AnyCosmeticRule, platform: Platform, ctx: ValidationContext): void {
-        const invalidCharacters = platform.product === ProductCode.Ubo || platform.product === ProductCode.Adg
-            ? INVALID_DOMAIN_WITH_PATH_CHARACTERS
-            : INVALID_DOMAIN_CHARACTERS;
+        let invalidCharacters = INVALID_DOMAIN_CHARACTERS;
+
+        // AdGuard does not accept a path if a domain of the rule is negated
+        if (platform.product === ProductCode.Adg && !rule.domains.children.some(({ exception }) => exception)) {
+            invalidCharacters = INVALID_ADG_DOMAIN_CHARACTERS;
+        } else if (platform.product === ProductCode.Ubo) {
+            invalidCharacters = INVALID_UBO_DOMAIN_CHARACTERS;
+        }
 
         for (const domain of rule.domains.children) {
             if (!RegExpUtils.isRegexPattern(domain.value) && invalidCharacters.test(domain.value)) {

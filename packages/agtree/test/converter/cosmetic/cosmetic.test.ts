@@ -158,6 +158,15 @@ const TO_ADG_ROWS: ConversionRow[] = [
         actual: 'example.org/path##.ad',
         expected: ['[$path=/path]example.org##.ad'],
     },
+    // The path `/`
+    {
+        actual: 'example.org/##.ad',
+        expected: ['[$path=/]example.org##.ad'],
+    },
+    {
+        actual: 'example.org/,example.com##.ad',
+        expected: ['[$path=/]example.org##.ad', 'example.com##.ad'],
+    },
     // Path with wildcards
     {
         actual: 'example.org/category/*/item##.ad',
@@ -497,6 +506,10 @@ const TO_ADG_ROWS: ConversionRow[] = [
 const TO_ADG_ERRORS: ConversionErrorRow[] = [
     {
         actual: 'example.com/foo,~example.org##.ad',
+        error: 'Path-in-domain syntax cannot be used with exception domains',
+    },
+    {
+        actual: 'example.com/,~example.org##.ad',
         error: 'Path-in-domain syntax cannot be used with exception domains',
     },
 ];

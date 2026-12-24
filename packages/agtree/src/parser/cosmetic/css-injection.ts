@@ -6,9 +6,9 @@
  * Parses CSS injection rule bodies of the forms:
  *   `selector { declarations }` and `@media prelude { selector { declarations } }`.
  *
- * Writes structural offsets to ctx.data without heap allocations. The only
- * exception is a regular expression in a raw Extended CSS argument, see
- * {@link findRawArgumentEnd}.
+ * Writes structural offsets to ctx.data. The parser does not copy text, but it
+ * creates a small scanner object for a block, and an array for a regular
+ * expression in a raw Extended CSS argument, see {@link findRawArgumentEnd}.
  */
 
 import {

@@ -576,6 +576,14 @@ describe('Quote utils', () => {
                 expected: String.raw`[a='x(['][b="y\"z"]`,
             },
             {
+                actual: String.raw`:contains(it's)[b="y""z"]`,
+                expected: String.raw`:contains(it's)[b="y\"z"]`,
+            },
+            {
+                actual: String.raw`:contains('a)[b')[b="y""z"]`,
+                expected: String.raw`:contains('a)[b')[b="y\"z"]`,
+            },
+            {
                 actual: String.raw`:contains('x\\')[b="y""z"]`,
                 expected: String.raw`:contains('x\\')[b="y\"z"]`,
             },

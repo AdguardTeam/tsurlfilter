@@ -6,6 +6,11 @@ import { BaseGenerator } from '../base-generator';
 import { ParameterGenerator } from './parameter-generator';
 
 /**
+ * Matches an odd number of backslashes at the end of a text.
+ */
+const TRAILING_BACKSLASH_REGEX = /(?<!\\)\\(?:\\\\)*$/;
+
+/**
  * Generator for parameter list nodes.
  */
 export class ParameterListGenerator extends BaseGenerator {
@@ -26,23 +31,23 @@ export class ParameterListGenerator extends BaseGenerator {
         allowSpace = true,
         escapeSeparator = false,
     ): string {
-        const collection: string[] = [];
-
-        let i = 0;
-        for (; i < params.children.length; i += 1) {
-            const param = params.children[i];
+        const last = params.children.length - 1;
+        const collection = params.children.map((param, i) => {
             if (param === null) {
-                collection.push(EMPTY);
-            } else {
-                const text = ParameterGenerator.generate(param);
-
-                collection.push(
-                    escapeSeparator && param.quoteType === QuoteType.None
-                        ? QuoteUtils.escapeUnescapedOccurrences(text, separator)
-                        : text,
-                );
+                return EMPTY;
             }
-        }
+
+            const text = ParameterGenerator.generate(param);
+            if (escapeSeparator && param.quoteType === QuoteType.None) {
+                return QuoteUtils.escapeUnescapedOccurrences(text, separator);
+            }
+
+            // A backslash at the end would escape the comma, e.g. in `a\, b`. White
+            // space between them does not belong to the parameter
+            return separator === COMMA && i < last && TRAILING_BACKSLASH_REGEX.test(text)
+                ? `${text}${SPACE}`
+                : text;
+        });
 
         let result = EMPTY;
 
