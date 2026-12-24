@@ -42,6 +42,11 @@ export interface CssDeclarationText {
     text: string;
 
     /**
+     * Text of the declaration with its comments, without the `;`.
+     */
+    source: string;
+
+    /**
      * Whether a comment stands after the first `:`.
      */
     hasCommentInValue: boolean;
@@ -55,6 +60,7 @@ const URL_NAME = 'url';
 /**
  * The declaration `remove: true`, and the word after its optional `!`.
  */
+const DEBUG_PROPERTY = 'debug';
 const REMOVE_PROPERTY = 'remove';
 const TRUE_VALUE = 'true';
 const IMPORTANT = 'important';
@@ -288,6 +294,7 @@ export function splitCssDeclarations(text: string): CssDeclarationText[] {
     const scanner = new CssScanner(text, 0, text.length);
     let parts: string[] = [];
     let partStart = 0;
+    let declarationStart = 0;
     let offset = 0;
     let isInValue = false;
     let hasCommentInValue = false;
@@ -305,7 +312,12 @@ export function splitCssDeclarations(text: string): CssDeclarationText[] {
             partStart = offset;
         }
         if (isEnd) {
-            declarations.push({ text: joinCommentParts(parts), hasCommentInValue });
+            declarations.push({
+                text: joinCommentParts(parts),
+                source: text.slice(declarationStart, start),
+                hasCommentInValue,
+            });
+            declarationStart = offset;
             parts = [];
             isInValue = false;
             hasCommentInValue = false;
@@ -313,7 +325,7 @@ export function splitCssDeclarations(text: string): CssDeclarationText[] {
     }
 
     parts.push(text.slice(partStart));
-    declarations.push({ text: joinCommentParts(parts), hasCommentInValue });
+    declarations.push({ text: joinCommentParts(parts), source: text.slice(declarationStart), hasCommentInValue });
     return declarations;
 }
 
@@ -330,6 +342,17 @@ export function splitCssDeclaration(declaration: string): [name: string, value?:
     return colon === -1
         ? [declaration.trim()]
         : [declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim()];
+}
+
+/**
+ * Checks whether a declaration is `debug`.
+ *
+ * @param declaration Text of the declaration, without comments.
+ *
+ * @returns Whether the name of the declaration is `debug`.
+ */
+export function isDebugDeclaration(declaration: string): boolean {
+    return splitCssDeclaration(declaration)[0] === DEBUG_PROPERTY;
 }
 
 /**

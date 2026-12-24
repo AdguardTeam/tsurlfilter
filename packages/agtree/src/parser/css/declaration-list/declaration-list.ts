@@ -4,8 +4,8 @@
  * @file CSS declaration list parser.
  *
  * `DeclarationListParser.parse()` consumes adblock tokens directly and
- * writes structural offset records to a region of `ctx.data` with zero heap
- * allocations.
+ * writes structural offset records to a region of `ctx.data`. It does not copy
+ * text, but it creates one small scanner object for a list.
  *
  * Architecture:
  *   - Two header slots: declaration count and trailing semicolon flag.

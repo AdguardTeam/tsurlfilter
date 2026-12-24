@@ -103,6 +103,7 @@ const createFallbackModifier = (value: string, isLocIncluded = false): Modifier 
  * @param separator Separator character (`'|'` or `','`).
  * @param allowRegex Whether list items may be regex literals. Domain lists
  * may; app, method and stealth-option lists may not.
+ * @param allowTilde Whether list items may contain a `~`. App lists may.
  *
  * @returns Parsed context data plus item count and record offset.
  */
@@ -110,6 +111,7 @@ const preparseListRecords = (
     value: string,
     separator: DomainListSeparator,
     allowRegex = false,
+    allowTilde = false,
 ): {
     /**
      * The data value.
@@ -133,7 +135,7 @@ const preparseListRecords = (
     // validator checks them.
     const isCommaList = separator === COMMA_DOMAIN_LIST_SEPARATOR;
     const separatorType = isCommaList ? TokenType.Comma : TokenType.Pipe;
-    DomainListParser.parse(ctx, 0, ctx.tokenCount, separatorType, allowRegex, !isCommaList);
+    DomainListParser.parse(ctx, 0, ctx.tokenCount, separatorType, allowRegex, !isCommaList, allowTilde);
 
     if (ctx.status === CTX_STATUS_HARD_CAP) {
         throw new CapacityOverflowError(REGION_DOMAINS, MAX_DOMAIN_CAPACITY + 1, MAX_DOMAIN_CAPACITY);
@@ -216,7 +218,7 @@ export const parseDomainList = (
  * @returns Parsed AppList node.
  */
 export const parseAppList = (value: string, isLocIncluded = false): AppList => {
-    const { data, count, recordsOffset } = preparseListRecords(value, PIPE_MODIFIER_SEPARATOR);
+    const { data, count, recordsOffset } = preparseListRecords(value, PIPE_MODIFIER_SEPARATOR, false, true);
     return ListAstBuilder.parse(
         value,
         data,

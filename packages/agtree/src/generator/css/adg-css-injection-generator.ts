@@ -9,7 +9,7 @@ import {
     SEMICOLON,
     SPACE,
 } from '../../utils/constants';
-import { isRemovalDeclaration, splitCssDeclarations } from '../../utils/css-text';
+import { isDebugDeclaration, isRemovalDeclaration, splitCssDeclarations } from '../../utils/css-text';
 import { BaseGenerator } from '../base-generator';
 import { SelectorListOrRawGenerator } from '../cosmetic/selector/selector-list-or-raw-generator';
 
@@ -78,10 +78,12 @@ export class AdgCssInjectionGenerator extends BaseGenerator {
      * Writes the removal declaration in the only form that Extended CSS accepts,
      * and leaves the other declarations as they are. Extended CSS does not
      * remove the element with `remove: true !important`, and it rejects comments.
+     * A comment in the value of `debug` stays, because `debug: true/**\/` does not
+     * turn the debug mode on, and `debug: true` does.
      *
      * @param declarations Declaration list that contains the removal declaration.
      *
-     * @returns Declaration list without comments and with `remove: true`.
+     * @returns Declaration list with `remove: true` and without the other comments.
      */
     private static normalizeRemoval(declarations: string): string {
         if (!declarations.includes('/*') && !declarations.includes(EXCLAMATION_MARK)) {
@@ -89,7 +91,10 @@ export class AdgCssInjectionGenerator extends BaseGenerator {
         }
 
         return splitCssDeclarations(declarations)
-            .map(({ text }) => {
+            .map(({ text, source, hasCommentInValue }) => {
+                if (hasCommentInValue && isDebugDeclaration(text)) {
+                    return source;
+                }
                 if (!isRemovalDeclaration(text)) {
                     return text;
                 }

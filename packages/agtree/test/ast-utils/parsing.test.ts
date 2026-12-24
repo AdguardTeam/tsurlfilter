@@ -117,6 +117,15 @@ describe('parseAppList', () => {
     });
 });
 
+test.each([
+    ['GET~|POST', 'Exception marker cannot be followed by a separator'],
+    ['a~~b', 'Exception marker cannot be followed by another exception marker'],
+    ['a|b~', 'Exception marker must be followed by a value'],
+])('method and stealth option lists reject %s', (value, message) => {
+    expect(() => parseMethodList(value)).toThrow(message);
+    expect(() => parseStealthOptionList(value)).toThrow(message);
+});
+
 describe('parseMethodList', () => {
     test('parses a pipe-separated method list with negation', () => {
         const list = parseMethodList('get|post|~put');

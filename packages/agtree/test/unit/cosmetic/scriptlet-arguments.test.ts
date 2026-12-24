@@ -164,6 +164,7 @@ describe('scriptlet arguments', () => {
         ['example.org##+js(aopr, a):matches-path(/a(b):style(c)/)', '/a(b):style(c)/'],
         ['example.org##+js(a, b):matches-path(/a[):style(b]x/)', '/a[):style(b]x/'],
         ['example.org##+js(a, b):matches-path(/a[):style(b]x/ )', '/a[):style(b]x/'],
+        ['example.org##+js(a, b):matches-path(/a[):style(b]x/i)', '/a[):style(b]x/i'],
         [String.raw`example.org##+js(aopr, a):matches-path(/a[)]\):style(b/)`, String.raw`/a[)]\):style(b/`],
     ])('reads the path modifier of %s', (input, value) => {
         expect(parseRule(input).modifiers?.children.map((modifier) => [

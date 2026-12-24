@@ -1653,17 +1653,9 @@ describe('TestEngineMatchRequest - removeparam regexp with an escaped $', () => 
         ).toEqual(rule);
     });
 
-    it('keeps an unescaped $$ regexp value cosmetic like the structural parser', () => {
-        // F-019 is undecided (D-18): both layers still read this `$$` as the
-        // HTML filtering separator, so no removeparam rule is produced.
-        const engine = Engine.createSync({
-            filters: [
-                {
-                    id: 1,
-                    content: '||example.com^$removeparam=/^id$$/',
-                },
-            ],
-        });
+    it('applies a rule whose regexp value has an unescaped $$', () => {
+        const rule = '||example.com^$removeparam=/^id$$/';
+        const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
 
         const result = engine.matchRequest(new Request(
             'https://example.com/page?id=1',
@@ -1671,7 +1663,18 @@ describe('TestEngineMatchRequest - removeparam regexp with an escaped $', () => 
             RequestType.Document,
         ));
 
-        expect(result.getRemoveParamRules()).toHaveLength(0);
+        expect(result.getRemoveParamRules()).toHaveLength(1);
+    });
+
+    it.each([
+        ['[$path=/a|b##c/]example.com##.ad', 'https://example.com/a'],
+        ['/^example##|example\\.com$/##.ad', 'https://example.com/'],
+    ])('finds the cosmetic rule %s', (rule, url) => {
+        const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+        const request = new Request(url, null, RequestType.Document);
+
+        const { elementHiding } = engine.getCosmeticResult(request, CosmeticOption.CosmeticOptionAll);
+        expect([...elementHiding.generic, ...elementHiding.specific]).toHaveLength(1);
     });
 });
 
