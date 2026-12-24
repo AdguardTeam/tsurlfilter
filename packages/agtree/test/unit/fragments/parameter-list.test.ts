@@ -88,6 +88,8 @@ describe('comma-separated parameter list parsing', () => {
         [String.raw`\\,`, [[String.raw`\\`, 0, 2], null]],
         [String.raw`a\,b\,c`, [['a,b,c', 0, 7]]],
         [String.raw`a\,b,c`, [['a,b', 0, 4], ['c', 5, 6]]],
+        // A quote without a pair is a plain character
+        [String.raw`'a\,b`, [["'a,b", 0, 5]]],
     ])('resolves the backslashes before the commas of %s', (input, expected) => {
         expectParameters(input, expected);
     });

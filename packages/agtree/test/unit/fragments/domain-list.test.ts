@@ -113,6 +113,8 @@ describe('domain list parsing', () => {
             ['/a(||)', [['/a(||)', 0]]],
             ['/a{||}', [['/a{||}', 0]]],
             ['/a[||]', [['/a[||]', 0]]],
+            ['/a[||](b', [['/a[||](b', 0]]],
+            ['/a(||)b(c', [['/a(||)b(c', 0]]],
             ['/a(b|example.org', [['/a(b|example.org', 0]]],
         ])('without a closing slash stay opaque as the last item: %s', (input, expected) => {
             expectDomains(input, '|', expected);
