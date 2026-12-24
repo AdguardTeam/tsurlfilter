@@ -45,6 +45,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `0.0.0.0 EXAMPLE.com` blocks `example.com`.
 - A `$badfilter` rule with a `$` in a regular expression, e.g.
   `||example.com^$badfilter,removeparam=/a$b/`, disables the rule.
+- `DnsEngine` loads host rules whose comment contains a cosmetic separator, e.g.
+  `0.0.0.0 example.com##comment`.
+- `Engine` finds rules without a pattern whose `$domain` has a regular expression
+  with a `,` or `|`, white space around the `|`, or capital letters, e.g.
+  `$script,domain=/^[a-z]{1,2}\.com$/` or `$script,domain=example.org | example.com`.
 - uBlock Origin rules with `$from` are loaded as rules with `$domain`.
 - uBlock Origin rules with a `]` or `,` in `:matches-path()`, e.g.
   `example.com##.ad:matches-path(/a,b)`, apply to the right pages.
