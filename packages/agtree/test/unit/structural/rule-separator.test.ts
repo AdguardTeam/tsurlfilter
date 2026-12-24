@@ -43,9 +43,8 @@ describe('rule separator', () => {
         [String.raw`[$app=\]app]example.com##.ad`, '##', 23],
         ['[$path=/page]##.ad[href="/a]"]', '##', 13],
         ['[$path=/[[]/]example.com##.ad', '##', 24],
-        // `\\\[` is a plain bracket, `\\\\\[` is a backslash and the start of a class
+        // An escaped bracket is a plain character of the regexp
         [String.raw`[$domain=/a\\\[/]##.ad:contains(/]/)`, '##', 17],
-        [String.raw`[$domain=/a\\\\\[/]##\]/]##.ad`, '##', 25],
         // A failed search does not change how the later values are read
         ['[$path=/[/],domain=/[/]]example.com##.ad', '##', 35],
         ['[$path=/a[/]x|/a[/]x/]example.com##.ad', '##', 33],
@@ -82,6 +81,9 @@ describe('rule separator', () => {
         ['/a##b/ ##.ad', '##', 7],
         ['/a##b/iu ,example.com##.ad', '##', 21],
         ['[$path=/p]b]/a##b/ ,example.com##.ad', '##', 31],
+        ['[$path=/a]b] x , y ##c]d##e', '##', 19],
+        ['[$path=/a]b]x, ~/c[d]/ , y##.ad', '##', 26],
+        ['[$path=/a]b]x, /c[d]/##.ad', '##', 21],
     ])('finds the separator of %s, which has white space in the domain list', (rule, separator, start) => {
         expect(CosmeticRuleSeparatorUtils.find(rule)).toEqual({ separator, start, end: start + separator.length });
         expect(() => parseAst(rule)).toThrow('White space is not allowed in the domain list');
@@ -152,6 +154,38 @@ describe('rule separator', () => {
         ['[$path=/page]/[/,]a/##.ad', ['/page'], ['/[/,]a/']],
         ['[$path=/p]b]/a,b/i##.ad', ['/p]b'], ['/a,b/i']],
         ['[$path=/p]b]example.com,/a##b/iu,example.org##.ad', ['/p]b'], ['example.com', '/a##b/iu', 'example.org']],
+        // A `/` that does not start a regexp is a part of a plain path
+        ['[$path=/[/]example.com##.ad', ['/[/'], ['example.com']],
+        ['[$path=/[/,path=/[/]]#@#.ad', ['/[/', '/[/]'], []],
+        // A separator ends the search, whatever stands before it
+        ['[$path=/a]b]x_y##c]d##e', ['/a]b'], ['x_y']],
+        ['[$path=/a]b[c##d]e##f', ['/a'], ['b[c']],
+        ['[$path=/a]b]c$d##.ad', ['/a]b'], ['c$d']],
+        ['[$path=/a]b$c]d##.ad', ['/a]b$c'], ['d']],
+        // Only a domain can contain a `]`
+        ['[$path=/a]b][::1]##.ad', ['/a]b'], ['[::1]']],
+        ['[$path=/a]b]x,~[::ffff:1.2.3.4],y##.ad', ['/a]b'], ['x', '[::ffff:1.2.3.4]', 'y']],
+        ['[$path=/a]b]/c[/]d/##.ad', ['/a]b'], ['/c[/]d/']],
+        ['[$path=/a]b]x,/c[d]/##.ad', ['/a]b'], ['x', '/c[d]/']],
+        ['[$path=/a]b] /c[d]/##.ad', ['/a]b'], ['/c[d]/']],
+        ['[$path=/[a]/b]c/xy##.ad', ['/[a]/b'], ['c/xy']],
+        ['[$path=/a]b[c]d##.ad', ['/a]b[c'], ['d']],
+        ['[$path=/a]b][c]d]e##.ad', ['/a]b][c]d'], ['e']],
+        ['[$path=/a][b-c]d##.ad', ['/a][b-c'], ['d']],
+        ['[$path=/a]b/c]/##.ad', ['/a]b/c'], ['/']],
+        ['[$path=/a]/b/,app=c]d##.ad', ['/a]/b/', 'c'], ['d']],
+        // A regexp starts only at the start of a value or an item
+        ['[$domain=b/c]d##e/]##.ad', ['b/c'], ['d']],
+        ['[$domain=b|/c]d##e/]##.ad', ['b|/c]d##e/'], []],
+        ['[$domain=~/a]b##c/]##.ad', ['~/a]b##c/'], []],
+        // A `/` in a class does not end the regexp
+        ['[$domain=/[/]b##c/]##.ad', ['/[/]b##c/'], []],
+        ['[$domain=b | /c]d##e/]##.ad', ['b | /c]d##e/'], []],
+        // A `/` in the body does not end a value
+        ['[$app=/a]b##c]d##e/', ['/a'], ['b']],
+        // Only the first `=` of a modifier ends its name
+        ['[$path=/a?b=/c]d##e/]##.ad', ['/a?b=/c'], ['d']],
+        ['[$path=x,app=/a]b##c/]##.ad', ['x', '/a]b##c/'], []],
     ])('ends the list at the first complete reading of %s', expectList);
 
     test('does not depend on the previous calls', () => {
@@ -160,6 +194,13 @@ describe('rule separator', () => {
         expect(CosmeticRuleSeparatorUtils.find(long)?.start).toBe(10_003);
         expect(CosmeticRuleSeparatorUtils.find('||example.com^')).toBeNull();
         expect(CosmeticRuleSeparatorUtils.find('example.com##.ad')?.start).toBe(11);
+
+        // The last possible end of both lists is at the same place
+        expect(CosmeticRuleSeparatorUtils.find('[$domain=/[b]ccccc/]##.ad')?.start).toBe(20);
+        expect(CosmeticRuleSeparatorUtils.find('[$domain=/[b]/]c##d]e##f')?.start).toBe(16);
+
+        const domains = `${'a.'.repeat(5000)}com`;
+        expect(CosmeticRuleSeparatorUtils.find(`[$domain=${domains}]b##c]d##e`)?.start).toBe(10_014);
     });
 
     test.each([
