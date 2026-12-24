@@ -895,7 +895,7 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
     // uBlock accepts decimal digits only
     {
         actual: '##^:min-text-length(-1)',
-        error: "Argument of special pseudo-class selector 'min-text-length' must be an integer, got '-1'",
+        error: "Argument of special pseudo-class selector 'min-text-length' must be a positive integer, got '-1'",
     },
     {
         actual: '##^:min-text-length(1e2)',
@@ -939,6 +939,16 @@ const TO_UBO_ROWS: ConversionRow[] = [
     {
         actual: '$$div[min-length="10"][min-length="20"]',
         expected: ['##^div:min-text-length(10):min-text-length(20)'],
+    },
+
+    // uBlock accepts digits only, so the value is written without a space or a `+`
+    {
+        actual: '$$div[min-length=" 5"][min-length="+007"][min-length="00"]',
+        expected: ['##^div:min-text-length(5):min-text-length(7):min-text-length(0)'],
+    },
+    {
+        actual: '$$div[min-length="99999999999999999999"]',
+        expected: ['##^div:min-text-length(99999999999999999999)'],
     },
 
     // `[max-length]` special attribute selector (ignored during conversion)
@@ -1989,6 +1999,54 @@ describe('HtmlRuleConverter', () => {
             const regexp = extractHasTextRegexp(ruleText);
 
             expect(regexp.test("a\\'b")).toBe(true);
+        });
+    });
+});
+
+describe('values of [min-length] and [max-length]', () => {
+    const convert = (rule: string, method: 'convertToAdg' | 'convertToUbo'): string[] => (
+        RuleConverter[method](parser.parse(rule)).result.map((node) => RuleGenerator.generate(node))
+    );
+
+    describe.each(['min-length', 'max-length'])('%s', (name) => {
+        test.each([
+            '5 ',
+            '1e2',
+            '0x10',
+            '5.5',
+            '-0',
+            '+',
+            ' ',
+            'abc',
+        ])('rejects %j', (value) => {
+            const message = `Value of special attribute selector '${name}' must be an integer, got '${value}'`;
+
+            expect(() => convert(`$$div[${name}="${value}"]`, 'convertToAdg')).toThrow(message);
+            expect(() => convert(`$$div[${name}="${value}"]`, 'convertToUbo')).toThrow(message);
+        });
+
+        test('rejects a negative number', () => {
+            const message = `Value of special attribute selector '${name}' must be a positive integer, got '-1'`;
+
+            expect(() => convert(`$$div[${name}="-1"]`, 'convertToAdg')).toThrow(message);
+            expect(() => convert(`$$div[${name}="-1"]`, 'convertToUbo')).toThrow(message);
+        });
+
+        test.each([
+            ' 5',
+            '+5',
+            ' +005',
+            '\t5',
+        ])('reads %j as 5', (value) => {
+            expect(convert(`$$div[${name}="${value}"]`, 'convertToAdg'))
+                .toEqual(convert(`$$div[${name}="5"]`, 'convertToAdg'));
+        });
+
+        test('reads a number above the safe integers as the largest safe integer', () => {
+            const expected = convert(`$$div[${name}="${Number.MAX_SAFE_INTEGER}"]`, 'convertToAdg');
+
+            expect(convert(`$$div[${name}="9007199254740993"]`, 'convertToAdg')).toEqual(expected);
+            expect(convert(`$$div[${name}="99999999999999999999"]`, 'convertToAdg')).toEqual(expected);
         });
     });
 });

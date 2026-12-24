@@ -96,7 +96,7 @@ const GROUPS: ModifierGroup[] = [
                 error: 'Non-existent modifier',
             },
             {
-                raw: 'popunder',
+                raw: 'cname',
                 error: 'AdGuard System-level App for Windows does not support the modifier',
             },
             {
@@ -190,7 +190,7 @@ const GROUPS: ModifierGroup[] = [
                 error: 'Only exception rules may contain the modifier',
             },
             {
-                raw: 'popunder',
+                raw: 'cname',
                 error: 'AdGuard System-level App for Windows does not support the modifier',
             },
         ],
@@ -216,8 +216,6 @@ const GROUPS: ModifierGroup[] = [
         exceptions: [undefined, true],
         valid: [
             'cookie',
-            'hls',
-            'jsonprune',
             'removeparam',
         ],
     },
@@ -253,6 +251,14 @@ const GROUPS: ModifierGroup[] = [
             'urltransform=/a/b/',
         ],
         invalid: [
+            {
+                raw: 'hls',
+                error: 'Value is required for the modifier',
+            },
+            {
+                raw: 'jsonprune',
+                error: 'Value is required for the modifier',
+            },
             {
                 raw: 'csp',
                 error: 'Value is required for the modifier',
@@ -292,6 +298,8 @@ const GROUPS: ModifierGroup[] = [
         platform: Platform.AdgOsWindows,
         exceptions: [true],
         valid: [
+            'hls',
+            'jsonprune',
             'csp',
             'permissions',
             'redirect',
@@ -1176,6 +1184,8 @@ const GROUPS: ModifierGroup[] = [
             '~third-party',
             'badfilter',
             'popunder',
+            '~popup',
+            'object-subrequest',
             '____',
         ],
         invalid: [
@@ -1196,10 +1206,6 @@ const GROUPS: ModifierGroup[] = [
                 error: 'uBlock Origin Browser Extension for Firefox does not support the modifier',
             },
             {
-                raw: 'object-subrequest',
-                error: 'uBlock Origin Browser Extension for Firefox does not support the modifier',
-            },
-            {
                 raw: 'app=com.test.app',
                 error: 'uBlock Origin Browser Extension for Firefox does not support the modifier',
             },
@@ -1208,7 +1214,7 @@ const GROUPS: ModifierGroup[] = [
                 error: 'uBlock Origin Browser Extension for Firefox does not support the modifier',
             },
             {
-                raw: '~popup',
+                raw: '~important',
                 error: 'Non-negatable modifier',
             },
             {
@@ -1265,12 +1271,12 @@ const GROUPS: ModifierGroup[] = [
         platform: Platform.UboExtFirefox,
         exceptions: [true],
         valid: [
-            'important',
+            'popunder',
             'elemhide',
         ],
         invalid: [
             {
-                raw: 'popunder',
+                raw: 'important',
                 error: 'Only blocking rules may contain the modifier',
             },
         ],
@@ -1381,8 +1387,6 @@ const GROUPS: ModifierGroup[] = [
         valid: [
             'domain=example.com',
             'third-party',
-            // 'webrtc' is fully supported by ABP, not deprecated
-            'webrtc',
             'rewrite=abp-resource:blank-js',
         ],
         invalid: [
@@ -1611,16 +1615,17 @@ describe('modifier validation', () => {
     });
 
     test.each([
-        'empty',
-        'mp4',
-    ])('deprecated modifier %s is valid with a warning', (raw) => {
-        const result = modifierValidator.validate([Platform.AdgOsWindows], parseModifier(raw));
+        ['empty', Platform.AdgOsWindows, 'support shall be removed in the future'],
+        ['mp4', Platform.AdgOsWindows, 'support shall be removed in the future'],
+        ['webrtc', Platform.AbpExtChrome, 'it has no effect'],
+    ] as const)('deprecated modifier %s is valid with a warning', (raw, platform, warning) => {
+        const result = modifierValidator.validate([platform], parseModifier(raw));
 
         expect(result.valid).toBe(true);
         expect(result.error).toBeUndefined();
-        expect(result.warn).toContain('support shall be removed in the future');
+        expect(result.warn).toContain(warning);
 
-        const ctx = validateWithTable(raw, Platform.AdgOsWindows);
+        const ctx = validateWithTable(raw, platform);
 
         expect(ctx.valid).toBe(true);
         expect(ctx.issues).toEqual([
@@ -1697,7 +1702,7 @@ describe('validation is skipped for several products', () => {
         { raw: 'jsinject' },
         { raw: 'stealth' },
         // uBlock-specific modifier
-        { raw: 'popunder' },
+        { raw: 'cname' },
         // Removed modifiers
         { raw: 'webrtc' },
         { raw: 'object-subrequest' },
@@ -1780,7 +1785,6 @@ describe('ModifierValidator.exists', () => {
         '~third-party',
         // a value does not matter
         'app=com.test.app',
-        // not supported by Adg but supported by Ubo
         'popunder',
         'strict1p',
         'strict3p',

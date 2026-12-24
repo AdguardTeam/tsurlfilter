@@ -11,7 +11,7 @@
                 "inputPattern": "^@@.*[$,]important(?:,|$)"
             },
             "class": "validation-responsibility",
-            "explanation": "uBlock Origin rejects $important in an exception. AGTree accepts the rule.",
+            "explanation": "uBlock Origin rejects $important in an exception. The AGTree parser accepts the rule, and the validator rejects it.",
             "references": [
                 "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#important",
                 "https://adguard.com/kb/general/ad-filtering/create-own-filters/#important-modifier"
@@ -19,168 +19,11 @@
             "justification": "AdGuard supports $important in exceptions, and the restriction depends on the product and not on the syntax.",
             "regressionTest": "test/cases/upstream/ubo.cases.ts#net-exception-important-001",
             "count": {
-                "ubo-mutants@a181f1fdf0700410c0ec606ea29a7f53cce85072cc1e538ba3eaeccfc84c8110": 68
+                "ubo-mutants@a181f1fdf0700410c0ec606ea29a7f53cce85072cc1e538ba3eaeccfc84c8110": 34
             },
             "owner": "agtree",
             "review": {
                 "before": "7.0.0"
-            }
-        },
-        {
-            "id": "UBO-D002",
-            "match": {
-                "field": "accepted",
-                "family": "network/network",
-                "signature": "candidate-rejects: validator: removeparam: Value is required for the modifier: '…'",
-                "inputPattern": "[$,]removeparam(?:,|$)"
-            },
-            "class": "agtree-defect",
-            "explanation": "The AGTree validator data rejects $removeparam without a value for uBlock Origin. uBlock Origin accepts the rule.",
-            "references": [
-                "library-defect",
-                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#removeparam"
-            ],
-            "justification": "AG-63802 corrects the uBlock Origin validator data.",
-            "regressionTest": "test/validator/released-differences.test.ts#[library-defect] accepts a blocking $removeparam without a value",
-            "count": {
-                "ubo:35137f316b45:small": 52,
-                "ubo-fixture@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 1,
-                "ubo-mutants@a181f1fdf0700410c0ec606ea29a7f53cce85072cc1e538ba3eaeccfc84c8110": 1
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "6.0.0"
-            }
-        },
-        {
-            "id": "UBO-D003",
-            "match": {
-                "field": "accepted",
-                "family": "network/network",
-                "signature": "candidate-rejects: validator: popunder: Only blocking rules may contain the modifier: '…'",
-                "inputPattern": "^@@.*[$,]popunder(?:,|$)"
-            },
-            "class": "agtree-defect",
-            "explanation": "The AGTree validator data rejects $popunder in an exception for uBlock Origin. uBlock Origin accepts the rule.",
-            "references": [
-                "library-defect",
-                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#popunder"
-            ],
-            "justification": "AG-63802 corrects the uBlock Origin validator data.",
-            "regressionTest": "test/validator/released-differences.test.ts#[library-defect] accepts $popunder in an exception",
-            "count": {
-                "ubo-mutants@a181f1fdf0700410c0ec606ea29a7f53cce85072cc1e538ba3eaeccfc84c8110": 14
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "6.0.0"
-            }
-        },
-        {
-            "id": "UBO-D005",
-            "match": [
-                {
-                    "field": "accepted",
-                    "family": "network/network",
-                    "signature": "candidate-rejects: validator: requestheader: Non-existent modifier: '…'",
-                    "inputPattern": "[$,](?:uritransform=/|requestheader=)"
-                },
-                {
-                    "field": "accepted",
-                    "family": "network/network",
-                    "signature": "candidate-rejects: validator: uritransform: Non-existent modifier: '…'",
-                    "inputPattern": "[$,](?:uritransform=/|requestheader=)"
-                }
-            ],
-            "class": "agtree-defect",
-            "explanation": "The AGTree validator data rejects the $uritransform and $requestheader modifiers for uBlock Origin. uBlock Origin accepts the rule.",
-            "references": [
-                "library-defect",
-                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
-            ],
-            "justification": "AG-63802 corrects the uBlock Origin validator data.",
-            "regressionTest": "test/validator/released-differences.test.ts#[library-defect] knows the modifier in %s",
-            "count": {
-                "ubo:35137f316b45:small": 7
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "6.0.0"
-            }
-        },
-        {
-            "id": "UBO-D006",
-            "match": {
-                "field": "accepted",
-                "family": "network/network",
-                "signature": "candidate-rejects: validator: urlskip: Value is invalid for the modifier: '…'",
-                "inputPattern": "[$,]urlskip=\\?"
-            },
-            "class": "agtree-defect",
-            "explanation": "The AGTree validator data rejects the steps of a $urlskip value for uBlock Origin. uBlock Origin accepts the rule.",
-            "references": [
-                "library-defect",
-                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#urlskip"
-            ],
-            "justification": "AG-63802 corrects the uBlock Origin validator data.",
-            "regressionTest": "test/validator/released-differences.test.ts#[library-defect] accepts the steps of %s",
-            "count": {
-                "ubo:35137f316b45:small": 6
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "6.0.0"
-            }
-        },
-        {
-            "id": "UBO-D007",
-            "match": {
-                "field": "accepted",
-                "family": "network/network",
-                "signature": "candidate-rejects: validator: replace: Value is invalid for the modifier: '…'",
-                "inputPattern": "[$,]replace=/.*/s(?:,|$)"
-            },
-            "class": "agtree-defect",
-            "explanation": "The AGTree validator data rejects the s flag of a $replace value for uBlock Origin. uBlock Origin accepts the rule.",
-            "references": [
-                "library-defect",
-                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#replace"
-            ],
-            "justification": "AG-63802 corrects the uBlock Origin validator data.",
-            "regressionTest": "test/validator/released-differences.test.ts#[library-defect] accepts JavaScript flags of $replace",
-            "count": {
-                "ubo:35137f316b45:small": 2,
-                "ubo-fixture@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 1,
-                "ubo-mutants@8047a67e3f6f35a507323b285c401921f13413e99e86542e0b002e452af97224": 1,
-                "ubo-mutants@a181f1fdf0700410c0ec606ea29a7f53cce85072cc1e538ba3eaeccfc84c8110": 1
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "6.0.0"
-            }
-        },
-        {
-            "id": "UBO-D008",
-            "match": {
-                "field": "accepted",
-                "family": "network/network",
-                "signature": "candidate-rejects: validator: redirect-rule: Value is required for the modifier: '…'",
-                "inputPattern": "^@@.*[$,]redirect-rule(?:,|$)"
-            },
-            "class": "agtree-defect",
-            "explanation": "The AGTree validator data rejects $redirect-rule without a value in an exception for uBlock Origin. uBlock Origin accepts the rule.",
-            "references": [
-                "library-defect",
-                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect-rule"
-            ],
-            "justification": "AG-63802 corrects the uBlock Origin validator data.",
-            "regressionTest": "test/validator/released-differences.test.ts#[library-defect] accepts $redirect-rule without a value in an exception",
-            "count": {
-                "ubo:35137f316b45:small": 1
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "6.0.0"
             }
         },
         {

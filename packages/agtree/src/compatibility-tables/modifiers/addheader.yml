@@ -1,0 +1,31 @@
+abp_any|~abp_ext_firefox_mv3:
+  name: addheader
+  description: |-
+    Adds a header to the matching requests or responses instead of blocking them.
+    The value is `name:value` with an optional `request:` or `response:` prefix, headers are added to the response
+    by default. Only `set-cookie` and headers whose names start with `x-` can be added.
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Adding-headers-to-a-request-or-response
+  version_added: 4.32.0
+  assignable: true
+  negatable: false
+  block_only: true
+  value_format: |-
+    (?xi)
+      ^
+        (?:(?:request|response)\s*:\s*)?
+        # Forbidden header names
+        (?!
+          (?:
+            x-content-type-options|
+            x-download-options|
+            x-frame-options|
+            x-permitted-cross-domain-policies|
+            x-powered-by|
+            x-xss-protection
+          )
+          \s*:
+        )
+        (?:set-cookie|x-[!\#$%&'*+\-.^_`|~\w]*)
+        \s*:
+        .*\S
+      $

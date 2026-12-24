@@ -102,6 +102,16 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - The constants `BOM` and `LF` are exported from `@adguard/agtree/utils`.
 - `FilterList.byteOrderMark` tells whether a filter list starts with a byte order
   mark. The mark is kept when the list is generated.
+- Modifier compatibility data for more modifiers: `$xmlprune`, `$reason`,
+  `$popunder`, `$strict-first-party` and `$strict-third-party` in AdGuard apps;
+  `$permissions` in AdGuard Browser Extension; `$top`, `$requestheader`,
+  `$reason`, `$uritransform` and `$permissions` in uBlock Origin; `$addheader`,
+  `$header` (Firefox), `$sitekey` and `$webbundle` in Adblock Plus.
+- Support for `$stealth` in AdGuard Browser Extension MV3 and for `$method`
+  without negation in AdGuard for iOS and Safari.
+- More modifier aliases in the compatibility data, e.g. `$doc`, `$css`, `$frame`
+  and `$queryprune` for AdGuard, `$beacon` and `$responseheader` for uBlock
+  Origin, and `$background` for Adblock Plus.
 
 ### Changed
 
@@ -142,6 +152,31 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `declarationList`, so other declarations, e.g. `debug: true`, are not lost. The
   generated rule has no comments in this block, and `remove: true !important` is
   generated as `remove: true`, because Extended CSS accepts only this form.
+- **BREAKING:** the modifier compatibility data follows the behavior of each
+  product, so the modifier validator rejects some modifiers for products which do
+  not support them: `$popup` for AdGuard Content Blocker for Android, `$object`
+  for AdGuard for iOS and Safari, `$from` for AdGuard Browser Extension, and
+  `$cname` for uBlock Origin in Chromium-based browsers.
+- For AdGuard Browser Extension MV3, the modifier validator rejects
+  `$redirect-rule`, `$genericblock`, `$urlblock` and regular expressions in
+  `$header` values. `$removeparam` accepts parameter names separated by `|`, but
+  no negation, regular expression or invalid percent encoding.
+- **BREAKING:** for AdGuard Browser Extension MV2 and uBlock Origin, the modifier
+  validator rejects lists in `$removeparam`, e.g. `$removeparam=a|b`.
+- **BREAKING:** the modifier validator rejects a `$removeparam` regular expression
+  without an end, e.g. `$removeparam=/foo`, for AdGuard apps and browser
+  extensions, and with other flags than one `i` for AdGuard apps.
+- **BREAKING:** the modifier validator rejects a `$urltransform` value with an
+  invalid regular expression for AdGuard Browser Extension, and with unknown flags
+  for AdGuard apps, e.g. `$urltransform=/a/b/g`.
+- For AdGuard apps and extensions, the modifier validator accepts every character
+  of an HTTP header name in `$removeheader`.
+- For uBlock Origin, the modifier validator accepts `$removeparam` without a value.
+- For uBlock Origin Lite, the modifier validator rejects `$redirect-rule`,
+  `$specifichide`, `$inline-font`, `$inline-script`, `$ipaddress`, `$popunder`,
+  `$strict1p` and `$strict3p`.
+- The conflict lists of modifiers contain only the restrictions which the
+  products enforce.
 - The redirect compatibility table now matches the AdGuard Scriptlets,
   uBlock Origin, and Adblock Plus redirect manifests: aliases, product
   mappings, `docs`, `version_added`, and `resource_types` are corrected.
@@ -382,6 +417,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `[ad]/banner[0-9]`, is not an agent comment.
 - **BREAKING:** an AdGuard modifier list without a cosmetic rule, e.g. `[$path=/page]` or
   `[$path=/page]/banner`, is a syntax error.
+- The modifier validator accepts more valid values, e.g. extension names in
+  `$extension`, `$urlskip` steps, `|pct` and `|b64` steps in `$urltransform`,
+  and JavaScript flags of `$replace` in uBlock Origin.
+- **BREAKING:** the modifier validator accepts `$hls` and `$jsonprune` without a
+  value only in exception rules, and rejects `$important` in uBlock Origin
+  exception rules.
+- `$~document`, `$~first-party` and uBlock Origin `$~popup` are valid in products
+  which support them.
 - A CSS injection rule whose Extended CSS argument contains a quote or a
   bracket, e.g. `##div:has-text(it's) { content: 'x' }`, is parsed as a CSS
   injection rule.

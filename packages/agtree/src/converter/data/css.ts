@@ -91,10 +91,3 @@ export const UBO_ONLY_PSEUDO_CLASSES: ReadonlySet<string> = new Set([
     'watch-attr',
     'watch-attrs',
 ]);
-
-/**
- * Known extended CSS property that is used to remove elements.
- *
- * @see {@link https://github.com/AdguardTeam/ExtendedCss#remove-pseudos}
- */
-export const REMOVE_PROPERTY = 'remove';

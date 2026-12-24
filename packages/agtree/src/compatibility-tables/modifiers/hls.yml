@@ -6,25 +6,51 @@ adg_os_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#hls-modifier
   version_added: CoreLibs 1.10
   conflicts:
-    - domain
-    - third-party
-    - app
-    - important
-    - match-case
-    - xmlhttprequest
-  inverse_conflicts: true
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+    - csp
+    - jsonprune
+    - xmlprune
+    - elemhide
+    - generichide
+    - specifichide
+    - content
+    - jsinject
+    - extension
+    - urlblock
+    - genericblock
+    - script
+    - image
+    - ping
+    - subdocument
+    - object
+    - stylesheet
+    - other
+    - media
+    - websocket
+    - font
   assignable: true
   negatable: false
   value_optional: true
+  value_optional_exception_only: true
   value_format: |-
-    (?xi)
-      (
-        # string pattern
-        \w+
-        # or regexp pattern
-        |
-        # TODO: improve regexp pattern to invalidate unescaped `/`, `$`, and `,`
-        \/.+\/
-          # options
-          ([ti]*)?
-      )
+    (?x)
+      ^
+        (?:
+          # regexp pattern with options
+          \/.+\/(?:t?i?|it)
+          |
+          # URL pattern
+          (?!\/.+\/[a-z]*$).+
+        )
+      $

@@ -171,8 +171,7 @@ describe('modifier conflicts', () => {
         expect(context.valid).toBe(false);
     });
 
-    // [library-defect] `xmlhttpreqeust` in the data of `$removeheader`
-    it.fails('the data contains only known modifiers', () => {
+    it('the data contains only known modifiers', () => {
         for (const platform of PLATFORMS) {
             for (const { conflicts } of getRowsWithConflicts(platform)) {
                 expect(conflicts!.filter((name) => !modifiersCompatibilityTable.has(name))).toEqual([]);
@@ -183,6 +182,8 @@ describe('modifier conflicts', () => {
 
 describe('modifier combinations', () => {
     const { REPEATED_MODIFIER, ...messages } = RULE_VALIDATION_MESSAGE;
+    const INVALID_REMOVEPARAM_VALUE = `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'removeparam'`;
+    const INVALID_URLTRANSFORM_VALUE = `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'urltransform'`;
 
     it.each([
         ['||example.com^$domain=a.com,domain=b.com', `${REPEATED_MODIFIER}: 'domain'`, [APP, EXTENSION, UBO]],
@@ -197,11 +198,13 @@ describe('modifier combinations', () => {
         ['*$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
         ['*$script,denyallow=example.com', messages.DENYALLOW_WITHOUT_DOMAIN, [UBO]],
         ['*$script,denyallow=example.com,from=a.com', messages.DENYALLOW_WITHOUT_DOMAIN, []],
-        ['$removeparam=/x/g', messages.INVALID_REMOVEPARAM_FLAGS, [APP]],
-        ['$removeparam=/x/ii', messages.INVALID_REMOVEPARAM_FLAGS, [APP]],
-        ['$removeparam=/x/II', messages.INVALID_REMOVEPARAM_FLAGS, [APP]],
-        ['$removeparam=~/x/I', messages.INVALID_REMOVEPARAM_FLAGS, [APP]],
-        ['$removeparam=/x/II', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION]],
+        // The value format of the compatibility data already rejects these flags, so they are not reported again
+        ['$removeparam=/x/g', messages.INVALID_REMOVEPARAM_FLAGS, []],
+        ['$removeparam=/x/g', INVALID_REMOVEPARAM_VALUE, [APP]],
+        ['$removeparam=/x/ii', INVALID_REMOVEPARAM_VALUE, [APP]],
+        ['$removeparam=/x/II', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
+        ['$removeparam=~/x/I', INVALID_REMOVEPARAM_VALUE, [APP]],
+        ['$removeparam=/x/II', messages.INVALID_REMOVEPARAM_REGEXP, []],
         ['$removeparam=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         ['$removeparam=~/[/i', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         // The browser extension ends the regular expression at the first unescaped slash
@@ -209,8 +212,17 @@ describe('modifier combinations', () => {
         ['$removeparam=//a/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
         ['$removeparam=/a//', messages.INVALID_REMOVEPARAM_REGEXP, []],
         // uBlock Origin uses it as a parameter name
-        ['$removeparam=/foo', messages.INVALID_REMOVEPARAM_REGEXP, [APP]],
+        ['$removeparam=/foo', messages.INVALID_REMOVEPARAM_REGEXP, []],
+        ['$removeparam=/foo', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
+        // An alias has the same checks
+        ['$queryprune=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
+        ['$queryprune=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
         ['$removeparam=/foo', messages.INVALID_REMOVEPARAM_FLAGS, []],
+        // The data checks the regular expression only for the browser extension
+        ['$urltransform=/(a/b/', INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
+        ['$urltransform=/a/b/x', INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
+        ['$urltransform=/a$b/c/', INVALID_URLTRANSFORM_VALUE, []],
+        ['$urltransform=/a{1,2}/b/', INVALID_URLTRANSFORM_VALUE, []],
         // The error of the value is enough
         ['$removeparam=/[,/', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
         [String.raw`$removeparam=/a\/b/`, messages.INVALID_REMOVEPARAM_REGEXP, []],
@@ -447,26 +459,10 @@ describe('false rejections', () => {
         expect(countIssues('ag-base', platform)).toEqual({
             // `||<IP address>^$network`: the apps discard these rules
             'error: The pattern of a `$network` rule must be an IP address or a regular expression': 2,
-            // [library-defect] waits for an update of the compatibility data
-            "error: Value is not allowed for the modifier: 'extension'": 7,
-            "error: Non-existent modifier: 'xmlprune'": 2,
-            "error: Modifier conflicts with: 'csp', 'document'": 1,
-            "error: Modifier conflicts with: 'csp', '~third-party'": 1,
-            "error: Modifier conflicts with: 'extension', 'header'": 1,
-            "error: Modifier conflicts with: 'extension', 'subdocument'": 1,
-            "error: Modifier conflicts with: 'jsinject', 'header'": 1,
-            "error: Modifier conflicts with: 'permissions', 'websocket'": 1,
-            "error: Modifier conflicts with: 'replace', 'match-case'": 2,
-            "error: Modifier conflicts with: 'replace', 'to'": 3,
         });
     });
 
     it('uBlock Origin list', () => {
-        expect(countIssues('ubo-filters', Platform.UboExtFirefox)).toEqual({
-            // [library-defect] waits for an update of the compatibility data
-            "error: Modifier conflicts with: 'csp', 'document'": 1,
-            "error: Value is invalid for the modifier: 'replace'": 1,
-            "error: Value is required for the modifier: 'removeparam'": 1,
-        });
+        expect(countIssues('ubo-filters', Platform.UboExtFirefox)).toEqual({});
     });
 });

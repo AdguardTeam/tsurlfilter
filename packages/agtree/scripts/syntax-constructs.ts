@@ -334,9 +334,7 @@ export const CONSTRUCTS: readonly Construct[] = [
         ],
         type: 'NetworkRule',
         ast: 'raw value with quotes',
-        val: 'extension: "Value is not allowed"; reason: unknown modifier',
-        gap: 'validator rejects documented values',
-        disp: 'supported-defective',
+        val: 'extension and reason accept quoted values',
     },
     {
         id: 'MODG-07',
@@ -353,8 +351,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         ],
         type: 'NetworkRule',
         val: 'assignable modifiers may omit the value in exceptions',
-        gap: 'uBO `@@…$redirect-rule` and `@@*$script,header` reported "Value is required"',
-        disp: 'supported-defective',
     },
     {
         id: 'MODG-08',
@@ -1425,7 +1421,7 @@ export const CONSTRUCTS: readonly Construct[] = [
         resp: 'semantic',
         val: 'per-product compatibility tables',
         disp: 'supported-defective',
-        gap: '56 product-cell mismatches between KB tables and AGTree tables',
+        gap: '`$permissions` rejects the `|` separator',
     },
     {
         id: 'RES-08',
@@ -1471,10 +1467,8 @@ export const CONSTRUCTS: readonly Construct[] = [
         resp: ['syntax', 'semantic'],
         ex: ['$header=x-http-header=some text', '||example.com^$header=x-http-header=some text\\x2c and more'],
         type: 'NetworkRule',
-        val: 'table: ABP does not support `header`',
+        val: 'ABP values use `=`',
         diff: 'ABP `=` separator and `\\x2c`; ADG/uBO `:` and `\\,`',
-        gap: 'validator: "Any Adblock Plus product does not support the modifier"',
-        disp: 'supported-defective',
     },
     {
         id: 'DIA-02',
@@ -1485,7 +1479,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         resp: ['syntax', 'semantic'],
         ex: ['@@$document,sitekey=abcdsitekeydcba'],
         type: 'NetworkRule',
-        gap: 'not in the modifier table ("Non-existent modifier")',
     },
     {
         id: 'ALIAS-01',
@@ -1518,8 +1511,8 @@ export const CONSTRUCTS: readonly Construct[] = [
             '@@||example.com^$shide',
         ],
         type: 'NetworkRule',
-        val: 'alias resolves to the same table row for AdgAny',
-        gap: '`doc`, `css`, `frame`, `strict1p`, `strict3p` reported "Any AdGuard product does not support the modifier" although the KB documents them as AdGuard aliases',
+        val: 'aliases resolve for AdgAny, with strict1p and strict3p limited to AdGuard apps',
+        gap: 'AdGuard validation of $1p (doc-validation-034) and conversion of $redirect=noop.js , 3p (doc-conversion-028) still differ from expectations',
     },
     {
         id: 'ALIAS-02',
@@ -1531,7 +1524,7 @@ export const CONSTRUCTS: readonly Construct[] = [
         ex: ['*$queryprune=utm_source'],
         type: 'NetworkRule',
         val: 'deprecation warning expected',
-        gap: '"Non-existent modifier" (converter still maps it)',
+        gap: 'no deprecation warning',
     },
     {
         id: 'ALIAS-03',
@@ -1563,8 +1556,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         resp: ['syntax', 'semantic'],
         ex: ['||example.com^$addheader=response:x-some-header:some text'],
         type: 'NetworkRule',
-        gap: 'not in the modifier table ("Non-existent modifier")',
-        disp: 'supported-defective',
     },
     {
         id: 'DIA-05',
@@ -1578,7 +1569,6 @@ export const CONSTRUCTS: readonly Construct[] = [
             '*$permissions=oversized-images=()|unsized-media=()',
         ],
         type: 'NetworkRule',
-        disp: 'supported-and-tested',
     },
     {
         id: 'DIA-06',
@@ -1589,7 +1579,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         resp: ['syntax', 'semantic'],
         ex: ['||example.com/*.js$1p,script,redirect=noopjs:100'],
         type: 'NetworkRule',
-        disp: 'supported-and-tested',
     },
     {
         id: 'DIA-07',
@@ -1604,8 +1593,6 @@ export const CONSTRUCTS: readonly Construct[] = [
             '||pixiv.net/jump.php?$urlskip=&1',
         ],
         type: 'NetworkRule',
-        gap: 'only the `/regex/` form validates',
-        disp: 'supported-defective',
     },
     {
         id: 'DIA-08',
@@ -1618,8 +1605,6 @@ export const CONSTRUCTS: readonly Construct[] = [
             '/^https?:\\/\\/(?:[a-z0-9-]+\\.)*?aff\\.example\\.com\\/visit\\?url=/$urltransform=/^https?:\\/\\/(?:[a-z0-9-]+\\.)*?aff\\.example\\.com\\/visit\\?url=([^&]*).*/\\$1/|pct',
         ],
         type: 'NetworkRule',
-        gap: 'pipeline rejected',
-        disp: 'supported-defective',
     },
 ];
 
