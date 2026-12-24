@@ -1613,7 +1613,7 @@
                     "error": "Scriptlet 'rpnt' has no AdGuard equivalent"
                 }
             },
-            "changelog": "CHANGELOG.md#uBlock Origin and Adblock Plus scriptlets without an AdGuard equivalent, e.g."
+            "changelog": "CHANGELOG.md#**BREAKING:** uBlock Origin and Adblock Plus scriptlets without an AdGuard"
         },
         {
             "id": "V5-D031",
@@ -1843,7 +1843,7 @@
                     "error": "Redirect resource 'hd-main.js' has no AdGuard equivalent"
                 }
             },
-            "changelog": "CHANGELOG.md#Conversion to AdGuard syntax reports an error instead of returning a rule that"
+            "changelog": "CHANGELOG.md#**BREAKING:** conversion to AdGuard syntax reports an error instead of"
         },
         {
             "id": "V5-D037",
@@ -2054,7 +2054,7 @@
                     "error": "Pseudo-class ':others()' has no AdGuard equivalent"
                 }
             },
-            "changelog": "CHANGELOG.md#Conversion to AdGuard syntax reports an error instead of returning a rule that"
+            "changelog": "CHANGELOG.md#**BREAKING:** conversion to AdGuard syntax reports an error instead of"
         },
         {
             "id": "V5-D048",
@@ -2092,7 +2092,7 @@
                     "error": "The rule has more than one 'domain' modifier"
                 }
             },
-            "changelog": "CHANGELOG.md#Conversion to AdGuard syntax reports an error instead of returning a rule that"
+            "changelog": "CHANGELOG.md#**BREAKING:** conversion to AdGuard syntax reports an error instead of"
         }
     ]
 }
