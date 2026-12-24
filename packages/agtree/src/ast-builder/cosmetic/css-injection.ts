@@ -80,8 +80,8 @@ export class CssInjectionAstBuilder {
      * @param source Source string.
      * @param data Int32Array with parsed data.
      * @param dataOffset Offset within `data` where the cosmetic rule header starts.
-     * @param maxMods Maximum number of modifiers (for computing domain offset).
-     * @param maxDomains Maximum number of domains (for computing CSS injection data offset).
+     * @param maxMods Number of modifier records that `data` can hold (for computing domain offset).
+     * @param maxDomains Number of domain records that `data` can hold (for computing CSS injection data offset).
      * @param options Parse options.
      * @param ctx Optional parser context. When provided together with
      *   `parseCssSelectorList` or `parseCssDeclarationList` options, the

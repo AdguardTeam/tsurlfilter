@@ -186,18 +186,13 @@ export const DOMAIN_FLAG_EXCEPTION = 1;
 // Param start/end are source offsets. A start of -1 means null parameter.
 
 /**
- * Maximum number of extra Int32Array slots reserved for scriptlet body data
- * (snippet call counts + parameter boundaries).
+ * Initial number of Int32Array slots for scriptlet body data (snippet call
+ * counts + parameter boundaries).
  *
- * **This is an explicit parser limit**, not an implementation artifact.
  * The layout uses 1 slot for `snippetCallCount`, then per call: 1 slot for
- * `paramCount` + 2 slots per parameter (`paramStart`, `paramEnd`). At 128
- * slots the parser can hold at most 63 parameters in a single scriptlet call
- * (1 callCount + 1 paramCount + 63×2 = 128), which is well above any
- * real-world scriptlet usage. Exceeding this limit throws a descriptive error
- * (see `ScriptletBodyParser` overflow guards). Unlike domain storage,
- * scriptlet body data is not grown dynamically because the limit is never
- * expected to be reached in practice.
+ * `paramCount` + 2 slots per parameter (`paramStart`, `paramEnd`). 128 slots
+ * hold one call with 63 parameters (1 callCount + 1 paramCount + 63×2 = 128).
+ * The region grows for longer calls, up to `MAX_SCRIPTLET_BODY_CAPACITY`.
  */
 export const SCRIPTLET_BODY_DATA_CAPACITY = 128;
 

@@ -102,8 +102,13 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   generated.
 - A byte order mark is not part of the first rule, so the location of this rule
   starts at 1, e.g. in `\uFEFF||example.com^`.
-- **BREAKING:** a hint or `!#safari_cb_affinity` with more than 32 parameters is
-  a syntax error.
+- **BREAKING:** a comment that is over one of these limits is a syntax error: 32
+  parameters in a hint or `!#safari_cb_affinity`, 240 hints, 480 agents, and 32
+  operands, operators and pairs of parentheses in `!#if`. With
+  `parseHtmlFilteringRuleBodies`, an HTML filtering rule can have 8 selectors
+  with 64 parts in total.
+- **BREAKING:** a rule with more than 65,536 modifiers or domains, 262,144 tokens
+  or 32,767 scriptlet arguments throws a `CapacityOverflowError`.
 - **BREAKING:** a line such as `## .ad` or `#@# .ad` is an element hiding rule,
   not a comment.
 - **BREAKING:** white space in a comma-separated domain list, e.g.
@@ -380,8 +385,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `findAll()`, while retaining type-guard narrowing.
 - A pathologically nested preprocessor expression (e.g. `!#if` with 5,000
   parentheses) is rejected with `AdblockSyntaxError` instead of overflowing
-  the call stack. A valid expression can never exceed the limit: each level
-  allocates a node and the node limit is 32.
+  the call stack.
 - A comment that starts with a metadata header name but has no colon, e.g.
   `! Title of the list` or `! Version 1.0`, is a plain comment again instead
   of a metadata comment that gained a colon when generated.
@@ -481,9 +485,6 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   makes the regions adjacent.
 - The uBO modifier candidate scan for cosmetic selectors is linear again: a
   selector with many `:not()` wrappers no longer makes parsing quadratic.
-- More than 240 hints, or more than 480 agents, throw an `AdblockSyntaxError`
-  naming the capacity instead of writing past the parser buffer. The limits
-  are fixed constants and no longer depend on what the pipeline parsed before.
 - Reusing a pipeline no longer leaks parameters from a parenthesized
   `!#safari_cb_affinity(...)` directive into a later unparenthesized one.
 - ABP snippets (`#$#`) whose arguments contain `{`/`}` (regex quantifiers such
@@ -906,7 +907,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `RuleParserPipeline.parseStructural` entry point for zero-AST consumption of
   the structural parser output (`@adguard/agtree/parser`).
 - Added `onParseError` option to `FilterListParseOptions`. In tolerant mode the
-  pipeline now invokes `onParseError(error, lineStart, lineEnd)` for every rule
+  pipeline now invokes `onParseError(error, ruleStart, ruleEnd)` for every rule
   that fails to parse, before wrapping it into an `InvalidRule` node.
 - Added `RuleParserPipeline.parseFromCurrentCtx` to build an AST node from an
   already-populated structural context without re-tokenizing or re-running the

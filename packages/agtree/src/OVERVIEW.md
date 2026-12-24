@@ -401,9 +401,9 @@ The three-stage pipeline has two consumer-facing tiers:
 
 ```typescript
 interface ParserCapacity {
-    tokenCapacity?:     number;   // max tokens per rule    (default 1024)
-    itemCapacity?:      number;   // max modifier records   (default 64)
-    secondaryCapacity?: number;   // max secondary records  (default varies)
+    tokenCapacity?:     number;   // initial tokens per rule    (default 1024)
+    itemCapacity?:      number;   // initial modifier records   (default 64)
+    secondaryCapacity?: number;   // initial domain records     (default 128)
     grow?:              boolean;  // auto-grow buffers up to hard cap (default true)
 }
 
