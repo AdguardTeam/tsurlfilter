@@ -150,6 +150,9 @@ describe('scriptlet arguments', () => {
         // The quote does not end before a separator, so it is a plain character
         ["##+js(a, it's):matches-path(/page)", ['a', "it's"]],
         ["##+js(a, 'x):matches-path(/it's)", ['a', "'x"]],
+        // Only a quote at the start of an argument opens a string
+        ["##+js('a):matches-path(/b')", ['a):matches-path(/b']],
+        ["##+js(a, it's):matches-path(/b')", ['a', "it's"]],
         ['##+js(x, a:matches-path(b))', ['x', 'a:matches-path(b)']],
     ])('finds the end of the call of %s', (input, expected) => {
         const [call] = parseRule(input).body.children;
@@ -164,12 +167,27 @@ describe('scriptlet arguments', () => {
         ['example.org##+js(aopr, a):matches-path(/a(b):style(c)/)', '/a(b):style(c)/'],
         ['example.org##+js(a, b):matches-path(/a[):style(b]x/)', '/a[):style(b]x/'],
         ['example.org##+js(a, b):matches-path(/a[):style(b]x/ )', '/a[):style(b]x/'],
+        ['example.org##+js(a, b):matches-path(/[a):style(]b/)', '/[a):style(]b/'],
+        // Not the start of another modifier
+        ['example.org##+js(a, b):matches-path(/a) style(b)', '/a) style(b'],
+        ['example.org##+js(a, b):matches-path(/a):stylesheet)', '/a):stylesheet'],
         [String.raw`example.org##+js(aopr, a):matches-path(/a[)]\):style(b/)`, String.raw`/a[)]\):style(b/`],
     ])('reads the path modifier of %s', (input, value) => {
         expect(parseRule(input).modifiers?.children.map((modifier) => [
             modifier.name.value,
             modifier.value?.value,
         ])).toEqual([['matches-path', value]]);
+    });
+
+    it('locates the path modifier of a call', () => {
+        const input = '##+js(a, b):matches-path(/a)';
+
+        expect(listSourceRanges(input, parseAst(input, { locations: true })).slice(1, 5)).toEqual([
+            ['ModifierList', ':matches-path(/a)', 11, 28],
+            ['Modifier', ':matches-path(/a)', 11, 28],
+            ['Value', 'matches-path', 12, 24],
+            ['Value', '/a', 25, 27],
+        ]);
     });
 
     it.each([
@@ -182,6 +200,7 @@ describe('scriptlet arguments', () => {
         ['example.org##+js(aopr, a):matches-path(/p):style(color: red)', 'only a :matches-path() can stand after it'],
         ['example.org##+js(aopr, a):matches-path(/p):remove()', 'only a :matches-path() can stand after it'],
         ['example.org##+js(aopr, a):matches-path(/p/):style(a: url(/b/))', 'only a :matches-path() can stand after it'],
+        ['example.org##+js(aopr, a):matches-path(/p[a]):style(b/)', 'only a :matches-path() can stand after it'],
     ])('rejects the modifiers of %s', (input, message) => {
         expect(() => parseRule(input)).toThrow(`Invalid uBO scriptlet call, ${message}`);
     });

@@ -111,6 +111,7 @@ describe('rule syntax errors', () => {
             ['example.org ##.ad', NO_DOMAIN_WHITESPACE, 11, 12],
             ['example.com, example.org##.ad', NO_DOMAIN_WHITESPACE, 12, 13],
             ['example.com example.org##.ad', NO_DOMAIN_WHITESPACE, 11, 12],
+            ['a.com b.com ##.ad', NO_DOMAIN_WHITESPACE, 5, 6],
             ['/a b/ ,example.org##.ad', NO_DOMAIN_WHITESPACE, 5, 6],
             [',example.com##.ad', 'Value list cannot start with a separator', 0, 1],
             ['example.com,##.ad', 'Value list cannot end with a separator', 11, 12],

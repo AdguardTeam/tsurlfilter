@@ -154,6 +154,12 @@ describe('CSS injection rule parts', () => {
         ['example.com#$#.ads { remove: true; }', '#$#', { selector: '.ads', ...REMOVAL }],
         ['#$?#.ads:-abp-has(.inner) { remove: true; }', '#$?#', { selector: '.ads:-abp-has(.inner)', ...REMOVAL }],
         ['#$#.textad { remove: true; }', '#$#', { selector: '.textad', ...REMOVAL }],
+        // An unclosed quote in brackets does not hide the closing brace
+        [
+            "#$#body { background: url(can't.png) }",
+            '#$#',
+            { selector: 'body', declarations: "background: url(can't.png)" },
+        ],
         ['#$?#div:contains(cookies) { remove: true; }', '#$?#', { selector: 'div:contains(cookies)', ...REMOVAL }],
     ])('splits %s', (input, separator, expected) => {
         const rule = parseRule(input);
