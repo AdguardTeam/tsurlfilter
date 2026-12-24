@@ -987,8 +987,7 @@
                     "MIN_DATA_SLOTS",
                     "checkExceptionMarker",
                     "error",
-                    "parse",
-                    "skipFlagsAndWhitespace"
+                    "parse"
                 ],
                 "instance": []
             },
