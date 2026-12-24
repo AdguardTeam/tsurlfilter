@@ -60,7 +60,7 @@ export const CTX_STATUS_HARD_CAP = 2;
 const DATA_HEADER_SIZE = Math.max(NR_MODIFIER_RECORDS_OFFSET, CR_MODIFIER_RECORDS_OFFSET);
 
 /**
- * Default maximum number of tokens per rule.
+ * Default initial number of tokens per rule.
  * Shared default across network and comment rules.
  */
 const DEFAULT_TOKEN_CAPACITY = 1024;
@@ -189,10 +189,10 @@ function computeDataLength(maxMods: number, maxDomains: number, maxScriptletBody
 /**
  * Creates a pre-allocated ParserContext.
  *
- * @param tokenCapacity Maximum number of tokens.
- * @param modifierCapacity Maximum number of modifiers.
- * @param domainCapacity Maximum number of domains.
- * @param scriptletBodyCapacity Maximum scriptlet body Int32 slots.
+ * @param tokenCapacity Initial number of tokens.
+ * @param modifierCapacity Initial number of modifiers.
+ * @param domainCapacity Initial number of domains.
+ * @param scriptletBodyCapacity Initial number of scriptlet body Int32 slots.
  * @param grow Whether buffers may grow dynamically on overflow.
  *
  * @returns A new ParserContext ready for use.
