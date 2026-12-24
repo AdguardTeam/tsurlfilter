@@ -4,7 +4,9 @@ import { type ILineReader } from './line-reader';
 
 /**
  * BufferLineReader is a class responsible for reading content line by line
- * from a bytes buffer with a UTF-8 encoded string. It supports LF (`\n`) and CRLF (`\r\n`) line breaks.
+ * from a bytes buffer with a UTF-8 encoded string. It splits the bytes into the
+ * same lines as `StringLineReader` splits the string: LF, CRLF and a lone CR end
+ * a line, and a byte order mark at the start is not part of the first line.
  */
 export class BufferLineReader implements ILineReader {
     /**
@@ -18,6 +20,11 @@ export class BufferLineReader implements ILineReader {
     private static readonly CR = CR.charCodeAt(0);
 
     /**
+     * Byte order mark in UTF-8.
+     */
+    private static readonly BOM = [0xef, 0xbb, 0xbf];
+
+    /**
      * Byte buffer with a UTF-8 encoded string.
      */
     private readonly buffer: Uint8Array;
@@ -25,7 +32,14 @@ export class BufferLineReader implements ILineReader {
     /**
      * Current position of the reader.
      */
-    private currentIndex = 0;
+    private currentIndex: number;
+
+    /**
+     * Offset of the next CR at or after the current position, or the length of
+     * the buffer. It is kept because most lists have no CR, and a search for it
+     * reads the whole buffer then.
+     */
+    private nextCrIndex = -1;
 
     /**
      * Current line number (1-based).
@@ -45,6 +59,9 @@ export class BufferLineReader implements ILineReader {
      */
     constructor(buffer: Uint8Array) {
         this.buffer = buffer;
+        this.currentIndex = BufferLineReader.BOM.every((byte, index) => buffer[index] === byte)
+            ? BufferLineReader.BOM.length
+            : 0;
     }
 
     /** @inheritdoc */
@@ -54,33 +71,41 @@ export class BufferLineReader implements ILineReader {
             return null;
         }
 
-        const startIndex = this.currentIndex;
-        const lfIndex = this.buffer.indexOf(BufferLineReader.LF, startIndex);
+        const { length } = this.buffer;
+        const lineEnd = this.findLineEnd(this.currentIndex);
+        const line = BufferLineReader.decoder.decode(this.buffer.subarray(this.currentIndex, lineEnd));
 
-        if (lfIndex === -1) {
-            // No more line breaks
-            const line = BufferLineReader.decoder.decode(this.buffer.subarray(startIndex));
+        if (lineEnd === length) {
             this.currentIndex = -1;
-            this.currentLineNumber += 1;
-            return line;
-        }
-
-        // Check if the LF is preceded by CR (i.e., CRLF)
-        let lineBytes: Uint8Array;
-        if (lfIndex > 0 && this.buffer[lfIndex - 1] === BufferLineReader.CR) {
-            // CRLF: include \r in the break
-            lineBytes = this.buffer.subarray(startIndex, lfIndex - 1);
         } else {
-            // LF only
-            lineBytes = this.buffer.subarray(startIndex, lfIndex);
+            const isCrLf = this.buffer[lineEnd] === BufferLineReader.CR
+                && this.buffer[lineEnd + 1] === BufferLineReader.LF;
+            this.currentIndex = lineEnd + (isCrLf ? 2 : 1);
         }
-
-        const line = BufferLineReader.decoder.decode(lineBytes);
-
-        this.currentIndex = lfIndex + 1;
         this.currentLineNumber += 1;
 
         return line;
+    }
+
+    /**
+     * Finds the end of a line.
+     *
+     * @param startIndex Start of the line.
+     *
+     * @returns Offset of the LF or CR that ends the line, or the length of the
+     * buffer.
+     */
+    private findLineEnd(startIndex: number): number {
+        const { length } = this.buffer;
+
+        if (this.nextCrIndex < startIndex) {
+            const crIndex = this.buffer.indexOf(BufferLineReader.CR, startIndex);
+            this.nextCrIndex = crIndex === -1 ? length : crIndex;
+        }
+
+        const lfIndex = this.buffer.indexOf(BufferLineReader.LF, startIndex);
+
+        return Math.min(lfIndex === -1 ? length : lfIndex, this.nextCrIndex);
     }
 
     /** @inheritdoc */

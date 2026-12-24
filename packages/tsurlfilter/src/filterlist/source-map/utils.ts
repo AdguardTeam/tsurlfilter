@@ -12,13 +12,8 @@ import { type FilterListSourceMap } from './schema';
  * @returns Rule string or null if the rule couldn't be found.
  */
 export const getRuleSourceText = (lineStartIndex: number, source: string): string | null => {
-    // note: checking for LF is enough, because we transform source before storing it, and it's always LF
-    let [lineEndIndex] = findNextLineBreakIndex(source, lineStartIndex);
-
-    // If the line end index is not found, we assume that the rule is the last line in the source.
-    if (lineEndIndex === -1) {
-        lineEndIndex = source.length;
-    }
+    // The rule is the last line of the source if no line break follows it.
+    const [lineEndIndex] = findNextLineBreakIndex(source, lineStartIndex);
 
     // If the rule start index is equal to or greater than the rule end index, we return null,
     // and the rule is considered not found.

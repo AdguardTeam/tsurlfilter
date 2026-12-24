@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   e.g. `example.com##+js(rpnt, …)`, are not loaded and are listed in the
   conversion errors of the filter list. So are rules with an unknown redirect
   resource, `:others()` or `:watch-attr()`.
+- `findNextLineBreakIndex()` no longer treats a form feed as a line break.
 
 ### Deprecated
 
@@ -33,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `DnsEngine` and `HostRule` match hostnames in any letter case, e.g.
   `0.0.0.0 EXAMPLE.com` blocks `example.com`.
 - uBlock Origin rules with `$from` are loaded as rules with `$domain`.
+- Every rule of a filter list with lone CR line breaks is loaded.
 
 ### Security
 

@@ -5,7 +5,7 @@ import { type ILineReader } from './line-reader';
 
 /**
  * FileLineReader is a class responsible for reading file contents line by line.
- * It supports LF (`\n`) and CRLF (`\r\n`) line breaks.
+ * It splits the file into the same lines as `BufferLineReader`.
  */
 export class FileLineReader implements ILineReader {
     /**
