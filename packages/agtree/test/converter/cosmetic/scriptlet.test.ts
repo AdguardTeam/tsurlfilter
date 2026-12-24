@@ -6,6 +6,7 @@ import {
 } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
+import { Platform, scriptletsCompatibilityTable } from '../../../src/compatibility-tables';
 import { ScriptletRuleConverter } from '../../../src/converter/cosmetic/scriptlet';
 import { RuleConverter } from '../../../src/converter/rule';
 import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
@@ -535,6 +536,13 @@ const TO_UBO_ROWS: ConversionRow[] = [
             String.raw`/^example\.org$/,somesite.org,somesite2.*##+js(set-constant, form)`,
         ],
     },
+    // Only backticks can enclose this value without changing it
+    {
+        actual: String.raw`example.com#$#abort-on-property-read \ \'\"`,
+        expected: [
+            'example.com##+js(abort-on-property-read, ` \\\'\\"`)',
+        ],
+    },
     // https://github.com/AdguardTeam/FiltersCompiler/issues/260
     {
         actual: "aceee.org#%#//scriptlet('prevent-canvas', '2d')",
@@ -723,6 +731,15 @@ describe('ScriptletRuleConverter', () => {
         String.raw`##+js(set, a\\\)`,
     ])('does not convert %s, because AdGuard quotes cannot enclose the argument', (actual) => {
         expect(() => RuleConverter.convertToAdg(parser.parse(actual))).toThrow(RuleConversionError);
+    });
+
+    test('does not convert a trusted scriptlet to one that is not trusted', () => {
+        const setCookie = scriptletsCompatibilityTable.translate('set-cookie', Platform.UboAny);
+        const translate = vi.spyOn(scriptletsCompatibilityTable, 'translate').mockReturnValue(setCookie);
+
+        expect(() => RuleConverter.convertToUbo(parser.parse("#%#//scriptlet('trusted-set-cookie', 'a', 'b')")))
+            .toThrow('Scriptlet "trusted-set-cookie" is not supported in uBlock Origin.');
+        translate.mockRestore();
     });
 
     test('convertToAbp is not implemented', () => {

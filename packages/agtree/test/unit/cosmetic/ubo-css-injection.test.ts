@@ -504,6 +504,7 @@ describe('uBO CSS injection', () => {
     it.each<[string, 'selectorList' | 'declarationList', string]>([
         ['##h1::before:style(padding: 0;)', 'selectorList', 'h1::before'],
         ['##body:style(color red)', 'declarationList', 'color red'],
+        ["##body:style(background: url(can't.png))", 'declarationList', "background: url(can't.png)"],
     ])('keeps the part of %s that cannot be parsed raw: %s', (input, part, value) => {
         expect(parseRule(input, { bodies: PARSED }).body[part]).toEqual({ type: NodeType.Raw, value });
     });

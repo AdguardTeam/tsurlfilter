@@ -34,19 +34,19 @@ const OR_OPERATOR = 'or';
 const FEATURE_REGEX = /^-?[a-z][a-z0-9-]*(?:\s*:[^:<>=]+)?$/i;
 
 /**
- * Matches a media feature in the range syntax, e.g. `width >= 600px`.
+ * Matches a media feature in the range syntax, e.g. `width >= 600px` or `600px <= width < 900px`.
  */
-const RANGE_REGEX = /^[^:<>=]+(?:=|<=?|>=?|<=?[^:<>=]+<=?|>=?[^:<>=]+>=?)[^:<>=]+$/;
+const RANGE_REGEX = /^[^:<>=]+(?:=|([<>])=?(?:[^:<>=]+\1=?)?)[^:<>=]+$/;
 
 /**
- * Matches a `not` before a bracket.
+ * Matches a `not` before a part in brackets.
  */
-const NOT_REGEX = /\s*not\s+(?=\()/iy;
+const NOT_REGEX = /\s*not\s+/iy;
 
 /**
- * Matches an operator between two brackets.
+ * Matches an operator between two parts in brackets.
  */
-const OPERATOR_REGEX = /\s*(and|or)\s+(?=\()/iy;
+const OPERATOR_REGEX = /\s*(and|or)\s+/iy;
 
 /**
  * Matches the end of a pair of brackets.
@@ -61,7 +61,7 @@ const NESTED_START_REGEX = /\s*(?:not\s+)?\(/iy;
 /**
  * Matches a media type with an optional condition after it.
  */
-const TYPE_REGEX = /^(?!(?:and|layer|not|only|or)\b)[a-z][a-z-]*(?:\s+and\s+(?=[(n])(.+))?$/i;
+const TYPE_REGEX = /^(?:all|print|screen|speech)(?:\s+and\s+(.+))?$/i;
 
 /**
  * Matches a character that no media condition needs.
@@ -208,14 +208,18 @@ export class MediaQueryConverter {
             }
 
             const end = MediaQueryConverter.findBracketEnd(text, offset);
+            if (end === null) {
+                return null;
+            }
+
             const feature = text.slice(offset, end).trim();
-            if (end === -1 || !(FEATURE_REGEX.test(feature) || RANGE_REGEX.test(feature))) {
+            if (!FEATURE_REGEX.test(feature) && !RANGE_REGEX.test(feature)) {
                 return null;
             }
             offset = end + 1;
 
             // After a part, the conditions around it can end too
-            while (operators.length > 1 && read(BRACKET_END_REGEX)) {
+            while (read(BRACKET_END_REGEX)) {
                 operators.pop();
             }
 
@@ -238,9 +242,9 @@ export class MediaQueryConverter {
      * @param text Text.
      * @param start Offset after the `(`.
      *
-     * @returns Offset of the `)`, or `-1` if there is none.
+     * @returns Offset of the `)`, or `null` if there is none.
      */
-    private static findBracketEnd(text: string, start: number): number {
+    private static findBracketEnd(text: string, start: number): number | null {
         let depth = 1;
         for (let i = start; i < text.length; i += 1) {
             if (text[i] === OPEN_PARENTHESIS) {
@@ -253,7 +257,7 @@ export class MediaQueryConverter {
             }
         }
 
-        return -1;
+        return null;
     }
 
     /**

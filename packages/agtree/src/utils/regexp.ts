@@ -64,7 +64,7 @@ const FULL_REGEX_NEGATION: RegexNegation = ['^(?!.*(?:', '))'];
 
 // Matches a part of a pattern that needs the full wrapper, i.e. a `$`, a special
 // group, a word boundary, or a reference to a group
-const NEEDS_FULL_NEGATION_REGEX = /\$|\(\?|\\[bk1-9]/i;
+const NEEDS_FULL_NEGATION_REGEX = /\$|\(\?|\\[b1-9]/i;
 
 /**
  * Parts of a regular expression literal in the `/pattern/flags` form.

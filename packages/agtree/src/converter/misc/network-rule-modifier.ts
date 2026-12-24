@@ -262,13 +262,6 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
             const modifierConversions = ADG_CONVERSION_MAP.get(modifierNode.name.value);
 
             if (modifierConversions) {
-                // A replacement with a value has no negated form
-                if (modifierNode.exception && modifierConversions.some(({ value }) => value)) {
-                    throw new RuleConversionError(
-                        `Negated modifier '${modifierNode.name.value}' has no AdGuard equivalent`,
-                    );
-                }
-
                 for (const modifierConversion of modifierConversions) {
                     const name = modifierConversion.name(modifierNode.name.value);
                     checkNegation(modifierNode, name);

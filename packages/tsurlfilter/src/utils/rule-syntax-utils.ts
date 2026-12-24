@@ -6,7 +6,7 @@ import { getErrorMessage } from '@adguard/logger';
 
 import { COMMA_SEPARATOR, DomainModifier, PIPE_SEPARATOR } from '../modifiers/domain-modifier';
 import { CosmeticRule } from '../rules/cosmetic-rule';
-import { isDomainModifier, NetworkRule } from '../rules/network-rule';
+import { isDomainModifier } from '../rules/network-rule';
 import { RuleFactory } from '../rules/rule-factory';
 import { sharedRuleParser } from '../rules/shared-parser';
 
@@ -26,20 +26,16 @@ export class RuleSyntaxUtils {
      *
      * @param ruleText Rule text.
      *
-     * @returns Permitted domains of the rules that AdGuard loads for this text, or
-     * the domains in the text if there are none. A user can also have rules that do
-     * not work, and `example.com##^responseheader(a)` has its domain in the pattern
-     * of the converted rule.
+     * @returns Permitted domains of the cosmetic rules that AdGuard loads for this
+     * text, or the domains in the text if there are none. A user can also have rules
+     * that do not work, and `example.com##^responseheader(a)` has its domain in the
+     * pattern of the converted rule.
      */
     private static getPermittedDomains(ruleText: string): string[] {
         try {
             const domains = RawRuleConverter.convertToAdg(ruleText).result
                 .map((text) => RuleFactory.createRule(text, RuleSyntaxUtils.DUMMY_FILTER_ID))
-                .flatMap((rule) => (
-                    rule instanceof NetworkRule || rule instanceof CosmeticRule
-                        ? rule.getPermittedDomains() ?? []
-                        : []
-                ));
+                .flatMap((rule) => (rule instanceof CosmeticRule ? rule.getPermittedDomains() ?? [] : []));
 
             if (domains.length > 0) {
                 return domains;
@@ -66,10 +62,6 @@ export class RuleSyntaxUtils {
      * @throws If a domain is invalid.
      */
     private static getWrittenDomains(rule: AnyRule): string[] {
-        if (rule.category !== RuleCategory.Network && rule.category !== RuleCategory.Cosmetic) {
-            return [];
-        }
-
         const isCosmetic = rule.category === RuleCategory.Cosmetic;
         const lists = 'modifiers' in rule
             ? (rule.modifiers?.children ?? [])

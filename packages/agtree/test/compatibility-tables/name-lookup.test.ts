@@ -2,7 +2,12 @@
  * @file Name lookups resolve against the entry of the platform, not the whole feature row (F-025).
  */
 
-import { describe, expect, it } from 'vitest';
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 
 import {
     modifiersCompatibilityTable,
@@ -11,6 +16,7 @@ import {
     scriptletsCompatibilityTable,
 } from '../../src/compatibility-tables';
 import { GenericPlatform, SpecificPlatform } from '../../src/compatibility-tables/platform-compat';
+import { TrieNode } from '../../src/compatibility-tables/trie';
 
 describe('Name lookups are pinned to the platform entry', () => {
     describe('modifiers', () => {
@@ -27,6 +33,16 @@ describe('Name lookups are pinned to the platform entry', () => {
             expect(modifiersCompatibilityTable.supports('redirect', Platform.AdgExtChrome)).toBe(true);
             expect(modifiersCompatibilityTable.supports('redirect', Platform.AbpExtChrome)).toBe(false);
             expect(modifiersCompatibilityTable.queryAll('redirect', Platform.AbpAny)).toEqual([]);
+        });
+
+        it('collects the entries of a wildcard platform only once', () => {
+            const search = vi.spyOn(TrieNode.prototype, 'query');
+            const first = modifiersCompatibilityTable.queryAll('script', Platform.UboAny);
+            search.mockClear();
+
+            expect(modifiersCompatibilityTable.queryAll('script', Platform.UboAny)).toEqual(first);
+            expect(search).not.toHaveBeenCalled();
+            search.mockRestore();
         });
 
         it('resolves a name declared as an alias by the platform entry', () => {
