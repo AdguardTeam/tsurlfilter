@@ -4,22 +4,113 @@ common:
     The `$header` modifier allows matching the HTTP response
     having a specific header with (optionally) a specific value.
   assignable: true
+  negatable: false
   value_format: |-
-    (?xi)
+    (?x)
       ^
         # header name
-        [\w-]+
-        (
-          :
-          # header value: string or regexp
-          (\w+|\/.+\/)
-        )?
+        [!\#$%&'*+\-.^_`|~\w]+
+        # header value: string or regexp
+        (?::.+)?
+      $
 
 adg_os_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#header-modifier
 
-adg_ext_any:
+adg_ext_chrome|adg_ext_opera|adg_ext_edge|adg_ext_firefox:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#header-modifier
+  conflicts:
+    - csp
+    - inline-script
+    - inline-font
+    - removeheader
+    - domain
+    - denyallow
+    - important
+    - badfilter
+    - third-party
+    - first-party
+    - match-case
+    - document
+    - subdocument
+    - script
+    - stylesheet
+    - object
+    - image
+    - xmlhttprequest
+    - media
+    - font
+    - websocket
+    - ping
+    - other
+    - _
+  inverse_conflicts: true
 
-ubo_ext_any:
+adg_ext_chrome_mv3|adg_ext_opera_mv3|adg_ext_edge_mv3|adg_ext_firefox_mv3:
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#header-modifier
+  conflicts:
+    - csp
+    - inline-script
+    - inline-font
+    - removeheader
+    - domain
+    - denyallow
+    - important
+    - badfilter
+    - third-party
+    - first-party
+    - match-case
+    - subdocument
+    - script
+    - stylesheet
+    - object
+    - image
+    - xmlhttprequest
+    - media
+    - font
+    - websocket
+    - ping
+    - other
+    - _
+  inverse_conflicts: true
+  value_format: |-
+    (?x)
+      ^
+        # header name
+        [!\#$%&'*+\-.^_`|~\w]+
+        # header value: DNR does not support regular expressions
+        (?::(?!/(?:.*/)?$).+)?
+      $
+
+ubo_any|~ubo_ext_firefox_mv3:
+  aliases:
+    - responseheader
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#header
+  value_format: |-
+    (?x)
+      ^
+        # the value may be quoted
+        (["'`]?)
+          # header name
+          [!\#$%&'*+\-.^_`|~\w]+
+          # header value: string, wildcard pattern or regexp
+          (?::.*)?
+        \1
+      $
+
+# Follow the shipped builds listed in the ABP guide. The shared webRequest
+# implementation itself does not check the browser.
+abp_ext_firefox:
+  description: Matches a response header by name or by name=value in Firefox.
+  version_added: '3.11'
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Header-matching
+  value_optional: true
+  value_optional_exception_only: true
+  value_format: |-
+    (?x)
+      ^
+        # header name
+        [!\#$%&'*+\-.^_`|~\w]+
+        # header value: string, regexps are not supported
+        (?:=(?!\/.*\/$).*)?
+      $

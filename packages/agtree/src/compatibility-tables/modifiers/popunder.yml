@@ -1,9 +1,48 @@
-ubo_ext_any:
+adg_os_any:
+  name: popunder
+  description: AdGuard apps accept this modifier and handle it in the same way as `$popup`.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#popup-modifier
+  conflicts:
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - csp
+    - jsonprune
+    - xmlprune
+    - elemhide
+    - generichide
+    - specifichide
+    - content
+    - jsinject
+    - extension
+    - urlblock
+    - genericblock
+  negatable: false
+
+ubo_ext_chrome|ubo_ext_opera|ubo_ext_edge|ubo_ext_firefox:
   name: popunder
   description: |-
     To block "popunders" windows/tabs where the original page redirects to an advertisement
     and the desired content loads in the newly created one.
     To be used in the same manner as the popup filter option, except that it will block popunders.
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#popunder
-  negatable: false
-  block_only: true
+  conflicts:
+    - cname
+    - csp
+    - permissions
+    - empty
+    - mp4
+    - redirect
+    - redirect-rule
+    - replace
+    - removeparam
+    - urlskip
+    - uritransform

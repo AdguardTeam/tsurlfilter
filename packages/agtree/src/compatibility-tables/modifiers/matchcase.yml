@@ -4,11 +4,16 @@ common:
     This modifier defines a rule which applies only to addresses that match the case.
     Default rules are case-insensitive.
 
-adg_any:
+adg_os_any:
+  negatable: false
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#match-case-modifier
+
+adg_ext_any|adg_cb_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#match-case-modifier
 
 abp_any:
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options
 
 ubo_any:
+  negatable: false
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#match-case

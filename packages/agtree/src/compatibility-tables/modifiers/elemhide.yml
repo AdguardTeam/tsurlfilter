@@ -1,16 +1,69 @@
 common:
   name: elemhide
-  aliases:
-    - ehide
   description: Disables any cosmetic rules on the pages matching the rule.
   negatable: false
   exception_only: true
 
-adg_any:
+adg_os_any:
+  aliases:
+    - ehide
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#elemhide-modifier
+  conflicts:
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+    - generichide
+    - specifichide
+    - third-party
+    - first-party
+    - strict-third-party
+    - strict-first-party
+    - script
+    - image
+    - ping
+    - object
+    - stylesheet
+    - other
+    - media
+    - websocket
+    - font
+
+adg_ext_any|adg_cb_ios|adg_cb_safari:
+  aliases:
+    - ehide
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#elemhide-modifier
+
+adg_cb_android:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#elemhide-modifier
 
 abp_any:
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Exception-only-options
 
 ubo_any:
+  aliases:
+    - ehide
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#elemhide-1
+  conflicts:
+    - cname
+    - csp
+    - permissions
+    - empty
+    - mp4
+    - redirect
+    - redirect-rule
+    - replace
+    - removeparam
+    - urlskip
+    - uritransform
+    - inline-font
+    - inline-script

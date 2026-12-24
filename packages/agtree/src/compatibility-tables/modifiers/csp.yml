@@ -4,31 +4,64 @@ common:
     This modifier completely changes the rule behavior.
     If it is applied to a rule, it will not block the matching request.
     The response headers are going to be modified instead.
-  inverse_conflicts: true
   assignable: true
   negatable: false
   value_optional: true
+  value_optional_exception_only: true
   value_format: csp_value
 
-adg_os_any|adg_ext_any:
+adg_os_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#csp-modifier
   conflicts:
-    - domain
-    - important
-    - subdocument
-    - badfilter
-  value_optional_exception_only: true
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+
+adg_ext_chrome|adg_ext_opera|adg_ext_edge|adg_ext_firefox:
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#csp-modifier
+
+adg_ext_chrome_mv3|adg_ext_opera_mv3|adg_ext_edge_mv3|adg_ext_firefox_mv3:
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#csp-modifier
+  conflicts:
+    - cookie
 
 abp_ext_any:
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#content-security-policies
-  conflicts:
-    - domain
-    - subdocument
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options
 
 ubo_ext_any:
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#csp
   conflicts:
-    - 1p
-    - 3p
-    - domain
-    - badfilter
+    - cname
+    - permissions
+    - empty
+    - mp4
+    - redirect
+    - redirect-rule
+    - replace
+    - removeparam
+    - urlskip
+    - uritransform
+    - elemhide
+    - generichide
+    - specifichide
+    - popup
+    - popunder
+    - stylesheet
+    - font
+    - image
+    - media
+    - other
+    - script
+    - xhr
+    - ping
+    - websocket

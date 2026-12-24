@@ -1,6 +1,20 @@
-ubo_any:
+adg_os_any:
+  name: strict-third-party
+  aliases:
+    - strict3p
+  description: |-
+    The rule applies only to requests that are strictly third-party,
+    i.e. the request and its initiator have different hostnames. Unlike `$third-party`, subdomains count as different hosts.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#strict-third-party-modifier
+  version_added: CoreLibs 1.16
+  negatable: false
+
+ubo_ext_chrome|ubo_ext_opera|ubo_ext_edge|ubo_ext_firefox:
   name: strict3p
+  aliases:
+    - strict-third-party
   description: |-
     This new `strict3p` option can check for strict partyness.
     For example, a network request qualifies as 3rd-party if the context and the request hostnames are different.
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#strict3p
+  negatable: false

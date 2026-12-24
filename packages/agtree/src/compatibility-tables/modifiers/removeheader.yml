@@ -1,162 +1,124 @@
 common:
   name: removeheader
   description: Rules with the `$removeheader` modifier are intended to remove headers from HTTP requests and responses.
-  conflicts:
-    - domain
-    - third-party
-    - first-party
-    - app
-    - important
-    - match-case
-    - document
-    - image
-    - stylesheet
-    - script
-    - object
-    - font
-    - media
-    - subdocument
-    - ping
-    - xmlhttpreqeust
-    - websocket
-    - other
-    - webrtc
-  inverse_conflicts: true
   assignable: true
   negatable: false
   value_optional: true
   value_optional_exception_only: true
+  # Enable free-spacing and case-insensitive mode for the regex
+  value_format: |-
+    (?xi)
+      ^
+        # Value may start with "request:"
+        (request:)?
+
+        # Forbidden header names
+        (?!
+          (
+            access-control-allow-origin|
+            access-control-allow-credentials|
+            access-control-allow-headers|
+            access-control-allow-methods|
+            access-control-expose-headers|
+            access-control-max-age|
+            access-control-request-headers|
+            access-control-request-method|
+            origin|
+            timing-allow-origin|
+            allow|
+            cross-origin-embedder-policy|
+            cross-origin-opener-policy|
+            cross-origin-resource-policy|
+            content-security-policy|
+            content-security-policy-report-only|
+            expect-ct|
+            feature-policy|
+            origin-isolation|
+            strict-transport-security|
+            upgrade-insecure-requests|
+            x-content-type-options|
+            x-download-options|
+            x-frame-options|
+            x-permitted-cross-domain-policies|
+            x-powered-by|
+            x-xss-protection|
+            public-key-pins|
+            public-key-pins-report-only|
+            sec-websocket-key|
+            sec-websocket-extensions|
+            sec-websocket-accept|
+            sec-websocket-protocol|
+            sec-websocket-version|
+            p3p|
+            sec-fetch-mode|
+            sec-fetch-dest|
+            sec-fetch-site|
+            sec-fetch-user|
+            referrer-policy|
+            content-type|
+            content-length|
+            accept|
+            accept-encoding|
+            host|
+            connection|
+            transfer-encoding|
+            upgrade
+          )
+        $)
+
+        # Any other header name is allowed, if it matches the following regex
+        [!\#$%&'*+\-.^_`|~\w]+
+      $
 
 adg_os_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#removeheader-modifier
-  # Enable free-spacing and case-insensitive mode for the regex
-  value_format: |-
-    (?xi)
-      ^
-        # Value may start with "request:"
-        (request:)?
-
-        # Forbidden header names
-        (?!
-          (
-            access-control-allow-origin|
-            access-control-allow-credentials|
-            access-control-allow-headers|
-            access-control-allow-methods|
-            access-control-expose-headers|
-            access-control-max-age|
-            access-control-request-headers|
-            access-control-request-method|
-            origin|
-            timing-allow-origin|
-            allow|
-            cross-origin-embedder-policy|
-            cross-origin-opener-policy|
-            cross-origin-resource-policy|
-            content-security-policy|
-            content-security-policy-report-only|
-            expect-ct|
-            feature-policy|
-            origin-isolation|
-            strict-transport-security|
-            upgrade-insecure-requests|
-            x-content-type-options|
-            x-download-options|
-            x-frame-options|
-            x-permitted-cross-domain-policies|
-            x-powered-by|
-            x-xss-protection|
-            public-key-pins|
-            public-key-pins-report-only|
-            sec-websocket-key|
-            sec-websocket-extensions|
-            sec-websocket-accept|
-            sec-websocket-protocol|
-            sec-websocket-version|
-            p3p|
-            sec-fetch-mode|
-            sec-fetch-dest|
-            sec-fetch-site|
-            sec-fetch-user|
-            referrer-policy|
-            content-type|
-            content-length|
-            accept|
-            accept-encoding|
-            host|
-            connection|
-            transfer-encoding|
-            upgrade
-          )
-        $)
-
-        # Any other header name is allowed, if it matches the following regex
-        [A-z0-9-]+
-      $
+  conflicts:
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+    - csp
+    - jsonprune
+    - xmlprune
+    - elemhide
+    - generichide
+    - specifichide
+    - content
+    - jsinject
+    - extension
+    - urlblock
+    - genericblock
 
 adg_ext_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#removeheader-modifier
-  # Enable free-spacing and case-insensitive mode for the regex
-  value_format: |-
-    (?xi)
-      ^
-        # Value may start with "request:"
-        (request:)?
-
-        # Forbidden header names
-        (?!
-          (
-            access-control-allow-origin|
-            access-control-allow-credentials|
-            access-control-allow-headers|
-            access-control-allow-methods|
-            access-control-expose-headers|
-            access-control-max-age|
-            access-control-request-headers|
-            access-control-request-method|
-            origin|
-            timing-allow-origin|
-            allow|
-            cross-origin-embedder-policy|
-            cross-origin-opener-policy|
-            cross-origin-resource-policy|
-            content-security-policy|
-            content-security-policy-report-only|
-            expect-ct|
-            feature-policy|
-            origin-isolation|
-            strict-transport-security|
-            upgrade-insecure-requests|
-            x-content-type-options|
-            x-download-options|
-            x-frame-options|
-            x-permitted-cross-domain-policies|
-            x-powered-by|
-            x-xss-protection|
-            public-key-pins|
-            public-key-pins-report-only|
-            sec-websocket-key|
-            sec-websocket-extensions|
-            sec-websocket-accept|
-            sec-websocket-protocol|
-            sec-websocket-version|
-            p3p|
-            sec-fetch-mode|
-            sec-fetch-dest|
-            sec-fetch-site|
-            sec-fetch-user|
-            referrer-policy|
-            content-type|
-            content-length|
-            accept|
-            accept-encoding|
-            host|
-            connection|
-            transfer-encoding|
-            upgrade
-          )
-        $)
-
-        # Any other header name is allowed, if it matches the following regex
-        [A-z0-9-]+
-      $
+  conflicts:
+    - header
+    - domain
+    - denyallow
+    - important
+    - badfilter
+    - third-party
+    - first-party
+    - match-case
+    - document
+    - subdocument
+    - script
+    - stylesheet
+    - object
+    - image
+    - xmlhttprequest
+    - media
+    - font
+    - websocket
+    - ping
+    - other
+    - _
+  inverse_conflicts: true

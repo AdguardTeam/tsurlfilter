@@ -295,6 +295,17 @@ Validates Referrer-Policy directives for the `$referrerpolicy` modifier.
 
 ---
 
+#### `app_url_transform` and `extension_url_transform`
+
+Check each `pct`, `b64` or `/pattern/replacement/flags` stage of a `$urltransform`
+pipeline. Pipes inside a substitution belong to that stage. Apps support the
+`i` and `s` flags. The extension uses JavaScript regular expressions.
+
+#### `mv3_remove_param`
+
+Rejects negation and regular expressions. Each pipe-separated parameter name
+must decode successfully with `decodeURIComponent`.
+
 ### Generic Validators
 
 #### `url`

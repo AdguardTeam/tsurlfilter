@@ -9,9 +9,29 @@ common:
 
 adg_os_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#inline-font-modifier
+  conflicts:
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+  negatable: false
 
 adg_ext_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#inline-font-modifier
+  negatable: false
 
-ubo_ext_any:
+ubo_ext_chrome|ubo_ext_opera|ubo_ext_edge|ubo_ext_firefox:
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#inline-font
+  conflicts:
+    - elemhide
+    - generichide
+    - specifichide

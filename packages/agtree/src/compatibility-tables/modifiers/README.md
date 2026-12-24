@@ -56,7 +56,7 @@ Each platform-specific entry is an object with the following fields:
 | `deprecated`          | Describes whether the modifier is deprecated; for *soon-to-be removed* features.                                                                                                                                                                                                         | `boolean`        | `false`               |
 | `deprecation_message` | Message that describes why the modifier is deprecated. If not specified or it's value is `null`, then the message is not available. It's value is omitted if the modifier is not marked as deprecated.                                                                                   | `string\|null`   | `null`                |
 | `removed`             | Describes whether the modifier is removed; for *already removed* features.                                                                                                                                                                                                               | `boolean`        | `false`               |
-| `removal_message`     | Message that describes why the modifier is removed. If not specified or it's value is `null`, then the message is not available. It's value is omitted if the modifier is not marked as deprecated.                                                                                      | `string\|null`   | `null`                |
+| `removal_message`     | Message that describes why the modifier is removed. If not specified or it's value is `null`, then the message is not available. It's value is omitted if the modifier is not marked as removed.                                                                                         | `string\|null`   | `null`                |
 | `conflicts`           | List of modifiers that are incompatible with the actual one.                                                                                                                                                                                                                             | `string[]\|null` | `null` (no conflicts) |
 | `inverse_conflicts`   | The actual modifier is incompatible with all other modifiers, except the ones listed in `conflicts`.                                                                                                                                                                                     | `boolean`        | `false`               |
 | `assignable`          | Describes whether the actual modifier supports value assignment. For example, `$domain` is assignable, so it can be used like this: `$domain=domain.com\|~subdomain.domain.com`, where `=` is the assignment operator and `domain.com\|~subdomain.domain.com` is the value.              | `boolean`        | `false`               |
@@ -64,12 +64,23 @@ Each platform-specific entry is an object with the following fields:
 | `block_only`          | The actual modifier can only be used in blocking rules, it cannot be used in exceptions. If it's value is `true`, then the modifier can be used only in blocking rules. `exception_only` and `block_only` cannot be used together (they are mutually exclusive).                         | `boolean`        | `false`               |
 | `exception_only`      | The actual modifier can only be used in exceptions, it cannot be used in blocking rules. If it's value is `true`, then the modifier can be used only in exceptions. `exception_only` and `block_only` cannot be used together (they are mutually exclusive).                             | `boolean`        | `false`               |
 | `value_optional`      | Describes whether the *assignable* modifier value is required. For example, `$cookie` is assignable but it can be used without a value in exception rules: `@@\|\|example.com^$cookie`. If `false`, the `value_format` is required, e.g. the value of `$app` should always be specified. | `boolean`        | `false`               |
+| `value_optional_exception_only` | Describes whether the value can be omitted only in exception rules. It can be used only if `value_optional` is `true`.                                                                                                                                                                   | `boolean`        | `false`               |
 | `value_format`        | Describes the format of the value. See [Value format](#value-format) for more details.                                                                                                                                                                                                   | `string\|null`   | `null`                |
 | `value_format_flags`  | [RegExp flags][regexp-flags] for the `value_format` field. It can be used only if the `value_format` is provided and it's a regular expression. Thanks to XRegExp syntax, you can also use flags in the beginning of the regular expression, e.g. `(?i)pattern`.                         | `string\|null`   | `null`                |
 
 <!-- markdownlint-enable MD013 -->
 
 [regexp-flags]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RegExp/RegExp#flags
+
+### Conflicts
+
+List only the restrictions which the adblocker enforces, i.e. it rejects a rule with both modifiers. Restrictions
+which exist only in the documentation do not belong here.
+
+- Use the `name` of the other modifier, not an alias.
+- Two modifiers conflict if at least one of them declares it. Content type and party modifiers do not list the modifiers
+  which already exclude them.
+- With `inverse_conflicts: true` the list names the only modifiers that can be used together with the actual one.
 
 ### Value format
 
@@ -83,9 +94,9 @@ The value format describes the format of the modifier value. It can be one of th
 - Regular expression pattern:
     - Validating the value is done by matching it against the regular expression you provide.
       The value is valid if it matches the regular expression.
-    - The regular expression should start with `/` and end with `/`. For example, `/^[a-z0-9]+$/`.
+    - Use a bare pattern such as `^[a-z0-9]+$`. XRegExp treats surrounding slashes as literal characters.
     - Example:
-        - If you want to validate that the value is a number, you can use `value_format: /^[0-9]+$/`.
+        - If you want to validate that the value is a number, you can use `value_format: ^[0-9]+$`.
           It matches for `$modifier=1` (valid), but not for `$modifier=abc` (invalid).
 - Pre-defined validator name:
     - Validating the value is done by using the pre-defined validator. The value is valid if it matches the validator.
