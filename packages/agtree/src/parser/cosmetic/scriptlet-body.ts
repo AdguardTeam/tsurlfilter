@@ -26,7 +26,7 @@ import { AbpSnippetInjectionBodyCommon } from '../../common/abp-snippet-injectio
 import { UboPseudoName } from '../../common/ubo-selector-common';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { REGION_SCRIPTLET_BODY } from '../../errors/capacity-overflow-error';
-import { CHAR_BACKSLASH } from '../../tokenizer/char-codes';
+import { CHAR_BACKSLASH, CHAR_SPACE, CHAR_TAB } from '../../tokenizer/char-codes';
 import { TokenType } from '../../tokenizer/token-types';
 import {
     ADG_SCRIPTLET_MASK,
@@ -729,6 +729,8 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
                     }
                     paramEndOffset = ends[skipWsBack(ctx, commaTi - 1, quoteTi + 1)];
                     ti = commaTi + 1;
+                    // Trailing comma → extra null
+                    extraNull = commaTi < endTi && skipWs(ctx, ti, endTi) >= endTi;
                 }
             } else {
                 // Unquoted parameter — find next unescaped comma
@@ -763,6 +765,13 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
             }
 
             paramEndOffset = Math.min(paramEndOffset, endOffset);
+
+            // White space after a backslash is a part of its token, but it does
+            // not belong to the parameter either
+            const lastCode = ctx.source.charCodeAt(paramEndOffset - 1);
+            if (paramStartOffset < paramEndOffset && (lastCode === CHAR_SPACE || lastCode === CHAR_TAB)) {
+                paramEndOffset -= 1;
+            }
 
             if (!ScriptletBodyParser.ensureParameterSlots(ctx, di - base)) {
                 ctx.data[paramCountSlot] = paramCount;
