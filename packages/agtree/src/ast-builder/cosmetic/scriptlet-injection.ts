@@ -44,7 +44,8 @@ import {
 } from '../../parser/cosmetic/constants';
 import { NO_VALUE } from '../../parser/network/constants';
 import { QuoteType, QuoteUtils } from '../../utils';
-import { ESCAPE_CHARACTER, SEMICOLON } from '../../utils/constants';
+import { SEMICOLON } from '../../utils/constants';
+import { getParameterQuoteType } from '../../utils/quotes';
 import {
     SYNTAX_ABP,
     SYNTAX_ADG,
@@ -56,41 +57,6 @@ import { ModifierListAstBuilder } from '../misc/modifier-list';
 import type { ParseOptions } from '../options';
 
 import { ElementHidingAstBuilder } from './element-hiding';
-
-/**
- * Determines the quote type of a raw scriptlet parameter.
- *
- * The products read a parameter as quoted only if the closing quote is its last
- * character. So `'\'`, where the closing quote is escaped, and `'a'b'` are texts
- * without quotes, and their quotes belong to the value.
- *
- * @param raw Raw parameter text.
- *
- * @returns Quote type, or `QuoteType.None` if the parameter is not quoted.
- */
-function getParameterQuoteType(raw: string): QuoteType {
-    const quoteType = QuoteUtils.getStringQuoteType(raw);
-    if (quoteType === QuoteType.None) {
-        return QuoteType.None;
-    }
-
-    // Find the first quote that is not escaped. The search goes from quote to
-    // quote, because this function runs for every parameter
-    let end = raw.indexOf(raw[0], 1);
-    while (end !== -1) {
-        let backslashesStart = end;
-        while (raw[backslashesStart - 1] === ESCAPE_CHARACTER) {
-            backslashesStart -= 1;
-        }
-
-        if ((end - backslashesStart) % 2 === 0) {
-            return end === raw.length - 1 ? quoteType : QuoteType.None;
-        }
-        end = raw.indexOf(raw[0], end + 1);
-    }
-
-    return QuoteType.None;
-}
 
 /**
  * Scriptlet injection cosmetic rule AST parser.

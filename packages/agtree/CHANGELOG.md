@@ -57,6 +57,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   (`ConversionSourceMap`), non-fatal per-rule errors and reverse-lookup
   helpers (`getOriginalContent`, `getOriginalRuleText`, …), plus
   `conversionSourceMapValidator` and `createEmptyConversionSourceMap`.
+- `QuoteUtils.quoteAndEscape()` encloses a string in quotes and escapes the quotes in
+  it.
 - `CosmeticRuleSeparatorUtils.findModifierListEnd()` finds the `]` that closes the
   modifier list of a cosmetic rule.
 - `collectRegexValueRegions()` and the `RegexValueRegion` type are exported
@@ -340,6 +342,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `##+js(aopr, a):matches-path(/page)`, is a modifier of the rule and not a part
   of the last argument. Another modifier after it is an `AdblockSyntaxError`.
 - A scriptlet argument can end with a backslash, e.g. `##+js(x, b\)`.
+- Scriptlet arguments keep their quotes and white space when they are converted to
+  uBlock Origin, e.g. `'"a"'` or `'a '`.
 - Only a whole `remove: true` declaration makes a removal rule, so
   `(remove: true)` does not.
 - Commas in a regular expression no longer split a modifier list, e.g. in

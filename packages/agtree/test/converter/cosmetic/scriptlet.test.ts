@@ -363,6 +363,35 @@ const TO_ADG_ROWS: ConversionRow[] = [
 // Tests migrated from:
 // https://github.com/AdguardTeam/Scriptlets/blob/d8d25ec625406faeaa5669627f143c7bad1a0328/tests/api/index.spec.js#L276-L374
 const TO_UBO_ROWS: ConversionRow[] = [
+    // Quotes keep the white space and the quotes of a value
+    {
+        actual: "example.org#%#//scriptlet('remove-node-text', 'script', '\"a\"')",
+        expected: ["example.org##+js(remove-node-text, script, '\"a\"')"],
+    },
+    {
+        actual: "example.org#%#//scriptlet('adjust-setInterval', 'a ', '*', '0.02')",
+        expected: ["example.org##+js(adjust-setInterval, 'a ', *, 0.02)"],
+    },
+    {
+        actual: "example.org#%#//scriptlet('remove-node-text', 'script', ' a, b')",
+        expected: ["example.org##+js(remove-node-text, script, ' a, b')"],
+    },
+    // Without quotes, uBO would read `"a, b"` as one argument
+    {
+        actual: "example.org#%#//scriptlet('remove-node-text', '\"a', 'b\"')",
+        expected: ["example.org##+js(remove-node-text, '\"a', b\")"],
+    },
+    // The value has a backslash before the `'`, which would be lost in these quotes
+    {
+        actual: String.raw`example.org#%#//scriptlet("remove-node-text", "script", " \'a")`,
+        expected: [String.raw`example.org##+js(remove-node-text, script, " \'a")`],
+    },
+    {
+        actual: "example.org#%#//scriptlet('json-prune-fetch-response', 'a', 'b', ' c', '\"d\"')",
+        expected: [
+            "example.org##+js(json-prune-fetch-response, a, b, propsToMatch, ' c', stackToMatch, '\"d\"')",
+        ],
+    },
     {
         actual: 'example.org#@%#//scriptlet()',
         expected: ['example.org#@#+js()'],
@@ -560,6 +589,15 @@ const TO_UBO_ROWS: ConversionRow[] = [
 ];
 
 const TO_UBO_ERRORS: ConversionErrorRow[] = [
+    // These values start with white space, but no quotes can enclose them
+    {
+        actual: 'example.org#$#abort-on-property-read \\ a\\',
+        error: 'Scriptlet parameter cannot be enclosed in quotes:  a\\',
+    },
+    {
+        actual: 'example.org#$#abort-on-property-read \\ \\\'\\"\\`',
+        error: 'Scriptlet parameter cannot be enclosed in quotes:  \\\'\\"\\`',
+    },
     {
         actual: String.raw`example.com#%#//scriptlet('inject-css-in-shadow-dom', '.block { display: none; }')`,
         error: 'Scriptlet "inject-css-in-shadow-dom" is not supported in uBlock Origin.',
