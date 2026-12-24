@@ -10,9 +10,98 @@ describe('MediaQueryConverter', () => {
         '(hover',
         '((hover)',
         '(hover))',
+        '(hover)) and (color)',
         'x(hover))',
         '',
     ])('does not negate %j, because its brackets are not pairs', (query) => {
+        expect(() => MediaQueryConverter.negate(query)).toThrow(RuleConversionError);
+    });
+
+    test.each([
+        'all',
+        'print',
+        'SCREEN',
+        'speech',
+        'screen  AND  (hover)',
+        // A name with an optional value
+        '(Hover)',
+        '(device-width : 1px)',
+        '(aspect-ratio: 16/9)',
+        '(width: calc(1px * 2))',
+        // A range
+        '(width = 1px)',
+        '(width < 1px)',
+        '(width <= 1px)',
+        '(width > 1px)',
+        '(width >= 1px)',
+        '(1px < width < 2px)',
+        '(1px <= width <= 2px)',
+        '(2px > width > 1px)',
+        '(2px >= width >= 1px)',
+    ])('negates %j', (query) => {
+        expect(MediaQueryConverter.negate(query)).toBe(`not ${query}`);
+    });
+
+    test.each([
+        '(hover)and  (color)',
+        '(hover)  OR  (color)',
+        '(hover) and (not (color))',
+        '(hover) and ( NOT  (color))',
+        'NOT  (hover)',
+        '((hover) and (color) ) or (width: 1px)',
+    ])('encloses %j in brackets', (query) => {
+        expect(MediaQueryConverter.negate(query)).toBe(`not (${query})`);
+    });
+
+    test.each([
+        // Words that are not media types
+        'and',
+        'not',
+        'only',
+        'or',
+        'prints',
+        'fingerprint',
+        'screen or (hover)',
+        // Without white space after the operator
+        'not(hover)',
+        '(hover) and(color)',
+        '(not(hover))',
+        // `not` stands before one part
+        '( not (hover) and (color))',
+        // Not a name with an optional value
+        '(-1hover)',
+        '(width:)',
+        '(width: 1px: 2px)',
+        '(width: 1px < 2px)',
+        '(width: 1px > 2px)',
+        '(width: 1px = 2px)',
+        // Not a range
+        '(< 1px)',
+        '(width <)',
+        '(1px < width > 2px)',
+        '(1px > width < 2px)',
+        '(1px = width = 2px)',
+        '(1px <<= 2px)',
+        '(1px >>= 2px)',
+        '(1px < width < 2px < 3px)',
+        '(1px < 2px > width < 3px)',
+        '(1px < 2px = width < 3px)',
+        '(width: 1px < 2px < 3px)',
+        '(1px < width: 2px < 3px)',
+        '(1px < 2px < width: 3px)',
+        '(3px > width: 2px > 1px)',
+        // A character that no condition needs
+        '(width: ")',
+        "(width: ')",
+        '(width: \\)',
+        '(width: {)',
+        '(width: })',
+        '(width: ;)',
+        '(width: 1px, 2px)',
+        '(width: [)',
+        '(width: ])',
+        '(width: /*)',
+    ])('does not negate %j', (query) => {
         expect(() => MediaQueryConverter.negate(query)).toThrow(RuleConversionError);
     });
 
