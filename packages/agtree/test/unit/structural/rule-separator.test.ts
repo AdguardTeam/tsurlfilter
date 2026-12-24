@@ -38,6 +38,10 @@ describe('rule separator', () => {
         [String.raw`[$app=\]app]example.com##.ad`, '##', 23],
         ['[$path=/page]##.ad[href="/a]"]', '##', 13],
         ['[$path=/[[]/]example.com##.ad', '##', 24],
+        // `\\\[` is a plain bracket, `\\\\\[` is a backslash and the start of a class
+        [String.raw`[$path=/a\\\[/]example.com##.ad:contains(/]/)`, '##', 26],
+        [String.raw`[$path=/\[a\\\]/##\]/]example.com##.ad`, '##', 33],
+        [String.raw`[$path=/a\\\\\[/]##\]/]example.com##.ad`, '##', 34],
         // A failed search does not change how the later values are read
         ['[$path=/[/],domain=/[/]]example.com##.ad', '##', 35],
         ['[$path=/a[/]x|/a[/]x/]example.com##.ad', '##', 33],
