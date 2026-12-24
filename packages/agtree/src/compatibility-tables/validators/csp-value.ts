@@ -4,8 +4,9 @@
 
 import { SEMICOLON, SPACE } from '../../utils/constants';
 import { QuoteUtils } from '../../utils/quotes';
-import { type Platform, ProductCode } from '../platform';
+import { type Platform, PlatformType, ProductCode } from '../platform';
 
+import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
@@ -51,20 +52,34 @@ const ALLOWED_CSP_DIRECTIVES = new Set([
 const FORBIDDEN_CSP_DIRECTIVES = new Set(['report-to', 'report-uri']);
 
 /**
+ * Matches a report directive after a comma, which separates policies.
+ */
+const REPORT_DIRECTIVE_AFTER_COMMA = /,\s*(report-(?:to|uri))\b/i;
+
+/**
  * Validates csp_value format.
  * Used for $csp modifier.
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
- * @param platform Platform to validate against. AdGuard and uBlock Origin accept directives without a value.
+ * @param platform Platform to validate against. AdGuard and uBlock Origin accept directives without a value. Only
+ * AdGuard apps accept a report directive after a comma.
  */
 const validateCspValue = (value: string, ctx: ValidationContext, platform?: Platform): void => {
     if (!value) {
-        ctx.addError('EMPTY_CSP_VALUE');
+        ctx.addError(ValueIssueId.EmptyCspValue);
         return;
     }
 
     const isValueOptional = platform?.product === ProductCode.Adg || platform?.product === ProductCode.Ubo;
+
+    const isApp = platform?.product === ProductCode.Adg && platform.type === PlatformType.Os;
+    const reportDirective = isApp ? undefined : REPORT_DIRECTIVE_AFTER_COMMA.exec(value)?.[1];
+
+    if (reportDirective) {
+        ctx.addError(ValueIssueId.ForbiddenCspDirective, { directive: reportDirective });
+        return;
+    }
 
     // Manually iterate through the value to find directives separated by semicolons
     let currentPos = 0;
@@ -90,12 +105,12 @@ const validateCspValue = (value: string, ctx: ValidationContext, platform?: Plat
             const directiveValue = spacePos === -1 ? '' : policyDirective.slice(spacePos + 1).trim();
 
             if (!directive) {
-                ctx.addError('EMPTY_CSP_DIRECTIVE');
+                ctx.addError(ValueIssueId.EmptyCspDirective);
                 return;
             }
 
             if (FORBIDDEN_CSP_DIRECTIVES.has(directive.toLowerCase())) {
-                ctx.addError('FORBIDDEN_CSP_DIRECTIVE', { directive });
+                ctx.addError(ValueIssueId.ForbiddenCspDirective, { directive });
                 return;
             }
 
@@ -103,18 +118,18 @@ const validateCspValue = (value: string, ctx: ValidationContext, platform?: Plat
             if (!ALLOWED_CSP_DIRECTIVES.has(directive)) {
                 const unquotedDirective = QuoteUtils.removeQuotes(directive);
                 if (ALLOWED_CSP_DIRECTIVES.has(unquotedDirective)) {
-                    ctx.addError('CSP_DIRECTIVE_QUOTED', { directive: unquotedDirective });
+                    ctx.addError(ValueIssueId.CspDirectiveQuoted, { directive: unquotedDirective });
                     return;
                 }
                 invalidDirectives.push(directive);
             } else if (!directiveValue && !isValueOptional) {
                 // Directive must have a value
-                ctx.addError('CSP_DIRECTIVE_NO_VALUE', { directive });
+                ctx.addError(ValueIssueId.CspDirectiveNoValue, { directive });
                 return;
             }
         } else if (foundDirective) {
             // Empty segment between semicolons after a valid directive
-            ctx.addError('EMPTY_CSP_DIRECTIVE');
+            ctx.addError(ValueIssueId.EmptyCspDirective);
             return;
         }
 
@@ -123,12 +138,12 @@ const validateCspValue = (value: string, ctx: ValidationContext, platform?: Plat
     }
 
     if (invalidDirectives.length > 0) {
-        ctx.addError('INVALID_CSP_DIRECTIVES', { directives: invalidDirectives });
+        ctx.addError(ValueIssueId.InvalidCspDirectives, { directives: invalidDirectives });
         return;
     }
 
     if (!foundDirective) {
-        ctx.addError('NO_CSP_DIRECTIVES');
+        ctx.addError(ValueIssueId.NoCspDirectives);
     }
 };
 

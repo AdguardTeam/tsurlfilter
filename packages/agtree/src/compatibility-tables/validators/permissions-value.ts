@@ -11,8 +11,8 @@ import {
     WILDCARD,
 } from '../../utils/constants';
 import { QuoteType, QuoteUtils } from '../../utils/quotes';
-import { type Platform, PlatformType, ProductCode } from '../platform';
 
+import { PermissionsProblem, ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
@@ -40,29 +40,23 @@ const PERMISSIONS_SEPARATOR = /\||\\,/;
 const DIRECTIVE_NAME = /^[a-z][a-z\d-]*$/;
 
 /**
- * Matches a `$` that starts the modifier list for AdGuard apps, so it cuts the value: an unescaped `$` before a
- * letter, before `~` or at the end.
- */
-const MODIFIER_LIST_START = /(?:^|[^\\])\$(?:[a-z~]|$)/i;
-
-/**
  * Checks whether the given origin is valid for Permissions allowlist.
  *
  * @param rawOrigin The raw origin.
  *
  * @returns Error message if invalid, null if valid.
  */
-const isValidPermissionsOrigin = (rawOrigin: string): string | null => {
+const isValidPermissionsOrigin = (rawOrigin: string): PermissionsProblem | null => {
     const actualQuoteType = QuoteUtils.getStringQuoteType(rawOrigin);
     if (actualQuoteType !== QuoteType.Double) {
-        return 'Double quotes should be used for origins';
+        return PermissionsProblem.OriginQuotes;
     }
 
     const origin = QuoteUtils.removeQuotes(rawOrigin);
     try {
         new URL(origin);
     } catch (e) {
-        return 'Invalid origin URL';
+        return PermissionsProblem.InvalidOrigin;
     }
 
     return null;
@@ -75,7 +69,7 @@ const isValidPermissionsOrigin = (rawOrigin: string): string | null => {
  *
  * @returns Error message if invalid, null if valid.
  */
-const validatePermissionAllowlistOrigins = (allowlistChunks: string[]): string | null => {
+const validatePermissionAllowlistOrigins = (allowlistChunks: string[]): PermissionsProblem | null => {
     for (let i = 0; i < allowlistChunks.length; i += 1) {
         const chunk = allowlistChunks[i].trim();
         if (chunk.length === 0) {
@@ -85,7 +79,7 @@ const validatePermissionAllowlistOrigins = (allowlistChunks: string[]): string |
             continue;
         }
         if (QuoteUtils.getStringQuoteType(chunk) !== QuoteType.Double) {
-            return 'Double quotes should be used for origins';
+            return PermissionsProblem.OriginQuotes;
         }
         const originError = isValidPermissionsOrigin(chunk);
         if (originError) {
@@ -103,13 +97,13 @@ const validatePermissionAllowlistOrigins = (allowlistChunks: string[]): string |
  *
  * @returns Error message if invalid, null if valid.
  */
-const validatePermissionAllowlist = (allowlist: string): string | null => {
+const validatePermissionAllowlist = (allowlist: string): PermissionsProblem | null => {
     if (allowlist === WILDCARD || allowlist === EMPTY_PERMISSIONS_ALLOWLIST) {
         return null;
     }
 
     if (!(allowlist.startsWith(OPEN_PARENTHESIS) && allowlist.endsWith(CLOSE_PARENTHESIS))) {
-        return 'Invalid allowlist format';
+        return PermissionsProblem.InvalidAllowlist;
     }
 
     const allowlistChunks = allowlist.slice(1, -1).split(SPACE);
@@ -120,30 +114,23 @@ const validatePermissionAllowlist = (allowlist: string): string | null => {
  * Validates single permission.
  *
  * @param permission Single permission value.
- * @param platform Platform to validate against.
  *
  * @returns Error message if invalid, null if valid.
  */
-const validateSinglePermission = (permission: string, platform?: Platform): string | null => {
+const validateSinglePermission = (permission: string): PermissionsProblem | null => {
     if (!permission) {
-        return 'Empty permission';
+        return PermissionsProblem.EmptyPermission;
     }
 
     if (permission.includes(COMMA)) {
-        return 'Unescaped comma in permission';
-    }
-
-    const isApp = platform?.product === ProductCode.Adg && platform.type !== PlatformType.Ext;
-
-    if ((isApp || !platform) && MODIFIER_LIST_START.test(permission)) {
-        return 'Dollar sign in permission';
+        return PermissionsProblem.UnescapedComma;
     }
 
     // Only the first `=` is a separator, an origin can contain others
     const separatorIndex = permission.indexOf(EQUALS);
 
     if (separatorIndex === -1 || !DIRECTIVE_NAME.test(permission.slice(0, separatorIndex))) {
-        return 'Invalid permission directive';
+        return PermissionsProblem.InvalidDirective;
     }
 
     return validatePermissionAllowlist(permission.slice(separatorIndex + EQUALS.length));
@@ -155,11 +142,10 @@ const validateSinglePermission = (permission: string, platform?: Platform): stri
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
- * @param platform Platform to validate against. Only AdGuard apps reject some values with `$`.
  */
-const validatePermissionsValue = (value: string, ctx: ValidationContext, platform?: Platform): void => {
+const validatePermissionsValue = (value: string, ctx: ValidationContext): void => {
     if (!value) {
-        ctx.addError('EMPTY_PERMISSIONS_VALUE');
+        ctx.addError(ValueIssueId.EmptyPermissionsValue);
         return;
     }
 
@@ -168,9 +154,9 @@ const validatePermissionsValue = (value: string, ctx: ValidationContext, platfor
     for (let i = 0; i < permissions.length; i += 1) {
         const permission = permissions[i].trim();
 
-        const error = validateSinglePermission(permission, platform);
+        const error = validateSinglePermission(permission);
         if (error) {
-            ctx.addError('INVALID_PERMISSIONS_VALUE', { message: error, permission });
+            ctx.addError(ValueIssueId.InvalidPermissionsValue, { message: error, permission });
             return;
         }
     }

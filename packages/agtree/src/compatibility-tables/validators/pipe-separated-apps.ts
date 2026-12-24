@@ -8,6 +8,7 @@ import { WILDCARD } from '../../utils/constants';
 import { RegExpUtils } from '../../utils/regexp';
 import { UNESCAPED_COMMA } from '../../utils/unescaped-comma';
 
+import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
@@ -44,7 +45,7 @@ const isValidAppModifierValue = (value: string): boolean => {
  */
 const validatePipeSeparatedApps = (value: string, ctx: ValidationContext): void => {
     if (!value) {
-        ctx.addError('EMPTY_APP_LIST');
+        ctx.addError(ValueIssueId.EmptyAppList);
         return;
     }
 
@@ -53,15 +54,15 @@ const validatePipeSeparatedApps = (value: string, ctx: ValidationContext): void 
         appList = parseAppList(value);
     } catch (e: unknown) {
         if (e instanceof Error) {
-            ctx.addError('APP_LIST_PARSE_ERROR', { message: e.message });
+            ctx.addError(ValueIssueId.AppListParseError, { message: e.message });
         } else {
-            ctx.addError('APP_LIST_SYNTAX_ERROR');
+            ctx.addError(ValueIssueId.AppListSyntaxError);
         }
         return;
     }
 
     if (appList.children.length === 0) {
-        ctx.addError('EMPTY_APP_LIST');
+        ctx.addError(ValueIssueId.EmptyAppList);
         return;
     }
 
@@ -74,7 +75,7 @@ const validatePipeSeparatedApps = (value: string, ctx: ValidationContext): void 
     }
 
     if (invalidItems.length > 0) {
-        ctx.addError('INVALID_APP_LIST_VALUES', { values: invalidItems });
+        ctx.addError(ValueIssueId.InvalidAppListValues, { values: invalidItems });
     }
 };
 

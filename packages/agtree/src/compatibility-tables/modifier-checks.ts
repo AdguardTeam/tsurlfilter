@@ -10,6 +10,12 @@ import { VALIDATION_ERROR_PREFIX } from '../validator/constants';
 import { type Platform, PlatformType, ProductCode } from './platform';
 
 /**
+ * Matches a value whose last unescaped `$` is before a letter, before `~` or at the end. AdGuard apps read such a `$`
+ * as the start of the modifiers.
+ */
+const MODIFIER_LIST_START = /(?:^|[^\\])\$(?:[a-z~](?:[^$\\]|\\\$?)*)?$/i;
+
+/**
  * Problem of a modifier.
  */
 export interface ModifierProblem {
@@ -38,7 +44,7 @@ export class ModifierChecks {
      * @returns A warning if every platform is an AdGuard app, otherwise an error.
      */
     public static checkNameCase(name: string, platforms: readonly Platform[]): ModifierProblem {
-        if (platforms.length > 0 && platforms.every(ModifierChecks.isAdgOs)) {
+        if (platforms.every(ModifierChecks.isAdgOs)) {
             return { message: `${VALIDATION_ERROR_PREFIX.NAME_NOT_LOWER_CASE}: '${name}'`, isWarning: true };
         }
 
@@ -49,23 +55,34 @@ export class ModifierChecks {
     }
 
     /**
-     * Checks the commas of a modifier value. AdGuard apps split the modifier list at every unescaped comma, also inside
-     * a regular expression.
+     * Checks a modifier value for characters that AdGuard apps read as a part of the modifier list, also inside a
+     * regular expression: every unescaped comma, and the last unescaped `$` in some positions.
      *
      * @param modifier Modifier node.
      * @param platform Platform to validate against.
      *
-     * @returns An error for AdGuard apps, a warning for the other AdGuard platforms, or `null` if there is no problem.
+     * @returns Problems of the value. They are errors for AdGuard apps, and warnings for the other AdGuard platforms.
      */
-    public static checkUnescapedComma(modifier: Modifier, platform: Platform): ModifierProblem | null {
-        if (platform.product !== ProductCode.Adg || !modifier.value || !UNESCAPED_COMMA.test(modifier.value.value)) {
-            return null;
+    public static checkListCharacters(modifier: Modifier, platform: Platform): ModifierProblem[] {
+        if (platform.product !== ProductCode.Adg || !modifier.value) {
+            return [];
         }
 
-        return {
-            message: `${VALIDATION_ERROR_PREFIX.UNESCAPED_COMMA}: '${modifier.name.value}'`,
+        const { value } = modifier.value;
+        const messages: string[] = [];
+
+        if (UNESCAPED_COMMA.test(value)) {
+            messages.push(VALIDATION_ERROR_PREFIX.UNESCAPED_COMMA);
+        }
+
+        if (MODIFIER_LIST_START.test(value)) {
+            messages.push(VALIDATION_ERROR_PREFIX.DOLLAR_SIGN);
+        }
+
+        return messages.map((message) => ({
+            message: `${message}: '${modifier.name.value}'`,
             isWarning: !ModifierChecks.isAdgOs(platform),
-        };
+        }));
     }
 
     /**

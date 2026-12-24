@@ -2,6 +2,7 @@
  * @file Validator for URL values.
  */
 
+import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
@@ -12,14 +13,14 @@ import { type ValidationContext, type Validator } from './types';
  */
 const validateUrl = (value: string, ctx: ValidationContext): void => {
     if (!value) {
-        ctx.addError('EMPTY_URL');
+        ctx.addError(ValueIssueId.EmptyUrl);
         return;
     }
 
     try {
         new URL(value);
     } catch (e) {
-        ctx.addError('INVALID_URL');
+        ctx.addError(ValueIssueId.InvalidUrl);
     }
 };
 

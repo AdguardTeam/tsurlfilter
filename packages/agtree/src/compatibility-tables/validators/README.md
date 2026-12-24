@@ -17,9 +17,10 @@ provided `ValidationContext`.
 - `value` - String value to validate
 - `ctx` - `ValidationContext` instance to collect issues into
 - `platform` - Optional `Platform` to validate against. `csp_value`,
-  `pipe_separated_domains`, `pipe_separated_denyallow_domains`,
-  `pipe_separated_methods` and `permissions_value` accept more values for some products. Without a
-  platform, only the values that every product accepts are valid.
+  `pipe_separated_domains`, `pipe_separated_denyallow_domains` and
+  `pipe_separated_methods` accept more values for some products. Without a
+  platform, or with `Platform.Any`, only the values that every product accepts
+  are valid.
 
 **Throws:** Error if the validator name is not recognized.
 
@@ -225,7 +226,8 @@ Validates Content Security Policy directives for the `$csp` modifier.
 - Each directive must be from the allowed CSP directives list
 - Each directive must have a non-empty value, except for AdGuard and uBlock Origin
 - Directives should not be quoted
-- `report-uri` and `report-to` are forbidden, because the products drop a rule that contains them
+- `report-uri` and `report-to` are forbidden, because the products drop a rule
+  that contains them. Only AdGuard apps accept them after an escaped comma
 - See `csp-value.ts` for the complete list of allowed CSP directives
 
 **Valid examples:**
@@ -250,11 +252,10 @@ Validates Permissions Policy directives for the `$permissions` modifier.
 
 **Requirements:**
 
-- A directive name consists of lowercase letters, digits and `-`. The names are
-  not checked against a list, because the products accept any of them
+- A directive name starts with a lowercase letter, and consists of lowercase
+  letters, digits and `-`. The names are not checked against a list, because the
+  products accept any of them
 - An unescaped comma is not allowed
-- For AdGuard apps, `$` before a letter, before `~` or at the end of a policy is
-  not allowed, because they read it as the start of the modifiers
 
 **Allowlist format:**
 
@@ -372,24 +373,26 @@ Validators are exported individually and collected in a map for the
 1. Create a new file in this directory (e.g., `my-validator.ts`)
 2. Implement a `ValidatorFn` that writes issues into the `ValidationContext`
 3. Export a `Validator` object with a unique name
-4. Import and add it to the `VALIDATORS` array in `index.ts`
-5. Update this README with the validator documentation
+4. Add the message ids of its issues to `ValueIssueId` in `messages.ts`
+5. Import and add it to the `VALIDATORS` array in `index.ts`
+6. Update this README with the validator documentation
 
 Example:
 
 ```typescript
 // my-validator.ts
+import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 const validateMyFormat = (value: string, ctx: ValidationContext): void => {
   if (!value) {
-    ctx.addError('EMPTY_MY_FORMAT');
+    ctx.addError(ValueIssueId.EmptyMyFormat);
     return;
   }
 
   // Your validation logic
   if (!isValid(value)) {
-    ctx.addError('INVALID_MY_FORMAT', { value });
+    ctx.addError(ValueIssueId.InvalidMyFormat, { value });
   }
 };
 

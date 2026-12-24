@@ -4,6 +4,7 @@
 
 import { RegExpUtils } from '../../utils';
 
+import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
@@ -14,7 +15,7 @@ import { type ValidationContext, type Validator } from './types';
  */
 const validateRegexp = (value: string, ctx: ValidationContext): void => {
     if (!value) {
-        ctx.addError('EMPTY_REGEXP');
+        ctx.addError(ValueIssueId.EmptyRegexp);
         return;
     }
 
@@ -25,7 +26,7 @@ const validateRegexp = (value: string, ctx: ValidationContext): void => {
             new RegExp(value);
         }
     } catch (e) {
-        ctx.addError('INVALID_REGEXP');
+        ctx.addError(ValueIssueId.InvalidRegexp);
     }
 };
 

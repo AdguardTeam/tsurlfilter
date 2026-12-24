@@ -2,6 +2,7 @@
  * @file Validator for referrerpolicy value.
  */
 
+import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
@@ -29,12 +30,12 @@ const REFERRER_POLICY_DIRECTIVES = new Set([
  */
 const validateReferrerPolicyValue = (value: string, ctx: ValidationContext): void => {
     if (!value) {
-        ctx.addError('EMPTY_REFERRER_POLICY_VALUE');
+        ctx.addError(ValueIssueId.EmptyReferrerPolicyValue);
         return;
     }
 
     if (!REFERRER_POLICY_DIRECTIVES.has(value)) {
-        ctx.addError('INVALID_REFERRER_POLICY_DIRECTIVE', { value });
+        ctx.addError(ValueIssueId.InvalidReferrerPolicyDirective, { value });
     }
 };
 

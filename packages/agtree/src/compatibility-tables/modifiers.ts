@@ -210,12 +210,12 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
                 platform,
             );
 
-            const problem = ModifierChecks.checkUnescapedComma(modifier, platform);
-
-            if (problem?.isWarning) {
-                ctx.addWarningFromNode(problem.message, modifier.value);
-            } else if (problem) {
-                ctx.addErrorFromNode(problem.message, modifier.value);
+            for (const { message, isWarning } of ModifierChecks.checkListCharacters(modifier, platform)) {
+                if (isWarning) {
+                    ctx.addWarningFromNode(message, modifier.value);
+                } else {
+                    ctx.addErrorFromNode(message, modifier.value);
+                }
             }
             return;
         }

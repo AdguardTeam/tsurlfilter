@@ -5,6 +5,7 @@
 import { parseStealthOptionList } from '../../ast-utils/parsing';
 import { type StealthOptionList } from '../../nodes';
 
+import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
@@ -41,7 +42,7 @@ const ALLOWED_STEALTH_OPTIONS = new Set([
  */
 const validatePipeSeparatedStealthOptions = (value: string, ctx: ValidationContext): void => {
     if (!value) {
-        ctx.addError('EMPTY_STEALTH_OPTION_LIST');
+        ctx.addError(ValueIssueId.EmptyStealthOptionList);
         return;
     }
 
@@ -50,9 +51,9 @@ const validatePipeSeparatedStealthOptions = (value: string, ctx: ValidationConte
         stealthOptionsList = parseStealthOptionList(value);
     } catch (e: unknown) {
         if (e instanceof Error) {
-            ctx.addError('STEALTH_OPTION_LIST_PARSE_ERROR', { message: e.message });
+            ctx.addError(ValueIssueId.StealthOptionListParseError, { message: e.message });
         } else {
-            ctx.addError('STEALTH_OPTION_LIST_SYNTAX_ERROR');
+            ctx.addError(ValueIssueId.StealthOptionListSyntaxError);
         }
         return;
     }
@@ -71,11 +72,11 @@ const validatePipeSeparatedStealthOptions = (value: string, ctx: ValidationConte
     }
 
     if (negatedItems.length > 0) {
-        ctx.addError('NEGATED_STEALTH_OPTION_VALUES', { values: negatedItems });
+        ctx.addError(ValueIssueId.NegatedStealthOptionValues, { values: negatedItems });
     }
 
     if (invalidItems.length > 0) {
-        ctx.addError('INVALID_STEALTH_OPTION_LIST_VALUES', { values: invalidItems });
+        ctx.addError(ValueIssueId.InvalidStealthOptionListValues, { values: invalidItems });
     }
 };
 

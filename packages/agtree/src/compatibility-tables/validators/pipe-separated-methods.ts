@@ -6,6 +6,7 @@ import { parseMethodList } from '../../ast-utils/parsing';
 import { type MethodList } from '../../nodes';
 import { type Platform, PlatformType, ProductCode } from '../platform';
 
+import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
@@ -35,7 +36,7 @@ const ALLOWED_METHODS = new Set([
  */
 const validatePipeSeparatedMethods = (value: string, ctx: ValidationContext, platform?: Platform): void => {
     if (!value) {
-        ctx.addError('EMPTY_METHOD_LIST');
+        ctx.addError(ValueIssueId.EmptyMethodList);
         return;
     }
 
@@ -44,9 +45,9 @@ const validatePipeSeparatedMethods = (value: string, ctx: ValidationContext, pla
         methodList = parseMethodList(value);
     } catch (e: unknown) {
         if (e instanceof Error) {
-            ctx.addError('METHOD_LIST_PARSE_ERROR', { message: e.message });
+            ctx.addError(ValueIssueId.MethodListParseError, { message: e.message });
         } else {
-            ctx.addError('METHOD_LIST_SYNTAX_ERROR');
+            ctx.addError(ValueIssueId.MethodListSyntaxError);
         }
         return;
     }
@@ -67,11 +68,11 @@ const validatePipeSeparatedMethods = (value: string, ctx: ValidationContext, pla
     }
 
     if (invalidItems.length > 0) {
-        ctx.addError('INVALID_METHOD_LIST_VALUES', { values: invalidItems });
+        ctx.addError(ValueIssueId.InvalidMethodListValues, { values: invalidItems });
     }
 
     if (inconsistentItems.length > 0) {
-        ctx.addError('MIXED_METHOD_NEGATIONS', { values: inconsistentItems });
+        ctx.addError(ValueIssueId.MixedMethodNegations, { values: inconsistentItems });
     }
 };
 
