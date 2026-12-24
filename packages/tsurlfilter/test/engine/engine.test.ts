@@ -1892,7 +1892,8 @@ describe('rules that AdGuard converts', () => {
         '##.a:matches-media(print):remove()',
         '##.a:style(;)',
         '##.a:others()',
-        '##.a:not(:matches-media(print))',
+        '##.a:not(:matches-media(print, screen))',
+        '##.a:not(:matches-media(only screen))',
         '##^script:others()',
         '##^script:min-text-length(x)',
     ].flatMap((rule) => [
@@ -1912,6 +1913,22 @@ describe('rules that AdGuard converts', () => {
         expect(loaded).toEqual(['.x', '.y']);
         expect(engine.getConversionErrors()).toMatchObject([{ rule }]);
         expect(RuleFactory.createRule(rule, 1)).toBeNull();
+    });
+
+    it.each([
+        ['##.a:matches-media(print)', '@media print { .a { display: none !important; } }'],
+        ['##.a:not(:matches-media(print))', '@media not print { .a { display: none !important; } }'],
+        [
+            '##.a:not(:matches-media(screen and (hover))):style(color: red)',
+            '@media not screen and (hover) { .a { color: red } }',
+        ],
+    ])('loads %s as a CSS rule', (rule, content) => {
+        const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+        const result = engine.getCosmeticResult(createRequest('https://example.com/'), CosmeticOption.CosmeticOptionAll);
+
+        expect(result.CSS.generic.map((loadedRule) => loadedRule.getContent())).toEqual([content]);
+        expect(result.elementHiding.generic).toEqual([]);
+        expect(engine.getConversionErrors()).toEqual([]);
     });
 
     it.each([
